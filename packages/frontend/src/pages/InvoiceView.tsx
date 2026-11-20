@@ -28,6 +28,7 @@ import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
 import { TagInput } from "@/components/shared/TagInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable, STATUS_COLORS } from "@/lib/constants";
 import { addDaysIso } from "@/lib/date";
@@ -65,6 +67,7 @@ interface Props {
 export default function InvoiceView({ onBack }: Props) {
   const { t } = useTranslation();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
+  const can = useCan();
   const { id } = useParams();
   const navigate = useNavigate();
   const [invoice, setInvoice] = useState<any>(null);
@@ -342,7 +345,7 @@ export default function InvoiceView({ onBack }: Props) {
         </div>
 
         <div className="flex items-center gap-2 ml-auto">
-          {isInvoiceFormEditable(invoice.status) && (
+          {isInvoiceFormEditable(invoice.status) && can("invoices", "update") && (
             <Button variant="outline" size="sm" onClick={() => navigate(`/invoices/${id}/edit`)}>
               <Pencil className="h-4 w-4 mr-1" /> {t("common.edit")}
             </Button>
@@ -354,7 +357,7 @@ export default function InvoiceView({ onBack }: Props) {
             <Printer className="h-4 w-4 mr-1" /> {t("invoices.print")}
           </Button>
 
-          {invoice.status === "draft" && (
+          {invoice.status === "draft" && can("invoices", "update") && (
             <Button
               size="sm"
               onClick={() =>
@@ -368,22 +371,25 @@ export default function InvoiceView({ onBack }: Props) {
               <Send className="h-4 w-4 mr-1" /> {t("invoices.mark_sent")}
             </Button>
           )}
-          {["draft", "sent"].includes(invoice.status) && invoice.type !== "credit_note" && (
-            <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
-              <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
-            </Button>
-          )}
-          {["sent", "partially_paid", "overdue"].includes(invoice.status) && (
-            <Button size="sm" variant="outline" onClick={() => setPaymentDialogOpen(true)}>
-              {t("invoices.record_payment")}
-            </Button>
-          )}
-          {["sent", "partially_paid", "overdue"].includes(invoice.status) && (
-            <Button size="sm" onClick={handleMarkPaid}>
-              <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
-            </Button>
-          )}
-          {invoice.status === "paid" && (
+          {["draft", "sent"].includes(invoice.status) &&
+            invoice.type !== "credit_note" &&
+            can("invoices", "publish") && (
+              <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
+                <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
+              </Button>
+            )}
+          {["sent", "partially_paid", "overdue"].includes(invoice.status) &&
+            can("invoices", "update") && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setPaymentDialogOpen(true)}>
+                  {t("invoices.record_payment")}
+                </Button>
+                <Button size="sm" onClick={handleMarkPaid}>
+                  <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
+                </Button>
+              </>
+            )}
+          {invoice.status === "paid" && can("invoices", "update") && (
             <Button size="sm" variant="outline" onClick={handleMarkComplete}>
               <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_complete")}
             </Button>
@@ -403,14 +409,16 @@ export default function InvoiceView({ onBack }: Props) {
               <MoreHorizontal className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {invoice.status === "draft" && (
+              {invoice.status === "draft" && can("invoices", "create") && (
                 <DropdownMenuItem onClick={() => setConsolidateOpen(true)}>
                   <Layers className="h-4 w-4 mr-2" /> {t("invoices.consolidate")}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onClick={handleDuplicate}>
-                <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}
-              </DropdownMenuItem>
+              {can("invoices", "create") && (
+                <DropdownMenuItem onClick={handleDuplicate}>
+                  <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 onClick={async () => {
                   try {
@@ -423,18 +431,19 @@ export default function InvoiceView({ onBack }: Props) {
               >
                 <Braces className="h-4 w-4 mr-2" /> {t("invoices.copy_as_json")}
               </DropdownMenuItem>
-              {invoice.type !== "credit_note" && (
+              {invoice.type !== "credit_note" && can("invoices", "create") && (
                 <DropdownMenuItem onClick={handleDuplicateAsQuote}>
                   <ClipboardList className="h-4 w-4 mr-2" /> {t("invoices.duplicate_as_quote")}
                 </DropdownMenuItem>
               )}
               {["sent", "paid", "overdue", "complete"].includes(invoice.status) &&
-                invoice.type !== "credit_note" && (
+                invoice.type !== "credit_note" &&
+                can("invoices", "create") && (
                   <DropdownMenuItem onClick={handleCreateCreditNote}>
                     <ReceiptText className="h-4 w-4 mr-2" /> {t("invoices.create_credit_note")}
                   </DropdownMenuItem>
                 )}
-              {invoice.status === "sent" && (
+              {invoice.status === "sent" && can("invoices", "void") && (
                 <DropdownMenuItem
                   onClick={() =>
                     setConfirmAction({
@@ -447,62 +456,81 @@ export default function InvoiceView({ onBack }: Props) {
                   <Ban className="h-4 w-4 mr-2" /> {t("invoices.void")}
                 </DropdownMenuItem>
               )}
-              {["sent", "paid", "overdue", "complete"].includes(invoice.status) &&
-                !invoice.is_published && (
+              {["sent", "partially_paid", "paid", "overdue", "complete"].includes(invoice.status) &&
+                !invoice.is_published &&
+                can("invoices", "publish") && (
                   <DropdownMenuItem onClick={handlePublish}>
                     <Globe className="h-4 w-4 mr-2" /> {t("invoices.publish")}
                   </DropdownMenuItem>
                 )}
               {!!invoice.is_published && (
                 <>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      setConfirmAction({
-                        type: "unpublish",
-                        title: t("invoices.unpublish"),
-                        description: t("invoices.confirm_unpublish"),
-                      })
-                    }
-                  >
-                    <Globe className="h-4 w-4 mr-2" /> {t("invoices.unpublish")}
-                  </DropdownMenuItem>
+                  {can("invoices", "publish") && (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setConfirmAction({
+                          type: "unpublish",
+                          title: t("invoices.unpublish"),
+                          description: t("invoices.confirm_unpublish"),
+                        })
+                      }
+                    >
+                      <Globe className="h-4 w-4 mr-2" /> {t("invoices.unpublish")}
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={copyShareLink}>
                     <Share2 className="h-4 w-4 mr-2" /> {t("invoices.copy_link")}
                   </DropdownMenuItem>
                 </>
               )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() =>
-                  setConfirmAction({
-                    type: "delete",
-                    title: t("invoices.delete_invoice"),
-                    description: t("invoices.confirm_delete_invoice"),
-                  })
-                }
-              >
-                <Trash2 className="h-4 w-4 mr-2" /> {t("common.delete")}
-              </DropdownMenuItem>
+              {can("invoices", "delete") && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() =>
+                      setConfirmAction({
+                        type: "delete",
+                        title: t("invoices.delete_invoice"),
+                        description: t("invoices.confirm_delete_invoice"),
+                      })
+                    }
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" /> {t("common.delete")}
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
 
-      {/* Tags (editable on any status) */}
-      <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2">
-        <span className="mt-2 shrink-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          {t("tags.title")}
-        </span>
-        <TagInput
-          value={tags}
-          onChange={handleTagsChange}
-          suggestions={tagSuggestions}
-          placeholder={t("tags.placeholder")}
-          ariaLabel={t("tags.title")}
-          className="bg-transparent"
-        />
-      </div>
+      {/* Tags (editable on any status, read-only without update rights) */}
+      {(can("invoices", "update") || tags.length > 0) && (
+        <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+          <span className="mt-2 shrink-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            {t("tags.title")}
+          </span>
+          {can("invoices", "update") ? (
+            <TagInput
+              value={tags}
+              onChange={handleTagsChange}
+              suggestions={tagSuggestions}
+              placeholder={t("tags.placeholder")}
+              ariaLabel={t("tags.title")}
+              className="bg-transparent"
+            />
+          ) : (
+            <div className="flex min-h-9 flex-wrap items-center gap-1.5">
+              {tags.map((tag) => (
+                <Badge key={tag.toLowerCase()} variant="secondary">
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Public share link panel */}
       {!!invoice.is_published && invoice.share_token && (
@@ -581,6 +609,23 @@ export default function InvoiceView({ onBack }: Props) {
                 <span>{formatDate(invoice.due_date)}</span>
               </div>
             )}
+            {invoice.service_date && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t("invoices.service_date")}</span>
+                <span>{formatDate(invoice.service_date)}</span>
+              </div>
+            )}
+            {invoice.service_period_start && invoice.service_period_end && (
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">{t("invoices.service_period")}</span>
+                <span className="text-right">
+                  {t("invoices.service_period_range", {
+                    start: formatDate(invoice.service_period_start),
+                    end: formatDate(invoice.service_period_end),
+                  })}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("invoices.currency")}</span>
               <span>{invoice.currency}</span>
@@ -588,7 +633,7 @@ export default function InvoiceView({ onBack }: Props) {
             {invoice.payment_terms && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("invoices.payment_terms")}</span>
-                <span>{invoice.payment_terms}</span>
+                <span>{paymentTermsLabel(invoice.payment_terms, t)}</span>
               </div>
             )}
           </CardContent>
@@ -656,15 +701,16 @@ export default function InvoiceView({ onBack }: Props) {
                 {formatCurrency(invoice.subtotal, invoice.currency)}
               </span>
             </div>
-            {invoice.discount_amount > 0 && (
+            {invoice.discount_amount !== 0 && (
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>{t("invoices.discount")}</span>
                 <span className="tabular-nums">
-                  -{formatCurrency(invoice.discount_amount, invoice.currency)}
+                  {invoice.discount_amount < 0 ? "+" : "-"}
+                  {formatCurrency(Math.abs(invoice.discount_amount), invoice.currency)}
                 </span>
               </div>
             )}
-            {invoice.tax_total > 0 && (
+            {invoice.tax_total !== 0 && (
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t("invoices.tax")}</span>
                 <span className="tabular-nums">
@@ -705,7 +751,7 @@ export default function InvoiceView({ onBack }: Props) {
       />
 
       {/* E-invoice (XRechnung / ZUGFeRD) */}
-      {einvoiceEnabled && <EinvoicePanel invoiceId={id!} />}
+      {einvoiceEnabled && <EinvoicePanel invoiceId={id!} draft={invoice.status === "draft"} />}
 
       {/* E-invoice transport (send + delivery state) */}
 

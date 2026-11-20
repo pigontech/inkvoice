@@ -1,3 +1,5 @@
+import type { EinvoiceIssue } from "@/lib/einvoice-issues";
+
 const API_BASE = "/api/v1";
 
 let authToken: string | null = null;
@@ -319,6 +321,11 @@ export const api = {
   downloadXml: (id: string, profileId: string) => `${API_BASE}/invoices/${id}/xml/${profileId}`,
   emitEinvoice: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/einvoice/emit`, { method: "POST" }),
+  checkEinvoice: (id: string) =>
+    request<{
+      success: boolean;
+      data: { format: string; file: "pdf" | "xml" | null; issues: EinvoiceIssue[] };
+    }>(`/invoices/${id}/einvoice/check`),
   listEinvoiceRecords: (id: string) =>
     request<{ success: boolean; data: any[] }>(`/invoices/${id}/einvoices`),
   downloadEinvoiceXml: (id: string, recordId: string) =>
@@ -450,6 +457,24 @@ export const api = {
     }>(`/customers/${id}/portal`, { method: "POST" }),
   disableCustomerPortal: (id: string) =>
     request<{ success: boolean }>(`/customers/${id}/portal`, { method: "DELETE" }),
+  getCustomerPaymentMethods: (customerId: string) =>
+    request<{
+      success: boolean;
+      data: Array<{
+        id: string;
+        brand: string | null;
+        last4: string | null;
+        exp_month: number | null;
+        exp_year: number | null;
+        is_default: number;
+        created_at: string;
+      }>;
+    }>(`/customers/${customerId}/payment-methods`),
+  deleteCustomerPaymentMethod: (customerId: string, methodId: string) =>
+    request<{ success: boolean; data: { message: string } }>(
+      `/customers/${customerId}/payment-methods/${methodId}`,
+      { method: "DELETE" },
+    ),
   getInvoiceComments: (invoiceId: string) =>
     request<{
       success: boolean;
@@ -968,6 +993,24 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ body }),
       },
+    ),
+  getPortalPaymentMethods: (token: string) =>
+    request<{
+      success: boolean;
+      data: Array<{
+        id: string;
+        brand: string | null;
+        last4: string | null;
+        exp_month: number | null;
+        exp_year: number | null;
+        is_default: number;
+        created_at: string;
+      }>;
+    }>(`/public/portal/${token}/payment-methods`),
+  deletePortalPaymentMethod: (token: string, id: string) =>
+    request<{ success: boolean; data: { message: string } }>(
+      `/public/portal/${token}/payment-methods/${id}`,
+      { method: "DELETE" },
     ),
 
   listWebhookDeliveries: (id: string, limit = 50) =>

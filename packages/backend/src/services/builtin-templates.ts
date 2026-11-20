@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -47,6 +48,14 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
     file: "template-deutsch.html",
     isDefault: false,
   },
+  {
+    slug: "din5008",
+    name: "DIN 5008",
+    description:
+      "A German-business-letter-compliant invoice template following the DIN 5008 standard",
+    file: "template-din5008.html",
+    isDefault: false,
+  },
 ];
 
 export function readTemplateFile(filename: string): string {
@@ -64,6 +73,11 @@ export function readTemplateFile(filename: string): string {
     }
   }
   throw new Error(`Could not find template file: ${filename}`);
+}
+
+/** SHA-256 of a template's HTML text, encoded as UTF-8, as hex. */
+export function hashTemplateHtml(html: string): string {
+  return createHash("sha256").update(html, "utf8").digest("hex");
 }
 
 export function getBuiltinTemplateByName(name: string): BuiltinTemplate | undefined {

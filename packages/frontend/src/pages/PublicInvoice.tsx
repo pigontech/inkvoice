@@ -33,6 +33,8 @@ export default function PublicInvoice() {
   const [invoiceData, setInvoiceData] = useState<any>(null);
   const [paymentMethods, setPaymentMethods] = useState<Array<{ id: string; label: string }>>([]);
   const [paying, setPaying] = useState<string | null>(null);
+  const [companyName, setCompanyName] = useState("");
+  const [saveCard, setSaveCard] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +60,7 @@ export default function PublicInvoice() {
           setHtml(previewText);
           if (jsonData?.data) {
             setInvoiceData(jsonData.data.invoice);
+            setCompanyName(jsonData.data.settings?.company_name || "");
             // Prefer the multi-gateway list; fall back to the legacy flag.
             const methods: Array<{ id: string; label: string }> = jsonData.data.payment_methods
               ?.length
@@ -103,10 +106,15 @@ export default function PublicInvoice() {
   const handlePay = async (gateway: string) => {
     setPaying(gateway);
     try {
+      const body: Record<string, unknown> = { gateway };
+      if (gateway === "stripe" && saveCard) {
+        body.save_card = true;
+        body.consent_text = t("public.save_card_consent", { company: companyName });
+      }
       const res = await fetch(`/api/v1/public/invoices/${shareToken}/pay`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gateway }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (data.success && data.data?.url) {
@@ -139,6 +147,20 @@ export default function PublicInvoice() {
                 {formatCurrency(balanceDue, invoiceData.currency)}
               </span>
             </div>
+            {paymentMethods.some((m) => m.id === "stripe") && (
+              <label className="mt-5 flex items-start gap-2 text-left text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={saveCard}
+                  onChange={(e) => setSaveCard(e.target.checked)}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block font-medium text-foreground">{t("public.save_card")}</span>
+                  {t("public.save_card_consent", { company: companyName })}
+                </span>
+              </label>
+            )}
             <div className="mt-5 grid gap-2">
               {paymentMethods.map((m, i) => {
                 const Icon = m.id === "paypal" ? Wallet : CreditCard;

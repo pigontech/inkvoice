@@ -990,6 +990,223 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 30,
+    name: "recurring_auto_bill",
+    up: (db) => {
+      // Opt a recurring profile into charging the customer's saved card when
+      // the profile fires. Default 0 keeps every existing profile on the
+      // manual path.
+      addColumnIfMissing(db, "recurring_invoices", "auto_bill", "INTEGER NOT NULL DEFAULT 0");
+    },
+  },
+  {
+    version: 31,
+    name: "customer_payment_methods",
+    up: (db) => {
+      // Saved cards for off-session billing. Stripe tokens and display
+      // metadata only: no PAN, no CVV, nothing that could reconstruct a card.
+      // consent_text stores the mandate copy shown at capture, verbatim, so a
+      // disputed charge can be answered with what the customer actually agreed to.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS customer_payment_methods (
+          id                  TEXT PRIMARY KEY,
+          customer_id         TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+          gateway             TEXT NOT NULL DEFAULT 'stripe',
+          gateway_customer_id TEXT NOT NULL,
+          gateway_method_id   TEXT NOT NULL,
+          brand               TEXT,
+          last4               TEXT,
+          exp_month           INTEGER,
+          exp_year            INTEGER,
+          is_default          INTEGER NOT NULL DEFAULT 0,
+          consent_text        TEXT,
+          consent_at          TEXT,
+          created_at          TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+      `);
+      db.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_cpm_gateway_method
+          ON customer_payment_methods(gateway, gateway_method_id)
+      `);
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_cpm_customer
+          ON customer_payment_methods(customer_id)
+      `);
+    },
+  },
+  {
+    version: 32,
+    name: "auto_bill_attempts",
+    up: (db) => {
+      // Dunning log and audit trail. One row per charge attempt, terminal when
+      // next_retry_at is NULL. The unique index on (invoice_id, attempt_no) is
+      // half the double-charge guard; the Stripe idempotency key is the other half.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS auto_bill_attempts (
+          id                TEXT PRIMARY KEY,
+          invoice_id        TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+          recurring_id      TEXT,
+          payment_method_id TEXT,
+          attempt_no        INTEGER NOT NULL,
+          status            TEXT NOT NULL,
+          gateway_reference TEXT,
+          error_code        TEXT,
+          error_message     TEXT,
+          next_retry_at     TEXT,
+          created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+      `);
+      db.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_aba_invoice_attempt
+          ON auto_bill_attempts(invoice_id, attempt_no)
+      `);
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_aba_retry
+          ON auto_bill_attempts(next_retry_at) WHERE next_retry_at IS NOT NULL
+      `);
+    },
+  },
+  {
+    version: 33,
+    name: "payments_reference_dedupe",
+    up: (db) => {
+      // Promoted from the cloud overlay (tenant-migrations.ts) so both
+      // deployments share one idempotency guarantee. An existing self-hosted
+      // database may already hold duplicate (invoice_id, reference) pairs from
+      // a retried webhook, so deduplicate before the unique index goes on.
+      //
+      // `reference` is free text on the manual payment endpoint, so a
+      // duplicate pair here is not necessarily a duplicated webhook, it could
+      // be two genuine partial payments a user tagged with the same note
+      // (e.g. "wire"). We cannot tell those apart from the data alone, so we
+      // still have to remove one to satisfy the unique index, but we read the
+      // doomed rows before deleting them and log invoice_id, reference and
+      // amount for every one, not just a count, so an operator can reconcile
+      // by hand if a removed row turns out to have been real money.
+      const doomed = db
+        .query(
+          `SELECT id, invoice_id, reference, amount FROM payments
+           WHERE reference IS NOT NULL
+             AND rowid NOT IN (
+               SELECT MIN(rowid) FROM payments
+               WHERE reference IS NOT NULL
+               GROUP BY invoice_id, reference
+             )`,
+        )
+        .all() as { id: string; invoice_id: string; reference: string; amount: number }[];
+
+      const removed = db.run(`
+        DELETE FROM payments
+        WHERE reference IS NOT NULL
+          AND rowid NOT IN (
+            SELECT MIN(rowid) FROM payments
+            WHERE reference IS NOT NULL
+            GROUP BY invoice_id, reference
+          )
+      `);
+      if (removed.changes > 0) {
+        logger.warn(
+          { removed: removed.changes },
+          "Removed duplicate payment rows before adding the reference index",
+        );
+        logger.warn(
+          {
+            removedRows: doomed.map((row) => ({
+              invoice_id: row.invoice_id,
+              reference: row.reference,
+              amount: row.amount,
+            })),
+          },
+          "Duplicate payment rows removed by migration 33, reconcile manually if any were genuine partial payments",
+        );
+      }
+      db.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_payments_invoice_reference
+          ON payments(invoice_id, reference) WHERE reference IS NOT NULL
+      `);
+
+      // The delete above can leave invoices.amount_paid and status
+      // inconsistent with the payments rows that actually survived, recompute
+      // both for every invoice that lost a row. This mirrors
+      // payment.service.ts's recalculateInvoicePayments logic, written inline
+      // in raw SQL because migrations must not import service code.
+      const affectedInvoiceIds = [...new Set(doomed.map((row) => row.invoice_id))];
+      for (const invoiceId of affectedInvoiceIds) {
+        const totals = db
+          .query(`SELECT COALESCE(SUM(amount), 0) as total_paid FROM payments WHERE invoice_id = ?`)
+          .get(invoiceId) as { total_paid: number };
+        const invoice = db
+          .query(`SELECT total, status, cash_discount_applied FROM invoices WHERE id = ?`)
+          .get(invoiceId) as {
+          total: number;
+          status: string;
+          cash_discount_applied: number;
+        } | null;
+        if (!invoice) continue;
+
+        const amountPaid = Math.round(totals.total_paid * 100) / 100;
+        const discountApplied = Math.round((invoice.cash_discount_applied || 0) * 100) / 100;
+        const settled = amountPaid + discountApplied;
+        let newStatus = invoice.status;
+        // Only auto-update status for non-draft, non-voided, non-complete
+        // invoices, same guard recalculateInvoicePayments uses.
+        if (!["draft", "voided", "complete"].includes(invoice.status)) {
+          if (settled >= invoice.total) {
+            newStatus = "paid";
+          } else if (amountPaid > 0) {
+            newStatus = "partially_paid";
+          } else {
+            newStatus = invoice.status === "overdue" ? "overdue" : "sent";
+          }
+        }
+
+        db.run(`UPDATE invoices SET amount_paid = ?, status = ? WHERE id = ?`, [
+          amountPaid,
+          newStatus,
+          invoiceId,
+        ]);
+      }
+    },
+  },
+  {
+    version: 34,
+    name: "builtin_template_versions",
+    up: (db) => {
+      // The SHA-256 of every HTML a boot has bundled for each built-in
+      // template. A built-in whose HTML is one of these was never edited, so
+      // the boot sync may move it to a newer bundled version (see seed.ts).
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS builtin_template_versions (
+          name TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          created_at TEXT DEFAULT (datetime('now')),
+          PRIMARY KEY (name, sha256)
+        );
+      `);
+    },
+  },
+  {
+    version: 35,
+    name: "vat_category_reduced_rate",
+    up: (db) => {
+      // The German 7 % preset was seeded with VAT category "AA", which is not
+      // in the EN 16931 code list, so e-invoices with it failed validation
+      // (BR-CL-17/18). A reduced rate is standard rated ("S") at 7 %.
+      db.run("UPDATE tax_definitions SET category_code = 'S' WHERE category_code = 'AA'");
+    },
+  },
+  {
+    version: 36,
+    name: "invoice_service_date",
+    up: (db) => {
+      // The date of supply (Leistungsdatum, § 14 Abs. 4 Nr. 6 UStG), as ISO
+      // dates: one date (EN 16931 BT-72) or a period (BG-14, BT-73/BT-74).
+      addColumnIfMissing(db, "invoices", "service_date", "TEXT");
+      addColumnIfMissing(db, "invoices", "service_period_start", "TEXT");
+      addColumnIfMissing(db, "invoices", "service_period_end", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

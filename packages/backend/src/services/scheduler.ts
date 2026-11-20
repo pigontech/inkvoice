@@ -47,7 +47,7 @@ export function stopScheduler(): void {
 
 async function runScheduledTasks(): Promise<void> {
   try {
-    const recurring = processAllDue();
+    const recurring = await processAllDue();
     if (recurring.generated > 0 || recurring.errors > 0) {
       logger.info(
         { generated: recurring.generated, errors: recurring.errors },
@@ -65,5 +65,18 @@ async function runScheduledTasks(): Promise<void> {
     }
   } catch (err) {
     logger.error({ err }, "Scheduler reminder error");
+  }
+
+  try {
+    const { processAutoBillRetries } = await import("./auto-bill.service");
+    const retries = await processAutoBillRetries();
+    if (retries.retried > 0) {
+      logger.info(
+        { retried: retries.retried, succeeded: retries.succeeded },
+        "Scheduler: auto-bill retries processed",
+      );
+    }
+  } catch (err) {
+    logger.error({ err }, "Scheduler auto-bill error");
   }
 }

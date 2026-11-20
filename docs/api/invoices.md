@@ -31,11 +31,16 @@ POST /api/v1/invoices
   "customer_id": "customer-uuid",
   "issue_date": "2026-01-15",
   "due_date": "2026-02-15",
+  "service_period_start": "2026-01-01",
+  "service_period_end": "2026-01-31",
   "currency": "USD",
   "notes": "Thank you for your business",
   "payment_terms": "Net 30",
   "discount_type": "percentage",
   "discount_value": 10,
+  "cash_discount_type": "percentage",
+  "cash_discount_value": 2,
+  "cash_discount_days": 14,
   "template_id": "template-uuid",
   "items": [
     {
@@ -66,6 +71,16 @@ PUT /api/v1/invoices/:id
 
 Same body as create. Only draft invoices can be edited.
 
+The cash-discount fields (`cash_discount_type`, `cash_discount_value`,
+`cash_discount_days`) are optional on update: a field left out of the body
+keeps its stored value, and `null` clears it.
+
+The service date (date of supply) is `service_date`, or a period from
+`service_period_start` to `service_period_end` (ISO dates; a period needs both
+and may not end before it starts). On update the three are replaced together:
+a body without any of them keeps the stored values, and a body with any of them
+sets all three, so a missing one becomes `null`.
+
 ## Delete Invoice
 
 ```
@@ -80,7 +95,13 @@ Only draft invoices can be deleted.
 POST /api/v1/invoices/:id/publish
 ```
 
-Publishes the invoice and generates a share token. Changes status from `draft` to `sent`.
+Publishes the invoice and generates a share token for the public link
+(`/api/v1/public/invoices/:shareToken`). Allowed for `sent`, `partially_paid`,
+`paid`, `overdue` and `complete` invoices; drafts and voided invoices cannot be
+published. A partly paid invoice's public page shows the payments received and
+the remaining balance, and online payment charges only that balance. Servers
+that support partly paid share links report `features.partial_share_links: true`
+in `GET /api/v1/public/config`.
 
 ## Unpublish
 

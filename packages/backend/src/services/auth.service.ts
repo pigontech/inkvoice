@@ -1,7 +1,8 @@
 import { getDb } from "../database/connection";
-import type { User } from "../types/user";
+import type { Action, Resource, User } from "../types/user";
 import { signToken } from "../utils/jwt";
 import { verifyPassword } from "../utils/password";
+import { ALL_ACTIONS, RESOURCES, roleAllows } from "../utils/permissions";
 
 export interface SessionResult {
   token: string;
@@ -12,6 +13,8 @@ export interface SessionResult {
     display_name: string | null;
     is_admin: boolean;
     role: string | null;
+    /** What the user may do per resource, as GET /auth/me reports it. */
+    access: Record<Resource, Action[]>;
   };
 }
 
@@ -48,6 +51,7 @@ export async function issueSession(
       display_name: user.display_name,
       is_admin: !!user.is_admin,
       role: user.role ?? null,
+      access: accessFor(!!user.is_admin, user.role ?? null, grantsFor(user.id)),
     },
   };
 }
@@ -101,9 +105,37 @@ export function getCurrentUser(userId: string) {
 
   if (!user) return null;
 
-  const permissions = db
+  const permissions = grantsFor(userId);
+
+  return {
+    ...user,
+    is_admin: !!user.is_admin,
+    permissions,
+    access: accessFor(!!user.is_admin, user.role, permissions),
+  };
+}
+
+/**
+ * What the user may do on each resource, by the rule requirePermission applies
+ * (admins anything, others their role plus any legacy grant), so a client can
+ * hide what the server would refuse. The server still checks every request.
+ */
+function grantsFor(userId: string): { resource: string; action: string }[] {
+  return getDb()
     .query("SELECT resource, action FROM user_permissions WHERE user_id = ?")
     .all(userId) as { resource: string; action: string }[];
+}
 
-  return { ...user, is_admin: !!user.is_admin, permissions };
+function accessFor(
+  isAdmin: boolean,
+  role: string | null,
+  grants: { resource: string; action: string }[],
+): Record<Resource, Action[]> {
+  const allowed = (resource: Resource, action: Action) =>
+    isAdmin ||
+    roleAllows(role, resource, action) ||
+    grants.some((g) => g.resource === resource && g.action === action);
+  return Object.fromEntries(
+    RESOURCES.map((resource) => [resource, ALL_ACTIONS.filter((a) => allowed(resource, a))]),
+  ) as Record<Resource, Action[]>;
 }

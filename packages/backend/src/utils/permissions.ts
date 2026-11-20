@@ -7,7 +7,26 @@ import type { Action, Resource } from "../types/user";
 export type Role = "Owner" | "Admin" | "Accountant" | "Viewer";
 export const ROLES: Role[] = ["Owner", "Admin", "Accountant", "Viewer"];
 
-const ALL_ACTIONS: Action[] = ["read", "create", "update", "delete", "publish", "void", "export"];
+export const ALL_ACTIONS: Action[] = [
+  "read",
+  "create",
+  "update",
+  "delete",
+  "publish",
+  "void",
+  "export",
+];
+
+export const RESOURCES: Resource[] = [
+  "invoices",
+  "customers",
+  "products",
+  "expenses",
+  "templates",
+  "settings",
+  "tax_definitions",
+  "users",
+];
 
 const READ_ACTIONS: Action[] = ["read", "export"];
 
@@ -31,6 +50,7 @@ const ROLE_SPECS: Record<Role, RoleSpec> = {
       invoices: "*",
       customers: "*",
       products: "*",
+      expenses: "*",
       tax_definitions: "*",
       templates: "*",
       settings: ["read", "update"],
@@ -44,6 +64,7 @@ const ROLE_SPECS: Record<Role, RoleSpec> = {
       invoices: ALL_ACTIONS,
       customers: ALL_ACTIONS,
       products: ALL_ACTIONS,
+      expenses: ALL_ACTIONS,
       tax_definitions: ["read"],
       templates: ["read"],
       settings: ["read"],
@@ -54,6 +75,7 @@ const ROLE_SPECS: Record<Role, RoleSpec> = {
       invoices: READ_ACTIONS,
       customers: READ_ACTIONS,
       products: READ_ACTIONS,
+      expenses: READ_ACTIONS,
       tax_definitions: ["read"],
       templates: ["read"],
       settings: ["read"],

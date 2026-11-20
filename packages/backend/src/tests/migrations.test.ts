@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import { dbStorage } from "../database/connection";
 import {
@@ -7,6 +7,7 @@ import {
   runMigrations,
   setMigrationBackupsEnabled,
 } from "../database/migrations";
+import { logger } from "../utils/logger";
 
 const TEST_DB = "./data/test-migrations.db";
 
@@ -297,5 +298,248 @@ describe("schema migration runner", () => {
       `)
         .run(),
     ).toThrow();
+  });
+
+  test("migrations reach version 36", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(36);
+  });
+
+  test("version 36 adds the service date columns to an existing invoice", () => {
+    runWith(db, () => runMigrations());
+    db.exec("DELETE FROM schema_migrations WHERE version >= 36");
+    db.exec("ALTER TABLE invoices DROP COLUMN service_date");
+    db.exec("ALTER TABLE invoices DROP COLUMN service_period_start");
+    db.exec("ALTER TABLE invoices DROP COLUMN service_period_end");
+    db.run("INSERT INTO customers (id, name) VALUES ('c1', 'Kunde GmbH')");
+    db.run(
+      "INSERT INTO invoices (id, invoice_number, customer_id, issue_date) VALUES ('i1', 'RE-1', 'c1', '2026-11-07')",
+    );
+
+    runWith(db, () => runMigrations());
+
+    const row = db
+      .query(
+        "SELECT invoice_number, service_date, service_period_start, service_period_end FROM invoices WHERE id = 'i1'",
+      )
+      .get() as Record<string, string | null>;
+    expect(row).toEqual({
+      invoice_number: "RE-1",
+      service_date: null,
+      service_period_start: null,
+      service_period_end: null,
+    });
+  });
+
+  test("the reduced-rate VAT category AA becomes S (EN 16931)", () => {
+    runWith(db, () => runMigrations());
+    db.exec("DELETE FROM schema_migrations WHERE version >= 35");
+    db.run(
+      "INSERT INTO tax_definitions (id, name, rate, category_code) VALUES ('t7', 'USt 7 %', 7, 'AA')",
+    );
+    runWith(db, () => runMigrations());
+    const row = db.query("SELECT category_code FROM tax_definitions WHERE id = 't7'").get() as {
+      category_code: string;
+    };
+    expect(row.category_code).toBe("S");
+  });
+
+  test("customer_payment_methods has the expected shape", () => {
+    runWith(db, () => runMigrations());
+    const cols = (
+      db.query("SELECT name FROM pragma_table_info('customer_payment_methods')").all() as {
+        name: string;
+      }[]
+    ).map((r) => r.name);
+    for (const c of [
+      "id",
+      "customer_id",
+      "gateway",
+      "gateway_customer_id",
+      "gateway_method_id",
+      "brand",
+      "last4",
+      "exp_month",
+      "exp_year",
+      "is_default",
+      "consent_text",
+      "consent_at",
+      "created_at",
+    ]) {
+      expect(cols).toContain(c);
+    }
+  });
+
+  test("auto_bill_attempts has the expected shape", () => {
+    runWith(db, () => runMigrations());
+    const cols = (
+      db.query("SELECT name FROM pragma_table_info('auto_bill_attempts')").all() as {
+        name: string;
+      }[]
+    ).map((r) => r.name);
+    for (const c of [
+      "id",
+      "invoice_id",
+      "recurring_id",
+      "payment_method_id",
+      "attempt_no",
+      "status",
+      "gateway_reference",
+      "error_code",
+      "error_message",
+      "next_retry_at",
+      "created_at",
+    ]) {
+      expect(cols).toContain(c);
+    }
+  });
+
+  test("payments dedupe index exists", () => {
+    runWith(db, () => runMigrations());
+    const idx = db
+      .query("SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?")
+      .get("ux_payments_invoice_reference") as { name: string } | null;
+    expect(idx).toBeTruthy();
+  });
+
+  test("migration 33 dedupes duplicate (invoice_id, reference) payments, keeping the older row", () => {
+    // Run the full chain once (this already applies migration 33 against an
+    // empty payments table). To prove the dedupe branch itself, roll back
+    // just that migration's effects, seed dirty data, then let runMigrations()
+    // re-apply version 33 against it.
+    runWith(db, () => runMigrations());
+    db.exec("DROP INDEX IF EXISTS ux_payments_invoice_reference");
+    db.exec("DELETE FROM schema_migrations WHERE version >= 33");
+
+    db.exec(`
+      INSERT INTO customers (id, name) VALUES ('cust1', 'Test Co');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date)
+        VALUES ('inv1', 'INV-0001', 'cust1', '2026-01-01');
+    `);
+
+    // Two payments sharing (invoice_id, reference): a genuine duplicate pair
+    // from, e.g., a retried webhook. pay-old is inserted first so it holds
+    // the lower rowid and must be the one the dedupe keeps.
+    db.query(`
+      INSERT INTO payments (id, invoice_id, amount, payment_date, reference)
+      VALUES ('pay-old', 'inv1', 100, '2026-01-01', 'ref-dup')
+    `).run();
+    db.query(`
+      INSERT INTO payments (id, invoice_id, amount, payment_date, reference)
+      VALUES ('pay-new', 'inv1', 100, '2026-01-02', 'ref-dup')
+    `).run();
+    // Control row: different reference, must survive untouched.
+    db.query(`
+      INSERT INTO payments (id, invoice_id, amount, payment_date, reference)
+      VALUES ('pay-control', 'inv1', 50, '2026-01-03', 'ref-control')
+    `).run();
+    // Two rows with a NULL reference. The index is partial (WHERE reference
+    // IS NOT NULL) and the DELETE also filters on reference IS NOT NULL, so
+    // neither should ever be considered a duplicate of the other.
+    db.query(`
+      INSERT INTO payments (id, invoice_id, amount, payment_date, reference)
+      VALUES ('pay-null-a', 'inv1', 25, '2026-01-04', NULL)
+    `).run();
+    db.query(`
+      INSERT INTO payments (id, invoice_id, amount, payment_date, reference)
+      VALUES ('pay-null-b', 'inv1', 25, '2026-01-05', NULL)
+    `).run();
+
+    const rowidOf = (id: string) =>
+      (db.query("SELECT rowid as r FROM payments WHERE id = ?").get(id) as { r: number }).r;
+    const oldRowid = rowidOf("pay-old");
+    const newRowid = rowidOf("pay-new");
+    expect(oldRowid).toBeLessThan(newRowid);
+
+    const warnSpy = spyOn(logger, "warn");
+    runWith(db, () => runMigrations());
+
+    // Exactly one of the duplicate pair remains, and it is the older row.
+    const dupRows = db.query("SELECT id FROM payments WHERE reference = 'ref-dup'").all() as {
+      id: string;
+    }[];
+    expect(dupRows.length).toBe(1);
+    expect(dupRows[0].id).toBe("pay-old");
+
+    // The control row is untouched.
+    const control = db.query("SELECT id FROM payments WHERE id = 'pay-control'").get() as {
+      id: string;
+    } | null;
+    expect(control?.id).toBe("pay-control");
+
+    // Both NULL-reference rows survive untouched.
+    const nullRows = db.query("SELECT id FROM payments WHERE reference IS NULL").all() as {
+      id: string;
+    }[];
+    expect(nullRows.map((r) => r.id).sort()).toEqual(["pay-null-a", "pay-null-b"]);
+
+    // The unique index is (re-)created.
+    const idx = db
+      .query("SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?")
+      .get("ux_payments_invoice_reference") as { name: string } | null;
+    expect(idx?.name).toBe("ux_payments_invoice_reference");
+
+    // The migration logged the removal with the correct count.
+    expect(warnSpy).toHaveBeenCalledWith(
+      { removed: 1 },
+      "Removed duplicate payment rows before adding the reference index",
+    );
+    warnSpy.mockRestore();
+  });
+
+  test("migration 33 recalculates amount_paid for an invoice whose dedupe destroyed a genuine partial payment", () => {
+    // Two GENUINE partial payments on the same invoice, both tagged with the
+    // same free text reference ("cash") because that is all the user typed
+    // into the manual payment endpoint. The dedupe cannot tell this apart
+    // from a retried webhook and still has to remove one to satisfy the
+    // unique index, but afterwards invoices.amount_paid must reflect the rows
+    // that actually survived, not the stale pre-dedupe total.
+    runWith(db, () => runMigrations());
+    db.exec("DROP INDEX IF EXISTS ux_payments_invoice_reference");
+    db.exec("DELETE FROM schema_migrations WHERE version >= 33");
+
+    db.exec(`
+      INSERT INTO customers (id, name) VALUES ('cust2', 'Recalc Co');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date, status, total, amount_paid)
+        VALUES ('inv2', 'INV-0002', 'cust2', '2026-01-01', 'partially_paid', 300, 120);
+    `);
+
+    // pay-cash-1 (50) and pay-cash-2 (70) are two real payments, correctly
+    // summed into the invoice's seeded amount_paid of 120 before migration.
+    db.query(`
+      INSERT INTO payments (id, invoice_id, amount, payment_date, reference)
+      VALUES ('pay-cash-1', 'inv2', 50, '2026-01-01', 'cash')
+    `).run();
+    db.query(`
+      INSERT INTO payments (id, invoice_id, amount, payment_date, reference)
+      VALUES ('pay-cash-2', 'inv2', 70, '2026-01-05', 'cash')
+    `).run();
+
+    const warnSpy = spyOn(logger, "warn");
+    runWith(db, () => runMigrations());
+
+    // The dedupe kept the older row and removed the newer one, exactly like
+    // the existing dedupe test, even though both were genuine payments.
+    const remaining = db.query("SELECT id FROM payments WHERE invoice_id = 'inv2'").all() as {
+      id: string;
+    }[];
+    expect(remaining.map((r) => r.id)).toEqual(["pay-cash-1"]);
+
+    // amount_paid must now match the SUM of the surviving rows (50), not the
+    // stale pre-dedupe value (120) the invoice was seeded with, and status
+    // must be recalculated the same way the app would.
+    const invoice = db
+      .query("SELECT amount_paid, status FROM invoices WHERE id = 'inv2'")
+      .get() as { amount_paid: number; status: string };
+    expect(invoice.amount_paid).toBe(50);
+    expect(invoice.status).toBe("partially_paid");
+
+    // The removed row's invoice_id, reference and amount are logged, not just
+    // a count, so an operator can reconcile a genuine payment the dedupe had
+    // to remove.
+    expect(warnSpy).toHaveBeenCalledWith(
+      { removedRows: [{ invoice_id: "inv2", reference: "cash", amount: 70 }] },
+      "Duplicate payment rows removed by migration 33, reconcile manually if any were genuine partial payments",
+    );
+    warnSpy.mockRestore();
   });
 });

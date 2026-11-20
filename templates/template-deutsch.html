@@ -3,12 +3,6 @@
   <head>
     <meta charset="utf-8" />
     <meta name="format-detection" content="telephone=no,address=no,date=no" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
     <style>
       @page {
         size: A4;
@@ -313,8 +307,12 @@
           <div><strong>Rechnung Nr.:</strong> {{invoice_number}}</div>
           <div><strong>Datum:</strong> {{issue_date}}</div>
           {{#due_date}}<div><strong>Zahlbar bis:</strong> {{due_date}}</div>{{/due_date}}
+          {{#service_date}}<div><strong>Leistungsdatum:</strong> {{service_date}}</div>{{/service_date}}
+          {{#service_period}}<div><strong>Leistungszeitraum:</strong> {{service_period.start}} bis {{service_period.end}}</div>{{/service_period}}
+          {{^service_date}}{{^service_period}}
           {{#notes}}<div><strong>Leistungszeitraum:</strong> {{notes}}</div>{{/notes}}
           {{^notes}}<div><strong>Leistungsdatum:</strong> entspricht dem Rechnungsdatum</div>{{/notes}}
+          {{/service_period}}{{/service_date}}
           <div class="hint">Bitte bei Zahlungen und Schriftverkehr angeben.</div>
         </div>
       </div>

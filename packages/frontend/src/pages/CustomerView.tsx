@@ -1,9 +1,12 @@
 import { DollarSign, FileText, Pencil, Receipt } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerStatementDialog } from "@/components/customers/CustomerStatementDialog";
+import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,8 +18,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { STATUS_COLORS } from "@/lib/constants";
+import { formatApiError } from "@/lib/format-api-error";
+import { sumOutstanding } from "@/lib/outstanding";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
@@ -26,11 +32,15 @@ import { formatCurrency, formatDate } from "@/lib/utils";
  */
 export default function CustomerView() {
   const { t } = useTranslation();
+  const canEdit = useCan()("customers", "update");
   const { id } = useParams();
   const navigate = useNavigate();
   const [customer, setCustomer] = useState<any | null>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [statementOpen, setStatementOpen] = useState(false);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[]>([]);
+  const [removingMethodId, setRemovingMethodId] = useState<string | null>(null);
+  const [removingMethod, setRemovingMethod] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -46,7 +56,22 @@ export default function CustomerView() {
       }
     });
     api.listInvoices({ customer_id: id, limit: "50" }).then((r) => setInvoices(r.data.items));
+    api.getCustomerPaymentMethods(id).then((r) => setPaymentMethods(r.data));
   }, [id]);
+
+  const handleRemoveMethod = async () => {
+    if (!id || !removingMethodId) return;
+    setRemovingMethod(true);
+    try {
+      await api.deleteCustomerPaymentMethod(id, removingMethodId);
+      setPaymentMethods((prev) => prev.filter((m) => m.id !== removingMethodId));
+      setRemovingMethodId(null);
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setRemovingMethod(false);
+    }
+  };
 
   if (!customer) {
     return (
@@ -57,9 +82,7 @@ export default function CustomerView() {
     );
   }
 
-  const outstanding = invoices
-    .filter((inv: any) => inv.status === "sent" || inv.status === "overdue")
-    .reduce((sum: number, inv: any) => sum + inv.total, 0);
+  const outstanding = sumOutstanding(invoices);
 
   const addressParts = [
     customer.address_line1,
@@ -96,10 +119,12 @@ export default function CustomerView() {
             <Receipt className="h-4 w-4" />
             {t("customers.statement")}
           </Button>
-          <Button size="sm" onClick={() => navigate(`/customers/${id}/edit`)}>
-            <Pencil className="h-4 w-4" />
-            {t("common.edit")}
-          </Button>
+          {canEdit && (
+            <Button size="sm" onClick={() => navigate(`/customers/${id}/edit`)}>
+              <Pencil className="h-4 w-4" />
+              {t("common.edit")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -140,6 +165,18 @@ export default function CustomerView() {
                   <p className="mt-1 whitespace-pre-wrap">{customer.notes}</p>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">{t("portal.saved_cards")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PaymentMethodList
+                methods={paymentMethods}
+                onRemove={canEdit ? (methodId) => setRemovingMethodId(methodId) : undefined}
+              />
             </CardContent>
           </Card>
         </div>
@@ -230,6 +267,19 @@ export default function CustomerView() {
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={removingMethodId !== null}
+        onOpenChange={(o) => {
+          if (!o) setRemovingMethodId(null);
+        }}
+        title={t("portal.remove_card")}
+        description={t("portal.remove_card_confirm")}
+        variant="destructive"
+        confirmLabel={t("portal.remove_card")}
+        onConfirm={handleRemoveMethod}
+        loading={removingMethod}
+      />
     </div>
   );
 }

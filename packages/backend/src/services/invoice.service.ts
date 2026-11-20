@@ -21,6 +21,7 @@ import { getBaseCurrency } from "./exchange-rate.service";
 import { applyLateFees } from "./late-fee.service";
 import { recordPayment as recordPaymentService } from "./payment.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
+import { lineTaxRate } from "./tax.service";
 
 /**
  * Rate to store on an invoice: forced to 1 when it's already in the base
@@ -55,6 +56,9 @@ interface CreateInvoiceData {
   customer_id: string;
   issue_date: string;
   due_date?: string | null;
+  service_date?: string | null;
+  service_period_start?: string | null;
+  service_period_end?: string | null;
   invoice_number?: string;
   type?: "invoice" | "credit_note";
   reference_invoice_id?: string | null;
@@ -65,8 +69,8 @@ interface CreateInvoiceData {
   discount_type?: string | null;
   discount_value?: number;
   cash_discount_type?: string | null;
-  cash_discount_value?: number;
-  cash_discount_days?: number;
+  cash_discount_value?: number | null;
+  cash_discount_days?: number | null;
   locale?: string | null;
   template_id?: string | null;
   tags?: string[];
@@ -283,11 +287,16 @@ export function getInvoice(id: string): InvoiceWithItems | null {
   const db = getDb();
   const invoice = db
     .query(
-      `SELECT i.*, c.name as customer_name, c.email as customer_email, c.id as cust_id
+      `SELECT i.*, c.name as customer_name, c.email as customer_email, c.language as customer_language, c.id as cust_id
      FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id WHERE i.id = ?`,
     )
     .get(id) as
-    | (Invoice & { customer_name: string; customer_email: string | null; cust_id: string })
+    | (Invoice & {
+        customer_name: string;
+        customer_email: string | null;
+        customer_language: string | null;
+        cust_id: string;
+      })
     | null;
 
   if (!invoice) return null;
@@ -307,6 +316,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
       id: invoice.cust_id,
       name: invoice.customer_name,
       email: invoice.customer_email,
+      language: invoice.customer_language,
     },
   };
 }
@@ -321,20 +331,22 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
     // Use provided number, or generate a draft placeholder for new drafts
     const invoiceNumber = data.invoice_number || generateDraftNumber();
 
-    // Calculate totals
-    const itemInputs = data.items.map((item) => ({
+    // Totals use the same rate each line is stored with.
+    const rates = data.items.map((item) => lineTaxRate(item, "definition"));
+    const itemInputs = data.items.map((item, i) => ({
       quantity: item.quantity,
       unit_price: item.unit_price,
-      tax_rate: item.tax_rate ?? 0,
+      tax_rate: rates[i],
     }));
     const totals = calculateInvoiceTotals(itemInputs, data.discount_type, data.discount_value);
 
     db.run(
       `INSERT INTO invoices (id, invoice_number, customer_id, status, type, reference_invoice_id,
-       issue_date, due_date, subtotal, tax_total, discount_type, discount_value, discount_amount,
+       issue_date, due_date, service_date, service_period_start, service_period_end,
+       subtotal, tax_total, discount_type, discount_value, discount_amount,
        cash_discount_type, cash_discount_value, cash_discount_days,
        total, notes, payment_terms, currency, exchange_rate, locale, template_id)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         invoiceId,
         invoiceNumber,
@@ -343,6 +355,9 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
         data.reference_invoice_id || null,
         data.issue_date,
         data.due_date || null,
+        data.service_date || null,
+        data.service_period_start || null,
+        data.service_period_end || null,
         totals.subtotal,
         totals.tax_total,
         data.discount_type || null,
@@ -368,16 +383,9 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
-    for (const item of data.items) {
+    for (const [i, item] of data.items.entries()) {
       const itemId = crypto.randomBytes(16).toString("hex");
-      // Resolve tax rate from definition if tax_id is provided
-      let taxRate = item.tax_rate ?? 0;
-      if (item.tax_id) {
-        const taxDef = db
-          .query("SELECT rate FROM tax_definitions WHERE id = ?")
-          .get(item.tax_id) as { rate: number } | null;
-        if (taxDef) taxRate = taxDef.rate;
-      }
+      const taxRate = rates[i];
       const calc = calculateLineItem({
         quantity: item.quantity,
         unit_price: item.unit_price,
@@ -409,24 +417,63 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
 
 export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithItems | null {
   const db = getDb();
-  const cashDiscount = normalizeCashDiscount(data);
-  const existing = db.query("SELECT id, status FROM invoices WHERE id = ?").get(id) as {
+  const existing = db
+    .query(
+      `SELECT id, status, cash_discount_type, cash_discount_value, cash_discount_days,
+       service_date, service_period_start, service_period_end FROM invoices WHERE id = ?`,
+    )
+    .get(id) as {
     id: string;
     status: string;
+    cash_discount_type: string | null;
+    cash_discount_value: number;
+    cash_discount_days: number;
+    service_date: string | null;
+    service_period_start: string | null;
+    service_period_end: string | null;
   } | null;
   if (!existing || existing.status !== "draft") return null;
 
+  // The service date fields are replaced together: a body without any of them
+  // keeps the stored ones (older clients and the mobile app do not send them),
+  // a body with any of them sets all three (a missing one becomes null).
+  const service =
+    data.service_date === undefined &&
+    data.service_period_start === undefined &&
+    data.service_period_end === undefined
+      ? existing
+      : data;
+
+  // Cash-discount fields are optional on update: a field the client leaves
+  // out keeps its stored value (older clients do not send them), while an
+  // explicit null clears it. Normalising afterwards drops a stale value or
+  // day count once the type is gone.
+  const cashDiscount = normalizeCashDiscount({
+    ...data,
+    cash_discount_type:
+      data.cash_discount_type === undefined ? existing.cash_discount_type : data.cash_discount_type,
+    cash_discount_value:
+      data.cash_discount_value === undefined
+        ? existing.cash_discount_value
+        : data.cash_discount_value,
+    cash_discount_days:
+      data.cash_discount_days === undefined ? existing.cash_discount_days : data.cash_discount_days,
+  } as CreateInvoiceData);
+
   // Wrap in transaction for atomicity
   db.transaction(() => {
-    const itemInputs = data.items.map((item) => ({
+    // Totals use the same rate each line is stored with.
+    const rates = data.items.map((item) => lineTaxRate(item, "line"));
+    const itemInputs = data.items.map((item, i) => ({
       quantity: item.quantity,
       unit_price: item.unit_price,
-      tax_rate: item.tax_rate ?? 0,
+      tax_rate: rates[i],
     }));
     const totals = calculateInvoiceTotals(itemInputs, data.discount_type, data.discount_value);
 
     db.run(
       `UPDATE invoices SET customer_id = ?, issue_date = ?, due_date = ?,
+       service_date = ?, service_period_start = ?, service_period_end = ?,
        subtotal = ?, tax_total = ?, discount_type = ?, discount_value = ?,
        discount_amount = ?, cash_discount_type = ?, cash_discount_value = ?,
        cash_discount_days = ?, total = ?, notes = ?, payment_terms = ?,
@@ -435,6 +482,9 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         data.customer_id,
         data.issue_date,
         data.due_date || null,
+        service.service_date || null,
+        service.service_period_start || null,
+        service.service_period_end || null,
         totals.subtotal,
         totals.tax_total,
         data.discount_type || null,
@@ -462,12 +512,12 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
-    for (const item of data.items) {
+    for (const [i, item] of data.items.entries()) {
       const itemId = crypto.randomBytes(16).toString("hex");
       const calc = calculateLineItem({
         quantity: item.quantity,
         unit_price: item.unit_price,
-        tax_rate: item.tax_rate ?? 0,
+        tax_rate: rates[i],
       });
       itemStmt.run(
         itemId,
@@ -478,7 +528,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         item.unit_price,
         item.unit || "piece",
         item.tax_id || null,
-        item.tax_rate ?? 0,
+        rates[i],
         calc.tax_amount,
         calc.line_total,
         item.sort_order ?? 0,
@@ -557,12 +607,26 @@ export function listTrashedInvoices(params: {
   };
 }
 
+/**
+ * Statuses an invoice can be published (given a public share link) in, and
+ * stay reachable through that link. A partly paid invoice still has a balance
+ * the customer needs to see and pay, so it is shareable like `sent`.
+ * Drafts and voided invoices are never public.
+ */
+export const SHAREABLE_STATUSES: readonly string[] = [
+  "sent",
+  "partially_paid",
+  "paid",
+  "overdue",
+  "complete",
+];
+
 export function publishInvoice(id: string): InvoiceWithItems | null {
   const db = getDb();
   const existing = db
     .query("SELECT status, share_token FROM invoices WHERE id = ? AND deleted_at IS NULL")
     .get(id) as { status: string; share_token: string | null } | null;
-  if (!existing || !["sent", "paid", "overdue", "complete"].includes(existing.status)) return null;
+  if (!existing || !SHAREABLE_STATUSES.includes(existing.status)) return null;
 
   const shareToken = existing.share_token || crypto.randomBytes(16).toString("hex");
   db.run(
@@ -636,6 +700,37 @@ export function markComplete(id: string): InvoiceWithItems | null {
   return getInvoice(id);
 }
 
+/**
+ * Put an invoice into the state a delivery email needs: numbered, sent, and
+ * publicly reachable.
+ *
+ * Order matters and is the whole point of this function. `publishInvoice`
+ * refuses anything still in `draft`, so the status has to leave draft first,
+ * and publishing is what mints the `share_token` the email links to. Calling
+ * them the other way round (as the send route did) leaves a draft `sent` but
+ * unpublished with no token, and the customer gets an email with no way to
+ * view or pay the invoice.
+ *
+ * For a draft, or an invoice already in a status `publishInvoice` accepts
+ * (`SHAREABLE_STATUSES`), the invoice ends up `sent` (or
+ * unchanged, if it already left draft), `is_published = 1`, and holding a
+ * non-null `share_token`. For any other status, such as `voided`,
+ * `publishInvoice` silently no-ops and the invoice is left as it was.
+ *
+ * Idempotent: an already-sent, already-published invoice is returned unchanged.
+ * Returns the re-read row, because both writes happen after the caller's copy
+ * was loaded.
+ */
+export function finaliseForSending(id: string): InvoiceWithItems | null {
+  const existing = getInvoice(id);
+  if (!existing) return null;
+
+  if (existing.status === "draft") markSent(id);
+  if (!existing.is_published) publishInvoice(id);
+
+  return getInvoice(id);
+}
+
 export function markSent(id: string): InvoiceWithItems | null {
   const db = getDb();
   const existing = db
@@ -700,6 +795,7 @@ export function duplicateInvoice(id: string): InvoiceWithItems | null {
   const existing = getInvoice(id);
   if (!existing) return null;
 
+  // The service date is not copied: a duplicate bills a new supply.
   return createInvoice({
     customer_id: existing.customer_id,
     type: "invoice",
@@ -939,8 +1035,17 @@ export function createCreditNote(
     invoice_number: generateCreditNoteNumber(),
     issue_date: todayIso(),
     due_date: null,
+    // The credit note corrects the same supply, so it keeps its date.
+    service_date: source.service_date,
+    service_period_start: source.service_period_start,
+    service_period_end: source.service_period_end,
     notes: `Credit note for invoice ${source.invoice_number}`,
     currency: source.currency,
+    // Same rate and document discount as the invoice, so the credit note
+    // reverses exactly what was charged.
+    exchange_rate: source.exchange_rate,
+    discount_type: source.discount_type,
+    discount_value: source.discount_value,
     locale: source.locale,
     template_id: source.template_id,
     items: source.items.map((item) => ({
@@ -1004,7 +1109,7 @@ export function getInvoiceByShareToken(shareToken: string): InvoiceWithItems | n
 
   if (!invoice) return null;
   if (!invoice.is_published) return null;
-  if (!["sent", "paid", "overdue", "complete"].includes(invoice.status)) return null;
+  if (!SHAREABLE_STATUSES.includes(invoice.status)) return null;
 
   return getInvoice(invoice.id);
 }

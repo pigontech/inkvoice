@@ -1,8 +1,13 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { isEmailConfigured, sendEmail, testConnection } from "../services/email.service";
-import { getAllSettings, updateSettings } from "../services/settings.service";
+import {
+  getAllSettings,
+  stripInternalSettings,
+  updateSettings,
+} from "../services/settings.service";
 import { isSepaIban, isValidBic, normalizeBic, normalizeIban } from "../utils/epc-qr";
+import { isDestructiveDbOpsEnabled } from "./export";
 
 const settings = new Hono();
 
@@ -13,6 +18,7 @@ settings.get("/", async (c) => {
     data: {
       ...getAllSettings(),
       email_configured: emailConfigured ? "true" : "false",
+      destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
     },
   });
 });
@@ -50,6 +56,7 @@ const ALLOWED_SETTINGS = new Set([
   "email_footer_text",
   "email_attach_pdf",
   "notify_on_invoice_view",
+  "notify_on_auto_bill_failure",
   "invoice_email_subject",
   "invoice_email_body",
   "late_fee_enabled",
@@ -93,7 +100,7 @@ const PATTERN_COUNTER_TOKEN = /\{SEQ\d*\}|\{RAND4\}/;
 
 settings.put("/", async (c) => {
   const raw = await c.req.json().catch(() => null);
-  const parsed = z.record(z.unknown()).safeParse(raw);
+  const parsed = z.record(z.string(), z.unknown()).safeParse(raw);
   if (!parsed.success || raw === null || typeof raw !== "object") {
     return c.json({ success: false, error: "Invalid JSON body" }, 400);
   }
@@ -168,7 +175,11 @@ settings.put("/", async (c) => {
   const emailConfigured = await isEmailConfigured();
   return c.json({
     success: true,
-    data: { ...data, email_configured: emailConfigured ? "true" : "false" },
+    data: {
+      ...data,
+      email_configured: emailConfigured ? "true" : "false",
+      destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
+    },
   });
 });
 

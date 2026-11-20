@@ -1,17 +1,28 @@
+import type Stripe from "stripe";
 import {
   constructWebhookEvent,
   createCheckoutSession,
   handlePaymentSuccess,
   isStripeConfigured,
+  saveMethodFromCheckoutSession,
+  chargeOffSession as stripeChargeOffSession,
 } from "../stripe.service";
-import type { CheckoutContext, PaymentGateway, WebhookRequest, WebhookResult } from "./types";
+import type {
+  CheckoutContext,
+  OffSessionContext,
+  OffSessionResult,
+  PaymentGateway,
+  WebhookRequest,
+  WebhookResult,
+} from "./types";
 
 // Adapter that exposes the existing Stripe service through the gateway
-// interface. The underlying `stripe.service.ts` is intentionally left
-// unchanged so a downstream overlay, which imports it directly, keeps working.
+// interface. The exported functions of `stripe.service.ts` keep their
+// signatures so a downstream overlay, which imports it directly, keeps working.
 export const stripeGateway: PaymentGateway = {
   id: "stripe",
   label: "Stripe",
+  supportsAutoBill: true,
 
   isConfigured: isStripeConfigured,
 
@@ -27,6 +38,9 @@ export const stripeGateway: PaymentGateway = {
       locale: ctx.locale,
       successUrl: ctx.successUrl,
       cancelUrl: ctx.cancelUrl,
+      save_card: ctx.save_card,
+      customerId: ctx.customerId,
+      consentText: ctx.consentText,
     });
   },
 
@@ -36,9 +50,15 @@ export const stripeGateway: PaymentGateway = {
 
     const event = await constructWebhookEvent(rawBody, signature);
     if (event.type === "checkout.session.completed") {
-      handlePaymentSuccess(event.data.object as never);
-      return { handled: true, recorded: true };
+      const session = event.data.object as Stripe.Checkout.Session;
+      const recorded = handlePaymentSuccess(session as never);
+      await saveMethodFromCheckoutSession(session);
+      return { handled: true, recorded };
     }
     return { handled: false, recorded: false };
+  },
+
+  chargeOffSession(ctx: OffSessionContext): Promise<OffSessionResult> {
+    return stripeChargeOffSession(ctx);
   },
 };
