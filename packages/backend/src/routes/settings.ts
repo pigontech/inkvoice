@@ -16,7 +16,7 @@ settings.get("/", async (c) => {
   return c.json({
     success: true,
     data: {
-      ...getAllSettings(),
+      ...stripInternalSettings(getAllSettings()),
       email_configured: emailConfigured ? "true" : "false",
       destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
     },
@@ -171,7 +171,7 @@ settings.put("/", async (c) => {
   }
 
   updateSettings(filtered);
-  const data = getAllSettings();
+  const data = stripInternalSettings(getAllSettings());
   const emailConfigured = await isEmailConfigured();
   return c.json({
     success: true,
