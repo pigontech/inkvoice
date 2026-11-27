@@ -162,7 +162,7 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
       subject,
       html: `<p>Dear ${quote.customer?.name || "Customer"},</p>
 <p>Please find your quote <strong>${quote.quote_number}</strong> for <strong>${formatCurrency(quote.total, quote.currency)}</strong>.</p>
-${publicUrl ? `<p><a href="${publicUrl}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">View Quote</a></p>` : ""}
+${publicUrl ? `<p><a href="${publicUrl}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">View Quote</a></p>` : ""}
 ${body.message ? `<p>${body.message}</p>` : ""}`,
       text: `Quote ${quote.quote_number} - ${formatCurrency(quote.total, quote.currency)}\n${publicUrl ? `View: ${publicUrl}` : ""}`,
       from: typeof body.from === "string" && body.from.trim() ? body.from.trim() : undefined,

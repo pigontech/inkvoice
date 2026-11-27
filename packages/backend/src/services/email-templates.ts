@@ -49,7 +49,7 @@ export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): {
   const subject = `Invoice ${ctx.invoice_number} from ${fromName}`;
 
   const linkHtml = ctx.public_url
-    ? `<p><a href="${ctx.public_url}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">View Invoice</a></p>`
+    ? `<p><a href="${ctx.public_url}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">View Invoice</a></p>`
     : "";
   const linkText = ctx.public_url ? `\nView invoice: ${ctx.public_url}` : "";
 
@@ -183,7 +183,7 @@ export function passwordResetEmail(ctx: PasswordResetEmailContext): {
 <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#1a1a1a;">
   <h2>Password reset</h2>
   <p>A password reset was requested for <strong>${ctx.email}</strong>.</p>
-  <p><a href="${ctx.reset_url}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">Reset password</a></p>
+  <p><a href="${ctx.reset_url}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">Reset password</a></p>
   <p style="color:#666;">This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email.</p>
 </div>`.trim();
 
@@ -249,7 +249,7 @@ export function portalWelcomeEmail(ctx: PortalWelcomeContext): {
 <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;">
   <h2>Welcome, ${ctx.customer_name}</h2>
   <p>${fromName} has enabled a private portal where you can view all your invoices in one place, download copies, and message us if anything looks off.</p>
-  <p><a href="${ctx.portal_url}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">Open my portal</a></p>
+  <p><a href="${ctx.portal_url}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">Open my portal</a></p>
   <p style="color:#666;font-size:13px;">Bookmark this link — it doesn't require a password and will remain valid as long as portal access is on.</p>
   ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${footer}</p>` : ""}
 </div>`.trim();
