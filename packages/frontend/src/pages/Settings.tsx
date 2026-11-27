@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/hooks/use-palette";
 import { type Language, languages, useTranslation } from "@/i18n";
 import { COUNTRIES } from "@/lib/countries";
 import { formatApiError } from "@/lib/format-api-error";
@@ -152,6 +153,8 @@ export default function Settings() {
     try {
       const res = await api.updateSettings(settings);
       setSettings(res.data);
+      // Show a new install-wide theme right away instead of on the next load.
+      setInstallPalette(res.data.default_palette);
       await useSettingsStore.getState().fetchSettings();
       if (pendingLanguage !== language) {
         setLanguage(pendingLanguage);
@@ -398,6 +401,22 @@ export default function Settings() {
                   {(Object.entries(languages) as [Language, string][]).map(([code, name]) => (
                     <option key={code} value={code}>
                       {name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField
+                label={t("settings.default_theme")}
+                hint={t("settings.default_theme_hint")}
+              >
+                <select
+                  value={parsePalette(settings.default_palette) ?? BUILT_IN_PALETTE}
+                  onChange={(e) => setSettings({ ...settings, default_palette: e.target.value })}
+                  className="form-select"
+                >
+                  {PALETTES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {t(p.labelKey)}
                     </option>
                   ))}
                 </select>

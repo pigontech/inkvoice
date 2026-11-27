@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { setOnUpgradeRequired } from "@/api/client";
+import { api, setOnUpgradeRequired } from "@/api/client";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { type Action, type Resource, useCan } from "@/hooks/use-can";
+import { setInstallPalette } from "@/hooks/use-palette";
 import Login from "@/pages/Login";
 import { getRoutes } from "@/route-registry";
 import { useAuthStore } from "@/stores/auth.store";
@@ -142,6 +143,16 @@ function App() {
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
+
+  // The install-wide theme is public, so it is read before sign-in and the
+  // login, portal and shared document pages follow it too. Until it arrives
+  // the page shows the value cached by the last visit (see initPalette).
+  useEffect(() => {
+    api
+      .getPublicConfig()
+      .then((res) => setInstallPalette(res.data.default_palette))
+      .catch(() => {});
+  }, []);
 
   // Settings drive the onboarding redirect, so refresh whenever the user changes.
   useEffect(() => {

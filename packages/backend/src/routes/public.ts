@@ -9,7 +9,13 @@ import {
   listEnabledGatewayMeta,
 } from "../services/payment-gateways/registry";
 import * as quoteService from "../services/quote.service";
-import { getAllSettings, getSetting } from "../services/settings.service";
+import {
+  BUILT_IN_PALETTE,
+  getAllSettings,
+  getDefaultPalette,
+  getSetting,
+  type Palette,
+} from "../services/settings.service";
 import { isStripeConfigured } from "../services/stripe.service";
 import { outstandingBalance } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
@@ -36,6 +42,18 @@ export function setPublicConfigExtender(fn: PublicConfigExtender | null): void {
   publicConfigExtender = fn;
 }
 
+// The palette is the one field of the public config read from the database,
+// and it is only cosmetic. Where no settings table answers the request (the
+// shared sign-in host of a multi-tenant deployment), report the built-in look
+// instead of failing the whole config.
+function publicDefaultPalette(): Palette {
+  try {
+    return getDefaultPalette();
+  } catch {
+    return BUILT_IN_PALETTE;
+  }
+}
+
 // What an unauthenticated visitor is allowed to know about this instance.
 // Everything here answers before auth, so it is permanently public — keep the
 // payload minimal.
@@ -56,6 +74,9 @@ publicRoutes.get("/config", (c) => {
         : null,
     oidc_enabled: env.OIDC_ENABLED,
     oidc_provider_name: env.OIDC_PROVIDER_NAME || null,
+    // The install-wide color theme, so the pages shown before sign-in (login,
+    // customer portal, shared invoices and quotes) already wear it.
+    default_palette: publicDefaultPalette(),
     // What a client (the mobile app) needs before it can sign in.
     server: { version: APP_VERSION, api_level: API_LEVEL },
     auth: {

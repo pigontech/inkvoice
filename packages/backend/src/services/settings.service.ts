@@ -59,3 +59,18 @@ export function getSetting(key: string): string | null {
   } | null;
   return row?.value ?? null;
 }
+
+// The color themes of the web app. Code says "palette" because "theme" already
+// means light or dark. The ids are shared with the frontend
+// (hooks/use-palette.ts) and published before sign-in, so never rename one.
+export const PALETTES = ["highlighter", "classic"] as const;
+export type Palette = (typeof PALETTES)[number];
+
+/** What an install shows until an admin picks something else. */
+export const BUILT_IN_PALETTE: Palette = "highlighter";
+
+/** The palette this install gives everyone who has not picked their own. */
+export function getDefaultPalette(): Palette {
+  const stored = getSetting("default_palette");
+  return PALETTES.find((id) => id === stored) ?? BUILT_IN_PALETTE;
+}

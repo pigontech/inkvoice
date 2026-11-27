@@ -612,6 +612,8 @@ export const api = {
         demo_credentials: { username: string; password: string } | null;
         oidc_enabled: boolean;
         oidc_provider_name: string | null;
+        /** The install-wide color theme. Absent on servers older than the setting. */
+        default_palette?: string;
       };
     }>("/public/config"),
   getPublicInvoice: (shareToken: string) =>

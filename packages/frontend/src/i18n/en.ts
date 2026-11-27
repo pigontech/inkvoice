@@ -96,8 +96,9 @@ const en = {
     theme_dark: "Dark",
     theme_auto: "Auto",
     theme: "Theme",
-    palette_default: "Default",
+    palette_install: "Default ({{name}})",
     palette_highlighter: "Highlighter",
+    palette_classic: "Classic",
   },
 
   // Update check (sidebar)
@@ -1182,6 +1183,9 @@ const en = {
     // Language
     language: "Language",
     language_hint: "Select the interface language",
+    default_theme: "Theme",
+    default_theme_hint:
+      "The look everyone gets unless they pick their own in the account menu. It also applies to the sign-in page and to the pages your customers open.",
   },
 
   // Users

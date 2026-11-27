@@ -20,6 +20,7 @@ No authentication. Besides the fields the web login page uses, it reports:
     "demo_credentials": null,
     "oidc_enabled": false,
     "oidc_provider_name": null,
+    "default_palette": "highlighter",
     "server": { "version": "0.4.0", "api_level": 1 },
     "auth": {
       "password": true,
@@ -41,6 +42,7 @@ No authentication. Besides the fields the web login page uses, it reports:
 
 | Field | Meaning |
 |-------|---------|
+| `default_palette` | Color theme of the web app for anyone without their own pick: `highlighter` or `classic` ([Themes](/features/themes)) |
 | `server.version` | The server's release version |
 | `server.api_level` | API contract level the app checks for compatibility (currently `1`) |
 | `auth.oidc` | Whether SSO is configured, its button label, and whether the app can use it (`mobile`) |

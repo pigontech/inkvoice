@@ -99,8 +99,9 @@ const es: TranslationKeys = {
     theme_dark: "Oscuro",
     theme_auto: "Automático",
     theme: "Tema",
-    palette_default: "Predeterminado",
+    palette_install: "Predeterminado ({{name}})",
     palette_highlighter: "Highlighter",
+    palette_classic: "Clásico",
   },
 
   // Update check (sidebar)
@@ -1202,6 +1203,9 @@ const es: TranslationKeys = {
     // Idioma
     language: "Idioma",
     language_hint: "Seleccione el idioma de la interfaz",
+    default_theme: "Tema",
+    default_theme_hint:
+      "El aspecto que ven todos los que no han elegido uno propio en el menú de la cuenta. También se aplica a la página de inicio de sesión y a las páginas que abren sus clientes.",
   },
 
   // Usuarios

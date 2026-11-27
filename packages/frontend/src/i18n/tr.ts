@@ -98,8 +98,9 @@ const tr: TranslationKeys = {
     theme_dark: "Koyu",
     theme_auto: "Otomatik",
     theme: "Tema",
-    palette_default: "Varsayılan",
+    palette_install: "Varsayılan ({{name}})",
     palette_highlighter: "Highlighter",
+    palette_classic: "Klasik",
   },
 
   // Update check (sidebar)
@@ -1183,6 +1184,9 @@ const tr: TranslationKeys = {
     // Dil
     language: "Dil",
     language_hint: "Arayüz dilini seçin",
+    default_theme: "Tema",
+    default_theme_hint:
+      "Hesap menüsünden kendi temasını seçmeyen herkes bu görünümü görür. Giriş sayfasında ve müşterilerinizin açtığı sayfalarda da geçerlidir.",
   },
 
   // Kullanıcılar

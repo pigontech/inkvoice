@@ -6,6 +6,7 @@ import { isEmailConfigured, sendEmail, testConnection } from "../services/email.
 import { resetDemoData } from "../services/scheduler";
 import {
   getAllSettings,
+  PALETTES,
   stripInternalSettings,
   updateSettings,
 } from "../services/settings.service";
@@ -106,6 +107,7 @@ const ALLOWED_SETTINGS = new Set([
   "france_transport",
   "france_sender_siren",
   "plugin_catalog_url",
+  "default_palette",
 ]);
 
 // Number patterns with neither a sequence nor a random token render the same
@@ -213,6 +215,24 @@ settings.put("/", async (c) => {
         400,
       );
     }
+  }
+
+  // The install-wide color theme is handed to signed-out visitors (GET
+  // /public/config), so only a known palette may be stored. An unchanged value
+  // passes, so an install holding a palette this version does not know (after a
+  // downgrade) can still save its other settings.
+  if (
+    filtered.default_palette !== undefined &&
+    filtered.default_palette !== current.default_palette &&
+    !z.enum(PALETTES).safeParse(filtered.default_palette).success
+  ) {
+    return c.json(
+      {
+        success: false,
+        error: `Setting "default_palette" must be one of: ${PALETTES.join(", ")}`,
+      },
+      400,
+    );
   }
 
   updateSettings(filtered);

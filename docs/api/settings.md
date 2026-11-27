@@ -35,6 +35,25 @@ PUT /api/v1/settings
 }
 ```
 
+### Install theme
+
+`default_palette` is the color theme everyone gets unless they picked their own
+in the account menu (see [Themes](/features/themes)):
+
+```json
+{ "default_palette": "classic" }
+```
+
+| Value | Theme |
+|-------|-------|
+| `highlighter` | Highlighter. Used when the setting was never saved. |
+| `classic` | Classic |
+
+Any other value is rejected with `400`. The theme in effect is also reported,
+without authentication, as `default_palette` in `GET /api/v1/public/config`, so
+the sign-in page, the customer portal and shared invoice and quote pages use it
+too.
+
 ## Update Check
 
 ```

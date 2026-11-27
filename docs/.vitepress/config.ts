@@ -48,6 +48,7 @@ export default defineConfig({
           { text: "Accounting Export", link: "/features/accounting-export" },
           { text: "Online Payments", link: "/features/payments" },
           { text: "E-Invoicing (E-Rechnung)", link: "/features/e-invoicing" },
+          { text: "Themes", link: "/features/themes" },
         ],
       },
       {

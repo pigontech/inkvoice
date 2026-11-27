@@ -103,8 +103,9 @@ const de: TranslationKeys = {
     theme_dark: "Dunkel",
     theme_auto: "Automatisch",
     theme: "Design",
-    palette_default: "Standard",
+    palette_install: "Standard ({{name}})",
     palette_highlighter: "Highlighter",
+    palette_classic: "Klassisch",
   },
 
   // Update check (sidebar)
@@ -1214,6 +1215,9 @@ const de: TranslationKeys = {
     // Sprache
     language: "Sprache",
     language_hint: "Wählen Sie die Sprache der Benutzeroberfläche",
+    default_theme: "Design",
+    default_theme_hint:
+      "Dieses Design sehen alle, die im Kontomenü kein eigenes gewählt haben. Es gilt auch für die Anmeldeseite und für die Seiten, die Ihre Kunden öffnen.",
   },
 
   // Benutzer

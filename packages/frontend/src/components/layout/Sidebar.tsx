@@ -36,7 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCan } from "@/hooks/use-can";
-import { PALETTES, type Palette, usePalette } from "@/hooks/use-palette";
+import { PALETTES, parsePalette, usePalette } from "@/hooks/use-palette";
 import { type Theme, useTheme } from "@/hooks/use-theme";
 import { useTranslation } from "@/i18n";
 import { type UpdateCheck, updateIndicator } from "@/lib/update-check";
@@ -45,6 +45,9 @@ import { APP_VERSION } from "@/lib/version";
 import { getNavItems, useNavGate } from "@/nav-registry";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
+
+// Radio value for "no personal pick" in the theme picker. Not a palette id.
+const FOLLOW_INSTALL = "install";
 
 const themeCycle: Theme[] = ["light", "dark", "auto"];
 function nextTheme(current: Theme): Theme {
@@ -56,7 +59,7 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
   const { user, logout } = useAuthStore();
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
-  const { palette, setPalette } = usePalette();
+  const { personal, installDefault, setPersonalPalette } = usePalette();
   const navigate = useNavigate();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
 
@@ -66,6 +69,18 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
     auto: { label: t("header.theme_auto"), icon: Monitor },
   };
   const ThemeIcon = themeMeta[theme].icon;
+
+  // The first choice follows the install default (Settings, General), so a
+  // personal pick can always be undone. It pictures the palette it stands for.
+  const installPalette = PALETTES.find((p) => p.id === installDefault) ?? PALETTES[0];
+  const paletteChoices = [
+    {
+      id: FOLLOW_INSTALL,
+      label: t("header.palette_install", { name: t(installPalette.labelKey) }),
+      swatch: installPalette.swatch,
+    },
+    ...PALETTES.map((p) => ({ id: p.id as string, label: t(p.labelKey), swatch: p.swatch })),
+  ];
 
   const handleLogout = async () => {
     await logout();
@@ -243,10 +258,10 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
             <DropdownMenuGroup>
               <DropdownMenuLabel>{t("header.theme")}</DropdownMenuLabel>
               <DropdownMenuRadioGroup
-                value={palette}
-                onValueChange={(value) => setPalette(value as Palette)}
+                value={personal ?? FOLLOW_INSTALL}
+                onValueChange={(value) => setPersonalPalette(parsePalette(value))}
               >
-                {PALETTES.map((p) => (
+                {paletteChoices.map((p) => (
                   <DropdownMenuRadioItem key={p.id} value={p.id} closeOnClick={false}>
                     <span
                       aria-hidden="true"
@@ -255,7 +270,7 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
                     >
                       <span className="h-2 w-2 rounded-[2px]" style={{ background: p.swatch[1] }} />
                     </span>
-                    {t(p.labelKey)}
+                    {p.label}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>

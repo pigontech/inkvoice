@@ -84,7 +84,7 @@ These endpoints do not require authentication:
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/v1/public/config` | Instance facts the login page needs (demo mode, demo credentials) |
+| `GET` | `/api/v1/public/config` | Instance facts the login page needs (demo mode, demo credentials, color theme) |
 | `GET` | `/api/v1/public/invoices/:shareToken` | View shared invoice |
 | `POST` | `/api/v1/public/invoices/:shareToken/pay` | Initiate online payment (Stripe or PayPal) |
 | `GET` | `/api/v1/public/invoices/:shareToken/preview` | Invoice PDF preview |

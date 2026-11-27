@@ -1,19 +1,84 @@
-// The stored palette is user-editable localStorage, so anything unknown must
-// land on the default palette instead of an unstyled page.
+// Which palette a browser shows: its own pick, else the install default, else
+// the built-in one. Both stored values are user-editable localStorage, so
+// anything unknown must fall through instead of leaving an unstyled page.
 
 import { describe, expect, test } from "bun:test";
-import { normalizePalette, PALETTES } from "@/hooks/use-palette";
+import {
+  BUILT_IN_PALETTE,
+  PALETTES,
+  parsePalette,
+  parseStoredPalette,
+  resolvePalette,
+} from "@/hooks/use-palette";
 
-describe("normalizePalette", () => {
+describe("parsePalette", () => {
   test("keeps every known palette", () => {
-    for (const p of PALETTES) expect(normalizePalette(p.id)).toBe(p.id);
+    for (const p of PALETTES) expect(parsePalette(p.id)).toBe(p.id);
   });
 
-  test("falls back to the default palette", () => {
-    expect(normalizePalette(null)).toBe("default");
-    expect(normalizePalette(undefined)).toBe("default");
-    expect(normalizePalette("")).toBe("default");
-    expect(normalizePalette("neon")).toBe("default");
-    expect(normalizePalette(42)).toBe("default");
+  test("does not treat the one-day-old id of the blue palette as a pick", () => {
+    expect(parsePalette("default")).toBeNull();
+  });
+
+  test("knows nothing else", () => {
+    for (const value of [null, undefined, "", "neon", "Classic", "install", 42, {}]) {
+      expect(parsePalette(value)).toBeNull();
+    }
+  });
+});
+
+describe("parseStoredPalette", () => {
+  test("reads the JSON string the picker stores", () => {
+    expect(parseStoredPalette('"classic"')).toBe("classic");
+    expect(parseStoredPalette('"highlighter"')).toBe("highlighter");
+  });
+
+  test("a value stored before the rename is ignored", () => {
+    expect(parseStoredPalette('"default"')).toBeNull();
+  });
+
+  test("accepts a bare id", () => {
+    expect(parseStoredPalette("highlighter")).toBe("highlighter");
+  });
+
+  test("nothing stored, or something unreadable, is no pick", () => {
+    expect(parseStoredPalette(null)).toBeNull();
+    expect(parseStoredPalette("")).toBeNull();
+    expect(parseStoredPalette('"neon"')).toBeNull();
+    expect(parseStoredPalette("{broken")).toBeNull();
+    expect(parseStoredPalette("null")).toBeNull();
+    expect(parseStoredPalette("42")).toBeNull();
+  });
+});
+
+describe("resolvePalette", () => {
+  test("Highlighter is the built-in default", () => {
+    expect(BUILT_IN_PALETTE).toBe("highlighter");
+    expect(resolvePalette(null, null)).toBe("highlighter");
+  });
+
+  test("the install default applies when the browser has no pick", () => {
+    expect(resolvePalette(null, "classic")).toBe("classic");
+    expect(resolvePalette(null, "highlighter")).toBe("highlighter");
+  });
+
+  test("a personal pick wins over the install default", () => {
+    expect(resolvePalette("highlighter", "classic")).toBe("highlighter");
+    expect(resolvePalette("classic", "highlighter")).toBe("classic");
+    expect(resolvePalette("classic", null)).toBe("classic");
+  });
+
+  test("a legacy value follows the install default", () => {
+    expect(resolvePalette("default", "highlighter")).toBe("highlighter");
+    expect(resolvePalette("default", "classic")).toBe("classic");
+  });
+
+  test("an unknown pick falls through to the install default", () => {
+    expect(resolvePalette("neon", "classic")).toBe("classic");
+  });
+
+  test("an unknown install default falls through to the built-in one", () => {
+    expect(resolvePalette(null, "neon")).toBe("highlighter");
+    expect(resolvePalette("neon", "neon")).toBe("highlighter");
   });
 });
