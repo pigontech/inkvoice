@@ -18,7 +18,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -121,6 +121,10 @@ export default function QuoteView() {
   useEffect(() => {
     fetchInstalments();
   }, [fetchInstalments]);
+
+  usePageTrail(
+    quote ? [{ label: t("nav.quotes"), href: "/quotes/all" }, { label: quote.quote_number }] : null,
+  );
 
   if (!quote) {
     return (
@@ -290,15 +294,6 @@ export default function QuoteView() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      {/* Breadcrumbs */}
-      <Breadcrumbs
-        items={[
-          { label: t("nav.dashboard"), href: "/" },
-          { label: t("nav.quotes"), href: "/quotes/all" },
-          { label: quote.quote_number },
-        ]}
-      />
-
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
           <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">

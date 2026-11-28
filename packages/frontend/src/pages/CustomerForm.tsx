@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { FormField } from "@/components/shared/FormField";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TagInput } from "@/components/shared/TagInput";
@@ -212,22 +212,18 @@ export default function CustomerForm({ onSave }: Props) {
 
   const outstanding = sumOutstanding(invoices);
 
+  usePageTrail([
+    { label: t("nav.customers"), href: "/customers" },
+    {
+      label: isEdit ? form.name || t("customers.edit_customer") : t("customers.new_customer"),
+    },
+  ]);
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
         <div>
-          <Breadcrumbs
-            items={[
-              { label: t("nav.dashboard"), href: "/" },
-              { label: t("nav.customers"), href: "/customers" },
-              {
-                label: isEdit
-                  ? form.name || t("customers.edit_customer")
-                  : t("customers.new_customer"),
-              },
-            ]}
-          />
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] mt-2">
+          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
             {isEdit ? t("customers.edit_customer") : t("customers.new_customer")}
           </h1>
         </div>

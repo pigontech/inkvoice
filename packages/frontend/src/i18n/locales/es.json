@@ -1400,7 +1400,8 @@
     "remove_logo": "Quitar logotipo",
     "remove_watermark": "Quitar marca de agua",
     "more_actions": "Más acciones",
-    "set_default": "Establecer como predeterminada"
+    "set_default": "Establecer como predeterminada",
+    "breadcrumb": "Ruta de navegación"
   },
   "portal": {
     "customer_portal": "Portal del cliente",

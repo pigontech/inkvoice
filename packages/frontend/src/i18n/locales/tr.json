@@ -1400,7 +1400,8 @@
     "remove_logo": "Logoyu kaldır",
     "remove_watermark": "Filigranı kaldır",
     "more_actions": "Diğer işlemler",
-    "set_default": "Varsayılan yap"
+    "set_default": "Varsayılan yap",
+    "breadcrumb": "Sayfa yolu"
   },
   "portal": {
     "customer_portal": "Müşteri Portalı",

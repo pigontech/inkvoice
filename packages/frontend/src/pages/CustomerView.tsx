@@ -4,8 +4,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerStatementDialog } from "@/components/customers/CustomerStatementDialog";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -72,6 +72,10 @@ export default function CustomerView() {
     }
   };
 
+  usePageTrail(
+    customer ? [{ label: t("nav.customers"), href: "/customers" }, { label: customer.name }] : null,
+  );
+
   if (!customer) {
     return (
       <div className="flex justify-center py-20" role="status">
@@ -101,14 +105,7 @@ export default function CustomerView() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
         <div>
-          <Breadcrumbs
-            items={[
-              { label: t("nav.dashboard"), href: "/" },
-              { label: t("nav.customers"), href: "/customers" },
-              { label: customer.name },
-            ]}
-          />
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] mt-2">
+          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
             {customer.name}
           </h1>
         </div>

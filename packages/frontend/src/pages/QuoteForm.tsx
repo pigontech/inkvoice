@@ -20,7 +20,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { type SaveStatus, SaveStatusIndicator } from "@/components/shared/SaveStatusIndicator";
@@ -403,18 +403,16 @@ export default function QuoteForm() {
 
   const subtotal = items.reduce((s, it) => s + it.quantity * it.unit_price, 0);
 
+  usePageTrail([
+    { label: t("nav.quotes"), href: "/quotes/all" },
+    { label: isEdit ? t("quotes.edit_quote") : t("quotes.new_quote") },
+  ]);
+
   return (
     <div className="max-w-4xl space-y-6">
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
         <div>
-          <Breadcrumbs
-            items={[
-              { label: t("nav.dashboard"), href: "/" },
-              { label: t("nav.quotes"), href: "/quotes/all" },
-              { label: isEdit ? t("quotes.edit_quote") : t("quotes.new_quote") },
-            ]}
-          />
-          <div className="flex items-center gap-4 mt-2">
+          <div className="flex items-center gap-4">
             <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
               {isEdit ? t("quotes.edit_quote") : t("quotes.new_quote")}
             </h1>

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
@@ -180,22 +180,18 @@ export default function ExpenseForm({ onSave }: Props) {
     !!form.customer_id &&
     !billedInvoiceId;
 
+  usePageTrail([
+    { label: t("nav.expenses"), href: "/expenses" },
+    {
+      label: isEdit ? form.vendor || t("expenses.edit_expense") : t("expenses.new_expense"),
+    },
+  ]);
+
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl space-y-6" noValidate>
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
         <div>
-          <Breadcrumbs
-            items={[
-              { label: t("nav.dashboard"), href: "/" },
-              { label: t("nav.expenses"), href: "/expenses" },
-              {
-                label: isEdit
-                  ? form.vendor || t("expenses.edit_expense")
-                  : t("expenses.new_expense"),
-              },
-            ]}
-          />
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] mt-2">
+          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
             {readOnly
               ? form.vendor || t("expenses.expense_info")
               : isEdit

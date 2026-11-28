@@ -1400,7 +1400,8 @@
     "remove_logo": "Supprimer le logo",
     "remove_watermark": "Supprimer le filigrane",
     "more_actions": "Plus d'actions",
-    "set_default": "Définir par défaut"
+    "set_default": "Définir par défaut",
+    "breadcrumb": "Fil d'Ariane"
   },
   "portal": {
     "customer_portal": "Portail client",

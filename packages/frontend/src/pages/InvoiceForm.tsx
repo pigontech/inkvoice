@@ -20,7 +20,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
@@ -803,18 +803,16 @@ export default function InvoiceForm({ onSave }: Props) {
     }
   };
 
+  usePageTrail([
+    { label: t("nav.invoices"), href: "/invoices" },
+    { label: isEdit ? t("invoices.edit_invoice") : t("invoices.new_invoice") },
+  ]);
+
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="max-w-4xl space-y-6" noValidate>
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
         <div>
-          <Breadcrumbs
-            items={[
-              { label: t("nav.dashboard"), href: "/" },
-              { label: t("nav.invoices"), href: "/invoices" },
-              { label: isEdit ? t("invoices.edit_invoice") : t("invoices.new_invoice") },
-            ]}
-          />
-          <div className="flex items-center gap-4 mt-2">
+          <div className="flex items-center gap-4">
             <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
               {isEdit ? t("invoices.edit_invoice") : t("invoices.new_invoice")}
             </h1>

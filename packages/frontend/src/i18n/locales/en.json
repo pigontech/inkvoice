@@ -1400,7 +1400,8 @@
     "remove_logo": "Remove logo",
     "remove_watermark": "Remove watermark",
     "more_actions": "More actions",
-    "set_default": "Set as default"
+    "set_default": "Set as default",
+    "breadcrumb": "Breadcrumb"
   },
   "portal": {
     "customer_portal": "Customer Portal",

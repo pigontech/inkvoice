@@ -1400,7 +1400,8 @@
     "remove_logo": "Logo entfernen",
     "remove_watermark": "Wasserzeichen entfernen",
     "more_actions": "Weitere Aktionen",
-    "set_default": "Als Standard festlegen"
+    "set_default": "Als Standard festlegen",
+    "breadcrumb": "Pfadnavigation"
   },
   "portal": {
     "customer_portal": "Kundenportal",

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,20 +123,18 @@ export default function ProductForm({ onSave }: Props) {
     onChange(field as any, newForm as any);
   };
 
+  usePageTrail([
+    { label: t("nav.products"), href: "/products/all" },
+    {
+      label: isEdit ? form.name || t("products.edit_product") : t("products.new_product"),
+    },
+  ]);
+
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl space-y-6" noValidate>
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
         <div>
-          <Breadcrumbs
-            items={[
-              { label: t("nav.dashboard"), href: "/" },
-              { label: t("nav.products"), href: "/products/all" },
-              {
-                label: isEdit ? form.name || t("products.edit_product") : t("products.new_product"),
-              },
-            ]}
-          />
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] mt-2">
+          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
             {readOnly ? form.name : isEdit ? t("products.edit_product") : t("products.new_product")}
           </h1>
         </div>

@@ -1,8 +1,9 @@
 import { Clock, PanelLeft, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCommandPalette } from "@/components/CommandPalette";
 import { NotificationsDropdown } from "@/components/layout/NotificationsDropdown";
+import { usePageTrailStore } from "@/components/layout/page-trail";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,6 +19,7 @@ import {
   type RecentEntity,
   subscribeRecentlyViewed,
 } from "@/lib/recently-viewed";
+import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface HeaderProps {
@@ -60,6 +62,7 @@ export function Header({ onToggleSidebar }: HeaderProps) {
   const { t } = useTranslation();
   const openPalette = useCommandPalette((s) => s.setOpen);
   const isDemoMode = settings.demo_mode === "true";
+  const trail = usePageTrailStore((s) => s.trail);
   const [recent, setRecent] = useState<RecentEntity[]>(() => getRecentlyViewed());
 
   useEffect(() => {
@@ -91,11 +94,41 @@ export function Header({ onToggleSidebar }: HeaderProps) {
           >
             <PanelLeft className="h-4 w-4" />
           </Button>
-          <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-            <span>Inkvoice</span>
-            <span aria-hidden="true">/</span>
-            <span className="truncate font-semibold text-foreground">{crumb}</span>
-          </div>
+          {trail && trail.length > 0 ? (
+            <nav aria-label={t("a11y.breadcrumb")} className="min-w-0">
+              <ol className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                {trail.map((item, index) => {
+                  const isLast = index === trail.length - 1;
+                  return (
+                    <li
+                      key={`${index}-${item.label}`}
+                      className={cn("flex items-center gap-1.5", isLast ? "min-w-0" : "shrink-0")}
+                    >
+                      {index > 0 && <span aria-hidden="true">/</span>}
+                      {isLast || !item.href ? (
+                        <span
+                          className={cn(isLast && "truncate font-semibold text-foreground")}
+                          aria-current={isLast ? "page" : undefined}
+                        >
+                          {item.label}
+                        </span>
+                      ) : (
+                        <Link to={item.href} className="transition-colors hover:text-foreground">
+                          {item.label}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          ) : (
+            <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+              <span>Inkvoice</span>
+              <span aria-hidden="true">/</span>
+              <span className="truncate font-semibold text-foreground">{crumb}</span>
+            </div>
+          )}
 
           <div className="ml-auto flex items-center gap-1.5">
             <button

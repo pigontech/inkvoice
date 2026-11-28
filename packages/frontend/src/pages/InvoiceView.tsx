@@ -27,7 +27,7 @@ import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { TransmissionPanel } from "@/components/invoices/TransmissionPanel";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -126,6 +126,19 @@ export default function InvoiceView({ onBack }: Props) {
       api.getInvoice(id!).then((r) => setTags(r.data.tags || []));
     });
   };
+
+  usePageTrail(
+    invoice
+      ? [
+          { label: t("nav.invoices"), href: "/invoices" },
+          {
+            label: invoice.invoice_number.startsWith("DRAFT-")
+              ? `${invoice.invoice_number} (${t("invoices.status_draft")})`
+              : invoice.invoice_number,
+          },
+        ]
+      : null,
+  );
 
   if (!invoice) {
     return (
@@ -287,19 +300,6 @@ export default function InvoiceView({ onBack }: Props) {
 
   return (
     <div className="max-w-4xl space-y-6">
-      {/* Breadcrumbs */}
-      <Breadcrumbs
-        items={[
-          { label: t("nav.dashboard"), href: "/" },
-          { label: t("nav.invoices"), href: "/invoices" },
-          {
-            label: invoice.invoice_number.startsWith("DRAFT-")
-              ? `${invoice.invoice_number} (${t("invoices.status_draft")})`
-              : invoice.invoice_number,
-          },
-        ]}
-      />
-
       {/* Header */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
