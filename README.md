@@ -56,6 +56,10 @@ bun run dev
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and the [architecture overview](./docs/ARCHITECTURE.md).
 
+## Community
+
+Ask questions and share ideas in [Discussions](https://github.com/pigontech/inkvoice/discussions), report bugs in [issues](https://github.com/pigontech/inkvoice/issues), and report security problems privately as described in [SECURITY.md](./SECURITY.md).
+
 ## License
 
 Code is [MIT](./LICENSE). The Inkvoice name and logos are trademarks, see [TRADEMARK.md](./TRADEMARK.md).
