@@ -1,0 +1,113 @@
+import { Autocomplete } from "@base-ui/react/autocomplete";
+import { useTranslation } from "@/i18n";
+import { cn, formatCurrency } from "@/lib/utils";
+
+export interface CatalogProduct {
+  id: string;
+  name: string;
+  sku?: string | null;
+  description?: string | null;
+  unit_price: number;
+  unit?: string | null;
+  tax_id?: string | null;
+}
+
+function matchesQuery(product: CatalogProduct, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [product.name, product.sku, product.description].some((v) => v?.toLowerCase().includes(q));
+}
+
+interface ItemFieldProps {
+  id?: string;
+  value: string;
+  onChange: (text: string) => void;
+  /** Called when a catalog entry is picked; the caller fills price, unit and tax. */
+  onPick: (product: CatalogProduct) => void;
+  products: CatalogProduct[];
+  currency: string;
+  invalid?: boolean;
+  placeholder?: string;
+  "aria-label"?: string;
+  "aria-describedby"?: string;
+}
+
+/**
+ * One field per line: typing searches the catalog, and anything that matches
+ * nothing stays as a one-off description. The list hides when nothing matches,
+ * so typing free text stays quiet.
+ */
+export function ItemField({
+  id,
+  value,
+  onChange,
+  onPick,
+  products,
+  currency,
+  invalid,
+  placeholder,
+  ...aria
+}: ItemFieldProps) {
+  const { t } = useTranslation();
+
+  return (
+    <Autocomplete.Root
+      items={products}
+      value={value}
+      onValueChange={(next, details) => {
+        // Picking an entry is handled by onPick, which writes the full description.
+        if (details.reason !== "item-press") onChange(next);
+      }}
+      itemToStringValue={(p: CatalogProduct) => p.name}
+      filter={(p: CatalogProduct, query: string) => matchesQuery(p, query)}
+      limit={8}
+      openOnInputClick={!value}
+    >
+      <Autocomplete.Input
+        id={id}
+        placeholder={placeholder}
+        aria-invalid={invalid || undefined}
+        {...aria}
+        className={cn(
+          "h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-1 text-base outline-none transition-colors placeholder:text-muted-foreground md:text-sm",
+          "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+          "aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30",
+        )}
+      />
+      <Autocomplete.Portal>
+        <Autocomplete.Positioner sideOffset={4} align="start" className="isolate z-50">
+          <Autocomplete.Popup className="w-[max(var(--anchor-width),22rem)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden data-empty:hidden">
+            <div className="bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
+              {t("invoice_form.from_catalog")}
+            </div>
+            <Autocomplete.List className="max-h-72 overflow-y-auto p-1">
+              {(product: CatalogProduct) => (
+                <Autocomplete.Item
+                  key={product.id}
+                  value={product}
+                  onClick={() => onPick(product)}
+                  className="flex cursor-default items-center gap-3 rounded-sm px-2 py-1.5 outline-hidden select-none data-highlighted:bg-muted"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{product.name}</span>
+                    {product.description && (
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {product.description}
+                      </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {formatCurrency(product.unit_price, currency)}
+                  </span>
+                </Autocomplete.Item>
+              )}
+            </Autocomplete.List>
+            <div className="border-t bg-muted px-3 py-1.5 text-[11px] text-muted-foreground">
+              {t("invoice_form.catalog_keys")}
+            </div>
+          </Autocomplete.Popup>
+        </Autocomplete.Positioner>
+      </Autocomplete.Portal>
+    </Autocomplete.Root>
+  );
+}

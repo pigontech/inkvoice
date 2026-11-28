@@ -48,7 +48,7 @@ export function FeedbackButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t("feedback.button")}
-        className="fixed bottom-4 right-4 z-40 h-10 gap-2 rounded-md shadow-md"
+        className="fixed bottom-4 right-4 z-40 h-10 gap-2 rounded-md shadow-md max-md:in-data-bottom-bar:bottom-24"
       >
         <MessageSquare className="h-4 w-4" />
         {t("feedback.button")}

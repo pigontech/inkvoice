@@ -11,29 +11,35 @@ import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
-  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Info, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, Eye, Info, Plus, Send, SlidersHorizontal, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { DuePicker } from "@/components/invoice-form/DuePicker";
+import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
+import type { CatalogProduct } from "@/components/invoice-form/ItemField";
+import { LINE_GRID, type LineField, LineItemRow } from "@/components/invoice-form/LineItemRow";
+import { StepCard } from "@/components/invoice-form/StepCard";
+import { computeTotals } from "@/components/invoice-form/totals";
+import type { LineItem, TaxDef } from "@/components/invoice-form/types";
+import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
-import { PaymentTermsPicker, paymentTermsToDays } from "@/components/shared/PaymentTermsPicker";
-import { ProductCombobox } from "@/components/shared/ProductCombobox";
+import { isPresetTerms, paymentTermsToDays } from "@/components/shared/PaymentTermsPicker";
 import { type SaveStatus, SaveStatusIndicator } from "@/components/shared/SaveStatusIndicator";
 import { TagInput } from "@/components/shared/TagInput";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NumberInput } from "@/components/ui/number-input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
@@ -42,19 +48,36 @@ import { addDaysIso, todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { consumeInvoiceDraft, saveInvoiceDraft } from "@/lib/invoice-draft";
-import { cn, formatCurrency } from "@/lib/utils";
+import { einvoiceFormatName, INVOICE_LOCALES, localeName } from "@/lib/locale-names";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
-interface LineItem {
-  _key: string;
-  product_id: string;
-  description: string;
-  quantity: number;
-  unit_price: number;
-  unit: string;
-  tax_id: string;
-  tax_rate: number;
-  sort_order: number;
+interface CustomerDetails {
+  id: string;
+  name: string;
+  email?: string | null;
+  address_line1?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  country?: string | null;
+  currency?: string | null;
+  language?: string | null;
+  einvoice_format?: string | null;
+  default_template_id?: string | null;
+  available_credit?: number | string | null;
+  einvoice_receiver_id?: string | null;
+  peppol_reachable?: number | null;
+}
+
+interface TemplateOption {
+  id: string;
+  name: string;
+  is_default?: number | boolean | null;
+}
+
+interface SavedInvoice {
+  id: string;
+  invoice_number: string;
 }
 
 let nextKey = 1;
@@ -62,170 +85,28 @@ function genKey() {
   return `item-${nextKey++}`;
 }
 
-function SortableLineItem({
-  id,
-  item,
-  index,
-  isFirst,
-  products,
-  taxDefs,
-  errors,
-  itemCount,
-  onProductSelect,
-  onUpdateItem,
-  onRemoveItem,
-  onAddNewProduct,
-  t,
-}: {
-  id: string;
-  item: LineItem;
-  index: number;
-  isFirst: boolean;
-  products: any[];
-  taxDefs: any[];
-  errors: Record<string, string>;
-  itemCount: number;
-  onProductSelect: (index: number, productId: string) => void;
-  onUpdateItem: (index: number, field: string, value: any) => void;
-  onRemoveItem: (index: number) => void;
-  onAddNewProduct?: (index: number, search: string) => void;
-  t: (key: string) => string;
-}) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    zIndex: isDragging ? 10 : undefined,
-    position: isDragging ? ("relative" as const) : undefined,
+function blankItem(sortOrder: number, tax: TaxDef | null): LineItem {
+  return {
+    _key: genKey(),
+    product_id: "",
+    description: "",
+    quantity: 1,
+    unit_price: 0,
+    unit: "piece",
+    tax_id: tax?.id ?? "",
+    tax_rate: tax?.rate ?? 0,
+    sort_order: sortOrder,
   };
+}
 
-  return (
-    <div ref={setNodeRef} style={style} className={cn("space-y-1", isDragging && "opacity-50")}>
-      <div className="grid grid-cols-[auto_2fr_2fr_1fr_1fr_1.5fr_1.5fr_1fr] gap-2 items-end min-w-[720px] sm:min-w-0">
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          className={cn(
-            "flex h-8 items-center justify-center cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground transition-colors",
-            isFirst && "mt-5",
-          )}
-          aria-label={t("a11y.drag_to_reorder")}
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
-        <div>
-          {isFirst && (
-            <Label className="text-xs text-muted-foreground">{t("invoices.product")}</Label>
-          )}
-          <ProductCombobox
-            products={products}
-            value={item.product_id}
-            onChange={(productId) => onProductSelect(index, productId)}
-            onAddNew={onAddNewProduct && ((search) => onAddNewProduct(index, search))}
-          />
-        </div>
-        <div>
-          {isFirst && (
-            <Label className="text-xs text-muted-foreground">
-              {t("invoices.description")} <span className="text-destructive">*</span>
-            </Label>
-          )}
-          <Input
-            value={item.description}
-            onChange={(e) => onUpdateItem(index, "description", e.target.value)}
-            placeholder={t("invoices.description")}
-            aria-invalid={!!errors[`item_${index}_description`]}
-          />
-        </div>
-        <div>
-          {isFirst && <Label className="text-xs text-muted-foreground">{t("invoices.qty")}</Label>}
-          <NumberInput
-            value={item.quantity}
-            min={0}
-            onValueChange={(v) => onUpdateItem(index, "quantity", v)}
-            aria-invalid={!!errors[`item_${index}_quantity`]}
-          />
-        </div>
-        <div>
-          {isFirst && <Label className="text-xs text-muted-foreground">{t("invoices.unit")}</Label>}
-          <select
-            value={item.unit}
-            onChange={(e) => onUpdateItem(index, "unit", e.target.value)}
-            className="form-select"
-          >
-            <option value="piece">{t("invoices.unit_piece")}</option>
-            <option value="hour">{t("invoices.unit_hour")}</option>
-            <option value="day">{t("invoices.unit_day")}</option>
-            <option value="kg">{t("invoices.unit_kg")}</option>
-            <option value="meter">{t("invoices.unit_meter")}</option>
-            <option value="lump_sum">{t("invoices.unit_lump_sum")}</option>
-          </select>
-        </div>
-        <div>
-          {isFirst && (
-            <Label className="text-xs text-muted-foreground">{t("invoices.unit_price")}</Label>
-          )}
-          <NumberInput
-            value={item.unit_price}
-            min={0}
-            decimals={2}
-            onValueChange={(v) => onUpdateItem(index, "unit_price", v)}
-            aria-invalid={!!errors[`item_${index}_unit_price`]}
-          />
-        </div>
-        <div>
-          {isFirst && <Label className="text-xs text-muted-foreground">{t("invoices.tax")}</Label>}
-          <select
-            value={item.tax_id}
-            onChange={(e) => onUpdateItem(index, "tax_id", e.target.value)}
-            className="form-select"
-          >
-            <option value="">{t("invoices.no_tax")}</option>
-            {taxDefs.map((td: any) => (
-              <option key={td.id} value={td.id}>
-                {td.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex items-center gap-1">
-          <span className="text-sm font-medium w-full text-right tabular-nums">
-            {formatCurrency(item.quantity * item.unit_price)}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("a11y.remove_item")}
-            onClick={() => onRemoveItem(index)}
-            disabled={itemCount <= 1}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-      {(errors[`item_${index}_description`] ||
-        errors[`item_${index}_quantity`] ||
-        errors[`item_${index}_unit_price`]) && (
-        <p className="text-xs text-destructive pl-0.5 animate-slide-down">
-          {errors[`item_${index}_description`] ||
-            errors[`item_${index}_quantity`] ||
-            errors[`item_${index}_unit_price`]}
-        </p>
-      )}
-    </div>
-  );
+function isBlankItem(item: LineItem): boolean {
+  return !item.product_id && !item.description.trim() && item.unit_price === 0;
+}
+
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2);
+  return letters.toUpperCase();
 }
 
 interface Props {
@@ -240,35 +121,52 @@ export default function InvoiceForm({ onSave }: Props) {
   const { t } = useTranslation();
   const can = useCan();
   const canAddCustomer = can("customers", "create");
-  const canAddProduct = can("products", "create");
+  const canSend = can("invoices", "publish");
+  const canDelete = can("invoices", "delete");
+
+  // The draft this page created itself (by autosave or Send). Switching to its
+  // edit URL must not reload what is already on screen.
+  const createdIdRef = useRef<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  // A new invoice keeps its title after the draft has saved itself.
+  const [startedNew] = useState(!isEdit);
+
   const [loading, setLoading] = useState(false);
   const [customers, setCustomers] = useState<any[]>([]);
-  const [customersLoading, setCustomersLoading] = useState(false);
-  const [availableCredit, setAvailableCredit] = useState<number>(0);
-  const [peppolUnreachable, setPeppolUnreachable] = useState(false);
+  const [customer, setCustomer] = useState<CustomerDetails | null>(null);
+  const [changingCustomer, setChangingCustomer] = useState(false);
   const [editLoaded, setEditLoaded] = useState(false);
-  // Customer id to auto-select once the list contains it — set when returning
+  // Customer id to auto-select once the list contains it: set when returning
   // from the customer-create page via "Add customer" (see handleAddCustomer).
   const [pendingCustomerId, setPendingCustomerId] = useState<string | null>(
     () => (location.state as { addedCustomerId?: string } | null)?.addedCustomerId ?? null,
   );
-  // New product to auto-add to a line item — set when returning from the
-  // product-create page via "Add product" (see handleAddProduct).
-  const [pendingProduct, setPendingProduct] = useState<{
-    id: string;
-    lineIndex: number;
-  } | null>(() => {
-    const state = location.state as { addedProductId?: string; lineIndex?: number } | null;
-    return state?.addedProductId != null
-      ? { id: state.addedProductId, lineIndex: state.lineIndex ?? 0 }
-      : null;
-  });
-  const [products, setProducts] = useState<any[]>([]);
-  const [taxDefs, setTaxDefs] = useState<any[]>([]);
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [taxDefs, setTaxDefs] = useState<TaxDef[]>([]);
+  const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
+  const [defaultNotes, setDefaultNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [issueDateOpen, setIssueDateOpen] = useState(false);
+  // The due date is picked by hand rather than from a payment-terms preset.
+  const [dueCustom, setDueCustom] = useState(false);
+  const [previewKey, setPreviewKey] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [sendTarget, setSendTarget] = useState<SavedInvoice | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+
+  const customerTitleId = useId();
+  const itemsTitleId = useId();
+  const paymentTitleId = useId();
+  const dueLabelId = useId();
+  const notesId = useId();
+  const moreId = useId();
+  const pricesTaxId = useId();
+  const linesId = useId();
+  const servicePeriodId = useId();
+  const lineInputId = (key: string) => `${linesId}-${key}`;
 
   const [form, setForm] = useState({
     customer_id: "",
@@ -284,6 +182,7 @@ export default function InvoiceForm({ onSave }: Props) {
     currency: "USD",
     exchange_rate: 1,
     locale: "",
+    template_id: "",
     discount_type: "" as string,
     discount_value: 0,
     cash_discount_type: "" as string,
@@ -294,26 +193,14 @@ export default function InvoiceForm({ onSave }: Props) {
   });
   // Whether the service date is entered as a period instead of one date.
   const [servicePeriod, setServicePeriod] = useState(false);
-  const servicePeriodId = useId();
 
   const baseCurrency = useSettingsStore(
     (s) => s.settings.base_currency || s.settings.currency || "USD",
   );
   const autoFetchRates = useSettingsStore((s) => s.settings.exchange_rate_auto_fetch === "true");
 
-  const [items, setItems] = useState<LineItem[]>([
-    {
-      _key: genKey(),
-      product_id: "",
-      description: "",
-      quantity: 1,
-      unit_price: 0,
-      unit: "piece",
-      tax_id: "",
-      tax_rate: 0,
-      sort_order: 0,
-    },
-  ]);
+  const defaultTax = useMemo(() => taxDefs.find((d) => !!d.is_default) ?? null, [taxDefs]);
+  const [items, setItems] = useState<LineItem[]>(() => [blankItem(0, null)]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -334,7 +221,21 @@ export default function InvoiceForm({ onSave }: Props) {
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  const initialLoadRef = useRef(true);
+  // True until an edited invoice has loaded, so loading it doesn't trigger autosave.
+  const initialLoadRef = useRef(isEdit);
+
+  // Phones show an action bar at the bottom; floating buttons move above it.
+  useEffect(() => {
+    document.body.dataset.bottomBar = "";
+    return () => {
+      delete document.body.dataset.bottomBar;
+    };
+  }, []);
+
+  usePageTrail([
+    { label: t("nav.invoices"), href: "/invoices" },
+    { label: startedNew ? t("invoices.new_invoice") : t("invoices.edit_invoice") },
+  ]);
 
   const validate = useCallback(
     (f: typeof form, itms: LineItem[]): Record<string, string> => {
@@ -379,21 +280,42 @@ export default function InvoiceForm({ onSave }: Props) {
   }, []);
 
   const fetchCustomers = useCallback(async () => {
-    setCustomersLoading(true);
     try {
       const r = await api.listCustomers({ limit: "1000" });
       setCustomers(r.data.items);
-    } finally {
-      setCustomersLoading(false);
+    } catch {
+      // Keep the list we have; the combobox still works with it.
     }
   }, []);
 
+  // Lists the form picks from, loaded once.
   useEffect(() => {
     fetchCustomers();
     api.listProducts({ limit: "1000", active: "true" }).then((r) => setProducts(r.data.items));
-    api.listTaxDefinitions().then((r) => setTaxDefs(r.data));
-    api.listTags().then((r) => setTagSuggestions(r.data.map((t) => t.name)));
+    api.listTaxDefinitions().then((r) => {
+      const defs: TaxDef[] = r.data;
+      setTaxDefs(defs);
+      const def = defs.find((d) => !!d.is_default);
+      // New lines carry the default tax, including the empty line already on screen.
+      if (def) {
+        setItems((prev) =>
+          prev.map((it) =>
+            isBlankItem(it) && !it.tax_id ? { ...it, tax_id: def.id, tax_rate: def.rate } : it,
+          ),
+        );
+      }
+    });
+    api.listTags().then((r) => setTagSuggestions(r.data.map((tag: { name: string }) => tag.name)));
+    api
+      .listTemplates()
+      .then((r) => setTemplates(r.data))
+      .catch(() => {
+        // The template picker just shows the default.
+      });
+  }, [fetchCustomers]);
 
+  // The invoice itself: account defaults for a new one, the stored one when editing.
+  useEffect(() => {
     if (!isEdit) {
       // Restore an in-progress draft if we're coming back from "Add customer";
       // otherwise seed the new invoice from account defaults. (Skipping the
@@ -404,11 +326,14 @@ export default function InvoiceForm({ onSave }: Props) {
         const draftForm = draft.form as typeof form;
         setForm((f) => ({ ...f, ...draftForm }));
         setServicePeriod(!!(draftForm.service_period_start || draftForm.service_period_end));
+        setDueCustom(!!draftForm.payment_terms && !isPresetTerms(draftForm.payment_terms));
         setItems((draft.items as LineItem[]).map((it) => ({ ...it, _key: genKey() })));
       } else {
         api.getSettings().then((r) => {
+          const terms = r.data.default_payment_terms || "";
+          setDefaultNotes(r.data.default_notes || "");
+          setDueCustom(!!terms && !isPresetTerms(terms));
           setForm((f) => {
-            const terms = r.data.default_payment_terms || "";
             // New invoices get a due date derived from the default terms too.
             const days = paymentTermsToDays(terms);
             return {
@@ -424,82 +349,107 @@ export default function InvoiceForm({ onSave }: Props) {
           });
         });
       }
+      return;
     }
 
-    if (isEdit) {
-      initialLoadRef.current = true;
-      setEditLoaded(false);
-      api.getInvoice(id!).then((r) => {
-        const inv = r.data;
-        if (!isInvoiceFormEditable(inv.status)) {
-          toast.error(t("invoices.invoice_not_editable"));
-          navigate(`/invoices/${id}`, { replace: true });
-          return;
-        }
-        setForm({
-          customer_id: inv.customer_id,
-          invoice_number: inv.invoice_number,
-          issue_date: inv.issue_date,
-          due_date: inv.due_date || "",
-          service_date: inv.service_date || "",
-          service_period_start: inv.service_period_start || "",
-          service_period_end: inv.service_period_end || "",
-          payment_terms: inv.payment_terms || "",
-          notes: inv.notes || "",
-          currency: inv.currency,
-          exchange_rate: inv.exchange_rate ?? 1,
-          locale: inv.locale || "",
-          discount_type: inv.discount_type || "",
-          discount_value: inv.discount_value || 0,
-          cash_discount_type: inv.cash_discount_type || "",
-          cash_discount_value: inv.cash_discount_value || 0,
-          cash_discount_days: inv.cash_discount_days || 0,
-          prices_include_tax: !!inv.prices_include_tax,
-          tags: inv.tags || [],
-        });
-        setServicePeriod(!!(inv.service_period_start || inv.service_period_end));
-        setItems(
-          inv.items.map((it: any) => ({
-            _key: genKey(),
-            product_id: it.product_id || "",
-            description: it.description,
-            quantity: it.quantity,
-            unit_price: it.unit_price,
-            unit: it.unit,
-            tax_id: it.tax_id || "",
-            tax_rate: it.tax_rate,
-            sort_order: it.sort_order,
-          })),
-        );
-        if (inv.updated_at) {
-          setLastSavedAt(new Date(inv.updated_at).getTime());
-          setSaveStatus("saved");
-        }
-        if (inv.customer_id) {
-          api.getCustomer(inv.customer_id).then((r) => {
-            setAvailableCredit(Math.max(0, Number(r.data.available_credit) || 0));
-          });
-        }
-        // Re-arm autosave after fresh load. Wait one tick so the form/items state updates first.
-        setTimeout(() => {
-          initialLoadRef.current = false;
-        }, 0);
-        setEditLoaded(true);
+    if (id === createdIdRef.current) {
+      // This page just created the draft; what's on screen is current.
+      setEditLoaded(true);
+      return;
+    }
+
+    initialLoadRef.current = true;
+    setEditLoaded(false);
+    api.getInvoice(id!).then((r) => {
+      const inv = r.data;
+      if (!isInvoiceFormEditable(inv.status)) {
+        toast.error(t("invoices.invoice_not_editable"));
+        navigate(`/invoices/${id}`, { replace: true });
+        return;
+      }
+      setForm({
+        customer_id: inv.customer_id,
+        invoice_number: inv.invoice_number,
+        issue_date: inv.issue_date,
+        due_date: inv.due_date || "",
+        service_date: inv.service_date || "",
+        service_period_start: inv.service_period_start || "",
+        service_period_end: inv.service_period_end || "",
+        payment_terms: inv.payment_terms || "",
+        notes: inv.notes || "",
+        currency: inv.currency,
+        exchange_rate: inv.exchange_rate ?? 1,
+        locale: inv.locale || "",
+        template_id: inv.template_id || "",
+        discount_type: inv.discount_type || "",
+        discount_value: inv.discount_value || 0,
+        cash_discount_type: inv.cash_discount_type || "",
+        cash_discount_value: inv.cash_discount_value || 0,
+        cash_discount_days: inv.cash_discount_days || 0,
+        prices_include_tax: !!inv.prices_include_tax,
+        tags: inv.tags || [],
       });
-    }
-  }, [id, isEdit, navigate, t, fetchCustomers]);
+      setServicePeriod(!!(inv.service_period_start || inv.service_period_end));
+      setDueCustom(
+        !isPresetTerms(inv.payment_terms || "") && !!(inv.payment_terms || inv.due_date),
+      );
+      setItems(
+        inv.items.map((it: any) => ({
+          _key: genKey(),
+          product_id: it.product_id || "",
+          description: it.description,
+          quantity: it.quantity,
+          unit_price: it.unit_price,
+          unit: it.unit,
+          tax_id: it.tax_id || "",
+          tax_rate: it.tax_rate,
+          sort_order: it.sort_order,
+        })),
+      );
+      if (inv.updated_at) {
+        setLastSavedAt(new Date(inv.updated_at).getTime());
+        setSaveStatus("saved");
+      }
+      // Re-arm autosave after fresh load. Wait one tick so the form/items state updates first.
+      setTimeout(() => {
+        initialLoadRef.current = false;
+      }, 0);
+      setEditLoaded(true);
+    });
+  }, [id, isEdit, navigate, t]);
 
-  // Serialize the form + line items into the API payload shape. Shared by
-  // autosave, manual submit, and the edit-mode flush in handleAddCustomer.
+  // Details of the chosen customer: what the invoice inherits, credit and PEPPOL warnings.
+  useEffect(() => {
+    const customerId = form.customer_id;
+    if (!customerId) {
+      setCustomer(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getCustomer(customerId)
+      .then((r) => {
+        if (!cancelled) setCustomer(r.data);
+      })
+      .catch(() => {
+        // The summary falls back to the name from the list.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.customer_id]);
+
+  // Serialize the form + line items into the API payload shape.
   const buildPayload = useCallback(
     () => ({
       ...form,
-      // New invoices omit invoice_number — the backend generates a draft number.
+      // A new invoice has no number yet: the backend gives it a draft number.
       invoice_number: isEdit ? form.invoice_number : undefined,
       service_date: form.service_date || null,
       service_period_start: form.service_period_start || null,
       service_period_end: form.service_period_end || null,
       locale: form.locale || null,
+      template_id: form.template_id || null,
       discount_type: form.discount_type || null,
       cash_discount_type: form.cash_discount_type || null,
       cash_discount_value: form.cash_discount_value,
@@ -514,69 +464,124 @@ export default function InvoiceForm({ onSave }: Props) {
     [form, items, isEdit],
   );
 
-  // Auto-save (edit mode only) — debounced 1500ms after last change
+  // The invoice's id once it exists on the server.
+  const savedIdRef = useRef<string | null>(isEdit ? (id ?? null) : null);
   useEffect(() => {
-    if (!isEdit) return;
+    if (isEdit && id) savedIdRef.current = id;
+  }, [isEdit, id]);
+  const createRef = useRef<Promise<SavedInvoice> | null>(null);
+
+  /**
+   * Saves what is on screen: creates the draft the first time, then updates it.
+   * A create already in flight is awaited, so autosave and a click can't make
+   * two invoices. `switchUrl` moves a new draft to its edit URL.
+   */
+  const save = useCallback(
+    async (switchUrl: boolean): Promise<SavedInvoice> => {
+      const payload = buildPayload();
+      if (!savedIdRef.current && createRef.current) await createRef.current.catch(() => null);
+      if (savedIdRef.current) {
+        const savedId = savedIdRef.current;
+        const r = await api.updateInvoice(savedId, payload);
+        return { id: savedId, invoice_number: r.data?.invoice_number ?? form.invoice_number };
+      }
+      const pending = api.createInvoice(payload).then((r) => {
+        const created: SavedInvoice = { id: r.data.id, invoice_number: r.data.invoice_number };
+        savedIdRef.current = created.id;
+        createdIdRef.current = created.id;
+        setCreatedId(created.id);
+        markRowHighlight("invoice", created.id);
+        if (switchUrl) navigate(`/invoices/${created.id}/edit`, { replace: true });
+        return created;
+      });
+      createRef.current = pending;
+      try {
+        return await pending;
+      } finally {
+        createRef.current = null;
+      }
+    },
+    [buildPayload, navigate, form.invoice_number],
+  );
+
+  // Autosave, new and edited invoices alike: 1.5 s after the last change, once
+  // the invoice is valid. A new invoice becomes a draft at that point.
+  useEffect(() => {
     if (initialLoadRef.current) return;
-    const validation = validate(form, items);
-    if (Object.keys(validation).length > 0) return;
+    if (Object.keys(validate(form, items)).length > 0) return;
     const timer = setTimeout(async () => {
       setSaveStatus("saving");
       try {
-        await api.updateInvoice(id!, buildPayload());
+        await save(true);
         setLastSavedAt(Date.now());
         setSaveStatus("saved");
+        setPreviewKey((k) => k + 1);
       } catch {
         setSaveStatus("error");
       }
     }, 1500);
     return () => clearTimeout(timer);
-  }, [form, items, isEdit, id, validate, buildPayload]);
+  }, [form, items, validate, save]);
 
-  const handleProductSelect = (index: number, productId: string) => {
-    const product = products.find((p: any) => p.id === productId);
-    if (!product) return;
-    const taxDef = taxDefs.find((t: any) => t.id === product.tax_id);
-    const newItems = [...items];
-    newItems[index] = {
-      ...newItems[index],
-      product_id: productId,
-      description: product.name + (product.description ? ` - ${product.description}` : ""),
-      unit_price: product.unit_price,
-      unit: product.unit,
-      tax_id: product.tax_id || "",
-      tax_rate: taxDef?.rate || 0,
-    };
-    setItems(newItems);
+  const handleProductPick = (index: number, product: CatalogProduct) => {
+    const taxDef = taxDefs.find((td) => td.id === product.tax_id);
+    setItems((prev) =>
+      prev.map((it, i) =>
+        i === index
+          ? {
+              ...it,
+              product_id: product.id,
+              description: product.name + (product.description ? ` - ${product.description}` : ""),
+              unit_price: product.unit_price,
+              unit: product.unit || it.unit,
+              tax_id: product.tax_id || "",
+              tax_rate: taxDef?.rate || 0,
+            }
+          : it,
+      ),
+    );
+    markTouched(`item_${index}_description`);
   };
 
-  const updateItem = (index: number, field: string, value: any) => {
-    const newItems = [...items];
-    (newItems[index] as any)[field] = value;
-    if (field === "tax_id") {
-      const taxDef = taxDefs.find((t: any) => t.id === value);
-      newItems[index].tax_rate = taxDef?.rate || 0;
-    }
-    setItems(newItems);
+  const updateItem = (index: number, field: LineField, value: string | number) => {
+    setItems((prev) =>
+      prev.map((it, i) => {
+        if (i !== index) return it;
+        const next = { ...it, [field]: value } as LineItem;
+        if (field === "tax_id") next.tax_rate = taxDefs.find((td) => td.id === value)?.rate || 0;
+        return next;
+      }),
+    );
     markTouched(`item_${index}_${field}`);
   };
 
-  const addItem = useCallback(() => {
-    setItems((prev) => [
-      ...prev,
-      {
-        _key: genKey(),
-        product_id: "",
-        description: "",
-        quantity: 1,
-        unit_price: 0,
-        unit: "piece",
-        tax_id: "",
-        tax_rate: 0,
-        sort_order: prev.length,
-      },
-    ]);
-  }, []);
+  // Focus the item field of a line added by keyboard once it has rendered.
+  const focusKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const key = focusKeyRef.current;
+    if (!key || !items.some((it) => it._key === key)) return;
+    focusKeyRef.current = null;
+    document.getElementById(`${linesId}-${key}`)?.focus();
+  }, [items, linesId]);
+
+  const addItem = useCallback(
+    (focus = false) => {
+      const item = blankItem(0, defaultTax);
+      if (focus) focusKeyRef.current = item._key;
+      setItems((prev) => [...prev, { ...item, sort_order: prev.length }]);
+    },
+    [defaultTax],
+  );
+
+  // Enter in a line goes to the next line; on the last line it starts a new one.
+  const handleLineEnter = (index: number) => {
+    const next = items[index + 1];
+    if (next) {
+      document.getElementById(lineInputId(next._key))?.focus();
+      return;
+    }
+    if (!isBlankItem(items[index])) addItem(true);
+  };
 
   // Keyboard shortcuts: Ctrl/Cmd+S to save, Ctrl/Cmd+Enter to add item
   useEffect(() => {
@@ -590,7 +595,7 @@ export default function InvoiceForm({ onSave }: Props) {
       }
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
         e.preventDefault();
-        addItem();
+        addItem(true);
       }
     };
     document.addEventListener("keydown", handler);
@@ -618,44 +623,15 @@ export default function InvoiceForm({ onSave }: Props) {
     );
   };
 
-  // Calculate totals
-  let subtotal: number;
-  let taxTotal: number;
-  if (form.prices_include_tax) {
-    // Tax-inclusive: unit prices are gross, extract tax
-    subtotal = items.reduce((sum, item) => {
-      const gross = item.quantity * item.unit_price;
-      return sum + gross / (1 + item.tax_rate / 100);
-    }, 0);
-    taxTotal = items.reduce((sum, item) => {
-      const gross = item.quantity * item.unit_price;
-      return sum + (gross - gross / (1 + item.tax_rate / 100));
-    }, 0);
-  } else {
-    subtotal = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
-    taxTotal = items.reduce(
-      (sum, item) => sum + (item.quantity * item.unit_price * item.tax_rate) / 100,
-      0,
-    );
-  }
-  let discountAmount = 0;
-  if (form.discount_type === "percentage") discountAmount = subtotal * (form.discount_value / 100);
-  else if (form.discount_type === "amount") {
-    // Same rule as calculateInvoiceTotals: capped at the size of the subtotal
-    // and signed like it, so a draft credit note reverses a fixed discount.
-    const capped = Math.min(Math.abs(form.discount_value), Math.abs(subtotal));
-    discountAmount = subtotal < 0 ? -capped : capped;
-  }
-  // The discount lowers the VAT base, so each rate's share of it loses its VAT
-  // (same rule as the backend calculator).
-  if (discountAmount && subtotal) {
-    for (const item of items) {
-      const gross = item.quantity * item.unit_price;
-      const net = form.prices_include_tax ? gross / (1 + item.tax_rate / 100) : gross;
-      taxTotal -= ((discountAmount * net) / subtotal) * (item.tax_rate / 100);
-    }
-  }
-  const total = subtotal - discountAmount + taxTotal;
+  const totals = computeTotals(
+    items,
+    form.prices_include_tax,
+    form.discount_type,
+    form.discount_value,
+  );
+  const money = (amount: number) => formatCurrency(amount, form.currency);
+  const taxLineLabel = (taxId: string, rate: number) =>
+    taxDefs.find((td) => td.id === taxId)?.name ?? `${t("invoices.tax")} ${rate}%`;
 
   // Currency change resets the rate to 1 for the base currency, and (when
   // auto-fetch is enabled) pulls a live rate for foreign currencies. The guard
@@ -684,64 +660,32 @@ export default function InvoiceForm({ onSave }: Props) {
     const cust = customers.find((c: any) => c.id === customerId);
     setForm((f) => ({ ...f, customer_id: customerId }));
     if (cust?.currency) handleCurrencyChange(cust.currency);
-    if (customerId) {
-      api.getCustomer(customerId).then((r) => {
-        setAvailableCredit(Math.max(0, Number(r.data.available_credit) || 0));
-        setPeppolUnreachable(r.data.einvoice_receiver_id && r.data.peppol_reachable === 0);
-      });
-    } else {
-      setAvailableCredit(0);
-      setPeppolUnreachable(false);
-    }
+    setChangingCustomer(false);
   };
 
   // "Add customer": detour to the customer-create page without losing work.
-  // New invoices snapshot a draft; edit invoices flush any pending edits first
-  // (autosave is debounced, so an immediate click could otherwise drop them).
+  // A new invoice without a draft yet snapshots its state; otherwise pending
+  // edits are saved first (autosave is debounced, so a click could drop them).
   // We come back here via Customers' return-flow with addedCustomerId in state.
   const handleAddCustomer = async (prefillName?: string) => {
-    if (!isEdit) {
+    let returnTo = location.pathname + location.search;
+    if (!savedIdRef.current) {
       saveInvoiceDraft(form, items);
-    } else if (Object.keys(validate(form, items)).length === 0) {
-      setSaveStatus("saving");
-      try {
-        await api.updateInvoice(id!, buildPayload());
-        setLastSavedAt(Date.now());
-        setSaveStatus("saved");
-      } catch {
-        setSaveStatus("error");
+    } else {
+      returnTo = `/invoices/${savedIdRef.current}/edit`;
+      if (Object.keys(validate(form, items)).length === 0) {
+        setSaveStatus("saving");
+        try {
+          await save(false);
+          setLastSavedAt(Date.now());
+          setSaveStatus("saved");
+        } catch {
+          setSaveStatus("error");
+        }
       }
     }
     navigate("/customers/new", {
-      state: {
-        returnTo: location.pathname + location.search,
-        prefillName: prefillName || undefined,
-      },
-    });
-  };
-
-  // "Add product": detour to the product-create page without losing work.
-  // Mirrors handleAddCustomer (draft snapshot for new invoices, flush for edits)
-  // and returns here with addedProductId + the line index that requested it.
-  const handleAddProduct = async (lineIndex: number, prefillName?: string) => {
-    if (!isEdit) {
-      saveInvoiceDraft(form, items);
-    } else if (Object.keys(validate(form, items)).length === 0) {
-      setSaveStatus("saving");
-      try {
-        await api.updateInvoice(id!, buildPayload());
-        setLastSavedAt(Date.now());
-        setSaveStatus("saved");
-      } catch {
-        setSaveStatus("error");
-      }
-    }
-    navigate("/products/new", {
-      state: {
-        returnTo: location.pathname + location.search,
-        lineIndex,
-        prefillName: prefillName || undefined,
-      },
+      state: { returnTo, prefillName: prefillName || undefined },
     });
   };
 
@@ -759,43 +703,66 @@ export default function InvoiceForm({ onSave }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingCustomerId, customers, isEdit, editLoaded]);
 
-  // Auto-apply the product created via "Add product" to the line item that
-  // requested it, once the refreshed product list contains it (and, in edit
-  // mode, after the invoice loads so the server fetch can't clobber it).
-  useEffect(() => {
-    if (!pendingProduct) return;
-    if (isEdit && !editLoaded) return;
-    const product = products.find((p: any) => p.id === pendingProduct.id);
-    if (!product) return;
-    if (pendingProduct.lineIndex >= items.length) return;
-    handleProductSelect(pendingProduct.lineIndex, pendingProduct.id);
-    setPendingProduct(null);
-    // Drop the nav state so a later manual reload doesn't re-apply it.
-    window.history.replaceState({}, "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingProduct, products, items.length, isEdit, editLoaded]);
+  const applyTermsPreset = (terms: string) => {
+    const days = paymentTermsToDays(terms);
+    setDueCustom(false);
+    markTouched("due_date");
+    setForm((f) => ({
+      ...f,
+      payment_terms: terms,
+      due_date: days !== null && f.issue_date ? addDaysIso(f.issue_date, days) : f.due_date,
+    }));
+  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const chooseCustomDue = () => {
+    setDueCustom(true);
+    // A preset no longer describes a hand-picked date; custom text stays.
+    setForm((f) => ({
+      ...f,
+      payment_terms: isPresetTerms(f.payment_terms) ? "" : f.payment_terms,
+    }));
+  };
+
+  const handleIssueDateChange = (issueDate: string) => {
+    markTouched("issue_date");
+    setForm((f) => {
+      // Keep an auto-derived due date in sync with the issue date; never touch
+      // a manually overridden one.
+      const days = paymentTermsToDays(f.payment_terms);
+      const wasDerived =
+        days !== null &&
+        (!f.due_date || (!!f.issue_date && f.due_date === addDaysIso(f.issue_date, days)));
+      return {
+        ...f,
+        issue_date: issueDate,
+        due_date:
+          wasDerived && issueDate && days !== null ? addDaysIso(issueDate, days) : f.due_date,
+      };
+    });
+  };
+
+  /** Validates everything and points at the first problem. */
+  const checkValid = (): boolean => {
     setHasSubmitted(true);
     const errs = validate(form, items);
     setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    if (Object.keys(errs).length === 0) return true;
+    if (errs.service_date) setMoreOpen(true);
+    if (errs.issue_date) setIssueDateOpen(true);
+    requestAnimationFrame(() => {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    });
+    return false;
+  };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!checkValid()) return;
     setLoading(true);
     try {
-      const data = buildPayload();
-      let result;
-      if (isEdit) {
-        result = await api.updateInvoice(id!, data);
-        setLastSavedAt(Date.now());
-        setSaveStatus("saved");
-      } else {
-        result = await api.createInvoice(data);
-        if (result?.data?.id) markRowHighlight("invoice", result.data.id);
-      }
-      toast.success(isEdit ? t("invoices.invoice_updated") : t("invoices.invoice_created"));
-      onSave(result.data.id);
+      const saved = await save(false);
+      toast.success(startedNew ? t("invoices.invoice_created") : t("invoices.invoice_updated"));
+      onSave(saved.id);
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
     } finally {
@@ -803,467 +770,763 @@ export default function InvoiceForm({ onSave }: Props) {
     }
   };
 
-  usePageTrail([
-    { label: t("nav.invoices"), href: "/invoices" },
-    { label: isEdit ? t("invoices.edit_invoice") : t("invoices.new_invoice") },
-  ]);
+  const handleSend = async () => {
+    if (!checkValid()) return;
+    setLoading(true);
+    try {
+      const saved = await save(true);
+      setLastSavedAt(Date.now());
+      setSaveStatus("saved");
+      setSendTarget(saved);
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDiscard = async () => {
+    if (createdId) {
+      try {
+        await api.deleteInvoice(createdId);
+        toast.success(t("invoice_form.draft_discarded"));
+      } catch (err: unknown) {
+        toast.error(formatApiError(err, t));
+        return;
+      }
+    }
+    navigate("/invoices/all");
+  };
+
+  const listCustomer = customers.find((c: any) => c.id === form.customer_id);
+  const customerName = customer?.name ?? listCustomer?.name ?? "";
+  const availableCredit = Math.max(0, Number(customer?.available_credit) || 0);
+  const peppolUnreachable = !!customer?.einvoice_receiver_id && customer?.peppol_reachable === 0;
+  const customerTemplate = templates.find((tp) => tp.id === customer?.default_template_id);
+  const defaultTemplate = templates.find((tp) => !!tp.is_default);
+  const customerChips = [
+    customer?.currency,
+    customer?.language ? localeName(customer.language) : null,
+    customer?.einvoice_format ? einvoiceFormatName(customer.einvoice_format) : null,
+    customerTemplate?.name,
+  ].filter((chip): chip is string => !!chip);
+  const customerAddress = [
+    customer?.address_line1,
+    [customer?.postal_code, customer?.city].filter(Boolean).join(" "),
+    customer?.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const previewId = isEdit ? (id ?? null) : createdId;
+  const itemsDone = items.every((it) => it.description.trim() && it.quantity > 0);
+  const isDraftNumber = !form.invoice_number || form.invoice_number.startsWith("DRAFT-");
+
+  const moreSummary = (() => {
+    const parts: string[] = [];
+    if (!isDraftNumber) parts.push(form.invoice_number);
+    if (form.service_period_start && form.service_period_end) {
+      parts.push(
+        t("invoices.service_period_range", {
+          start: formatDate(form.service_period_start),
+          end: formatDate(form.service_period_end),
+        }),
+      );
+    } else if (form.service_date) {
+      parts.push(`${t("invoices.service_date")} ${formatDate(form.service_date)}`);
+    }
+    if (form.currency.toUpperCase() !== baseCurrency.toUpperCase()) parts.push(form.currency);
+    if (form.locale) parts.push(localeName(form.locale));
+    const template = templates.find((tp) => tp.id === form.template_id);
+    if (template) parts.push(template.name);
+    if (form.tags.length > 0) parts.push(form.tags.join(", "));
+    if (form.cash_discount_type) parts.push(t("invoices.cash_discount"));
+    return parts.length > 0 ? parts.join(" · ") : t("invoice_form.more_options_hint");
+  })();
+
+  const issueLabel =
+    form.issue_date === todayIso()
+      ? t("invoice_form.issued_today")
+      : t("invoice_form.issued_on", { date: formatDate(form.issue_date) });
+
+  const actionButtons = (compact: boolean) => (
+    <>
+      {!compact && startedNew && (!createdId || canDelete) && (
+        <Button type="button" variant="ghost" onClick={handleDiscard} disabled={loading}>
+          {t("invoice_form.discard")}
+        </Button>
+      )}
+      <Button
+        type="submit"
+        variant="outline"
+        size={compact ? "lg" : "default"}
+        disabled={loading}
+        title={`${t("invoice_form.save_draft")} (Ctrl+S)`}
+      >
+        {t("invoice_form.save_draft")}
+      </Button>
+      {canSend && (
+        <Button
+          type="button"
+          size={compact ? "lg" : "default"}
+          onClick={handleSend}
+          disabled={loading}
+        >
+          <Send className="h-4 w-4" />
+          {compact ? t("invoices.send") : t("invoice_form.send_invoice")}
+        </Button>
+      )}
+    </>
+  );
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} className="max-w-4xl space-y-6" noValidate>
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
-        <div>
-          <div className="flex items-center gap-4">
-            <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-              {isEdit ? t("invoices.edit_invoice") : t("invoices.new_invoice")}
-            </h1>
-            {isEdit && <SaveStatusIndicator status={saveStatus} lastSavedAt={lastSavedAt} />}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>
-            {t("common.cancel")}
-          </Button>
+    <form ref={formRef} onSubmit={handleSubmit} className="@container/page" noValidate>
+      {/* Toolbar: title, save state, and the total with the actions, in view from md up
+          (phones get the bar at the bottom). The negative inset cancels main's padding,
+          which sticky offsets are measured from. */}
+      <div className="z-20 -mx-4 -mt-4 mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background/95 px-4 py-3 backdrop-blur md:sticky md:-top-5 md:-mx-6 md:-mt-5 md:px-6">
+        <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
+          {startedNew ? t("invoices.new_invoice") : t("invoices.edit_invoice")}
+        </h1>
+        <span className="inline-flex h-[22px] items-center rounded-[4px] bg-muted px-2 text-xs font-medium text-muted-foreground">
+          {t("invoices.status_draft")}
+        </span>
+        <SaveStatusIndicator status={saveStatus} lastSavedAt={lastSavedAt} />
+        <div className="ml-auto flex items-center gap-2">
+          <span className="hidden text-sm text-muted-foreground md:inline">
+            {t("common.total")}{" "}
+            <strong className="font-semibold text-foreground tabular-nums">
+              {money(totals.total)}
+            </strong>
+          </span>
           <Button
-            type="submit"
-            size="sm"
-            disabled={loading}
-            title={`${loading ? t("common.saving") : isEdit ? t("invoices.update_invoice") : t("invoices.save_as_draft")} (Ctrl+S)`}
+            type="button"
+            variant="outline"
+            onClick={() => setPreviewOpen(true)}
+            aria-label={t("invoice_form.preview")}
+            className="@min-[1080px]/page:hidden"
           >
-            <Save className="h-4 w-4" />
-            {loading
-              ? t("common.saving")
-              : isEdit
-                ? t("invoices.update_invoice")
-                : t("invoices.save_as_draft")}
+            <Eye className="h-4 w-4" />
+            <span className="hidden sm:inline">{t("invoice_form.preview")}</span>
           </Button>
+          <div className="hidden items-center gap-2 md:flex">{actionButtons(false)}</div>
         </div>
       </div>
 
-      <div className="space-y-6">
-        {/* Header */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">{t("invoices.invoice_details")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {availableCredit > 0 && (
-              <div className="md:col-span-2 flex items-center gap-2 text-sm rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-warning">
-                <Info className="h-4 w-4 shrink-0" />
-                {t("record_payment.available_credit", {
-                  amount: formatCurrency(availableCredit, form.currency),
-                })}
-              </div>
-            )}
-            {peppolUnreachable && (
-              <div className="md:col-span-2 flex items-center gap-2 text-sm rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-warning">
-                <Info className="h-4 w-4 shrink-0" />
-                {t("peppol.invoice_form_unreachable")}
-              </div>
-            )}
-            <FormField label={t("invoices.customer")} error={errors.customer_id} required>
-              <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <CustomerCombobox
-                    customers={customers}
-                    value={form.customer_id}
-                    onChange={handleCustomerChange}
-                    onAddNew={canAddCustomer ? handleAddCustomer : undefined}
-                    error={!!errors.customer_id}
-                  />
-                </div>
+      <div className="grid items-start gap-6 @min-[1080px]/page:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+        <div className="min-w-0 max-w-[880px] space-y-4">
+          {/* 1. Customer */}
+          <StepCard
+            step={1}
+            done={!!form.customer_id}
+            title={t("invoice_form.step_customer")}
+            titleId={customerTitleId}
+            aside={
+              form.customer_id && !changingCustomer ? (
                 <Button
                   type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label={t("invoices.refresh_customers")}
-                  title={t("invoices.refresh_customers")}
-                  disabled={customersLoading}
-                  onClick={() => fetchCustomers()}
+                  variant="link"
+                  size="xs"
+                  className="h-auto px-0"
+                  onClick={() => setChangingCustomer(true)}
                 >
-                  <RefreshCw className={cn("h-4 w-4", customersLoading && "animate-spin")} />
+                  {t("invoice_form.change")}
                 </Button>
-                {canAddCustomer && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label={t("invoices.add_customer")}
-                    title={t("invoices.add_customer")}
-                    onClick={() => handleAddCustomer()}
+              ) : null
+            }
+          >
+            {form.customer_id && !changingCustomer ? (
+              <div className="space-y-2.5">
+                <div className="flex items-start gap-3 rounded-md border border-border bg-muted/60 p-3">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-soft text-sm font-semibold text-foreground"
                   >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            </FormField>
-            <FormField label={t("invoices.invoice_number")}>
-              {!isEdit ? (
-                <Input
-                  value=""
-                  placeholder={t("invoices.auto_number_on_send")}
-                  disabled
-                  className="text-muted-foreground"
-                />
-              ) : (
-                <Input
-                  value={form.invoice_number}
-                  disabled={form.invoice_number.startsWith("DRAFT-")}
-                  onChange={(e) => setForm({ ...form, invoice_number: e.target.value })}
-                  className={
-                    form.invoice_number.startsWith("DRAFT-") ? "text-muted-foreground" : ""
-                  }
-                />
-              )}
-            </FormField>
-            <FormField label={t("invoices.issue_date")} error={errors.issue_date} required>
-              <Input
-                type="date"
-                value={form.issue_date}
-                onChange={(e) => {
-                  markTouched("issue_date");
-                  const issueDate = e.target.value;
-                  setForm((f) => {
-                    // Keep an auto-derived due date in sync with the issue
-                    // date; never touch a manually overridden one.
-                    const days = paymentTermsToDays(f.payment_terms);
-                    const wasDerived =
-                      days !== null &&
-                      (!f.due_date ||
-                        (!!f.issue_date && f.due_date === addDaysIso(f.issue_date, days)));
-                    return {
-                      ...f,
-                      issue_date: issueDate,
-                      due_date:
-                        wasDerived && issueDate && days !== null
-                          ? addDaysIso(issueDate, days)
-                          : f.due_date,
-                    };
-                  });
-                }}
-                onBlur={() => markTouched("issue_date")}
-                aria-invalid={!!errors.issue_date}
-              />
-            </FormField>
-            <FormField label={t("invoices.due_date")} error={errors.due_date}>
-              <Input
-                type="date"
-                value={form.due_date}
-                onChange={(e) => {
-                  markTouched("due_date");
-                  setForm({ ...form, due_date: e.target.value });
-                }}
-                onBlur={() => markTouched("due_date")}
-                aria-invalid={!!errors.due_date}
-              />
-            </FormField>
-            <FormField
-              label={servicePeriod ? t("invoices.service_period") : t("invoices.service_date")}
-              error={errors.service_date}
-              hint={t("invoices.service_date_hint")}
-            >
-              <div className="space-y-1.5">
-                {servicePeriod ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["service_period_start", "service_period_end"] as const).map((key) => (
-                      <div key={key} className="space-y-1">
-                        <Label
-                          htmlFor={`${servicePeriodId}-${key}`}
-                          className="text-xs text-muted-foreground"
-                        >
-                          {t(`invoices.${key}`)}
-                        </Label>
-                        <Input
-                          id={`${servicePeriodId}-${key}`}
-                          type="date"
-                          value={form[key]}
-                          min={key === "service_period_end" ? form.service_period_start : undefined}
-                          onChange={(e) => {
-                            markTouched("service_date");
-                            setForm({ ...form, [key]: e.target.value });
-                          }}
-                          aria-invalid={!!errors.service_date}
-                        />
-                      </div>
+                    {initials(customerName)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold">{customerName}</div>
+                    <div className="truncate text-muted-foreground">
+                      {[customer?.email, customerAddress].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                </div>
+                {customerChips.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    {t("invoice_form.from_customer")}
+                    {customerChips.map((chip) => (
+                      <span
+                        key={chip}
+                        className="inline-flex h-[22px] items-center rounded-[4px] border border-border bg-card px-2 text-foreground"
+                      >
+                        {chip}
+                      </span>
                     ))}
                   </div>
-                ) : (
-                  <Input
-                    type="date"
-                    aria-label={t("invoices.service_date")}
-                    value={form.service_date}
-                    onChange={(e) => setForm({ ...form, service_date: e.target.value })}
-                  />
                 )}
-                <button
-                  type="button"
-                  className="text-xs text-primary hover:underline"
-                  onClick={toggleServicePeriod}
-                >
-                  {servicePeriod
-                    ? t("invoices.service_use_date")
-                    : t("invoices.service_use_period")}
-                </button>
               </div>
-            </FormField>
-            <FormField label={t("invoices.payment_terms")}>
-              <PaymentTermsPicker
-                value={form.payment_terms}
-                onChange={(value) => {
-                  // Picking recognised terms recomputes the due date from the
-                  // issue date; the due date stays directly editable after.
-                  const days = paymentTermsToDays(value);
-                  setForm((f) => ({
-                    ...f,
-                    payment_terms: value,
-                    due_date:
-                      days !== null && f.issue_date ? addDaysIso(f.issue_date, days) : f.due_date,
-                  }));
-                }}
-              />
-            </FormField>
-            <FormField label={t("invoices.currency")}>
-              <CurrencyCombobox value={form.currency} onChange={handleCurrencyChange} />
-            </FormField>
-            <ExchangeRateField
-              fromCurrency={form.currency}
-              baseCurrency={baseCurrency}
-              rate={form.exchange_rate}
-              onChange={(rate) => setForm((f) => ({ ...f, exchange_rate: rate }))}
-              amount={total}
-            />
-            <FormField label={t("invoices.locale")} hint={t("invoices.locale_hint")}>
-              <select
-                value={form.locale}
-                onChange={(e) => setForm({ ...form, locale: e.target.value })}
-                className="form-select"
-              >
-                <option value="">{t("common.none")}</option>
-                <option value="en-US">en-US</option>
-                <option value="en-GB">en-GB</option>
-                <option value="de-DE">de-DE</option>
-                <option value="fr-FR">fr-FR</option>
-                <option value="es-ES">es-ES</option>
-                <option value="it-IT">it-IT</option>
-                <option value="pt-BR">pt-BR</option>
-                <option value="nl-NL">nl-NL</option>
-                <option value="tr-TR">tr-TR</option>
-                <option value="ja-JP">ja-JP</option>
-                <option value="zh-CN">zh-CN</option>
-              </select>
-            </FormField>
-            <FormField label={t("tags.title")} hint={t("tags.hint")}>
-              <TagInput
-                value={form.tags}
-                onChange={(tags) => setForm((f) => ({ ...f, tags }))}
-                suggestions={tagSuggestions}
-                placeholder={t("tags.placeholder")}
-                ariaLabel={t("tags.title")}
-              />
-            </FormField>
-          </CardContent>
-        </Card>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <CustomerCombobox
+                      customers={customers}
+                      value={form.customer_id}
+                      onChange={handleCustomerChange}
+                      onAddNew={canAddCustomer ? handleAddCustomer : undefined}
+                      onOpen={fetchCustomers}
+                      error={!!errors.customer_id}
+                    />
+                  </div>
+                  {changingCustomer && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setChangingCustomer(false)}
+                    >
+                      {t("common.cancel")}
+                    </Button>
+                  )}
+                </div>
+                {errors.customer_id ? (
+                  <p className="text-xs text-destructive">{errors.customer_id}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t("invoice_form.customer_hint")}</p>
+                )}
+              </div>
+            )}
+            {(availableCredit > 0 || peppolUnreachable) && (
+              <div className="mt-3 space-y-2">
+                {availableCredit > 0 && (
+                  <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+                    <Info className="h-4 w-4 shrink-0" />
+                    {t("record_payment.available_credit", {
+                      amount: formatCurrency(availableCredit, form.currency),
+                    })}
+                  </div>
+                )}
+                {peppolUnreachable && (
+                  <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+                    <Info className="h-4 w-4 shrink-0" />
+                    {t("peppol.invoice_form_unreachable")}
+                  </div>
+                )}
+              </div>
+            )}
+          </StepCard>
 
-        {/* Line Items */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">{t("invoices.line_items")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 sm:overflow-visible">
-              <div className="space-y-3">
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={handleDragEnd}
+          {/* 2. Items */}
+          <StepCard
+            step={2}
+            done={itemsDone}
+            title={t("invoice_form.step_items")}
+            titleId={itemsTitleId}
+            aside={
+              <>
+                <Switch
+                  id={pricesTaxId}
+                  checked={form.prices_include_tax}
+                  onCheckedChange={(checked) =>
+                    setForm((f) => ({ ...f, prices_include_tax: checked }))
+                  }
+                />
+                <Label htmlFor={pricesTaxId} className="text-xs font-normal text-muted-foreground">
+                  {t("invoices.prices_include_tax")}
+                </Label>
+              </>
+            }
+          >
+            <div className="@container/items">
+              <div
+                aria-hidden="true"
+                className={cn(
+                  LINE_GRID,
+                  "hidden border-b border-border pb-2 text-xs font-medium text-muted-foreground @min-[600px]/items:grid",
+                )}
+              >
+                <span className="[grid-area:item]">{t("invoice_form.col_item")}</span>
+                <span className="[grid-area:qty]">{t("invoices.qty")}</span>
+                <span className="text-right [grid-area:price]">{t("invoice_form.col_price")}</span>
+                <span className="[grid-area:tax]">{t("invoices.tax")}</span>
+                <span className="text-right [grid-area:amount]">
+                  {t("invoice_form.col_amount")}
+                </span>
+              </div>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={items.map((item) => item._key)}
+                  strategy={verticalListSortingStrategy}
                 >
-                  <SortableContext
-                    items={items.map((item) => item._key)}
-                    strategy={verticalListSortingStrategy}
-                  >
+                  <div className="@min-[600px]/items:pt-1.5">
                     {items.map((item, i) => (
-                      <SortableLineItem
+                      <LineItemRow
                         key={item._key}
-                        id={item._key}
                         item={item}
                         index={i}
-                        isFirst={i === 0}
                         products={products}
                         taxDefs={taxDefs}
+                        currency={form.currency}
                         errors={errors}
-                        itemCount={items.length}
-                        onProductSelect={handleProductSelect}
-                        onUpdateItem={updateItem}
-                        onRemoveItem={removeItem}
-                        onAddNewProduct={canAddProduct ? handleAddProduct : undefined}
-                        t={t}
+                        canRemove={items.length > 1}
+                        itemInputId={lineInputId(item._key)}
+                        onPick={handleProductPick}
+                        onUpdate={updateItem}
+                        onRemove={removeItem}
+                        onEnter={handleLineEnter}
                       />
                     ))}
-                  </SortableContext>
-                </DndContext>
-              </div>
+                  </div>
+                </SortableContext>
+              </DndContext>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={addItem}
-              title={`${t("invoices.add_item")} (Ctrl+Enter)`}
-            >
-              <Plus className="h-4 w-4 mr-1" /> {t("invoices.add_item")}
-            </Button>
-          </CardContent>
-        </Card>
 
-        {/* Totals & Notes */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">{t("invoices.notes")}</CardTitle>
-            </CardHeader>
-            {/* The card stretches to the totals card beside it; the field fills it. */}
-            <CardContent className="flex flex-1 flex-col">
-              <Textarea
-                value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                rows={4}
-                placeholder={t("invoices.notes_placeholder")}
-                className="flex-1"
-              />
-            </CardContent>
-          </Card>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => addItem(true)}
+                title={`${t("invoice_form.add_item")} (Ctrl+Enter)`}
+              >
+                <Plus className="h-4 w-4" />
+                {t("invoice_form.add_item")}
+              </Button>
+              <span className="text-xs text-muted-foreground">{t("invoice_form.enter_hint")}</span>
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">{t("common.total")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.prices_include_tax}
-                  onChange={(e) => setForm({ ...form, prices_include_tax: e.target.checked })}
-                  className="rounded"
-                />
-                <span className="text-muted-foreground">{t("invoices.prices_include_tax")}</span>
-              </label>
-              <div className="flex justify-between text-sm">
+            <div className="mt-4 ml-auto w-full max-w-sm space-y-2 border-t border-border pt-3">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">{t("invoices.subtotal")}</span>
-                <span className="tabular-nums">{formatCurrency(subtotal, form.currency)}</span>
+                <span className="tabular-nums">{money(totals.subtotal)}</span>
               </div>
-              <div className="flex gap-2 items-end">
-                <div className="flex-1">
-                  <Label className="text-xs text-muted-foreground">{t("invoices.discount")}</Label>
+              {form.discount_type ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">{t("invoices.discount")}</span>
                   <select
                     value={form.discount_type}
-                    onChange={(e) => setForm({ ...form, discount_type: e.target.value })}
-                    className="form-select"
+                    onChange={(e) => setForm((f) => ({ ...f, discount_type: e.target.value }))}
+                    aria-label={t("invoice_form.discount_type")}
+                    className="form-select ml-auto w-auto pr-7"
                   >
-                    <option value="">{t("common.none")}</option>
                     <option value="percentage">%</option>
                     <option value="amount">{t("common.fixed")}</option>
                   </select>
+                  <NumberInput
+                    value={form.discount_value}
+                    min={0}
+                    decimals={2}
+                    aria-label={t("invoice_form.discount_value")}
+                    onValueChange={(v) => setForm((f) => ({ ...f, discount_value: v }))}
+                    className="w-24 text-right"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("invoice_form.remove_discount")}
+                    onClick={() => setForm((f) => ({ ...f, discount_type: "", discount_value: 0 }))}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
                 </div>
-                {form.discount_type && (
-                  <div className="flex-1">
-                    <NumberInput
-                      value={form.discount_value}
-                      min={0}
-                      decimals={2}
-                      onValueChange={(v) => setForm({ ...form, discount_value: v })}
-                    />
-                  </div>
-                )}
-              </div>
-              {discountAmount !== 0 && (
-                <>
-                  <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>{t("invoices.discount")}</span>
-                    <span className="tabular-nums">
-                      {discountAmount < 0 ? "+" : "-"}
-                      {formatCurrency(Math.abs(discountAmount), form.currency)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      {t("invoices.subtotal_after_discount")}
-                    </span>
-                    <span className="tabular-nums">
-                      {formatCurrency(subtotal - discountAmount, form.currency)}
-                    </span>
-                  </div>
-                </>
+              ) : (
+                <button
+                  type="button"
+                  className="text-xs font-medium text-primary hover:underline"
+                  onClick={() => setForm((f) => ({ ...f, discount_type: "percentage" }))}
+                >
+                  + {t("invoice_form.add_discount")}
+                </button>
               )}
-              {/* Early-payment (cash) discount */}
-              <div className="space-y-2 border-t pt-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t("invoices.cash_discount")}
-                  </span>
+              {totals.discount !== 0 && (
+                <div className="flex justify-between gap-4 text-muted-foreground">
+                  <span>{t("invoices.subtotal_after_discount")}</span>
+                  <span className="tabular-nums">{money(totals.subtotal - totals.discount)}</span>
                 </div>
-                <div className="flex gap-2 items-end">
-                  <div className="flex-1">
-                    <Label className="text-xs text-muted-foreground">
-                      {t("invoices.cash_discount_type")}
-                    </Label>
-                    <select
-                      value={form.cash_discount_type}
-                      onChange={(e) => setForm({ ...form, cash_discount_type: e.target.value })}
-                      className="form-select"
-                    >
-                      <option value="">{t("common.none")}</option>
-                      <option value="percentage">%</option>
-                      <option value="amount">{t("common.fixed")}</option>
-                    </select>
+              )}
+              {totals.taxLines.length > 0 ? (
+                totals.taxLines.map((line) => (
+                  <div key={`${line.taxId}-${line.rate}`} className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">
+                      {taxLineLabel(line.taxId, line.rate)}
+                    </span>
+                    <span className="tabular-nums">{money(line.amount)}</span>
                   </div>
-                  {form.cash_discount_type && (
-                    <div className="flex-1">
-                      <Label className="text-xs text-muted-foreground">
-                        {t("invoices.cash_discount_value")}
-                      </Label>
-                      <NumberInput
-                        value={form.cash_discount_value}
-                        min={0}
-                        decimals={2}
-                        onValueChange={(v) => setForm({ ...form, cash_discount_value: v })}
-                      />
-                    </div>
-                  )}
+                ))
+              ) : (
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">{t("invoices.tax")}</span>
+                  <span className="tabular-nums">{money(0)}</span>
                 </div>
-                {form.cash_discount_type && (
-                  <div className="flex gap-2 items-center">
-                    <Label className="text-xs text-muted-foreground">
-                      {t("invoices.cash_discount_days")}
-                    </Label>
-                    <NumberInput
-                      value={form.cash_discount_days}
-                      min={0}
-                      integer
-                      className="flex-1"
-                      onValueChange={(v) => setForm({ ...form, cash_discount_days: v })}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t("invoices.tax")}</span>
-                <span className="tabular-nums">{formatCurrency(taxTotal, form.currency)}</span>
-              </div>
-              <div className="flex justify-between font-semibold text-lg border-t pt-3">
+              )}
+              <div className="flex justify-between gap-4 border-t border-border pt-2 text-base font-semibold">
                 <span>{t("common.total")}</span>
-                <span className="tabular-nums">{formatCurrency(total, form.currency)}</span>
+                <span className="tabular-nums">{money(totals.total)}</span>
               </div>
               {form.currency.toUpperCase() !== baseCurrency.toUpperCase() && (
-                <div className="flex justify-between text-xs text-muted-foreground">
+                <div className="flex justify-between gap-4 text-xs text-muted-foreground">
                   <span>{t("invoices.in_base_currency", { currency: baseCurrency })}</span>
                   <span className="tabular-nums">
-                    ≈ {formatCurrency(total * (form.exchange_rate || 0), baseCurrency)}
+                    ≈ {formatCurrency(totals.total * (form.exchange_rate || 0), baseCurrency)}
                   </span>
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </StepCard>
+
+          {/* 3. Payment */}
+          <StepCard
+            step={3}
+            done={!!form.due_date}
+            title={t("invoice_form.step_payment")}
+            titleId={paymentTitleId}
+          >
+            <div className="space-y-2">
+              <span id={dueLabelId} className="block text-sm font-medium">
+                {t("invoice_form.due")}
+              </span>
+              <DuePicker
+                terms={form.payment_terms}
+                custom={dueCustom}
+                onPreset={applyTermsPreset}
+                onCustom={chooseCustomDue}
+                labelledBy={dueLabelId}
+              />
+              {dueCustom && (
+                <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                  <FormField label={t("invoices.due_date")} error={errors.due_date}>
+                    <Input
+                      type="date"
+                      value={form.due_date}
+                      min={form.issue_date || undefined}
+                      onChange={(e) => {
+                        markTouched("due_date");
+                        setForm((f) => ({ ...f, due_date: e.target.value }));
+                      }}
+                      aria-invalid={!!errors.due_date}
+                    />
+                  </FormField>
+                  <FormField label={t("invoice_form.terms_text")}>
+                    <Input
+                      value={form.payment_terms}
+                      placeholder={t("invoice_form.terms_text_placeholder")}
+                      onChange={(e) => setForm((f) => ({ ...f, payment_terms: e.target.value }))}
+                    />
+                  </FormField>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {form.due_date ? (
+                  <>
+                    {t("invoice_form.due")}{" "}
+                    <strong className="font-semibold text-foreground">
+                      {formatDate(form.due_date)}
+                    </strong>
+                  </>
+                ) : (
+                  t("invoice_form.no_due_date")
+                )}
+                {" · "}
+                {issueLabel}
+                {!issueDateOpen && (
+                  <>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="font-medium text-primary hover:underline"
+                      onClick={() => setIssueDateOpen(true)}
+                    >
+                      {t("invoice_form.change_issue_date")}
+                    </button>
+                  </>
+                )}
+              </p>
+              {!dueCustom && errors.due_date && (
+                <p className="text-xs text-destructive">{errors.due_date}</p>
+              )}
+              {issueDateOpen && (
+                <FormField
+                  label={t("invoices.issue_date")}
+                  error={errors.issue_date}
+                  required
+                  className="max-w-[16rem]"
+                >
+                  <Input
+                    type="date"
+                    value={form.issue_date}
+                    onChange={(e) => handleIssueDateChange(e.target.value)}
+                    onBlur={() => markTouched("issue_date")}
+                    aria-invalid={!!errors.issue_date}
+                  />
+                </FormField>
+              )}
+            </div>
+          </StepCard>
+
+          {/* Note to the customer */}
+          <section className="space-y-2 rounded-lg border border-border bg-card p-4">
+            <Label htmlFor={notesId} className="text-[15px] leading-[22px] font-semibold">
+              {t("invoice_form.note_title")}
+            </Label>
+            <Textarea
+              id={notesId}
+              value={form.notes}
+              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+              rows={3}
+              placeholder={t("invoices.notes_placeholder")}
+            />
+            {defaultNotes && form.notes === defaultNotes && (
+              <p className="text-xs text-muted-foreground">{t("invoice_form.note_default_hint")}</p>
+            )}
+          </section>
+
+          {/* More options: everything with a sensible default */}
+          <section className="rounded-lg border border-border bg-card">
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-controls={moreId}
+              onClick={() => setMoreOpen((o) => !o)}
+              className="flex w-full items-center gap-3 rounded-lg p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="text-[15px] leading-[22px] font-semibold">
+                {t("invoice_form.more_options")}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                {moreSummary}
+              </span>
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                  moreOpen && "rotate-180",
+                )}
+              />
+            </button>
+            {moreOpen && (
+              <div id={moreId} className="grid gap-4 border-t border-border p-4 md:grid-cols-2">
+                <FormField
+                  label={t("invoices.invoice_number")}
+                  hint={isDraftNumber ? t("invoice_form.number_hint") : undefined}
+                >
+                  <Input
+                    value={isDraftNumber ? "" : form.invoice_number}
+                    placeholder={isDraftNumber ? t("invoices.auto_number_on_send") : undefined}
+                    disabled={isDraftNumber}
+                    onChange={(e) => setForm((f) => ({ ...f, invoice_number: e.target.value }))}
+                    className={cn(isDraftNumber && "text-muted-foreground")}
+                  />
+                </FormField>
+                <FormField
+                  label={servicePeriod ? t("invoices.service_period") : t("invoices.service_date")}
+                  error={errors.service_date}
+                  hint={t("invoices.service_date_hint")}
+                >
+                  <div className="space-y-1.5">
+                    {servicePeriod ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        {(["service_period_start", "service_period_end"] as const).map((key) => (
+                          <div key={key} className="space-y-1">
+                            <Label
+                              htmlFor={`${servicePeriodId}-${key}`}
+                              className="text-xs text-muted-foreground"
+                            >
+                              {t(`invoices.${key}`)}
+                            </Label>
+                            <Input
+                              id={`${servicePeriodId}-${key}`}
+                              type="date"
+                              value={form[key]}
+                              min={
+                                key === "service_period_end" ? form.service_period_start : undefined
+                              }
+                              onChange={(e) => {
+                                markTouched("service_date");
+                                setForm((f) => ({ ...f, [key]: e.target.value }));
+                              }}
+                              aria-invalid={!!errors.service_date}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <Input
+                        type="date"
+                        aria-label={t("invoices.service_date")}
+                        value={form.service_date}
+                        onChange={(e) => setForm((f) => ({ ...f, service_date: e.target.value }))}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="text-xs text-primary hover:underline"
+                      onClick={toggleServicePeriod}
+                    >
+                      {servicePeriod
+                        ? t("invoices.service_use_date")
+                        : t("invoices.service_use_period")}
+                    </button>
+                  </div>
+                </FormField>
+                <FormField label={t("invoices.currency")}>
+                  <CurrencyCombobox value={form.currency} onChange={handleCurrencyChange} />
+                </FormField>
+                <ExchangeRateField
+                  fromCurrency={form.currency}
+                  baseCurrency={baseCurrency}
+                  rate={form.exchange_rate}
+                  onChange={(rate) => setForm((f) => ({ ...f, exchange_rate: rate }))}
+                  amount={totals.total}
+                />
+                <FormField label={t("invoice_form.language")}>
+                  <select
+                    value={form.locale}
+                    onChange={(e) => setForm((f) => ({ ...f, locale: e.target.value }))}
+                    className="form-select"
+                  >
+                    <option value="">
+                      {customer?.language
+                        ? t("invoice_form.language_from_customer", {
+                            language: localeName(customer.language),
+                          })
+                        : t("invoice_form.language_default")}
+                    </option>
+                    {INVOICE_LOCALES.map((code) => (
+                      <option key={code} value={code}>
+                        {localeName(code)}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label={t("invoice_form.template")}>
+                  <select
+                    value={form.template_id}
+                    onChange={(e) => setForm((f) => ({ ...f, template_id: e.target.value }))}
+                    className="form-select"
+                  >
+                    <option value="">
+                      {customerTemplate
+                        ? t("invoice_form.template_from_customer", { name: customerTemplate.name })
+                        : t("invoice_form.template_default", {
+                            name: defaultTemplate?.name ?? "",
+                          })}
+                    </option>
+                    {templates.map((tp) => (
+                      <option key={tp.id} value={tp.id}>
+                        {tp.name}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label={t("tags.title")} hint={t("tags.hint")} className="md:col-span-2">
+                  <TagInput
+                    value={form.tags}
+                    onChange={(tags) => setForm((f) => ({ ...f, tags }))}
+                    suggestions={tagSuggestions}
+                    placeholder={t("tags.placeholder")}
+                    ariaLabel={t("tags.title")}
+                  />
+                </FormField>
+                <div className="space-y-2 md:col-span-2">
+                  <span className="block text-sm font-medium">{t("invoices.cash_discount")}</span>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="w-36">
+                      <Label className="text-xs text-muted-foreground">
+                        {t("invoices.cash_discount_type")}
+                      </Label>
+                      <select
+                        value={form.cash_discount_type}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, cash_discount_type: e.target.value }))
+                        }
+                        className="form-select"
+                      >
+                        <option value="">{t("common.none")}</option>
+                        <option value="percentage">%</option>
+                        <option value="amount">{t("common.fixed")}</option>
+                      </select>
+                    </div>
+                    {form.cash_discount_type && (
+                      <>
+                        <div className="w-32">
+                          <Label className="text-xs text-muted-foreground">
+                            {t("invoices.cash_discount_value")}
+                          </Label>
+                          <NumberInput
+                            value={form.cash_discount_value}
+                            min={0}
+                            decimals={2}
+                            onValueChange={(v) =>
+                              setForm((f) => ({ ...f, cash_discount_value: v }))
+                            }
+                          />
+                        </div>
+                        <div className="w-32">
+                          <Label className="text-xs text-muted-foreground">
+                            {t("invoices.cash_discount_days")}
+                          </Label>
+                          <NumberInput
+                            value={form.cash_discount_days}
+                            min={0}
+                            integer
+                            onValueChange={(v) => setForm((f) => ({ ...f, cash_discount_days: v }))}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("invoices.cash_discount_hint")}
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
+
+        {/* Live preview beside the form when there is room */}
+        <aside
+          aria-label={t("invoice_form.preview")}
+          className="sticky top-[52px] hidden max-h-[calc(100vh-170px)] overflow-y-auto @min-[1080px]/page:block"
+        >
+          <h2 className="mb-2 text-sm font-semibold">{t("invoice_form.preview")}</h2>
+          <InvoicePreviewPanel invoiceId={previewId} refreshKey={previewKey} />
+        </aside>
       </div>
+
+      {/* Phones: the total and both actions stay at the bottom of the screen. */}
+      <div className="sticky -bottom-6 z-20 -mx-4 -mb-6 mt-6 flex items-center gap-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+        <div className="min-w-0 flex-1">
+          <div className="text-xs text-muted-foreground">{t("common.total")}</div>
+          <div className="text-lg leading-6 font-bold tabular-nums">{money(totals.total)}</div>
+        </div>
+        {actionButtons(true)}
+      </div>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{t("invoice_form.preview")}</DialogTitle>
+          </DialogHeader>
+          <InvoicePreviewPanel invoiceId={previewId} refreshKey={previewKey} />
+        </DialogContent>
+      </Dialog>
+
+      {sendTarget && (
+        <SendInvoiceDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setSendTarget(null);
+          }}
+          invoiceId={sendTarget.id}
+          customerEmail={customer?.email ?? null}
+          invoiceNumber={sendTarget.invoice_number}
+          onSuccess={() => navigate(`/invoices/${sendTarget.id}`)}
+        />
+      )}
     </form>
   );
 }

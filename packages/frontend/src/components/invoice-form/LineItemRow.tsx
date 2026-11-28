@@ -1,0 +1,219 @@
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, X } from "lucide-react";
+import type { KeyboardEvent } from "react";
+import { type CatalogProduct, ItemField } from "@/components/invoice-form/ItemField";
+import { LINE_UNITS, type LineItem, type TaxDef } from "@/components/invoice-form/types";
+import { Button } from "@/components/ui/button";
+import { NumberInput } from "@/components/ui/number-input";
+import { useTranslation } from "@/i18n";
+import { cn, formatCurrency } from "@/lib/utils";
+
+/**
+ * Line layout, driven by the width of the items card (container `items`):
+ * narrow puts the item on its own line, then quantity and price, then tax and
+ * amount; from 600px it is one spreadsheet-like row.
+ */
+export const LINE_GRID =
+  "grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_1.75rem] gap-x-2 gap-y-2 [grid-template-areas:'drag_item_item_remove'_'._qty_price_.'_'._tax_amount_.'] @min-[600px]/items:grid-cols-[1rem_minmax(0,1fr)_7.25rem_6rem_5.5rem_5.75rem_1.75rem] @min-[600px]/items:[grid-template-areas:'drag_item_qty_price_tax_amount_remove']";
+
+export type LineField = "description" | "quantity" | "unit" | "unit_price" | "tax_id";
+
+interface LineItemRowProps {
+  item: LineItem;
+  index: number;
+  products: CatalogProduct[];
+  taxDefs: TaxDef[];
+  currency: string;
+  errors: Record<string, string>;
+  canRemove: boolean;
+  /** Id of the item field, so the form can move focus to it. */
+  itemInputId: string;
+  onPick: (index: number, product: CatalogProduct) => void;
+  onUpdate: (index: number, field: LineField, value: string | number) => void;
+  onRemove: (index: number) => void;
+  /** Enter in any field of the line: go to the next line, or start one. */
+  onEnter: (index: number) => void;
+}
+
+export function LineItemRow({
+  item,
+  index,
+  products,
+  taxDefs,
+  currency,
+  errors,
+  canRemove,
+  itemInputId,
+  onPick,
+  onUpdate,
+  onRemove,
+  onEnter,
+}: LineItemRowProps) {
+  const { t } = useTranslation();
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item._key });
+
+  const error =
+    errors[`item_${index}_description`] ||
+    errors[`item_${index}_quantity`] ||
+    errors[`item_${index}_unit_price`];
+  const errorId = `${itemInputId}-error`;
+  const fieldId = (name: string) => `${itemInputId}-${name}`;
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // The catalog list stops Enter itself when it picks an entry.
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    if ((e.target as HTMLElement).tagName !== "INPUT") return;
+    e.preventDefault();
+    onEnter(index);
+  };
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Enter moves between lines; the fields inside handle everything else
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 10 : undefined,
+        position: isDragging ? "relative" : undefined,
+      }}
+      className={cn(
+        "border-b border-border py-2.5 last:border-b-0 @min-[600px]/items:border-b-0 @min-[600px]/items:py-1",
+        isDragging && "opacity-50",
+      )}
+      onKeyDown={handleKeyDown}
+    >
+      <div className={LINE_GRID}>
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          className="flex h-8 cursor-grab items-center justify-center text-muted-foreground transition-colors [grid-area:drag] hover:text-foreground active:cursor-grabbing"
+          aria-label={t("a11y.drag_to_reorder")}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+
+        <div className="min-w-0 [grid-area:item]">
+          <ItemField
+            id={itemInputId}
+            value={item.description}
+            onChange={(text) => onUpdate(index, "description", text)}
+            onPick={(product) => onPick(index, product)}
+            products={products}
+            currency={currency}
+            invalid={!!errors[`item_${index}_description`]}
+            placeholder={t("invoice_form.item_placeholder")}
+            aria-label={t("invoice_form.col_item")}
+            aria-describedby={error ? errorId : undefined}
+          />
+        </div>
+
+        <div className="min-w-0 [grid-area:qty]">
+          <label
+            htmlFor={fieldId("qty")}
+            className="mb-1 block text-xs text-muted-foreground @min-[600px]/items:sr-only"
+          >
+            {t("invoices.qty")}
+          </label>
+          <div className="flex">
+            <NumberInput
+              id={fieldId("qty")}
+              value={item.quantity}
+              min={0}
+              onValueChange={(v) => onUpdate(index, "quantity", v)}
+              aria-invalid={!!errors[`item_${index}_quantity`]}
+              className="min-w-0 rounded-r-none text-right"
+            />
+            <select
+              value={item.unit}
+              onChange={(e) => onUpdate(index, "unit", e.target.value)}
+              aria-label={t("invoices.unit")}
+              className="form-select w-auto max-w-[5.5rem] shrink-0 rounded-l-none border-l-0 pr-6 pl-2 text-xs text-muted-foreground"
+            >
+              {LINE_UNITS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {t(`invoices.unit_${unit}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="min-w-0 [grid-area:price]">
+          <label
+            htmlFor={fieldId("price")}
+            className="mb-1 block text-xs text-muted-foreground @min-[600px]/items:sr-only"
+          >
+            {t("invoice_form.col_price")}
+          </label>
+          <NumberInput
+            id={fieldId("price")}
+            value={item.unit_price}
+            min={0}
+            decimals={2}
+            onValueChange={(v) => onUpdate(index, "unit_price", v)}
+            aria-invalid={!!errors[`item_${index}_unit_price`]}
+            className="text-right"
+          />
+        </div>
+
+        <div className="min-w-0 [grid-area:tax]">
+          <label
+            htmlFor={fieldId("tax")}
+            className="mb-1 block text-xs text-muted-foreground @min-[600px]/items:sr-only"
+          >
+            {t("invoices.tax")}
+          </label>
+          <select
+            id={fieldId("tax")}
+            value={item.tax_id}
+            onChange={(e) => onUpdate(index, "tax_id", e.target.value)}
+            className="form-select truncate pr-6"
+          >
+            <option value="">{t("invoices.no_tax")}</option>
+            {taxDefs.map((td) => (
+              <option key={td.id} value={td.id}>
+                {td.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex h-8 items-center justify-end gap-2 self-end text-sm font-semibold tabular-nums [grid-area:amount] @min-[600px]/items:self-auto">
+          <span className="font-normal text-muted-foreground @min-[600px]/items:sr-only">
+            {t("invoice_form.col_amount")}
+          </span>
+          {formatCurrency(item.quantity * item.unit_price, currency)}
+        </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="mt-0.5 text-muted-foreground [grid-area:remove]"
+          aria-label={t("a11y.remove_item")}
+          onClick={() => onRemove(index)}
+          disabled={!canRemove}
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+      {error && (
+        <p id={errorId} className="mt-1 pl-6 text-xs text-destructive animate-slide-down">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

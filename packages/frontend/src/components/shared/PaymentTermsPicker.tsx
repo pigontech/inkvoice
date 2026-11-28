@@ -6,6 +6,13 @@ import { type TFunction, useTranslation } from "@/i18n";
 const PRESET_VALUES = ["Due on receipt", "Net 7", "Net 14", "Net 30", "Net 60"] as const;
 const CUSTOM_SENTINEL = "__custom__";
 
+export const PAYMENT_TERM_PRESETS: readonly string[] = PRESET_VALUES;
+
+/** Whether `terms` is one of the stored presets rather than custom text. */
+export function isPresetTerms(terms: string): boolean {
+  return PAYMENT_TERM_PRESETS.includes(terms);
+}
+
 /** A stored preset in the UI language; custom terms as typed. */
 export function paymentTermsLabel(terms: string, t: TFunction): string {
   switch (terms) {

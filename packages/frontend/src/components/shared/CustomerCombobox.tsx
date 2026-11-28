@@ -27,6 +27,8 @@ interface CustomerComboboxProps {
    *  current search text so the customer-create page can pre-fill the name. */
   /** Omit when the user may not create a customer: the add entries are hidden. */
   onAddNew?: (search: string) => void;
+  /** Called each time the list opens, for example to refresh it. */
+  onOpen?: () => void;
   error?: boolean;
 }
 
@@ -35,6 +37,7 @@ export function CustomerCombobox({
   value,
   onChange,
   onAddNew,
+  onOpen,
   error,
 }: CustomerComboboxProps) {
   const { t } = useTranslation();
@@ -52,7 +55,8 @@ export function CustomerCombobox({
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        if (!o) setSearch("");
+        if (o) onOpen?.();
+        else setSearch("");
       }}
     >
       <PopoverTrigger

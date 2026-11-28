@@ -101,7 +101,7 @@ export function Header({ onToggleSidebar }: HeaderProps) {
                   const isLast = index === trail.length - 1;
                   return (
                     <li
-                      key={`${index}-${item.label}`}
+                      key={item.href ?? `current-${item.label}`}
                       className={cn("flex items-center gap-1.5", isLast ? "min-w-0" : "shrink-0")}
                     >
                       {index > 0 && <span aria-hidden="true">/</span>}
