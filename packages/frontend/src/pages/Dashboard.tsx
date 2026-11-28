@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
+import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { cn, formatCurrency, formatDate, getCurrentLocale } from "@/lib/utils";
 
@@ -251,7 +252,7 @@ export default function Dashboard() {
     stats?.total_revenue > 0
       ? stats.total_revenue
       : topCustomers.reduce((sum: number, c: any) => sum + (c.total_revenue ?? 0), 0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
 
   return (
     <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-4">

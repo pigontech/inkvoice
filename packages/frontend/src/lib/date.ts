@@ -1,12 +1,14 @@
 /**
- * Returns today's date as a `YYYY-MM-DD` string in UTC. Used to pre-fill date
- * inputs (`<input type="date">`) and to default form fields on render.
+ * Returns today's date as a `YYYY-MM-DD` string from the local calendar, the
+ * day the user sees on their clock. Used to pre-fill date inputs
+ * (`<input type="date">`), default form fields and compare due dates. The UTC
+ * date would be a day off around midnight anywhere but UTC.
  */
 export function todayIso(): string {
-  return new Date().toISOString().split("T")[0];
+  return toLocalIsoDate(new Date());
 }
 
-/** Same as `todayIso` but for any `Date` instance. */
+/** Formats any `Date` as `YYYY-MM-DD` in UTC. For calendar dates use `toLocalIsoDate`. */
 export function toIsoDate(d: Date): string {
   return d.toISOString().split("T")[0];
 }

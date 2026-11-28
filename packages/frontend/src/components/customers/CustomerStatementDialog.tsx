@@ -8,10 +8,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
+import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 
 function defaultRange(): { from: string; to: string } {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   return { from: `${today.slice(0, 4)}-01-01`, to: today };
 }
 
