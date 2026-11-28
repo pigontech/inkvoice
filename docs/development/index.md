@@ -92,8 +92,8 @@ bun run lint:fix
 Inkvoice supports multiple languages. When adding or changing user-facing text:
 
 1. Use `t("namespace.key")` instead of hardcoded strings
-2. Add the key to `packages/frontend/src/i18n/en.ts` and to every other language file (`tr.ts`, `es.ts`, `de.ts`, `fr.ts`)
-3. English (`en.ts`) is the type source — all other language files must match its shape
+2. Add the key to `packages/frontend/src/i18n/locales/en.json` and to every other language file there (`tr.json`, `es.json`, `de.json`, `fr.json`)
+3. English (`en.json`) is the type source, and all other language files must match its shape
 
 ## Database Migrations
 

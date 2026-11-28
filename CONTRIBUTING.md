@@ -30,7 +30,7 @@ The SQLite file lives at `./data/invoice.db` by default. Delete it any time and 
 | `bun run lint`           | Biome lint pass over the whole repo.                               |
 | `bun run lint:fix`       | Auto-fix everything Biome can.                                     |
 | `bun run typecheck`      | Run `tsc --noEmit` against backend and frontend.                   |
-| `bun run test`           | `bun test` against the backend (in-memory SQLite).                 |
+| `bun run test`           | `bun test` against the backend (in-memory SQLite). `bun test` at the repo root also runs the frontend tests. |
 | `bun run check`          | Lint + typecheck + tests in one go. Run this before opening a PR.  |
 
 CI runs `lint`, `typecheck`, `test`, plus a Docker build on every PR. PRs that don't pass `bun run check` locally usually fail CI for the same reason.
@@ -44,8 +44,8 @@ These are baked into Biome and `tsconfig.json`, but the highlights:
 - **Validate at the API edge.** Every route body that touches user input goes through a Zod schema. See `packages/backend/src/routes/invoices.ts` for the pattern.
 - **API responses are uniform.** `{ success: true, data: ... }` on success, `{ success: false, error: "..." }` on failure. The frontend's `ApiError` class in `packages/frontend/src/api/client.ts` reads this shape.
 - **Currency.** Stored as `REAL` in SQLite. JS number precision is fine for invoicing.
-- **Dates.** Stored as ISO 8601 strings (`TEXT`). Format on the way out via `formatDate` in `packages/frontend/src/lib/utils.ts` or `packages/backend/src/utils/format-date.ts`.
-- **i18n.** No hardcoded user-facing strings — every visible string goes through `t("namespace.key")`. Add new keys to **both** `packages/frontend/src/i18n/en.ts` and `tr.ts` or `tsc` will fail.
+- **Dates.** Stored as ISO 8601 strings (`TEXT`). Format on the way out via `formatDate` in `packages/frontend/src/lib/utils.ts` or `formatDateStr` in `packages/backend/src/utils/date.ts`.
+- **i18n.** No hardcoded user-facing strings: every visible string goes through `t("namespace.key")`. The strings are JSON files in `packages/frontend/src/i18n/locales/`, one per language (`en`, `tr`, `es`, `de`, `fr`). Add a new key to **all five** or `tsc` will fail. English is the source language.
 - **shadcn/ui.** Install only the components we use; don't pull the whole library. Existing components live in `packages/frontend/src/components/ui/`.
 - **No new top-level dependencies** without a clear justification — Inkvoice's selling point is its small footprint.
 
@@ -68,7 +68,7 @@ Before you open a PR:
 
 - [ ] `bun run check` passes (lint + typecheck + tests).
 - [ ] New backend logic has a `bun:test` covering it. Routes are tested via integration tests in `packages/backend/src/tests/` — copy an existing one as a template.
-- [ ] New user-facing strings are added to **both** `en.ts` and `tr.ts`.
+- [ ] New user-facing strings are added to all five files in `i18n/locales/`.
 - [ ] If you added a settings field, it's also in the `ALLOWED_SETTINGS` set in `packages/backend/src/routes/settings.ts`.
 - [ ] If you added a DB column, the migration in `packages/backend/src/database/migrations.ts` is idempotent (use the `pragma_table_info` pattern that's already there).
 - [ ] PR description explains _why_ the change matters, not just _what_ it does.

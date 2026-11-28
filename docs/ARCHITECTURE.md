@@ -50,7 +50,7 @@ inkvoice/
 │           ├── hooks/            # use-persistent-state, use-theme, …
 │           ├── lib/              # cn(), formatters, recently-viewed
 │           ├── api/client.ts     # The single typed fetch wrapper
-│           └── i18n/             # en.ts, tr.ts, useTranslation()
+│           └── i18n/             # locales/*.json (5 languages), useTranslation()
 ├── templates/                    # Bundled invoice templates (HTML + Mustache)
 ├── docs/                         # This directory
 └── scripts/                      # dev bootstrap, db reset
@@ -84,7 +84,7 @@ Anything that isn't an API route falls through to the SPA fallback (`index.html`
 | A new DB column                                        | An idempotent `ALTER TABLE` block at the bottom of `database/migrations.ts` (use the `pragma_table_info` pattern). |
 | A new page                                             | `pages/Foo.tsx` + a route in `App.tsx`.                    |
 | A new shared component                                 | `components/shared/` (cross-domain) or `components/<domain>/`. |
-| New user-facing strings                                | **Both** `i18n/en.ts` (source of truth) and `i18n/tr.ts`. |
+| New user-facing strings                                | All five files in `i18n/locales/` (`en.json` is the source of truth). |
 | A new bundled template                                 | A folder under `templates/` with `template.html`, `style.css`, `manifest.json`. |
 | A new e-invoice profile                                | A module under `packages/backend/src/xml/profiles/`, registered from `xml/init.ts`. |
 
@@ -97,7 +97,7 @@ Anything that isn't an API route falls through to the SPA fallback (`index.html`
 - **Currency.** Stored as `REAL`. JS double precision is fine for invoicing.
 - **Dates.** Stored as ISO 8601 strings (`TEXT`). Compare lexically, format with `Intl.DateTimeFormat`.
 - **Money formatting.** Always go through `formatCurrency()` in `lib/utils.ts` (frontend) or `utils/currency.ts` (backend) so locale and number-format settings are respected.
-- **i18n.** Translation keys are the type source — the `TranslationKeys` type is derived from `en.ts`, so any missing key in `tr.ts` fails the typecheck.
+- **i18n.** Translation keys are the type source — the `TranslationKeys` type is derived from `locales/en.json`, so a key missing from any other language file fails the typecheck.
 - **Frontend state.** UI-local state in components. Cross-page state in Zustand. Server data is fetched directly through `api.client.ts` — we don't use a query cache library.
 - **Persistent UI prefs.** Use `usePersistentState(key, initial)` in `hooks/use-persistent-state.ts` instead of touching `localStorage` directly.
 
