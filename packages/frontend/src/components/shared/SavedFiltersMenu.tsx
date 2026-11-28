@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
+import { presetRange } from "@/lib/date-range";
 
 /**
  * A filter preset captures the URL segment / status, optional date range, and
@@ -68,34 +69,22 @@ const BUILTIN_PRESETS: BuiltinPreset[] = [
   {
     id: "_builtin_paid_this_month",
     nameKey: "saved_filters.preset_paid_this_month",
+    // The same local-date month the date filter offers. (Months ignore the
+    // fiscal year, so its start month does not matter here.)
     resolve: (now) => {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1);
-      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      return {
-        segment: "paid",
-        date_from: toIso(start),
-        date_to: toIso(end),
-      };
+      const { from, to } = presetRange("this-month", 1, now);
+      return { segment: "paid", date_from: from, date_to: to };
     },
   },
   {
     id: "_builtin_paid_last_month",
     nameKey: "saved_filters.preset_paid_last_month",
     resolve: (now) => {
-      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const end = new Date(now.getFullYear(), now.getMonth(), 0);
-      return {
-        segment: "paid",
-        date_from: toIso(start),
-        date_to: toIso(end),
-      };
+      const { from, to } = presetRange("last-month", 1, now);
+      return { segment: "paid", date_from: from, date_to: to };
     },
   },
 ];
-
-function toIso(d: Date): string {
-  return d.toISOString().split("T")[0];
-}
 
 function presetsMatch(a: CurrentFilters, b: CurrentFilters): boolean {
   return (
