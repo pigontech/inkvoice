@@ -75,6 +75,40 @@ describe("buildCsv", () => {
   });
 });
 
+describe("buildCsv formula guard", () => {
+  type Row = { name: string; amount: number | string };
+  const cols: CsvColumn<Row>[] = [
+    { header: "Name", key: "name" },
+    { header: "Amount", key: "amount" },
+  ];
+  const cell = (name: string, amount: number | string = 1) =>
+    buildCsv([{ name, amount }], cols).split("\r\n")[1];
+
+  test("text that starts a formula becomes plain text", () => {
+    expect(cell("=1+1")).toBe("'=1+1,1");
+    expect(cell("@SUM(A1)")).toBe("'@SUM(A1),1");
+    expect(cell("+cmd|' /C calc'!A0")).toBe("'+cmd|' /C calc'!A0,1");
+    expect(cell("-2+HYPERLINK(A1)")).toBe("'-2+HYPERLINK(A1),1");
+    expect(cell("\t=1+1")).toBe("'\t=1+1,1");
+  });
+
+  test("a guarded cell is still quoted when it needs to be", () => {
+    expect(cell('=HYPERLINK("http://x","y")')).toBe(`"'=HYPERLINK(""http://x"",""y"")",1`);
+  });
+
+  test("negative amounts and phone numbers are left alone", () => {
+    expect(cell("Acme", -12.5)).toBe("Acme,-12.5");
+    expect(cell("Acme", "-1.234,56")).toBe('Acme,"-1.234,56"');
+    expect(cell("+90 555 123 45 67")).toBe("+90 555 123 45 67,1");
+    expect(cell("-")).toBe("-,1");
+  });
+
+  test("ordinary text is unchanged", () => {
+    expect(cell("Müller & Söhne")).toBe("Müller & Söhne,1");
+    expect(cell("a=b")).toBe("a=b,1");
+  });
+});
+
 describe("csvHeaders", () => {
   test("returns correct content type and disposition", () => {
     const headers = csvHeaders("test.csv");
