@@ -1560,6 +1560,8 @@
     "save_draft": "Entwurf speichern",
     "send_invoice": "Rechnung senden",
     "discard": "Verwerfen",
-    "draft_discarded": "Entwurf in den Papierkorb verschoben"
+    "draft_discarded": "Entwurf in den Papierkorb verschoben",
+    "same_as_last_time_one": "Wie beim letzten Mal: 1 Position aus {{number}}",
+    "same_as_last_time_other": "Wie beim letzten Mal: {{count}} Positionen aus {{number}}"
   }
 }

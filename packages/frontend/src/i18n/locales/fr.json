@@ -1560,6 +1560,8 @@
     "save_draft": "Enregistrer le brouillon",
     "send_invoice": "Envoyer la facture",
     "discard": "Abandonner",
-    "draft_discarded": "Brouillon déplacé dans la corbeille"
+    "draft_discarded": "Brouillon déplacé dans la corbeille",
+    "same_as_last_time_one": "Comme la dernière fois : 1 ligne de {{number}}",
+    "same_as_last_time_other": "Comme la dernière fois : {{count}} lignes de {{number}}"
   }
 }

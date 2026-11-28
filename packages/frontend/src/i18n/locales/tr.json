@@ -1560,6 +1560,8 @@
     "save_draft": "Taslağı kaydet",
     "send_invoice": "Faturayı gönder",
     "discard": "Vazgeç",
-    "draft_discarded": "Taslak çöp kutusuna taşındı"
+    "draft_discarded": "Taslak çöp kutusuna taşındı",
+    "same_as_last_time_one": "Geçen seferki gibi: {{number}} faturasından 1 kalem",
+    "same_as_last_time_other": "Geçen seferki gibi: {{number}} faturasından {{count}} kalem"
   }
 }

@@ -1560,6 +1560,8 @@
     "save_draft": "Guardar borrador",
     "send_invoice": "Enviar factura",
     "discard": "Descartar",
-    "draft_discarded": "Borrador movido a la papelera"
+    "draft_discarded": "Borrador movido a la papelera",
+    "same_as_last_time_one": "Igual que la última vez: 1 concepto de {{number}}",
+    "same_as_last_time_other": "Igual que la última vez: {{count}} conceptos de {{number}}"
   }
 }

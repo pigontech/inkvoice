@@ -13,7 +13,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { ChevronDown, Eye, Info, Plus, Send, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Eye, History, Info, Plus, Send, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -78,6 +78,13 @@ interface TemplateOption {
 interface SavedInvoice {
   id: string;
   invoice_number: string;
+}
+
+/** The customer's previous invoice, offered as "Same as last time". */
+interface PreviousInvoice {
+  id: string;
+  invoice_number: string;
+  items: Omit<LineItem, "_key">[];
 }
 
 let nextKey = 1;
@@ -155,6 +162,7 @@ export default function InvoiceForm({ onSave }: Props) {
   const [previewKey, setPreviewKey] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sendTarget, setSendTarget] = useState<SavedInvoice | null>(null);
+  const [previous, setPrevious] = useState<PreviousInvoice | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   const customerTitleId = useId();
@@ -522,6 +530,61 @@ export default function InvoiceForm({ onSave }: Props) {
     }, 1500);
     return () => clearTimeout(timer);
   }, [form, items, validate, save]);
+
+  // The customer's last sent invoice, so its lines can be reused in one click.
+  useEffect(() => {
+    const customerId = form.customer_id;
+    setPrevious(null);
+    if (!customerId) return;
+    let cancelled = false;
+    api
+      .listInvoices({ customer_id: customerId, limit: "10" })
+      .then(async (r) => {
+        const rows: { id: string; type?: string; status?: string }[] = r.data?.items ?? [];
+        const last = rows.find(
+          (row) =>
+            row.id !== savedIdRef.current &&
+            row.type !== "credit_note" &&
+            row.status !== "draft" &&
+            row.status !== "void",
+        );
+        if (!last || cancelled) return;
+        const full = await api.getInvoice(last.id);
+        if (cancelled || !full.data.items?.length) return;
+        setPrevious({
+          id: last.id,
+          invoice_number: full.data.invoice_number,
+          items: full.data.items.map((it: any, i: number) => ({
+            product_id: it.product_id || "",
+            description: it.description,
+            quantity: it.quantity,
+            unit_price: it.unit_price,
+            unit: it.unit || "piece",
+            tax_id: it.tax_id || "",
+            tax_rate: it.tax_rate ?? 0,
+            sort_order: i,
+          })),
+        });
+      })
+      .catch(() => {
+        // No suggestion then; the form works the same without it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.customer_id]);
+
+  /** Copies the previous invoice's lines in place of the empty ones. */
+  const applyPrevious = () => {
+    if (!previous) return;
+    setItems((prev) =>
+      [
+        ...prev.filter((it) => !isBlankItem(it)),
+        ...previous.items.map((it) => ({ ...it, _key: genKey() })),
+      ].map((it, i) => ({ ...it, sort_order: i })),
+    );
+    setPrevious(null);
+  };
 
   const handleProductPick = (index: number, product: CatalogProduct) => {
     const taxDef = taxDefs.find((td) => td.id === product.tax_id);
@@ -1036,6 +1099,23 @@ export default function InvoiceForm({ onSave }: Props) {
               </>
             }
           >
+            {previous && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={applyPrevious}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-brand-tint bg-brand-soft px-3 py-1 text-left text-sm transition-colors outline-none hover:bg-brand-tint focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <History className="h-3.5 w-3.5 shrink-0" />
+                  {previous.items.length === 1
+                    ? t("invoice_form.same_as_last_time_one", { number: previous.invoice_number })
+                    : t("invoice_form.same_as_last_time_other", {
+                        count: previous.items.length,
+                        number: previous.invoice_number,
+                      })}
+                </button>
+              </div>
+            )}
             <div className="@container/items">
               <div
                 aria-hidden="true"

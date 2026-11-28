@@ -1560,6 +1560,8 @@
     "save_draft": "Save draft",
     "send_invoice": "Send invoice",
     "discard": "Discard",
-    "draft_discarded": "Draft moved to the trash"
+    "draft_discarded": "Draft moved to the trash",
+    "same_as_last_time_one": "Same as last time: 1 line from {{number}}",
+    "same_as_last_time_other": "Same as last time: {{count}} lines from {{number}}"
   }
 }
