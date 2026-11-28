@@ -38,6 +38,16 @@ openssl rand -base64 48
 5. Attach a domain so Coolify issues a Let's Encrypt certificate, then set `ENABLE_HSTS=true`
 6. Point the health check at `/health` and deploy
 
+## Unraid
+
+Inkvoice is in Unraid's Community Applications store.
+
+1. Open the **Apps** tab, search for **Inkvoice** and click **Install**.
+2. Set `JWT_SECRET` (a random string of 32 or more characters, for example from `openssl rand -hex 32` in the Unraid terminal) and `ADMIN_PASS`.
+3. Apply, open the Web UI and sign in as `admin`.
+
+Data lives in `/mnt/user/appdata/inkvoice`. The template keeps `COOKIE_SECURE=false` so sign-in works over plain http on your LAN. Behind an https reverse proxy, set it to `true` and set `PUBLIC_BASE_URL` to the public address. The template source is [pigontech/unraid-templates](https://github.com/pigontech/unraid-templates).
+
 ## Plain Docker
 
 ```bash
