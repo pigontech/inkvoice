@@ -322,6 +322,7 @@ export default function Expenses() {
             {sorted.map((e: any) => (
               <TableRow
                 key={e.id}
+                data-state={selected.has(e.id) ? "selected" : undefined}
                 className={cn(
                   "cursor-pointer hover:bg-accent/50 transition-colors",
                   highlightId === e.id && "row-just-created",
@@ -368,8 +369,8 @@ export default function Expenses() {
                         variant="default"
                         className={
                           e.billed_invoice_id
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
-                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25"
+                            ? "border-transparent bg-success-soft text-success"
+                            : "border-transparent bg-warning-soft text-warning"
                         }
                       >
                         {e.billed_invoice_id ? t("expenses.billed") : t("expenses.billable")}

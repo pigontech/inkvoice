@@ -29,12 +29,12 @@ function formatTime(dateStr: string): string {
 }
 
 const RESOURCE_COLORS: Record<string, string> = {
-  invoice: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/25",
-  customer: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
-  product: "bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/25",
-  user: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25",
-  quote: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/25",
-  payment: "bg-green-500/15 text-green-600 dark:text-green-400 border-green-500/25",
+  invoice: "border-transparent bg-info-soft text-info",
+  customer: "border-transparent bg-success-soft text-success",
+  product: "border-transparent bg-done-soft text-done",
+  user: "border-transparent bg-warning-soft text-warning",
+  quote: "border-transparent bg-done-soft text-done",
+  payment: "border-transparent bg-success-soft text-success",
   settings: "bg-muted/60 text-muted-foreground border-border/60",
 };
 

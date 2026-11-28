@@ -232,7 +232,7 @@ export default function Templates() {
               <CardTitle className="text-sm font-medium">{tpl.name}</CardTitle>
               <div className="flex gap-1">
                 {tpl.is_default ? (
-                  <Badge className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                  <Badge className="border-brand-tint bg-brand-soft text-foreground">
                     {t("templates.default")}
                   </Badge>
                 ) : (

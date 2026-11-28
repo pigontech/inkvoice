@@ -138,7 +138,7 @@ export function RecordPaymentDialog({
           >
             <NumberInput value={amount} min={0.01} decimals={2} onValueChange={setAmount} />
             {amount > balanceDue && (
-              <p className="text-xs text-amber-600 mt-1">{t("record_payment.exceeds_balance")}</p>
+              <p className="text-xs text-warning mt-1">{t("record_payment.exceeds_balance")}</p>
             )}
           </FormField>
           <FormField label={t("record_payment.payment_date")}>

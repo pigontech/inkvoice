@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
@@ -25,15 +26,6 @@ interface PortalInvoice {
   issue_date: string;
   due_date: string | null;
 }
-
-const statusColors: Record<string, string> = {
-  sent: "bg-blue-100 text-blue-800",
-  paid: "bg-green-100 text-green-800",
-  overdue: "bg-red-100 text-red-800",
-  partially_paid: "bg-yellow-100 text-yellow-800",
-  voided: "bg-gray-100 text-gray-500",
-  complete: "bg-green-100 text-green-800",
-};
 
 interface PortalComment {
   id: string;
@@ -263,11 +255,9 @@ export default function ClientPortal() {
                           {inv.due_date ? formatDate(inv.due_date) : "-"}
                         </td>
                         <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[inv.status] || "bg-gray-100 text-gray-800"}`}
-                          >
+                          <StatusBadge status={inv.status}>
                             {inv.status.replace("_", " ")}
-                          </span>
+                          </StatusBadge>
                         </td>
                         <td className="px-4 py-3 text-right font-medium">
                           {formatCurrency(inv.total, inv.currency)}

@@ -209,7 +209,7 @@ export default function Einvoices() {
                       {item.source === "peppol" ? (
                         <Badge
                           variant="outline"
-                          className="text-blue-600 dark:text-blue-400"
+                          className="text-info"
                           title={
                             item.sender_id ? `${item.sender_scheme}:${item.sender_id}` : undefined
                           }
@@ -219,7 +219,7 @@ export default function Einvoices() {
                       ) : item.source === "qonto" ? (
                         <Badge
                           variant="outline"
-                          className="text-blue-600 dark:text-blue-400"
+                          className="text-info"
                           title={
                             item.sender_id ? `${item.sender_scheme}:${item.sender_id}` : undefined
                           }
@@ -232,7 +232,7 @@ export default function Einvoices() {
                     </TableCell>
                     <TableCell>
                       {item.parse_status === "ok" ? (
-                        <Badge variant="outline" className="text-green-600 dark:text-green-400">
+                        <Badge variant="outline" className="text-success">
                           {t("einvoice.parsed_ok")}
                         </Badge>
                       ) : item.parse_status === "error" ? (

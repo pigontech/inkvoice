@@ -555,9 +555,7 @@ export default function CustomerForm({ onSave }: Props) {
                     {peppolResult && (
                       <p
                         className={`mt-2 text-sm ${
-                          peppolResult.ok === "reachable"
-                            ? "text-green-600 dark:text-green-400"
-                            : "text-amber-600 dark:text-amber-400"
+                          peppolResult.ok === "reachable" ? "text-success" : "text-warning"
                         }`}
                       >
                         {peppolResult.detail}

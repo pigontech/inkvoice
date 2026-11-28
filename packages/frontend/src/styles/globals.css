@@ -235,6 +235,10 @@
   --input: #acaba6;
   --ring: #181715;
   --chart-1: #3e3d3a;
+  --chart-2: #6f6e6a;
+  --chart-3: #a6a5a0;
+  --chart-4: #8a8985;
+  --chart-5: #c4c3be;
   --chart-bar: #3e3d3a;
   --chart-bar-2: #a6a5a0;
   --chart-now: #fad622;
@@ -270,7 +274,7 @@
   --secondary: #252421;
   --secondary-foreground: #b2b1ad;
   --muted: #252421;
-  --muted-foreground: #8d8c89;
+  --muted-foreground: #949390;
   --accent: #2e2e2b;
   --accent-foreground: #eae9e6;
   --destructive: #fe8b83;
@@ -288,6 +292,10 @@
   --input: #494844;
   --ring: #fad622;
   --chart-1: #878683;
+  --chart-2: #b2b1ad;
+  --chart-3: #555451;
+  --chart-4: #6e6d6a;
+  --chart-5: #3e3d3a;
   --chart-bar: #878683;
   --chart-bar-2: #555451;
   --chart-now: #fad622;
@@ -313,6 +321,18 @@
   }
   html {
     @apply font-sans;
+  }
+
+  /* Native checkboxes and radios take the ink color, not the browser's blue. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--foreground);
+  }
+
+  /* Selected text is marked in the palette's own tint, not the system blue. */
+  ::selection {
+    background-color: var(--brand-tint);
+    color: var(--foreground);
   }
 
   /* Custom select styling */

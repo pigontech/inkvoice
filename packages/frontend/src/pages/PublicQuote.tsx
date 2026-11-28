@@ -125,7 +125,7 @@ export default function PublicQuote() {
             type="button"
             onClick={() => handleDecision("accept")}
             disabled={submitting}
-            className="px-8 py-3 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 disabled:opacity-50 text-lg"
+            className="px-8 py-3 border border-brand-edge bg-brand text-brand-foreground font-semibold rounded-lg hover:bg-brand-hover disabled:opacity-50 text-lg"
           >
             {t("public.accept_quote")}
           </button>
@@ -141,7 +141,7 @@ export default function PublicQuote() {
       )}
       {status === "accepted" && (
         <div className="flex justify-center py-6">
-          <p className="text-emerald-600 font-semibold text-lg">{t("public.quote_accepted")}</p>
+          <p className="text-success font-semibold text-lg">{t("public.quote_accepted")}</p>
         </div>
       )}
       {status === "rejected" && (

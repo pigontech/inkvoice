@@ -350,6 +350,7 @@ export default function Products() {
             {sorted.map((p: any) => (
               <TableRow
                 key={p.id}
+                data-state={selected.has(p.id) ? "selected" : undefined}
                 className={cn(
                   "cursor-pointer hover:bg-accent/50 transition-colors",
                   highlightId === p.id && "row-just-created",
@@ -388,9 +389,7 @@ export default function Products() {
                     <Badge
                       variant={p.is_active ? "default" : "secondary"}
                       className={
-                        p.is_active
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
-                          : ""
+                        p.is_active ? "border-transparent bg-success-soft text-success" : ""
                       }
                     >
                       {p.is_active ? t("common.active") : t("common.inactive")}

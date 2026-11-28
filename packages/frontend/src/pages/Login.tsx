@@ -137,7 +137,7 @@ export default function Login() {
           {demo && (
             <div
               role="status"
-              className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-amber-300/40 bg-amber-100 p-3 text-sm text-amber-800 dark:border-amber-700/30 dark:bg-amber-900/40 dark:text-amber-200"
+              className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-warning/25 bg-warning-soft p-3 text-sm text-warning"
             >
               <span>
                 {t("auth.demo_credentials")}{" "}

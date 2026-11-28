@@ -39,11 +39,11 @@ interface Attempt {
 
 const STATUS_STYLES: Record<Transmission["status"], string> = {
   queued: "bg-muted text-muted-foreground",
-  sending: "bg-blue-600/10 text-blue-600 dark:text-blue-400",
-  sent: "bg-amber-600/10 text-amber-600 dark:text-amber-400",
-  delivered: "bg-green-600/10 text-green-600 dark:text-green-400",
-  rejected: "bg-red-600/10 text-red-600 dark:text-red-400",
-  failed: "bg-red-600/10 text-red-600 dark:text-red-400",
+  sending: "bg-info-soft text-info",
+  sent: "bg-warning-soft text-warning",
+  delivered: "bg-success-soft text-success",
+  rejected: "bg-destructive-soft text-destructive",
+  failed: "bg-destructive-soft text-destructive",
 };
 
 function TransmissionPanel({ invoiceId }: Props) {

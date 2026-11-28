@@ -849,7 +849,7 @@ export default function InvoiceForm({ onSave }: Props) {
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {availableCredit > 0 && (
-              <div className="md:col-span-2 flex items-center gap-2 text-sm rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-400">
+              <div className="md:col-span-2 flex items-center gap-2 text-sm rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-warning">
                 <Info className="h-4 w-4 shrink-0" />
                 {t("record_payment.available_credit", {
                   amount: formatCurrency(availableCredit, form.currency),
@@ -857,7 +857,7 @@ export default function InvoiceForm({ onSave }: Props) {
               </div>
             )}
             {peppolUnreachable && (
-              <div className="md:col-span-2 flex items-center gap-2 text-sm rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-400">
+              <div className="md:col-span-2 flex items-center gap-2 text-sm rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-warning">
                 <Info className="h-4 w-4 shrink-0" />
                 {t("peppol.invoice_form_unreachable")}
               </div>

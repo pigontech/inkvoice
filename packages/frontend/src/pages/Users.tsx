@@ -186,6 +186,7 @@ export default function Users() {
             {sorted.map((u: any) => (
               <TableRow
                 key={u.id}
+                data-state={selected.has(u.id) ? "selected" : undefined}
                 className="cursor-pointer hover:bg-accent/50 transition-colors"
                 onClick={() => setEditingUser(u)}
               >
@@ -217,11 +218,7 @@ export default function Users() {
                 <TableCell>
                   <Badge
                     variant={u.is_active ? "default" : "secondary"}
-                    className={
-                      u.is_active
-                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
-                        : ""
-                    }
+                    className={u.is_active ? "border-transparent bg-success-soft text-success" : ""}
                   >
                     {u.is_active ? t("common.active") : t("common.inactive")}
                   </Badge>

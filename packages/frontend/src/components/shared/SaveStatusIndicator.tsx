@@ -56,7 +56,7 @@ export function SaveStatusIndicator({ status, lastSavedAt, className }: SaveStat
         className={cn("inline-flex items-center gap-1.5 text-xs text-muted-foreground", className)}
         aria-live="polite"
       >
-        <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+        <Check className="h-3 w-3 text-success" />
         {t("common.saved_at", { when: formatRelativeTime(lastSavedAt, t) })}
       </span>
     );

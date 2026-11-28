@@ -422,9 +422,9 @@ export default function QuoteView() {
       </div>
 
       {!!quote.is_published && quote.share_token && (
-        <div className="flex items-center gap-3 rounded-lg border border-emerald-200/60 dark:border-emerald-900/30 bg-emerald-50/40 dark:bg-emerald-950/20 px-3 py-2 text-sm">
-          <Globe className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-          <span className="text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold shrink-0">
+        <div className="flex items-center gap-3 rounded-lg border border-success/25 bg-success-soft/50 px-3 py-2 text-sm">
+          <Globe className="h-3.5 w-3.5 text-success shrink-0" />
+          <span className="text-success text-[11px] font-semibold shrink-0">
             {t("invoices.share_link")}
           </span>
           <code className="flex-1 truncate text-xs font-mono text-muted-foreground select-all">
@@ -442,9 +442,9 @@ export default function QuoteView() {
       )}
 
       {quote.converted_invoice_id && (
-        <div className="rounded-lg border border-purple-200 bg-purple-50 dark:border-purple-900 dark:bg-purple-950/30 px-4 py-3 text-sm">
+        <div className="rounded-lg border border-done/25 bg-done-soft px-4 py-3 text-sm">
           <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-purple-600" />
+            <FileText className="h-4 w-4 text-done" />
             <span className="font-medium">{t("quotes.converted_to_invoice")}</span>
           </div>
           {instalments.length > 0 ? (
@@ -734,9 +734,7 @@ export default function QuoteView() {
 
               <div
                 className={`text-sm font-medium ${
-                  splitValid
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-red-600 dark:text-red-400"
+                  splitValid ? "text-success" : "text-destructive"
                 }`}
               >
                 {t("quotes.instalment_sum_label", { sum: percentTotal.toFixed(2) })}

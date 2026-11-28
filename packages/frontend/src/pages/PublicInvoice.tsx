@@ -158,7 +158,7 @@ export default function PublicInvoice() {
                 type="button"
                 onClick={() => handlePay(m.id)}
                 disabled={paying !== null}
-                className="px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50 text-lg"
+                className="px-8 py-3 border border-brand-edge bg-brand text-brand-foreground font-semibold rounded-lg hover:bg-brand-hover disabled:opacity-50 text-lg"
               >
                 {paying === m.id
                   ? t("public.redirecting")

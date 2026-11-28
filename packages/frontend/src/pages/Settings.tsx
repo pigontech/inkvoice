@@ -1350,11 +1350,11 @@ export default function Settings() {
                   <div className="flex items-center gap-2 text-sm">
                     <span className="text-muted-foreground">{t("settings.smtp_status")}</span>
                     {settings.email_configured === "true" ? (
-                      <span className="text-emerald-600 font-medium">
+                      <span className="text-success font-medium">
                         {t("settings.smtp_configured")}
                       </span>
                     ) : (
-                      <span className="text-amber-600 font-medium">
+                      <span className="text-warning font-medium">
                         {t("settings.smtp_not_configured")}
                       </span>
                     )}

@@ -1,6 +1,6 @@
 import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
-import { EditorState } from "@codemirror/state";
+import { EditorState, Prec } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { basicSetup, EditorView } from "codemirror";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
@@ -17,37 +17,43 @@ interface CodeEditorProps {
   className?: string;
 }
 
-const lightTheme = EditorView.theme(
-  {
-    "&": {
-      backgroundColor: "var(--background)",
-      color: "var(--foreground)",
-    },
-    ".cm-gutters": {
-      backgroundColor: "var(--muted)",
-      color: "var(--muted-foreground)",
-      border: "none",
-      borderRight: "1px solid var(--border)",
-    },
-    ".cm-activeLineGutter": {
-      backgroundColor: "var(--accent)",
-    },
-    ".cm-activeLine": {
-      backgroundColor: "var(--accent)",
-    },
-    ".cm-selectionBackground": {
-      backgroundColor: "var(--primary) !important",
-      opacity: "0.15",
-    },
-    "&.cm-focused .cm-cursor": {
-      borderLeftColor: "var(--primary)",
-    },
-    "&.cm-focused .cm-selectionBackground": {
-      backgroundColor: "oklch(0.55 0.25 265 / 0.2) !important",
-    },
+// The editor surface comes from the palette tokens in both color schemes. Dark
+// only borrows One Dark's syntax colors, not its blue-gray ground.
+const chrome = {
+  "&": {
+    backgroundColor: "var(--background)",
+    color: "var(--foreground)",
   },
-  { dark: false },
-);
+  ".cm-gutters": {
+    backgroundColor: "var(--muted)",
+    color: "var(--muted-foreground)",
+    border: "none",
+    borderRight: "1px solid var(--border)",
+  },
+  ".cm-activeLineGutter": {
+    backgroundColor: "var(--accent)",
+    color: "var(--foreground)",
+  },
+  // Translucent: the line sits above the selection layer, so an opaque fill
+  // would hide a selection made on the current line.
+  ".cm-activeLine": {
+    backgroundColor: "color-mix(in srgb, var(--accent) 50%, transparent)",
+  },
+  ".cm-selectionBackground": {
+    backgroundColor: "var(--primary) !important",
+    opacity: "0.15",
+  },
+  "&.cm-focused .cm-cursor": {
+    borderLeftColor: "var(--primary)",
+  },
+  "&.cm-focused .cm-selectionBackground": {
+    backgroundColor: "var(--brand-tint) !important",
+    opacity: "1",
+  },
+};
+
+const lightTheme = EditorView.theme(chrome, { dark: false });
+const darkTheme = [Prec.highest(EditorView.theme(chrome, { dark: true })), oneDark];
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
   { value, onChange, language, className },
@@ -92,7 +98,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         "&": { height: "100%" },
         ".cm-scroller": { overflow: "auto" },
       }),
-      isDark ? oneDark : lightTheme,
+      isDark ? darkTheme : lightTheme,
     ];
 
     const state = EditorState.create({

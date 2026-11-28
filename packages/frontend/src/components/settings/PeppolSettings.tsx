@@ -53,10 +53,10 @@ const SCHEME_OPTIONS: Array<{ value: string; label: string }> = [
 ];
 
 const STATUS_STYLES: Record<string, string> = {
-  kyc_pending: "bg-amber-600/10 text-amber-600 dark:text-amber-400",
-  active: "bg-green-600/10 text-green-600 dark:text-green-400",
-  conflict: "bg-red-600/10 text-red-600 dark:text-red-400",
-  rejected: "bg-red-600/10 text-red-600 dark:text-red-400",
+  kyc_pending: "bg-warning-soft text-warning",
+  active: "bg-success-soft text-success",
+  conflict: "bg-destructive-soft text-destructive",
+  rejected: "bg-destructive-soft text-destructive",
   suspended: "bg-muted text-muted-foreground",
   deregistered: "bg-muted text-muted-foreground",
 };
@@ -197,7 +197,7 @@ export function PeppolSettings() {
   return (
     <div className="space-y-4">
       {environment === "test" && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
+        <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           {t("peppol.test_environment_banner")}
         </div>
@@ -248,12 +248,12 @@ export function PeppolSettings() {
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">{t("peppol.credentials_status")}</span>
                 {configured ? (
-                  <span className="text-emerald-600 font-medium">
+                  <span className="text-success font-medium">
                     <CheckCircle2 className="h-4 w-4 inline mr-1" />
                     {t("peppol.credentials_configured")}
                   </span>
                 ) : (
-                  <span className="text-amber-600 font-medium">
+                  <span className="text-warning font-medium">
                     <AlertTriangle className="h-4 w-4 inline mr-1" />
                     {t("peppol.credentials_missing")}
                   </span>
@@ -374,7 +374,7 @@ export function PeppolSettings() {
                       href={participant.action_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-sm text-blue-600 dark:text-blue-400"
+                      className="inline-flex items-center gap-1 text-sm text-info"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       {t("peppol.kyc_action_url")}
@@ -384,7 +384,7 @@ export function PeppolSettings() {
                     <p className="text-sm text-muted-foreground">{participant.status_detail}</p>
                   )}
                   {participant.status === "conflict" && (
-                    <p className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
+                    <p className="flex items-center gap-2 text-sm text-destructive">
                       <ShieldAlert className="h-4 w-4 shrink-0" />
                       {t("peppol.conflict_explainer")}
                     </p>

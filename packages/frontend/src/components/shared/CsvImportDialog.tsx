@@ -244,7 +244,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
         {step === "preview" && dryRun && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="h-5 w-5 text-success" />
               <span>
                 {t("import.dry_run_summary", {
                   count: String(dryRun.would_create),
@@ -286,7 +286,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
         {step === "done" && result && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="h-5 w-5 text-success" />
               <span>{t("import.success_summary", { count: String(result.created) })}</span>
             </div>
             {result.failed > 0 && (

@@ -156,7 +156,7 @@ export function OutgoingWebhooksCard() {
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium truncate">{w.name}</span>
                           {w.preset === "slack" && (
-                            <span className="text-[11px] rounded bg-purple-500/10 text-purple-600 dark:text-purple-300 px-1.5 py-0.5">
+                            <span className="text-[11px] rounded bg-done-soft text-done px-1.5 py-0.5">
                               Slack
                             </span>
                           )}
@@ -284,9 +284,9 @@ function DeliveryList({ webhookId }: { webhookId: string }) {
                 className="flex items-center gap-2 text-xs py-1 border-b border-border/50 last:border-b-0"
               >
                 {ok ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
                 ) : (
-                  <XCircle className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                  <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
                 )}
                 <span className="font-mono tabular-nums w-12 shrink-0">{d.status_code ?? "—"}</span>
                 <span className="font-medium w-32 truncate">{d.event_type}</span>

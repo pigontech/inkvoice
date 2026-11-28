@@ -127,11 +127,7 @@ function EinvoicePanel({ invoiceId, draft = false }: Props) {
               {issues.map((issue) => (
                 <li
                   key={issue.code}
-                  className={
-                    issue.severity === "error"
-                      ? "text-destructive"
-                      : "text-amber-600 dark:text-amber-400"
-                  }
+                  className={issue.severity === "error" ? "text-destructive" : "text-warning"}
                 >
                   {einvoiceIssueText(issue, t)}
                 </li>

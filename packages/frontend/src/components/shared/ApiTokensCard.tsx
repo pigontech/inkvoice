@@ -296,9 +296,7 @@ function RevealTokenDialog({ token, onClose }: { token: string | null; onClose: 
           <DialogTitle>{t("api_tokens.reveal_title")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <p className="text-sm text-amber-600 dark:text-amber-400">
-            {t("api_tokens.reveal_warning")}
-          </p>
+          <p className="text-sm text-warning">{t("api_tokens.reveal_warning")}</p>
           <div className="flex items-center gap-2">
             <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-muted px-3 py-2 text-xs font-mono">
               {token}

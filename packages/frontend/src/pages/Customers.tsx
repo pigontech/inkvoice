@@ -311,6 +311,7 @@ export default function Customers() {
             {sorted.map((c: any) => (
               <TableRow
                 key={c.id}
+                data-state={selected.has(c.id) ? "selected" : undefined}
                 className={cn(
                   "cursor-pointer hover:bg-accent/50 transition-colors",
                   highlightId === c.id && "row-just-created",

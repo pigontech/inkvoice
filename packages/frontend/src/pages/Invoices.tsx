@@ -541,6 +541,7 @@ export default function Invoices() {
               return (
                 <TableRow
                   key={inv.id}
+                  data-state={selected.has(inv.id) ? "selected" : undefined}
                   className={cn(
                     isTrash
                       ? "hover:bg-accent/50 transition-colors"
@@ -562,7 +563,7 @@ export default function Invoices() {
                     <TableCell className="font-medium">
                       <span className="inline-flex items-center gap-1.5">
                         {inv.type === "credit_note" && (
-                          <ReceiptText className="h-3.5 w-3.5 text-amber-600" />
+                          <ReceiptText className="h-3.5 w-3.5 text-warning" />
                         )}
                         {inv.invoice_number}
                         {!!inv.is_published && (
@@ -576,7 +577,7 @@ export default function Invoices() {
                             })}
                             aria-label={t("invoices.viewed")}
                           >
-                            <Eye className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <Eye className="h-3.5 w-3.5 text-success" />
                           </span>
                         )}
                         {inv.peppol_status && (
@@ -586,14 +587,14 @@ export default function Invoices() {
                             aria-label={t(`peppol.status_${inv.peppol_status}`)}
                           >
                             {inv.peppol_status === "delivered" ? (
-                              <Globe className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <Globe className="h-3.5 w-3.5 text-success" />
                             ) : inv.peppol_status === "sent" ? (
-                              <Globe className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                              <Globe className="h-3.5 w-3.5 text-warning" />
                             ) : inv.peppol_status === "failed" ||
                               inv.peppol_status === "rejected" ? (
-                              <Globe className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
+                              <Globe className="h-3.5 w-3.5 text-destructive" />
                             ) : (
-                              <Globe className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                              <Globe className="h-3.5 w-3.5 text-info" />
                             )}
                           </span>
                         )}
@@ -623,7 +624,7 @@ export default function Invoices() {
                           {t(`invoices.status_${inv.status}`)}
                         </StatusBadge>
                         {isOverdue && daysOverdue > 0 && (
-                          <span className="text-[11px] text-red-600 dark:text-red-400 tabular-nums">
+                          <span className="text-[11px] text-destructive tabular-nums">
                             {t("invoices.days_overdue", { count: String(daysOverdue) })}
                           </span>
                         )}

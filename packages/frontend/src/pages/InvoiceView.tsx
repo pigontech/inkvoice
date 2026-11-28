@@ -316,7 +316,7 @@ export default function InvoiceView({ onBack }: Props) {
           {invoice.first_viewed_at && (
             <Badge
               variant="secondary"
-              className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+              className="border-transparent bg-success-soft text-success"
               title={t("invoices.viewed_on", {
                 date: formatDate(invoice.last_viewed_at || invoice.first_viewed_at),
               })}
@@ -518,9 +518,9 @@ export default function InvoiceView({ onBack }: Props) {
 
       {/* Public share link panel */}
       {!!invoice.is_published && invoice.share_token && (
-        <div className="flex items-center gap-3 rounded-lg border border-emerald-200/60 dark:border-emerald-900/30 bg-emerald-50/40 dark:bg-emerald-950/20 px-3 py-2 text-sm">
-          <Globe className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-          <span className="text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold shrink-0">
+        <div className="flex items-center gap-3 rounded-lg border border-success/25 bg-success-soft/50 px-3 py-2 text-sm">
+          <Globe className="h-3.5 w-3.5 text-success shrink-0" />
+          <span className="text-success text-[11px] font-semibold shrink-0">
             {t("invoices.share_link")}
           </span>
           <code className="flex-1 truncate text-xs font-mono text-muted-foreground select-all">
@@ -539,8 +539,8 @@ export default function InvoiceView({ onBack }: Props) {
 
       {/* Credit Note Banner */}
       {invoice.type === "credit_note" && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-4 py-3 text-sm">
-          <ReceiptText className="h-4 w-4 text-amber-600" />
+        <div className="flex items-center gap-2 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm">
+          <ReceiptText className="h-4 w-4 text-warning" />
           <span>
             Credit Note for Invoice{" "}
             {invoice.reference_invoice_id ? (
@@ -559,8 +559,8 @@ export default function InvoiceView({ onBack }: Props) {
 
       {/* Consolidated invoice banner */}
       {invoice.consolidation && invoice.consolidation.sources.length > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-900/40 dark:bg-blue-950/30 px-4 py-3 text-sm">
-          <Layers className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-info/25 bg-info-soft px-4 py-3 text-sm">
+          <Layers className="h-4 w-4 text-info shrink-0" />
           <span className="text-muted-foreground">{t("invoices.consolidated_from")}:</span>
           <span className="flex flex-wrap gap-1.5">
             {invoice.consolidation.sources.map((s: any) => (
@@ -784,7 +784,7 @@ export default function InvoiceView({ onBack }: Props) {
                       {t(`invoices.status_${cn.status}`)}
                     </StatusBadge>
                   </div>
-                  <span className="text-sm font-medium tabular-nums text-red-600">
+                  <span className="text-sm font-medium tabular-nums text-destructive">
                     {formatCurrency(cn.total, cn.currency)}
                   </span>
                 </div>

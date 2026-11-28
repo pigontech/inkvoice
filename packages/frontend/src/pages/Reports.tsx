@@ -640,7 +640,7 @@ export default function Reports() {
               <CardContent>
                 <p
                   className={`text-xl font-bold tabular-nums ${
-                    (data.net ?? 0) < 0 ? "text-red-500 dark:text-red-400" : ""
+                    (data.net ?? 0) < 0 ? "text-destructive" : ""
                   }`}
                 >
                   {formatCurrency(data.net ?? 0, data.base_currency)}
@@ -678,7 +678,7 @@ export default function Reports() {
                       </TableCell>
                       <TableCell
                         className={`text-right tabular-nums font-medium ${
-                          r.net < 0 ? "text-red-500 dark:text-red-400" : ""
+                          r.net < 0 ? "text-destructive" : ""
                         }`}
                       >
                         {formatCurrency(r.net, data.base_currency)}
