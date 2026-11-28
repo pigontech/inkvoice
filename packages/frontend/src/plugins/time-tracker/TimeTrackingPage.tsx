@@ -428,7 +428,7 @@ function TimerWidget({
           <p className="text-sm text-muted-foreground">{t("time_tracker.no_project_hint")}</p>
         ) : (
           <div className="flex items-end gap-3 flex-wrap">
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <Label>{t("time_tracker.project")}</Label>
               <Select value={projectId} onValueChange={(v) => setProjectId(v ?? "")}>
                 <SelectTrigger className="w-52">
@@ -445,7 +445,7 @@ function TimerWidget({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1 flex-1 min-w-48">
+            <div className="flex min-w-48 flex-1 flex-col gap-1">
               <Label>{t("time_tracker.description_label")}</Label>
               <Input
                 value={description}
@@ -681,10 +681,10 @@ function ProjectDialog({
             <Label>{t("time_tracker.project_name")}</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div className="space-y-1">
+          <div className="flex flex-col gap-1">
             <Label>{t("time_tracker.customer")}</Label>
             <Select value={customerId} onValueChange={(v) => setCustomerId(v ?? "none")}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue>
                   {customerId === "none"
                     ? t("time_tracker.no_customer")
@@ -798,10 +798,10 @@ function EntryDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="space-y-1">
+          <div className="flex flex-col gap-1">
             <Label>{t("time_tracker.project")}</Label>
             <Select value={projectId} onValueChange={(v) => setProjectId(v ?? "")}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder={t("time_tracker.project")}>
                   {projects.find((p) => p.id === projectId)?.name}
                 </SelectValue>
@@ -937,7 +937,8 @@ function EntriesTable({
             </Button>
           </div>
           <div className="flex items-end gap-2 flex-wrap">
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
+              <Label>{t("time_tracker.project")}</Label>
               <Select value={filterProject} onValueChange={(v) => onFilterProject(v ?? "all")}>
                 <SelectTrigger className="w-44">
                   <SelectValue>
@@ -957,7 +958,7 @@ function EntriesTable({
               </Select>
             </div>
             {isAdmin && (
-              <div className="min-w-[160px] space-y-1">
+              <div className="flex flex-col gap-1">
                 <Label>{t("time_tracker.user")}</Label>
                 <Select
                   value={userIdFilter}
@@ -968,7 +969,7 @@ function EntriesTable({
                     ...users.map((u) => ({ value: u.id, label: u.display_name || u.username })),
                   ]}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-44">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -982,13 +983,23 @@ function EntriesTable({
                 </Select>
               </div>
             )}
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <Label>{t("time_tracker.from")}</Label>
-              <Input type="date" value={from} onChange={(e) => onFrom(e.target.value)} />
+              <Input
+                type="date"
+                value={from}
+                onChange={(e) => onFrom(e.target.value)}
+                className="w-40"
+              />
             </div>
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <Label>{t("time_tracker.to")}</Label>
-              <Input type="date" value={to} onChange={(e) => onTo(e.target.value)} />
+              <Input
+                type="date"
+                value={to}
+                onChange={(e) => onTo(e.target.value)}
+                className="w-40"
+              />
             </div>
           </div>
         </div>
@@ -1173,10 +1184,10 @@ function InvoiceFromUnbilled({
         <CardTitle className="text-base">{t("time_tracker.invoice_unbilled")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
           <Label>{t("time_tracker.customer")}</Label>
           <Select value={customerId} onValueChange={(v) => setCustomerId(v ?? "")}>
-            <SelectTrigger>
+            <SelectTrigger className="w-full">
               <SelectValue placeholder={t("time_tracker.select_customer")}>
                 {customers.find((c) => c.id === customerId)?.name}
               </SelectValue>
