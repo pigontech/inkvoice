@@ -261,7 +261,7 @@ export default function Invoices() {
           {isTrash ? t("invoices.trash") : t("invoices.title")}
         </h1>
         {!isTrash && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-auto flex-wrap items-center justify-end gap-2">
             <TagInput
               value={tags}
               onChange={(next) => {

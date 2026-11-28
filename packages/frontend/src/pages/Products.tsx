@@ -203,7 +203,7 @@ export default function Products() {
         <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
           {t("products.title")}
         </h1>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-auto flex-wrap items-center justify-end gap-2">
           {canCreate && (
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <Upload className="h-4 w-4 mr-2" /> {t("import.import_button")}
