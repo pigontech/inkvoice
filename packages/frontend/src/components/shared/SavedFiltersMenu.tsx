@@ -11,6 +11,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -175,63 +176,64 @@ export function SavedFiltersMenu({ storageKey, current, onApply }: Props) {
           {t("saved_filters.button")}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
-          <DropdownMenuLabel>{t("saved_filters.builtin_label")}</DropdownMenuLabel>
-          {builtins.map((b) => (
-            <DropdownMenuItem
-              key={b.id}
-              onSelect={() => onApply(b.filters)}
-              className="flex items-center gap-2"
-            >
-              <Star className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="flex-1 truncate">{b.name}</span>
-              {activeBuiltinId === b.id && <Check className="h-3.5 w-3.5" />}
-            </DropdownMenuItem>
-          ))}
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("saved_filters.builtin_label")}</DropdownMenuLabel>
+            {builtins.map((b) => (
+              <DropdownMenuItem
+                key={b.id}
+                onClick={() => onApply(b.filters)}
+                className="flex items-center gap-2"
+              >
+                <Star className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="flex-1 truncate">{b.name}</span>
+                {activeBuiltinId === b.id && <Check className="h-3.5 w-3.5" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
 
           {presets.length > 0 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>{t("saved_filters.your_label")}</DropdownMenuLabel>
-              {presets.map((p) => (
-                <DropdownMenuItem
-                  key={p.id}
-                  onSelect={() =>
-                    onApply({
-                      segment: p.segment,
-                      date_from: p.date_from,
-                      date_to: p.date_to,
-                      search: p.search,
-                    })
-                  }
-                  className="flex items-center gap-2 group"
-                >
-                  <Bookmark className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="flex-1 truncate">{p.name}</span>
-                  {activeCustomId === p.id && <Check className="h-3.5 w-3.5 mr-1" />}
-                  <button
-                    type="button"
-                    aria-label={t("saved_filters.delete_preset")}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      handleDelete(p.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 hover:text-destructive transition-opacity"
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t("saved_filters.your_label")}</DropdownMenuLabel>
+                {presets.map((p) => (
+                  <DropdownMenuItem
+                    key={p.id}
+                    onClick={() =>
+                      onApply({
+                        segment: p.segment,
+                        date_from: p.date_from,
+                        date_to: p.date_to,
+                        search: p.search,
+                      })
+                    }
+                    className="flex items-center gap-2 group"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </DropdownMenuItem>
-              ))}
+                    <Bookmark className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="flex-1 truncate">{p.name}</span>
+                    {activeCustomId === p.id && <Check className="h-3.5 w-3.5 mr-1" />}
+                    <button
+                      type="button"
+                      aria-label={t("saved_filters.delete_preset")}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleDelete(p.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 hover:text-destructive transition-opacity"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
             </>
           )}
 
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={!hasActiveFilters(current)}
-            onSelect={(e) => {
-              e.preventDefault();
-              setSaveDialogOpen(true);
-            }}
+            onClick={() => setSaveDialogOpen(true)}
             className="flex items-center gap-2"
           >
             <Plus className="h-3.5 w-3.5" />
