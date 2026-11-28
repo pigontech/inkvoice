@@ -15,11 +15,30 @@ function toOrigin(raw: string | null | undefined): string {
 }
 
 /**
+ * A multi-tenant overlay serves each workspace at its own address, which no
+ * single PUBLIC_BASE_URL can name. It can supply that address here. The
+ * resolver runs on every call, inside the overlay's request or job context,
+ * and returns null where it has no address.
+ */
+export type PublicOriginResolver = () => string | null | undefined;
+
+let publicOriginResolver: PublicOriginResolver | null = null;
+
+export function setPublicOriginResolver(fn: PublicOriginResolver | null): void {
+  publicOriginResolver = fn;
+}
+
+/**
  * The public address the operator configured: PUBLIC_BASE_URL, else the
- * "Public URL" setting. "" when neither is set to an http(s) URL.
+ * address an overlay resolves for the current workspace, else the "Public
+ * URL" setting. "" when none is set to an http(s) URL.
  */
 export function configuredPublicOrigin(): string {
-  return toOrigin(getEnv().PUBLIC_BASE_URL) || toOrigin(getSetting("public_url"));
+  return (
+    toOrigin(getEnv().PUBLIC_BASE_URL) ||
+    toOrigin(publicOriginResolver?.()) ||
+    toOrigin(getSetting("public_url"))
+  );
 }
 
 let warnedUnconfigured = false;

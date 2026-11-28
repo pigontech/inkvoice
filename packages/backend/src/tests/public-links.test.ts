@@ -9,9 +9,11 @@ import { createApp } from "../app";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { resolvePublicOrigin } from "../services/invoice-send.service";
 import { stripeGateway } from "../services/payment-gateways/stripe.gateway";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
+import { setPublicOriginResolver } from "../utils/public-origin";
 
 const TEST_DB = "./data/test-public-links.db";
 let app: Hono;
@@ -117,6 +119,27 @@ describe("payment return URLs", () => {
     expect(checkout.mock.calls[0][0].successUrl).toStartWith("https://pay.example.org/");
   });
 
+  test("an overlay's address counts as configured, after PUBLIC_BASE_URL", async () => {
+    updateSettings({ public_url: "https://pay.example.org" });
+    const checkout = stubCheckout();
+    try {
+      setPublicOriginResolver(() => null);
+      await pay("acme.cloud.example", "https://evil.example");
+      expect(checkout.mock.calls[0][0].successUrl).toStartWith("https://pay.example.org/");
+
+      setPublicOriginResolver(() => "https://acme.cloud.example/");
+      await pay("acme.cloud.example", "https://evil.example");
+      expect(checkout.mock.calls[1][0].successUrl).toStartWith("https://acme.cloud.example/");
+
+      process.env.PUBLIC_BASE_URL = "https://invoices.example.com";
+      resetEnvCache();
+      await pay("acme.cloud.example", "https://evil.example");
+      expect(checkout.mock.calls[2][0].successUrl).toStartWith("https://invoices.example.com/");
+    } finally {
+      setPublicOriginResolver(null);
+    }
+  });
+
   test("unconfigured, a same-host browser Origin is used", async () => {
     const checkout = stubCheckout();
     const res = await pay("billing.example.net", "https://billing.example.net");
@@ -141,5 +164,18 @@ describe("payment return URLs", () => {
     const res = await pay("invoices.example.com", "https://invoices.example.com");
     expect(res.status).toBe(502);
     expect(JSON.stringify(await res.json())).not.toContain("cus_secret_123");
+  });
+});
+
+describe("links in mail sent without a request", () => {
+  test("follow the overlay's address once one is set", () => {
+    // The scheduler (recurring and auto-bill mail) has no request to read.
+    expect(resolvePublicOrigin()).toBe("");
+    setPublicOriginResolver(() => "https://acme.cloud.example");
+    try {
+      expect(resolvePublicOrigin()).toBe("https://acme.cloud.example");
+    } finally {
+      setPublicOriginResolver(null);
+    }
   });
 });
