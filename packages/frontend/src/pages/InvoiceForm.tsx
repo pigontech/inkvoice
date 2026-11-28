@@ -1122,12 +1122,14 @@ export default function InvoiceForm({ onSave }: Props) {
             <CardHeader>
               <CardTitle className="text-sm">{t("invoices.notes")}</CardTitle>
             </CardHeader>
-            <CardContent>
+            {/* The card stretches to the totals card beside it; the field fills it. */}
+            <CardContent className="flex flex-1 flex-col">
               <Textarea
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 rows={4}
                 placeholder={t("invoices.notes_placeholder")}
+                className="flex-1"
               />
             </CardContent>
           </Card>
