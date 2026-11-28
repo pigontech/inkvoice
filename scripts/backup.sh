@@ -13,7 +13,11 @@ mkdir -p "$BACKUP_DIR"
 DATE=$(date +%Y%m%d_%H%M%S)
 BACKUP_FILE="$BACKUP_DIR/invoice_${DATE}.db"
 
-sqlite3 "$DB_PATH" ".backup '$BACKUP_FILE'"
+# The path goes in as an SQL string literal (quotes doubled), never into a
+# sqlite3 dot-command, where a quote or newline in it could add commands.
+# VACUUM INTO writes a consistent copy even while the app has the file open.
+ESCAPED_FILE=${BACKUP_FILE//\'/\'\'}
+sqlite3 "$DB_PATH" "VACUUM INTO '$ESCAPED_FILE'"
 echo "Backup created: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
 
 # Remove backups older than retention period

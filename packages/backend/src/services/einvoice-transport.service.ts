@@ -753,7 +753,7 @@ async function handleInboundDocument(
     throw new TransportWebhookSizeError("Inbound document exceeds the 10 MB cap");
   }
   const source = transport.id === "qonto-fr" ? "qonto" : "peppol";
-  const { id } = await importEinvoiceFile({
+  const { id, duplicate } = await importEinvoiceFile({
     fileName: result.fileName,
     contentType: result.contentType,
     bytes: Buffer.from(result.xml, "utf-8"),
@@ -763,6 +763,8 @@ async function handleInboundDocument(
     senderScheme: result.sender.scheme,
     senderId: result.sender.value,
   });
+  // The same bytes were stored before: nothing new arrived, so no event.
+  if (duplicate) return;
   logActivity({
     action: "create",
     resource_type: "einvoice_inbox",
@@ -791,6 +793,16 @@ function handleInboundStatus(result: Extract<TransportWebhookResult, { kind: "st
     logger.warn(
       { providerMessageId: result.providerMessageId, status: result.status },
       "Ignoring status webhook for unknown transmission",
+    );
+    return;
+  }
+
+  // delivered and rejected are final: a late or repeated callback must not
+  // flip one into the other, nor fire the event twice.
+  if (row.status === "delivered" || row.status === "rejected") {
+    logger.info(
+      { transmissionId: row.id, status: row.status, incoming: result.status },
+      "Ignoring status webhook for a transmission that already has a final status",
     );
     return;
   }

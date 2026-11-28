@@ -1,5 +1,6 @@
 import type { Context, Next } from "hono";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { apiTokenScopeMiddleware } from "./middleware/api-token-scope";
 import { authMiddleware } from "./middleware/auth";
@@ -46,7 +47,12 @@ export interface CreateAppOptions {
   /** Middleware to run before all other middleware (e.g. tenant resolution) */
   // biome-ignore lint/suspicious/noConfusingVoidType: mirrors Hono's MiddlewareHandler return type
   preMiddleware?: Array<(c: Context, next: Next) => Promise<void | Response>>;
-  /** Additional route registrations to run after core routes are set up */
+  /**
+   * Additional route registrations to run after the public core routes are
+   * set up. They are mounted BEFORE authMiddleware, so a route added here is
+   * public unless it applies its own auth (an overlay's signup, OAuth and
+   * billing webhooks rely on that).
+   */
   registerRoutes?: (app: Hono) => void;
 }
 
@@ -104,17 +110,17 @@ export function createApp(options?: CreateAppOptions): Hono {
 
   // Request body size limit (10MB). An expense receipt upload may carry a
   // full 10 MB file, so it gets 1 MB of headroom for the multipart framing;
-  // the route itself enforces the 10 MB file limit.
-  app.use("*", async (c: Context, next: Next) => {
-    const contentLength = parseInt(c.req.header("content-length") || "0", 10);
-    const limit = /^\/api\/v1\/expenses\/[^/]+\/receipt$/.test(c.req.path)
-      ? 11 * 1024 * 1024
-      : 10 * 1024 * 1024;
-    if (contentLength > limit) {
-      return c.json({ success: false, error: "Request too large" }, 413);
-    }
-    await next();
-  });
+  // the route itself enforces the 10 MB file limit. bodyLimit counts the
+  // bytes as they are read, so a chunked body without Content-Length is
+  // capped too, not just one that declares its size.
+  const tooLarge = (c: Context) => c.json({ success: false, error: "Request too large" }, 413);
+  const receiptBodyLimit = bodyLimit({ maxSize: 11 * 1024 * 1024, onError: tooLarge });
+  const defaultBodyLimit = bodyLimit({ maxSize: 10 * 1024 * 1024, onError: tooLarge });
+  app.use("*", (c: Context, next: Next) =>
+    /^\/api\/v1\/expenses\/[^/]+\/receipt$/.test(c.req.path)
+      ? receiptBodyLimit(c, next)
+      : defaultBodyLimit(c, next),
+  );
 
   // Health check (deep — checks DB connectivity, scheduler heartbeat, etc.)
   app.get("/health", healthRoute);

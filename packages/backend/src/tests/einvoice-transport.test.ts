@@ -223,6 +223,19 @@ function clearTransmissions() {
   getDb().query("DELETE FROM einvoice_transmission_attempts").run();
 }
 
+/** Headers peppol.sh sends: X-Peppol-Signature-V2 = "t=<ts>,v1=<hmac of `${ts}.${body}`>". */
+function peppolHeaders(
+  body: string,
+  { ts = Math.floor(Date.now() / 1000), secret = "webhook-secret", deliveryId = "whd_1" } = {},
+): Record<string, string> {
+  const v1 = createHmac("sha256", secret).update(`${ts}.${body}`).digest("hex");
+  return {
+    "x-peppol-signature-v2": `t=${ts},v1=${v1}`,
+    "x-peppol-timestamp": String(ts),
+    "x-peppol-delivery-id": deliveryId,
+  };
+}
+
 describe("registry", () => {
   test("unknown transport id resolves to null, not a throw", () => {
     updateSettings({ peppol_transport: "does-not-exist" });
@@ -692,18 +705,10 @@ describe("inbound webhooks (§11)", () => {
           xml,
         },
       });
-      const ts = Math.floor(Date.now() / 1000);
-      const signature = createHmac("sha256", "webhook-secret").update(body).digest("hex");
-
       // End-to-end: signed HTTP request → driver HMAC verify + parse → inbox insert.
       const res = await app.request("/api/v1/webhooks/peppol", {
         method: "POST",
-        headers: {
-          "x-peppol-sh-signature": signature,
-          "x-peppol-sh-timestamp": String(ts),
-          "x-peppol-sh-event-id": "ev-oss-recv-1",
-          "Content-Type": "application/json",
-        },
+        headers: { ...peppolHeaders(body), "Content-Type": "application/json" },
         body,
       });
       expect(res.status).toBe(200);
@@ -721,13 +726,12 @@ describe("inbound webhooks (§11)", () => {
       expect(inbox[0].document_number).toBe("IN-RECV-7777");
       expect(inbox[0].parse_status).toBe("ok");
 
-      // Replay of the same event id is a no-op 200 and never duplicates.
+      // A replay of the same signed body is a no-op 200 and never duplicates,
+      // even when it comes with a fresh (unsigned) delivery id.
       const replay = await app.request("/api/v1/webhooks/peppol", {
         method: "POST",
         headers: {
-          "x-peppol-sh-signature": signature,
-          "x-peppol-sh-timestamp": String(ts),
-          "x-peppol-sh-event-id": "ev-oss-recv-1",
+          ...peppolHeaders(body, { deliveryId: "whd_forged" }),
           "Content-Type": "application/json",
         },
         body,
@@ -930,44 +934,31 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     expect(netErr.isRetryable()).toBe(true);
   });
 
-  test("parseWebhook verifies HMAC over the raw body with a 5-minute window", async () => {
-    const secret = "webhook-secret";
+  test("parseWebhook verifies the V2 signature over timestamp and raw body", async () => {
     const body = JSON.stringify({
       id: "evt-1",
-      type: "delivered",
-      document_id: "prov-1",
-      document_number: "INV-1",
-      to_status: "delivered",
+      type: "document.delivered",
       created_at: "2026-08-11T10:00:00Z",
+      data: { document_id: "prov-1", status: "delivered", number: "INV-1", error_message: null },
     });
     const ts = Math.floor(Date.now() / 1000);
-
-    const sign = (b: string) => createHmac("sha256", secret).update(b).digest("hex");
 
     // Valid signature + fresh timestamp passes.
     const ok = await peppolShTransport.parseWebhook({
       rawBody: body,
-      headers: {
-        "x-peppol-sh-signature": sign(body),
-        "x-peppol-sh-timestamp": String(ts),
-        "x-peppol-sh-event-id": "ev-1",
-      },
+      headers: peppolHeaders(body),
     });
     expect(ok.kind).toBe("status");
-    expect((ok as Extract<TransportWebhookResult, { kind: "status" }>).providerMessageId).toBe(
-      "prov-1",
-    );
-    expect((ok as Extract<TransportWebhookResult, { kind: "status" }>).status).toBe("delivered");
+    const st = ok as Extract<TransportWebhookResult, { kind: "status" }>;
+    expect(st.providerMessageId).toBe("prov-1");
+    expect(st.status).toBe("delivered");
+    expect(st.eventId).toBe("evt-1");
 
     // Tampered body fails.
     await expect(
       peppolShTransport.parseWebhook({
         rawBody: body.replace("delivered", "failed"),
-        headers: {
-          "x-peppol-sh-signature": sign(body),
-          "x-peppol-sh-timestamp": String(ts),
-          "x-peppol-sh-event-id": "ev-2",
-        },
+        headers: peppolHeaders(body),
       }),
     ).rejects.toThrow("Invalid webhook signature");
 
@@ -975,39 +966,91 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     await expect(
       peppolShTransport.parseWebhook({
         rawBody: body,
-        headers: {
-          "x-peppol-sh-signature": sign(body),
-          "x-peppol-sh-timestamp": String(ts - 360),
-          "x-peppol-sh-event-id": "ev-3",
-        },
+        headers: peppolHeaders(body, { ts: ts - 360 }),
       }),
     ).rejects.toThrow("timestamp");
+
+    // A captured delivery replayed with a fresh timestamp: the MAC no longer
+    // matches, because the timestamp is inside it.
+    const captured = peppolHeaders(body, { ts: ts - 360 });
+    const v1 = captured["x-peppol-signature-v2"].split("v1=")[1];
+    await expect(
+      peppolShTransport.parseWebhook({
+        rawBody: body,
+        headers: { ...captured, "x-peppol-signature-v2": `t=${ts},v1=${v1}` },
+      }),
+    ).rejects.toThrow("Invalid webhook signature");
+  });
+
+  test("the legacy body-only signature is refused", async () => {
+    const body = JSON.stringify({
+      id: "evt-9",
+      type: "document.delivered",
+      data: { document_id: "p" },
+    });
+    const bodyOnly = createHmac("sha256", "webhook-secret").update(body).digest("hex");
+    const ts = String(Math.floor(Date.now() / 1000));
+    const legacy: Record<string, string>[] = [
+      { "x-peppol-signature": bodyOnly, "x-peppol-timestamp": ts },
+      {
+        "x-peppol-sh-signature": bodyOnly,
+        "x-peppol-sh-timestamp": ts,
+        "x-peppol-sh-event-id": "e",
+      },
+    ];
+    for (const headers of legacy) {
+      await expect(peppolShTransport.parseWebhook({ rawBody: body, headers })).rejects.toThrow(
+        "Missing webhook signature headers",
+      );
+    }
+  });
+
+  test("during a secret rotation either v1 value is accepted", async () => {
+    const body = JSON.stringify({
+      id: "evt-r",
+      type: "document.queued",
+      data: { document_id: "p" },
+    });
+    const ts = Math.floor(Date.now() / 1000);
+    const current = peppolHeaders(body, { ts })["x-peppol-signature-v2"].split("v1=")[1];
+    const other = createHmac("sha256", "the-new-secret").update(`${ts}.${body}`).digest("hex");
+    const res = await peppolShTransport.parseWebhook({
+      rawBody: body,
+      headers: { "x-peppol-signature-v2": `t=${ts},v1=${other},v1=${current}` },
+    });
+    expect(res.kind).toBe("ignored");
   });
 
   test("a failed delivery event maps to a rejected status with the message as detail", async () => {
-    const secret = "webhook-secret";
     const body = JSON.stringify({
       id: "evt-2",
-      type: "failed",
-      document_id: "prov-1",
-      message: "SMP lookup failed: participant not found",
-      to_status: "failed",
+      type: "document.failed",
+      data: {
+        document_id: "prov-1",
+        status: "failed",
+        error_message: "SMP lookup failed: participant not found",
+      },
     });
-    const ts = Math.floor(Date.now() / 1000);
-    const sign = (b: string) => createHmac("sha256", secret).update(b).digest("hex");
-
     const res = await peppolShTransport.parseWebhook({
       rawBody: body,
-      headers: {
-        "x-peppol-sh-signature": sign(body),
-        "x-peppol-sh-timestamp": String(ts),
-        "x-peppol-sh-event-id": "ev-4",
-      },
+      headers: peppolHeaders(body),
     });
     expect(res.kind).toBe("status");
     const st = res as Extract<TransportWebhookResult, { kind: "status" }>;
     expect(st.status).toBe("rejected");
     expect(st.detail).toBe("SMP lookup failed: participant not found");
+  });
+
+  test("the older top-level event shape still parses once the V2 signature holds", async () => {
+    const body = JSON.stringify({ type: "failed", document_id: "prov-2", message: "nope" });
+    const res = await peppolShTransport.parseWebhook({
+      rawBody: body,
+      headers: peppolHeaders(body),
+    });
+    const st = res as Extract<TransportWebhookResult, { kind: "status" }>;
+    expect(st.status).toBe("rejected");
+    // No event id in the body: the replay key is the signed body itself.
+    expect(st.eventId).toMatch(/^body:[0-9a-f]{64}$/);
   });
 
   test("lookup queries the SMP domain and maps the capability shape", async () => {

@@ -17,10 +17,22 @@ const TEST_DB = "./data/test-plugin-catalog-ssrf.db";
 
 const realFetch = globalThis.fetch;
 let fetchCalls: string[] = [];
+/** The URL fetch was actually given: where the connection went. */
+let connectCalls: string[] = [];
+
+/** safeFetch connects to the address it checked and sends the name as Host;
+ *  map such a request back to the URL that was asked for. */
+function requestedUrl(input: RequestInfo | URL, init?: RequestInit): string {
+  const url = new URL(typeof input === "string" ? input : input.toString());
+  const host = new Headers(init?.headers).get("host");
+  if (host) url.host = host;
+  return url.toString();
+}
 
 function stubFetch(impl: (url: string) => Promise<Response>) {
-  globalThis.fetch = ((input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input.toString();
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = requestedUrl(input, init);
+    connectCalls.push(typeof input === "string" ? input : input.toString());
     fetchCalls.push(url);
     return impl(url);
   }) as typeof fetch;
@@ -64,6 +76,7 @@ afterEach(() => {
   globalThis.fetch = realFetch;
   setAddressResolver(publicResolver);
   fetchCalls = [];
+  connectCalls = [];
 });
 
 describe("validateUrl", () => {
@@ -101,7 +114,29 @@ describe("validateUrl", () => {
       validateUrl("https://nope.invalid/", { allowUnresolvable: false }),
     ).rejects.toThrow(/could not be resolved/);
     // The default stays permissive; everything that fetches passes false.
-    await expect(validateUrl("https://nope.invalid/")).resolves.toBeUndefined();
+    await expect(validateUrl("https://nope.invalid/")).resolves.toEqual([]);
+  });
+});
+
+describe("reserved ranges", () => {
+  test("NAT64, 6to4, multicast and reserved literals are refused", async () => {
+    for (const url of [
+      "https://[64:ff9b::a9fe:a9fe]/", // NAT64 form of 169.254.169.254
+      "https://[2002:a9fe:a9fe::1]/", // 6to4 form of the same
+      "https://[ff02::1]/",
+      "https://[fec0::1]/",
+      "https://[2001::1]/", // Teredo
+      "https://224.0.0.1/",
+      "https://240.0.0.1/",
+      "https://255.255.255.255/",
+    ]) {
+      await expect(validateUrl(url)).rejects.toThrow(/private|localhost/);
+    }
+  });
+
+  test("a resolver answer in a reserved range is refused", async () => {
+    setAddressResolver(async () => ["64:ff9b::a9fe:a9fe"]);
+    await expect(validateUrl("https://nat64.test/")).rejects.toThrow(/private/);
   });
 });
 
@@ -123,6 +158,17 @@ describe("safeFetchJson", () => {
     expect(err.code).toBe("blocked");
     // It stopped at the redirect: the inward hop was never requested.
     expect(fetchCalls).toEqual(["https://start.test/catalog.json"]);
+  });
+
+  test("connects to the address it checked, not to a second lookup (INK-006)", async () => {
+    // A rebinding resolver: public for the check, metadata for any later look.
+    let lookups = 0;
+    setAddressResolver(async () => (++lookups === 1 ? ["93.184.216.34"] : ["169.254.169.254"]));
+    stubFetch(() => Promise.resolve(new Response("{}", { status: 200 })));
+    await safeFetchJson("https://rebind.test/catalog.json");
+    expect(lookups).toBe(1);
+    expect(connectCalls).toEqual(["https://93.184.216.34/catalog.json"]);
+    expect(fetchCalls).toEqual(["https://rebind.test/catalog.json"]);
   });
 
   test("refuses to buffer a body past the cap", async () => {

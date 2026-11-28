@@ -99,6 +99,9 @@ export function CustomerStatementDialog({
             <iframe
               ref={iframeRef}
               title={t("statements.title")}
+              // No scripts in the statement; same-origin so Print can write
+              // into it, modals so the print dialog may open.
+              sandbox="allow-same-origin allow-modals"
               srcDoc={html}
               className="w-full h-full"
             />

@@ -5,7 +5,7 @@ import { todayIso } from "../utils/date";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
 import { getDefaultMethod } from "./customer-payment-method.service";
-import { getInvoice } from "./invoice.service";
+import { creditedAmount, getInvoice } from "./invoice.service";
 import { sendInvoiceEmail } from "./invoice-send.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import { recordPayment } from "./payment.service";
@@ -217,7 +217,12 @@ export async function attemptAutoBill(
     };
   }
 
-  const balanceDue = outstandingBalance(invoice.total, invoice.amount_paid || 0, invoice.currency);
+  // Never charge a saved card for what a credit note already took off.
+  const balanceDue = outstandingBalance(
+    invoice.total,
+    (invoice.amount_paid || 0) + creditedAmount(invoice.id),
+    invoice.currency,
+  );
   if (balanceDue <= 0) {
     return { status: "skipped", errorCode: "no_balance_due", emailedPaymentLink: false };
   }

@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { getEnv } from "../utils/env";
@@ -1173,6 +1174,29 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoices", "service_date", "TEXT");
       addColumnIfMissing(db, "invoices", "service_period_start", "TEXT");
       addColumnIfMissing(db, "invoices", "service_period_end", "TEXT");
+    },
+  },
+  {
+    version: 36,
+    name: "user_session_version",
+    up: (db) => {
+      // Signed into every session JWT (`sv`). Bumping it on a password
+      // change, a reset or a sign-out ends the sessions signed before.
+      addColumnIfMissing(db, "users", "session_version", "INTEGER NOT NULL DEFAULT 0");
+    },
+  },
+  {
+    version: 37,
+    name: "hash_password_reset_tokens",
+    up: (db) => {
+      // Reset links are now looked up by the SHA-256 of their token, so a copy
+      // of the database no longer holds working links. Hash the rows already
+      // there so an outstanding link keeps working until it expires.
+      const rows = db.query("SELECT token FROM password_reset_tokens").all() as { token: string }[];
+      const update = db.prepare("UPDATE password_reset_tokens SET token = ? WHERE token = ?");
+      for (const { token } of rows) {
+        update.run(createHash("sha256").update(token).digest("hex"), token);
+      }
     },
   },
 ];

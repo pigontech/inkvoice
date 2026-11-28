@@ -442,6 +442,8 @@ export function deleteExpenseReceipt(expenseId: string): boolean {
  * with a single line item derived from the expense. The expense is then stamped
  * with the new invoice's id so it can't be billed twice.
  */
+class RebillConflict extends Error {}
+
 export function rebillExpense(id: string): {
   success: boolean;
   error?: string;
@@ -459,24 +461,35 @@ export function rebillExpense(id: string): {
   );
   const description = descriptionParts.join(" — ") || "Expense";
 
-  const invoice = createInvoice({
-    customer_id: expense.customer_id,
-    issue_date: todayIso(),
-    currency: expense.currency,
-    items: [
-      {
-        description,
-        quantity: 1,
-        unit_price: expense.amount,
-        tax_id: expense.tax_id,
-      },
-    ],
+  const customerId = expense.customer_id;
+  // Invoice and claim together; the claim only matches an expense nobody
+  // re-billed in between, otherwise the new invoice is rolled back.
+  const invoiceId = db.transaction(() => {
+    const invoice = createInvoice({
+      customer_id: customerId,
+      issue_date: todayIso(),
+      currency: expense.currency,
+      items: [
+        {
+          description,
+          quantity: 1,
+          unit_price: expense.amount,
+          tax_id: expense.tax_id,
+        },
+      ],
+    });
+    const claim = db.run(
+      "UPDATE expenses SET billed_invoice_id = ?, updated_at = datetime('now') WHERE id = ? AND billed_invoice_id IS NULL",
+      [invoice.id, id],
+    );
+    if (claim.changes !== 1) throw new RebillConflict();
+    return invoice.id;
   });
-
-  db.run("UPDATE expenses SET billed_invoice_id = ?, updated_at = datetime('now') WHERE id = ?", [
-    invoice.id,
-    id,
-  ]);
-
-  return { success: true, invoice_id: invoice.id };
+  try {
+    return { success: true, invoice_id: invoiceId() };
+  } catch (err) {
+    if (err instanceof RebillConflict)
+      return { success: false, error: "Expense already re-billed" };
+    throw err;
+  }
 }

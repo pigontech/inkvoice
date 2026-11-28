@@ -809,6 +809,8 @@ export default function QuoteView() {
 
       <iframe
         ref={printIframeRef}
+        // The written document runs no scripts; Print still works.
+        sandbox="allow-same-origin allow-modals"
         style={{
           position: "fixed",
           left: "-9999px",

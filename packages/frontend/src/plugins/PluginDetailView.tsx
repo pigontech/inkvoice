@@ -28,6 +28,17 @@ import { catalogIcon } from "./icon-map";
 import { getPlugins } from "./registry";
 import { usePluginsStore } from "./use-plugins.store";
 
+/** A catalog link, only when it is https: the catalog is fetched from a URL an
+ *  admin can point anywhere, so its links are not trusted to be web pages. */
+function httpsOnly(url: string | undefined | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 export function PluginDetailView({ pluginId }: { pluginId: string }) {
   const { t } = useTranslation();
   const entries = usePluginsStore((s) => s.entries);
@@ -173,11 +184,11 @@ export function PluginDetailView({ pluginId }: { pluginId: string }) {
 
         <p className="text-sm whitespace-pre-line">{entry.description}</p>
 
-        {(entry.docs || entry.source) && (
+        {(httpsOnly(entry.docs) || httpsOnly(entry.source)) && (
           <div className="flex items-center gap-4 text-sm">
-            {entry.docs && (
+            {httpsOnly(entry.docs) && (
               <a
-                href={entry.docs}
+                href={httpsOnly(entry.docs) ?? undefined}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 hover:underline"
@@ -186,9 +197,9 @@ export function PluginDetailView({ pluginId }: { pluginId: string }) {
                 {t("plugins.docs_link")}
               </a>
             )}
-            {entry.source && (
+            {httpsOnly(entry.source) && (
               <a
-                href={entry.source}
+                href={httpsOnly(entry.source) ?? undefined}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 hover:underline"

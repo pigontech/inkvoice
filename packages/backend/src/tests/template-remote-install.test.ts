@@ -17,11 +17,20 @@ const NOT_ALLOWED = "address not allowed (public https URLs only)";
 const realFetch = globalThis.fetch;
 let fetchCalls: string[] = [];
 
+/** safeFetch connects to the address it checked and sends the name as Host;
+ *  map such a request back to the URL that was asked for. */
+function requestedUrl(input: RequestInfo | URL, init?: RequestInit): string {
+  const url = new URL(typeof input === "string" ? input : input.toString());
+  const host = new Headers(init?.headers).get("host");
+  if (host) url.host = host;
+  return url.toString();
+}
+
 /** Serves `routes` by URL, following redirects unless told not to, as the
  *  real fetch does. Anything unlisted answers 404. */
 function serve(routes: Record<string, () => Response>) {
   const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = String(input);
+    const url = requestedUrl(input, init);
     fetchCalls.push(url);
     const res = routes[url]?.() ?? new Response("not found", { status: 404 });
     const location = res.headers.get("location");

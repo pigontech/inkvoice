@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requirePermission } from "../middleware/auth";
 import * as templateService from "../services/template.service";
 import { buildEpcPayload } from "../utils/epc-qr";
+import { RENDERED_DOCUMENT_CSP, styleText, withDocumentCsp } from "../utils/html";
 import { qrToDataUri } from "../utils/qr-code";
 
 const templates = new Hono();
@@ -130,12 +131,9 @@ templates.post("/preview", requirePermission("templates", "read"), async (c) => 
   const cssContent = body.css_content || "";
   const context = getSampleContext();
   const html = templateService.renderTemplate(htmlContent, context);
-  const fullHtml = cssContent ? `<style>${cssContent}</style>${html}` : html;
-  c.header(
-    "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:;",
-  );
-  return c.html(fullHtml);
+  const fullHtml = cssContent ? `<style>${styleText(cssContent)}</style>${html}` : html;
+  c.header("Content-Security-Policy", `${RENDERED_DOCUMENT_CSP};`);
+  return c.html(withDocumentCsp(fullHtml));
 });
 
 templates.post("/:id/preview", requirePermission("templates", "read"), async (c) => {
@@ -149,12 +147,9 @@ templates.post("/:id/preview", requirePermission("templates", "read"), async (c)
   const htmlContent = body.html_content ?? template.html_content;
   const cssContent = body.css_content ?? (template.css_content || "");
   const html = templateService.renderTemplate(htmlContent, context);
-  const fullHtml = cssContent ? `<style>${cssContent}</style>${html}` : html;
-  c.header(
-    "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:;",
-  );
-  return c.html(fullHtml);
+  const fullHtml = cssContent ? `<style>${styleText(cssContent)}</style>${html}` : html;
+  c.header("Content-Security-Policy", `${RENDERED_DOCUMENT_CSP};`);
+  return c.html(withDocumentCsp(fullHtml));
 });
 
 // Built through the real builder so the preview can never drift from what

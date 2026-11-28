@@ -35,6 +35,9 @@ const projectSchema = z.object({
   is_archived: z.boolean().optional(),
 });
 
+// Shared with every signed-in user: logging time needs the project list, and
+// what it shows (customer, rate) is no more than every role, Viewer included,
+// already reads on invoices and customers. Writes are admin-only below.
 routes.get("/projects", (c) => {
   const includeArchived = c.req.query("include_archived") === "true";
   return c.json(ok(svc.listProjects(includeArchived)));
@@ -181,7 +184,7 @@ const invoiceSchema = z.object({
 routes.post("/invoice", requirePermission("invoices", "create"), async (c) => {
   const parsed = invoiceSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, error: "Invalid request" }, 400);
-  const result = svc.createInvoiceFromUnbilled(parsed.data);
+  const result = svc.createInvoiceFromUnbilled(parsed.data, actor(c));
   if (!result) return c.json({ success: false, error: "No unbilled time for customer" }, 400);
   return c.json(ok(result), 201);
 });

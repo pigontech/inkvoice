@@ -5,7 +5,7 @@ import { cashDiscountDeadline, cashDiscountOn, hasCashDiscount } from "../utils/
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
-import { escapeMultiline, inlineAddress } from "../utils/html";
+import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import { type StoredTaxLine, taxByRate } from "../utils/tax-calculator";
@@ -357,7 +357,7 @@ export function renderInvoiceHtml(invoiceId: string): string | null {
   if (!template) template = getDefaultTemplate();
   if (!template) return null;
 
-  return injectPrintStyles(Mustache.render(template.html_content, context));
+  return withDocumentCsp(injectPrintStyles(Mustache.render(template.html_content, context)));
 }
 
 export function buildQuoteContext(quoteId: string) {
@@ -496,5 +496,5 @@ export function renderQuoteHtml(quoteId: string): string | null {
   if (!template) template = getDefaultTemplate();
   if (!template) return null;
 
-  return injectPrintStyles(Mustache.render(template.html_content, context));
+  return withDocumentCsp(injectPrintStyles(Mustache.render(template.html_content, context)));
 }

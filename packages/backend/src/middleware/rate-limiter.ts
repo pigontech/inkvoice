@@ -1,5 +1,7 @@
+import { isIP } from "node:net";
 import type { Context, Next } from "hono";
 import { getEnv } from "../utils/env";
+import { isLocalNetworkAddress } from "../utils/ssrf-protection";
 
 interface RateLimitEntry {
   count: number;
@@ -23,13 +25,48 @@ setInterval(
   5 * 60 * 1000,
 );
 
+type BunServerLike = { requestIP?: (req: Request) => { address: string } | null };
+
+/** The address of the TCP peer, from the Bun server Hono gets as `c.env`.
+ *  Null for an in-process `app.request()`, which has no socket. */
+function socketAddress(c: Context): string | null {
+  const env = c.env as (BunServerLike & { server?: BunServerLike }) | undefined;
+  if (!env || typeof env !== "object") return null;
+  const server = env.server ?? env;
+  if (typeof server.requestIP !== "function") return null;
+  try {
+    return server.requestIP(c.req.raw)?.address || null;
+  } catch {
+    return null;
+  }
+}
+
+/** The hop the nearest proxy appended to X-Forwarded-For. Everything left of
+ *  it arrived from the client and can say anything. */
+function lastForwardedHop(header: string | undefined): string | null {
+  const hop = header?.split(",").pop()?.trim();
+  return hop && isIP(hop) ? hop : null;
+}
+
+/**
+ * The client address used for rate limits and device-session records. A
+ * forwarding header is only believed when TRUST_PROXY says it was set by a
+ * proxy, not by the client: by default, only on connections from a loopback
+ * or private-network address, and then only the hop that proxy appended.
+ * "unknown" only for in-process requests, which have no socket.
+ */
 export function clientIp(c: Context): string {
-  return (
-    c.req.header("cf-connecting-ip") ||
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
-    c.req.header("x-real-ip") ||
-    "unknown"
-  );
+  const peer = socketAddress(c);
+  const mode = getEnv().TRUST_PROXY;
+
+  if (mode === "cloudflare") {
+    const cf = c.req.header("cf-connecting-ip")?.trim();
+    if (cf && isIP(cf)) return cf;
+  } else if (mode === "true" || (mode === "private" && peer && isLocalNetworkAddress(peer))) {
+    const hop = lastForwardedHop(c.req.header("x-forwarded-for"));
+    if (hop) return hop;
+  }
+  return peer ?? "unknown";
 }
 
 /**

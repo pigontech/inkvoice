@@ -25,6 +25,8 @@ let evilIssuer = false;
 let trailingSlashIssuer = false;
 let doubleSlashIssuer = false;
 let hugeDoc = false;
+let redirectDoc = false;
+let plainHttpTokenEndpoint = false;
 let nextIdToken = "";
 let certDir: string | null = null;
 let prevTlsRejectUnauthorized: string | undefined;
@@ -88,6 +90,12 @@ beforeAll(async () => {
         if (hugeDoc) {
           return Response.json("x".repeat(1100 * 1024));
         }
+        if (redirectDoc) {
+          return new Response(null, {
+            status: 302,
+            headers: { Location: "https://elsewhere.example/.well-known/openid-configuration" },
+          });
+        }
         return Response.json({
           issuer: evilIssuer
             ? "https://evil.example.com"
@@ -97,7 +105,9 @@ beforeAll(async () => {
                 ? `${issuer}/`
                 : issuer,
           authorization_endpoint: `${issuer}/authorize`,
-          token_endpoint: `${issuer}/token`,
+          token_endpoint: plainHttpTokenEndpoint
+            ? `http://127.0.0.1:${server.port}/token`
+            : `${issuer}/token`,
           jwks_uri: `${issuer}/jwks`,
         });
       }
@@ -177,6 +187,28 @@ describe("discovery", () => {
       await expect(discoverOidc()).rejects.toThrow("OIDC discovery issuer mismatch");
     } finally {
       doubleSlashIssuer = false;
+      resetOidcServiceForTesting();
+    }
+  });
+
+  test("refuses to follow a redirect away from the issuer's discovery URL", async () => {
+    resetOidcServiceForTesting();
+    redirectDoc = true;
+    try {
+      await expect(discoverOidc()).rejects.toThrow("must not redirect");
+    } finally {
+      redirectDoc = false;
+      resetOidcServiceForTesting();
+    }
+  });
+
+  test("rejects a token endpoint that is not https (the client secret goes there)", async () => {
+    resetOidcServiceForTesting();
+    plainHttpTokenEndpoint = true;
+    try {
+      await expect(discoverOidc()).rejects.toThrow("token_endpoint must be an https URL");
+    } finally {
+      plainHttpTokenEndpoint = false;
       resetOidcServiceForTesting();
     }
   });

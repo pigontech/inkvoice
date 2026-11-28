@@ -91,6 +91,15 @@ export function revokeToken(id: string, userId: string): boolean {
   return res.changes > 0;
 }
 
+/** Revokes every live token of a user, e.g. after a password reset. */
+export function revokeAllTokens(userId: string): number {
+  const db = getDb();
+  return db.run(
+    "UPDATE api_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL",
+    [userId],
+  ).changes;
+}
+
 /** Resolve a presented token to its active row, or null if unknown/revoked. */
 export function findActiveTokenByHash(
   hash: string,

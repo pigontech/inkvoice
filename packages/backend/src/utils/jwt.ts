@@ -25,6 +25,13 @@ export interface JWTPayload {
   impersonation_reason?: string;
   /** Token schema version. See CURRENT_JWT_VERSION. */
   v: number;
+  /**
+   * The user's `session_version` when the token was signed. A password
+   * change, a reset or a sign-out bumps the column, which ends every session
+   * signed before it. Tokens without it (minted by an overlay that predates
+   * the column) are only bound by their expiry.
+   */
+  sv?: number;
   exp: number;
 }
 

@@ -50,6 +50,8 @@ function notifySlack(entry: FeedbackEntry): void {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text: lines.join("\n") }),
+    redirect: "manual",
+    signal: AbortSignal.timeout(10_000),
   }).catch((err) => {
     logger.error({ err }, "[feedback] Slack webhook failed");
   });

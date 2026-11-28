@@ -7,6 +7,8 @@ import { isEmailConfigured, sendEmail } from "../services/email.service";
 import * as quoteService from "../services/quote.service";
 import { getAllSettings } from "../services/settings.service";
 import { formatCurrency } from "../utils/currency";
+import { escapeHtml, escapeMultiline, RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { publicOrigin } from "../utils/public-origin";
 
 const quotes = new Hono();
 
@@ -151,19 +153,20 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
 
   if (customerEmail && emailConfigured) {
     const settings = getAllSettings();
-    const publicUrl = quote.share_token
-      ? `${c.req.header("origin") || ""}/public/quote/${quote.share_token}`
-      : null;
+    const origin = publicOrigin(c);
+    const publicUrl =
+      quote.share_token && origin ? `${origin}/public/quote/${quote.share_token}` : null;
     const fromName = settings.email_from_name || settings.company_name || "Inkvoice";
     const subject = body.subject || `Quote ${quote.quote_number} from ${fromName}`;
 
     const result = await sendEmail({
       to: customerEmail,
       subject,
-      html: `<p>Dear ${quote.customer?.name || "Customer"},</p>
-<p>Please find your quote <strong>${quote.quote_number}</strong> for <strong>${formatCurrency(quote.total, quote.currency)}</strong>.</p>
-${publicUrl ? `<p><a href="${publicUrl}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">View Quote</a></p>` : ""}
-${body.message ? `<p>${body.message}</p>` : ""}`,
+      // Customer name and the sender's message are data, not markup.
+      html: `<p>Dear ${escapeHtml(quote.customer?.name || "Customer")},</p>
+<p>Please find your quote <strong>${escapeHtml(quote.quote_number)}</strong> for <strong>${escapeHtml(formatCurrency(quote.total, quote.currency))}</strong>.</p>
+${publicUrl ? `<p><a href="${escapeHtml(publicUrl)}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">View Quote</a></p>` : ""}
+${body.message ? `<p>${escapeMultiline(String(body.message))}</p>` : ""}`,
       text: `Quote ${quote.quote_number} - ${formatCurrency(quote.total, quote.currency)}\n${publicUrl ? `View: ${publicUrl}` : ""}`,
       from: typeof body.from === "string" && body.from.trim() ? body.from.trim() : undefined,
       replyTo:
@@ -222,10 +225,7 @@ quotes.get("/:id/preview", requirePermission("invoices", "read"), async (c) => {
   if (!html) {
     return c.json({ success: false, error: "Quote not found" }, 404);
   }
-  c.header(
-    "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:;",
-  );
+  c.header("Content-Security-Policy", `${RENDERED_DOCUMENT_CSP};`);
   return c.html(html);
 });
 

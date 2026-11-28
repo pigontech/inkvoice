@@ -1,5 +1,6 @@
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { currentSessionVersion } from "../middleware/auth";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { logActivity } from "../services/activity.service";
 import {
@@ -17,6 +18,7 @@ import { getEnv } from "../utils/env";
 import { signToken } from "../utils/jwt";
 import { logger } from "../utils/logger";
 import { STATE_TTL_SECONDS, signOidcState, verifyOidcState } from "../utils/oidc-state";
+import { configuredPublicOrigin } from "../utils/public-origin";
 
 const STATE_COOKIE = "oidc_state";
 
@@ -27,9 +29,10 @@ function errorRedirect(c: Context, code: OidcErrorCode) {
 }
 
 function redirectUri(c: Context): string {
-  const base = getEnv().PUBLIC_BASE_URL;
-  const origin = base || new URL(c.req.url).origin;
-  return `${origin.replace(/\/+$/, "")}/api/v1/auth/oidc/callback`;
+  // A top-level navigation sends no Origin header, so the request URL is the
+  // fallback; the provider still only accepts a registered redirect URI.
+  const origin = configuredPublicOrigin() || new URL(c.req.url).origin;
+  return `${origin}/api/v1/auth/oidc/callback`;
 }
 
 const oidcRoutes = new Hono();
@@ -108,6 +111,7 @@ oidcRoutes.get("/callback", async (c) => {
     sub: resolution.userId,
     username: resolution.username,
     is_admin: resolution.isAdmin,
+    sv: currentSessionVersion(resolution.userId),
   });
   setCookie(c, "session", jwt, {
     httpOnly: true,

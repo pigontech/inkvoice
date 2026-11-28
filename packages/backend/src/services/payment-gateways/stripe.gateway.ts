@@ -46,7 +46,10 @@ export const stripeGateway: PaymentGateway = {
     if (!signature) throw new Error("Missing stripe-signature header");
 
     const event = await constructWebhookEvent(rawBody, signature);
-    if (event.type === "checkout.session.completed") {
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
+    ) {
       const session = event.data.object as Stripe.Checkout.Session;
       const recorded = handlePaymentSuccess(session as never);
       await saveMethodFromCheckoutSession(session);

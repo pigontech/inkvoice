@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { logger } from "../utils/logger";
 
 export interface HealthCheck {
   ok: boolean;
@@ -29,7 +30,10 @@ async function checkSelfHostedDb(): Promise<HealthCheck> {
     db.query("SELECT 1").get();
     return { ok: true };
   } catch (err) {
-    return { ok: false, detail: err instanceof Error ? err.message : String(err) };
+    // /health is public; the error text (a path, a SQLite message) goes to
+    // the log only.
+    logger.error({ err }, "Health check: database query failed");
+    return { ok: false, detail: "database unavailable" };
   }
 }
 

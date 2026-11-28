@@ -22,7 +22,9 @@ import { getTagsForItem, setItemTags } from "../services/tag.service";
 import type { Invoice } from "../types/invoice";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { todayIso } from "../utils/date";
+import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
+import { publicOrigin } from "../utils/public-origin";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile, listProfiles } from "../xml/profile-registry";
 
@@ -495,7 +497,7 @@ invoices.post("/:id/send", requirePermission("invoices", "publish"), async (c) =
     from: typeof body.from === "string" ? body.from : undefined,
     replyTo: typeof body.reply_to === "string" ? body.reply_to : undefined,
     attachEinvoice: body.attach_einvoice !== false,
-    origin: c.req.header("origin") || undefined,
+    origin: publicOrigin(c) || undefined,
   });
 
   if (!result.success) {
@@ -565,10 +567,7 @@ invoices.get("/:id/preview", requirePermission("invoices", "read"), async (c) =>
   if (!html) {
     return c.json({ success: false, error: "Invoice not found" }, 404);
   }
-  c.header(
-    "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:;",
-  );
+  c.header("Content-Security-Policy", `${RENDERED_DOCUMENT_CSP};`);
   return c.html(html);
 });
 

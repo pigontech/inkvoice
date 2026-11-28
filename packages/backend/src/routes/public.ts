@@ -19,6 +19,9 @@ import {
 import { isStripeConfigured } from "../services/stripe.service";
 import { outstandingBalance } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
+import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { logger } from "../utils/logger";
+import { publicOrigin } from "../utils/public-origin";
 import { isLikelyBot } from "../utils/user-agent";
 import { APP_VERSION } from "../utils/version";
 import { buildXmlInvoiceData } from "../xml/build-data";
@@ -177,10 +180,24 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
   if (invoice.status === "voided")
     return c.json({ success: false, error: "Invoice is voided" }, 400);
 
-  const balanceDue = outstandingBalance(invoice.total, invoice.amount_paid || 0, invoice.currency);
+  // A credit note issued against the invoice lowers what may be charged for it.
+  const balanceDue = outstandingBalance(
+    invoice.total,
+    (invoice.amount_paid || 0) + invoiceService.creditedAmount(invoice.id),
+    invoice.currency,
+  );
   if (balanceDue <= 0) return c.json({ success: false, error: "No balance due" }, 400);
 
-  const origin = c.req.header("origin") || "";
+  // The payer's browser returns to these URLs with the share token on them,
+  // so they must point at this install, not at whatever Origin was sent.
+  const origin = publicOrigin(c);
+  if (!origin) {
+    logger.warn(
+      { invoiceId: invoice.id },
+      "Online payment refused: set PUBLIC_BASE_URL so the payment return address is known",
+    );
+    return c.json({ success: false, error: "Online payment is not available right now" }, 400);
+  }
   try {
     const result = await gateway.createCheckout({
       invoiceId: invoice.id,
@@ -195,8 +212,10 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
       consentText: body.save_card === true ? (body.consent_text ?? "").slice(0, 480) : null,
     });
     return c.json({ success: true, data: result });
-  } catch (err: any) {
-    return c.json({ success: false, error: `Could not start payment: ${err.message}` }, 502);
+  } catch (err) {
+    // The provider's message can carry account details; it belongs in the log.
+    logger.error({ err, invoiceId: invoice.id }, "Could not start online payment");
+    return c.json({ success: false, error: "Could not start payment" }, 502);
   }
 });
 
@@ -220,10 +239,7 @@ publicRoutes.get("/invoices/:shareToken/preview", async (c) => {
       503,
     );
   }
-  c.header(
-    "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'self';",
-  );
+  c.header("Content-Security-Policy", `${RENDERED_DOCUMENT_CSP}; frame-ancestors 'self';`);
   c.header("X-Frame-Options", "SAMEORIGIN");
   return c.html(html);
 });
@@ -298,10 +314,7 @@ publicRoutes.get("/quotes/:shareToken/preview", async (c) => {
       503,
     );
   }
-  c.header(
-    "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'self';",
-  );
+  c.header("Content-Security-Policy", `${RENDERED_DOCUMENT_CSP}; frame-ancestors 'self';`);
   c.header("X-Frame-Options", "SAMEORIGIN");
   return c.html(html);
 });
@@ -319,13 +332,12 @@ publicRoutes.get("/invoices/:shareToken/xml/:profileId", (c) => {
     const data = buildXmlInvoiceData(invoice.id);
     const xml = profile.generateXml(data);
     c.header("Content-Type", profile.getMimeType());
-    c.header(
-      "Content-Disposition",
-      `attachment; filename="${data.invoice_number}-${profileId}.xml"`,
-    );
+    const fileName = `${data.invoice_number}-${profileId}.xml`.replace(/[^\x20-\x7e]|["\\]/g, "_");
+    c.header("Content-Disposition", `attachment; filename="${fileName}"`);
     return c.body(xml);
-  } catch (err: any) {
-    return c.json({ success: false, error: err.message }, 500);
+  } catch (err) {
+    logger.error({ err, invoiceId: invoice.id, profileId }, "Public XML export failed");
+    return c.json({ success: false, error: "Could not build the e-invoice" }, 500);
   }
 });
 

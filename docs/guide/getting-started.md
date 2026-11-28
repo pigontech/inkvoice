@@ -10,8 +10,9 @@ The fastest way to run Inkvoice is with Docker Compose.
 openssl rand -base64 48
 ```
 
-Inkvoice refuses to start in production without `JWT_SECRET`, and it must be at
-least 32 characters. Keep the output for the next step.
+Inkvoice refuses to start without `JWT_SECRET`, and it must be at least 32
+characters. Keep the output for the next step. It also refuses to create the
+first admin account without an `ADMIN_PASS` of your own.
 
 ### 2. Create a `docker-compose.yml`
 

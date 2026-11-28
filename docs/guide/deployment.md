@@ -96,6 +96,13 @@ server {
 }
 ```
 
+Login rate limits use the address the proxy appends to `X-Forwarded-For`. That
+header is believed only from a proxy on a loopback or private address
+(`TRUST_PROXY=private`, the default). A proxy on another public host needs
+`TRUST_PROXY=true`; behind Cloudflare, with the origin closed to everyone else,
+use `TRUST_PROXY=cloudflare`. Set `PUBLIC_BASE_URL=https://invoices.example.com`
+too, so e-mailed and payment links point at the public address.
+
 ### Caddy
 
 ```

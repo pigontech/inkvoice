@@ -1,6 +1,8 @@
 /**
- * Sanitize HTML template content by stripping dangerous elements and attributes.
- * Uses regex replacements — no DOM parser needed.
+ * Strip the obvious script vectors from template HTML. Regex-based, so it is
+ * defence in depth, not the boundary: a determined template can get markup
+ * past it. What stops template markup from running is the CSP every rendered
+ * document carries (utils/html.ts withDocumentCsp) plus the response header.
  */
 export function sanitizeHtml(html: string): string {
   let result = html;

@@ -37,6 +37,7 @@ export async function login(username: string, password: string, tenantId?: strin
     username: user.username,
     is_admin: !!user.is_admin,
     tenant_id: tenantId,
+    sv: user.session_version ?? 0,
   });
 
   // The same shape as GET /auth/me, so the app knows what to offer from the

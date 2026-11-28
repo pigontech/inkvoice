@@ -13,8 +13,10 @@ services:
     volumes:
       - invoice-data:/app/data
     environment:
-      # Left empty so the app owns the defaults (admin/changeme, or demo/demo
-      # when DEMO_MODE=true). Set them in .env to override.
+      # The first admin account, created on the first start only. Set
+      # ADMIN_PASS in .env before that start: without it the app refuses to
+      # create the account (a published default would let anyone in). Later
+      # starts ignore both; change the password in the app.
       ADMIN_USER: ${ADMIN_USER:-}
       ADMIN_PASS: ${ADMIN_PASS:-}
       # Required. No fallback on purpose: a shipped default secret would be
@@ -23,7 +25,16 @@ services:
       DATABASE_PATH: /app/data/invoice.db
       PORT: "3000"
       HOST: 0.0.0.0
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Secure cookies are only sent over https. Opening Inkvoice over plain
+      # http (a LAN address, no reverse proxy)? Set COOKIE_SECURE=false in .env.
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # The public https address. E-mailed invoice, quote and portal links and
+      # payment return URLs use it; without it they only follow a browser that
+      # is on the same host.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      # Whose X-Forwarded-For to believe for rate limits: "private" (a proxy
+      # on this host or Docker network), "true", "false" or "cloudflare".
+      TRUST_PROXY: ${TRUST_PROXY:-private}
       DEMO_MODE: ${DEMO_MODE:-false}
       DEMO_RESET_INTERVAL: ${DEMO_RESET_INTERVAL:-86400000}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}

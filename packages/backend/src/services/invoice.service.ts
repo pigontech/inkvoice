@@ -1049,6 +1049,22 @@ export function createCreditNote(
   return { success: true, data: creditNote };
 }
 
+/**
+ * How much the credit notes issued against an invoice take off what the
+ * customer still owes it: every credit note past draft that is neither
+ * voided nor in the trash. Credit note totals are negative; this is positive.
+ */
+export function creditedAmount(invoiceId: string): number {
+  const row = getDb()
+    .query(
+      `SELECT COALESCE(SUM(total), 0) AS credited FROM invoices
+       WHERE reference_invoice_id = ? AND type = 'credit_note'
+         AND status NOT IN ('draft', 'voided') AND deleted_at IS NULL`,
+    )
+    .get(invoiceId) as { credited: number };
+  return Math.abs(row.credited);
+}
+
 export function listCreditNotes(invoiceId: string): (Invoice & { customer_name: string })[] {
   const db = getDb();
   return db
@@ -1090,7 +1106,9 @@ export function recordInvoiceView(invoiceId: string): { isFirstView: boolean } {
 export function getInvoiceByShareToken(shareToken: string): InvoiceWithItems | null {
   const db = getDb();
   const invoice = db
-    .query("SELECT id, status, is_published FROM invoices WHERE share_token = ?")
+    .query(
+      "SELECT id, status, is_published FROM invoices WHERE share_token = ? AND deleted_at IS NULL",
+    )
     .get(shareToken) as { id: string; status: string; is_published: number } | null;
 
   if (!invoice) return null;

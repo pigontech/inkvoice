@@ -63,6 +63,15 @@ afterAll(() => {
   }
 });
 
+/** safeFetch connects to the address it checked and sends the name as Host;
+ *  map such a request back to the URL that was asked for. */
+function requestedUrl(input: RequestInfo | URL, init?: RequestInit): string {
+  const url = new URL(typeof input === "string" ? input : input.toString());
+  const host = new Headers(init?.headers).get("host");
+  if (host) url.host = host;
+  return url.toString();
+}
+
 describe("outgoing webhook CRUD", () => {
   test("create + list + delete via API", async () => {
     const create = await app.request("/api/v1/outgoing-webhooks", {
@@ -249,7 +258,7 @@ describe("delivery stays on public addresses", () => {
     calls = [];
     const realFetch = global.fetch;
     const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const target = String(input);
+      const target = requestedUrl(input, init);
       calls.push(target);
       const res = respond(target);
       const location = res.headers.get("location");

@@ -1,7 +1,7 @@
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
-import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
+import { configuredPublicOrigin } from "../utils/public-origin";
 import { checkEinvoice, emitEinvoice } from "./einvoice.service";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { invoiceDeliveryEmail } from "./email-templates";
@@ -34,7 +34,7 @@ export type SendInvoiceResult =
  */
 export function resolvePublicOrigin(requestOrigin?: string): string {
   if (requestOrigin) return requestOrigin;
-  return getEnv().PUBLIC_BASE_URL || "";
+  return configuredPublicOrigin();
 }
 
 /**

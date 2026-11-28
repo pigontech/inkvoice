@@ -1,9 +1,13 @@
 import { Hono } from "hono";
+import { setCookie } from "hono/cookie";
 import { z } from "zod";
+import { currentSessionVersion } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
 import { revokeAllDeviceSessions } from "../services/device-session.service";
 import * as userService from "../services/user.service";
 import { getEnv } from "../utils/env";
+import { HttpError } from "../utils/http-error";
+import { signToken } from "../utils/jwt";
 
 const users = new Hono();
 
@@ -107,6 +111,29 @@ users.put("/:id", async (c) => {
   if (!user) {
     return c.json({ success: false, error: "User not found" }, 404);
   }
+
+  // A new password ends the user's browser sessions, the one making this
+  // request included. When admins change their own password from a browser,
+  // hand that browser a fresh session so saving the form does not sign them out.
+  const session = c.get("user");
+  if (parsed.password && id === c.get("userId") && !c.get("apiToken") && !c.get("deviceSession")) {
+    const env = getEnv();
+    const token = await signToken({
+      sub: session.sub,
+      username: String((user as Record<string, unknown>).username),
+      is_admin: session.is_admin,
+      tenant_id: session.tenant_id,
+      sv: currentSessionVersion(id),
+    });
+    setCookie(c, "session", token, {
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
+      sameSite: "Strict",
+      maxAge: env.SESSION_TTL,
+      path: "/",
+    });
+    return c.json({ success: true, data: { ...user, session_token: token } });
+  }
   return c.json({ success: true, data: user });
 });
 
@@ -178,8 +205,8 @@ users.post("/batch", async (c) => {
         await userService.updateUser(id, { is_active: 0 });
         succeeded++;
       }
-    } catch {
-      errors.push({ id, reason: "Unexpected error" });
+    } catch (err) {
+      errors.push({ id, reason: err instanceof HttpError ? err.message : "Unexpected error" });
     }
   }
 

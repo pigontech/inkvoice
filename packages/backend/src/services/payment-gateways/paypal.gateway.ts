@@ -176,13 +176,23 @@ export const paypalGateway: PaymentGateway = {
     const result = extractCapture(capture.data);
     if (!result) return { handled: true, recorded: false };
 
-    const recorded = recordPayment(invoiceId, {
-      amount: result.amount,
-      payment_date: todayIso(),
-      method: "card",
-      reference: result.captureId,
-      notes: "Paid via PayPal",
-    });
+    let recorded: ReturnType<typeof recordPayment>;
+    try {
+      recorded = recordPayment(invoiceId, {
+        amount: result.amount,
+        payment_date: todayIso(),
+        method: "card",
+        reference: result.captureId,
+        notes: "Paid via PayPal",
+      });
+    } catch (err) {
+      // Same capture id already booked (a redelivery that raced the first):
+      // already recorded, as for Stripe.
+      if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") {
+        return { handled: true, recorded: false };
+      }
+      throw err;
+    }
     if (!recorded.success) {
       // The order is already captured, so the money has moved.
       logUnrecordedGatewayPayment({

@@ -7,6 +7,7 @@
 import { getDb } from "../../database/connection";
 import { createInvoice } from "../../services/invoice.service";
 import type { InvoiceWithItems } from "../../types/invoice";
+import { HttpError } from "../../utils/http-error";
 
 export interface Actor {
   userId: string;
@@ -442,6 +443,7 @@ export interface InvoiceFromTimeResult {
  */
 export function createInvoiceFromUnbilled(
   input: InvoiceFromTimeInput,
+  actor: Actor,
 ): InvoiceFromTimeResult | null {
   const db = getDb();
   const conditions = [
@@ -451,6 +453,12 @@ export function createInvoiceFromUnbilled(
     "p.customer_id = ?",
   ];
   const params: (string | number)[] = [input.customer_id];
+  // The same rule as the entry list: a non-admin bills only the time they
+  // can see, which is their own.
+  if (!actor.isAdmin) {
+    conditions.push("e.user_id = ?");
+    params.push(actor.userId);
+  }
   if (input.project_id) {
     conditions.push("e.project_id = ?");
     params.push(input.project_id);
@@ -508,20 +516,28 @@ export function createInvoiceFromUnbilled(
   }));
 
   const issueDate = input.issue_date ?? nowIso().slice(0, 10);
-  const invoice = createInvoice({
-    customer_id: input.customer_id,
-    issue_date: issueDate,
-    items,
-  });
-
   const entryIds = rows.map((r) => r.id);
   const placeholders = entryIds.map(() => "?").join(", ");
-  db.run(
-    `UPDATE tt_time_entries
-       SET is_billed = 1, invoice_id = ?, updated_at = datetime('now')
-     WHERE id IN (${placeholders})`,
-    [invoice.id, ...entryIds],
-  );
+  // The invoice and the billed flags land together or not at all, and the
+  // flags only flip for entries still unbilled: time billed by another
+  // request in between rolls this invoice back instead of billing it twice.
+  const invoice = db.transaction(() => {
+    const created = createInvoice({
+      customer_id: input.customer_id,
+      issue_date: issueDate,
+      items,
+    });
+    const claim = db.run(
+      `UPDATE tt_time_entries
+         SET is_billed = 1, invoice_id = ?, updated_at = datetime('now')
+       WHERE id IN (${placeholders}) AND is_billed = 0`,
+      [created.id, ...entryIds],
+    );
+    if (claim.changes !== entryIds.length) {
+      throw new HttpError(409, "Some of this time was billed in the meantime; try again");
+    }
+    return created;
+  })();
 
   return { invoice, entry_count: entryIds.length };
 }

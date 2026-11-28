@@ -154,6 +154,19 @@ settings.put("/", async (c) => {
     }
   }
 
+  // The logo and watermark are set by uploading (which checks the bytes); a
+  // plain save may keep the stored value or clear it, nothing else.
+  for (const key of ["company_logo", "watermark_image"] as const) {
+    const value = filtered[key];
+    if (value === undefined || value === current[key] || value === "") continue;
+    if (!IMAGE_DATA_URI.test(value)) {
+      return c.json(
+        { success: false, error: `Setting "${key}" must be set by uploading an image` },
+        400,
+      );
+    }
+  }
+
   // Bank details feed the EPC payment QR code, where a typo would send money to
   // the wrong account. Reject bad values at the door rather than silently
   // dropping the QR code off the invoice later. Both are stored normalized.
@@ -248,8 +261,42 @@ settings.put("/", async (c) => {
   });
 });
 
-const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/svg+xml", "image/webp"];
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
+
+/**
+ * The image type the bytes themselves say, never the type the browser
+ * declared, so nothing but an image ends up stored as one. An SVG is
+ * accepted only when it is a plain drawing: the built-in templates show the
+ * logo through <img>, where SVG scripts never run, but a stored SVG with a
+ * script or an event handler would only be waiting for a template that puts
+ * it somewhere else.
+ */
+export function sniffImageType(bytes: Uint8Array): string | null {
+  const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (starts(0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (starts(0x47, 0x49, 0x46, 0x38)) return "image/gif";
+  if (
+    starts(0x52, 0x49, 0x46, 0x46) &&
+    String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(0, MAX_IMAGE_SIZE));
+  const head = text
+    .replace(/^\uFEFF/, "")
+    .replace(/^\s*<\?xml[\s\S]*?\?>/, "")
+    .replace(/^(\s*(<!--[\s\S]*?-->|<!DOCTYPE[^>]*>))*/i, "")
+    .trimStart();
+  if (/^<svg[\s>]/i.test(head)) {
+    if (/<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY/i.test(text)) return null;
+    return "image/svg+xml";
+  }
+  return null;
+}
+
+/** A stored logo/watermark value: empty, or an image data URI. */
+const IMAGE_DATA_URI = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/]+=*$/;
 
 async function readImageUpload(
   file: unknown,
@@ -260,17 +307,18 @@ async function readImageUpload(
   if (file.size > MAX_IMAGE_SIZE) {
     return { ok: false, status: 400, error: "Image must be under 2MB" };
   }
-  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniffImageType(bytes);
+  if (!type) {
     return {
       ok: false,
       status: 400,
       error: "Invalid image type. Allowed: PNG, JPEG, GIF, SVG, WebP",
     };
   }
-  const buffer = await file.arrayBuffer();
   return {
     ok: true,
-    dataUri: `data:${file.type};base64,${Buffer.from(buffer).toString("base64")}`,
+    dataUri: `data:${type};base64,${Buffer.from(bytes).toString("base64")}`,
   };
 }
 

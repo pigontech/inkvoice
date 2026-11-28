@@ -401,6 +401,8 @@ export function duplicateQuote(id: string): QuoteWithItems | null {
   });
 }
 
+class ConversionConflict extends Error {}
+
 export function convertToInvoice(
   quoteId: string,
 ):
@@ -416,36 +418,50 @@ export function convertToInvoice(
     return { success: false, error: `Cannot convert a ${existing.status} quote` };
   }
 
-  // Create invoice from quote data
-  const invoice = createInvoice({
-    customer_id: existing.customer_id,
-    issue_date: todayIso(),
-    notes: existing.notes,
-    currency: existing.currency,
-    locale: existing.locale,
-    discount_type: existing.discount_type,
-    discount_value: existing.discount_value,
-    template_id: existing.template_id,
-    items: existing.items.map((item) => ({
-      product_id: item.product_id,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      unit: item.unit,
-      tax_id: item.tax_id,
-      tax_rate: item.tax_rate,
-      sort_order: item.sort_order,
-    })),
+  // Create the invoice and mark the quote in one transaction. The update only
+  // matches a quote still open for conversion, so converting it twice at
+  // once yields one invoice; the other attempt rolls back.
+  const convert = db.transaction(() => {
+    const invoice = createInvoice({
+      customer_id: existing.customer_id,
+      issue_date: todayIso(),
+      notes: existing.notes,
+      currency: existing.currency,
+      locale: existing.locale,
+      discount_type: existing.discount_type,
+      discount_value: existing.discount_value,
+      template_id: existing.template_id,
+      items: existing.items.map((item) => ({
+        product_id: item.product_id,
+        description: item.description,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        unit: item.unit,
+        tax_id: item.tax_id,
+        tax_rate: item.tax_rate,
+        sort_order: item.sort_order,
+      })),
+    });
+
+    const claim = db.run(
+      "UPDATE quotes SET status = 'converted', converted_invoice_id = ?, updated_at = datetime('now') WHERE id = ? AND status NOT IN ('converted', 'rejected', 'expired')",
+      [invoice.id, quoteId],
+    );
+    if (claim.changes !== 1) throw new ConversionConflict();
+    return invoice.id;
   });
 
-  // Mark quote as converted
-  db.run(
-    "UPDATE quotes SET status = 'converted', converted_invoice_id = ?, updated_at = datetime('now') WHERE id = ?",
-    [invoice.id, quoteId],
-  );
-
+  let invoiceId: string;
+  try {
+    invoiceId = convert();
+  } catch (err) {
+    if (err instanceof ConversionConflict) {
+      return { success: false, error: "Quote has already been converted" };
+    }
+    throw err;
+  }
   const updatedQuote = getQuote(quoteId)!;
-  return { success: true, data: { quote: updatedQuote, invoice_id: invoice.id } };
+  return { success: true, data: { quote: updatedQuote, invoice_id: invoiceId } };
 }
 
 export interface QuoteInstalmentInput {

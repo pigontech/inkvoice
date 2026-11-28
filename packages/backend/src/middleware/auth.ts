@@ -80,18 +80,41 @@ export async function authMiddleware(c: Context, next: Next) {
     }
   }
 
-  // Verify user is still active in the resolved DB.
+  // Verify user is still active in the resolved DB, and read what the token
+  // only snapshots: the admin flag (a demotion applies on the next request,
+  // as for API tokens and device sessions) and the session version.
   const db = getDb();
   const activeUser = db
-    .query("SELECT is_active FROM users WHERE id = ? AND is_active = 1")
-    .get(payload.sub);
+    .query("SELECT is_admin, session_version FROM users WHERE id = ? AND is_active = 1")
+    .get(payload.sub) as { is_admin: number; session_version: number } | null;
   if (!activeUser) {
     return c.json({ success: false, error: "Account deactivated" }, 401);
   }
+  // A password change, a reset or a sign-out bumped the version after this
+  // token was signed.
+  if (payload.sv !== undefined && payload.sv !== activeUser.session_version) {
+    return c.json({ success: false, error: "Session ended (please log in again)" }, 401);
+  }
 
-  c.set("user", payload);
+  c.set("user", { ...payload, is_admin: !!activeUser.is_admin });
   c.set("userId", payload.sub);
   await next();
+}
+
+/**
+ * The version to sign into a new session JWT (`sv`) for this user, read from
+ * the current request's database.
+ */
+export function currentSessionVersion(userId: string): number {
+  const row = getDb().query("SELECT session_version FROM users WHERE id = ?").get(userId) as {
+    session_version: number;
+  } | null;
+  return row?.session_version ?? 0;
+}
+
+/** Ends every session JWT signed for this user so far. */
+export function bumpSessionVersion(userId: string): void {
+  getDb().run("UPDATE users SET session_version = session_version + 1 WHERE id = ?", [userId]);
 }
 
 async function authenticateApiToken(c: Context, next: Next, token: string) {

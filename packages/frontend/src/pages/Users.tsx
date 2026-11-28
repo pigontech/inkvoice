@@ -312,6 +312,7 @@ function UserFormDialog({
   onSave: () => void;
 }) {
   const { t } = useTranslation();
+  const adoptSessionToken = useAuthStore((s) => s.adoptSessionToken);
   const [form, setForm] = useState({
     username: user?.username || "",
     email: user?.email || "",
@@ -356,7 +357,10 @@ function UserFormDialog({
       if (user) {
         const data: any = { ...form };
         if (!data.password) delete data.password;
-        await api.updateUser(user.id, data);
+        const res = await api.updateUser(user.id, data);
+        // Changing your own password ends your sessions; the server hands this
+        // browser a replacement so it stays signed in.
+        if (res.data?.session_token) adoptSessionToken(res.data.session_token);
         toast.success(t("users.user_updated"));
       } else {
         await api.createUser(form);

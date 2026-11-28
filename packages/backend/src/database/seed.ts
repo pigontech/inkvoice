@@ -7,9 +7,9 @@ import {
 } from "../services/builtin-templates";
 import { updateSettings } from "../services/settings.service";
 import { toIsoDate } from "../utils/date";
-import { getEnv } from "../utils/env";
+import { allowsDevDefaults, DEFAULT_ADMIN_PASS, getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
-import { hashPassword } from "../utils/password";
+import { hashPassword, verifyPassword } from "../utils/password";
 import { getDb } from "./connection";
 
 /**
@@ -128,13 +128,41 @@ function seedBuiltinTemplates(): void {
   }
 }
 
+/**
+ * An install created before the first-boot check may still have an admin who
+ * signs in with the default password. Say so loudly at every boot; changing
+ * it is one visit to the Users page.
+ */
+async function warnAboutDefaultAdminPassword(): Promise<void> {
+  const admins = getDb()
+    .query("SELECT username, password_hash FROM users WHERE is_admin = 1 AND is_active = 1")
+    .all() as { username: string; password_hash: string }[];
+  for (const admin of admins) {
+    if (await verifyPassword(DEFAULT_ADMIN_PASS, admin.password_hash)) {
+      logger.error(
+        { username: admin.username },
+        "SECURITY: this admin account still uses the default password. Change it under Users now.",
+      );
+    }
+  }
+}
+
 export async function seed(): Promise<void> {
   const db = getDb();
   const env = getEnv();
 
   // Seed admin user if no users exist
   const userCount = db.query("SELECT COUNT(*) as count FROM users").get() as { count: number };
+  const devDefaults = env.DEMO_MODE || allowsDevDefaults();
   if (userCount.count === 0) {
+    // A published compose file or a bare `docker run` that leaves ADMIN_PASS
+    // empty would otherwise hand the Owner account to anyone who tries the
+    // documented default. Refuse to boot instead, like a missing JWT_SECRET.
+    if (!devDefaults && env.ADMIN_PASS === DEFAULT_ADMIN_PASS) {
+      throw new Error(
+        "FATAL: set ADMIN_PASS to the password the first admin account should have (it is only read when the database is created)",
+      );
+    }
     const id = crypto.randomBytes(16).toString("hex");
     const passwordHash = await hashPassword(env.ADMIN_PASS);
     // Explicit role: the user_role migration upgrades pre-existing admins to
@@ -145,6 +173,8 @@ export async function seed(): Promise<void> {
       [id, env.ADMIN_USER, passwordHash],
     );
     logger.info({ username: env.ADMIN_USER }, "Admin user created");
+  } else if (!devDefaults) {
+    await warnAboutDefaultAdminPassword();
   }
 
   // Seed default settings

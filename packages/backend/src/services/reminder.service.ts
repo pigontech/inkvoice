@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import { toIsoDate } from "../utils/date";
+import { escapeMultiline } from "../utils/html";
 import { isEmailConfigured, sendEmail } from "./email.service";
 
 export interface ReminderRule {
@@ -160,7 +161,9 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
         const result = await sendEmail({
           to: inv.customer_email,
           subject,
-          html: `<p>${body.replace(/\n/g, "<br>")}</p>`,
+          // The rule body is plain text, and the customer name inside it is
+          // customer data: escape it all, keep the line breaks.
+          html: `<p>${escapeMultiline(body)}</p>`,
           text: body,
         });
 

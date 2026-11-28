@@ -43,7 +43,13 @@ The token is also set as an HTTP-only cookie.
 POST /api/v1/auth/logout
 ```
 
-Clears the authentication cookie.
+Clears the authentication cookie and ends the session token, including a copy
+taken from the login response. It ends every browser session of that account
+(mobile device sessions and API tokens are separate). A password reset ends the
+browser sessions, device sessions and API tokens of the account; a password
+change by an admin ends its browser and device sessions. When admins change
+their own password, the response carries `data.session_token`, a replacement
+session for the browser that made the change.
 
 ## Current User
 

@@ -59,13 +59,20 @@ export async function resetDemoData(): Promise<void> {
   if (!demoResetEnabled) {
     throw new Error("resetDemoData is disabled in this deployment");
   }
+  // It deletes the database file: never on an install that holds real data,
+  // whoever calls it.
+  if (!env.DEMO_MODE) {
+    throw new Error("resetDemoData only runs with DEMO_MODE=true");
+  }
   try {
-    // Close DB, delete file, reinitialize from scratch
+    // Close DB, delete the file and its WAL, reinitialize from scratch
     closeDatabase();
-    try {
-      unlinkSync(env.DATABASE_PATH);
-    } catch {
-      // File may not exist on first run
+    for (const suffix of ["", "-wal", "-shm"]) {
+      try {
+        unlinkSync(env.DATABASE_PATH + suffix);
+      } catch {
+        // File may not exist on first run
+      }
     }
     initDatabase();
     runMigrations();

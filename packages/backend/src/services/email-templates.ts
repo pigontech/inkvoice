@@ -1,5 +1,24 @@
 import Mustache from "mustache";
+import { escapeHtml, escapeMultiline } from "../utils/html";
 import { getSetting } from "./settings.service";
+
+// Every value below can come from a customer record, an invoice line, a staff
+// member's message or a setting, so the HTML bodies escape each one (`h`,
+// `hm` for text with line breaks) and only link to http(s) URLs (`href`).
+// The plain-text bodies are not HTML and stay as typed.
+const h = (value: string | null | undefined) => escapeHtml(String(value ?? ""));
+const hm = (value: string | null | undefined) => escapeMultiline(String(value ?? ""));
+
+/** An http(s) URL ready for an href attribute, or "" for anything else. */
+function href(url: string | null | undefined): string {
+  if (!url) return "";
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:" ? escapeHtml(url) : "";
+  } catch {
+    return "";
+  }
+}
 
 interface InvoiceEmailContext {
   company_name: string;
@@ -48,27 +67,27 @@ export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): {
 
   const subject = `Invoice ${ctx.invoice_number} from ${fromName}`;
 
-  const linkHtml = ctx.public_url
-    ? `<p><a href="${ctx.public_url}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">View Invoice</a></p>`
+  const linkHtml = href(ctx.public_url)
+    ? `<p><a href="${href(ctx.public_url)}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">View Invoice</a></p>`
     : "";
   const linkText = ctx.public_url ? `\nView invoice: ${ctx.public_url}` : "";
 
-  const messageHtml = ctx.custom_message ? `<p>${ctx.custom_message}</p>` : "";
+  const messageHtml = ctx.custom_message ? `<p>${hm(ctx.custom_message)}</p>` : "";
   const messageText = ctx.custom_message ? `\n${ctx.custom_message}\n` : "";
 
   const html = `
 <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;">
-  <h2>Invoice ${ctx.invoice_number}</h2>
+  <h2>Invoice ${h(ctx.invoice_number)}</h2>
   ${messageHtml}
-  <p>Dear ${ctx.customer_name},</p>
+  <p>Dear ${h(ctx.customer_name)},</p>
   <p>Please find the details of your invoice below:</p>
   <table style="width:100%;border-collapse:collapse;margin:20px 0;">
-    <tr><td style="padding:8px 0;color:#666;">Invoice Number</td><td style="padding:8px 0;font-weight:600;">${ctx.invoice_number}</td></tr>
-    <tr><td style="padding:8px 0;color:#666;">Total</td><td style="padding:8px 0;font-weight:600;">${ctx.total} ${ctx.currency}</td></tr>
-    ${ctx.due_date ? `<tr><td style="padding:8px 0;color:#666;">Due Date</td><td style="padding:8px 0;">${ctx.due_date}</td></tr>` : ""}
+    <tr><td style="padding:8px 0;color:#666;">Invoice Number</td><td style="padding:8px 0;font-weight:600;">${h(ctx.invoice_number)}</td></tr>
+    <tr><td style="padding:8px 0;color:#666;">Total</td><td style="padding:8px 0;font-weight:600;">${h(ctx.total)} ${h(ctx.currency)}</td></tr>
+    ${ctx.due_date ? `<tr><td style="padding:8px 0;color:#666;">Due Date</td><td style="padding:8px 0;">${h(ctx.due_date)}</td></tr>` : ""}
   </table>
   ${linkHtml}
-  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${footer}</p>` : ""}
+  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${hm(footer)}</p>` : ""}
 </div>`.trim();
 
   const text = `Invoice ${ctx.invoice_number}
@@ -116,40 +135,40 @@ export function statementDeliveryEmail(ctx: StatementEmailContext): {
   const L = ctx.labels;
   const subject = `${L.statement} — ${fromName} (${ctx.period_from} – ${ctx.period_to})`;
 
-  const messageHtml = ctx.custom_message ? `<p>${ctx.custom_message}</p>` : "";
+  const messageHtml = ctx.custom_message ? `<p>${hm(ctx.custom_message)}</p>` : "";
 
   const rowsHtml = ctx.lines
     .map(
       (l) =>
-        `<tr><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;">${l.date}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;">${l.reference}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;">${l.description}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;text-align:right;">${l.charge}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;text-align:right;">${l.credit}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;text-align:right;">${l.balance}</td></tr>`,
+        `<tr><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;">${h(l.date)}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;">${h(l.reference)}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;">${h(l.description)}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;text-align:right;">${h(l.charge)}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;text-align:right;">${h(l.credit)}</td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;text-align:right;">${h(l.balance)}</td></tr>`,
     )
     .join("");
 
   const html = `
 <div style="font-family:sans-serif;max-width:680px;margin:0 auto;padding:20px;color:#1a1a1a;">
-  <h2>${L.statement}</h2>
+  <h2>${h(L.statement)}</h2>
   ${messageHtml}
-  <p>${L.bill_to}: <strong>${ctx.customer_name}</strong><br>
-  <span style="color:#666;">${L.period}: ${ctx.period_from} – ${ctx.period_to}</span></p>
-  <p style="font-size:16px;">${L.balance_due}: <strong>${ctx.closing_balance}</strong></p>
+  <p>${h(L.bill_to)}: <strong>${h(ctx.customer_name)}</strong><br>
+  <span style="color:#666;">${h(L.period)}: ${h(ctx.period_from)} – ${h(ctx.period_to)}</span></p>
+  <p style="font-size:16px;">${h(L.balance_due)}: <strong>${h(ctx.closing_balance)}</strong></p>
   <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
     <thead>
       <tr style="color:#888;text-transform:uppercase;font-size:11px;">
-        <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${L.date}</th>
-        <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${L.reference}</th>
-        <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${L.description}</th>
-        <th style="text-align:right;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${L.charges}</th>
-        <th style="text-align:right;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${L.payments_credits}</th>
-        <th style="text-align:right;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${L.balance}</th>
+        <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${h(L.date)}</th>
+        <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${h(L.reference)}</th>
+        <th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${h(L.description)}</th>
+        <th style="text-align:right;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${h(L.charges)}</th>
+        <th style="text-align:right;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${h(L.payments_credits)}</th>
+        <th style="text-align:right;padding:6px 8px;border-bottom:2px solid #e5e5e5;">${h(L.balance)}</th>
       </tr>
     </thead>
     <tbody>
-      <tr><td colspan="5" style="padding:6px 8px;font-weight:600;background:#fafafa;">${L.opening_balance}</td><td style="padding:6px 8px;text-align:right;font-weight:600;background:#fafafa;">${ctx.opening_balance}</td></tr>
+      <tr><td colspan="5" style="padding:6px 8px;font-weight:600;background:#fafafa;">${h(L.opening_balance)}</td><td style="padding:6px 8px;text-align:right;font-weight:600;background:#fafafa;">${h(ctx.opening_balance)}</td></tr>
       ${rowsHtml}
-      <tr><td colspan="5" style="padding:6px 8px;font-weight:700;border-top:2px solid #e5e5e5;">${L.closing_balance}</td><td style="padding:6px 8px;text-align:right;font-weight:700;border-top:2px solid #e5e5e5;">${ctx.closing_balance}</td></tr>
+      <tr><td colspan="5" style="padding:6px 8px;font-weight:700;border-top:2px solid #e5e5e5;">${h(L.closing_balance)}</td><td style="padding:6px 8px;text-align:right;font-weight:700;border-top:2px solid #e5e5e5;">${h(ctx.closing_balance)}</td></tr>
     </tbody>
   </table>
-  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${footer}</p>` : ""}
+  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${hm(footer)}</p>` : ""}
 </div>`.trim();
 
   const text = `${L.statement} — ${fromName}
@@ -182,8 +201,8 @@ export function passwordResetEmail(ctx: PasswordResetEmailContext): {
   const html = `
 <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#1a1a1a;">
   <h2>Password reset</h2>
-  <p>A password reset was requested for <strong>${ctx.email}</strong>.</p>
-  <p><a href="${ctx.reset_url}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">Reset password</a></p>
+  <p>A password reset was requested for <strong>${h(ctx.email)}</strong>.</p>
+  <p><a href="${href(ctx.reset_url)}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">Reset password</a></p>
   <p style="color:#666;">This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email.</p>
 </div>`.trim();
 
@@ -216,9 +235,9 @@ export function invoiceViewedEmail(ctx: InvoiceViewedContext): {
   const html = `
 <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;">
   <h2>Invoice viewed</h2>
-  <p><strong>${ctx.customer_name}</strong> just opened invoice <strong>${ctx.invoice_number}</strong>.</p>
+  <p><strong>${h(ctx.customer_name)}</strong> just opened invoice <strong>${h(ctx.invoice_number)}</strong>.</p>
   <p style="color:#666;">You're receiving this because "notify on invoice view" is enabled in your settings.</p>
-  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${footer}</p>` : ""}
+  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${hm(footer)}</p>` : ""}
 </div>`.trim();
 
   const text = `Invoice viewed
@@ -247,11 +266,11 @@ export function portalWelcomeEmail(ctx: PortalWelcomeContext): {
 
   const html = `
 <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;">
-  <h2>Welcome, ${ctx.customer_name}</h2>
-  <p>${fromName} has enabled a private portal where you can view all your invoices in one place, download copies, and message us if anything looks off.</p>
-  <p><a href="${ctx.portal_url}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">Open my portal</a></p>
+  <h2>Welcome, ${h(ctx.customer_name)}</h2>
+  <p>${h(fromName)} has enabled a private portal where you can view all your invoices in one place, download copies, and message us if anything looks off.</p>
+  <p><a href="${href(ctx.portal_url)}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">Open my portal</a></p>
   <p style="color:#666;font-size:13px;">Bookmark this link — it doesn't require a password and will remain valid as long as portal access is on.</p>
-  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${footer}</p>` : ""}
+  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${hm(footer)}</p>` : ""}
 </div>`.trim();
 
   const text = `Welcome, ${ctx.customer_name}

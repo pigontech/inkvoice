@@ -177,6 +177,9 @@ function invoiceCurrency(invoiceId: string): string {
 export function handlePaymentSuccess(session: Stripe.Checkout.Session): boolean {
   const invoiceId = session.metadata?.invoice_id;
   if (!invoiceId) return false;
+  // "complete" is not "paid": a delayed method (bank debit) completes the
+  // session first and settles later, in checkout.session.async_payment_succeeded.
+  if (session.payment_status !== "paid") return false;
 
   // Fall back on the invoice's own currency: converting without one would
   // treat a JPY amount as cents and record a hundredth of the payment.

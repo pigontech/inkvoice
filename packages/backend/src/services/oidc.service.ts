@@ -4,6 +4,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { getDb } from "../database/connection";
 import { getEnv } from "../utils/env";
 import { hashPassword } from "../utils/password";
+import { readBody } from "../utils/safe-fetch";
 import { logActivity } from "./activity.service";
 
 export interface OidcDiscoveryDocument {
@@ -49,15 +50,25 @@ export async function discoverOidc(): Promise<OidcDiscoveryDocument> {
   }
   const env = getEnv();
   const url = `${env.OIDC_ISSUER_URL}/.well-known/openid-configuration`;
+  // The issuer is operator-set (env), so a plain fetch is right here: an IdP
+  // on the private network is normal. What the fetch must not do is follow a
+  // redirect elsewhere: the document names the endpoint that receives the
+  // client secret. The spec puts it at exactly this URL.
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
+    redirect: "manual",
     signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
   });
+  if (res.status >= 300 && res.status < 400) {
+    throw new Error(`OIDC discovery must not redirect (HTTP ${res.status})`);
+  }
   if (!res.ok) {
     throw new Error(`OIDC discovery failed: HTTP ${res.status}`);
   }
-  const text = await res.text();
-  if (text.length > 1024 * 1024) {
+  let text: string;
+  try {
+    text = await readBody(res, 1024 * 1024);
+  } catch {
     throw new Error("OIDC discovery document too large");
   }
   const raw = JSON.parse(text) as Record<string, unknown>;
@@ -75,6 +86,20 @@ export async function discoverOidc(): Promise<OidcDiscoveryDocument> {
   };
   if (doc.issuer.replace(/\/$/, "") !== env.OIDC_ISSUER_URL) {
     throw new Error("OIDC discovery issuer mismatch");
+  }
+  // The client secret goes to token_endpoint and the signing keys come from
+  // jwks_uri: both must be https, like the issuer. (They may sit on another
+  // host; Google's do.)
+  for (const key of ["authorization_endpoint", "token_endpoint", "jwks_uri"] as const) {
+    let parsed: URL;
+    try {
+      parsed = new URL(doc[key]);
+    } catch {
+      throw new Error(`OIDC discovery ${key} is not a URL`);
+    }
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      throw new Error(`OIDC discovery ${key} must be an https URL without credentials`);
+    }
   }
   discoveryCache = { doc, fetchedAt: Date.now() };
   return doc;
@@ -284,8 +309,17 @@ export async function resolveOrProvisionUser(
     throw new OidcLoginError("provisioning_disabled", "JIT provisioning is disabled");
   }
   const domain = info.email.includes("@") ? info.email.split("@")[1]!.toLowerCase() : "";
-  if (env.OIDC_ALLOWED_DOMAINS.length > 0 && !env.OIDC_ALLOWED_DOMAINS.includes(domain)) {
-    throw new OidcLoginError("domain_not_allowed", "Email domain not allowed");
+  if (env.OIDC_ALLOWED_DOMAINS.length > 0) {
+    // The allowlist decides by the email's domain, which proves nothing about
+    // an address the provider has not verified (same rule as linking above).
+    // Without an allowlist the email decides nothing: anyone the provider
+    // signs in may self-register as a Viewer, keyed by issuer and subject.
+    if (!info.emailVerified) {
+      throw new OidcLoginError("unverified_email", "The provider has not verified this email");
+    }
+    if (!env.OIDC_ALLOWED_DOMAINS.includes(domain)) {
+      throw new OidcLoginError("domain_not_allowed", "Email domain not allowed");
+    }
   }
 
   const username = await freeUsername(info.email);

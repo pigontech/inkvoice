@@ -202,9 +202,22 @@ describe("OIDC account resolution", () => {
       subject: "sub-eve",
       email: "eve@example.com",
       name: "",
-      emailVerified: false,
+      emailVerified: true,
     });
     expect(ok.outcome).toBe("provisioned");
+    // An allowlisted domain proves nothing when the provider has not verified
+    // the address (INK-010): refused, and no row is created.
+    await expect(
+      resolveOrProvisionUser(ISSUER, {
+        subject: "sub-trudy",
+        email: "trudy@example.com",
+        name: "",
+        emailVerified: false,
+      }),
+    ).rejects.toMatchObject({ code: "unverified_email" });
+    expect(
+      getDb().query("SELECT COUNT(*) AS n FROM users WHERE oidc_subject = 'sub-trudy'").get(),
+    ).toEqual({ n: 0 });
     await expect(
       resolveOrProvisionUser(ISSUER, {
         subject: "sub-mallory",

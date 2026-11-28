@@ -7,11 +7,16 @@ Inkvoice is configured through environment variables. Copy `.env.example` to `.e
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ADMIN_USER` | `admin` | Initial admin username (`demo` when [demo mode](#demo-mode) is on) |
-| `ADMIN_PASS` | `changeme` | Initial admin password (`demo` when [demo mode](#demo-mode) is on) |
+| `ADMIN_PASS` | — | Initial admin password, read once when the database is created (`demo` when [demo mode](#demo-mode) is on) |
 | `JWT_SECRET` | — | JWT signing secret (min 32 characters) |
 
 ::: warning
-Always set a strong `JWT_SECRET` in production. The default is only suitable for development.
+Both are required on a real install. Without `JWT_SECRET` the server refuses to
+start, and on the first start (empty database) it refuses to create the admin
+account without an `ADMIN_PASS`, or with `changeme`. Only `bun run dev`
+(`NODE_ENV=development`) and the test runner fall back to a built-in dev key and
+the `admin` / `changeme` login. After the first start `ADMIN_PASS` is ignored;
+change the password under **Users**.
 :::
 
 ## Database
@@ -35,11 +40,13 @@ The database is created automatically on first run. Back it up by copying this f
 |----------|---------|-------------|
 | `SESSION_TTL` | `3600` | JWT token lifetime in seconds |
 | `DEVICE_SESSION_IDLE_DAYS` | `90` | Days a mobile app sign-in stays valid without use. Each use extends it. |
-| `COOKIE_SECURE` | `true` | Use secure cookies (set to `false` for HTTP in development) |
+| `COOKIE_SECURE` | `true` | Use secure cookies. Set to `false` only when you open Inkvoice over plain http (a LAN address without a reverse proxy) |
 | `ENABLE_HSTS` | `false` | Enable HSTS header |
 | `RATE_LIMIT_ENABLED` | `true` | Enable login rate limiting |
 | `RATE_LIMIT_MAX_ATTEMPTS` | `5` | Max failed login attempts before lockout |
 | `RATE_LIMIT_WINDOW` | `900` | Rate limit window in seconds (15 min) |
+| `TRUST_PROXY` | `private` | Which forwarding header decides a client's address for rate limits. `private`: `X-Forwarded-For`, only when the connection comes from a loopback or private-network address (a reverse proxy on the same host or Docker network), and only the hop that proxy appended. `true`: the same from any peer (a proxy on another public host). `false`: the socket address only. `cloudflare`: `CF-Connecting-IP`, for an origin that only Cloudflare can reach |
+| `PUBLIC_BASE_URL` | — | The public https address. E-mailed invoice, quote, portal and password-reset links, payment return URLs and the SSO redirect use it; **Settings → Public URL** is the fallback. Without either, links follow the browser only when its address names the host the request was sent to |
 
 ## CORS
 
@@ -147,8 +154,8 @@ the sidebar then shows only the installed version.
 | `DEMO_MODE` | `false` | Enable demo mode with sample data and periodic resets |
 | `DEMO_RESET_INTERVAL` | `86400000` | Reset interval in milliseconds (default 24 hours) |
 
-With `DEMO_MODE=true` the admin defaults change from `admin` / `changeme` to
-**`demo` / `demo`**, and the login page shows those credentials so visitors can
+With `DEMO_MODE=true` the admin defaults to **`demo` / `demo`** (no
+`ADMIN_PASS` needed), and the login page shows those credentials so visitors can
 get in. Leave `ADMIN_USER` and `ADMIN_PASS` unset to pick up that default. The
 repo's `docker-compose.yml` passes them through empty so the app decides, but
 `.env.example` and the compose snippet in [Getting Started](./getting-started)

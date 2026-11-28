@@ -1,17 +1,19 @@
 import crypto from "node:crypto";
 import { type Context, Hono } from "hono";
-import { deleteCookie, setCookie } from "hono/cookie";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { getDb } from "../database/connection";
-import { authMiddleware } from "../middleware/auth";
+import { authMiddleware, bumpSessionVersion, currentSessionVersion } from "../middleware/auth";
 import { bucketRateLimiter, rateLimiter } from "../middleware/rate-limiter";
 import { logActivity } from "../services/activity.service";
+import { revokeAllTokens } from "../services/api-token.service";
 import { getCurrentUser, login } from "../services/auth.service";
 import { revokeAllDeviceSessions } from "../services/device-session.service";
 import { sendEmail } from "../services/email.service";
 import { passwordResetEmail } from "../services/email-templates";
 import { getSystemMailSender } from "../services/system-mail";
 import { getEnv } from "../utils/env";
+import { type JWTPayload, verifyToken } from "../utils/jwt";
 import { hashPassword } from "../utils/password";
 
 // Extension point: a deployment can override how password-reset links are
@@ -68,10 +70,42 @@ auth.post("/login", rateLimiter, async (c) => {
   return c.json({ success: true, data: result });
 });
 
-auth.post("/logout", (c) => {
+auth.post("/logout", async (c) => {
+  await endPresentedSession(c);
   deleteCookie(c, "session", { path: "/" });
   return c.json({ success: true });
 });
+
+/**
+ * Deleting the cookie alone leaves a copy of the JWT (the login response also
+ * returns it) valid until it expires. Bump the user's session version so it,
+ * and every other browser session of that account, stops working. Only a
+ * current, non-impersonation token of this tenant can do that, so an old or
+ * foreign token cannot be used to sign someone out.
+ */
+async function endPresentedSession(c: Context): Promise<void> {
+  const header = c.req.header("Authorization");
+  const bearer = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+  const token = bearer && !bearer.startsWith("ink_") ? bearer : getCookie(c, "session");
+  if (!token) return;
+  let payload: JWTPayload;
+  try {
+    payload = await verifyToken(token);
+  } catch {
+    return;
+  }
+  if (payload.sv === undefined || payload.impersonator_id) return;
+  const tenant = c.get("tenant") as { id: string } | undefined;
+  if (tenant && payload.tenant_id !== tenant.id) return;
+  if (currentSessionVersion(payload.sub) !== payload.sv) return;
+  bumpSessionVersion(payload.sub);
+}
+
+/** Reset tokens are stored as their SHA-256, so a database copy holds no
+ *  working reset links. */
+function hashResetToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
 
 // Forgot-password: ALWAYS returns 202 to avoid leaking whether an email is
 // registered. Rate-limited per IP. The token is opaque (32 bytes hex) and
@@ -94,7 +128,7 @@ auth.post("/forgot-password", bucketRateLimiter("forgot-password", 3, 3600), asy
     const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     db.run("INSERT INTO password_reset_tokens (token, user_id, expires_at) VALUES (?, ?, ?)", [
-      token,
+      hashResetToken(token),
       user.id,
       expiresAt,
     ]);
@@ -146,9 +180,10 @@ auth.post("/reset-password", bucketRateLimiter("reset-password", 10, 3600), asyn
   }
 
   const db = getDb();
+  const tokenHash = hashResetToken(parsed.data.token);
   const row = db
     .query("SELECT user_id, expires_at, consumed_at FROM password_reset_tokens WHERE token = ?")
-    .get(parsed.data.token) as {
+    .get(tokenHash) as {
     user_id: string;
     expires_at: string;
     consumed_at: string | null;
@@ -168,16 +203,19 @@ auth.post("/reset-password", bucketRateLimiter("reset-password", 10, 3600), asyn
       row.user_id,
     ]);
     db.run("UPDATE password_reset_tokens SET consumed_at = datetime('now') WHERE token = ?", [
-      parsed.data.token,
+      tokenHash,
     ]);
     // Invalidate any other outstanding reset tokens for this user.
     db.run(
       "UPDATE password_reset_tokens SET consumed_at = datetime('now') WHERE user_id = ? AND consumed_at IS NULL",
       [row.user_id],
     );
-    // A reset usually means the old password was lost or leaked: sign out
-    // every phone that signed in with it.
+    // A reset usually means the old password was lost or leaked: end every
+    // browser session, sign out every phone and revoke every API token that
+    // whoever had it could have created.
+    bumpSessionVersion(row.user_id);
     revokeAllDeviceSessions(row.user_id, "password_reset");
+    revokeAllTokens(row.user_id);
   })();
 
   logActivity({

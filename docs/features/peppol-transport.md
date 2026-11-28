@@ -65,9 +65,13 @@ invoice detail panel. Terminal transitions also fire outgoing webhook events:
 ## Inbound webhooks
 
 The provider calls `POST /api/v1/webhooks/peppol` (public, like the payment
-gateway webhooks). Verification is HMAC-SHA256 over the **raw body** with a
-5-minute timestamp window and a per-event replay table. Any verification
-failure returns 401 with no detail. Documents are capped at 10 MB before
+gateway webhooks). Verification uses the provider's `X-Peppol-Signature-V2`
+header: HMAC-SHA256 over `<timestamp>.<raw body>`, so the timestamp is signed
+and must be within 5 minutes; either signature is accepted during a secret
+rotation. The legacy body-only `X-Peppol-Signature` is not accepted, since it
+gives no replay protection. The event id inside the signed body is the replay
+key. A transmission that is already delivered or rejected keeps that status.
+Any verification failure returns 401 with no detail. Documents are capped at 10 MB before
 anything touches SQLite.
 
 ## Swapping providers

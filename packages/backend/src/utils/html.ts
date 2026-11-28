@@ -35,3 +35,28 @@ export function escapeLines(parts: Array<string | null | undefined>): string {
     .map(escapeHtml)
     .join("<br>");
 }
+
+/**
+ * The policy every rendered invoice, quote and statement document runs under:
+ * no scripts, no network; inline styles, data/blob images and the fonts the
+ * built-in templates embed as data URIs. The HTTP
+ * responses send it as a header; `withDocumentCsp` also writes it into the
+ * document, so it still holds where no header travels along: a blob tab, an
+ * iframe's srcdoc, a print frame, an HTML file inside the portal's zip.
+ */
+export const RENDERED_DOCUMENT_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:";
+
+export function withDocumentCsp(html: string): string {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${RENDERED_DOCUMENT_CSP}">`;
+  // Straight after the doctype (so the page stays in standards mode) and
+  // before anything the template wrote, so nothing it contains runs first.
+  const doctype = html.match(/^\s*<!doctype[^>]*>/i);
+  if (doctype) return doctype[0] + meta + html.slice(doctype[0].length);
+  return meta + html;
+}
+
+/** CSS for a <style> element, unable to close it early. */
+export function styleText(css: string): string {
+  return css.replace(/<\/(style)/gi, "<\\/$1");
+}

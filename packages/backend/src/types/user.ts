@@ -8,6 +8,8 @@ export interface User {
   is_active: number;
   /** RBAC role ("Owner" | "Admin" | "Accountant" | "Viewer"); null on legacy rows. */
   role: string | null;
+  /** Signed into session JWTs as `sv`; bumped to end them (see middleware/auth.ts). */
+  session_version?: number;
   created_at: string;
   updated_at: string;
 }

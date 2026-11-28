@@ -37,10 +37,19 @@ const REMOTE = {
 const realFetch = globalThis.fetch;
 let fetchCalls: string[] = [];
 
+/** safeFetch connects to the address it checked and sends the name as Host;
+ *  map such a request back to the URL that was asked for. */
+function requestedUrl(input: RequestInfo | URL, init?: RequestInit): string {
+  const url = new URL(typeof input === "string" ? input : input.toString());
+  const host = new Headers(init?.headers).get("host");
+  if (host) url.host = host;
+  return url.toString();
+}
+
 /** Replace fetch for one test. `impl` receives the requested URL. */
 function stubFetch(impl: (url: string) => Promise<Response>) {
-  globalThis.fetch = ((input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input.toString();
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = requestedUrl(input, init);
     fetchCalls.push(url);
     return impl(url);
   }) as typeof fetch;

@@ -54,6 +54,10 @@ export function getDefaultTemplate(): Template | null {
 export function createTemplate(data: Partial<Template>): Template {
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
+  // Same pass as an installed template gets. Defence in depth only: what
+  // keeps a template's markup from running is the CSP its rendered document
+  // carries (see withDocumentCsp).
+  const htmlContent = sanitizeHtml(data.html_content ?? "");
 
   db.run(
     "INSERT INTO templates (id, name, description, html_content, css_content, type, is_default) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -61,7 +65,7 @@ export function createTemplate(data: Partial<Template>): Template {
       id,
       data.name!,
       data.description || null,
-      data.html_content!,
+      htmlContent,
       data.css_content || null,
       data.type || "custom",
       data.is_default ?? 0,
@@ -81,18 +85,12 @@ export function updateTemplate(id: string, data: Partial<Template>): Template | 
 
   // Preserve is_default if not explicitly provided
   const isDefault = data.is_default !== undefined ? data.is_default : existing.is_default;
+  const htmlContent = sanitizeHtml(data.html_content ?? "");
 
   db.run(
     `UPDATE templates SET name = ?, description = ?, html_content = ?, css_content = ?,
      is_default = ?, updated_at = datetime('now') WHERE id = ?`,
-    [
-      data.name!,
-      data.description || null,
-      data.html_content!,
-      data.css_content || null,
-      isDefault,
-      id,
-    ],
+    [data.name!, data.description || null, htmlContent, data.css_content || null, isDefault, id],
   );
 
   return db.query("SELECT * FROM templates WHERE id = ?").get(id) as Template;

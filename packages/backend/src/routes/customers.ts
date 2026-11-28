@@ -10,6 +10,8 @@ import type { Customer } from "../types/customer";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
+import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { publicOrigin } from "../utils/public-origin";
 
 const customers = new Hono();
 
@@ -78,10 +80,7 @@ customers.get("/:id/statement", requirePermission("customers", "read"), (c) => {
   const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
   const html = renderStatementHtml(c.req.param("id"), from, to);
   if (!html) return c.json({ success: false, error: "Customer not found" }, 404);
-  c.header(
-    "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:;",
-  );
+  c.header("Content-Security-Policy", `${RENDERED_DOCUMENT_CSP};`);
   return c.html(html);
 });
 
@@ -461,7 +460,10 @@ customers.post("/:id/portal", requirePermission("customers", "update"), async (c
     if ((await isEmailConfigured()) && customer.email) {
       const { portalWelcomeEmail } = await import("../services/email-templates");
       const { getSetting } = await import("../services/settings.service");
-      const baseUrl = getSetting("app_url") || `${new URL(c.req.url).origin}`;
+      // The link carries the portal credential, so its host comes from the
+      // configured public address, never from the request alone.
+      const baseUrl = publicOrigin(c);
+      if (!baseUrl) throw new Error("public address unknown");
       const portalUrl = `${baseUrl}/portal/${result.token}`;
       const tpl = portalWelcomeEmail({
         company_name: getSetting("company_name") || "Inkvoice",

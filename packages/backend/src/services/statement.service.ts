@@ -3,7 +3,7 @@ import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr, todayIso } from "../utils/date";
-import { escapeLines, escapeMultiline } from "../utils/html";
+import { escapeLines, escapeMultiline, withDocumentCsp } from "../utils/html";
 import { getAllSettings } from "./settings.service";
 import { STATEMENT_TEMPLATE } from "./statement-template";
 
@@ -398,5 +398,5 @@ export function buildStatementData(
 export function renderStatementHtml(customerId: string, from: string, to: string): string | null {
   const data = buildStatementData(customerId, from, to);
   if (!data) return null;
-  return Mustache.render(STATEMENT_TEMPLATE, data);
+  return withDocumentCsp(Mustache.render(STATEMENT_TEMPLATE, data));
 }

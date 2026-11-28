@@ -82,9 +82,20 @@ einvoices.get("/inbox/:id", requirePermission("invoices", "read"), (c) => {
 einvoices.get("/inbox/:id/raw", requirePermission("invoices", "read"), (c) => {
   const raw = getInboxRaw(c.req.param("id"));
   if (!raw) return c.json({ success: false, error: "Inbox item not found" }, 404);
-  c.header("Content-Type", "application/xml; charset=utf-8");
-  c.header("Content-Disposition", `attachment; filename="${raw.fileName}"`);
-  return c.body(new Uint8Array(raw.bytes));
+  const bytes = new Uint8Array(raw.bytes);
+  // The name and bytes came from whoever sent the e-invoice: label the body
+  // by what it is, keep the name to one safe header value, and let nothing in
+  // it run if a browser opens it.
+  const isPdf = String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-";
+  const fileName = raw.fileName || (isPdf ? "einvoice.pdf" : "einvoice.xml");
+  const asciiName = fileName.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  c.header("Content-Type", isPdf ? "application/pdf" : "application/xml; charset=utf-8");
+  c.header(
+    "Content-Disposition",
+    `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+  );
+  c.header("Content-Security-Policy", "default-src 'none'; sandbox");
+  return c.body(bytes);
 });
 
 const linkSchema = z.object({

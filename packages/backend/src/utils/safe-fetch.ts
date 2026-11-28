@@ -55,21 +55,32 @@ export async function safeFetch(url: string, opts: SafeFetchOptions = {}): Promi
 
   let current = url;
   for (let hop = 0; ; hop++) {
+    let addresses: string[];
     try {
-      await validateUrl(current, { allowUnresolvable: false });
+      addresses = await validateUrl(current, { allowUnresolvable: false });
     } catch (err) {
       throw new SafeFetchError("blocked", (err as Error).message);
     }
 
+    // Connect to an address checked above, never to a second lookup of the
+    // name: a resolver that answers "public" for the check and
+    // "169.254.169.254" for the connect would otherwise get through. Host and
+    // SNI keep the original name, so virtual hosting and the certificate check
+    // still apply to it.
+    const target = new URL(current);
+    const connectTo = pinnedUrl(current, addresses);
+    const pinned = connectTo !== current;
+
     let res: Response;
     try {
-      res = await fetch(current, {
+      res = await fetch(connectTo, {
         method,
         body,
         // Manual, so the hop below is validated before it is followed.
         redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
-        headers,
+        headers: pinned ? { ...headers, Host: target.host } : headers,
+        ...(pinned ? { tls: { serverName: target.hostname } } : {}),
       });
     } catch (err) {
       throw new SafeFetchError("unreachable", (err as Error).message || "fetch failed");
@@ -86,6 +97,16 @@ export async function safeFetch(url: string, opts: SafeFetchOptions = {}): Promi
       throw new SafeFetchError("blocked", "malformed redirect target");
     }
   }
+}
+
+/** `url` with its host replaced by one of the validated addresses (IPv4
+ *  first). A URL whose host already is an IP literal is returned as is. */
+function pinnedUrl(url: string, addresses: string[]): string {
+  const target = new URL(url);
+  const address = addresses.find((a) => !a.includes(":")) ?? addresses[0];
+  if (!address || target.hostname.replace(/^\[|\]$/g, "") === address) return url;
+  target.hostname = address.includes(":") ? `[${address}]` : address;
+  return target.toString();
 }
 
 /** safeFetch, failing on any status outside 2xx, then the body as text. */

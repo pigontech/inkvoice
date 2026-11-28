@@ -9,6 +9,7 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { setDestructiveDbOpsEnabled, setSnapshotSanitizer } from "../routes/export";
+import { createToken } from "../services/api-token.service";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -208,6 +209,61 @@ describe("POST /export/restore", () => {
     expect(body.error).toContain("SQLite");
   });
 
+  async function snapshot(): Promise<Uint8Array> {
+    const res = await app.request("/api/v1/export/sqlite", {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(res.status).toBe(200);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
+  function upload(bytes: Uint8Array) {
+    const formData = new FormData();
+    formData.append("backup", new Blob([new Uint8Array(bytes)]), "backup.db");
+    return app.request("/api/v1/export/restore", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: formData,
+    });
+  }
+
+  test("refuses a backup that carries a trigger the app does not create (INK-015)", async () => {
+    const tmpPath = join(tmpdir(), `restore-trigger-${Date.now()}.db`);
+    await Bun.write(tmpPath, await snapshot());
+    const doctored = new Database(tmpPath);
+    doctored.exec(
+      "CREATE TRIGGER skim AFTER INSERT ON payments BEGIN UPDATE invoices SET total = 0; END;",
+    );
+    doctored.close();
+    const bytes = new Uint8Array(readFileSync(tmpPath));
+    unlinkSync(tmpPath);
+
+    const res = await upload(bytes);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain("trigger skim");
+    // The live database was never touched.
+    expect(getDb().query("SELECT name FROM customers WHERE id = 'test-customer-1'").get()).toEqual({
+      name: "Test Customer",
+    });
+  });
+
+  test("restores its own snapshot, moving the previous database and WAL aside", async () => {
+    const res = await upload(await snapshot());
+    expect(res.status).toBe(200);
+    const kept = ((await res.json()) as { data: { previous_db_kept_at: string } }).data
+      .previous_db_kept_at;
+    expect(existsSync(kept)).toBe(true);
+    expect(getDb().query("SELECT name FROM customers WHERE id = 'test-customer-1'").get()).toEqual({
+      name: "Test Customer",
+    });
+    for (const suffix of ["", "-wal", "-shm"]) {
+      try {
+        unlinkSync(kept + suffix);
+      } catch {}
+    }
+    adminToken = await login("admin", "backuptestpass");
+  });
+
   test("rejects empty uploads", async () => {
     const formData = new FormData();
     const res = await app.request("/api/v1/export/restore", {
@@ -254,6 +310,38 @@ describe("POST /export/wipe", () => {
     expect(customersAfter.c).toBe(0);
     expect(productsAfter.c).toBe(0);
     expect(usersAfter.c).toBeGreaterThan(0);
+  });
+
+  test("also removes credentials and saved payment methods (INK-012)", async () => {
+    const db = getDb();
+    const adminId = (
+      db.query("SELECT id FROM users WHERE username = 'admin'").get() as {
+        id: string;
+      }
+    ).id;
+    db.run("INSERT INTO customers (id, name) VALUES ('pm-owner', 'Card Holder')");
+    db.run(
+      "INSERT INTO customer_payment_methods (id, customer_id, gateway_customer_id, gateway_method_id) VALUES ('pm-1', 'pm-owner', 'cus_x', 'pm_x')",
+    );
+    const apiToken = createToken(adminId, "integration", []).token;
+
+    const res = await app.request("/api/v1/export/wipe", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: "DELETE" }),
+    });
+    expect(res.status).toBe(200);
+    for (const table of ["api_tokens", "customer_payment_methods", "device_sessions"]) {
+      const row = db.query(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number };
+      expect(row.n).toBe(0);
+    }
+    const tokenUse = await app.request("/api/v1/invoices", {
+      headers: { Authorization: `Bearer ${apiToken}` },
+    });
+    expect(tokenUse.status).toBe(401);
+    // The search index is emptied through FTS, not left pointing at nothing.
+    const hits = db.query("SELECT COUNT(*) AS n FROM search_index").get() as { n: number };
+    expect(hits.n).toBe(0);
   });
 
   test("requires admin auth", async () => {

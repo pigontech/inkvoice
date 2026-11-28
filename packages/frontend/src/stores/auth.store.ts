@@ -23,6 +23,8 @@ interface AuthState {
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
+  /** Switch to a replacement session the server issued (own password change). */
+  adoptSessionToken: (token: string) => void;
 }
 
 export const useAuthStore = create<AuthState>((set) => {
@@ -53,26 +55,34 @@ export const useAuthStore = create<AuthState>((set) => {
     },
 
     checkAuth: async () => {
-      // Accept a token handed off via the URL. Ops impersonation uses the
-      // #fragment (kept out of server/proxy logs and the Referer header); the
-      // OAuth callback still redirects with ?token= from the server. Prefer the
-      // fragment, then strip whichever carried it so it can't linger in history.
-      const hashToken = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
-      const queryToken = new URLSearchParams(window.location.search).get("token");
-      const urlToken = hashToken || queryToken;
-      if (urlToken) {
-        setAuthToken(urlToken);
-        set({ token: urlToken });
-        // Clean URL (both fragment and query) without reload
-        window.history.replaceState({}, "", window.location.pathname);
+      // A session handed off via the URL (an overlay's impersonation flow
+      // opens `/#token=…`). Only the fragment on the root path counts: a
+      // fragment stays out of server and proxy logs and the Referer header, and
+      // ?token= belongs to other pages (the password-reset link, for one),
+      // whose secret must never be sent as a session. Strip it either way.
+      const handoff =
+        window.location.pathname === "/"
+          ? new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token")
+          : null;
+      if (handoff) {
+        setAuthToken(handoff);
+        set({ token: handoff });
+        window.history.replaceState({}, "", `${window.location.pathname}${window.location.search}`);
       }
 
       try {
         const res = await api.getMe();
         set({ user: res.data, isLoading: false });
       } catch {
+        // A handed-off token the server refused must not ride on later calls.
+        setAuthToken(null);
         set({ user: null, token: null, isLoading: false });
       }
+    },
+
+    adoptSessionToken: (token: string) => {
+      setAuthToken(token);
+      set({ token });
     },
   };
 });

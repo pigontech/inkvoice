@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { unlinkSync } from "node:fs";
 import type { Hono } from "hono";
 import { createApp } from "../app";
@@ -410,7 +411,8 @@ describe("listing and revoking", () => {
     const s = await newSession("member", MEMBER_PASS);
     const resetToken = "r".repeat(64);
     getDb().run("INSERT INTO password_reset_tokens (token, user_id, expires_at) VALUES (?, ?, ?)", [
-      resetToken,
+      // Stored as its SHA-256, the way forgot-password writes it.
+      createHash("sha256").update(resetToken).digest("hex"),
       memberId,
       new Date(Date.now() + 3_600_000).toISOString(),
     ]);

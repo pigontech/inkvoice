@@ -109,6 +109,7 @@ function stripeWebhook(
         id: sessionId,
         metadata: invoiceId ? { invoice_id: invoiceId } : {},
         amount_total: Math.round(total * 100),
+        payment_status: "paid",
         currency: "usd",
         payment_intent: paymentIntent,
       },

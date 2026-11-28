@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { unlinkSync } from "node:fs";
 import type { Hono } from "hono";
 import { createApp } from "../app";
@@ -56,20 +57,31 @@ beforeEach(() => {
   });
 });
 
+/** What Bun.serve passes as `env`: the limiter buckets on the socket address. */
+const fromAddress = (address: string) => ({ requestIP: () => ({ address }) });
+
 async function forgot(email: string, ip = "10.1.0.1") {
-  return app.request("/api/v1/auth/forgot-password", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-forwarded-for": ip },
-    body: JSON.stringify({ email }),
-  });
+  return app.request(
+    "/api/v1/auth/forgot-password",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    },
+    fromAddress(ip),
+  );
 }
 
 async function reset(token: string, password: string) {
-  return app.request("/api/v1/auth/reset-password", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-forwarded-for": "10.1.0.1" },
-    body: JSON.stringify({ token, password }),
-  });
+  return app.request(
+    "/api/v1/auth/reset-password",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, password }),
+    },
+    fromAddress("10.1.0.1"),
+  );
 }
 
 describe("password reset", () => {
@@ -133,6 +145,18 @@ describe("password reset", () => {
       body: JSON.stringify({ username: "admin", password: "newpassword1234" }),
     });
     expect(ok.status).toBe(200);
+  });
+
+  test("the database keeps only a hash of the reset token", async () => {
+    await forgot("admin@test.example", "10.1.0.7");
+    const token = (sentMail[0].vars.resetUrl.match(/token=([a-f0-9]+)/) ?? [])[1];
+    const stored = getDb()
+      .query("SELECT token FROM password_reset_tokens WHERE consumed_at IS NULL")
+      .all() as { token: string }[];
+    expect(stored.some((r) => r.token === token)).toBe(false);
+    expect(stored.some((r) => r.token === createHash("sha256").update(token).digest("hex"))).toBe(
+      true,
+    );
   });
 
   test("reset-password rejects a reused token", async () => {

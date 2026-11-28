@@ -219,31 +219,6 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
   }
 
   const today = todayIso();
-
-  const newInvoice = createInvoice({
-    customer_id: recurring.customer_id,
-    issue_date: today,
-    due_date: template.due_date
-      ? advanceDate(today, "daily", dateDiffDays(template.issue_date, template.due_date))
-      : null,
-    notes: template.notes,
-    payment_terms: template.payment_terms,
-    currency: template.currency,
-    discount_type: template.discount_type,
-    discount_value: template.discount_value,
-    template_id: template.template_id,
-    items: template.items.map((item) => ({
-      product_id: item.product_id,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      unit: item.unit,
-      tax_id: item.tax_id,
-      tax_rate: item.tax_rate,
-      sort_order: item.sort_order,
-    })),
-  });
-
   const db = getDb();
   const nextRunDate = advanceDate(
     recurring.next_run_date,
@@ -254,16 +229,47 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
   // Check if completed
   const newStatus = recurring.end_date && nextRunDate > recurring.end_date ? "completed" : "active";
 
-  db.run(
-    `UPDATE recurring_invoices SET
-       total_generated = total_generated + 1,
-       last_generated_at = datetime('now'),
-       next_run_date = ?,
-       status = ?,
-       updated_at = datetime('now')
-     WHERE id = ?`,
-    [nextRunDate, newStatus, recurringId],
-  );
+  // Claim this run and create its invoice in one transaction: the claim only
+  // matches while next_run_date is still the date read above, so a second
+  // run for the same period (a "generate now" during the scheduler pass, say)
+  // creates nothing.
+  const newInvoice = db.transaction(() => {
+    const claim = db.run(
+      `UPDATE recurring_invoices SET
+         total_generated = total_generated + 1,
+         last_generated_at = datetime('now'),
+         next_run_date = ?,
+         status = ?,
+         updated_at = datetime('now')
+       WHERE id = ? AND status = 'active' AND next_run_date = ?`,
+      [nextRunDate, newStatus, recurringId, recurring.next_run_date],
+    );
+    if (claim.changes !== 1) return null;
+    return createInvoice({
+      customer_id: recurring.customer_id,
+      issue_date: today,
+      due_date: template.due_date
+        ? advanceDate(today, "daily", dateDiffDays(template.issue_date, template.due_date))
+        : null,
+      notes: template.notes,
+      payment_terms: template.payment_terms,
+      currency: template.currency,
+      discount_type: template.discount_type,
+      discount_value: template.discount_value,
+      template_id: template.template_id,
+      items: template.items.map((item) => ({
+        product_id: item.product_id,
+        description: item.description,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        unit: item.unit,
+        tax_id: item.tax_id,
+        tax_rate: item.tax_rate,
+        sort_order: item.sort_order,
+      })),
+    });
+  })();
+  if (!newInvoice) return null;
 
   // Finalise only when the merchant opted in. Profiles left at defaults keep
   // producing drafts, so nobody loses a review step they relied on.

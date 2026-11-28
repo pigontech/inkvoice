@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { Context, Next } from "hono";
 import { Counter, collectDefaultMetrics, Gauge, Histogram, Registry } from "prom-client";
 
@@ -88,7 +89,9 @@ export async function metricsMiddleware(c: Context, next: Next): Promise<void> {
   const start = performance.now();
   await next();
   const duration_s = (performance.now() - start) / 1000;
-  const route = c.req.routePath || path;
+  // The matched pattern, never the raw path: a request for a path no route
+  // matches would otherwise mint a new label series per URL.
+  const route = c.req.routePath && c.req.routePath !== "/*" ? c.req.routePath : "unmatched";
 
   httpRequestsTotal.inc({ route, method: c.req.method, status: String(c.res.status) });
   httpRequestDuration.observe({ route, method: c.req.method }, duration_s);
@@ -104,7 +107,10 @@ export async function metricsRoute(c: Context): Promise<Response> {
   }
   const auth = c.req.header("authorization") || "";
   const provided = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (provided !== expected) {
+  // Compare digests in constant time, so response timing says nothing about
+  // how much of the token matched.
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  if (!timingSafeEqual(digest(provided), digest(expected))) {
     return c.json({ error: "Unauthorized" }, 401);
   }
 

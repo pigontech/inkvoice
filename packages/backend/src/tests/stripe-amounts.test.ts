@@ -210,6 +210,7 @@ describe("handlePaymentSuccess amounts", () => {
     handlePaymentSuccess({
       metadata: { invoice_id: inv.id },
       amount_total: inv.total,
+      payment_status: "paid",
       currency: "jpy",
       payment_intent: "pi_jpy",
     } as any);
@@ -223,6 +224,7 @@ describe("handlePaymentSuccess amounts", () => {
     handlePaymentSuccess({
       metadata: { invoice_id: inv.id },
       amount_total: Math.round(inv.total * 100),
+      payment_status: "paid",
       currency: "usd",
       payment_intent: "pi_usd",
     } as any);
@@ -234,6 +236,7 @@ describe("handlePaymentSuccess amounts", () => {
     handlePaymentSuccess({
       metadata: { invoice_id: inv.id },
       amount_total: toStripeAmount(inv.total, "JPY"),
+      payment_status: "paid",
       currency: "jpy",
       payment_intent: "pi_jpy_frac",
     } as any);
@@ -247,6 +250,7 @@ describe("handlePaymentSuccess amounts", () => {
     handlePaymentSuccess({
       metadata: { invoice_id: inv.id },
       amount_total: toStripeAmount(inv.total, "KWD"),
+      payment_status: "paid",
       currency: "kwd",
       payment_intent: "pi_kwd",
     } as any);
@@ -258,6 +262,7 @@ describe("handlePaymentSuccess amounts", () => {
     handlePaymentSuccess({
       metadata: { invoice_id: inv.id },
       amount_total: 5000,
+      payment_status: "paid",
       payment_intent: "pi_jpy_nocur",
     } as any);
     expect(getInvoice(inv.id)!.amount_paid).toBe(5000);

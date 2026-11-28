@@ -870,6 +870,8 @@ export default function InvoiceView({ onBack }: Props) {
       {/* Hidden iframe for printing */}
       <iframe
         ref={printIframeRef}
+        // The written document runs no scripts; Print still works.
+        sandbox="allow-same-origin allow-modals"
         style={{
           position: "fixed",
           left: "-9999px",

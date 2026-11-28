@@ -21,23 +21,27 @@
 //   Registration:    NOT exposed by the provider API. peppol.sh registers its
 //                    own companies (KYC in the dashboard); the transport throws.
 //
-//   Webhooks (HMAC over the RAW body; any re-serialisation breaks the
-//   signature):
-//     Headers: x-peppol-sh-signature  = hex(HMAC-SHA256(rawBody, secret))
-//              x-peppol-sh-timestamp  = unix seconds (must be within 5 min)
-//              x-peppol-sh-event-id   = provider event id (replay guard)
-//     Payload (event object, shape of GET /v1/events):
-//       { type: "delivered"|"failed"|"queued"|"sending"|"retry",
-//         document_id, document_number, message, ... }
-//       "delivered" → status delivered; "failed" → rejected (detail = message);
-//       the rest are ignored.
-//     Legacy payload shapes (document.received / document.status /
-//     participant.status) are still parsed for the inbound-receive path.
+//   Webhooks (API 2.1, "Webhooks" in the OpenAPI document; HMAC over the RAW
+//   body, so any re-serialisation breaks the signature):
+//     Header:  X-Peppol-Signature-V2 = "t=<unix seconds>,v1=<hex>[,v1=<hex>]",
+//              v1 = hex(HMAC-SHA256(secret, "<t>.<raw body>")), one v1 per
+//              active secret during a rotation. t must be within 5 min.
+//              The legacy X-Peppol-Signature (body only, no replay
+//              protection) is not accepted.
+//     Payload: { id: "evt_…", type: "document.delivered"|"document.failed"|
+//                "document.queued"|"document.sending"|…, created_at,
+//                data: { document_id, company_id, status, number, error_message } }
+//       delivered → status delivered; failed → rejected (detail =
+//       error_message); the rest are ignored. The body's `id` is the replay
+//       key (it is signed; X-Peppol-Delivery-Id is not).
+//     Older payload shapes (top-level document_id; document.received /
+//     document.status / participant.status) are still parsed, once the V2
+//     signature has been verified.
 //
 // Endpoint paths are isolated below (one line each) so a provider API change
 // is a one-file patch, and the fetch is injected for testability.
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { getEnv } from "../../utils/env";
 import { logger } from "../../utils/logger";
 import { getSetting, updateSettings } from "../settings.service";
@@ -70,7 +74,15 @@ const endpoints = {
 };
 
 interface PeppolShPayload {
+  /** Event id (evt_…), inside the signed body. */
+  id?: string;
   type?: string;
+  /** Documented envelope for document.* events. */
+  data?: {
+    document_id?: string;
+    status?: string;
+    error_message?: string | null;
+  };
   /** Current event shape (GET /v1/events): delivered/failed/queued/sending/retry. */
   document_id?: string;
   message?: string | null;
@@ -160,25 +172,27 @@ export const peppolShTransport: EinvoiceTransport = {
     }
 
     const headers = lowercaseHeaders(req.headers);
-    const signature = headers["x-peppol-sh-signature"];
-    const timestamp = headers["x-peppol-sh-timestamp"];
-    const eventId = headers["x-peppol-sh-event-id"];
-    if (!signature || !timestamp || !eventId) {
+    // X-Peppol-Signature-V2: "t=<unix seconds>,v1=<hex>[,v1=<hex>]", one v1 per
+    // active secret during a rotation. Its MAC covers "<t>.<raw body>", so a
+    // captured delivery cannot be replayed with a fresh timestamp. The legacy
+    // X-Peppol-Signature covers the body alone and is deliberately not accepted.
+    const parts = (headers["x-peppol-signature-v2"] ?? "").split(",").map((p) => p.trim());
+    const timestamp = parts.find((p) => p.startsWith("t="))?.slice(2) ?? "";
+    const signatures = parts.filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
+    if (!/^\d{1,12}$/.test(timestamp) || signatures.length === 0) {
       throw new Error("Missing webhook signature headers");
     }
 
     // Constant-time compare over the raw body. A re-serialised body would
     // silently fail here, which is why the route hands us the raw text.
-    const expected = createHmac("sha256", secret).update(req.rawBody).digest("hex");
-    if (!constantTimeEqualHex(expected, signature)) {
+    const expected = createHmac("sha256", secret)
+      .update(`${timestamp}.${req.rawBody}`)
+      .digest("hex");
+    if (!signatures.some((sig) => constantTimeEqualHex(expected, sig))) {
       throw new Error("Invalid webhook signature");
     }
 
-    const ts = Number.parseInt(timestamp, 10);
-    if (
-      !Number.isFinite(ts) ||
-      Math.abs(Date.now() / 1000 - ts) * 1000 > WEBHOOK_TIMESTAMP_WINDOW_MS
-    ) {
+    if (Math.abs(Date.now() / 1000 - Number(timestamp)) * 1000 > WEBHOOK_TIMESTAMP_WINDOW_MS) {
       throw new Error("Webhook timestamp outside the 5-minute window");
     }
 
@@ -187,6 +201,28 @@ export const peppolShTransport: EinvoiceTransport = {
       payload = JSON.parse(req.rawBody) as PeppolShPayload;
     } catch {
       throw new Error("Webhook body is not valid JSON");
+    }
+
+    // The replay guard keys on something the MAC covers: the event id in the
+    // body (stable across the provider's retries), else the body itself. The
+    // X-Peppol-Delivery-Id header is not signed, so a fresh one proves nothing.
+    const eventId =
+      typeof payload.id === "string" && payload.id
+        ? payload.id
+        : `body:${createHash("sha256").update(req.rawBody).digest("hex")}`;
+
+    // Documented envelope: { id, type: "document.delivered", data: {...} }.
+    if (payload.data?.document_id && payload.type?.startsWith("document.")) {
+      if (payload.type === "document.delivered" || payload.type === "document.failed") {
+        return {
+          kind: "status",
+          eventId,
+          providerMessageId: payload.data.document_id,
+          status: payload.type === "document.delivered" ? "delivered" : "rejected",
+          detail: payload.data.error_message ?? null,
+        };
+      }
+      return { kind: "ignored", eventId }; // document.queued / document.sending
     }
 
     // Current event payloads: document.delivered / document.failed.

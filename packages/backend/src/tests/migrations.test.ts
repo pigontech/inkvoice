@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { unlinkSync } from "node:fs";
 import { dbStorage } from "../database/connection";
 import {
@@ -300,8 +301,32 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 35", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(35);
+  test("migrations reach version 37", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(37);
+  });
+
+  test("version 36 gives every user a session version of 0", () => {
+    runWith(db, () => runMigrations());
+    const col = db
+      .query(
+        "SELECT dflt_value, \"notnull\" AS nn FROM pragma_table_info('users') WHERE name = 'session_version'",
+      )
+      .get() as { dflt_value: string; nn: number } | null;
+    expect(col?.dflt_value).toBe("0");
+    expect(col?.nn).toBe(1);
+  });
+
+  test("version 37 hashes reset tokens that were stored raw", () => {
+    runWith(db, () => runMigrations());
+    db.exec("DELETE FROM schema_migrations WHERE version >= 37");
+    db.exec("DELETE FROM password_reset_tokens");
+    db.exec("INSERT OR IGNORE INTO users (id, username, password_hash) VALUES ('rt', 'rt', 'x')");
+    db.query(
+      "INSERT INTO password_reset_tokens (token, user_id, expires_at) VALUES ('raw-token', 'rt', '2999-01-01')",
+    ).run();
+    runWith(db, () => runMigrations());
+    const row = db.query("SELECT token FROM password_reset_tokens").get() as { token: string };
+    expect(row.token).toBe(createHash("sha256").update("raw-token").digest("hex"));
   });
 
   test("version 35 adds the service date columns to an existing invoice", () => {

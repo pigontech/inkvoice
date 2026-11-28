@@ -1,5 +1,3 @@
-import { logger } from "./logger";
-
 export interface Env {
   ADMIN_USER: string;
   ADMIN_PASS: string;
@@ -46,7 +44,33 @@ export interface Env {
   OIDC_ENABLED: boolean;
   /** Days a mobile device session stays valid without use (sliding). */
   DEVICE_SESSION_IDLE_DAYS: number;
+  /**
+   * Which forwarding headers decide a client's address (rate limits, device
+   * sessions). "private" (default): X-Forwarded-For, but only when the
+   * connection comes from a loopback or private-network address, such as a
+   * reverse proxy on the same host or Docker network. "true": X-Forwarded-For
+   * from any peer. "false": never; the socket address only. "cloudflare":
+   * CF-Connecting-IP, for an origin that only Cloudflare can reach.
+   */
+  TRUST_PROXY: TrustProxyMode;
 }
+
+export type TrustProxyMode = "private" | "true" | "false" | "cloudflare";
+
+const TRUST_PROXY_MODES: TrustProxyMode[] = ["private", "true", "false", "cloudflare"];
+
+/**
+ * Whether the built-in fallbacks (a dev JWT key, the admin/changeme login) may
+ * apply. Only for `bun run dev` (NODE_ENV=development) and `bun test`
+ * (NODE_ENV=test); every other start, including a bare `bun run start`, has
+ * to be configured.
+ */
+export function allowsDevDefaults(): boolean {
+  return process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+}
+
+/** The password the first admin gets when ADMIN_PASS is not set. */
+export const DEFAULT_ADMIN_PASS = "changeme";
 
 /**
  * Well-known throwaway credentials for public demo instances. A visitor has to
@@ -77,15 +101,19 @@ export function getEnv(): Env {
       // production warning would just be noise. A demo that sets a password
       // still gets warned if it's a known-weak one.
       if (demoMode && !pass) return DEMO_ADMIN_PASS;
-      if (!pass || pass === "changeme") {
-        logger.warn("WARNING: Using default admin password. Set ADMIN_PASS for production.");
-      }
-      return pass || "changeme";
+      // Only ever used when the first admin is created. seed() refuses the
+      // default outside development and tests, and on later boots warns about
+      // an admin who still signs in with it, so no warning is needed here.
+      return pass || DEFAULT_ADMIN_PASS;
     })(),
     JWT_SECRET: (() => {
       const secret = process.env.JWT_SECRET;
-      if (!secret && process.env.NODE_ENV === "production") {
-        throw new Error("FATAL: JWT_SECRET environment variable must be set in production");
+      // The fallback key is in the public source, so anyone could sign a
+      // session with it. Only a dev server or the test runner may use it.
+      if (!secret && !allowsDevDefaults()) {
+        throw new Error(
+          "FATAL: JWT_SECRET environment variable must be set (generate one with: openssl rand -base64 48)",
+        );
       }
       if (secret && secret.length < 32) {
         throw new Error("FATAL: JWT_SECRET must be at least 32 characters");
@@ -183,6 +211,13 @@ export function getEnv(): Env {
     DEVICE_SESSION_IDLE_DAYS: (() => {
       const days = parseInt(process.env.DEVICE_SESSION_IDLE_DAYS || "90", 10);
       return Number.isFinite(days) && days > 0 ? days : 90;
+    })(),
+    TRUST_PROXY: (() => {
+      const raw = (process.env.TRUST_PROXY || "private").trim().toLowerCase();
+      if (!TRUST_PROXY_MODES.includes(raw as TrustProxyMode)) {
+        throw new Error(`FATAL: TRUST_PROXY must be one of ${TRUST_PROXY_MODES.join(", ")}`);
+      }
+      return raw as TrustProxyMode;
     })(),
   };
 

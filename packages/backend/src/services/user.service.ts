@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { User } from "../types/user";
+import { HttpError } from "../utils/http-error";
 import { hashPassword } from "../utils/password";
+import { revokeAllDeviceSessions } from "./device-session.service";
 
 function hasRoleColumn(): boolean {
   const db = getDb();
@@ -97,12 +99,31 @@ export async function updateUser(
     | null;
   if (!existing) return null;
 
+  // deleteUser already keeps the last admin; demoting or deactivating that
+  // account would lock everyone out of Users and Settings just the same.
+  const staysAdmin = (data.is_admin ?? existing.is_admin) === 1;
+  const staysActive = (data.is_active ?? existing.is_active) === 1;
+  if (existing.is_admin === 1 && existing.is_active === 1 && !(staysAdmin && staysActive)) {
+    const others = db
+      .query("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1 AND is_active = 1 AND id != ?")
+      .get(id) as { n: number };
+    if (others.n === 0) {
+      throw new HttpError(400, "Cannot demote or deactivate the last admin user");
+    }
+  }
+
   if (data.password) {
     const hash = await hashPassword(data.password);
-    db.run("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?", [
-      hash,
-      id,
-    ]);
+    db.transaction(() => {
+      db.run("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?", [
+        hash,
+        id,
+      ]);
+      // Whoever signed in with the old password stays signed out: browser
+      // sessions end (session_version) and phones are signed out.
+      db.run("UPDATE users SET session_version = session_version + 1 WHERE id = ?", [id]);
+      revokeAllDeviceSessions(id, "password_changed");
+    })();
   }
 
   if (hasRoleColumn()) {
