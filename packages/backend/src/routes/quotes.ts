@@ -165,7 +165,7 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
       // Customer name and the sender's message are data, not markup.
       html: `<p>Dear ${escapeHtml(quote.customer?.name || "Customer")},</p>
 <p>Please find your quote <strong>${escapeHtml(quote.quote_number)}</strong> for <strong>${escapeHtml(formatCurrency(quote.total, quote.currency))}</strong>.</p>
-${publicUrl ? `<p><a href="${escapeHtml(publicUrl)}" style="display:inline-block;padding:10px 20px;background:#181715;color:#fff;text-decoration:none;border-radius:6px;">View Quote</a></p>` : ""}
+${publicUrl ? `<p><a href="${escapeHtml(publicUrl)}" style="display:inline-block;padding:10px 20px;background:#2571ec;color:#fff;text-decoration:none;border-radius:6px;">View Quote</a></p>` : ""}
 ${body.message ? `<p>${escapeMultiline(String(body.message))}</p>` : ""}`,
       text: `Quote ${quote.quote_number} - ${formatCurrency(quote.total, quote.currency)}\n${publicUrl ? `View: ${publicUrl}` : ""}`,
       from: typeof body.from === "string" && body.from.trim() ? body.from.trim() : undefined,
