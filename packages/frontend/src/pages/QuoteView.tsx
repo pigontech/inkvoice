@@ -372,12 +372,7 @@ export default function QuoteView() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    aria-label={t("a11y.more_actions")}
-                  />
+                  <Button variant="outline" size="icon-sm" aria-label={t("a11y.more_actions")} />
                 }
               >
                 <MoreHorizontal className="h-4 w-4" />

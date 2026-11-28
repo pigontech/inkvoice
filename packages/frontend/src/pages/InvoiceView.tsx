@@ -382,12 +382,7 @@ export default function InvoiceView({ onBack }: Props) {
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8"
-                  aria-label={t("invoices.more_actions")}
-                />
+                <Button variant="outline" size="icon-sm" aria-label={t("invoices.more_actions")} />
               }
             >
               <MoreHorizontal className="h-4 w-4" />

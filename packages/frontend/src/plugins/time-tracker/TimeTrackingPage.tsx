@@ -959,7 +959,15 @@ function EntriesTable({
             {isAdmin && (
               <div className="min-w-[160px] space-y-1">
                 <Label>{t("time_tracker.user")}</Label>
-                <Select value={userIdFilter} onValueChange={(v) => onUserFilter(v ?? "all")}>
+                <Select
+                  value={userIdFilter}
+                  onValueChange={(v) => onUserFilter(v ?? "all")}
+                  // The trigger shows the user's name, not the raw id.
+                  items={[
+                    { value: "all", label: t("time_tracker.all_users") },
+                    ...users.map((u) => ({ value: u.id, label: u.display_name || u.username })),
+                  ]}
+                >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>

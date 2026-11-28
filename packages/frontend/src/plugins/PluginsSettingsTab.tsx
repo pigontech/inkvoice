@@ -245,8 +245,16 @@ function PluginsMasterView() {
             placeholder={t("plugins.search_placeholder")}
             className="h-8 w-56"
           />
-          <Select value={category} onValueChange={(v) => v && setCategory(v)}>
-            <SelectTrigger size="sm" className="gap-1.5 w-44">
+          <Select
+            value={category}
+            onValueChange={(v) => v && setCategory(v)}
+            // The trigger shows an item's label; without this list it shows the raw value.
+            items={{
+              all: t("plugins.filter_all"),
+              ...Object.fromEntries(CATEGORIES.map((c) => [c, t(`plugins.filter_${c}`)])),
+            }}
+          >
+            <SelectTrigger className="gap-1.5 w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
