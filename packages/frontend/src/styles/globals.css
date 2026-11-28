@@ -198,7 +198,8 @@
 
 /* Highlighter theme, light: graphite on paper with one marker yellow. Yellow
    cannot carry text on paper, so --primary (text and tints) is ink here and
-   only --brand is yellow. Picked per browser; see hooks/use-palette.ts. */
+   only --brand is yellow. Optional: picked per browser or for the install,
+   the blue tokens above are the default; see hooks/use-palette.ts. */
 :root[data-palette="highlighter"] {
   --background: #f3f2ef;
   --foreground: #181715;

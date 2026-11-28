@@ -41,13 +41,13 @@ PUT /api/v1/settings
 in the account menu (see [Themes](/features/themes)):
 
 ```json
-{ "default_palette": "classic" }
+{ "default_palette": "highlighter" }
 ```
 
 | Value | Theme |
 |-------|-------|
-| `highlighter` | Highlighter. Used when the setting was never saved. |
-| `classic` | Classic |
+| `classic` | Classic. Used when the setting was never saved. |
+| `highlighter` | Highlighter |
 
 Any other value is rejected with `400`. The theme in effect is also reported,
 without authentication, as `default_palette` in `GET /api/v1/public/config`, so

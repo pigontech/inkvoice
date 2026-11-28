@@ -10,14 +10,14 @@ import { create } from "zustand";
 //   3. the built-in default.
 export const PALETTES = [
   // `swatch` is [ground, accent], fixed colors that picture the palette in the picker.
-  { id: "highlighter", labelKey: "header.palette_highlighter", swatch: ["#f3f2ef", "#fad622"] },
   { id: "classic", labelKey: "header.palette_classic", swatch: ["#f9fafc", "#2571ec"] },
+  { id: "highlighter", labelKey: "header.palette_highlighter", swatch: ["#f3f2ef", "#fad622"] },
 ] as const;
 
 export type Palette = (typeof PALETTES)[number]["id"];
 
-/** What an install shows until an admin picks something else. */
-export const BUILT_IN_PALETTE: Palette = "highlighter";
+/** What an install shows until an admin picks something else: the blue look. */
+export const BUILT_IN_PALETTE: Palette = "classic";
 
 /** The personal pick. Present only after an explicit choice in the account menu. */
 export const PALETTE_STORAGE_KEY = "inkvoice-palette";

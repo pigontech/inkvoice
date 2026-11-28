@@ -52,9 +52,21 @@ describe("parseStoredPalette", () => {
 });
 
 describe("resolvePalette", () => {
-  test("Highlighter is the built-in default", () => {
-    expect(BUILT_IN_PALETTE).toBe("highlighter");
-    expect(resolvePalette(null, null)).toBe("highlighter");
+  test("Classic, the blue look, is the built-in default", () => {
+    expect(BUILT_IN_PALETTE).toBe("classic");
+    expect(resolvePalette(null, null)).toBe("classic");
+  });
+
+  test("a browser that never picked shows blue until the install says otherwise", () => {
+    // "default" is what a browser stored on every visit before picks existed.
+    expect(resolvePalette("default", null)).toBe("classic");
+    expect(resolvePalette("", undefined)).toBe("classic");
+  });
+
+  test("Highlighter stays selectable, per browser and for the install", () => {
+    expect(PALETTES.map((p) => p.id)).toContain("highlighter");
+    expect(resolvePalette("highlighter", null)).toBe("highlighter");
+    expect(resolvePalette(null, "highlighter")).toBe("highlighter");
   });
 
   test("the install default applies when the browser has no pick", () => {
@@ -78,7 +90,7 @@ describe("resolvePalette", () => {
   });
 
   test("an unknown install default falls through to the built-in one", () => {
-    expect(resolvePalette(null, "neon")).toBe("highlighter");
-    expect(resolvePalette("neon", "neon")).toBe("highlighter");
+    expect(resolvePalette(null, "neon")).toBe("classic");
+    expect(resolvePalette("neon", "neon")).toBe("classic");
   });
 });

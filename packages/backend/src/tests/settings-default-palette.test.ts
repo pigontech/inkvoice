@@ -80,25 +80,25 @@ afterAll(() => {
 });
 
 describe("default_palette setting", () => {
-  test("a fresh install stores nothing and reports Highlighter", async () => {
+  test("a fresh install stores nothing and reports Classic, the blue look", async () => {
     expect(getSetting("default_palette")).toBeNull();
-    expect(await publicPalette()).toBe("highlighter");
+    expect(await publicPalette()).toBe("classic");
   });
 
-  test("an admin can switch the install to Classic and back", async () => {
-    const res = await saveSettings({ default_palette: "classic" });
+  test("an admin can switch the install to Highlighter and back", async () => {
+    const res = await saveSettings({ default_palette: "highlighter" });
     expect(res.status).toBe(200);
     const data = ((await res.json()) as { data: Record<string, string> }).data;
-    expect(data.default_palette).toBe("classic");
-    expect((await storedSettings()).default_palette).toBe("classic");
-    expect(await publicPalette()).toBe("classic");
-
-    expect((await saveSettings({ default_palette: "highlighter" })).status).toBe(200);
+    expect(data.default_palette).toBe("highlighter");
+    expect((await storedSettings()).default_palette).toBe("highlighter");
     expect(await publicPalette()).toBe("highlighter");
+
+    expect((await saveSettings({ default_palette: "classic" })).status).toBe(200);
+    expect(await publicPalette()).toBe("classic");
   });
 
   test("rejects anything that is not a known palette", async () => {
-    await saveSettings({ default_palette: "classic" });
+    await saveSettings({ default_palette: "highlighter" });
     // "default" was the blue palette's id for one day and only ever lived in
     // browsers, so the server does not take it either.
     for (const value of ["neon", "", "default", "Classic", " classic"]) {
@@ -109,8 +109,8 @@ describe("default_palette setting", () => {
       expect(body.error).toContain("default_palette");
     }
     expect((await saveSettings({ default_palette: 1 })).status).toBe(400);
-    expect(getSetting("default_palette")).toBe("classic");
-    expect(await publicPalette()).toBe("classic");
+    expect(getSetting("default_palette")).toBe("highlighter");
+    expect(await publicPalette()).toBe("highlighter");
   });
 
   test("a rejected palette saves nothing else from the same request", async () => {
@@ -121,24 +121,24 @@ describe("default_palette setting", () => {
   });
 
   test("needs a signed-in admin", async () => {
-    await saveSettings({ default_palette: "classic" });
-    const res = await saveSettings({ default_palette: "highlighter" }, false);
+    await saveSettings({ default_palette: "highlighter" });
+    const res = await saveSettings({ default_palette: "classic" }, false);
     expect(res.status).toBe(401);
-    expect(getSetting("default_palette")).toBe("classic");
+    expect(getSetting("default_palette")).toBe("highlighter");
   });
 
-  test("an unknown stored palette reads as Highlighter and does not block other saves", async () => {
+  test("an unknown stored palette reads as Classic and does not block other saves", async () => {
     // What a downgrade leaves behind: an id a newer version knew.
     updateSettings({ default_palette: "neon" });
-    expect(await publicPalette()).toBe("highlighter");
+    expect(await publicPalette()).toBe("classic");
 
     // The settings page sends every key back, changed or not.
     const res = await saveSettings({ default_palette: "neon", company_name: "Palette Test Co" });
     expect(res.status).toBe(200);
     expect((await storedSettings()).company_name).toBe("Palette Test Co");
 
-    expect((await saveSettings({ default_palette: "classic" })).status).toBe(200);
-    expect(await publicPalette()).toBe("classic");
+    expect((await saveSettings({ default_palette: "highlighter" })).status).toBe(200);
+    expect(await publicPalette()).toBe("highlighter");
   });
 });
 
@@ -167,7 +167,7 @@ describe("GET /api/v1/public/config default_palette", () => {
       const res = await dbStorage.run({ db: empty }, () => app.request("/api/v1/public/config"));
       expect(res.status).toBe(200);
       const data = ((await res.json()) as { data: Record<string, unknown> }).data;
-      expect(data.default_palette).toBe("highlighter");
+      expect(data.default_palette).toBe("classic");
       expect(data.server).toBeDefined();
     } finally {
       empty.close();

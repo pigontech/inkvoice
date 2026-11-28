@@ -35,7 +35,7 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 
 - **Multi-user** — Role-based access control with granular permissions
 - **Multi-language** — English, Turkish, Spanish, German and French built-in, extensible to any language
-- **[Themes](/features/themes)**: Highlighter and Classic color themes, set for the whole install and changeable per browser
+- **[Themes](/features/themes)**: Classic and Highlighter color themes, set for the whole install and changeable per browser
 - **Dark mode** — System-aware theme with manual toggle
 - **Mobile responsive** — Full functionality on any screen size
 - **CSV Export** — Export invoices, customers, and products
