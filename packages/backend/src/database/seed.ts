@@ -435,8 +435,11 @@ export function seedDemoData(): void {
       const amountPaid = status === "paid" ? total : 0;
 
       db.run(
-        `INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date, due_date, subtotal, total, amount_paid, currency)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'USD')`,
+        // created_at follows the issue date: lists that sort by creation time
+        // (the dashboard's recent invoices) then show the newest invoice first
+        // instead of whichever row the seed happened to insert first.
+        `INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date, due_date, subtotal, total, amount_paid, currency, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'USD', ?)`,
         [
           invoiceId,
           invoiceNumber,
@@ -447,6 +450,7 @@ export function seedDemoData(): void {
           subtotal,
           total,
           amountPaid,
+          `${toIsoDate(issueDate)} 09:00:00`,
         ],
       );
 
