@@ -1,93 +1,91 @@
 /*
- * The Highlighter look of the app (packages/frontend/src/styles/globals.css):
- * graphite ink on warm paper, marker yellow as a solid fill behind ink.
- * Yellow never carries text or thin lines on the light background, so links
- * and accents in text are ink there; in dark mode yellow text reads well.
+ * The app's default look (the :root and .dark tokens in
+ * packages/frontend/src/styles/globals.css): cool blue-gray neutrals and the
+ * app blue. Buttons fill with #2571ec (white text at 4.5:1). Link text takes
+ * the step deeper, #1664de, which stays above 4.5:1 on the sidebar ground too;
+ * dark mode uses the app's lifted #5896fd.
  */
 
 :root {
   --vp-font-family-base: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", sans-serif;
 
-  --vp-c-bg: #fdfdfb;
-  --vp-c-bg-alt: #f3f2ef;
-  --vp-c-bg-elv: #fdfdfb;
-  --vp-c-bg-soft: #eeede9;
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f0f2f7;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #f1f3f8;
 
-  --vp-c-text-1: #181715;
-  --vp-c-text-2: #494844;
-  --vp-c-text-3: #676662;
+  --vp-c-text-1: #020307;
+  --vp-c-text-2: #2e333c;
+  --vp-c-text-3: #51555e;
 
-  --vp-c-divider: #d7d6d1;
-  --vp-c-border: #acaba6;
-  --vp-c-gutter: #e4e3de;
+  --vp-c-divider: #dee0e4;
+  --vp-c-border: #adb1b9;
+  --vp-c-gutter: #e4e8f0;
 
-  --vp-c-brand-1: #181715;
-  --vp-c-brand-2: #3e3d3a;
-  --vp-c-brand-3: #fad622;
-  --vp-c-brand-soft: #fdf2b0;
+  --vp-c-brand-1: #1664de;
+  --vp-c-brand-2: #2571ec;
+  --vp-c-brand-3: #2571ec;
+  --vp-c-brand-soft: #e8f1ff;
 
-  --vp-c-tip-1: #181715;
-  --vp-c-tip-2: #3e3d3a;
-  --vp-c-tip-3: #fad622;
-  --vp-c-tip-soft: #fdf2b0;
+  --vp-c-tip-1: #1664de;
+  --vp-c-tip-2: #2571ec;
+  --vp-c-tip-3: #2571ec;
+  --vp-c-tip-soft: #e8f1ff;
 
-  --vp-button-brand-border: #dbb318;
-  --vp-button-brand-text: #181715;
-  --vp-button-brand-bg: #fad622;
-  --vp-button-brand-hover-border: #dbb318;
-  --vp-button-brand-hover-text: #181715;
-  --vp-button-brand-hover-bg: #f2c50e;
-  --vp-button-brand-active-border: #dbb318;
-  --vp-button-brand-active-text: #181715;
-  --vp-button-brand-active-bg: #dbb318;
-
-  --vp-home-hero-name-color: #181715;
+  --vp-button-brand-border: #1664de;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-bg: #2571ec;
+  --vp-button-brand-hover-border: #1664de;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-bg: #1664de;
+  --vp-button-brand-active-border: #1664de;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-bg: #1664de;
 }
 
 .dark {
-  --vp-c-bg: #131311;
-  --vp-c-bg-alt: #0f0e0c;
-  --vp-c-bg-elv: #1c1c1a;
-  --vp-c-bg-soft: #1c1c1a;
+  --vp-c-bg: #000103;
+  --vp-c-bg-alt: #010309;
+  --vp-c-bg-elv: #0b101c;
+  --vp-c-bg-soft: #0b101c;
 
-  --vp-c-text-1: #eae9e6;
-  --vp-c-text-2: #b2b1ad;
-  --vp-c-text-3: #949390;
+  --vp-c-text-1: #dbdee5;
+  --vp-c-text-2: #aaaeb6;
+  --vp-c-text-3: #828690;
 
-  --vp-c-divider: #302f2c;
-  --vp-c-border: #494844;
-  --vp-c-gutter: #0f0e0c;
+  --vp-c-divider: #1a1f2a;
+  --vp-c-border: #373d49;
+  --vp-c-gutter: #010309;
 
-  --vp-c-brand-1: #fad622;
-  --vp-c-brand-2: #fee568;
-  --vp-c-brand-3: #fad622;
-  --vp-c-brand-soft: #3f350a;
+  --vp-c-brand-1: #5896fd;
+  --vp-c-brand-2: #3480fc;
+  --vp-c-brand-3: #2571ec;
+  --vp-c-brand-soft: #05193a;
 
-  --vp-c-tip-1: #fad622;
-  --vp-c-tip-2: #fee568;
-  --vp-c-tip-3: #fad622;
-  --vp-c-tip-soft: #3f350a;
+  --vp-c-tip-1: #5896fd;
+  --vp-c-tip-2: #3480fc;
+  --vp-c-tip-3: #2571ec;
+  --vp-c-tip-soft: #05193a;
 
-  --vp-button-brand-border: #fad622;
-  --vp-button-brand-text: #181715;
-  --vp-button-brand-bg: #fad622;
-  --vp-button-brand-hover-border: #fee568;
-  --vp-button-brand-hover-text: #181715;
-  --vp-button-brand-hover-bg: #fee568;
-  --vp-button-brand-active-border: #f2c50e;
-  --vp-button-brand-active-text: #181715;
-  --vp-button-brand-active-bg: #f2c50e;
-
-  --vp-home-hero-name-color: #eae9e6;
-}
-
-/* A link in running text is ink with an underline; the marker shows on hover. */
-.vp-doc a:hover {
-  background-color: var(--vp-c-brand-soft);
+  /* Hover goes a step deeper, not lighter: white on #3480fc is only 3.7:1. */
+  --vp-button-brand-border: #3480fc;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-bg: #2571ec;
+  --vp-button-brand-hover-border: #3480fc;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-bg: #1664de;
+  --vp-button-brand-active-border: #3480fc;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-bg: #1664de;
 }
 
 ::selection {
-  background-color: #fae685;
-  color: #181715;
+  background-color: #ccdffe;
+  color: #020307;
+}
+
+.dark ::selection {
+  background-color: #0b2b5f;
+  color: #dbdee5;
 }
