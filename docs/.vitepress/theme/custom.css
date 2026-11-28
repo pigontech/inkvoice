@@ -1,0 +1,93 @@
+/*
+ * The Highlighter look of the app (packages/frontend/src/styles/globals.css):
+ * graphite ink on warm paper, marker yellow as a solid fill behind ink.
+ * Yellow never carries text or thin lines on the light background, so links
+ * and accents in text are ink there; in dark mode yellow text reads well.
+ */
+
+:root {
+  --vp-font-family-base: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+
+  --vp-c-bg: #fdfdfb;
+  --vp-c-bg-alt: #f3f2ef;
+  --vp-c-bg-elv: #fdfdfb;
+  --vp-c-bg-soft: #eeede9;
+
+  --vp-c-text-1: #181715;
+  --vp-c-text-2: #494844;
+  --vp-c-text-3: #676662;
+
+  --vp-c-divider: #d7d6d1;
+  --vp-c-border: #acaba6;
+  --vp-c-gutter: #e4e3de;
+
+  --vp-c-brand-1: #181715;
+  --vp-c-brand-2: #3e3d3a;
+  --vp-c-brand-3: #fad622;
+  --vp-c-brand-soft: #fdf2b0;
+
+  --vp-c-tip-1: #181715;
+  --vp-c-tip-2: #3e3d3a;
+  --vp-c-tip-3: #fad622;
+  --vp-c-tip-soft: #fdf2b0;
+
+  --vp-button-brand-border: #dbb318;
+  --vp-button-brand-text: #181715;
+  --vp-button-brand-bg: #fad622;
+  --vp-button-brand-hover-border: #dbb318;
+  --vp-button-brand-hover-text: #181715;
+  --vp-button-brand-hover-bg: #f2c50e;
+  --vp-button-brand-active-border: #dbb318;
+  --vp-button-brand-active-text: #181715;
+  --vp-button-brand-active-bg: #dbb318;
+
+  --vp-home-hero-name-color: #181715;
+}
+
+.dark {
+  --vp-c-bg: #131311;
+  --vp-c-bg-alt: #0f0e0c;
+  --vp-c-bg-elv: #1c1c1a;
+  --vp-c-bg-soft: #1c1c1a;
+
+  --vp-c-text-1: #eae9e6;
+  --vp-c-text-2: #b2b1ad;
+  --vp-c-text-3: #949390;
+
+  --vp-c-divider: #302f2c;
+  --vp-c-border: #494844;
+  --vp-c-gutter: #0f0e0c;
+
+  --vp-c-brand-1: #fad622;
+  --vp-c-brand-2: #fee568;
+  --vp-c-brand-3: #fad622;
+  --vp-c-brand-soft: #3f350a;
+
+  --vp-c-tip-1: #fad622;
+  --vp-c-tip-2: #fee568;
+  --vp-c-tip-3: #fad622;
+  --vp-c-tip-soft: #3f350a;
+
+  --vp-button-brand-border: #fad622;
+  --vp-button-brand-text: #181715;
+  --vp-button-brand-bg: #fad622;
+  --vp-button-brand-hover-border: #fee568;
+  --vp-button-brand-hover-text: #181715;
+  --vp-button-brand-hover-bg: #fee568;
+  --vp-button-brand-active-border: #f2c50e;
+  --vp-button-brand-active-text: #181715;
+  --vp-button-brand-active-bg: #f2c50e;
+
+  --vp-home-hero-name-color: #eae9e6;
+}
+
+/* A link in running text is ink with an underline; the marker shows on hover. */
+.vp-doc a:hover {
+  background-color: var(--vp-c-brand-soft);
+}
+
+::selection {
+  background-color: #fae685;
+  color: #181715;
+}
