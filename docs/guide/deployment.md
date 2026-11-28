@@ -48,6 +48,17 @@ Inkvoice is in Unraid's Community Applications store.
 
 Data lives in `/mnt/user/appdata/inkvoice`. The template keeps `COOKIE_SECURE=false` so sign-in works over plain http on your LAN. Behind an https reverse proxy, set it to `true` and set `PUBLIC_BASE_URL` to the public address. The template source is [pigontech/unraid-templates](https://github.com/pigontech/unraid-templates).
 
+## Umbrel
+
+Inkvoice has a community app store for umbrelOS.
+
+1. Open the **App Store** on your Umbrel, open the menu in the top right corner and choose **Community App Stores**.
+2. Add `https://github.com/pigontech/umbrel-app-store`.
+3. Open the **Inkvoice App Store** and install **Inkvoice**.
+4. Sign in as `admin` with the password Umbrel shows for the app.
+
+Data lives in the app's data folder and is part of Umbrel backups. Umbrel serves apps over plain http on your network. To let clients open invoice links or to use the mobile apps from outside, put Inkvoice behind your own https reverse proxy or tunnel.
+
 ## Plain Docker
 
 ```bash
