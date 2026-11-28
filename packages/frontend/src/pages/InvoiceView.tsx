@@ -301,8 +301,8 @@ export default function InvoiceView({ onBack }: Props) {
       />
 
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
           <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
             {invoice.invoice_number.startsWith("DRAFT-") ? (
               <span className="text-muted-foreground">{invoice.invoice_number}</span>
@@ -328,7 +328,7 @@ export default function InvoiceView({ onBack }: Props) {
           <span className="text-sm text-muted-foreground truncate">{invoice.customer?.name}</span>
         </div>
 
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
           {isInvoiceFormEditable(invoice.status) && can("invoices", "update") && (
             <Button variant="outline" size="sm" onClick={() => navigate(`/invoices/${id}/edit`)}>
               <Pencil className="h-4 w-4 mr-1" /> {t("common.edit")}
@@ -392,7 +392,7 @@ export default function InvoiceView({ onBack }: Props) {
             >
               <MoreHorizontal className="h-4 w-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-auto">
               {invoice.status === "draft" && can("invoices", "create") && (
                 <DropdownMenuItem onClick={() => setConsolidateOpen(true)}>
                   <Layers className="h-4 w-4 mr-2" /> {t("invoices.consolidate")}

@@ -256,12 +256,12 @@ export default function Invoices() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
           {isTrash ? t("invoices.trash") : t("invoices.title")}
         </h1>
         {!isTrash && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <TagInput
               value={tags}
               onChange={(next) => {
