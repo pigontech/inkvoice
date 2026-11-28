@@ -1375,7 +1375,11 @@
     "placeholder": "Date range",
     "from_date": "From date",
     "to_date": "To date",
-    "clear_filter": "Clear date filter"
+    "clear_filter": "Clear date filter",
+    "apply": "Apply",
+    "invalid_order": "The start date is after the end date.",
+    "since": "From {{date}}",
+    "until": "Until {{date}}"
   },
   "payment_history": {
     "title": "Payment History",

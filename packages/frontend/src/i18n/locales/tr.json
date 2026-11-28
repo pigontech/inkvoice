@@ -1375,7 +1375,11 @@
     "placeholder": "Tarih aralığı",
     "from_date": "Başlangıç tarihi",
     "to_date": "Bitiş tarihi",
-    "clear_filter": "Tarih filtresini temizle"
+    "clear_filter": "Tarih filtresini temizle",
+    "apply": "Uygula",
+    "invalid_order": "Başlangıç tarihi bitiş tarihinden sonra.",
+    "since": "{{date}} tarihinden itibaren",
+    "until": "{{date}} tarihine kadar"
   },
   "payment_history": {
     "title": "Ödeme Geçmişi",

@@ -51,15 +51,10 @@ export function ColumnVisibilityMenu({ storageKey, columns, defaultHidden = [] }
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={t("common.columns")}
-            title={t("common.columns")}
-          />
+          <Button variant="outline" aria-label={t("common.columns")} title={t("common.columns")} />
         }
       >
-        <Columns3 className="h-3.5 w-3.5 mr-1.5" />
+        <Columns3 className="h-4 w-4 mr-2" />
         {t("common.columns")}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">

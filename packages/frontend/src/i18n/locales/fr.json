@@ -1375,7 +1375,11 @@
     "placeholder": "Période",
     "from_date": "Date de début",
     "to_date": "Date de fin",
-    "clear_filter": "Effacer le filtre de date"
+    "clear_filter": "Effacer le filtre de date",
+    "apply": "Appliquer",
+    "invalid_order": "La date de début est après la date de fin.",
+    "since": "À partir de {{date}}",
+    "until": "Jusqu'à {{date}}"
   },
   "payment_history": {
     "title": "Historique des paiements",
