@@ -23,11 +23,14 @@ Voided  Overdue → Paid
 ## Creating an Invoice
 
 1. Navigate to **Invoices** and click **New Invoice**
-2. Select a customer (or create one inline)
-3. Add line items — pick from your product catalog or enter custom descriptions
-4. Set the issue date, due date, service date, and any notes or payment terms
-5. Review the totals (subtotal, discount, subtotal after discount, tax, total)
-6. **Save as Draft** to continue editing later, or **Publish** to make it available
+2. Pick a customer, or add a new one from the customer list
+3. Add items: type to search your product catalog, or describe the work. Enter moves to the next line, and **Same as last time** copies the lines of the customer's last invoice
+4. Choose when the invoice is due: on receipt, in 7 to 60 days, or on a date you pick
+5. Review the totals (subtotal, discount, subtotal after discount, tax, total). The preview beside the form shows the invoice as it will print
+6. **Send invoice** to email it, or **Save draft** to finish it later
+
+The invoice saves itself as a draft once it has a customer and an item. **More options** holds
+the invoice number, service date, currency, language, template, tags and early payment discount.
 
 ## Service Date
 

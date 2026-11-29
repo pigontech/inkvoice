@@ -21,7 +21,11 @@ Draft → Sent → Accepted → Converted to Invoice
 
 ## Creating a Quote
 
-The quote form mirrors the invoice form — select a customer, add line items, set dates, and publish.
+Click **New Quote** on the Quotes page. The form works like the invoice form: pick a customer,
+add items, and choose how long the quote is valid (no end date, 14 to 90 days, or a date you
+pick). The quote saves itself as a draft once it has a customer and an item, with a live preview
+beside the form. **Send quote** emails it to the customer, and **Discard** deletes a new draft.
+**More options** holds the currency, language and template.
 
 ## Converting to Invoice
 
