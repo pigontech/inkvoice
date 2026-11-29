@@ -16,20 +16,22 @@ interface Frame {
 }
 
 interface InvoicePreviewPanelProps {
-  /** The saved invoice to render; null until the draft exists. */
-  invoiceId: string | null;
+  kind?: "invoice" | "quote";
+  /** The saved invoice or quote to render; null until the draft exists. */
+  documentId: string | null;
   /** Bump after each save to load the new version. */
   refreshKey: number;
   className?: string;
 }
 
 /**
- * The invoice as its template renders it, scaled to the column width. A new
+ * The invoice or quote as its template renders it, scaled to the column width. A new
  * version loads in a hidden frame and replaces the old one once it is ready,
  * so the preview never flashes blank while you type.
  */
 export function InvoicePreviewPanel({
-  invoiceId,
+  kind = "invoice",
+  documentId,
   refreshKey,
   className,
 }: InvoicePreviewPanelProps) {
@@ -43,14 +45,13 @@ export function InvoicePreviewPanel({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey only asks for a reload
   useEffect(() => {
-    if (!invoiceId) {
+    if (!documentId) {
       setFrames([]);
       return;
     }
     let cancelled = false;
     setLoading(true);
-    api
-      .previewInvoice(invoiceId)
+    (kind === "quote" ? api.previewQuote(documentId) : api.previewInvoice(documentId))
       .then((html) => {
         if (cancelled) return;
         setFailed(false);
@@ -70,7 +71,7 @@ export function InvoicePreviewPanel({
     return () => {
       cancelled = true;
     };
-  }, [invoiceId, refreshKey]);
+  }, [kind, documentId, refreshKey]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -101,7 +102,11 @@ export function InvoicePreviewPanel({
         {frames.length === 0 ? (
           <div className="flex aspect-[210/297] flex-col items-center justify-center gap-3 px-8 text-center text-sm text-muted-foreground">
             <FileText className="h-8 w-8 opacity-40" aria-hidden="true" />
-            {failed ? t("invoice_form.preview_failed") : t("invoice_form.preview_empty")}
+            {failed
+              ? t("invoice_form.preview_failed")
+              : kind === "quote"
+                ? t("quote_form.preview_empty")
+                : t("invoice_form.preview_empty")}
           </div>
         ) : (
           frames.map((frame) => (

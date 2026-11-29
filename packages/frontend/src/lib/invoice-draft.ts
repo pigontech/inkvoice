@@ -1,9 +1,14 @@
-// Short-lived snapshot of an in-progress *new* invoice, used to survive a
-// detour to the customer-create page ("Add customer" from the invoice form)
-// without losing the line items the user already typed. Edit-mode invoices
-// autosave, so only new drafts need this. Mirrors lib/highlight-row.ts:
+// Short-lived snapshot of an in-progress *new* invoice or quote, used to
+// survive a detour to the customer-create page ("Add customer" from the form)
+// without losing the line items the user already typed. Saved drafts
+// autosave, so only unsaved ones need this. Mirrors lib/highlight-row.ts:
 // sessionStorage, one-shot consume, TTL guard.
-const STORAGE_KEY = "inkvoice-invoice-draft";
+const STORAGE_KEYS = {
+  invoice: "inkvoice-invoice-draft",
+  quote: "inkvoice-quote-draft",
+} as const;
+
+export type DraftKind = keyof typeof STORAGE_KEYS;
 
 interface InvoiceDraft {
   form: unknown;
@@ -11,20 +16,27 @@ interface InvoiceDraft {
   expiresAt: number;
 }
 
-export function saveInvoiceDraft(form: unknown, items: unknown, ttlMs = 10 * 60 * 1000): void {
+export function saveInvoiceDraft(
+  form: unknown,
+  items: unknown,
+  ttlMs = 10 * 60 * 1000,
+  kind: DraftKind = "invoice",
+): void {
   try {
     const payload: InvoiceDraft = { form, items, expiresAt: Date.now() + ttlMs };
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    sessionStorage.setItem(STORAGE_KEYS[kind], JSON.stringify(payload));
   } catch {
     // storage unavailable (private mode / quota) — drafting is best-effort
   }
 }
 
-export function consumeInvoiceDraft(): { form: unknown; items: unknown } | null {
+export function consumeInvoiceDraft(
+  kind: DraftKind = "invoice",
+): { form: unknown; items: unknown } | null {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(STORAGE_KEYS[kind]);
     if (!raw) return null;
-    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEYS[kind]);
     const parsed = JSON.parse(raw) as InvoiceDraft;
     if (Date.now() > parsed.expiresAt) return null;
     return { form: parsed.form, items: parsed.items };

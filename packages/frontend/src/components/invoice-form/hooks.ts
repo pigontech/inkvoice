@@ -1,0 +1,231 @@
+import {
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { api } from "@/api/client";
+import type { CatalogProduct } from "@/components/invoice-form/ItemField";
+import type { LineField } from "@/components/invoice-form/LineItemRow";
+import {
+  blankItem,
+  fromApiItem,
+  genKey,
+  isBlankItem,
+  type LineItem,
+  type PreviousLines,
+  type TaxDef,
+} from "@/components/invoice-form/types";
+
+/**
+ * The lines of an invoice or quote: editing, catalog picks, reordering, and
+ * the keyboard flow (Enter goes to the next line or starts one). New lines
+ * carry the account's default tax.
+ */
+export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => void) {
+  const linesId = useId();
+  const lineInputId = useCallback((key: string) => `${linesId}-${key}`, [linesId]);
+  const defaultTax = useMemo(() => taxDefs.find((d) => !!d.is_default) ?? null, [taxDefs]);
+  const [items, setItems] = useState<LineItem[]>(() => [blankItem(0, null)]);
+
+  // The empty line already on screen gets the default tax once it is known.
+  useEffect(() => {
+    if (!defaultTax) return;
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((it) => {
+        if (!isBlankItem(it) || it.tax_id) return it;
+        changed = true;
+        return { ...it, tax_id: defaultTax.id, tax_rate: defaultTax.rate };
+      });
+      return changed ? next : prev;
+    });
+  }, [defaultTax]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const handleDragEnd = useCallback((event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setItems((prev) => {
+      const oldIndex = prev.findIndex((item) => item._key === active.id);
+      const newIndex = prev.findIndex((item) => item._key === over.id);
+      return arrayMove(prev, oldIndex, newIndex);
+    });
+  }, []);
+
+  const pickProduct = (index: number, product: CatalogProduct) => {
+    const taxDef = taxDefs.find((td) => td.id === product.tax_id);
+    setItems((prev) =>
+      prev.map((it, i) =>
+        i === index
+          ? {
+              ...it,
+              product_id: product.id,
+              description: product.name + (product.description ? ` - ${product.description}` : ""),
+              unit_price: product.unit_price,
+              unit: product.unit || it.unit,
+              tax_id: product.tax_id || "",
+              tax_rate: taxDef?.rate || 0,
+            }
+          : it,
+      ),
+    );
+    markTouched(`item_${index}_description`);
+  };
+
+  const updateItem = (index: number, field: LineField, value: string | number) => {
+    setItems((prev) =>
+      prev.map((it, i) => {
+        if (i !== index) return it;
+        const next = { ...it, [field]: value } as LineItem;
+        if (field === "tax_id") next.tax_rate = taxDefs.find((td) => td.id === value)?.rate || 0;
+        return next;
+      }),
+    );
+    markTouched(`item_${index}_${field}`);
+  };
+
+  // Focus the item field of a line added by keyboard once it has rendered.
+  const focusKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const key = focusKeyRef.current;
+    if (!key || !items.some((it) => it._key === key)) return;
+    focusKeyRef.current = null;
+    document.getElementById(lineInputId(key))?.focus();
+  }, [items, lineInputId]);
+
+  const addItem = useCallback(
+    (focus = false) => {
+      const item = blankItem(0, defaultTax);
+      if (focus) focusKeyRef.current = item._key;
+      setItems((prev) => [...prev, { ...item, sort_order: prev.length }]);
+    },
+    [defaultTax],
+  );
+
+  const removeItem = (index: number) => {
+    setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== index)));
+  };
+
+  // Enter in a line goes to the next line; on the last line it starts a new one.
+  const handleLineEnter = (index: number) => {
+    const next = items[index + 1];
+    if (next) {
+      document.getElementById(lineInputId(next._key))?.focus();
+      return;
+    }
+    if (!isBlankItem(items[index])) addItem(true);
+  };
+
+  /** Stored lines, for example of the document being edited. */
+  const loadItems = useCallback((rows: any[]) => {
+    setItems(rows.map((row, i) => ({ ...fromApiItem(row, i), _key: genKey() })));
+  }, []);
+
+  /** Adds copied lines in place of the empty ones. */
+  const appendLines = (lines: Omit<LineItem, "_key">[]) => {
+    setItems((prev) =>
+      [
+        ...prev.filter((it) => !isBlankItem(it)),
+        ...lines.map((it) => ({ ...it, _key: genKey() })),
+      ].map((it, i) => ({ ...it, sort_order: i })),
+    );
+  };
+
+  return {
+    items,
+    setItems,
+    lineInputId,
+    sensors,
+    handleDragEnd,
+    pickProduct,
+    updateItem,
+    addItem,
+    removeItem,
+    handleLineEnter,
+    loadItems,
+    appendLines,
+  };
+}
+
+export type LineItemsState = ReturnType<typeof useLineItems>;
+
+/**
+ * The customer's last sent invoice or quote, so its lines can be reused in one
+ * click. Drafts don't count: an abandoned draft is not "last time".
+ */
+export function usePreviousLines(
+  kind: "invoice" | "quote",
+  customerId: string,
+  currentIdRef: RefObject<string | null>,
+) {
+  const [previous, setPrevious] = useState<PreviousLines | null>(null);
+
+  useEffect(() => {
+    setPrevious(null);
+    if (!customerId) return;
+    let cancelled = false;
+    const list = kind === "quote" ? api.listQuotes : api.listInvoices;
+    list({ customer_id: customerId, limit: "10" })
+      .then(async (r) => {
+        const rows: { id: string; type?: string; status?: string }[] = r.data?.items ?? [];
+        const last = rows.find(
+          (row) =>
+            row.id !== currentIdRef.current &&
+            row.type !== "credit_note" &&
+            row.status !== "draft" &&
+            row.status !== "void",
+        );
+        if (!last || cancelled) return;
+        const full = kind === "quote" ? await api.getQuote(last.id) : await api.getInvoice(last.id);
+        if (cancelled || !full.data.items?.length) return;
+        setPrevious({
+          id: last.id,
+          number: kind === "quote" ? full.data.quote_number : full.data.invoice_number,
+          items: full.data.items.map((it: any, i: number) => ({
+            ...fromApiItem(it, i),
+            sort_order: i,
+          })),
+        });
+      })
+      .catch(() => {
+        // No suggestion then; the form works the same without it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, customerId, currentIdRef]);
+
+  return [previous, setPrevious] as const;
+}
+
+/** Ctrl/Cmd+S saves the form, Ctrl/Cmd+Enter adds a line. */
+export function useFormShortcuts(
+  formRef: RefObject<HTMLFormElement | null>,
+  addItem: (focus?: boolean) => void,
+) {
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.isContentEditable) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+        e.preventDefault();
+        formRef.current?.requestSubmit();
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        addItem(true);
+      }
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [formRef, addItem]);
+}
