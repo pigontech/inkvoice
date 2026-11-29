@@ -536,10 +536,11 @@ export interface ParticipantRow {
 export function getCurrentParticipant(): ParticipantRow | null {
   const transport = getActiveTransport();
   if (!transport) return null;
+  // created_at has one-second resolution, so rowid picks the newest row within a second.
   const row = getDb()
     .query(
       `SELECT * FROM peppol_participants WHERE transport_id = ? AND role = 'receiver'
-       ORDER BY created_at DESC LIMIT 1`,
+       ORDER BY created_at DESC, rowid DESC LIMIT 1`,
     )
     .get(transport.id) as unknown as ParticipantRow | undefined;
   return row ?? null;

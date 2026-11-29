@@ -786,8 +786,23 @@ describe("participant registration (§10)", () => {
   test("refresh polls getRegistration; deregister calls the provider", async () => {
     resetFakeTransport();
     clearTransmissions();
+    // Register here, so the current participant is this one and not a row left
+    // by an earlier test (the conflict row above has no provider ref).
     fakeTransportState.registrationState = {
-      providerRef: "fake-reg-1",
+      providerRef: "fake-reg-2",
+      status: "kyc_pending",
+      actionUrl: null,
+      detail: null,
+    };
+    await registerReceiver({
+      participant: { scheme: "0208", value: "0246813579" },
+      legalName: "Refresh BV",
+      countryCode: "BE",
+      contactEmail: "refresh@example.com",
+    });
+    fakeTransportState.registrationRefs = [];
+    fakeTransportState.registrationState = {
+      providerRef: "fake-reg-2",
       status: "active",
       actionUrl: null,
       detail: null,
@@ -801,7 +816,27 @@ describe("participant registration (§10)", () => {
       await import("../services/einvoice-transport.service")
     ).deregisterParticipant();
     expect(deregistered).toBe(true);
-    expect(fakeTransportState.registrationRefs).toContain("fake-reg-1");
+    expect(fakeTransportState.registrationRefs).toEqual(["fake-reg-2", "fake-reg-2"]);
+  });
+
+  test("the newest registration is current even when two share a second", async () => {
+    resetFakeTransport();
+    clearTransmissions();
+    fakeTransportState.registrationState = {
+      providerRef: "fake-reg-3",
+      status: "kyc_pending",
+      actionUrl: null,
+      detail: null,
+    };
+    await registerReceiver({
+      participant: { scheme: "0208", value: "0999999999" },
+      legalName: "Newest BV",
+      countryCode: "BE",
+      contactEmail: "newest@example.com",
+    });
+    // created_at has one-second resolution; put every row in the same second.
+    getDb().query("UPDATE peppol_participants SET created_at = '2026-01-01 00:00:00'").run();
+    expect(getCurrentParticipant()?.provider_ref).toBe("fake-reg-3");
   });
 
   test("transport error surfaces as a TransportError", async () => {
