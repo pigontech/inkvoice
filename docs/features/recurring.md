@@ -19,6 +19,8 @@ Automate invoice generation for subscription billing, retainers, or any regular 
 
 A background scheduler checks for due recurring invoices and automatically creates new invoices based on the template.
 
+If the template invoice has a service date or service period, each generated invoice moves it forward by the schedule's interval. A template covering December 1 to 31 produces January 1 to 31, then February 1 to 28. A schedule every 3 months moves the period by one quarter each time. Set the template's period to the one the first generated invoice should bill.
+
 A profile left at its defaults (both Auto-send and Auto-bill off) only ever produces a draft, exactly as before. You review, edit, and publish it like any other invoice, nothing is sent or charged without you taking an action.
 
 Turning on either toggle finalises the generated invoice right away (it is numbered, marked sent, and gets a shareable link), then:

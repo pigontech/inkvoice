@@ -173,19 +173,41 @@ function advanceDate(dateStr: string, frequency: string, interval: number): stri
   const d = new Date(dateStr);
   switch (frequency) {
     case "daily":
-      d.setDate(d.getDate() + interval);
+      d.setUTCDate(d.getUTCDate() + interval);
       break;
     case "weekly":
-      d.setDate(d.getDate() + 7 * interval);
+      d.setUTCDate(d.getUTCDate() + 7 * interval);
       break;
     case "monthly":
-      d.setMonth(d.getMonth() + interval);
+      d.setUTCMonth(d.getUTCMonth() + interval);
       break;
     case "yearly":
-      d.setFullYear(d.getFullYear() + interval);
+      d.setUTCFullYear(d.getUTCFullYear() + interval);
       break;
   }
   return toIsoDate(d);
+}
+
+function isLastDayOfMonth(dateStr: string): boolean {
+  return advanceDate(dateStr, "daily", 1).endsWith("-01");
+}
+
+// Date rolls Jan 31 into March; service dates stay in the target month instead.
+function advanceServiceDate(dateStr: string, frequency: string, interval: number): string {
+  if (frequency !== "monthly" && frequency !== "yearly") {
+    return advanceDate(dateStr, frequency, interval);
+  }
+  const firstOfMonth = advanceDate(`${dateStr.slice(0, 8)}01`, frequency, interval);
+  const lastOfMonth = advanceDate(advanceDate(firstOfMonth, "monthly", 1), "daily", -1);
+  const sameDay = `${firstOfMonth.slice(0, 8)}${dateStr.slice(8, 10)}`;
+  return sameDay > lastOfMonth ? lastOfMonth : sameDay;
+}
+
+// A period ending on a month's last day keeps ending on the last day: Jan 31 → Feb 28.
+function advancePeriodEnd(dateStr: string, frequency: string, interval: number): string {
+  if (!isLastDayOfMonth(dateStr)) return advanceServiceDate(dateStr, frequency, interval);
+  const dayAfter = advanceDate(dateStr, "daily", 1);
+  return advanceDate(advanceDate(dayAfter, frequency, interval), "daily", -1);
 }
 
 /**
@@ -219,12 +241,22 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
   }
 
   const today = todayIso();
+  const periodsElapsed = recurring.interval_value * recurring.total_generated;
 
   const newInvoice = createInvoice({
     customer_id: recurring.customer_id,
     issue_date: today,
     due_date: template.due_date
       ? advanceDate(today, "daily", dateDiffDays(template.issue_date, template.due_date))
+      : null,
+    service_date: template.service_date
+      ? advanceServiceDate(template.service_date, recurring.frequency, periodsElapsed)
+      : null,
+    service_period_start: template.service_period_start
+      ? advanceServiceDate(template.service_period_start, recurring.frequency, periodsElapsed)
+      : null,
+    service_period_end: template.service_period_end
+      ? advancePeriodEnd(template.service_period_end, recurring.frequency, periodsElapsed)
       : null,
     notes: template.notes,
     payment_terms: template.payment_terms,

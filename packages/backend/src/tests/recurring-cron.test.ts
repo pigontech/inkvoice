@@ -500,3 +500,75 @@ describe("auto_bill and auto_send together", () => {
     );
   });
 });
+
+describe("recurring service period", () => {
+  async function generatePeriods(
+    template: { service_period_start?: string; service_period_end?: string; service_date?: string },
+    interval: number,
+    count: number,
+  ) {
+    const templateInvoice = createInvoice({
+      customer_id: customerId,
+      issue_date: todayMinus(30),
+      ...template,
+      items: [{ description: "Betreuung", quantity: 1, unit_price: 59, tax_rate: 0 }],
+    });
+    const schedule = createRecurring({
+      customer_id: customerId,
+      template_invoice_id: templateInvoice.id,
+      frequency: "monthly",
+      interval_value: interval,
+      next_run_date: todayMinus(1),
+    });
+    const generated = [];
+    for (let i = 0; i < count; i++) {
+      generated.push(getInvoice((await generateInvoice(schedule.id))!)!);
+    }
+    return generated;
+  }
+
+  test("a monthly invoice bills the next calendar month each time, ending on its last day", async () => {
+    const invoices = await generatePeriods(
+      { service_period_start: "2026-12-01", service_period_end: "2026-12-31" },
+      1,
+      3,
+    );
+    expect(invoices.map((i) => [i.service_period_start, i.service_period_end])).toEqual([
+      ["2026-12-01", "2026-12-31"],
+      ["2027-01-01", "2027-01-31"],
+      ["2027-02-01", "2027-02-28"],
+    ]);
+  });
+
+  test("a quarterly invoice bills the next quarter each time", async () => {
+    const invoices = await generatePeriods(
+      { service_period_start: "2027-01-01", service_period_end: "2027-03-31" },
+      3,
+      3,
+    );
+    expect(invoices.map((i) => [i.service_period_start, i.service_period_end])).toEqual([
+      ["2027-01-01", "2027-03-31"],
+      ["2027-04-01", "2027-06-30"],
+      ["2027-07-01", "2027-09-30"],
+    ]);
+  });
+
+  test("dates late in a month stay in the target month", async () => {
+    const period = await generatePeriods(
+      { service_period_start: "2027-01-31", service_period_end: "2027-02-01" },
+      1,
+      2,
+    );
+    expect([period[1].service_period_start, period[1].service_period_end]).toEqual([
+      "2027-02-28",
+      "2027-03-01",
+    ]);
+    const single = await generatePeriods({ service_date: "2027-01-31" }, 1, 2);
+    expect(single[1].service_date).toBe("2027-02-28");
+  });
+
+  test("a single service date moves forward by the schedule's interval", async () => {
+    const invoices = await generatePeriods({ service_date: "2026-12-15" }, 1, 2);
+    expect(invoices.map((i) => i.service_date)).toEqual(["2026-12-15", "2027-01-15"]);
+  });
+});
