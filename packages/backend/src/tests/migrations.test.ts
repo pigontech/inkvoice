@@ -300,8 +300,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 36", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(36);
+  test("migrations reach version 37", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(37);
   });
 
   test("version 36 adds the service date columns to an existing invoice", () => {

@@ -1207,6 +1207,57 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoices", "service_period_end", "TEXT");
     },
   },
+  {
+    version: 37,
+    name: "time_tracking",
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS time_billing_terms (
+          customer_id TEXT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+          hourly_rate REAL NOT NULL DEFAULT 0,
+          included_minutes_per_month INTEGER NOT NULL DEFAULT 0,
+          included_from TEXT,
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS time_entries (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+          work_date TEXT NOT NULL,
+          minutes INTEGER NOT NULL CHECK (minutes > 0),
+          description TEXT NOT NULL,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_time_entries_customer_date
+          ON time_entries(customer_id, work_date);
+
+        CREATE TABLE IF NOT EXISTS time_settlements (
+          customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+          month TEXT NOT NULL,
+          worked_minutes INTEGER NOT NULL,
+          released_minutes INTEGER NOT NULL,
+          credit_before_minutes INTEGER NOT NULL,
+          credit_used_minutes INTEGER NOT NULL,
+          credit_after_minutes INTEGER NOT NULL,
+          overage_minutes INTEGER NOT NULL,
+          billed_minutes INTEGER NOT NULL,
+          amount REAL NOT NULL,
+          invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL,
+          created_at TEXT DEFAULT (datetime('now')),
+          PRIMARY KEY (customer_id, month)
+        );
+
+        CREATE TABLE IF NOT EXISTS time_credit_releases (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+          month TEXT NOT NULL,
+          minutes INTEGER NOT NULL CHECK (minutes > 0),
+          expired_year TEXT NOT NULL,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

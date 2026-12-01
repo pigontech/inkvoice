@@ -27,6 +27,7 @@ import { settings } from "./routes/settings";
 import { tags } from "./routes/tags";
 import { tax } from "./routes/tax";
 import { templates } from "./routes/templates";
+import { timeTrackingRoutes } from "./routes/time-tracking";
 import { getEnv } from "./utils/env";
 import { initXmlProfiles } from "./xml/init";
 
@@ -146,6 +147,7 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.route("/api/v1/activity", activity);
   app.route("/api/v1/export", exportRoutes);
   app.route("/api/v1/tags", tags);
+  app.route("/api/v1/time-tracking", timeTrackingRoutes);
 
   return app;
 }

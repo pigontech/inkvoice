@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerStatementDialog } from "@/components/customers/CustomerStatementDialog";
+import { CustomerTimeCard } from "@/components/customers/CustomerTimeCard";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -179,6 +180,8 @@ export default function CustomerView() {
               />
             </CardContent>
           </Card>
+
+          {id && <CustomerTimeCard key={id} customerId={id} canEdit={canEdit} />}
         </div>
 
         <div className="space-y-6">

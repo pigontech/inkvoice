@@ -27,6 +27,30 @@ export function setOnUpgradeRequired(callback: (message: string) => void) {
  * Exported so a downstream overlay can build additional API methods on the
  * same machinery.
  */
+export interface TimeMonthOverview {
+  terms: {
+    hourly_rate: number;
+    included_minutes_per_month: number;
+    included_from: string | null;
+  } | null;
+  entries: Array<{ id: string; work_date: string; minutes: number; description: string }>;
+  releases: Array<{ id: string; month: string; minutes: number; expired_year: string }>;
+  expired: Array<{ year: string; minutes: number; released_minutes: number }>;
+  balance: {
+    month: string;
+    worked_minutes: number;
+    released_minutes: number;
+    credit_before_minutes: number;
+    credit_used_minutes: number;
+    credit_after_minutes: number;
+    overage_minutes: number;
+    billed_minutes: number;
+    amount: number;
+  };
+  settlement: { invoice_id: string | null } | null;
+  open: boolean;
+}
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
@@ -475,6 +499,51 @@ export const api = {
       `/customers/${customerId}/payment-methods/${methodId}`,
       { method: "DELETE" },
     ),
+  getTimeMonth: (customerId: string, month: string) =>
+    request<{ success: boolean; data: TimeMonthOverview }>(
+      `/time-tracking/${customerId}/months/${month}`,
+    ),
+  saveTimeTerms: (
+    customerId: string,
+    data: { hourly_rate: number; included_minutes_per_month: number; included_from: string | null },
+  ) =>
+    request<{ success: boolean }>(`/time-tracking/${customerId}/terms`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  createTimeEntry: (
+    customerId: string,
+    data: { work_date: string; minutes: number; description: string },
+  ) =>
+    request<{ success: boolean }>(`/time-tracking/${customerId}/entries`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  deleteTimeEntry: (customerId: string, entryId: string) =>
+    request<{ success: boolean }>(`/time-tracking/${customerId}/entries/${entryId}`, {
+      method: "DELETE",
+    }),
+  releaseExpiredCredit: (
+    customerId: string,
+    data: { month: string; expired_year: string; minutes: number },
+  ) =>
+    request<{ success: boolean }>(`/time-tracking/${customerId}/releases`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  deleteCreditRelease: (customerId: string, releaseId: string) =>
+    request<{ success: boolean }>(`/time-tracking/${customerId}/releases/${releaseId}`, {
+      method: "DELETE",
+    }),
+  settleTimeMonth: (customerId: string, month: string) =>
+    request<{ success: boolean; data: { invoice_id: string | null } }>(
+      `/time-tracking/${customerId}/months/${month}/settle`,
+      { method: "POST" },
+    ),
+  reopenTimeMonth: (customerId: string, month: string) =>
+    request<{ success: boolean }>(`/time-tracking/${customerId}/months/${month}/reopen`, {
+      method: "POST",
+    }),
   getInvoiceComments: (invoiceId: string) =>
     request<{
       success: boolean;

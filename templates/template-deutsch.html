@@ -432,6 +432,9 @@
         {{/has_cash_discount}}
       </div>
 
+      {{#service_date}}{{#notes}}<p class="notes" style="white-space: pre-line; margin-top: 4mm">{{notes}}</p>{{/notes}}{{/service_date}}
+      {{^service_date}}{{#service_period}}{{#notes}}<p class="notes" style="white-space: pre-line; margin-top: 4mm">{{notes}}</p>{{/notes}}{{/service_period}}{{/service_date}}
+
       {{#epc_qr}}
       <div class="epc-qr" style="display: flex; align-items: center; gap: 10px; margin-top: 12px">
         <img

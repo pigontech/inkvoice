@@ -13,6 +13,7 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 ## Billing
 
 - **[Recurring Invoices](/features/recurring)** — Set up automatic invoice generation on a schedule
+- **[Time and Included Minutes](/features/time-tracking)** — Log time per customer, draw on a monthly allowance that rolls over until December 31, and bill the rest
 - **[Online Payments](/features/payments)** — Accept Stripe and PayPal payments directly from invoice links
 - **Tax Management** — Define tax rates (VAT, GST, etc.) and apply them automatically to line items
 

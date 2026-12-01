@@ -248,7 +248,7 @@ const invoiceFields = z.object({
   service_period_start: optionalIsoDate,
   service_period_end: optionalIsoDate,
   invoice_number: z.string().optional(),
-  notes: z.string().max(2000).optional().nullable(),
+  notes: z.string().optional().nullable(),
   payment_terms: z.string().max(500).optional().nullable(),
   currency: z.string().max(3).optional(),
   exchange_rate: z.number().positive().optional(),
