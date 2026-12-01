@@ -125,7 +125,7 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
       // the invoice itself is written in.
       locale:
         invoice.locale || customerLanguage(invoice.customer?.id) || getSetting("locale") || null,
-      successUrl: `${origin}/payment/success?token=${shareToken}`,
+      successUrl: `${origin}/public/invoice/${shareToken}?payment=done`,
       cancelUrl: `${origin}/public/invoice/${shareToken}`,
       save_card: body.save_card === true,
       customerId: invoice.customer_id ?? null,

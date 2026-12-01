@@ -1,10 +1,11 @@
 import { getSetting } from "../settings.service";
+import { mollieGateway } from "./mollie.gateway";
 import { paypalGateway } from "./paypal.gateway";
 import { stripeGateway } from "./stripe.gateway";
 import type { PaymentGateway } from "./types";
 
 // All known gateways, in the order they should appear to payers.
-const GATEWAYS: readonly PaymentGateway[] = [stripeGateway, paypalGateway];
+const GATEWAYS: readonly PaymentGateway[] = [mollieGateway, stripeGateway, paypalGateway];
 
 export function getGateway(id: string): PaymentGateway | undefined {
   return GATEWAYS.find((g) => g.id === id);

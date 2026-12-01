@@ -66,6 +66,7 @@ const ALLOWED_SETTINGS = new Set([
   "late_fee_frequency",
   "stripe_enabled",
   "paypal_enabled",
+  "mollie_enabled",
   "accent_color",
   "date_format",
   "number_format",

@@ -1136,6 +1136,10 @@ const de: TranslationKeys = {
     paypal_info:
       "PayPal-Zugangsdaten werden über Umgebungsvariablen konfiguriert (PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV).",
     paypal_enable: "PayPal-Zahlungen auf öffentlichen Rechnungsseiten aktivieren",
+    mollie_title: "Mollie-Onlinezahlungen",
+    mollie_info:
+      "Kunden zahlen auf der Mollie-Seite per Karte, SEPA-Überweisung, PayPal und mehr. Benötigt MOLLIE_API_KEY in der Umgebung.",
+    mollie_enable: "Mollie-Zahlungen auf öffentlichen Rechnungsseiten aktivieren",
     // Erinnerungen
     payment_reminders: "Zahlungserinnerungen",
     reminders_info:
@@ -1317,6 +1321,8 @@ const de: TranslationKeys = {
     quote_not_found: "Dieser Angebotslink ist ungültig oder wurde entfernt.",
     document_unavailable:
       "Dieses Dokument konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",
+    back_to_invoice: "Zur Rechnung",
+    payment_received: "Vielen Dank! Ihre Zahlung wird verarbeitet.",
     payment_failed: "Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
     redirecting: "Weiterleitung...",
     pay_with: "Mit {{method}} bezahlen",

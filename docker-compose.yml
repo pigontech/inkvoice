@@ -38,6 +38,8 @@ services:
       PAYPAL_SECRET: ${PAYPAL_SECRET:-}
       PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID:-}
       PAYPAL_ENV: ${PAYPAL_ENV:-sandbox}
+      MOLLIE_API_KEY: ${MOLLIE_API_KEY:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     restart: unless-stopped
     # Bun sizes its heap to the memory it can see - keep this cap.
     mem_limit: 512m

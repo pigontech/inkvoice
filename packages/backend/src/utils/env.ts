@@ -29,6 +29,7 @@ export interface Env {
   PAYPAL_WEBHOOK_ID: string;
   /** "sandbox" (default) or "live". */
   PAYPAL_ENV: string;
+  MOLLIE_API_KEY: string;
   SLACK_WEBHOOK_URL: string;
   PUBLIC_BASE_URL: string;
   /** Nightly on-disk snapshots of the SQLite database. */
@@ -96,6 +97,7 @@ export function getEnv(): Env {
     PAYPAL_SECRET: process.env.PAYPAL_SECRET || "",
     PAYPAL_WEBHOOK_ID: process.env.PAYPAL_WEBHOOK_ID || "",
     PAYPAL_ENV: process.env.PAYPAL_ENV || "sandbox",
+    MOLLIE_API_KEY: process.env.MOLLIE_API_KEY || "",
     SLACK_WEBHOOK_URL: process.env.SLACK_WEBHOOK_URL || "",
     PUBLIC_BASE_URL: (process.env.PUBLIC_BASE_URL || "").replace(/\/+$/, ""),
     // On by default: the most common way a self-hosted install loses data is

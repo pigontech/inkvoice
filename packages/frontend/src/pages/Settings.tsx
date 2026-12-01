@@ -1397,6 +1397,28 @@ export default function Settings() {
           {/* Overlay-provided payment integrations (e.g. platform Connect). */}
           <Card className="mt-4">
             <CardHeader>
+              <CardTitle className="text-sm">{t("settings.mollie_title")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">{t("settings.mollie_info")}</p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={settings.mollie_enabled === "true"}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      mollie_enabled: e.target.checked ? "true" : "false",
+                    })
+                  }
+                  className="rounded"
+                />
+                {t("settings.mollie_enable")}
+              </label>
+            </CardContent>
+          </Card>
+          <Card className="mt-4">
+            <CardHeader>
               <CardTitle className="text-sm">{t("settings.stripe_title")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">

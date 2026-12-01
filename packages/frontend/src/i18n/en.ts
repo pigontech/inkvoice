@@ -1107,6 +1107,10 @@ const en = {
     paypal_info:
       "PayPal credentials are configured via environment variables (PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV).",
     paypal_enable: "Enable PayPal payments on public invoice pages",
+    mollie_title: "Mollie Online Payments",
+    mollie_info:
+      "Customers pay on Mollie's page with card, SEPA bank transfer, PayPal and more. Needs MOLLIE_API_KEY in the environment.",
+    mollie_enable: "Enable Mollie payments on public invoice pages",
     // Reminders
     payment_reminders: "Payment Reminders",
     reminders_info:
@@ -1284,6 +1288,8 @@ const en = {
     quote_not_found: "This quote link is invalid or has been removed.",
     document_unavailable: "This document could not be loaded. Please try again later.",
     payment_failed: "Payment could not be started. Please try again.",
+    back_to_invoice: "Back to the invoice",
+    payment_received: "Thank you! Your payment is being processed.",
     redirecting: "Redirecting...",
     pay_with: "Pay with {{method}}",
     amount_due: "Amount due",

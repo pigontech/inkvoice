@@ -1,8 +1,23 @@
 # Online Payments
 
-Accept payments directly from invoice links using **Stripe** or **PayPal**. Customers click a **Pay Now** button on their shared invoice page and complete payment through the gateway's hosted checkout.
+Accept payments directly from invoice links using **Mollie**, **Stripe** or **PayPal**. Customers click a **Pay Now** button on their shared invoice page and complete payment through the gateway's hosted checkout.
 
 You can enable either gateway or both. Each is configured with its own credentials (below) and turned on per workspace under **Settings → Payments** once its credentials are set. When more than one is enabled, the customer chooses which to pay with on the invoice page.
+
+## Mollie
+
+Customers pay on Mollie's hosted page with whatever methods your Mollie account has enabled, for example card, SEPA bank transfer, PayPal or Apple Pay.
+
+1. In the Mollie Dashboard, go to **Developers > API keys** and copy the **test** key (`test_...`) or, once your account is approved, the **live** key (`live_...`).
+2. Set the environment variable and restart:
+
+   ```bash
+   MOLLIE_API_KEY=live_...
+   ```
+
+3. Turn it on under **Settings → Payments**.
+
+There is nothing to configure for webhooks: every payment tells Mollie to call `https://your-domain.com/api/v1/webhooks/mollie`. This needs `PUBLIC_BASE_URL` set to your public address; without it Mollie is not told where to report back, and paid invoices have to be marked paid by hand. Mollie's webhook carries only the payment id, so Inkvoice fetches the payment back with your key before it marks the invoice paid. Mollie cannot reach `localhost`, so on a local install the invoice is not marked paid automatically.
 
 ## Stripe
 
@@ -60,7 +75,7 @@ PAYPAL_ENV=live   # or "sandbox" (default) for testing
 
 1. You publish an invoice and share the link with your customer
 2. The customer opens the link and clicks **Pay Now** (choosing a gateway if more than one is enabled)
-3. They're redirected to Stripe Checkout or PayPal to complete payment
+3. They're redirected to Mollie, Stripe Checkout or PayPal to complete payment
 4. On successful payment, the gateway's webhook marks the invoice as paid automatically
 5. Both you and the customer see the updated status
 
