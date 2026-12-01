@@ -188,6 +188,16 @@ export function saveTerms(
   return getTerms(customerId)!;
 }
 
+export function listCustomersWithTerms(): { customer_id: string; name: string }[] {
+  return getDb()
+    .query(
+      `SELECT t.customer_id, c.name FROM time_billing_terms t
+       JOIN customers c ON c.id = t.customer_id
+       ORDER BY c.name COLLATE NOCASE`,
+    )
+    .all() as { customer_id: string; name: string }[];
+}
+
 // --- Entries --------------------------------------------------------------
 
 export function listEntries(customerId: string, month: string): TimeEntry[] {

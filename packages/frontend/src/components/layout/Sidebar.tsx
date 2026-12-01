@@ -12,6 +12,7 @@ import {
   Repeat,
   Settings,
   Sun,
+  Timer,
   UserRound,
   Users,
 } from "lucide-react";
@@ -66,6 +67,7 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
         { to: "/invoices", icon: FileText, label: t("nav.invoices") },
         { to: "/quotes", icon: ClipboardList, label: t("nav.quotes") },
         { to: "/recurring", icon: Repeat, label: t("nav.recurring") },
+        { to: "/time", icon: Timer, label: t("nav.time") },
       ],
     },
     {

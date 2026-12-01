@@ -43,6 +43,10 @@ function statusFor(error: string): 404 | 409 {
   return error === "Not found" ? 404 : 409;
 }
 
+timeTrackingRoutes.get("/customers", requirePermission("invoices", "read"), (c) => {
+  return c.json({ success: true, data: timeTracking.listCustomersWithTerms() });
+});
+
 timeTrackingRoutes.get("/:customerId/months/:month", requirePermission("invoices", "read"), (c) => {
   const parsedMonth = month.safeParse(c.req.param("month"));
   if (!parsedMonth.success) return c.json(fail("Expected YYYY-MM"), 400);

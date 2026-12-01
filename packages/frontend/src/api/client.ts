@@ -499,6 +499,10 @@ export const api = {
       `/customers/${customerId}/payment-methods/${methodId}`,
       { method: "DELETE" },
     ),
+  listTimeCustomers: () =>
+    request<{ success: boolean; data: Array<{ customer_id: string; name: string }> }>(
+      "/time-tracking/customers",
+    ),
   getTimeMonth: (customerId: string, month: string) =>
     request<{ success: boolean; data: TimeMonthOverview }>(
       `/time-tracking/${customerId}/months/${month}`,

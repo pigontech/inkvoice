@@ -33,6 +33,7 @@ const RecurringInvoiceForm = lazy(() => import("@/pages/RecurringInvoiceForm"));
 const RecurringInvoices = lazy(() => import("@/pages/RecurringInvoices"));
 const Reports = lazy(() => import("@/pages/Reports"));
 const Settings = lazy(() => import("@/pages/Settings"));
+const TimeEntry = lazy(() => import("@/pages/TimeEntry"));
 const ClientPortal = lazy(() => import("@/pages/ClientPortal"));
 const OnboardingWizard = lazy(() => import("@/pages/OnboardingWizard"));
 
@@ -245,6 +246,7 @@ function App() {
               <Route path="/recurring/:tab" element={<RecurringInvoices />} />
               <Route path="/reports" element={<Navigate to="/reports/tax-summary" replace />} />
               <Route path="/reports/:tab" element={<Reports />} />
+              <Route path="/time" element={<TimeEntry />} />
               <Route path="/customers" element={<Customers />} />
               <Route
                 path="/customers/new"

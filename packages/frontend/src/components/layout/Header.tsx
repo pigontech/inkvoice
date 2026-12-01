@@ -28,6 +28,7 @@ const PATH_KEY: Record<string, string> = {
   invoices: "nav.invoices",
   quotes: "nav.quotes",
   recurring: "nav.recurring",
+  time: "nav.time",
   customers: "nav.customers",
   products: "nav.products",
   reports: "nav.reports",
