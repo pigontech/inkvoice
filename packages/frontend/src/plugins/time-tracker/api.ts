@@ -138,6 +138,7 @@ export const ttApi = {
     project_id?: string;
     from?: string;
     to?: string;
+    issue_date?: string;
   }) =>
     pluginFetch<{ data: { invoice: { id: string }; entry_count: number } }>(`${BASE}/invoice`, {
       method: "POST",

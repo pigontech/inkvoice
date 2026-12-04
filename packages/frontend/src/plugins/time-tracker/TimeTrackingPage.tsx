@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/table";
 import { canUser } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
+import { todayIso } from "@/lib/date";
 import { formatCurrency } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -1166,6 +1167,9 @@ function InvoiceFromUnbilled({
         customer_id: customerId,
         from: from || undefined,
         to: to || undefined,
+        // The user's calendar day. The server only knows the UTC date, which
+        // is already tomorrow in the evening west of UTC.
+        issue_date: todayIso(),
       });
       toast.success(t("time_tracker.invoice_created", { count: res.entry_count }));
       onCreated();

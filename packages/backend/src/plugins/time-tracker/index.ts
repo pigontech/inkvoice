@@ -178,7 +178,10 @@ const invoiceSchema = z.object({
   project_id: z.string().optional(),
   from: z.string().optional(),
   to: z.string().optional(),
-  issue_date: z.string().optional(),
+  issue_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 routes.post("/invoice", requirePermission("invoices", "create"), async (c) => {
