@@ -21,7 +21,7 @@ const signInSchema = z.object({
   password: z.string().min(1, "Password is required"),
   device: z.object({
     name: z.string().trim().min(1, "Device name is required").max(100),
-    platform: z.enum(["ios", "android"]),
+    platform: z.enum(["ios", "android", "browser"]),
     model: optionalText,
     os_version: optionalText,
     app_version: optionalText,
@@ -33,10 +33,12 @@ function requestIp(c: Parameters<typeof clientIp>[0]): string | null {
   return ip === "unknown" ? null : ip;
 }
 
-// Password sign-in for the mobile app. Shares the login limiter and the
-// credential check with /auth/login, but returns an opaque bearer token and
-// never sets a cookie. Tenancy needs no extra binding: the session row is
-// written to the request's (tenant) DB, the only place it can be found again.
+// Password sign-in for the mobile app, and for other clients that keep their
+// own token, such as a browser extension (platform "browser"). Shares the
+// login limiter and the credential check with /auth/login, but returns an
+// opaque bearer token and never sets a cookie. Tenancy needs no extra binding:
+// the session row is written to the request's (tenant) DB, the only place it
+// can be found again.
 deviceSessions.post("/", rateLimiter, async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const parsed = signInSchema.parse(body);

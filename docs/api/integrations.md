@@ -41,6 +41,16 @@ resource).
 | `GET /api/v1/invoices` | `invoices:read` |
 | `POST /api/v1/invoices` | `invoices:write` |
 | `GET /api/v1/customers` | `customers:read` |
+| `GET /api/v1/plugins/time-tracker/entries` | `plugins:time-tracker:read` |
+| `POST /api/v1/plugins/time-tracker/entries` | `plugins:time-tracker:write` |
+
+Each enabled [plugin](/features/plugins) adds one more resource, written
+`plugins:<id>`. It covers that plugin's own routes below
+`/api/v1/plugins/<id>/` and nothing else: the plugin list, the catalog and the
+enable/disable switch stay closed to scoped tokens. A plugin route that writes
+a core resource needs that scope as well. Billing tracked time into an invoice
+(`POST /api/v1/plugins/time-tracker/invoice`) takes both
+`plugins:time-tracker:write` and `invoices:write`.
 
 A scoped token that hits a resource it wasn't granted — or a non-integration
 area such as `settings` or `users` — receives `403 Forbidden`. A **full-access**

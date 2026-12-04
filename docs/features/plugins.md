@@ -72,6 +72,8 @@ authentication (session JWT or API token). Notes for integrators:
   the TTL (admin only).
 - `POST /api/v1/plugins/catalog/vote` registers interest in a planned plugin
   (any authenticated user).
-- Scoped API tokens (tokens with an explicit scope list) are limited to the
-  invoicing resources and cannot access plugin paths. Unscoped API tokens act
-  as their owner and can access plugin endpoints.
+- Scoped API tokens (tokens with an explicit scope list) cannot reach the
+  management routes above. A `plugins:<id>:read` or `plugins:<id>:write` scope
+  opens that plugin's own routes below `/api/v1/plugins/<id>/`, see
+  [Integrations](/api/integrations#_3-scopes). Unscoped API tokens act as their
+  owner and can access every plugin endpoint.

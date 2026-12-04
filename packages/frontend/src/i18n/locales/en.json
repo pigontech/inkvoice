@@ -1261,10 +1261,11 @@
   },
   "device_sessions": {
     "title": "Signed-in devices",
-    "info": "Phones and tablets signed in to the Inkvoice mobile app with your account. Revoke a device to sign it out immediately.",
+    "info": "Phones, tablets and browser extensions signed in with your account, such as the Inkvoice mobile app. Revoke a device to sign it out immediately.",
     "empty": "No devices are signed in.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_browser": "Browser",
     "last_seen": "Last active {{time}}",
     "never_seen": "Not used yet",
     "revoke": "Revoke",

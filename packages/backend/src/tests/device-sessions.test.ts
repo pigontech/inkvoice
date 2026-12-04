@@ -194,6 +194,19 @@ describe("POST /api/v1/auth/device-sessions", () => {
     }
   });
 
+  test("accepts a browser client, with only a name and platform", async () => {
+    const { res, body } = await signIn("admin", ADMIN_PASS, {
+      name: "Time tracker extension",
+      platform: "browser",
+    });
+    expect(res.status).toBe(201);
+    expect(body.data.session.platform).toBe("browser");
+
+    const list = await request("/api/v1/auth/device-sessions", { bearer: body.data.token });
+    const current = ((await list.json()) as any).data.find((s: any) => s.current);
+    expect(current.platform).toBe("browser");
+  });
+
   test("validates the device", async () => {
     const missingName = await signIn("admin", ADMIN_PASS, { platform: "ios" });
     expect(missingName.res.status).toBe(400);

@@ -1261,10 +1261,11 @@
   },
   "device_sessions": {
     "title": "Appareils connectés",
-    "info": "Téléphones et tablettes connectés à l'application mobile Inkvoice avec votre compte. Révoquez un appareil pour le déconnecter immédiatement.",
+    "info": "Téléphones, tablettes et extensions de navigateur connectés avec votre compte, par exemple l'application mobile Inkvoice. Révoquez un appareil pour le déconnecter immédiatement.",
     "empty": "Aucun appareil connecté.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_browser": "Navigateur",
     "last_seen": "Dernière activité {{time}}",
     "never_seen": "Pas encore utilisé",
     "revoke": "Révoquer",

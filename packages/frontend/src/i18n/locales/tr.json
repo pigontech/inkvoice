@@ -1261,10 +1261,11 @@
   },
   "device_sessions": {
     "title": "Oturum açık cihazlar",
-    "info": "Hesabınızla Inkvoice mobil uygulamasında oturum açmış telefon ve tabletler. Bir cihazın erişimini kaldırırsanız oturumu hemen kapanır.",
+    "info": "Hesabınızla oturum açmış telefonlar, tabletler ve tarayıcı uzantıları, örneğin Inkvoice mobil uygulaması. Bir cihazın erişimini kaldırırsanız oturumu hemen kapanır.",
     "empty": "Oturum açık cihaz yok.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_browser": "Tarayıcı",
     "last_seen": "Son etkinlik {{time}}",
     "never_seen": "Henüz kullanılmadı",
     "revoke": "Erişimi kaldır",

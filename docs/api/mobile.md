@@ -75,8 +75,10 @@ POST /api/v1/auth/device-sessions
 }
 ```
 
-`device.name` (up to 100 characters) and `device.platform` (`ios` or `android`)
-are required. Shares the login rate limit with `/auth/login` and never sets a
+`device.name` (up to 100 characters) and `device.platform` (`ios`, `android` or
+`browser`) are required. Use `browser` for a browser extension or another
+client that is not a phone app; `model`, `os_version` and `app_version` are
+optional. Shares the login rate limit with `/auth/login` and never sets a
 cookie.
 
 **Response (201):**

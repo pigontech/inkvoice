@@ -4,7 +4,8 @@
 // frontend plugin registry; the backend is the source of truth for enablement.
 //
 // API tokens: scoped tokens (non-empty scope list) are denied here by
-// apiTokenScopeMiddleware because "plugins" is not an API scope resource.
+// apiTokenScopeMiddleware. A "plugins:<id>" scope opens only that plugin's
+// own routes below /api/v1/plugins/<id>/, never these management routes.
 // Unscoped tokens behave as their owner.
 
 import { Hono } from "hono";

@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatRelativeTime } from "@/lib/format-relative";
+import { getPlugins } from "@/plugins/registry";
 
 interface ApiToken {
   id: string;
@@ -32,6 +33,7 @@ export function ApiTokensCard() {
   const [tokens, setTokens] = useState<ApiToken[]>([]);
   const [resources, setResources] = useState<string[]>([]);
   const [actions, setActions] = useState<string[]>([]);
+  const [plugins, setPlugins] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -42,6 +44,7 @@ export function ApiTokensCard() {
       setTokens(list.data ?? []);
       setResources(scopes.data?.resources ?? []);
       setActions(scopes.data?.actions ?? []);
+      setPlugins(scopes.data?.plugins ?? []);
     } catch (err) {
       toast.error(formatApiError(err, t));
     }
@@ -139,6 +142,7 @@ export function ApiTokensCard() {
           open={creating}
           resources={resources}
           actions={actions}
+          plugins={plugins}
           onOpenChange={setCreating}
           onCreate={handleCreate}
         />
@@ -167,12 +171,14 @@ function CreateTokenDialog({
   open,
   resources,
   actions,
+  plugins,
   onOpenChange,
   onCreate,
 }: {
   open: boolean;
   resources: string[];
   actions: string[];
+  plugins: string[];
   onOpenChange: (o: boolean) => void;
   onCreate: (data: { name: string; scopes: string[] }) => void | Promise<void>;
 }) {
@@ -199,6 +205,16 @@ function CreateTokenDialog({
   };
 
   const valid = name.trim() !== "" && (fullAccess || scopes.size > 0);
+
+  // Core resources, then one row per enabled plugin. A plugin's routes are the
+  // "plugins:<id>" resource; its row carries the plugin's own name.
+  const rows = [
+    ...resources.map((r) => ({ key: r, label: r, capitalize: true })),
+    ...plugins.map((id) => {
+      const nameKey = getPlugins().find((p) => p.id === id)?.nameKey;
+      return { key: `plugins:${id}`, label: nameKey ? t(nameKey) : id, capitalize: false };
+    }),
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -231,9 +247,9 @@ function CreateTokenDialog({
 
             {!fullAccess && (
               <div className="rounded-md border border-border divide-y divide-border">
-                {resources.map((r) => (
+                {rows.map(({ key: r, label, capitalize }) => (
                   <div key={r} className="flex items-center justify-between px-3 py-2">
-                    <span className="text-sm capitalize">{r}</span>
+                    <span className={capitalize ? "text-sm capitalize" : "text-sm"}>{label}</span>
                     <div className="flex items-center gap-3">
                       {actions.map((a) => (
                         <label

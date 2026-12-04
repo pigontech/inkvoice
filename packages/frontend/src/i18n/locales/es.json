@@ -1261,10 +1261,11 @@
   },
   "device_sessions": {
     "title": "Dispositivos con sesión iniciada",
-    "info": "Teléfonos y tabletas con sesión iniciada en la app móvil de Inkvoice con tu cuenta. Revoca un dispositivo para cerrar su sesión al instante.",
+    "info": "Teléfonos, tabletas y extensiones de navegador con sesión iniciada con tu cuenta, como la app móvil de Inkvoice. Revoca un dispositivo para cerrar su sesión al instante.",
     "empty": "No hay dispositivos con sesión iniciada.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_browser": "Navegador",
     "last_seen": "Última actividad {{time}}",
     "never_seen": "Aún sin usar",
     "revoke": "Revocar",

@@ -2,10 +2,12 @@
 // and invoice-from-unbilled-time. Mounted at /api/v1/plugins/time-tracker.
 // Ownership model: non-admins see and manage only their own entries; projects
 // are shared read, admin-only write; billing time into an invoice requires the
-// core invoices:create permission.
+// core invoices:create permission, and from a scoped API token the
+// invoices:write scope on top of the plugin's own.
 
 import { Hono } from "hono";
 import { z } from "zod";
+import { requireApiScope } from "../../middleware/api-token-scope";
 import { requirePermission } from "../../middleware/auth";
 import { registerBackendPlugin } from "../registry";
 import { timeTrackerMigrations } from "./migrations";
@@ -184,13 +186,18 @@ const invoiceSchema = z.object({
     .optional(),
 });
 
-routes.post("/invoice", requirePermission("invoices", "create"), async (c) => {
-  const parsed = invoiceSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ success: false, error: "Invalid request" }, 400);
-  const result = svc.createInvoiceFromUnbilled(parsed.data, actor(c));
-  if (!result) return c.json({ success: false, error: "No unbilled time for customer" }, 400);
-  return c.json(ok(result), 201);
-});
+routes.post(
+  "/invoice",
+  requireApiScope("invoices", "write"),
+  requirePermission("invoices", "create"),
+  async (c) => {
+    const parsed = invoiceSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ success: false, error: "Invalid request" }, 400);
+    const result = svc.createInvoiceFromUnbilled(parsed.data, actor(c));
+    if (!result) return c.json({ success: false, error: "No unbilled time for customer" }, 400);
+    return c.json(ok(result), 201);
+  },
+);
 
 registerBackendPlugin({
   id: "time-tracker",

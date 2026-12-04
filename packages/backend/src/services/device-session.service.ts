@@ -3,17 +3,18 @@ import { getDb } from "../database/connection";
 import { getEnv } from "../utils/env";
 import { hashToken } from "./api-token.service";
 
-// Device sessions are how the mobile app stays signed in. The bearer token is
-// an opaque `ink_dev_` string with full entropy, so (like API tokens) a plain
-// SHA-256 digest is stored and looked up on every request. Expiry slides
-// forward on use; revocation is immediate because nothing is cached.
+// Device sessions are how the mobile app stays signed in; a browser extension
+// or similar client can hold one too. The bearer token is an opaque `ink_dev_`
+// string with full entropy, so (like API tokens) a plain SHA-256 digest is
+// stored and looked up on every request. Expiry slides forward on use;
+// revocation is immediate because nothing is cached.
 
 export const DEVICE_TOKEN_PREFIX = "ink_dev_";
 
 /** last_seen_at / expires_at are written at most this often per session. */
 export const DEVICE_SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
-export type DevicePlatform = "ios" | "android";
+export type DevicePlatform = "ios" | "android" | "browser";
 
 export interface DeviceInfo {
   name: string;

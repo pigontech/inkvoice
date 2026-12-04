@@ -1085,9 +1085,10 @@ export const api = {
 
   // API tokens (public REST API / integrations)
   listApiTokenScopes: () =>
-    request<{ success: boolean; data: { resources: string[]; actions: string[] } }>(
-      "/api-tokens/scopes",
-    ),
+    request<{
+      success: boolean;
+      data: { resources: string[]; actions: string[]; plugins?: string[] };
+    }>("/api-tokens/scopes"),
   listApiTokens: () =>
     request<{
       success: boolean;
@@ -1114,7 +1115,7 @@ export const api = {
       data: Array<{
         id: string;
         name: string;
-        platform: "ios" | "android";
+        platform: "ios" | "android" | "browser";
         model: string | null;
         os_version: string | null;
         app_version: string | null;

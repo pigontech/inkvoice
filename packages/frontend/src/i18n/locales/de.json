@@ -1261,10 +1261,11 @@
   },
   "device_sessions": {
     "title": "Angemeldete Geräte",
-    "info": "Smartphones und Tablets, die mit Ihrem Konto in der Inkvoice-App angemeldet sind. Widerrufen Sie ein Gerät, um es sofort abzumelden.",
+    "info": "Smartphones, Tablets und Browser-Erweiterungen, die mit Ihrem Konto angemeldet sind, zum Beispiel die Inkvoice-App. Widerrufen Sie ein Gerät, um es sofort abzumelden.",
     "empty": "Keine Geräte angemeldet.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_browser": "Browser",
     "last_seen": "Zuletzt aktiv {{time}}",
     "never_seen": "Noch nicht verwendet",
     "revoke": "Widerrufen",
