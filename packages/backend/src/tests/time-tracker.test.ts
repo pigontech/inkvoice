@@ -12,6 +12,7 @@ import { runPluginMigrations } from "../plugins/runner";
 import {
   type Actor,
   createEntry,
+  createInvoiceFromUnbilled,
   createProject,
   deleteEntry,
   deleteProject,
@@ -24,6 +25,11 @@ import {
   updateEntry,
   updateProject,
 } from "../plugins/time-tracker/service";
+import {
+  deleteInvoice,
+  permanentlyDeleteInvoice,
+  restoreInvoice,
+} from "../services/invoice.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-time-tracker.db";
@@ -182,6 +188,62 @@ describe("time-tracker summary scoping", () => {
     const adminRows = getSummary(admin).filter((r) => r.project_id === projectId);
     expect(adminRows).toHaveLength(1);
     expect(adminRows[0].total_seconds).toBe(2700);
+  });
+});
+
+describe("time-tracker billing follows the invoice", () => {
+  test("trashing the invoice frees its time, restoring re-bills it, purging frees it", () => {
+    const db = getDb();
+    const customerId = crypto.randomBytes(16).toString("hex");
+    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Billing Co"]);
+    const project = createProject({ name: "Billed", customer_id: customerId, default_rate: 100 });
+    const entry = createEntry(admin.userId, {
+      project_id: project.id,
+      started_at: secondsAgo(7200),
+      duration_seconds: 3600,
+    });
+
+    const result = createInvoiceFromUnbilled({ customer_id: customerId }, admin);
+    const invoiceId = result?.invoice.id as string;
+    const billed = () =>
+      db.query("SELECT is_billed, invoice_id FROM tt_time_entries WHERE id = ?").get(entry.id) as {
+        is_billed: number;
+        invoice_id: string | null;
+      };
+    expect(billed()).toEqual({ is_billed: 1, invoice_id: invoiceId });
+
+    expect(deleteInvoice(invoiceId).success).toBe(true);
+    expect(billed().is_billed).toBe(0);
+
+    expect(restoreInvoice(invoiceId).success).toBe(true);
+    expect(billed()).toEqual({ is_billed: 1, invoice_id: invoiceId });
+
+    deleteInvoice(invoiceId);
+    expect(permanentlyDeleteInvoice(invoiceId).success).toBe(true);
+    expect(billed()).toEqual({ is_billed: 0, invoice_id: null });
+  });
+
+  test("time billed again is not taken back when the old invoice is restored", () => {
+    const db = getDb();
+    const customerId = crypto.randomBytes(16).toString("hex");
+    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Rebill Co"]);
+    const project = createProject({ name: "Rebill", customer_id: customerId, default_rate: 50 });
+    const entry = createEntry(admin.userId, {
+      project_id: project.id,
+      started_at: secondsAgo(7200),
+      duration_seconds: 1800,
+    });
+
+    const first = createInvoiceFromUnbilled({ customer_id: customerId }, admin);
+    deleteInvoice(first?.invoice.id as string);
+    const second = createInvoiceFromUnbilled({ customer_id: customerId }, admin);
+    expect(second?.entry_count).toBe(1);
+
+    restoreInvoice(first?.invoice.id as string);
+    const row = db
+      .query("SELECT is_billed, invoice_id FROM tt_time_entries WHERE id = ?")
+      .get(entry.id) as { is_billed: number; invoice_id: string };
+    expect(row).toEqual({ is_billed: 1, invoice_id: second?.invoice.id as string });
   });
 });
 
