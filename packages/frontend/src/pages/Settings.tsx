@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DeviceSessionsCard } from "@/components/shared/DeviceSessionsCard";
 import { FormField } from "@/components/shared/FormField";
 import { OutgoingWebhooksCard } from "@/components/shared/OutgoingWebhooksCard";
+import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { PaymentTermsPicker } from "@/components/shared/PaymentTermsPicker";
 import { ReminderRulesCard } from "@/components/shared/ReminderRulesCard";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/hooks/use-palette";
 import { type Language, languages, useTranslation } from "@/i18n";
@@ -366,25 +367,27 @@ export default function Settings() {
       </h1>
 
       <Tabs value={tab} onValueChange={(v) => navigate(`/settings/${v}`)}>
-        <TabsList>
-          <TabsTrigger value="general">{t("settings.tab_general")}</TabsTrigger>
-          <TabsTrigger value="business">{t("settings.tab_business")}</TabsTrigger>
-          <TabsTrigger value="invoicing">{t("settings.tab_invoicing")}</TabsTrigger>
-          <TabsTrigger value="tax">{t("settings.tab_tax")}</TabsTrigger>
-          <TabsTrigger value="email">{t("settings.tab_email")}</TabsTrigger>
-          <TabsTrigger value="payments">{t("settings.tab_payments")}</TabsTrigger>
-          <TabsTrigger value="reminders">{t("settings.tab_reminders")}</TabsTrigger>
-          <TabsTrigger value="products">{t("settings.tab_products")}</TabsTrigger>
-          <TabsTrigger value="templates">{t("settings.tab_templates")}</TabsTrigger>
-          <TabsTrigger value="api">{t("settings.tab_api")}</TabsTrigger>
-          {getSettingsTabs()
-            .filter((tab) => !(tab.hidden?.() ?? false))
-            .map((tab) => (
-              <TabsTrigger key={tab.id} value={tab.id}>
-                {t(tab.label)}
-              </TabsTrigger>
-            ))}
-        </TabsList>
+        {/* One row at every width: tabs that don't fit go into a "More" menu. */}
+        <OverflowTabsList
+          value={tab}
+          onValueChange={(v) => navigate(`/settings/${v}`)}
+          moreLabel={t("common.more")}
+          tabs={[
+            { value: "general", label: t("settings.tab_general") },
+            { value: "business", label: t("settings.tab_business") },
+            { value: "invoicing", label: t("settings.tab_invoicing") },
+            { value: "tax", label: t("settings.tab_tax") },
+            { value: "email", label: t("settings.tab_email") },
+            { value: "payments", label: t("settings.tab_payments") },
+            { value: "reminders", label: t("settings.tab_reminders") },
+            { value: "products", label: t("settings.tab_products") },
+            { value: "templates", label: t("settings.tab_templates") },
+            { value: "api", label: t("settings.tab_api") },
+            ...getSettingsTabs()
+              .filter((tab) => !(tab.hidden?.() ?? false))
+              .map((tab) => ({ value: tab.id, label: t(tab.label) })),
+          ]}
+        />
 
         <TabsContent value="general" className="max-w-3xl">
           <Card className="mt-4">

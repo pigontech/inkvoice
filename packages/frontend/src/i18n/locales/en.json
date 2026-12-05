@@ -36,6 +36,7 @@
     "to": "to",
     "filtered_by": "Filtered by:",
     "view_all": "View all",
+    "more": "More",
     "other": "Other",
     "error_session_expired": "Your session expired. Please sign in again.",
     "error_forbidden": "You do not have permission to do that.",

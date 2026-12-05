@@ -36,6 +36,7 @@
     "to": "a",
     "filtered_by": "Filtrado por:",
     "view_all": "Ver todo",
+    "more": "Más",
     "other": "Otro",
     "error_session_expired": "Su sesión ha expirado. Inicie sesión de nuevo.",
     "error_forbidden": "No tiene permiso para hacer eso.",
