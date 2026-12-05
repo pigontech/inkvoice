@@ -108,3 +108,21 @@ How it works:
 ## CSV Export
 
 Export your invoice list as a CSV file from the Invoices page. The export includes invoice number, customer, dates, status, and totals.
+
+## Import from Another App
+
+**Invoices → Import CSV** brings in your invoice history from another invoicing app, such as Harvest, FreshBooks or Invoice Ninja.
+
+1. Export your invoices from the other app as CSV. In Invoice Ninja v5, use **Reports → Invoice** (or **Invoice Item** for line items) and **Export**. In Harvest, use **Invoices → Report → Export invoices to CSV** (or **Export line items to CSV**). Wave has no invoice CSV export of its own; its Wave Connect add-on can download invoices to a Google Sheet, which you can save as CSV.
+2. Upload the file. Inkvoice suggests which column is which (Invoice Ninja's column names are recognised exactly); check the matches. The invoice number, customer name and issue date are required.
+3. Preview the import. It lists any rows it can't use and why, how many customers it will create and how many invoices already exist.
+
+How the import works:
+
+- **One row per invoice or per line item.** Rows that share an invoice number become one invoice. Without line item columns, each invoice gets one line for its subtotal, with the tax rate worked out from the subtotal and tax.
+- **Numbers, dates and status stay as they were.** Paid and partly paid invoices get a payment for the amount paid, dated on the paid date (or the due date). Cancelled, reversed and written-off invoices are imported as void, drafts as drafts, and everything else as sent.
+- **Nothing is sent or charged.** No email goes out, no e-invoice is transmitted, and late fees are never added to imported invoices. Payment reminders still follow your reminder rules for invoices that fall due after the import.
+- **Customers are matched by name**, ignoring case, and created when missing.
+- **Safe to repeat.** An invoice number that already exists is skipped.
+- **Totals are checked.** An invoice whose line items don't add up to the total in the file is not imported and is listed with both amounts. Credit notes (negative amounts) are not imported.
+- Amounts may use either decimal separator (`1,234.50` or `1.234,50`). For dates like `03/04/2026`, the day/month order is read from the file, or from your date format setting when every date in the file is ambiguous.

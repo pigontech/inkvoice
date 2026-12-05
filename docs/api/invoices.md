@@ -202,6 +202,15 @@ Returns the next sequential invoice number based on your numbering pattern.
 GET /api/v1/invoices/export/csv
 ```
 
+## Import CSV
+
+```
+POST /api/v1/invoices/import/preview   (multipart, field "csv")
+POST /api/v1/invoices/import
+```
+
+The preview returns the headers, five sample rows and a `suggested_mapping` (column index to field). The import takes `{ csv, mapping, dry_run }`; run it with `dry_run: true` first. Fields: `invoice_number`, `customer_name` and `issue_date` (required), `customer_email`, `due_date`, `status`, `currency`, `description`, `quantity`, `unit_price`, `tax_rate`, `subtotal`, `tax`, `total`, `amount_paid`, `paid_date`, `notes`. Needs permission to create invoices and customers. See [Import from another app](/features/invoices#import-from-another-app).
+
 ## Batch Operations
 
 ```
