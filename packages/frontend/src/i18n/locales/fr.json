@@ -325,7 +325,9 @@
     "consolidate_source_invoices": "Factures sources (brouillons)",
     "no_drafts_to_consolidate": "Aucun brouillon pour ce client pour le moment.",
     "consolidate_hint": "Sélectionnez au moins deux brouillons. La facture consolidée regroupe les lignes par source dans le PDF.",
-    "consolidated_from": "Consolidée depuis"
+    "consolidated_from": "Consolidée depuis",
+    "payment_processing": "Paiement en cours",
+    "payment_processing_hint": "Un prélèvement a démarré le {{date}}. La facture sera marquée payée quand la banque le confirmera, en général sous 5 jours ouvrés."
   },
   "customers": {
     "title": "Clients",
@@ -1031,7 +1033,9 @@
     "language": "Langue",
     "language_hint": "Sélectionnez la langue de l'interface",
     "default_theme": "Thème",
-    "default_theme_hint": "L'apparence affichée à tous ceux qui n'ont pas choisi la leur dans le menu du compte. Elle s'applique aussi à la page de connexion et aux pages que vos clients ouvrent."
+    "default_theme_hint": "L'apparence affichée à tous ceux qui n'ont pas choisi la leur dans le menu du compte. Elle s'applique aussi à la page de connexion et aux pages que vos clients ouvrent.",
+    "stripe_sepa_enable": "Proposer le prélèvement SEPA sur les factures en euros",
+    "stripe_sepa_hint": "Les clients paient depuis leur compte bancaire. Un prélèvement prend environ 5 jours ouvrés ; d'ici là, la facture affiche le paiement comme en cours. Activez d'abord le prélèvement SEPA dans votre tableau de bord Stripe."
   },
   "users": {
     "title": "Utilisateurs",
@@ -1142,7 +1146,11 @@
     "accept_failed": "Le devis n'a pas pu être accepté. Veuillez réessayer.",
     "reject_failed": "Le devis n'a pas pu être refusé. Veuillez réessayer.",
     "save_card": "Enregistrer cette carte pour les factures futures",
-    "save_card_consent": "Vous autorisez {{company}} à débiter cette carte pour les factures futures. Vous pouvez la supprimer à tout moment depuis votre portail client."
+    "save_card_consent": "Vous autorisez {{company}} à débiter cette carte pour les factures futures. Vous pouvez la supprimer à tout moment depuis votre portail client.",
+    "payment_processing": "Votre paiement est en cours",
+    "payment_processing_hint": "Un prélèvement prend en général environ 5 jours ouvrés. Cette facture apparaîtra comme payée dès que votre banque l'aura confirmé.",
+    "save_payment_details": "Enregistrer ma carte ou mon compte bancaire pour les prochaines factures",
+    "save_payment_consent": "Vous autorisez {{company}} à débiter cette carte ou à prélever ce compte bancaire pour les prochaines factures. Vous pouvez les supprimer à tout moment depuis votre portail client."
   },
   "send_dialog": {
     "send_invoice": "Envoyer la facture {{number}}",
@@ -1194,7 +1202,8 @@
     "amount_error": "Le montant doit être supérieur à 0",
     "apply_cash_discount": "Appliquer la remise pour paiement anticipé",
     "cash_discount_detail": "(économisez {{amount}} si payé avant le {{deadline}})",
-    "cash_discount_expired": "la période de remise est passée"
+    "cash_discount_expired": "la période de remise est passée",
+    "method_direct_debit": "Prélèvement"
   },
   "batch": {
     "selected": "{{count}} sélectionné(s)",
@@ -1432,7 +1441,8 @@
     "remove_card": "Supprimer",
     "remove_card_confirm": "Supprimer cette carte ? Les prochaines factures ne seront plus prélevées automatiquement.",
     "remove_card_failed": "Impossible de supprimer la carte. Veuillez réessayer.",
-    "card_line": "{{brand}} se terminant par {{last4}}, expire {{month}}/{{year}}"
+    "card_line": "{{brand}} se terminant par {{last4}}, expire {{month}}/{{year}}",
+    "sepa_line": "Prélèvement SEPA, compte se terminant par {{last4}}"
   },
   "feedback": {
     "button": "Commentaires",

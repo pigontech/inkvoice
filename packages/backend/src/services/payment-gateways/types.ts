@@ -66,6 +66,8 @@ export interface OffSessionContext {
   currency: string;
   gatewayCustomerId: string;
   gatewayMethodId: string;
+  /** "card" (the default) or "sepa_debit". */
+  methodType?: string;
   /** 1-based. Forms the idempotency key, so a retry is a distinct charge. */
   attemptNo: number;
 }
@@ -77,7 +79,12 @@ export type OffSessionStatus =
   /** Transient. Worth retrying on a schedule. */
   | "soft_failed"
   /** Permanent for this card. Retrying only burns retries. */
-  | "hard_failed";
+  | "hard_failed"
+  /**
+   * Accepted but not settled: a bank debit takes days. The outcome arrives
+   * later as a webhook, so this is neither a success nor a failure yet.
+   */
+  | "processing";
 
 export interface OffSessionResult {
   status: OffSessionStatus;

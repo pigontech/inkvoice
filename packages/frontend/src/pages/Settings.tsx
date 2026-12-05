@@ -1495,6 +1495,25 @@ export default function Settings() {
                 />
                 {t("settings.stripe_enable")}
               </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={settings.stripe_sepa_enabled === "true"}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      stripe_sepa_enabled: e.target.checked ? "true" : "false",
+                    })
+                  }
+                  className="rounded mt-0.5"
+                />
+                <span>
+                  <span className="block">{t("settings.stripe_sepa_enable")}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t("settings.stripe_sepa_hint")}
+                  </span>
+                </span>
+              </label>
             </CardContent>
           </Card>
           <Card className="mt-4">

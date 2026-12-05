@@ -54,6 +54,7 @@ export function PaymentHistory({
     bank_transfer: t("record_payment.method_bank"),
     cash: t("record_payment.method_cash"),
     card: t("record_payment.method_card"),
+    direct_debit: t("record_payment.method_direct_debit"),
     check: t("record_payment.method_check"),
     credit: t("record_payment.method_credit"),
     other: t("record_payment.method_other"),

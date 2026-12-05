@@ -9,6 +9,13 @@ import type {
   OffSessionResult,
   OffSessionStatus,
 } from "./payment-gateways/types";
+import {
+  clearPaymentProcessing,
+  getProcessingByReference,
+  getProcessingPayment,
+  markPaymentProcessing,
+} from "./payment-processing.service";
+import { getSetting } from "./settings.service";
 
 // The `stripe` package is heavy to load (~17ms on Bun); defer it until first
 // use so it stays out of the cold-start path for self-hosted instances that
@@ -106,6 +113,27 @@ export function getStripe(): Promise<Stripe> {
   return stripeClientPromise;
 }
 
+/**
+ * SEPA Direct Debit is offered next to cards when the workspace turned it on
+ * and the invoice is in euros (SEPA debits only move euros). It settles in
+ * about five business days, so its payments go through processing first.
+ */
+export function isSepaDebitEnabled(): boolean {
+  return getSetting("stripe_sepa_enabled") === "true";
+}
+
+/** The payment method types a Checkout session for this currency offers. */
+export function checkoutPaymentMethodTypes(currency: string): ("card" | "sepa_debit")[] {
+  return isSepaDebitEnabled() && currency.toUpperCase() === "EUR"
+    ? ["card", "sepa_debit"]
+    : ["card"];
+}
+
+/** The method name a payment row carries for a Stripe method type. */
+export function paymentMethodFor(methodType: string | null | undefined): string {
+  return methodType === "sepa_debit" ? "direct_debit" : "card";
+}
+
 export async function createCheckoutSession(opts: {
   invoiceId: string;
   shareToken: string;
@@ -120,7 +148,7 @@ export async function createCheckoutSession(opts: {
 }): Promise<{ url: string }> {
   const stripe = await getStripe();
   const session = await stripe.checkout.sessions.create({
-    payment_method_types: ["card"],
+    payment_method_types: checkoutPaymentMethodTypes(opts.currency),
     mode: "payment",
     line_items: [
       {
@@ -133,12 +161,13 @@ export async function createCheckoutSession(opts: {
       },
     ],
     customer_email: opts.customerEmail || undefined,
-    ...(opts.save_card
-      ? {
-          customer_creation: "always" as const,
-          payment_intent_data: { setup_future_usage: "off_session" as const },
-        }
-      : {}),
+    // The invoice rides on the PaymentIntent too: a bank debit settles days
+    // later, and only the PaymentIntent's own events say how it ended.
+    payment_intent_data: {
+      metadata: { invoice_id: opts.invoiceId },
+      ...(opts.save_card ? { setup_future_usage: "off_session" as const } : {}),
+    },
+    ...(opts.save_card ? { customer_creation: "always" as const } : {}),
     metadata: {
       invoice_id: opts.invoiceId,
       share_token: opts.shareToken,
@@ -201,15 +230,17 @@ export function handlePaymentSuccess(session: Stripe.Checkout.Session): boolean 
     return false;
   }
 
+  const pending = reference ? getProcessingByReference(reference) : null;
   let recorded: ReturnType<typeof recordPayment>;
   try {
     recorded = recordPayment(invoiceId, {
       amount,
       payment_date: todayIso(),
-      method: "card",
+      method: paymentMethodFor(pending?.method_type),
       reference,
       notes: "Paid via Stripe",
     });
+    if (reference) clearPaymentProcessing(reference);
   } catch (err) {
     if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") {
       return false;
@@ -260,14 +291,17 @@ export async function saveMethodFromCheckoutSession(
 
     const method = await stripe.paymentMethods.retrieve(methodId);
     const { saveMethod } = await import("./customer-payment-method.service");
+    const sepa = method.type === "sepa_debit";
     saveMethod({
       customerId,
       gatewayCustomerId,
       gatewayMethodId: methodId,
-      brand: method.card?.brand ?? null,
-      last4: method.card?.last4 ?? null,
-      expMonth: method.card?.exp_month ?? null,
-      expYear: method.card?.exp_year ?? null,
+      methodType: sepa ? "sepa_debit" : "card",
+      // A mandate shows its bank's country and the IBAN's last four digits.
+      brand: sepa ? (method.sepa_debit?.country ?? null) : (method.card?.brand ?? null),
+      last4: sepa ? (method.sepa_debit?.last4 ?? null) : (method.card?.last4 ?? null),
+      expMonth: sepa ? null : (method.card?.exp_month ?? null),
+      expYear: sepa ? null : (method.card?.exp_year ?? null),
       consentText: session.metadata?.consent_text || null,
     });
   } catch (err) {
@@ -319,6 +353,7 @@ export async function chargeOffSession(ctx: OffSessionContext): Promise<OffSessi
         currency: ctx.currency.toLowerCase(),
         customer: ctx.gatewayCustomerId,
         payment_method: ctx.gatewayMethodId,
+        payment_method_types: [ctx.methodType === "sepa_debit" ? "sepa_debit" : "card"],
         off_session: true,
         confirm: true,
         metadata: { invoice_id: ctx.invoiceId, auto_bill: "1" },
@@ -334,6 +369,10 @@ export async function chargeOffSession(ctx: OffSessionContext): Promise<OffSessi
         reference: intent.id,
         amountCharged: fromStripeAmount(stripeAmount, ctx.currency),
       };
+    }
+    if (intent.status === "processing") {
+      // A SEPA debit: accepted, and settled (or not) days from now.
+      return { status: "processing", reference: intent.id };
     }
     if (intent.status === "requires_action") {
       return { status: "requires_action", reference: intent.id, errorCode: "requires_action" };
@@ -352,5 +391,135 @@ export async function chargeOffSession(ctx: OffSessionContext): Promise<OffSessi
       errorCode: code,
       errorMessage: typeof err?.message === "string" ? err.message.slice(0, 500) : undefined,
     };
+  }
+}
+
+/**
+ * A Checkout session finished. A card payment is paid now and recorded; a
+ * bank debit comes back "unpaid" and is shown as processing until its
+ * PaymentIntent succeeds or fails. Returns whether a payment was recorded.
+ */
+export function handleCheckoutCompleted(session: Stripe.Checkout.Session): boolean {
+  if (session.payment_status === "paid") return handlePaymentSuccess(session);
+  const invoiceId = session.metadata?.invoice_id;
+  const paymentIntentId =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : session.payment_intent?.id;
+  if (session.payment_status === "unpaid" && invoiceId && paymentIntentId) {
+    const currency = session.currency || invoiceCurrency(invoiceId);
+    markPaymentProcessing({
+      reference: paymentIntentId,
+      invoice_id: invoiceId,
+      gateway: "stripe",
+      method_type: "sepa_debit",
+      amount: fromStripeAmount(session.amount_total || 0, currency),
+      currency: currency.toUpperCase(),
+      source: "checkout",
+    });
+  }
+  return false;
+}
+
+/** True while a payment for this invoice is still settling. */
+export function hasProcessingPayment(invoiceId: string): boolean {
+  return getProcessingPayment(invoiceId) !== null;
+}
+
+/**
+ * A PaymentIntent ended. This is what marks a bank debit paid: only
+ * payment_intent.succeeded records it. Card payments are recorded when the
+ * charge or the Checkout session completes, and land here again as a
+ * harmless duplicate (payments dedupe on the reference).
+ */
+export async function handlePaymentIntentEvent(
+  type: "payment_intent.succeeded" | "payment_intent.payment_failed",
+  intent: Stripe.PaymentIntent,
+): Promise<boolean> {
+  const invoiceId = intent.metadata?.invoice_id;
+  if (!invoiceId) return false;
+  const pending = getProcessingByReference(intent.id);
+
+  if (intent.metadata?.auto_bill === "1") {
+    const { settleAutoBillIntent } = await import("./auto-bill.service");
+    return settleAutoBillIntent(type, intent);
+  }
+
+  if (type === "payment_intent.succeeded") {
+    if (
+      getDb()
+        .query("SELECT 1 FROM payments WHERE invoice_id = ? AND reference = ? LIMIT 1")
+        .get(invoiceId, intent.id)
+    ) {
+      clearPaymentProcessing(intent.id);
+      return false;
+    }
+    const currency = intent.currency || invoiceCurrency(invoiceId);
+    const amount = fromStripeAmount(intent.amount_received || intent.amount || 0, currency);
+    let recorded: ReturnType<typeof recordPayment>;
+    try {
+      recorded = recordPayment(invoiceId, {
+        amount,
+        payment_date: todayIso(),
+        method: paymentMethodFor(pending?.method_type ?? intent.payment_method_types?.[0]),
+        reference: intent.id,
+        notes: "Paid via Stripe",
+      });
+    } catch (err) {
+      if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") return false;
+      throw err;
+    }
+    clearPaymentProcessing(intent.id);
+    if (!recorded.success) {
+      logUnrecordedGatewayPayment({
+        invoiceId,
+        gateway: "Stripe",
+        amount,
+        reference: intent.id,
+        error: recorded.error,
+      });
+    }
+    return recorded.success;
+  }
+
+  // A payment the customer started from the invoice page failed. The invoice
+  // stays open with its Pay button; a revoked mandate is also forgotten so
+  // nothing tries it again.
+  if (!pending) return false;
+  clearPaymentProcessing(intent.id);
+  const code = intent.last_payment_error?.code ?? intent.last_payment_error?.decline_code;
+  const { reportDebitFailure } = await import("./auto-bill.service");
+  await reportDebitFailure(invoiceId, intent, code ?? "payment_failed");
+  return false;
+}
+
+/**
+ * Process one verified Stripe event. Shared by the gateway webhook here and
+ * by a deployment that verifies events on its own endpoint.
+ */
+export async function processStripeEvent(
+  event: Stripe.Event,
+): Promise<{ handled: boolean; recorded: boolean }> {
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
+      const session = event.data.object as Stripe.Checkout.Session;
+      const recorded = handleCheckoutCompleted(session);
+      await saveMethodFromCheckoutSession(session);
+      return { handled: true, recorded };
+    }
+    case "checkout.session.async_payment_failed":
+      // The PaymentIntent's own payment_failed event carries the reason.
+      return { handled: true, recorded: false };
+    case "payment_intent.succeeded":
+    case "payment_intent.payment_failed": {
+      const recorded = await handlePaymentIntentEvent(
+        event.type,
+        event.data.object as Stripe.PaymentIntent,
+      );
+      return { handled: true, recorded };
+    }
+    default:
+      return { handled: false, recorded: false };
   }
 }

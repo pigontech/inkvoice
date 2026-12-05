@@ -325,7 +325,9 @@
     "consolidate_source_invoices": "Kaynak faturalar (taslaklar)",
     "no_drafts_to_consolidate": "Bu müşteri için henüz taslak yok.",
     "consolidate_hint": "En az iki taslak seçin. Birleştirilen fatura, satır öğelerini PDF'de kaynağa göre gruplar.",
-    "consolidated_from": "Şunlardan birleştirildi:"
+    "consolidated_from": "Şunlardan birleştirildi:",
+    "payment_processing": "Ödeme işleniyor",
+    "payment_processing_hint": "{{date}} tarihinde bir otomatik tahsilat başladı. Banka onayladığında, genellikle 5 iş günü içinde, fatura ödendi olarak işaretlenir."
   },
   "customers": {
     "title": "Müşteriler",
@@ -1031,7 +1033,9 @@
     "language": "Dil",
     "language_hint": "Arayüz dilini seçin",
     "default_theme": "Tema",
-    "default_theme_hint": "Hesap menüsünden kendi temasını seçmeyen herkes bu görünümü görür. Giriş sayfasında ve müşterilerinizin açtığı sayfalarda da geçerlidir."
+    "default_theme_hint": "Hesap menüsünden kendi temasını seçmeyen herkes bu görünümü görür. Giriş sayfasında ve müşterilerinizin açtığı sayfalarda da geçerlidir.",
+    "stripe_sepa_enable": "Euro faturalarda SEPA Otomatik Ödeme sun",
+    "stripe_sepa_hint": "Müşteriler banka hesaplarından öder. Bir tahsilatın tamamlanması yaklaşık 5 iş günü sürer; o zamana kadar faturada ödeme işleniyor olarak görünür. Önce Stripe panelinizde SEPA Direct Debit'i açın."
   },
   "users": {
     "title": "Kullanıcılar",
@@ -1142,7 +1146,11 @@
     "accept_failed": "Teklif kabul edilemedi. Lütfen tekrar deneyin.",
     "reject_failed": "Teklif reddedilemedi. Lütfen tekrar deneyin.",
     "save_card": "Bu kartı gelecekteki faturalar için kaydet",
-    "save_card_consent": "Gelecekteki faturalar için bu karttan {{company}} tarafından tahsilat yapılmasına izin veriyorsunuz. İstediğiniz zaman müşteri portalınızdan kaldırabilirsiniz."
+    "save_card_consent": "Gelecekteki faturalar için bu karttan {{company}} tarafından tahsilat yapılmasına izin veriyorsunuz. İstediğiniz zaman müşteri portalınızdan kaldırabilirsiniz.",
+    "payment_processing": "Ödemeniz işleniyor",
+    "payment_processing_hint": "Otomatik tahsilat genellikle yaklaşık 5 iş günü sürer. Bankanız onayladığında bu fatura ödendi olarak görünecek.",
+    "save_payment_details": "Kartımı veya banka hesabımı sonraki faturalar için kaydet",
+    "save_payment_consent": "{{company}} şirketine sonraki faturalar için bu karttan çekim yapma veya bu banka hesabından tahsilat yapma yetkisi verirsiniz. Müşteri portalınızdan istediğiniz zaman kaldırabilirsiniz."
   },
   "send_dialog": {
     "send_invoice": "Fatura Gönder {{number}}",
@@ -1194,7 +1202,8 @@
     "amount_error": "Tutar 0'dan büyük olmalıdır",
     "apply_cash_discount": "Erken ödeme indirimini uygula",
     "cash_discount_detail": "({{deadline}} tarihine kadar ödenirse {{amount}} tasarruf)",
-    "cash_discount_expired": "indirim süresi doldu"
+    "cash_discount_expired": "indirim süresi doldu",
+    "method_direct_debit": "Otomatik ödeme"
   },
   "batch": {
     "selected": "{{count}} seçili",
@@ -1432,7 +1441,8 @@
     "remove_card": "Kaldır",
     "remove_card_confirm": "Bu kart kaldırılsın mı? Gelecekteki faturalar otomatik olarak tahsil edilmeyecek.",
     "remove_card_failed": "Kart kaldırılamadı. Lütfen tekrar deneyin.",
-    "card_line": "{{brand}}, sonu {{last4}}, son kullanma {{month}}/{{year}}"
+    "card_line": "{{brand}}, sonu {{last4}}, son kullanma {{month}}/{{year}}",
+    "sepa_line": "SEPA Otomatik Ödeme, hesap sonu {{last4}}"
   },
   "feedback": {
     "button": "Geri bildirim",

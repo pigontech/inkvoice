@@ -325,7 +325,9 @@
     "consolidate_source_invoices": "Quellrechnungen (Entwürfe)",
     "no_drafts_to_consolidate": "Noch keine Entwürfe für diesen Kunden.",
     "consolidate_hint": "Wählen Sie mindestens zwei Entwürfe aus. Die zusammengeführte Rechnung gruppiert Positionen je Quelle im PDF.",
-    "consolidated_from": "Konsolidiert aus"
+    "consolidated_from": "Konsolidiert aus",
+    "payment_processing": "Zahlung in Bearbeitung",
+    "payment_processing_hint": "Am {{date}} wurde eine Lastschrift gestartet. Die Rechnung wird als bezahlt markiert, sobald die Bank sie bestätigt, meist innerhalb von 5 Werktagen."
   },
   "customers": {
     "title": "Kunden",
@@ -1031,7 +1033,9 @@
     "language": "Sprache",
     "language_hint": "Wählen Sie die Sprache der Benutzeroberfläche",
     "default_theme": "Design",
-    "default_theme_hint": "Dieses Design sehen alle, die im Kontomenü kein eigenes gewählt haben. Es gilt auch für die Anmeldeseite und für die Seiten, die Ihre Kunden öffnen."
+    "default_theme_hint": "Dieses Design sehen alle, die im Kontomenü kein eigenes gewählt haben. Es gilt auch für die Anmeldeseite und für die Seiten, die Ihre Kunden öffnen.",
+    "stripe_sepa_enable": "SEPA-Lastschrift für Rechnungen in Euro anbieten",
+    "stripe_sepa_hint": "Kunden zahlen von ihrem Bankkonto. Eine Lastschrift braucht etwa 5 Werktage; bis dahin zeigt die Rechnung die Zahlung als in Bearbeitung. Schalten Sie SEPA-Lastschrift zuerst in Ihrem Stripe-Dashboard ein."
   },
   "users": {
     "title": "Benutzer",
@@ -1142,7 +1146,11 @@
     "accept_failed": "Das Angebot konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
     "reject_failed": "Das Angebot konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut.",
     "save_card": "Diese Karte für zukünftige Rechnungen speichern",
-    "save_card_consent": "Sie ermächtigen {{company}}, diese Karte für zukünftige Rechnungen zu belasten. Sie können sie jederzeit über Ihr Kundenportal entfernen."
+    "save_card_consent": "Sie ermächtigen {{company}}, diese Karte für zukünftige Rechnungen zu belasten. Sie können sie jederzeit über Ihr Kundenportal entfernen.",
+    "payment_processing": "Ihre Zahlung wird bearbeitet",
+    "payment_processing_hint": "Eine Lastschrift dauert meist etwa 5 Werktage. Die Rechnung wird als bezahlt angezeigt, sobald Ihre Bank sie bestätigt.",
+    "save_payment_details": "Karte oder Bankkonto für künftige Rechnungen speichern",
+    "save_payment_consent": "Sie ermächtigen {{company}}, künftige Rechnungen von dieser Karte abzubuchen oder per Lastschrift von diesem Konto einzuziehen. Sie können die Angaben jederzeit in Ihrem Kundenportal entfernen."
   },
   "send_dialog": {
     "send_invoice": "Rechnung {{number}} senden",
@@ -1194,7 +1202,8 @@
     "amount_error": "Betrag muss größer als 0 sein",
     "apply_cash_discount": "Skonto anwenden",
     "cash_discount_detail": "(sparen Sie {{amount}}, wenn bis {{deadline}} bezahlt)",
-    "cash_discount_expired": "Skontofrist abgelaufen"
+    "cash_discount_expired": "Skontofrist abgelaufen",
+    "method_direct_debit": "Lastschrift"
   },
   "batch": {
     "selected": "{{count}} ausgewählt",
@@ -1432,7 +1441,8 @@
     "remove_card": "Entfernen",
     "remove_card_confirm": "Diese Karte entfernen? Zukünftige Rechnungen werden nicht mehr automatisch belastet.",
     "remove_card_failed": "Die Karte konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
-    "card_line": "{{brand}}, endet auf {{last4}}, gültig bis {{month}}/{{year}}"
+    "card_line": "{{brand}}, endet auf {{last4}}, gültig bis {{month}}/{{year}}",
+    "sepa_line": "SEPA-Lastschrift, Konto endet auf {{last4}}"
   },
   "feedback": {
     "button": "Feedback",

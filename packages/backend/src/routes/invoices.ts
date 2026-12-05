@@ -23,6 +23,7 @@ import {
 import { sendInvoiceEmail } from "../services/invoice-send.service";
 import { dispatchEvent } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
+import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
 import { getReminderLog } from "../services/reminder.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
@@ -432,7 +433,10 @@ invoices.get("/:id", requirePermission("invoices", "read"), (c) => {
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found" }, 404);
   }
-  return c.json({ success: true, data: invoice });
+  return c.json({
+    success: true,
+    data: { ...invoice, payment_processing: getProcessingPayment(invoice.id) },
+  });
 });
 
 invoices.put("/:id", requirePermission("invoices", "update"), async (c) => {

@@ -1209,6 +1209,34 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "reminder_rules", "view_condition", "TEXT NOT NULL DEFAULT 'any'");
     },
   },
+  {
+    version: 39,
+    name: "sepa_direct_debit",
+    up: (db) => {
+      // A saved method is a card or a SEPA Direct Debit mandate.
+      addColumnIfMissing(
+        db,
+        "customer_payment_methods",
+        "method_type",
+        "TEXT NOT NULL DEFAULT 'card'",
+      );
+      // A bank debit takes days to settle. Until Stripe reports the outcome
+      // the invoice shows the payment as processing, and is not paid yet.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS processing_payments (
+          reference TEXT PRIMARY KEY,
+          invoice_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+          gateway TEXT NOT NULL,
+          method_type TEXT NOT NULL,
+          amount REAL NOT NULL,
+          currency TEXT NOT NULL,
+          source TEXT NOT NULL,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_processing_payments_invoice ON processing_payments(invoice_id);
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

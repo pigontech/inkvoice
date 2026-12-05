@@ -74,6 +74,7 @@ const ALLOWED_SETTINGS = new Set([
   "late_fee_grace_days",
   "late_fee_frequency",
   "stripe_enabled",
+  "stripe_sepa_enabled",
   "paypal_enabled",
   "accent_color",
   "date_format",

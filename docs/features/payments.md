@@ -22,7 +22,7 @@ From the Stripe Dashboard, go to **Developers > API Keys** and copy:
 Create a webhook endpoint in the Stripe Dashboard:
 
 - **URL**: `https://your-domain.com/api/v1/webhooks/stripe`
-- **Events**: `checkout.session.completed`
+- **Events**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.succeeded` and `payment_intent.payment_failed` (the last four are needed for SEPA Direct Debit, which settles days later)
 - Copy the **Signing secret** (`whsec_...`)
 
 ### 4. Set Environment Variables
@@ -104,6 +104,17 @@ Some charges cannot succeed without the customer present, most commonly a bank r
 
 - `PUBLIC_BASE_URL`: the public URL Inkvoice uses to build the payment link it emails a customer after a failed or non-retryable auto-bill charge. Set this to your instance's public URL if it is not already configured for outgoing email links generally.
 - `notify_on_auto_bill_failure`: a business setting (off by default) that, when enabled, also emails the company's own address on a terminal (non-retryable) failed or unrecorded auto-bill charge, in addition to the customer's payment-link email. A soft decline with retries still pending does not notify. A successful charge does not notify anyone either, only a terminal failure does.
+
+### SEPA Direct Debit
+
+Customers in the euro area can pay from their bank account instead of a card. Turn on SEPA Direct Debit in your Stripe Dashboard (Settings, Payment methods), then tick **Offer SEPA Direct Debit on euro invoices** under **Settings → Payments**. Stripe Checkout then offers it next to cards on every invoice in euros, and shows the customer the mandate text they agree to. Invoices in other currencies stay card only.
+
+A debit takes about 5 business days to settle, so:
+
+- **The invoice is marked paid only when Stripe reports `payment_intent.succeeded`.** Until then the invoice shows **Payment processing**, the public invoice page tells the customer their payment is processing, and no second payment can be started for it.
+- **A saved mandate works like a saved card.** If the customer ticks the box to save their details, the mandate shows in the client portal as "SEPA Direct Debit, account ending 1234" and a recurring profile with **Auto-bill** on collects by direct debit. Each debit is shown as processing until it settles.
+- **A failed debit** (for example insufficient funds) leaves the invoice open. An auto-billed one is retried on the schedule above.
+- **A revoked mandate** (Stripe failure code `debit_not_authorized`, the customer cancelled the mandate at their bank) is never retried. Inkvoice forgets the mandate and emails the customer the invoice with a request to pay it and save their details again, which sets up a new mandate.
 
 ### Chargebacks
 

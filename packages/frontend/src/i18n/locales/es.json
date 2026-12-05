@@ -325,7 +325,9 @@
     "consolidate_source_invoices": "Facturas de origen (borradores)",
     "no_drafts_to_consolidate": "Aún no hay borradores para este cliente.",
     "consolidate_hint": "Seleccione al menos dos borradores. La factura consolidada agrupa las líneas por origen en el PDF.",
-    "consolidated_from": "Consolidada desde"
+    "consolidated_from": "Consolidada desde",
+    "payment_processing": "Pago en proceso",
+    "payment_processing_hint": "Se inició un adeudo directo el {{date}}. La factura se marcará como pagada cuando el banco lo confirme, normalmente en 5 días hábiles."
   },
   "customers": {
     "title": "Clientes",
@@ -1031,7 +1033,9 @@
     "language": "Idioma",
     "language_hint": "Seleccione el idioma de la interfaz",
     "default_theme": "Tema",
-    "default_theme_hint": "El aspecto que ven todos los que no han elegido uno propio en el menú de la cuenta. También se aplica a la página de inicio de sesión y a las páginas que abren sus clientes."
+    "default_theme_hint": "El aspecto que ven todos los que no han elegido uno propio en el menú de la cuenta. También se aplica a la página de inicio de sesión y a las páginas que abren sus clientes.",
+    "stripe_sepa_enable": "Ofrecer adeudo directo SEPA en facturas en euros",
+    "stripe_sepa_hint": "Los clientes pagan desde su cuenta bancaria. Un adeudo tarda unos 5 días hábiles en completarse; hasta entonces la factura muestra el pago como en proceso. Activa primero el adeudo directo SEPA en tu panel de Stripe."
   },
   "users": {
     "title": "Usuarios",
@@ -1142,7 +1146,11 @@
     "accept_failed": "No se pudo aceptar el presupuesto. Inténtelo de nuevo.",
     "reject_failed": "No se pudo rechazar el presupuesto. Inténtelo de nuevo.",
     "save_card": "Guardar esta tarjeta para futuras facturas",
-    "save_card_consent": "Autoriza a {{company}} a cobrar en esta tarjeta para futuras facturas. Puede eliminarla en cualquier momento desde su portal de cliente."
+    "save_card_consent": "Autoriza a {{company}} a cobrar en esta tarjeta para futuras facturas. Puede eliminarla en cualquier momento desde su portal de cliente.",
+    "payment_processing": "Tu pago está en proceso",
+    "payment_processing_hint": "Un adeudo directo suele tardar unos 5 días hábiles. La factura aparecerá como pagada cuando tu banco lo confirme.",
+    "save_payment_details": "Guardar mi tarjeta o cuenta bancaria para próximas facturas",
+    "save_payment_consent": "Autorizas a {{company}} a cobrar en esta tarjeta o a adeudar en esta cuenta bancaria las próximas facturas. Puedes eliminarla cuando quieras desde tu portal de cliente."
   },
   "send_dialog": {
     "send_invoice": "Enviar factura {{number}}",
@@ -1194,7 +1202,8 @@
     "amount_error": "El importe debe ser mayor que 0",
     "apply_cash_discount": "Aplicar descuento por pronto pago",
     "cash_discount_detail": "(ahorre {{amount}} si paga antes del {{deadline}})",
-    "cash_discount_expired": "el periodo de descuento ha pasado"
+    "cash_discount_expired": "el periodo de descuento ha pasado",
+    "method_direct_debit": "Adeudo directo"
   },
   "batch": {
     "selected": "{{count}} seleccionado(s)",
@@ -1432,7 +1441,8 @@
     "remove_card": "Quitar",
     "remove_card_confirm": "¿Quitar esta tarjeta? Las próximas facturas no se cobrarán automáticamente.",
     "remove_card_failed": "No se pudo quitar la tarjeta. Inténtelo de nuevo.",
-    "card_line": "{{brand}} terminada en {{last4}}, vence {{month}}/{{year}}"
+    "card_line": "{{brand}} terminada en {{last4}}, vence {{month}}/{{year}}",
+    "sepa_line": "Adeudo directo SEPA, cuenta terminada en {{last4}}"
   },
   "feedback": {
     "button": "Comentarios",

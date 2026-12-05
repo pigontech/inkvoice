@@ -325,7 +325,9 @@
     "consolidate_source_invoices": "Source invoices (drafts)",
     "no_drafts_to_consolidate": "No drafts for this customer yet.",
     "consolidate_hint": "Select at least two drafts. The merged invoice groups line items per source on the PDF.",
-    "consolidated_from": "Consolidated from"
+    "consolidated_from": "Consolidated from",
+    "payment_processing": "Payment processing",
+    "payment_processing_hint": "A direct debit started on {{date}}. The invoice is marked paid when the bank confirms it, usually within 5 business days."
   },
   "customers": {
     "title": "Customers",
@@ -1031,7 +1033,9 @@
     "language": "Language",
     "language_hint": "Select the interface language",
     "default_theme": "Theme",
-    "default_theme_hint": "The look everyone gets unless they pick their own in the account menu. It also applies to the sign-in page and to the pages your customers open."
+    "default_theme_hint": "The look everyone gets unless they pick their own in the account menu. It also applies to the sign-in page and to the pages your customers open.",
+    "stripe_sepa_enable": "Offer SEPA Direct Debit on euro invoices",
+    "stripe_sepa_hint": "Customers pay from their bank account. A debit takes about 5 business days to settle; the invoice shows the payment as processing until then. Turn on SEPA Direct Debit in your Stripe dashboard first."
   },
   "users": {
     "title": "Users",
@@ -1142,7 +1146,11 @@
     "accept_failed": "The quote could not be accepted. Please try again.",
     "reject_failed": "The quote could not be declined. Please try again.",
     "save_card": "Save this card for future invoices",
-    "save_card_consent": "You authorise {{company}} to charge this card for future invoices. You can remove it at any time from your customer portal."
+    "save_card_consent": "You authorise {{company}} to charge this card for future invoices. You can remove it at any time from your customer portal.",
+    "payment_processing": "Your payment is processing",
+    "payment_processing_hint": "A direct debit usually takes about 5 business days. This invoice will show as paid once your bank confirms it.",
+    "save_payment_details": "Save my card or bank account for future invoices",
+    "save_payment_consent": "You authorise {{company}} to charge this card or debit this bank account for future invoices. You can remove it at any time from your customer portal."
   },
   "send_dialog": {
     "send_invoice": "Send Invoice {{number}}",
@@ -1194,7 +1202,8 @@
     "amount_error": "Amount must be greater than 0",
     "apply_cash_discount": "Apply early-payment discount",
     "cash_discount_detail": "(save {{amount}} if paid by {{deadline}})",
-    "cash_discount_expired": "discount window has passed"
+    "cash_discount_expired": "discount window has passed",
+    "method_direct_debit": "Direct debit"
   },
   "batch": {
     "selected": "{{count}} selected",
@@ -1432,7 +1441,8 @@
     "remove_card": "Remove",
     "remove_card_confirm": "Remove this card? Future invoices will not be charged automatically.",
     "remove_card_failed": "Could not remove the card. Please try again.",
-    "card_line": "{{brand}} ending {{last4}}, expires {{month}}/{{year}}"
+    "card_line": "{{brand}} ending {{last4}}, expires {{month}}/{{year}}",
+    "sepa_line": "SEPA Direct Debit, account ending {{last4}}"
   },
   "feedback": {
     "button": "Feedback",
