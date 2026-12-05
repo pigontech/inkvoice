@@ -9,7 +9,10 @@ services:
     # silently runs the stale image instead of the one CI just pushed.
     pull_policy: always
     ports:
-      - "3000:3000"
+      # Published on every host address by default. Behind a reverse proxy on
+      # this host, set HOST_BIND_ADDRESS=127.0.0.1 in .env so port 3000 is not
+      # reachable from outside, around the proxy.
+      - "${HOST_BIND_ADDRESS:-0.0.0.0}:3000:3000"
     volumes:
       - invoice-data:/app/data
     environment:
