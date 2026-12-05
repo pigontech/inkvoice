@@ -470,17 +470,20 @@ function wrapText(
   maxWidth: number,
 ): string {
   const out: string[] = [];
-  let line = "";
-  for (const word of txt.split(/\s+/)) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !line) {
-      line = candidate;
-    } else {
-      out.push(line);
-      line = word;
+  // Line breaks the user typed are kept; each line wraps on its own.
+  for (const paragraph of txt.split(/\r?\n/)) {
+    let line = "";
+    for (const word of paragraph.split(/\s+/)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !line) {
+        line = candidate;
+      } else {
+        out.push(line);
+        line = word;
+      }
     }
+    out.push(line);
   }
-  if (line) out.push(line);
   return out.join("\n");
 }
 

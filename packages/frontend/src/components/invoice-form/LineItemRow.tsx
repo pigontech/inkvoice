@@ -71,7 +71,10 @@ export function LineItemRow({
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // The catalog list stops Enter itself when it picks an entry.
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-    if ((e.target as HTMLElement).tagName !== "INPUT") return;
+    const tag = (e.target as HTMLElement).tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") return;
+    // Shift+Enter starts a new line in the item text.
+    if (tag === "TEXTAREA" && e.shiftKey) return;
     e.preventDefault();
     onEnter(index);
   };

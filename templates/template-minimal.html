@@ -147,6 +147,10 @@
         color: #1f1f1f;
       }
 
+      .items tbody td .item-text {
+        white-space: pre-line;
+      }
+
       .items tbody td .meta-line {
         font-size: 8.5pt;
         color: #888;
@@ -323,7 +327,7 @@
             {{#items}}
             <tr>
               <td class="description">
-                {{description}}
+                <span class="item-text">{{description}}</span>
                 {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_rate}}% tax{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>
@@ -341,7 +345,7 @@
             {{#items}}
             <tr>
               <td class="description">
-                {{description}}
+                <span class="item-text">{{description}}</span>
                 {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_rate}}% tax{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>

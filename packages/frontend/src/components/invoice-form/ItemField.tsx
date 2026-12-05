@@ -32,10 +32,13 @@ interface ItemFieldProps {
   "aria-describedby"?: string;
 }
 
+/** Keys the catalog list takes from the field, which in multi-line text move the caret instead. */
+const CARET_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End"]);
+
 /**
  * One field per line: typing searches the catalog, and anything that matches
  * nothing stays as a one-off description. The list hides when nothing matches,
- * so typing free text stays quiet.
+ * so typing free text stays quiet. Shift+Enter starts a new line in the text.
  */
 export function ItemField({
   id,
@@ -65,11 +68,17 @@ export function ItemField({
     >
       <Autocomplete.Input
         id={id}
+        render={<textarea rows={1} />}
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
         {...aria}
+        onKeyDown={(e) => {
+          if (CARET_KEYS.has(e.key) && e.currentTarget.value.includes("\n")) {
+            e.preventBaseUIHandler();
+          }
+        }}
         className={cn(
-          "h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-1 text-base outline-none transition-colors placeholder:text-muted-foreground md:text-sm",
+          "field-sizing-content min-h-8 w-full min-w-0 resize-none rounded-md border border-input bg-transparent px-2.5 py-[5px] text-base leading-5 outline-none transition-colors placeholder:text-muted-foreground md:text-sm",
           "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
           "aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30",
         )}

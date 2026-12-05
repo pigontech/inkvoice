@@ -104,7 +104,7 @@ Pulled from the **Settings** page.
 
 | Token                          | Notes                                                |
 | ------------------------------ | ---------------------------------------------------- |
-| `{{description}}`              | Free text from the line item.                        |
+| `{{description}}`              | Free text from the line item. May contain line breaks: give its cell `white-space: pre-line` to show them. |
 | `{{quantity}}`                 | Number — format yourself if needed.                  |
 | `{{unit}}`                     | `piece`, `hour`, `day`, etc.                         |
 | `{{unit_price}}`               | Raw number.                                          |

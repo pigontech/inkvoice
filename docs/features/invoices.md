@@ -24,7 +24,7 @@ Voided  Overdue → Paid
 
 1. Navigate to **Invoices** and click **New Invoice**
 2. Pick a customer, or add a new one from the customer list
-3. Add items: type to search your product catalog, or describe the work. Enter moves to the next line, and **Same as last time** copies the lines of the customer's last invoice
+3. Add items: type to search your product catalog, or describe the work. Enter moves to the next line, Shift+Enter starts a new line inside the item text, and **Same as last time** copies the lines of the customer's last invoice
 4. Choose when the invoice is due: on receipt, in 7 to 60 days, or on a date you pick
 5. Review the totals (subtotal, discount, subtotal after discount, tax, total). The preview beside the form shows the invoice as it will print
 6. **Send invoice** to email it, or **Save draft** to finish it later
@@ -43,7 +43,7 @@ credit note keeps the service date of the invoice it corrects; a duplicate start
 
 Each line item has:
 
-- **Description** — What you're billing for
+- **Description** — What you're billing for. It can span several lines (Shift+Enter), up to 500 characters
 - **Quantity** — How many units
 - **Unit Price** — Price per unit
 - **Unit** — The unit type (piece, hour, day, kg, etc.)
