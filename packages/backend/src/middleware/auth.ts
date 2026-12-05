@@ -9,7 +9,7 @@ import {
 } from "../services/device-session.service";
 import type { Action, Resource } from "../types/user";
 import { CURRENT_JWT_VERSION, type JWTPayload, verifyToken } from "../utils/jwt";
-import { roleAllows } from "../utils/permissions";
+import { READ_ONLY_ROLES, roleAllows } from "../utils/permissions";
 import { clientIp } from "./rate-limiter";
 
 declare module "hono" {
@@ -218,3 +218,36 @@ export function requirePermission(resource: Resource, action: Action): Middlewar
     await next();
   };
 }
+
+// Writes a read-only role still makes: previewing a template renders without
+// saving, and a person manages their own API tokens and sends feedback.
+const READ_ONLY_ALLOWED_WRITES: RegExp[] = [
+  /^\/api\/v1\/templates\/(?:[^/]+\/)?preview$/,
+  /^\/api\/v1\/api-tokens(?:\/[^/]+)?$/,
+  /^\/api\/v1\/feedback$/,
+];
+
+/** Whether the signed-in person's role may only read (see READ_ONLY_ROLES). */
+export function isReadOnlyUser(userId: string | undefined): boolean {
+  if (!userId) return false;
+  const row = getDb().query("SELECT role FROM users WHERE id = ?").get(userId) as {
+    role: string | null;
+  } | null;
+  return !!row?.role && READ_ONLY_ROLES.has(row.role);
+}
+
+/**
+ * Refuses every write from a read-only role, whatever the route's own
+ * permission check says, so a route added later can't hand one a way to
+ * create, edit, send or delete. Runs after authMiddleware.
+ */
+export const readOnlyRoleGuard: MiddlewareHandler = async (c, next) => {
+  const method = c.req.method;
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
+  if (!isReadOnlyUser(c.get("user")?.sub)) return next();
+  if (READ_ONLY_ALLOWED_WRITES.some((re) => re.test(c.req.path))) return next();
+  return c.json(
+    { success: false, error: "Your role can view and export, but not make changes" },
+    403,
+  );
+};

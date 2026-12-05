@@ -60,7 +60,7 @@ users.get("/:id", (c) => {
   return c.json({ success: true, data: user });
 });
 
-const ROLE_ENUM = z.enum(["Owner", "Admin", "Accountant", "Viewer"]);
+const ROLE_ENUM = z.enum(["Owner", "Admin", "Accountant", "Viewer", "ExternalAccountant"]);
 
 const createUserSchema = z.object({
   username: z.string().min(1).max(50),

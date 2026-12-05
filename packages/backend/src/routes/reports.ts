@@ -10,6 +10,11 @@ import {
   getPaymentLayout,
 } from "../services/accounting-export.formats";
 import * as accountingExport from "../services/accounting-export.service";
+import {
+  buildDatevFile,
+  type DatevChart,
+  defaultBankAccount,
+} from "../services/datev-export.service";
 import * as reportService from "../services/report.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { todayIso } from "../utils/date";
@@ -296,6 +301,31 @@ reports.get("/accounting-export/csv", (c) => {
   const headers = csvHeaders(`inkvoice-${stem}-${todayIso()}.csv`);
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
   return c.body(csv);
+});
+
+// DATEV Buchungsstapel (EXTF) for a German accountant: invoices and credit
+// notes, or payments, over a range inside one fiscal year. The numbers that
+// identify the accountant's DATEV client come with the request.
+reports.get("/accounting-export/datev", (c) => {
+  if (!hasPermission(c.get("user"), "invoices", "export")) {
+    return c.json({ success: false, error: "Forbidden" }, 403);
+  }
+  const q = (k: string) => c.req.query(k) ?? "";
+  const chart: DatevChart = q("chart") === "04" ? "04" : "03";
+  const accountLength = Number(q("account_length") || 4);
+  const { body, filename } = buildDatevFile(q("dataset") === "payments" ? "payments" : "invoices", {
+    consultantNumber: Number(q("consultant_number")),
+    clientNumber: Number(q("client_number")),
+    chart,
+    accountLength,
+    debtorAccount: Number(q("debtor_account") || 10 ** accountLength),
+    bankAccount: Number(q("bank_account") || defaultBankAccount(chart)),
+    from: q("date_from"),
+    to: q("date_to"),
+  });
+  c.header("Content-Type", "text/csv; charset=windows-1252");
+  c.header("Content-Disposition", `attachment; filename="${filename}"`);
+  return c.body(body as Uint8Array<ArrayBuffer>);
 });
 
 export { reports };

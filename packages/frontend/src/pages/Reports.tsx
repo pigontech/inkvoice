@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
 import { toLocalIsoDate } from "@/lib/date";
 import {
@@ -152,7 +154,22 @@ export default function Reports() {
   const [dateFrom, setDateFrom] = useState(() => fmtDate(startOfFiscalYear(now, fiscalStartMonth)));
   const [dateTo, setDateTo] = useState(() => fmtDate(now));
   const [monthsAhead, setMonthsAhead] = useState(6);
-  const [aeFormat, setAeFormat] = useState<"xero" | "quickbooks">("xero");
+  const [aeFormat, setAeFormat] = usePersistentState<"xero" | "quickbooks" | "datev">(
+    "inkvoice.reports.ae_format",
+    "xero",
+  );
+  // The numbers that identify the accountant's DATEV client rarely change,
+  // so they are kept in this browser.
+  const [datev, setDatev] = usePersistentState("inkvoice.reports.datev", {
+    consultant: "",
+    client: "",
+    chart: "03" as "03" | "04",
+    length: "4",
+    debtor: "",
+    bank: "",
+  });
+  const setDatevField = (k: keyof typeof datev, v: string) =>
+    setDatev((prev) => ({ ...prev, [k]: v }));
   const [aeSalesAccount, setAeSalesAccount] = useState("200");
   const [aeExpenseAccount, setAeExpenseAccount] = useState("400");
   const [data, setData] = useState<any>(null);
@@ -238,7 +255,25 @@ export default function Reports() {
     window.open(api.reportCsvUrl(csvReport, params), "_blank");
   };
 
-  const downloadAccounting = (dataset: "invoices" | "payments" | "expenses") => {
+  const downloadAccounting = async (dataset: "invoices" | "payments" | "expenses") => {
+    if (aeFormat === "datev") {
+      try {
+        await api.downloadDatevExport({
+          dataset,
+          date_from: dateFrom,
+          date_to: dateTo,
+          consultant_number: datev.consultant,
+          client_number: datev.client,
+          chart: datev.chart,
+          account_length: datev.length,
+          debtor_account: datev.debtor,
+          bank_account: datev.bank,
+        });
+      } catch (e) {
+        toast.error(formatApiError(e, t));
+      }
+      return;
+    }
     const params: Record<string, string> = { format: aeFormat, dataset };
     if (dateFrom) params.date_from = dateFrom;
     if (dateTo) params.date_to = dateTo;
@@ -327,14 +362,14 @@ export default function Reports() {
 
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">{t("reports.ae_format")}:</span>
-              {(["xero", "quickbooks"] as const).map((f) => (
+              {(["xero", "quickbooks", "datev"] as const).map((f) => (
                 <Button
                   key={f}
                   variant={aeFormat === f ? "default" : "outline"}
                   size="sm"
                   onClick={() => setAeFormat(f)}
                 >
-                  {f === "xero" ? "Xero" : "QuickBooks Online"}
+                  {f === "xero" ? "Xero" : f === "quickbooks" ? "QuickBooks Online" : "DATEV"}
                 </Button>
               ))}
             </div>
@@ -369,18 +404,78 @@ export default function Reports() {
               </div>
             )}
 
+            {aeFormat === "datev" && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-end gap-3">
+                  {(
+                    [
+                      ["consultant", t("reports.datev_consultant"), "29098"],
+                      ["client", t("reports.datev_client"), "55003"],
+                      ["length", t("reports.datev_length"), "4"],
+                      [
+                        "debtor",
+                        t("reports.datev_debtor"),
+                        String(10 ** (Number(datev.length) || 4)),
+                      ],
+                      ["bank", t("reports.datev_bank"), datev.chart === "04" ? "1800" : "1200"],
+                    ] as const
+                  ).map(([k, label, placeholder]) => (
+                    <div key={k} className="space-y-1">
+                      <label className="text-xs text-muted-foreground" htmlFor={`datev-${k}`}>
+                        {label}
+                      </label>
+                      <Input
+                        id={`datev-${k}`}
+                        inputMode="numeric"
+                        value={datev[k]}
+                        placeholder={placeholder}
+                        onChange={(e) => setDatevField(k, e.target.value.replace(/\D/g, ""))}
+                        className="w-32"
+                      />
+                    </div>
+                  ))}
+                  <div className="space-y-1">
+                    <span className="block text-xs text-muted-foreground">
+                      {t("reports.datev_chart")}
+                    </span>
+                    <div className="flex gap-1">
+                      {(["03", "04"] as const).map((c) => (
+                        <Button
+                          key={c}
+                          variant={datev.chart === c ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setDatevField("chart", c)}
+                        >
+                          SKR{c}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">{t("reports.datev_hint")}</p>
+              </div>
+            )}
+
             <div className="divide-y rounded-md border">
               {(
                 [
                   {
                     ds: "invoices",
                     label: t("reports.ae_invoices"),
-                    hint: t("reports.ae_invoices_hint"),
+                    hint: t(
+                      aeFormat === "datev"
+                        ? "reports.datev_invoices_hint"
+                        : "reports.ae_invoices_hint",
+                    ),
                   },
                   {
                     ds: "payments",
                     label: t("reports.ae_payments"),
-                    hint: t("reports.ae_payments_hint"),
+                    hint: t(
+                      aeFormat === "datev"
+                        ? "reports.datev_payments_hint"
+                        : "reports.ae_payments_hint",
+                    ),
                   },
                   {
                     ds: "expenses",
@@ -388,17 +483,20 @@ export default function Reports() {
                     hint: t("reports.ae_expenses_hint"),
                   },
                 ] as const
-              ).map((row) => (
-                <div key={row.ds} className="flex items-center justify-between gap-4 p-3">
-                  <div>
-                    <p className="text-sm font-medium">{row.label}</p>
-                    <p className="text-xs text-muted-foreground">{row.hint}</p>
+              )
+                // DATEV gets invoices and payments; expenses come from the receipts.
+                .filter((row) => aeFormat !== "datev" || row.ds !== "expenses")
+                .map((row) => (
+                  <div key={row.ds} className="flex items-center justify-between gap-4 p-3">
+                    <div>
+                      <p className="text-sm font-medium">{row.label}</p>
+                      <p className="text-xs text-muted-foreground">{row.hint}</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => downloadAccounting(row.ds)}>
+                      <Download className="h-4 w-4 mr-2" /> {t("reports.ae_download")}
+                    </Button>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => downloadAccounting(row.ds)}>
-                    <Download className="h-4 w-4 mr-2" /> {t("reports.ae_download")}
-                  </Button>
-                </div>
-              ))}
+                ))}
             </div>
 
             <p className="text-xs text-muted-foreground">{t("reports.ae_docs_hint")}</p>
