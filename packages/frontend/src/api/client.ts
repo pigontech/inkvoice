@@ -893,7 +893,7 @@ export const api = {
 
   // CSV Import
   previewCsvImport: async (
-    resource: "customers" | "products" | "expenses",
+    resource: "customers" | "products" | "expenses" | "invoices",
     file: File,
   ): Promise<{
     success: boolean;
@@ -911,7 +911,7 @@ export const api = {
     return request(`/${resource}/import/preview`, { method: "POST", body: formData });
   },
   runCsvImport: (
-    resource: "customers" | "products" | "expenses",
+    resource: "customers" | "products" | "expenses" | "invoices",
     payload: { csv: string; mapping: Record<string, string>; dry_run: boolean },
   ) =>
     request<{
@@ -920,6 +920,9 @@ export const api = {
         dry_run?: boolean;
         would_create?: number;
         created?: number;
+        new_customers?: number;
+        customers_created?: number;
+        skipped_existing?: number;
         failed?: number;
         errors: { row: number; reason: string }[];
         first_preview?: Record<string, unknown>[];

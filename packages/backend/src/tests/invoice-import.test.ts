@@ -1,0 +1,434 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { unlinkSync } from "node:fs";
+import type { Hono } from "hono";
+import { createApp } from "../app";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
+import { runMigrations } from "../database/migrations";
+import { seed } from "../database/seed";
+import { createToken } from "../services/api-token.service";
+import { createCustomer } from "../services/customer.service";
+import {
+  detectDateOrder,
+  mapStatus,
+  parseAmount,
+  parseDate,
+  suggestInvoiceImportMapping,
+} from "../services/invoice-import.service";
+import { applyLateFees } from "../services/late-fee.service";
+import { resetEnvCache } from "../utils/env";
+
+const TEST_DB = "./data/test-invoice-import.db";
+let app: Hono;
+let token: string;
+let viewerToken: string;
+
+// Invoice Ninja v5's invoice export, default columns in order (from its
+// export code), trimmed of the custom-value columns.
+const NINJA_HEADERS = [
+  "Client Name",
+  "Client Currency",
+  "Invoice Invoice Number",
+  "Invoice Subtotal",
+  "Invoice Amount",
+  "Invoice Balance",
+  "Invoice Paid to Date",
+  "Invoice PO Number",
+  "Invoice Date",
+  "Invoice Due Date",
+  "Invoice Terms",
+  "Invoice Footer",
+  "Invoice Status",
+  "Invoice Public Notes",
+  "Invoice Private Notes",
+  "Invoice Tax Amount",
+];
+
+function csvLine(cells: string[]): string {
+  return cells.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",");
+}
+
+function ninjaRow(v: {
+  client: string;
+  currency?: string;
+  number: string;
+  subtotal: string;
+  amount: string;
+  paid: string;
+  date: string;
+  due?: string;
+  status: string;
+  tax: string;
+}): string {
+  return csvLine([
+    v.client,
+    v.currency ?? "EUR",
+    v.number,
+    v.subtotal,
+    v.amount,
+    "",
+    v.paid,
+    "",
+    v.date,
+    v.due ?? "",
+    "",
+    "",
+    v.status,
+    "",
+    "",
+    v.tax,
+  ]);
+}
+
+async function call(path: string, body: unknown, bearer = token) {
+  return app.request(`/api/v1${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` },
+    body: JSON.stringify(body),
+  });
+}
+
+async function importCsv(csv: string, dryRun: boolean, mapping?: Record<string, string>) {
+  const headers = csv.split("\n")[0].split(",");
+  const res = await call("/invoices/import", {
+    csv,
+    mapping: mapping ?? suggestInvoiceImportMapping(headers),
+    dry_run: dryRun,
+  });
+  return { status: res.status, body: (await res.json()) as any };
+}
+
+function invoiceByNumber(number: string) {
+  return getDb()
+    .query(
+      `SELECT i.*, c.name AS customer_name FROM invoices i JOIN customers c ON c.id = i.customer_id
+       WHERE i.invoice_number = ?`,
+    )
+    .get(number) as Record<string, any> | null;
+}
+
+beforeAll(async () => {
+  process.env.DATABASE_PATH = TEST_DB;
+  process.env.ADMIN_USER = "admin";
+  process.env.ADMIN_PASS = "testpass123";
+  process.env.JWT_SECRET = "test-secret-key-that-is-at-least-32-chars-long";
+  process.env.RATE_LIMIT_ENABLED = "false";
+  resetEnvCache();
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      unlinkSync(`${TEST_DB}${suffix}`);
+    } catch {}
+  }
+  initDatabase();
+  runMigrations();
+  await seed();
+  app = createApp();
+  const db = getDb();
+  const adminId = (
+    db.query("SELECT id FROM users WHERE username = 'admin'").get() as { id: string }
+  ).id;
+  token = createToken(adminId, "import", []).token;
+  db.run(
+    "INSERT INTO users (id, username, password_hash, is_admin, is_active, role) VALUES ('imp-viewer', 'imp-viewer', 'x', 0, 1, 'Viewer')",
+  );
+  viewerToken = createToken("imp-viewer", "viewer", []).token;
+});
+
+afterAll(() => {
+  closeDatabase();
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      unlinkSync(`${TEST_DB}${suffix}`);
+    } catch {}
+  }
+});
+
+describe("value parsing", () => {
+  test("amounts in the formats exports use", () => {
+    expect(parseAmount("1,234.50")).toBe(1234.5);
+    expect(parseAmount("1.234,50")).toBe(1234.5);
+    expect(parseAmount("$1,250")).toBe(1250);
+    expect(parseAmount("12,50 €")).toBe(12.5);
+    expect(parseAmount("(40.00)")).toBe(-40);
+    expect(parseAmount("-5")).toBe(-5);
+    expect(parseAmount("1 000,00")).toBe(1000);
+    expect(parseAmount("")).toBeNull();
+    expect(parseAmount("n/a")).toBeNull();
+  });
+
+  test("dates, with the day/month order read from the file", () => {
+    expect(parseDate("2026-03-04", "mdy")).toBe("2026-03-04");
+    expect(parseDate("2026-03-04 10:00:00", "dmy")).toBe("2026-03-04");
+    expect(parseDate("03/04/2026", "mdy")).toBe("2026-03-04");
+    expect(parseDate("03/04/2026", "dmy")).toBe("2026-04-03");
+    expect(parseDate("4.3.26", "dmy")).toBe("2026-03-04");
+    expect(parseDate("Mar 4, 2026", "dmy")).toBe("2026-03-04");
+    expect(parseDate("4 March 2026", "mdy")).toBe("2026-03-04");
+    expect(parseDate("31/02/2026", "dmy")).toBeNull();
+    expect(detectDateOrder(["03/04/2026", "25/04/2026"])).toBe("dmy");
+    expect(detectDateOrder(["03/04/2026", "04/25/2026"])).toBe("mdy");
+    expect(detectDateOrder(["03/04/2026"], "DD.MM.YYYY")).toBe("dmy");
+    expect(detectDateOrder(["03/04/2026"])).toBe("mdy");
+  });
+
+  test("statuses", () => {
+    expect(mapStatus("Draft")).toBe("draft");
+    expect(mapStatus("Sent")).toBe("sent");
+    expect(mapStatus("late")).toBe("sent");
+    expect(mapStatus("Paid")).toBe("paid");
+    expect(mapStatus("Partial/Deposit")).toBe("partially_paid");
+    expect(mapStatus("Cancelled")).toBe("void");
+    expect(mapStatus("Reversed")).toBe("void");
+    expect(mapStatus("written-off")).toBe("void");
+    expect(mapStatus("")).toBeNull();
+  });
+});
+
+describe("suggested mapping", () => {
+  test("Invoice Ninja's invoice export maps without help", () => {
+    const m = suggestInvoiceImportMapping(NINJA_HEADERS);
+    const byHeader = Object.fromEntries(Object.entries(m).map(([i, f]) => [NINJA_HEADERS[+i], f]));
+    expect(byHeader).toEqual({
+      "Client Name": "customer_name",
+      "Client Currency": "currency",
+      "Invoice Invoice Number": "invoice_number",
+      "Invoice Subtotal": "subtotal",
+      "Invoice Amount": "total",
+      "Invoice Paid to Date": "amount_paid",
+      "Invoice Date": "issue_date",
+      "Invoice Due Date": "due_date",
+      "Invoice Status": "status",
+      "Invoice Public Notes": "notes",
+      "Invoice Tax Amount": "tax",
+    });
+  });
+
+  test("Invoice Ninja's line item columns", () => {
+    const headers = [
+      "Invoice Invoice Number",
+      "Item Quantity",
+      "Item Cost",
+      "Item Product",
+      "Item Notes",
+      "Item Tax Rate 1",
+    ];
+    expect(suggestInvoiceImportMapping(headers)).toEqual({
+      "0": "invoice_number",
+      "1": "quantity",
+      "2": "unit_price",
+      "4": "description",
+      "5": "tax_rate",
+    });
+  });
+
+  test("generic names, each field to one column", () => {
+    const headers = [
+      "Invoice #",
+      "Client",
+      "Issue Date",
+      "Due Date",
+      "Amount",
+      "Total",
+      "Paid Amount",
+      "Currency",
+    ];
+    const m = suggestInvoiceImportMapping(headers);
+    expect(m["0"]).toBe("invoice_number");
+    expect(m["1"]).toBe("customer_name");
+    expect(m["2"]).toBe("issue_date");
+    expect(m["5"]).toBe("total");
+    expect(m["4"]).toBeUndefined();
+    expect(m["6"]).toBe("amount_paid");
+  });
+});
+
+describe("import from an Invoice Ninja export", () => {
+  const csv = [
+    csvLine(NINJA_HEADERS),
+    ninjaRow({
+      client: "Nordwind GmbH",
+      number: "0001",
+      subtotal: "1.000,00",
+      amount: "1.190,00",
+      paid: "1.190,00",
+      date: "2026-01-05",
+      due: "2026-01-19",
+      status: "Paid",
+      tax: "190,00",
+    }),
+    ninjaRow({
+      client: "Nordwind GmbH",
+      number: "0002",
+      subtotal: "500,00",
+      amount: "595,00",
+      paid: "200,00",
+      date: "2026-02-01",
+      status: "Partial/Deposit",
+      tax: "95,00",
+    }),
+    ninjaRow({
+      client: "Blue Fern Ltd",
+      currency: "GBP",
+      number: "0003",
+      subtotal: "250,00",
+      amount: "250,00",
+      paid: "0,00",
+      date: "2026-02-10",
+      due: "2026-03-10",
+      status: "Sent",
+      tax: "0,00",
+    }),
+    ninjaRow({
+      client: "Blue Fern Ltd",
+      currency: "GBP",
+      number: "0004",
+      subtotal: "80,00",
+      amount: "80,00",
+      paid: "0,00",
+      date: "2026-02-11",
+      status: "Draft",
+      tax: "0,00",
+    }),
+    ninjaRow({
+      client: "existing customer",
+      number: "0005",
+      subtotal: "100,00",
+      amount: "100,00",
+      paid: "0,00",
+      date: "2026-02-12",
+      status: "Cancelled",
+      tax: "0,00",
+    }),
+    csvLine(["", "", "", "", "2.215,00"]),
+  ].join("\n");
+
+  test("a Viewer can't import", async () => {
+    const res = await call("/invoices/import", { csv, mapping: {}, dry_run: true }, viewerToken);
+    expect(res.status).toBe(403);
+  });
+
+  test("a mapping without the required fields is a 400", async () => {
+    const { status, body } = await importCsv(csv, true, { "2": "invoice_number" });
+    expect(status).toBe(400);
+    expect(body.error).toContain("customer_name");
+  });
+
+  test("the dry run counts invoices and new customers and writes nothing", async () => {
+    createCustomer({ name: "Existing Customer" });
+    const { status, body } = await importCsv(csv, true);
+    expect(status).toBe(200);
+    expect(body.data.errors).toEqual([]);
+    expect(body.data.would_create).toBe(5);
+    expect(body.data.new_customers).toBe(2);
+    expect(invoiceByNumber("0001")).toBeNull();
+  });
+
+  test("the import keeps numbers, dates, money and status, and sends nothing", async () => {
+    const { body } = await importCsv(csv, false);
+    expect(body.data).toMatchObject({ created: 5, customers_created: 2, failed: 0 });
+
+    const paid = invoiceByNumber("0001")!;
+    expect(paid).toMatchObject({
+      status: "paid",
+      customer_name: "Nordwind GmbH",
+      issue_date: "2026-01-05",
+      due_date: "2026-01-19",
+      subtotal: 1000,
+      tax_total: 190,
+      total: 1190,
+      amount_paid: 1190,
+      currency: "EUR",
+      is_published: 0,
+    });
+    const partial = invoiceByNumber("0002")!;
+    expect(partial).toMatchObject({ status: "partially_paid", amount_paid: 200, total: 595 });
+    expect(invoiceByNumber("0003")).toMatchObject({
+      status: "sent",
+      currency: "GBP",
+      amount_paid: 0,
+      late_fee_blocked: 1,
+    });
+    expect(invoiceByNumber("0004")).toMatchObject({ status: "draft" });
+    // Matched to the customer that already existed, whatever the case.
+    expect(invoiceByNumber("0005")).toMatchObject({
+      status: "voided",
+      customer_name: "Existing Customer",
+    });
+
+    const nordwind = getDb()
+      .query("SELECT COUNT(*) AS n FROM customers WHERE name = 'Nordwind GmbH'")
+      .get() as { n: number };
+    expect(nordwind.n).toBe(1);
+    const payment = getDb()
+      .query("SELECT amount, payment_date FROM payments WHERE invoice_id = ?")
+      .get(paid.id) as { amount: number; payment_date: string };
+    // No paid date in the file: the due date stands in for it.
+    expect(payment).toEqual({ amount: 1190, payment_date: "2026-01-19" });
+  });
+
+  test("importing the same file again skips every invoice", async () => {
+    const { body } = await importCsv(csv, true);
+    expect(body.data.would_create).toBe(0);
+    expect(body.data.skipped_existing).toBe(5);
+  });
+
+  test("late fees leave imported overdue invoices alone", async () => {
+    const db = getDb();
+    for (const [k, v] of [
+      ["late_fee_enabled", "true"],
+      ["late_fee_type", "fixed"],
+      ["late_fee_value", "25"],
+    ]) {
+      db.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [k, v]);
+    }
+    db.run("UPDATE invoices SET status = 'overdue' WHERE invoice_number = '0003'");
+    expect(applyLateFees()).toBe(0);
+    expect(invoiceByNumber("0003")?.total).toBe(250);
+    db.run("UPDATE settings SET value = 'false' WHERE key = 'late_fee_enabled'");
+  });
+});
+
+describe("import with line items", () => {
+  test("rows sharing a number become one invoice, in the file's day-first dates", async () => {
+    const csv = [
+      "Invoice Number,Client,Issue Date,Description,Quantity,Unit Price,Tax Rate,Total",
+      "L-100,Line Co,25/03/2026,Design,10,80,20,1060.00",
+      "L-100,Line Co,25/03/2026,Hosting,1,100,0,",
+      "L-101,Line Co,26/03/2026,Support,2,50,0,100",
+    ].join("\n");
+    const { body } = await importCsv(csv, false);
+    expect(body.data).toMatchObject({ created: 2, failed: 0 });
+    const inv = invoiceByNumber("L-100")!;
+    expect(inv).toMatchObject({
+      issue_date: "2026-03-25",
+      subtotal: 900,
+      tax_total: 160,
+      total: 1060,
+    });
+    const items = getDb()
+      .query(
+        "SELECT description, quantity, unit_price, tax_rate FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order",
+      )
+      .all(inv.id);
+    expect(items).toEqual([
+      { description: "Design", quantity: 10, unit_price: 80, tax_rate: 20 },
+      { description: "Hosting", quantity: 1, unit_price: 100, tax_rate: 0 },
+    ]);
+  });
+
+  test("an invoice whose lines don't add up to its total is reported, not imported", async () => {
+    const csv = [
+      "Invoice Number,Client,Issue Date,Description,Quantity,Unit Price,Total",
+      "M-1,Mismatch Co,2026-04-01,Work,1,100,150",
+      "M-2,Mismatch Co,2026-04-01,Work,1,100,100",
+      "M-3,Mismatch Co,someday,Work,1,100,100",
+    ].join("\n");
+    const { body } = await importCsv(csv, false);
+    expect(body.data.created).toBe(1);
+    expect(body.data.errors.map((e: { reason: string }) => e.reason)).toEqual([
+      "M-1: Line items add up to 100, but the total is 150",
+      'M-3: Unreadable issue date "someday"',
+    ]);
+    expect(invoiceByNumber("M-1")).toBeNull();
+    expect(invoiceByNumber("M-2")).not.toBeNull();
+  });
+});

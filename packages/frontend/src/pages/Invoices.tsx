@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -19,6 +20,7 @@ import {
   useColumnVisibility,
 } from "@/components/shared/ColumnVisibilityMenu";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CsvImportDialog } from "@/components/shared/CsvImportDialog";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { type CurrentFilters, SavedFiltersMenu } from "@/components/shared/SavedFiltersMenu";
@@ -85,6 +87,7 @@ export default function Invoices() {
   const [searchParams] = useSearchParams();
   const can = useCan();
   const canCreate = can("invoices", "create");
+  const [importOpen, setImportOpen] = useState(false);
 
   const isNew = location.pathname === "/invoices/new";
   const isEdit = location.pathname.endsWith("/edit");
@@ -297,6 +300,11 @@ export default function Invoices() {
                 setPage(1);
               }}
             />
+            {canCreate && can("customers", "create") && (
+              <Button variant="outline" onClick={() => setImportOpen(true)}>
+                <Upload className="h-4 w-4 mr-2" /> {t("import.import_button")}
+              </Button>
+            )}
             {can("invoices", "export") && (
               <Button
                 variant="outline"
@@ -686,6 +694,12 @@ export default function Invoices() {
         }
         onConfirm={executeBatch}
         loading={batchLoading}
+      />
+      <CsvImportDialog
+        resource="invoices"
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={fetchInvoices}
       />
     </div>
   );

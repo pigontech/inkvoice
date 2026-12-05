@@ -13,12 +13,21 @@ import {
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 
-type Resource = "customers" | "products" | "expenses";
+type Resource = "customers" | "products" | "expenses" | "invoices";
 
 const TITLE_KEYS: Record<Resource, string> = {
   customers: "import.title_customers",
   products: "import.title_products",
   expenses: "import.title_expenses",
+  invoices: "import.title_invoices",
+};
+
+// The fields a mapping must include, as the server checks them.
+const REQUIRED_FIELDS: Record<Resource, string[]> = {
+  customers: ["name"],
+  products: ["name"],
+  expenses: ["amount"],
+  invoices: ["invoice_number", "customer_name", "issue_date"],
 };
 
 interface PreviewData {
@@ -31,6 +40,8 @@ interface PreviewData {
 
 interface DryRunResult {
   would_create: number;
+  new_customers?: number;
+  skipped_existing?: number;
   errors: { row: number; reason: string }[];
 }
 
@@ -108,6 +119,8 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
       }
       setDryRun({
         would_create: res.data.would_create ?? 0,
+        new_customers: res.data.new_customers,
+        skipped_existing: res.data.skipped_existing,
         errors: res.data.errors ?? [],
       });
       setStep("preview");
@@ -144,7 +157,9 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
     }
   };
 
-  const isMappingValid = Object.values(mapping).includes("name");
+  const mappedFields = Object.values(mapping);
+  const missingFields = REQUIRED_FIELDS[resource].filter((f) => !mappedFields.includes(f));
+  const isMappingValid = missingFields.length === 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -156,6 +171,9 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
         {step === "upload" && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">{t("import.upload_description")}</p>
+            {resource === "invoices" && (
+              <p className="text-sm text-muted-foreground">{t("import.invoices_hint")}</p>
+            )}
             <label
               htmlFor={`csv-file-${resource}`}
               className="flex flex-col items-center justify-center border-2 border-dashed border-border rounded-md p-8 cursor-pointer hover:bg-accent/50 transition-colors"
@@ -235,7 +253,8 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
             </div>
             {!isMappingValid && (
               <p className="text-sm text-destructive flex items-center gap-1.5">
-                <AlertCircle className="h-4 w-4" /> {t("import.name_required")}
+                <AlertCircle className="h-4 w-4" />{" "}
+                {t("import.required_fields", { fields: missingFields.join(", ") })}
               </p>
             )}
           </div>
@@ -251,6 +270,16 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                 })}
               </span>
             </div>
+            {!!dryRun.new_customers && (
+              <p className="text-sm text-muted-foreground">
+                {t("import.invoices_new_customers", { count: String(dryRun.new_customers) })}
+              </p>
+            )}
+            {!!dryRun.skipped_existing && (
+              <p className="text-sm text-muted-foreground">
+                {t("import.invoices_skipped", { count: String(dryRun.skipped_existing) })}
+              </p>
+            )}
             {dryRun.errors.length > 0 && (
               <div className="space-y-1">
                 <p className="text-sm font-medium text-destructive flex items-center gap-1.5">
