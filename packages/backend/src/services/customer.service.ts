@@ -85,6 +85,13 @@ export function listCustomers(
   };
 }
 
+/** How many customers there are, with no filter applied: the size of the whole list. */
+export function countCustomers(): { total: number } {
+  const db = getDb();
+  const all = db.query("SELECT COUNT(*) as count FROM customers").get() as { count: number };
+  return { total: all.count };
+}
+
 export function listCustomersForExport(params: { search?: string; tags?: string }): Customer[] {
   const db = getDb();
   const conditions: string[] = [];

@@ -10,11 +10,31 @@ GET /api/v1/products
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `category` | string | Filter by category |
-| `is_active` | boolean | Filter active/inactive products |
-| `search` | string | Search by name, description, or SKU |
+| `category` | string | Filter by category name |
+| `active` | boolean | `true` for active products, `false` for inactive ones |
+| `search` | string | Search by name or SKU |
 | `page` | number | Page number |
 | `limit` | number | Items per page |
+
+## Count Products by Category
+
+```
+GET /api/v1/products/counts
+```
+
+Takes the list's `search` and returns how many products match it in each
+category (by category name, custom categories included), plus the size of the
+whole list. A `category` in the query is ignored.
+
+```json
+{
+  "success": true,
+  "data": {
+    "by_category": { "service": 6, "goods": 3, "Hardware": 2 },
+    "total": 11
+  }
+}
+```
 
 ## Create Product
 

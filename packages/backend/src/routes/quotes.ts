@@ -55,6 +55,16 @@ quotes.get("/", requirePermission("invoices", "read"), (c) => {
   return c.json({ success: true, data });
 });
 
+quotes.get("/counts", requirePermission("invoices", "read"), (c) => {
+  const data = quoteService.countQuotes({
+    customer_id: c.req.query("customer_id"),
+    from: c.req.query("from"),
+    to: c.req.query("to"),
+    search: c.req.query("search"),
+  });
+  return c.json({ success: true, data });
+});
+
 quotes.get("/next-number", requirePermission("invoices", "read"), (c) => {
   const number = quoteService.getNextNumber();
   return c.json({ success: true, data: { number } });

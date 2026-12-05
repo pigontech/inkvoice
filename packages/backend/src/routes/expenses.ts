@@ -16,12 +16,24 @@ expenses.get("/", requirePermission("expenses", "read"), (c) => {
   const data = expenseService.listExpenses({
     category: c.req.query("category"),
     billable: c.req.query("billable"),
+    billed: c.req.query("billed"),
     customer_id: c.req.query("customer_id"),
     search: c.req.query("search"),
     date_from: c.req.query("date_from"),
     date_to: c.req.query("date_to"),
     page,
     limit,
+  });
+  return c.json({ success: true, data });
+});
+
+expenses.get("/counts", requirePermission("expenses", "read"), (c) => {
+  const data = expenseService.countExpenses({
+    category: c.req.query("category"),
+    customer_id: c.req.query("customer_id"),
+    search: c.req.query("search"),
+    date_from: c.req.query("date_from"),
+    date_to: c.req.query("date_to"),
   });
   return c.json({ success: true, data });
 });
@@ -47,6 +59,7 @@ expenses.get("/export/csv", requirePermission("expenses", "export"), (c) => {
   const rows = expenseService.listExpensesForExport({
     category: c.req.query("category"),
     billable: c.req.query("billable"),
+    billed: c.req.query("billed"),
     customer_id: c.req.query("customer_id"),
     search: c.req.query("search"),
     date_from: c.req.query("date_from"),

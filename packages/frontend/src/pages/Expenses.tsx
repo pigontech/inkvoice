@@ -1,8 +1,8 @@
-import { Download, Pencil, Plus, Receipt, Search, Trash2, Upload } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Download, Pencil, Plus, Receipt, SearchX, Trash2, Upload } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { api, type ExpenseCounts } from "@/api/client";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import {
   ColumnVisibilityMenu,
@@ -10,7 +10,17 @@ import {
 } from "@/components/shared/ColumnVisibilityMenu";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CsvImportDialog } from "@/components/shared/CsvImportDialog";
+import { DateRangeFilter, useDateRangeLabel } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { FilterChip } from "@/components/shared/FilterChip";
+import {
+  FilterChipsBar,
+  ListToolbar,
+  PageAction,
+  PageHeader,
+  SearchField,
+} from "@/components/shared/ListPage";
+import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import {
   SortableColumnHeader,
   type SortState,
@@ -19,11 +29,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
+import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
@@ -31,14 +41,44 @@ import { isRecordId } from "@/lib/record-id";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import ExpenseForm from "@/pages/ExpenseForm";
 
+// Billable holds every expense to re-bill to a customer; Unbilled the ones not
+// yet on an invoice.
 type BillableFilter = "all" | "billable" | "unbilled";
+const BILLING_TABS: { value: BillableFilter; labelKey: string }[] = [
+  { value: "all", labelKey: "expenses.tab_all" },
+  { value: "billable", labelKey: "expenses.tab_billable" },
+  { value: "unbilled", labelKey: "expenses.tab_unbilled" },
+];
+
+/** The list filters other than the tab, as query parameters. */
+function filterParams(search: string, dateRange: { from?: string; to?: string }) {
+  const params: Record<string, string> = {};
+  if (search) params.search = search;
+  if (dateRange.from) params.date_from = dateRange.from;
+  if (dateRange.to) params.date_to = dateRange.to;
+  return params;
+}
+
+/** The tab, as query parameters. */
+function tabParams(tab: BillableFilter): Record<string, string> {
+  if (tab === "billable") return { billable: "true" };
+  if (tab === "unbilled") return { billable: "true", billed: "false" };
+  return {};
+}
 
 export default function Expenses() {
   const { t } = useTranslation();
+  const plural = usePlural();
+  const formatCount = useFormatCount();
   const [expenses, setExpenses] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
+  // The tab the rows on screen belong to.
+  const [loadedView, setLoadedView] = useState<BillableFilter | null>(null);
+  const [counts, setCounts] = useState<ExpenseCounts | null>(null);
+  const [countsVersion, setCountsVersion] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
   const [billable, setBillable] = useState<BillableFilter>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortState | null>(null);
@@ -59,18 +99,48 @@ export default function Expenses() {
   const isNew = location.pathname === "/expenses/new";
   const isForm = isNew || (!!id && isRecordId(id));
 
+  // Typing in the search sends a request per key; only the latest one may land.
+  const listRequest = useRef(0);
   const fetchExpenses = useCallback(async () => {
-    const params: Record<string, string> = { page: String(page), limit: "20" };
-    if (search) params.search = search;
-    if (billable !== "all") params.billable = billable === "billable" ? "true" : "false";
-    const res = await api.listExpenses(params);
+    const request = ++listRequest.current;
+    const res = await api.listExpenses({
+      page: String(page),
+      limit: "20",
+      ...filterParams(search, dateRange),
+      ...tabParams(billable),
+    });
+    if (request !== listRequest.current) return;
     setExpenses(res.data.items);
     setTotal(res.data.total);
-  }, [page, search, billable]);
+    setLoadedView(billable);
+  }, [page, search, dateRange, billable]);
 
   useEffect(() => {
     if (!isForm) fetchExpenses();
   }, [fetchExpenses, isForm]);
+
+  // The tab numbers follow the other filters, not the tab itself.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: countsVersion asks for a refetch after a change
+  useEffect(() => {
+    if (isForm) return;
+    let cancelled = false;
+    api
+      .getExpenseCounts(filterParams(search, dateRange))
+      .then((res) => {
+        if (!cancelled) setCounts(res.data);
+      })
+      .catch(() => {
+        // The tabs work without numbers.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isForm, search, dateRange, countsVersion]);
+  // After a change, the rows and the numbers both need a new look.
+  const refresh = () => {
+    fetchExpenses();
+    setCountsVersion((v) => v + 1);
+  };
 
   const [highlightId, setHighlightId] = useState<string | null>(null);
   useEffect(() => {
@@ -84,6 +154,8 @@ export default function Expenses() {
   }, [isForm]);
 
   useNewEntityShortcut(() => navigate("/expenses/new"), canCreate && !isForm);
+
+  const { label: dateLabel, active: dateActive } = useDateRangeLabel(dateRange);
 
   const expenseColumns = [
     { key: "expense_date", label: t("expenses.date"), required: true },
@@ -136,7 +208,7 @@ export default function Expenses() {
     try {
       await api.deleteExpense(deleteConfirm.id);
       toast.success(t("expenses.expense_deleted"));
-      fetchExpenses();
+      refresh();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
     } finally {
@@ -154,7 +226,7 @@ export default function Expenses() {
       if (res.data.failed > 0)
         toast.error(t("expenses.batch_delete_failed", { count: res.data.failed }));
       setSelected(new Set());
-      fetchExpenses();
+      refresh();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
     } finally {
@@ -163,72 +235,79 @@ export default function Expenses() {
     }
   };
 
+  const hasFilters = dateActive || !!search;
+  // Until this tab's rows arrive, the total on screen is the last tab's.
+  const loaded = loadedView === billable;
+  const clearFilters = () => {
+    setSearch("");
+    setDateRange({});
+    setPage(1);
+  };
+  const tabCount = (tab: BillableFilter) => {
+    if (!counts) return undefined;
+    const { not_billable, unbilled, billed } = counts.by_billing;
+    if (tab === "billable") return unbilled + billed;
+    if (tab === "unbilled") return unbilled;
+    return not_billable + unbilled + billed;
+  };
+  const billingTabs = BILLING_TABS.map((tab) => ({
+    value: tab.value,
+    label: t(tab.labelKey),
+    count: tabCount(tab.value),
+  }));
+  const selectTab = (value: string) => {
+    setBillable(value as BillableFilter);
+    setPage(1);
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-          {t("expenses.title")}
-        </h1>
-        <div className="flex flex-auto flex-wrap items-center justify-end gap-2">
-          {canCreate && (
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
-              <Upload className="h-4 w-4 mr-2" /> {t("import.import_button")}
-            </Button>
-          )}
-          {can("expenses", "export") && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                const params: Record<string, string> = {};
-                if (search) params.search = search;
-                if (billable !== "all")
-                  params.billable = billable === "billable" ? "true" : "false";
-                window.open(api.exportCsvUrl("expenses", params), "_blank");
-              }}
-            >
-              <Download className="h-4 w-4 mr-2" /> {t("common.export_csv")}
-            </Button>
-          )}
-          {canCreate && (
-            <Button
-              onClick={() => navigate("/expenses/new")}
-              title={`${t("expenses.add_expense")} (N)`}
-            >
-              <Plus className="h-4 w-4 mr-2" /> {t("expenses.add_expense")}
-            </Button>
-          )}
-          <ColumnVisibilityMenu storageKey="inkvoice-cols-expenses" columns={expenseColumns} />
-        </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Tabs
-          value={billable}
-          onValueChange={(v) => {
-            setBillable(v as BillableFilter);
-            setPage(1);
-          }}
-        >
-          <TabsList>
-            <TabsTrigger value="all">{t("expenses.tab_all")}</TabsTrigger>
-            <TabsTrigger value="billable">{t("expenses.tab_billable")}</TabsTrigger>
-            <TabsTrigger value="unbilled">{t("expenses.tab_unbilled")}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="relative max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t("expenses.search_placeholder")}
-            aria-label={t("common.search")}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            className="pl-9"
+      <PageHeader
+        title={t("expenses.title")}
+        count={counts ? plural("expenses.expense_count", counts.total) : null}
+      >
+        {canCreate && (
+          <PageAction
+            variant="outline"
+            icon={Upload}
+            label={t("import.import_button")}
+            onClick={() => setImportOpen(true)}
           />
-        </div>
-      </div>
+        )}
+        {can("expenses", "export") && (
+          <PageAction
+            variant="outline"
+            icon={Download}
+            label={t("common.export_csv")}
+            onClick={() =>
+              window.open(
+                api.exportCsvUrl("expenses", {
+                  ...filterParams(search, dateRange),
+                  ...tabParams(billable),
+                }),
+                "_blank",
+              )
+            }
+          />
+        )}
+        {canCreate && (
+          <PageAction
+            icon={Plus}
+            label={t("expenses.add_expense")}
+            title={`${t("expenses.add_expense")} (N)`}
+            onClick={() => navigate("/expenses/new")}
+          />
+        )}
+      </PageHeader>
+
+      <Tabs value={billable} onValueChange={(v) => selectTab(String(v))}>
+        <OverflowTabsList
+          tabs={billingTabs}
+          value={billable}
+          onValueChange={selectTab}
+          moreLabel={t("common.more")}
+        />
+      </Tabs>
 
       <BatchActionToolbar selectedCount={selected.size} onClear={() => setSelected(new Set())}>
         <Button size="xs" variant="destructive" onClick={() => setBatchDeleteOpen(true)}>
@@ -237,6 +316,69 @@ export default function Expenses() {
       </BatchActionToolbar>
 
       <div className="table-panel">
+        <ListToolbar>
+          <SearchField
+            placeholder={t("expenses.search_placeholder")}
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
+          <DateRangeFilter
+            value={dateRange}
+            onChange={(r) => {
+              setDateRange(r);
+              setPage(1);
+            }}
+            clearInChips
+          />
+          <div className="ml-auto max-sm:hidden">
+            <ColumnVisibilityMenu
+              storageKey="inkvoice-cols-expenses"
+              columns={expenseColumns}
+              iconOnly
+            />
+          </div>
+        </ListToolbar>
+
+        {hasFilters && (
+          <FilterChipsBar
+            onClearAll={clearFilters}
+            summary={
+              counts && loaded
+                ? t("common.shown_of", {
+                    shown: formatCount(total),
+                    total: plural("expenses.expense_count", counts.total),
+                  })
+                : null
+            }
+          >
+            {dateActive && (
+              <FilterChip
+                label={t("expenses.date")}
+                value={dateLabel}
+                removeLabel={t("common.remove_filter", { filter: t("expenses.date") })}
+                onRemove={() => {
+                  setDateRange({});
+                  setPage(1);
+                }}
+              />
+            )}
+            {search && (
+              <FilterChip
+                label={t("common.search")}
+                value={search}
+                removeLabel={t("common.remove_filter", { filter: t("common.search") })}
+                onRemove={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+              />
+            )}
+          </FilterChipsBar>
+        )}
+
         <Table stickyFirstColumn>
           <TableHeader>
             <TableRow>
@@ -306,16 +448,38 @@ export default function Expenses() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sorted.length === 0 && (
+            {loaded && sorted.length === 0 && (
               <TableRow>
                 <TableCell colSpan={visibleColCount} className="p-0">
-                  <EmptyState
-                    icon={Receipt}
-                    title={t("expenses.empty_title")}
-                    description={t("expenses.empty_description")}
-                    actionLabel={t("expenses.add_expense")}
-                    onAction={canCreate ? () => navigate("/expenses/new") : undefined}
-                  />
+                  {hasFilters ? (
+                    <EmptyState
+                      icon={SearchX}
+                      title={t("expenses.no_matches_title")}
+                      description={t("expenses.no_matches_filters")}
+                      actionLabel={t("common.clear_all")}
+                      onAction={clearFilters}
+                    />
+                  ) : billable === "billable" ? (
+                    <EmptyState
+                      icon={Receipt}
+                      title={t("expenses.billable_empty_title")}
+                      description={t("expenses.billable_empty_description")}
+                    />
+                  ) : billable === "unbilled" ? (
+                    <EmptyState
+                      icon={Receipt}
+                      title={t("expenses.unbilled_empty_title")}
+                      description={t("expenses.unbilled_empty_description")}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={Receipt}
+                      title={t("expenses.empty_title")}
+                      description={t("expenses.empty_description")}
+                      actionLabel={t("expenses.add_expense")}
+                      onAction={canCreate ? () => navigate("/expenses/new") : undefined}
+                    />
+                  )}
                 </TableCell>
               </TableRow>
             )}
@@ -464,7 +628,7 @@ export default function Expenses() {
         resource="expenses"
         open={importOpen}
         onOpenChange={setImportOpen}
-        onImported={fetchExpenses}
+        onImported={refresh}
       />
     </div>
   );

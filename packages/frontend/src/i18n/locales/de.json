@@ -423,7 +423,11 @@
     "date": "Datum",
     "amount": "Betrag",
     "no_invoices": "Noch keine Rechnungen für diesen Kunden.",
-    "statement": "Kontoauszug"
+    "statement": "Kontoauszug",
+    "customer_count_one": "{{count}} Kunde",
+    "customer_count_other": "{{count}} Kunden",
+    "no_matches_title": "Keine passenden Kunden",
+    "no_matches_filters": "Zu diesen Filtern passt nichts. Ändern Sie sie oder entfernen Sie alle."
   },
   "statements": {
     "title": "Kontoauszug",
@@ -473,7 +477,13 @@
     "product_reactivated": "Produkt reaktiviert",
     "usage_info": "In {{invoice_count}} Rechnungen verwendet",
     "add_category": "Kategorie hinzufügen",
-    "add_unit": "Einheit hinzufügen"
+    "add_unit": "Einheit hinzufügen",
+    "tab_other": "Sonstiges",
+    "product_count_one": "{{count}} Produkt",
+    "product_count_other": "{{count}} Produkte",
+    "no_matches_title": "Keine passenden Produkte",
+    "no_matches_filters": "Zu dieser Suche passt nichts. Versuchen Sie andere Wörter oder leeren Sie die Suche.",
+    "no_matches_category": "In dieser Kategorie gibt es noch keine Produkte."
   },
   "einvoice": {
     "title": "E-Rechnungen",
@@ -531,7 +541,7 @@
     "delete_record_desc": "Entfernt das gespeicherte XML/PDF dieser Revision. Erstellte Rechnungen sollten für die Steueraufbewahrung (8 Jahre, §147 AO) normalerweise aufbewahrt werden.",
     "record_deleted": "E-Rechnung gelöscht",
     "inbox_title": "Posteingang (eingehende E-Rechnungen)",
-    "import": "Import",
+    "import": "Importieren",
     "tab_all": "Alle",
     "tab_inbox": "Posteingang",
     "tab_processed": "Verarbeitet",
@@ -558,7 +568,15 @@
     "source": "Quelle",
     "source_peppol": "PEPPOL",
     "source_qonto": "Qonto (Frankreich)",
-    "source_upload": "Upload"
+    "source_upload": "Upload",
+    "document_count_one": "{{count}} Dokument",
+    "document_count_other": "{{count}} Dokumente",
+    "search_placeholder": "Nach Nummer, Lieferant oder Datei suchen...",
+    "no_matches_title": "Keine passenden Dokumente",
+    "no_matches_filters": "Zu dieser Suche passt nichts. Versuchen Sie andere Wörter oder leeren Sie die Suche.",
+    "no_matches_status": "Derzeit hat kein Dokument diesen Status.",
+    "empty_title": "Noch keine eingehenden E-Rechnungen",
+    "empty_description": "Importieren Sie XRechnung- oder ZUGFeRD-Dateien (XML oder PDF), um sie hier abzulegen."
   },
   "expenses": {
     "title": "Ausgaben",
@@ -601,7 +619,15 @@
     "notes": "Anmerkungen",
     "expense_created": "Ausgabe erstellt",
     "expense_updated": "Ausgabe aktualisiert",
-    "rebill_success": "Rechnung aus Ausgabe erstellt"
+    "rebill_success": "Rechnung aus Ausgabe erstellt",
+    "expense_count_one": "{{count}} Ausgabe",
+    "expense_count_other": "{{count}} Ausgaben",
+    "no_matches_title": "Keine passenden Ausgaben",
+    "no_matches_filters": "Zu diesen Filtern passt nichts. Ändern Sie sie oder entfernen Sie alle.",
+    "billable_empty_title": "Noch keine abrechenbaren Ausgaben",
+    "billable_empty_description": "Markieren Sie eine Ausgabe als abrechenbar, um sie später an einen Kunden weiterzuberechnen.",
+    "unbilled_empty_title": "Nichts mehr weiterzuberechnen",
+    "unbilled_empty_description": "Abrechenbare Ausgaben warten hier, bis Sie sie an einen Kunden weiterberechnen."
   },
   "product_settings": {
     "title": "Produkteinstellungen",
@@ -703,7 +729,13 @@
     "remove_instalment": "Rate entfernen",
     "add_instalment": "Rate hinzufügen",
     "instalment_sum_label": "Summe: {{sum}}",
-    "instalment_sum_error": "Raten müssen insgesamt 100% ergeben"
+    "instalment_sum_error": "Raten müssen insgesamt 100% ergeben",
+    "tab_expired": "Abgelaufen",
+    "quote_count_one": "{{count}} Angebot",
+    "quote_count_other": "{{count}} Angebote",
+    "no_matches_title": "Keine passenden Angebote",
+    "no_matches_filters": "Zu diesen Filtern passt nichts. Ändern Sie sie oder entfernen Sie alle.",
+    "no_matches_status": "Derzeit hat kein Angebot diesen Status."
   },
   "recurring": {
     "title": "Wiederkehrende Rechnungen",
@@ -750,7 +782,22 @@
     "creating": "Wird erstellt...",
     "create_schedule": "Zeitplan erstellen",
     "schedule_created": "Wiederkehrender Zeitplan erstellt",
-    "schedule_updated": "Wiederkehrender Zeitplan aktualisiert"
+    "schedule_updated": "Wiederkehrender Zeitplan aktualisiert",
+    "schedule_count_one": "{{count}} Zeitplan",
+    "schedule_count_other": "{{count}} Zeitpläne",
+    "search_placeholder": "Nach Kunde suchen...",
+    "no_matches_title": "Keine passenden Zeitpläne",
+    "no_matches_filters": "Zu dieser Suche passt nichts. Versuchen Sie andere Wörter oder leeren Sie die Suche.",
+    "no_matches_status": "Derzeit hat kein Zeitplan diesen Status.",
+    "empty_title": "Noch keine wiederkehrenden Zeitpläne",
+    "empty_description": "Richten Sie einen Zeitplan ein, um dieselbe Rechnung jede Woche, jeden Monat oder jedes Jahr zu senden.",
+    "status_active": "Aktiv",
+    "status_paused": "Pausiert",
+    "status_completed": "Abgeschlossen",
+    "every_days": "Alle {{count}} Tage",
+    "every_weeks": "Alle {{count}} Wochen",
+    "every_months": "Alle {{count}} Monate",
+    "every_years": "Alle {{count}} Jahre"
   },
   "reports": {
     "title": "Berichte",
@@ -1080,7 +1127,12 @@
     "filter_products": "Produkte",
     "filter_quotes": "Angebote",
     "filter_users": "Benutzer",
-    "filter_settings": "Einstellungen"
+    "filter_settings": "Einstellungen",
+    "tab_all": "Alle",
+    "filter_expenses": "Ausgaben",
+    "empty_title": "Noch keine Aktivität",
+    "empty_description": "Änderungen an Rechnungen, Kunden und anderen Datensätzen erscheinen hier.",
+    "empty_kind_description": "Für diese Art wurde noch nichts aufgezeichnet."
   },
   "templates": {
     "title": "Vorlagen",
@@ -1445,7 +1497,7 @@
     "filter_placeholder": "Nach Schlagwörtern filtern",
     "remove": "Schlagwort {{tag}} entfernen",
     "save_error": "Schlagwörter konnten nicht gespeichert werden",
-    "none_yet": "Noch keine Schlagwörter. Fügen Sie sie Rechnungen, Kunden oder Ausgaben hinzu."
+    "none_yet": "Noch keine Schlagwörter. Fügen Sie sie Rechnungen oder Kunden hinzu."
   },
   "peppol": {
     "transmission_panel": "{{network}}-Zustellung",

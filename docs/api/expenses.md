@@ -10,6 +10,23 @@ PUT    /api/v1/expenses/:id
 DELETE /api/v1/expenses/:id
 ```
 
+**List query parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `billable` | boolean | `true` for billable expenses, `false` for the others |
+| `billed` | boolean | `false` for expenses not yet re-billed on an invoice, `true` for the re-billed ones |
+| `category` | string | Filter by category |
+| `customer_id` | string | Filter by customer |
+| `date_from` | string | Spent on or after this date (ISO 8601) |
+| `date_to` | string | Spent on or before this date (ISO 8601) |
+| `search` | string | Search in vendor, description and category |
+| `page` | number | Page number |
+| `limit` | number | Items per page |
+
+`billable=true&billed=false` lists the billable expenses still waiting to be
+re-billed. `GET /api/v1/expenses/export/csv` takes the same filters.
+
 List rows carry `has_receipt` (`1` when a receipt file is attached).
 `GET /api/v1/expenses/:id` also returns a `receipt` object (or `null`):
 
@@ -32,6 +49,26 @@ List rows carry `has_receipt` (`1` when a receipt file is attached).
 
 On `PUT`, leaving `receipt_reference` out of the body keeps the stored value;
 an empty string clears it. Deleting an expense also deletes its receipt file.
+
+## Count expenses
+
+```
+GET /api/v1/expenses/counts
+```
+
+Takes the list's `category`, `customer_id`, `date_from`, `date_to` and `search`
+filters and returns how many expenses match them, split by where they stand on
+re-billing, plus the size of the whole list. The three groups never overlap.
+
+```json
+{
+  "success": true,
+  "data": {
+    "by_billing": { "not_billable": 14, "unbilled": 3, "billed": 5 },
+    "total": 22
+  }
+}
+```
 
 ## Receipt file
 

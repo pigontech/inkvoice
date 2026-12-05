@@ -49,6 +49,37 @@ export function listProducts(params: ProductListParams): PaginatedResponse<Produ
   };
 }
 
+export interface ProductCounts {
+  /** Products that match the search, per category name. A category filter is not applied. */
+  by_category: Record<string, number>;
+  /** Every product, with no filter applied. */
+  total: number;
+}
+
+/**
+ * The numbers behind the product list's category tabs under the search in
+ * effect, and how big the whole list is.
+ */
+export function countProducts(params: { search?: string }): ProductCounts {
+  const db = getDb();
+  const conditions: string[] = [];
+  const queryParams: string[] = [];
+  if (params.search) {
+    conditions.push("(name LIKE ? OR sku LIKE ?)");
+    queryParams.push(`%${params.search}%`, `%${params.search}%`);
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const rows = db
+    .query(`SELECT category, COUNT(*) as count FROM products ${where} GROUP BY category`)
+    .all(...queryParams) as { category: string | null; count: number }[];
+  const by_category: Record<string, number> = {};
+  for (const row of rows) {
+    if (row.category) by_category[row.category] = row.count;
+  }
+  const all = db.query("SELECT COUNT(*) as count FROM products").get() as { count: number };
+  return { by_category, total: all.count };
+}
+
 interface ProductExportRow extends Product {
   tax_name: string | null;
   tax_rate: number | null;

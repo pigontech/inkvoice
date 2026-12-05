@@ -10,9 +10,22 @@ GET /api/v1/customers
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `search` | string | Search by name, email, or phone |
+| `search` | string | Search by name or email |
+| `tags` | string | Comma-separated tag names; matches customers with any of them |
 | `page` | number | Page number |
 | `limit` | number | Items per page |
+
+## Count Customers
+
+```
+GET /api/v1/customers/counts
+```
+
+Returns the size of the whole customer list, with no filter applied.
+
+```json
+{ "success": true, "data": { "total": 42 } }
+```
 
 ## Create Customer
 

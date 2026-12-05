@@ -1,26 +1,60 @@
-import { FileText, Plus, Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { FileText, Plus, SearchX } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api } from "@/api/client";
-import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
+import { api, type QuoteCounts, type QuoteStatus } from "@/api/client";
+import { DateRangeFilter, useDateRangeLabel } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { FilterChip } from "@/components/shared/FilterChip";
+import {
+  FilterChipsBar,
+  ListToolbar,
+  PageAction,
+  PageHeader,
+  SearchField,
+} from "@/components/shared/ListPage";
+import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
+import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { consumeRowHighlight } from "@/lib/highlight-row";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
-const QUOTE_TAB_SEGMENTS = new Set(["all", "draft", "sent", "accepted", "rejected", "converted"]);
+// The status tabs. When the row runs short, Sent (the quotes waiting on an
+// answer) keeps its place first.
+const STATUS_TABS: { value: QuoteStatus | "all"; labelKey: string; priority: number }[] = [
+  { value: "all", labelKey: "quotes.tab_all", priority: 0 },
+  { value: "draft", labelKey: "quotes.tab_draft", priority: 2 },
+  { value: "sent", labelKey: "quotes.tab_sent", priority: 1 },
+  { value: "accepted", labelKey: "quotes.tab_accepted", priority: 3 },
+  { value: "rejected", labelKey: "quotes.tab_rejected", priority: 4 },
+  { value: "expired", labelKey: "quotes.tab_expired", priority: 5 },
+  { value: "converted", labelKey: "quotes.tab_converted", priority: 6 },
+];
+const QUOTE_TAB_SEGMENTS = new Set<string>(STATUS_TABS.map((tab) => tab.value));
+
+/** The list filters other than status, as query parameters. */
+function filterParams(search: string, dateRange: { from?: string; to?: string }) {
+  const params: Record<string, string> = {};
+  if (search) params.search = search;
+  if (dateRange.from) params.from = dateRange.from;
+  if (dateRange.to) params.to = dateRange.to;
+  return params;
+}
 
 export default function Quotes() {
   const { t } = useTranslation();
+  const plural = usePlural();
+  const formatCount = useFormatCount();
   const [quotes, setQuotes] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
+  // The status tab the rows on screen belong to.
+  const [loadedView, setLoadedView] = useState<string | null>(null);
+  const [counts, setCounts] = useState<QuoteCounts | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
@@ -28,20 +62,42 @@ export default function Quotes() {
   const { id } = useParams<{ id: string }>();
   const statusFilter = id && QUOTE_TAB_SEGMENTS.has(id) ? id : "all";
 
+  // Typing in the search sends a request per key; only the latest one may land.
+  const listRequest = useRef(0);
   const fetchQuotes = useCallback(async () => {
-    const params: Record<string, string> = { page: String(page), limit: "20" };
-    if (search) params.search = search;
+    const request = ++listRequest.current;
+    const params: Record<string, string> = {
+      page: String(page),
+      limit: "20",
+      ...filterParams(search, dateRange),
+    };
     if (statusFilter !== "all") params.status = statusFilter;
-    if (dateRange.from) params.from = dateRange.from;
-    if (dateRange.to) params.to = dateRange.to;
     const res = await api.listQuotes(params);
+    if (request !== listRequest.current) return;
     setQuotes(res.data.items);
     setTotal(res.data.total);
+    setLoadedView(statusFilter);
   }, [page, search, statusFilter, dateRange]);
 
   useEffect(() => {
     fetchQuotes();
   }, [fetchQuotes]);
+
+  // The tab numbers follow the other filters, not the tab itself.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getQuoteCounts(filterParams(search, dateRange))
+      .then((res) => {
+        if (!cancelled) setCounts(res.data);
+      })
+      .catch(() => {
+        // The tabs work without numbers.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [search, dateRange]);
 
   // Reset to page 1 whenever the route segment changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: id triggers the effect intentionally
@@ -65,61 +121,114 @@ export default function Quotes() {
     }
   }, [id, navigate]);
 
+  const { label: dateLabel, active: dateActive } = useDateRangeLabel(dateRange);
+
   const totalPages = Math.ceil(total / 20);
 
   // Quotes are covered by the invoices permission.
   const canCreate = useCan()("invoices", "create");
   useNewEntityShortcut(() => navigate("/quotes/new"), canCreate);
 
+  const hasFilters = dateActive || !!search;
+  // Until this tab's rows arrive, the total on screen is the last tab's.
+  const loaded = loadedView === statusFilter;
+  const clearFilters = () => {
+    setSearch("");
+    setDateRange({});
+    setPage(1);
+  };
+  const statusTabs = STATUS_TABS.map((tab) => ({
+    value: tab.value,
+    label: t(tab.labelKey),
+    count:
+      (tab.value === "all"
+        ? counts && Object.values(counts.by_status).reduce((sum, n) => sum + n, 0)
+        : counts?.by_status[tab.value]) ?? undefined,
+    priority: tab.priority,
+  }));
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-          {t("quotes.title")}
-        </h1>
+      <PageHeader
+        title={t("quotes.title")}
+        count={counts ? plural("quotes.quote_count", counts.total) : null}
+      >
         {canCreate && (
-          <Button onClick={() => navigate("/quotes/new")} title={`${t("quotes.new_quote")} (N)`}>
-            <Plus className="h-4 w-4 mr-2" /> {t("quotes.new_quote")}
-          </Button>
+          <PageAction
+            icon={Plus}
+            label={t("quotes.new_quote")}
+            title={`${t("quotes.new_quote")} (N)`}
+            onClick={() => navigate("/quotes/new")}
+          />
         )}
-      </div>
+      </PageHeader>
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Tabs value={statusFilter} onValueChange={(v) => navigate(`/quotes/${v}`)}>
-          <TabsList>
-            <TabsTrigger value="all">{t("quotes.tab_all")}</TabsTrigger>
-            <TabsTrigger value="draft">{t("quotes.tab_draft")}</TabsTrigger>
-            <TabsTrigger value="sent">{t("quotes.tab_sent")}</TabsTrigger>
-            <TabsTrigger value="accepted">{t("quotes.tab_accepted")}</TabsTrigger>
-            <TabsTrigger value="rejected">{t("quotes.tab_rejected")}</TabsTrigger>
-            <TabsTrigger value="converted">{t("quotes.tab_converted")}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="flex items-center gap-3">
-          <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={t("quotes.search_placeholder")}
-              aria-label={t("common.search")}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="pl-9"
-            />
-          </div>
+      <Tabs value={statusFilter} onValueChange={(v) => navigate(`/quotes/${v}`)}>
+        <OverflowTabsList
+          tabs={statusTabs}
+          value={statusFilter}
+          onValueChange={(v) => navigate(`/quotes/${v}`)}
+          moreLabel={t("common.more")}
+        />
+      </Tabs>
+
+      <div className="table-panel">
+        <ListToolbar>
+          <SearchField
+            placeholder={t("quotes.search_placeholder")}
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
           <DateRangeFilter
             value={dateRange}
             onChange={(r) => {
               setDateRange(r);
               setPage(1);
             }}
+            clearInChips
           />
-        </div>
-      </div>
+        </ListToolbar>
 
-      <div className="table-panel">
+        {hasFilters && (
+          <FilterChipsBar
+            onClearAll={clearFilters}
+            summary={
+              counts && loaded
+                ? t("common.shown_of", {
+                    shown: formatCount(total),
+                    total: plural("quotes.quote_count", counts.total),
+                  })
+                : null
+            }
+          >
+            {dateActive && (
+              <FilterChip
+                label={t("quotes.issue_date")}
+                value={dateLabel}
+                removeLabel={t("common.remove_filter", { filter: t("quotes.issue_date") })}
+                onRemove={() => {
+                  setDateRange({});
+                  setPage(1);
+                }}
+              />
+            )}
+            {search && (
+              <FilterChip
+                label={t("common.search")}
+                value={search}
+                removeLabel={t("common.remove_filter", { filter: t("common.search") })}
+                onRemove={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+              />
+            )}
+          </FilterChipsBar>
+        )}
+
         <Table stickyFirstColumn>
           <TableHeader>
             <TableRow>
@@ -144,16 +253,32 @@ export default function Quotes() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {quotes.length === 0 && (
+            {loaded && quotes.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="p-0">
-                  <EmptyState
-                    icon={FileText}
-                    title={t("quotes.empty_title")}
-                    description={t("quotes.empty_description")}
-                    actionLabel={t("quotes.new_quote")}
-                    onAction={canCreate ? () => navigate("/quotes/new") : undefined}
-                  />
+                  {hasFilters ? (
+                    <EmptyState
+                      icon={SearchX}
+                      title={t("quotes.no_matches_title")}
+                      description={t("quotes.no_matches_filters")}
+                      actionLabel={t("common.clear_all")}
+                      onAction={clearFilters}
+                    />
+                  ) : statusFilter !== "all" ? (
+                    <EmptyState
+                      icon={FileText}
+                      title={t("quotes.no_matches_title")}
+                      description={t("quotes.no_matches_status")}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={FileText}
+                      title={t("quotes.empty_title")}
+                      description={t("quotes.empty_description")}
+                      actionLabel={t("quotes.new_quote")}
+                      onAction={canCreate ? () => navigate("/quotes/new") : undefined}
+                    />
+                  )}
                 </TableCell>
               </TableRow>
             )}

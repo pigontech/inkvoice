@@ -1,29 +1,59 @@
-import { Pause, Pencil, Play, Plus, RefreshCw, Repeat, Trash2 } from "lucide-react";
+import { Pause, Pencil, Play, Plus, RefreshCw, Repeat, SearchX, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { FilterChip } from "@/components/shared/FilterChip";
+import {
+  FilterChipsBar,
+  ListToolbar,
+  PageAction,
+  PageHeader,
+  SearchField,
+} from "@/components/shared/ListPage";
+import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
+import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatDate } from "@/lib/utils";
 
-const RECURRING_TAB_SEGMENTS = new Set(["all", "active", "paused", "completed"]);
+const STATUS_TABS = [
+  { value: "all", labelKey: "recurring.tab_all" },
+  { value: "active", labelKey: "recurring.tab_active" },
+  { value: "paused", labelKey: "recurring.tab_paused" },
+  { value: "completed", labelKey: "recurring.tab_completed" },
+];
+const RECURRING_TAB_SEGMENTS = new Set(STATUS_TABS.map((tab) => tab.value));
+
+// The unit an "every N ..." schedule counts in, per frequency.
+const INTERVAL_UNITS: Record<string, string> = {
+  daily: "days",
+  weekly: "weeks",
+  monthly: "months",
+  yearly: "years",
+};
 
 export default function RecurringInvoices() {
   const { t } = useTranslation();
+  const plural = usePlural();
+  const formatCount = useFormatCount();
   // Recurring schedules are covered by the invoices permission.
   const can = useCan();
   const canEdit = can("invoices", "update");
   const canGenerate = can("invoices", "create");
   const canDelete = can("invoices", "delete");
   const hasActions = canEdit || canGenerate || canDelete;
-  const [items, setItems] = useState<any[]>([]);
+  // Every schedule: there are few enough that the tabs and the search work on
+  // them here, which also keeps every tab's number in step.
+  const [items, setItems] = useState<any[] | null>(null);
+  const [search, setSearch] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const navigate = useNavigate();
@@ -38,11 +68,9 @@ export default function RecurringInvoices() {
   const statusFilter = tab && RECURRING_TAB_SEGMENTS.has(tab) ? tab : "all";
 
   const fetchItems = useCallback(async () => {
-    const params: Record<string, string> = {};
-    if (statusFilter !== "all") params.status = statusFilter;
-    const res = await api.listRecurring(params);
+    const res = await api.listRecurring();
     setItems(res.data);
-  }, [statusFilter]);
+  }, []);
 
   useEffect(() => {
     fetchItems();
@@ -99,29 +127,80 @@ export default function RecurringInvoices() {
     }
   };
 
+  const query = search.trim().toLowerCase();
+  const matching = (items ?? []).filter(
+    (item) =>
+      !query ||
+      String(item.customer_name ?? "")
+        .toLowerCase()
+        .includes(query),
+  );
+  const inTab = (status: string) =>
+    status === "all" ? matching : matching.filter((item) => item.status === status);
+  const shown = inTab(statusFilter);
+  const statusTabs = STATUS_TABS.map((s) => ({
+    value: s.value,
+    label: t(s.labelKey),
+    count: items ? inTab(s.value).length : undefined,
+  }));
+  const frequencyLabel = (item: any) =>
+    item.interval_value > 1 && INTERVAL_UNITS[item.frequency]
+      ? t(`recurring.every_${INTERVAL_UNITS[item.frequency]}`, {
+          count: formatCount(item.interval_value),
+        })
+      : FREQ_LABELS[item.frequency] || item.frequency;
+  const colCount = hasActions ? 7 : 6;
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-          {t("recurring.title")}
-        </h1>
+      <PageHeader
+        title={t("recurring.title")}
+        count={items ? plural("recurring.schedule_count", items.length) : null}
+      >
         {canGenerate && (
-          <Button onClick={() => navigate("/recurring/new")}>
-            <Plus className="h-4 w-4 mr-2" /> {t("recurring.new_schedule")}
-          </Button>
+          <PageAction
+            icon={Plus}
+            label={t("recurring.new_schedule")}
+            onClick={() => navigate("/recurring/new")}
+          />
         )}
-      </div>
+      </PageHeader>
 
       <Tabs value={statusFilter} onValueChange={(v) => navigate(`/recurring/${v}`)}>
-        <TabsList>
-          <TabsTrigger value="all">{t("recurring.tab_all")}</TabsTrigger>
-          <TabsTrigger value="active">{t("recurring.tab_active")}</TabsTrigger>
-          <TabsTrigger value="paused">{t("recurring.tab_paused")}</TabsTrigger>
-          <TabsTrigger value="completed">{t("recurring.tab_completed")}</TabsTrigger>
-        </TabsList>
+        <OverflowTabsList
+          tabs={statusTabs}
+          value={statusFilter}
+          onValueChange={(v) => navigate(`/recurring/${v}`)}
+          moreLabel={t("common.more")}
+        />
       </Tabs>
 
       <div className="table-panel">
+        <ListToolbar>
+          <SearchField
+            placeholder={t("recurring.search_placeholder")}
+            value={search}
+            onChange={setSearch}
+          />
+        </ListToolbar>
+
+        {query && items && (
+          <FilterChipsBar
+            onClearAll={() => setSearch("")}
+            summary={t("common.shown_of", {
+              shown: formatCount(shown.length),
+              total: plural("recurring.schedule_count", items.length),
+            })}
+          >
+            <FilterChip
+              label={t("common.search")}
+              value={search}
+              removeLabel={t("common.remove_filter", { filter: t("common.search") })}
+              onRemove={() => setSearch("")}
+            />
+          </FilterChipsBar>
+        )}
+
         <Table>
           <TableHeader>
             <TableRow>
@@ -151,26 +230,39 @@ export default function RecurringInvoices() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {items.length === 0 && (
+            {items && shown.length === 0 && (
               <TableRow>
-                <TableCell
-                  colSpan={hasActions ? 7 : 6}
-                  className="text-center py-12 text-muted-foreground"
-                >
-                  <div className="space-y-2">
-                    <Repeat className="h-8 w-8 mx-auto text-muted-foreground/50" />
-                    <p>{t("recurring.no_schedules")}</p>
-                  </div>
+                <TableCell colSpan={colCount} className="p-0">
+                  {query ? (
+                    <EmptyState
+                      icon={SearchX}
+                      title={t("recurring.no_matches_title")}
+                      description={t("recurring.no_matches_filters")}
+                      actionLabel={t("common.clear_all")}
+                      onAction={() => setSearch("")}
+                    />
+                  ) : statusFilter !== "all" ? (
+                    <EmptyState
+                      icon={Repeat}
+                      title={t("recurring.no_matches_title")}
+                      description={t("recurring.no_matches_status")}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={Repeat}
+                      title={t("recurring.empty_title")}
+                      description={t("recurring.empty_description")}
+                      actionLabel={t("recurring.new_schedule")}
+                      onAction={canGenerate ? () => navigate("/recurring/new") : undefined}
+                    />
+                  )}
                 </TableCell>
               </TableRow>
             )}
-            {items.map((item: any) => (
+            {shown.map((item: any) => (
               <TableRow key={item.id}>
                 <TableCell className="font-medium">{item.customer_name}</TableCell>
-                <TableCell>
-                  {item.interval_value > 1 ? `Every ${item.interval_value} ` : ""}
-                  {FREQ_LABELS[item.frequency] || item.frequency}
-                </TableCell>
+                <TableCell>{frequencyLabel(item)}</TableCell>
                 <TableCell className="text-muted-foreground">
                   {item.status === "completed" ? "-" : formatDate(item.next_run_date)}
                 </TableCell>
@@ -179,8 +271,10 @@ export default function RecurringInvoices() {
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{item.total_generated}</TableCell>
                 <TableCell>
-                  <StatusBadge status={item.status} className="capitalize">
-                    {item.status}
+                  <StatusBadge status={item.status}>
+                    {RECURRING_TAB_SEGMENTS.has(item.status)
+                      ? t(`recurring.status_${item.status}`)
+                      : item.status}
                   </StatusBadge>
                 </TableCell>
                 {hasActions && (

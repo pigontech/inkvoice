@@ -37,6 +37,10 @@ customers.get("/", requirePermission("customers", "read"), (c) => {
   return c.json({ success: true, data });
 });
 
+customers.get("/counts", requirePermission("customers", "read"), (c) => {
+  return c.json({ success: true, data: customerService.countCustomers() });
+});
+
 // CSV export — before parameterized routes
 const customerCsvColumns: CsvColumn<Customer>[] = [
   { header: "Name", key: "name" },

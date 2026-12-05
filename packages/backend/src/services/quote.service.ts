@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
-import type { Quote, QuoteItem, QuoteWithItems } from "../types/quote";
+import type { Quote, QuoteItem, QuoteStatus, QuoteWithItems } from "../types/quote";
 import { todayIso } from "../utils/date";
 import { generateQuoteNumber } from "../utils/invoice-number";
 import { calculateInvoiceTotals, calculateLineItem } from "../utils/tax-calculator";
@@ -90,6 +90,58 @@ function buildQuoteFilters(params: QuoteFilterParams): {
   }
 
   return { where: `WHERE ${conditions.join(" AND ")}`, queryParams };
+}
+
+const QUOTE_STATUSES: QuoteStatus[] = [
+  "draft",
+  "sent",
+  "accepted",
+  "rejected",
+  "expired",
+  "converted",
+];
+
+export interface QuoteCounts {
+  /** Quotes that match the filters, per status. A status filter is not applied. */
+  by_status: Record<QuoteStatus, number>;
+  /** Every quote outside the trash, with no filter applied. */
+  total: number;
+}
+
+/**
+ * The numbers behind the quote list's status tabs: how many quotes each tab
+ * holds under the other filters in effect, and how big the whole list is.
+ */
+export function countQuotes(
+  params: Omit<QuoteFilterParams, "status" | "updated_since">,
+): QuoteCounts {
+  const db = getDb();
+  autoExpireQuotes();
+
+  const { where, queryParams } = buildQuoteFilters({
+    customer_id: params.customer_id,
+    from: params.from,
+    to: params.to,
+    search: params.search,
+  });
+  const rows = db
+    .query(
+      `SELECT q.status, COUNT(*) as count FROM quotes q
+     LEFT JOIN customers c ON q.customer_id = c.id ${where} GROUP BY q.status`,
+    )
+    .all(...queryParams) as { status: string; count: number }[];
+  const by_status = Object.fromEntries(QUOTE_STATUSES.map((s) => [s, 0])) as Record<
+    QuoteStatus,
+    number
+  >;
+  for (const row of rows) {
+    if (row.status in by_status) by_status[row.status as QuoteStatus] = row.count;
+  }
+
+  const all = db.query("SELECT COUNT(*) as count FROM quotes WHERE deleted_at IS NULL").get() as {
+    count: number;
+  };
+  return { by_status, total: all.count };
 }
 
 export function listQuotes(

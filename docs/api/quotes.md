@@ -6,7 +6,47 @@
 GET /api/v1/quotes
 ```
 
-Supports the same filtering and pagination as invoices.
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `status` | string | Filter by status (`draft`, `sent`, `accepted`, `rejected`, `expired`, `converted`) |
+| `customer_id` | string | Filter by customer |
+| `from` | string | Issued on or after this date (ISO 8601) |
+| `to` | string | Issued on or before this date (ISO 8601) |
+| `search` | string | Search in quote number and customer name |
+| `page` | number | Page number |
+| `limit` | number | Items per page |
+
+Draft and sent quotes whose `valid_until` date has passed are marked `expired`
+before the list is read.
+
+## Count Quotes by Status
+
+```
+GET /api/v1/quotes/counts
+```
+
+Takes the list's `customer_id`, `from`, `to` and `search` filters and returns
+how many quotes match them in each status, plus the size of the whole list. A
+`status` in the query is ignored. The trash is not counted.
+
+```json
+{
+  "success": true,
+  "data": {
+    "by_status": {
+      "draft": 2,
+      "sent": 3,
+      "accepted": 1,
+      "rejected": 0,
+      "expired": 1,
+      "converted": 4
+    },
+    "total": 11
+  }
+}
+```
 
 ## Create Quote
 

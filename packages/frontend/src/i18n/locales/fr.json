@@ -423,7 +423,11 @@
     "date": "Date",
     "amount": "Montant",
     "no_invoices": "Aucune facture pour ce client pour l'instant.",
-    "statement": "Relevé"
+    "statement": "Relevé",
+    "customer_count_one": "{{count}} client",
+    "customer_count_other": "{{count}} clients",
+    "no_matches_title": "Aucun client correspondant",
+    "no_matches_filters": "Rien ne correspond à ces filtres. Modifiez-les ou effacez-les tous."
   },
   "statements": {
     "title": "Relevé de compte",
@@ -473,7 +477,13 @@
     "product_reactivated": "Produit réactivé",
     "usage_info": "Utilisé dans {{invoice_count}} factures",
     "add_category": "Ajouter une catégorie",
-    "add_unit": "Ajouter une unité"
+    "add_unit": "Ajouter une unité",
+    "tab_other": "Autre",
+    "product_count_one": "{{count}} produit",
+    "product_count_other": "{{count}} produits",
+    "no_matches_title": "Aucun produit correspondant",
+    "no_matches_filters": "Rien ne correspond à cette recherche. Essayez d'autres mots ou effacez-la.",
+    "no_matches_category": "Aucun produit dans cette catégorie pour l'instant."
   },
   "einvoice": {
     "title": "Factures électroniques (E-Rechnung)",
@@ -531,11 +541,11 @@
     "delete_record_desc": "Supprime le XML/PDF enregistré pour cette révision. Les factures générées doivent normalement être conservées pour l’archivage fiscal (8 ans, §147 AO).",
     "record_deleted": "Enregistrement de facture électronique supprimé",
     "inbox_title": "Inbox (incoming e-invoices)",
-    "import": "Import",
-    "tab_all": "All",
-    "tab_inbox": "Inbox",
-    "tab_processed": "Processed",
-    "tab_archived": "Archived",
+    "import": "Importer",
+    "tab_all": "Tous",
+    "tab_inbox": "Boîte de réception",
+    "tab_processed": "Traités",
+    "tab_archived": "Archivés",
     "inbox_empty": "No documents in the inbox. Import XRechnung or ZUGFeRD files (XML or PDF) here.",
     "inbox_imported": "E-invoice imported and parsed",
     "inbox_duplicate": "File already exists in the inbox (duplicate)",
@@ -558,7 +568,15 @@
     "source": "Source",
     "source_peppol": "PEPPOL",
     "source_qonto": "Qonto (France)",
-    "source_upload": "Upload"
+    "source_upload": "Upload",
+    "document_count_one": "{{count}} document",
+    "document_count_other": "{{count}} documents",
+    "search_placeholder": "Rechercher par numéro, fournisseur ou fichier...",
+    "no_matches_title": "Aucun document correspondant",
+    "no_matches_filters": "Rien ne correspond à cette recherche. Essayez d'autres mots ou effacez-la.",
+    "no_matches_status": "Aucun document n'a ce statut pour le moment.",
+    "empty_title": "Aucune facture électronique reçue pour l'instant",
+    "empty_description": "Importez des fichiers XRechnung ou ZUGFeRD (XML ou PDF) pour les conserver ici."
   },
   "expenses": {
     "title": "Dépenses",
@@ -601,7 +619,15 @@
     "notes": "Notes",
     "expense_created": "Dépense créée",
     "expense_updated": "Dépense mise à jour",
-    "rebill_success": "Facture créée à partir de la dépense"
+    "rebill_success": "Facture créée à partir de la dépense",
+    "expense_count_one": "{{count}} dépense",
+    "expense_count_other": "{{count}} dépenses",
+    "no_matches_title": "Aucune dépense correspondante",
+    "no_matches_filters": "Rien ne correspond à ces filtres. Modifiez-les ou effacez-les tous.",
+    "billable_empty_title": "Aucune dépense refacturable pour l'instant",
+    "billable_empty_description": "Marquez une dépense comme refacturable pour la refacturer plus tard à un client.",
+    "unbilled_empty_title": "Plus rien à refacturer",
+    "unbilled_empty_description": "Les dépenses refacturables attendent ici jusqu'à ce que vous les refacturiez à un client."
   },
   "product_settings": {
     "title": "Paramètres des produits",
@@ -703,7 +729,13 @@
     "remove_instalment": "Supprimer l'acompte",
     "add_instalment": "Ajouter un acompte",
     "instalment_sum_label": "Total : {{sum}}",
-    "instalment_sum_error": "Les acomptes doivent totaliser 100%"
+    "instalment_sum_error": "Les acomptes doivent totaliser 100%",
+    "tab_expired": "Expirés",
+    "quote_count_one": "{{count}} devis",
+    "quote_count_other": "{{count}} devis",
+    "no_matches_title": "Aucun devis correspondant",
+    "no_matches_filters": "Rien ne correspond à ces filtres. Modifiez-les ou effacez-les tous.",
+    "no_matches_status": "Aucun devis n'a ce statut pour le moment."
   },
   "recurring": {
     "title": "Factures récurrentes",
@@ -750,7 +782,22 @@
     "creating": "Création...",
     "create_schedule": "Créer la planification",
     "schedule_created": "Planification récurrente créée",
-    "schedule_updated": "Planification récurrente mise à jour"
+    "schedule_updated": "Planification récurrente mise à jour",
+    "schedule_count_one": "{{count}} planification",
+    "schedule_count_other": "{{count}} planifications",
+    "search_placeholder": "Rechercher par client...",
+    "no_matches_title": "Aucune planification correspondante",
+    "no_matches_filters": "Rien ne correspond à cette recherche. Essayez d'autres mots ou effacez-la.",
+    "no_matches_status": "Aucune planification n'a ce statut pour le moment.",
+    "empty_title": "Aucune planification récurrente pour l'instant",
+    "empty_description": "Créez une planification pour envoyer la même facture chaque semaine, chaque mois ou chaque année.",
+    "status_active": "Active",
+    "status_paused": "En pause",
+    "status_completed": "Terminée",
+    "every_days": "Tous les {{count}} jours",
+    "every_weeks": "Toutes les {{count}} semaines",
+    "every_months": "Tous les {{count}} mois",
+    "every_years": "Tous les {{count}} ans"
   },
   "reports": {
     "title": "Rapports",
@@ -1080,7 +1127,12 @@
     "filter_products": "Produits",
     "filter_quotes": "Devis",
     "filter_users": "Utilisateurs",
-    "filter_settings": "Paramètres"
+    "filter_settings": "Paramètres",
+    "tab_all": "Tout",
+    "filter_expenses": "Dépenses",
+    "empty_title": "Aucune activité pour l'instant",
+    "empty_description": "Les modifications des factures, des clients et des autres enregistrements apparaissent ici.",
+    "empty_kind_description": "Rien de ce type n'a encore été enregistré."
   },
   "templates": {
     "title": "Modèles",
@@ -1445,7 +1497,7 @@
     "filter_placeholder": "Filtrer par étiquettes",
     "remove": "Retirer l'étiquette {{tag}}",
     "save_error": "Impossible d'enregistrer les étiquettes",
-    "none_yet": "Aucune étiquette pour l'instant. Ajoutez-en aux factures, aux clients ou aux dépenses."
+    "none_yet": "Aucune étiquette pour l'instant. Ajoutez-en aux factures ou aux clients."
   },
   "peppol": {
     "transmission_panel": "Livraison {{network}}",

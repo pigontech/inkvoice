@@ -423,7 +423,11 @@
     "date": "Tarih",
     "amount": "Tutar",
     "no_invoices": "Bu müşteri için henüz fatura yok.",
-    "statement": "Hesap Özeti"
+    "statement": "Hesap Özeti",
+    "customer_count_one": "{{count}} müşteri",
+    "customer_count_other": "{{count}} müşteri",
+    "no_matches_title": "Eşleşen müşteri yok",
+    "no_matches_filters": "Bu filtrelere uyan bir şey yok. Filtreleri değiştirin ya da hepsini temizleyin."
   },
   "statements": {
     "title": "Hesap özeti",
@@ -473,7 +477,13 @@
     "product_reactivated": "Ürün yeniden etkinleştirildi",
     "usage_info": "{{invoice_count}} faturada kullanılıyor",
     "add_category": "Kategori Ekle",
-    "add_unit": "Birim Ekle"
+    "add_unit": "Birim Ekle",
+    "tab_other": "Diğer",
+    "product_count_one": "{{count}} ürün",
+    "product_count_other": "{{count}} ürün",
+    "no_matches_title": "Eşleşen ürün yok",
+    "no_matches_filters": "Bu aramaya uyan bir şey yok. Başka kelimeler deneyin ya da aramayı temizleyin.",
+    "no_matches_category": "Bu kategoride henüz ürün yok."
   },
   "einvoice": {
     "title": "E-faturalar (E-Rechnung)",
@@ -531,11 +541,11 @@
     "delete_record_desc": "Bu revizyonun kayıtlı XML/PDF dosyasını kaldırır. Oluşturulan faturalar normalde vergi arşivi için saklanmalıdır (8 yıl, §147 AO).",
     "record_deleted": "E-fatura kaydı silindi",
     "inbox_title": "Inbox (incoming e-invoices)",
-    "import": "Import",
-    "tab_all": "All",
-    "tab_inbox": "Inbox",
-    "tab_processed": "Processed",
-    "tab_archived": "Archived",
+    "import": "İçe aktar",
+    "tab_all": "Tümü",
+    "tab_inbox": "Gelen kutusu",
+    "tab_processed": "İşlenen",
+    "tab_archived": "Arşivlenen",
     "inbox_empty": "No documents in the inbox. Import XRechnung or ZUGFeRD files (XML or PDF) here.",
     "inbox_imported": "E-invoice imported and parsed",
     "inbox_duplicate": "File already exists in the inbox (duplicate)",
@@ -558,7 +568,15 @@
     "source": "Source",
     "source_peppol": "PEPPOL",
     "source_qonto": "Qonto (Fransa)",
-    "source_upload": "Upload"
+    "source_upload": "Upload",
+    "document_count_one": "{{count}} belge",
+    "document_count_other": "{{count}} belge",
+    "search_placeholder": "Numara, tedarikçi ya da dosya ara...",
+    "no_matches_title": "Eşleşen belge yok",
+    "no_matches_filters": "Bu aramaya uyan bir şey yok. Başka kelimeler deneyin ya da aramayı temizleyin.",
+    "no_matches_status": "Şu anda bu durumda belge yok.",
+    "empty_title": "Henüz gelen e-fatura yok",
+    "empty_description": "XRechnung ya da ZUGFeRD dosyalarını (XML veya PDF) içe aktararak burada tutun."
   },
   "expenses": {
     "title": "Giderler",
@@ -601,7 +619,15 @@
     "notes": "Notlar",
     "expense_created": "Gider oluşturuldu",
     "expense_updated": "Gider güncellendi",
-    "rebill_success": "Giderden fatura oluşturuldu"
+    "rebill_success": "Giderden fatura oluşturuldu",
+    "expense_count_one": "{{count}} gider",
+    "expense_count_other": "{{count}} gider",
+    "no_matches_title": "Eşleşen gider yok",
+    "no_matches_filters": "Bu filtrelere uyan bir şey yok. Filtreleri değiştirin ya da hepsini temizleyin.",
+    "billable_empty_title": "Henüz faturalanabilir gider yok",
+    "billable_empty_description": "Bir gideri daha sonra müşteriye yeniden faturalamak için faturalanabilir olarak işaretleyin.",
+    "unbilled_empty_title": "Yeniden faturalanacak bir şey kalmadı",
+    "unbilled_empty_description": "Faturalanabilir giderler, siz onları müşteriye yeniden faturalayana kadar burada bekler."
   },
   "product_settings": {
     "title": "Ürün Ayarları",
@@ -703,7 +729,13 @@
     "remove_instalment": "Taksiti kaldır",
     "add_instalment": "Taksit ekle",
     "instalment_sum_label": "Toplam: {{sum}}",
-    "instalment_sum_error": "Taksitler toplamı %100 olmalıdır"
+    "instalment_sum_error": "Taksitler toplamı %100 olmalıdır",
+    "tab_expired": "Süresi Dolan",
+    "quote_count_one": "{{count}} teklif",
+    "quote_count_other": "{{count}} teklif",
+    "no_matches_title": "Eşleşen teklif yok",
+    "no_matches_filters": "Bu filtrelere uyan bir şey yok. Filtreleri değiştirin ya da hepsini temizleyin.",
+    "no_matches_status": "Şu anda bu durumda teklif yok."
   },
   "recurring": {
     "title": "Tekrarlanan Faturalar",
@@ -750,7 +782,22 @@
     "creating": "Oluşturuluyor...",
     "create_schedule": "Zamanlama Oluştur",
     "schedule_created": "Tekrarlanan zamanlama oluşturuldu",
-    "schedule_updated": "Tekrarlanan zamanlama güncellendi"
+    "schedule_updated": "Tekrarlanan zamanlama güncellendi",
+    "schedule_count_one": "{{count}} zamanlama",
+    "schedule_count_other": "{{count}} zamanlama",
+    "search_placeholder": "Müşteriye göre ara...",
+    "no_matches_title": "Eşleşen zamanlama yok",
+    "no_matches_filters": "Bu aramaya uyan bir şey yok. Başka kelimeler deneyin ya da aramayı temizleyin.",
+    "no_matches_status": "Şu anda bu durumda zamanlama yok.",
+    "empty_title": "Henüz tekrarlanan zamanlama yok",
+    "empty_description": "Aynı faturayı her hafta, ay ya da yıl göndermek için bir zamanlama kurun.",
+    "status_active": "Aktif",
+    "status_paused": "Duraklatıldı",
+    "status_completed": "Tamamlandı",
+    "every_days": "{{count}} günde bir",
+    "every_weeks": "{{count}} haftada bir",
+    "every_months": "{{count}} ayda bir",
+    "every_years": "{{count}} yılda bir"
   },
   "reports": {
     "title": "Raporlar",
@@ -1080,7 +1127,12 @@
     "filter_products": "Ürünler",
     "filter_quotes": "Teklifler",
     "filter_users": "Kullanıcılar",
-    "filter_settings": "Ayarlar"
+    "filter_settings": "Ayarlar",
+    "tab_all": "Tümü",
+    "filter_expenses": "Giderler",
+    "empty_title": "Henüz aktivite yok",
+    "empty_description": "Faturalarda, müşterilerde ve diğer kayıtlarda yapılan değişiklikler burada görünür.",
+    "empty_kind_description": "Bu türde henüz bir kayıt yok."
   },
   "templates": {
     "title": "Şablonlar",
@@ -1445,7 +1497,7 @@
     "filter_placeholder": "Etiketlere göre filtrele",
     "remove": "{{tag}} etiketini kaldır",
     "save_error": "Etiketler kaydedilemedi",
-    "none_yet": "Henüz etiket yok. Faturalara, müşterilere ya da giderlere ekleyebilirsiniz."
+    "none_yet": "Henüz etiket yok. Faturalara ya da müşterilere ekleyebilirsiniz."
   },
   "peppol": {
     "transmission_panel": "{{network}} teslimatı",

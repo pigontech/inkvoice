@@ -1,0 +1,106 @@
+import { type LucideIcon, Search } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useTranslation } from "@/i18n";
+
+// The parts every list page (invoices, quotes, expenses, ...) is built from, so
+// the pages read the same: a title row with the list's size, then the tabs,
+// then a panel that opens with the search and filters.
+
+interface PageHeaderProps {
+  title: string;
+  /** How many records the whole list holds, such as "25 invoices". */
+  count?: string | null;
+  /** The page's actions, such as Export CSV and New invoice. */
+  children?: ReactNode;
+}
+
+/** A list page's title row: the title, the size of the list, and the actions. */
+export function PageHeader({ title, count, children }: PageHeaderProps) {
+  return (
+    <div className="flex min-h-8 items-center justify-between gap-3">
+      <div className="flex min-w-0 items-baseline gap-2.5">
+        <h1 className="truncate text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
+          {title}
+        </h1>
+        {count && (
+          <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
+        )}
+      </div>
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+type PageActionProps = Omit<ComponentProps<typeof Button>, "children"> & {
+  icon: LucideIcon;
+  label: string;
+};
+
+/** A title row action. On a phone only its icon shows; the label stays for screen readers. */
+export function PageAction({ icon: Icon, label, title, ...props }: PageActionProps) {
+  return (
+    <Button title={title ?? label} {...props}>
+      <Icon className="h-4 w-4" />
+      <span className="max-sm:sr-only">{label}</span>
+    </Button>
+  );
+}
+
+/** The row of search and filter controls at the top of a list's panel. */
+export function ListToolbar({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
+      {children}
+    </div>
+  );
+}
+
+interface SearchFieldProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}
+
+/** The toolbar's search field. It takes the whole row on a phone. */
+export function SearchField({ value, onChange, placeholder }: SearchFieldProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="relative min-w-0 flex-[1_1_15rem] max-sm:basis-full sm:max-w-[21rem]">
+      <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        type="search"
+        placeholder={placeholder}
+        aria-label={t("common.search")}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="pl-8"
+      />
+    </div>
+  );
+}
+
+interface FilterChipsBarProps {
+  /** One FilterChip per filter in effect. */
+  children: ReactNode;
+  onClearAll: () => void;
+  /** How many rows the filters leave, such as "3 of 25 invoices". */
+  summary?: string | null;
+}
+
+/** The filters in effect, under the toolbar, with Clear all and what they leave. */
+export function FilterChipsBar({ children, onClearAll, summary }: FilterChipsBarProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted px-3 py-2">
+      {children}
+      <Button variant="ghost" size="xs" onClick={onClearAll}>
+        {t("common.clear_all")}
+      </Button>
+      {summary && (
+        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{summary}</span>
+      )}
+    </div>
+  );
+}

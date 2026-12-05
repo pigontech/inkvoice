@@ -6,7 +6,6 @@ import {
   Plus,
   ReceiptText,
   RotateCcw,
-  Search,
   SearchX,
   Trash2,
 } from "lucide-react";
@@ -23,6 +22,13 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DateRangeFilter, useDateRangeLabel } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterChip } from "@/components/shared/FilterChip";
+import {
+  FilterChipsBar,
+  ListToolbar,
+  PageAction,
+  PageHeader,
+  SearchField,
+} from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { type CurrentFilters, SavedFiltersMenu } from "@/components/shared/SavedFiltersMenu";
 import {
@@ -34,11 +40,11 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TagsFilter } from "@/components/shared/TagsFilter";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
+import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
@@ -98,7 +104,9 @@ const INVOICE_LIST_SEGMENTS = new Set([
 ]);
 
 export default function Invoices() {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
+  const plural = usePlural();
+  const formatCount = useFormatCount();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   // The view (status tab, credit notes or trash) the rows on screen belong to.
@@ -326,11 +334,6 @@ export default function Invoices() {
     setPage(1);
     if (customerIdFilter || customerNameFilter) navigate(`/invoices/${statusFilter}`);
   };
-  // French counts zero as singular, so ask the language rather than test for 1.
-  const plural = (key: string, count: number) =>
-    t(`${key}_${new Intl.PluralRules(language).select(count) === "one" ? "one" : "other"}`, {
-      count: String(count),
-    });
   const collectionTotal = counts
     ? isCreditNotes
       ? counts.totals.credit_notes
@@ -367,55 +370,43 @@ export default function Invoices() {
 
   return (
     <div className="space-y-4">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-2.5">
-          <h1 className="truncate text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-            {isTrash
-              ? t("invoices.trash")
-              : isCreditNotes
-                ? t("invoices.tab_credit_notes")
-                : t("invoices.title")}
-          </h1>
-          {headerCount && (
-            <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-              {headerCount}
-            </span>
-          )}
-        </div>
-        {!isTrash && (
-          <div className="flex shrink-0 items-center gap-2">
-            {can("invoices", "export") && (
-              <Button
-                variant="outline"
-                title={t("common.export_csv")}
-                onClick={() => {
-                  const params = filterParams({
-                    search,
-                    customerId: customerIdFilter,
-                    dateRange,
-                    tags,
-                  });
-                  if (isCreditNotes) params.type = "credit_note";
-                  else if (statusFilter !== "all") params.status = statusFilter;
-                  window.open(api.exportCsvUrl("invoices", params), "_blank");
-                }}
-              >
-                <Download className="h-4 w-4" />
-                <span className="max-sm:sr-only">{t("common.export_csv")}</span>
-              </Button>
-            )}
-            {canCreate && (
-              <Button
-                onClick={() => navigate("/invoices/new")}
-                title={`${t("invoices.new_invoice")} (N)`}
-              >
-                <Plus className="h-4 w-4" />
-                <span className="max-sm:sr-only">{t("invoices.new_invoice")}</span>
-              </Button>
-            )}
-          </div>
+      <PageHeader
+        title={
+          isTrash
+            ? t("invoices.trash")
+            : isCreditNotes
+              ? t("invoices.tab_credit_notes")
+              : t("invoices.title")
+        }
+        count={headerCount}
+      >
+        {!isTrash && can("invoices", "export") && (
+          <PageAction
+            variant="outline"
+            icon={Download}
+            label={t("common.export_csv")}
+            onClick={() => {
+              const params = filterParams({
+                search,
+                customerId: customerIdFilter,
+                dateRange,
+                tags,
+              });
+              if (isCreditNotes) params.type = "credit_note";
+              else if (statusFilter !== "all") params.status = statusFilter;
+              window.open(api.exportCsvUrl("invoices", params), "_blank");
+            }}
+          />
         )}
-      </div>
+        {!isTrash && canCreate && (
+          <PageAction
+            icon={Plus}
+            label={t("invoices.new_invoice")}
+            title={`${t("invoices.new_invoice")} (N)`}
+            onClick={() => navigate("/invoices/new")}
+          />
+        )}
+      </PageHeader>
 
       <div className="flex items-center gap-3">
         <Tabs
@@ -521,21 +512,15 @@ export default function Invoices() {
 
       <div className="table-panel">
         {!isTrash && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
-            <div className="relative min-w-0 flex-[1_1_15rem] max-sm:basis-full sm:max-w-[21rem]">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder={t("invoices.search_placeholder")}
-                aria-label={t("common.search")}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                className="pl-8"
-              />
-            </div>
+          <ListToolbar>
+            <SearchField
+              placeholder={t("invoices.search_placeholder")}
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+            />
             <DateRangeFilter
               value={dateRange}
               onChange={(r) => {
@@ -577,11 +562,21 @@ export default function Invoices() {
                 iconOnly
               />
             </div>
-          </div>
+          </ListToolbar>
         )}
 
         {!isTrash && hasFilters && (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted px-3 py-2">
+          <FilterChipsBar
+            onClearAll={clearFilters}
+            summary={
+              collectionTotal !== null && loaded
+                ? t("common.shown_of", {
+                    shown: formatCount(total),
+                    total: collectionLabel(collectionTotal),
+                  })
+                : null
+            }
+          >
             {customerIdFilter && (
               <FilterChip
                 label={t("invoices.customer")}
@@ -623,18 +618,7 @@ export default function Invoices() {
                 }}
               />
             )}
-            <Button variant="ghost" size="xs" onClick={clearFilters}>
-              {t("common.clear_all")}
-            </Button>
-            {collectionTotal !== null && loaded && (
-              <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                {t("common.shown_of", {
-                  shown: String(total),
-                  total: collectionLabel(collectionTotal),
-                })}
-              </span>
-            )}
-          </div>
+          </FilterChipsBar>
         )}
 
         <Table stickyFirstColumn>

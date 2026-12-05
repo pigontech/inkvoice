@@ -423,7 +423,11 @@
     "date": "Fecha",
     "amount": "Importe",
     "no_invoices": "Aún no hay facturas para este cliente.",
-    "statement": "Extracto"
+    "statement": "Extracto",
+    "customer_count_one": "{{count}} cliente",
+    "customer_count_other": "{{count}} clientes",
+    "no_matches_title": "Ningún cliente coincide",
+    "no_matches_filters": "Nada coincide con estos filtros. Cámbielos o bórrelos todos."
   },
   "statements": {
     "title": "Extracto de cuenta",
@@ -473,7 +477,13 @@
     "product_reactivated": "Producto reactivado",
     "usage_info": "Usado en {{invoice_count}} facturas",
     "add_category": "Añadir categoría",
-    "add_unit": "Añadir unidad"
+    "add_unit": "Añadir unidad",
+    "tab_other": "Otros",
+    "product_count_one": "{{count}} producto",
+    "product_count_other": "{{count}} productos",
+    "no_matches_title": "Ningún producto coincide",
+    "no_matches_filters": "Nada coincide con esta búsqueda. Pruebe otras palabras o bórrela.",
+    "no_matches_category": "Aún no hay productos en esta categoría."
   },
   "einvoice": {
     "title": "Facturas electrónicas (E-Rechnung)",
@@ -531,11 +541,11 @@
     "delete_record_desc": "Elimina el XML/PDF guardado de esta revisión. Normalmente, las facturas generadas deben conservarse para el archivo fiscal (8 años, §147 AO).",
     "record_deleted": "Registro de factura electrónica eliminado",
     "inbox_title": "Inbox (incoming e-invoices)",
-    "import": "Import",
-    "tab_all": "All",
-    "tab_inbox": "Inbox",
-    "tab_processed": "Processed",
-    "tab_archived": "Archived",
+    "import": "Importar",
+    "tab_all": "Todos",
+    "tab_inbox": "Bandeja de entrada",
+    "tab_processed": "Procesados",
+    "tab_archived": "Archivados",
     "inbox_empty": "No documents in the inbox. Import XRechnung or ZUGFeRD files (XML or PDF) here.",
     "inbox_imported": "E-invoice imported and parsed",
     "inbox_duplicate": "File already exists in the inbox (duplicate)",
@@ -558,7 +568,15 @@
     "source": "Source",
     "source_peppol": "PEPPOL",
     "source_qonto": "Qonto (Francia)",
-    "source_upload": "Upload"
+    "source_upload": "Upload",
+    "document_count_one": "{{count}} documento",
+    "document_count_other": "{{count}} documentos",
+    "search_placeholder": "Buscar por número, proveedor o archivo...",
+    "no_matches_title": "Ningún documento coincide",
+    "no_matches_filters": "Nada coincide con esta búsqueda. Pruebe otras palabras o bórrela.",
+    "no_matches_status": "Ahora mismo ningún documento tiene este estado.",
+    "empty_title": "Aún no hay facturas electrónicas recibidas",
+    "empty_description": "Importe archivos XRechnung o ZUGFeRD (XML o PDF) para guardarlos aquí."
   },
   "expenses": {
     "title": "Gastos",
@@ -601,7 +619,15 @@
     "notes": "Notas",
     "expense_created": "Gasto creado",
     "expense_updated": "Gasto actualizado",
-    "rebill_success": "Factura creada a partir del gasto"
+    "rebill_success": "Factura creada a partir del gasto",
+    "expense_count_one": "{{count}} gasto",
+    "expense_count_other": "{{count}} gastos",
+    "no_matches_title": "Ningún gasto coincide",
+    "no_matches_filters": "Nada coincide con estos filtros. Cámbielos o bórrelos todos.",
+    "billable_empty_title": "Aún no hay gastos facturables",
+    "billable_empty_description": "Marque un gasto como facturable para refacturarlo más tarde a un cliente.",
+    "unbilled_empty_title": "No queda nada por refacturar",
+    "unbilled_empty_description": "Los gastos facturables esperan aquí hasta que los refacture a un cliente."
   },
   "product_settings": {
     "title": "Configuración de productos",
@@ -703,7 +729,13 @@
     "remove_instalment": "Quitar cuota",
     "add_instalment": "Añadir cuota",
     "instalment_sum_label": "Total: {{sum}}",
-    "instalment_sum_error": "Las cuotas deben sumar el 100%"
+    "instalment_sum_error": "Las cuotas deben sumar el 100%",
+    "tab_expired": "Expirados",
+    "quote_count_one": "{{count}} presupuesto",
+    "quote_count_other": "{{count}} presupuestos",
+    "no_matches_title": "Ningún presupuesto coincide",
+    "no_matches_filters": "Nada coincide con estos filtros. Cámbielos o bórrelos todos.",
+    "no_matches_status": "Ahora mismo ningún presupuesto tiene este estado."
   },
   "recurring": {
     "title": "Facturas recurrentes",
@@ -750,7 +782,22 @@
     "creating": "Creando...",
     "create_schedule": "Crear programación",
     "schedule_created": "Programación recurrente creada",
-    "schedule_updated": "Programación recurrente actualizada"
+    "schedule_updated": "Programación recurrente actualizada",
+    "schedule_count_one": "{{count}} programación",
+    "schedule_count_other": "{{count}} programaciones",
+    "search_placeholder": "Buscar por cliente...",
+    "no_matches_title": "Ninguna programación coincide",
+    "no_matches_filters": "Nada coincide con esta búsqueda. Pruebe otras palabras o bórrela.",
+    "no_matches_status": "Ahora mismo ninguna programación tiene este estado.",
+    "empty_title": "Aún no hay programaciones recurrentes",
+    "empty_description": "Configure una programación para enviar la misma factura cada semana, mes o año.",
+    "status_active": "Activa",
+    "status_paused": "Pausada",
+    "status_completed": "Completada",
+    "every_days": "Cada {{count}} días",
+    "every_weeks": "Cada {{count}} semanas",
+    "every_months": "Cada {{count}} meses",
+    "every_years": "Cada {{count}} años"
   },
   "reports": {
     "title": "Informes",
@@ -1080,7 +1127,12 @@
     "filter_products": "Productos",
     "filter_quotes": "Presupuestos",
     "filter_users": "Usuarios",
-    "filter_settings": "Configuración"
+    "filter_settings": "Configuración",
+    "tab_all": "Todos",
+    "filter_expenses": "Gastos",
+    "empty_title": "Aún no hay actividad",
+    "empty_description": "Aquí aparecen los cambios en facturas, clientes y otros registros.",
+    "empty_kind_description": "Aún no se ha registrado nada de este tipo."
   },
   "templates": {
     "title": "Plantillas",
@@ -1445,7 +1497,7 @@
     "filter_placeholder": "Filtrar por etiquetas",
     "remove": "Eliminar etiqueta {{tag}}",
     "save_error": "No se pudieron guardar las etiquetas",
-    "none_yet": "Aún no hay etiquetas. Añádalas a facturas, clientes o gastos."
+    "none_yet": "Aún no hay etiquetas. Añádalas a facturas o clientes."
   },
   "peppol": {
     "transmission_panel": "Entrega por {{network}}",

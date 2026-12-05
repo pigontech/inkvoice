@@ -16,6 +16,8 @@ function resolveExchangeRate(currency: string | undefined, provided: number | un
 interface ExpenseListParams {
   category?: string;
   billable?: string;
+  /** "false" keeps the expenses not yet re-billed on an invoice, "true" the ones that are. */
+  billed?: string;
   customer_id?: string;
   search?: string;
   date_from?: string;
@@ -73,6 +75,11 @@ function buildFilters(params: Partial<ExpenseListParams>): {
   if (params.billable !== undefined) {
     conditions.push("e.is_billable = ?");
     queryParams.push(params.billable === "true" ? 1 : 0);
+  }
+  if (params.billed !== undefined) {
+    conditions.push(
+      params.billed === "true" ? "e.billed_invoice_id IS NOT NULL" : "e.billed_invoice_id IS NULL",
+    );
   }
   if (params.customer_id) {
     conditions.push("e.customer_id = ?");
@@ -144,6 +151,47 @@ export function listExpenses(params: ExpenseListParams): PaginatedResponse<Expen
     page,
     limit,
     totalPages: Math.ceil(countRow.count / limit),
+  };
+}
+
+export interface ExpenseCounts {
+  /**
+   * Expenses that match the filters, by where they stand on re-billing. These
+   * three never overlap, so together they are every matching expense.
+   */
+  by_billing: { not_billable: number; unbilled: number; billed: number };
+  /** Every expense, with no filter applied. */
+  total: number;
+}
+
+/**
+ * The numbers behind the expense list's tabs (All, Billable, Unbilled) under the
+ * other filters in effect, and how big the whole list is.
+ */
+export function countExpenses(
+  params: Pick<ExpenseListParams, "category" | "customer_id" | "search" | "date_from" | "date_to">,
+): ExpenseCounts {
+  const db = getDb();
+  const { where, queryParams } = buildFilters({
+    category: params.category,
+    customer_id: params.customer_id,
+    search: params.search,
+    date_from: params.date_from,
+    date_to: params.date_to,
+  });
+  const row = db
+    .query(
+      `SELECT
+         COALESCE(SUM(CASE WHEN COALESCE(e.is_billable, 0) = 0 THEN 1 ELSE 0 END), 0) as not_billable,
+         COALESCE(SUM(CASE WHEN e.is_billable = 1 AND e.billed_invoice_id IS NULL THEN 1 ELSE 0 END), 0) as unbilled,
+         COALESCE(SUM(CASE WHEN e.is_billable = 1 AND e.billed_invoice_id IS NOT NULL THEN 1 ELSE 0 END), 0) as billed
+       FROM expenses e ${where}`,
+    )
+    .get(...queryParams) as ExpenseCounts["by_billing"];
+  const all = db.query("SELECT COUNT(*) as count FROM expenses").get() as { count: number };
+  return {
+    by_billing: { not_billable: row.not_billable, unbilled: row.unbilled, billed: row.billed },
+    total: all.count,
   };
 }
 

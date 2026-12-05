@@ -133,6 +133,29 @@ export interface InvoiceCounts {
   totals: { invoices: number; credit_notes: number };
 }
 
+export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected" | "expired" | "converted";
+
+export interface QuoteCounts {
+  /** Quotes that match the filters, per status. A status filter is not applied. */
+  by_status: Record<QuoteStatus, number>;
+  /** Every quote outside the trash, with no filter applied. */
+  total: number;
+}
+
+export interface ExpenseCounts {
+  /** Matching expenses by where they stand on re-billing; the groups never overlap. */
+  by_billing: { not_billable: number; unbilled: number; billed: number };
+  /** Every expense, with no filter applied. */
+  total: number;
+}
+
+export interface ProductCounts {
+  /** Products that match the search, per category name. */
+  by_category: Record<string, number>;
+  /** Every product, with no filter applied. */
+  total: number;
+}
+
 export const api = {
   // Auth
   login: (username: string, password: string) =>
@@ -407,6 +430,9 @@ export const api = {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/customers${query}`);
   },
+  /** The size of the whole customer list. */
+  getCustomerCounts: () =>
+    request<{ success: boolean; data: { total: number } }>("/customers/counts"),
   getCustomer: (id: string) => request<{ success: boolean; data: any }>(`/customers/${id}`),
   createCustomer: (data: any) =>
     request<{ success: boolean; data: any }>("/customers", {
@@ -466,6 +492,11 @@ export const api = {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/products${query}`);
   },
+  /** How many products each category tab holds under the search. */
+  getProductCounts: (params?: Record<string, string>) => {
+    const query = params ? `?${new URLSearchParams(params).toString()}` : "";
+    return request<{ success: boolean; data: ProductCounts }>(`/products/counts${query}`);
+  },
   getProduct: (id: string) => request<{ success: boolean; data: any }>(`/products/${id}`),
   createProduct: (data: any) =>
     request<{ success: boolean; data: any }>("/products", {
@@ -489,6 +520,11 @@ export const api = {
   listExpenses: (params?: Record<string, string>) => {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/expenses${query}`);
+  },
+  /** How many expenses each tab holds under the list's other filters. */
+  getExpenseCounts: (params?: Record<string, string>) => {
+    const query = params ? `?${new URLSearchParams(params).toString()}` : "";
+    return request<{ success: boolean; data: ExpenseCounts }>(`/expenses/counts${query}`);
   },
   getExpense: (id: string) => request<{ success: boolean; data: any }>(`/expenses/${id}`),
   createExpense: (data: any) =>
@@ -696,6 +732,11 @@ export const api = {
   listQuotes: (params?: Record<string, string>) => {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/quotes${query}`);
+  },
+  /** How many quotes each status tab holds under the list's other filters. */
+  getQuoteCounts: (params?: Record<string, string>) => {
+    const query = params ? `?${new URLSearchParams(params).toString()}` : "";
+    return request<{ success: boolean; data: QuoteCounts }>(`/quotes/counts${query}`);
   },
   getQuote: (id: string) => request<{ success: boolean; data: any }>(`/quotes/${id}`),
   createQuote: (data: any) =>

@@ -2,9 +2,12 @@ import { History } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { PageHeader } from "@/components/shared/ListPage";
+import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Tabs } from "@/components/ui/tabs";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 
@@ -38,13 +41,25 @@ const RESOURCE_COLORS: Record<string, string> = {
   settings: "bg-muted/60 text-muted-foreground border-border/60",
 };
 
+// The kinds of record the log can be narrowed to.
+const RESOURCE_TABS = [
+  { value: "all", labelKey: "activity.tab_all" },
+  { value: "invoice", labelKey: "activity.filter_invoices" },
+  { value: "quote", labelKey: "activity.filter_quotes" },
+  { value: "customer", labelKey: "activity.filter_customers" },
+  { value: "product", labelKey: "activity.filter_products" },
+  { value: "expense", labelKey: "activity.filter_expenses" },
+  { value: "user", labelKey: "activity.filter_users" },
+  { value: "settings", labelKey: "activity.filter_settings" },
+];
+
 export default function ActivityLog() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [entries, setEntries] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [resourceFilter, setResourceFilter] = useState("");
+  const [resourceFilter, setResourceFilter] = useState("all");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -53,7 +68,7 @@ export default function ActivityLog() {
     setLoadError(null);
     try {
       const params: Record<string, string> = { page: String(page), limit: "50" };
-      if (resourceFilter) params.resource_type = resourceFilter;
+      if (resourceFilter !== "all") params.resource_type = resourceFilter;
       const res = await api.listActivity(params);
       setEntries(res.data.items);
       setTotal(res.data.total);
@@ -77,6 +92,7 @@ export default function ActivityLog() {
         customer: `/customers/${entry.resource_id}`,
         product: `/products/${entry.resource_id}`,
         quote: `/quotes/${entry.resource_id}`,
+        expense: `/expenses/${entry.resource_id}`,
       };
       if (routes[entry.resource_type]) navigate(routes[entry.resource_type]);
     }
@@ -85,9 +101,7 @@ export default function ActivityLog() {
   if (loadError && !loading) {
     return (
       <div className="space-y-4">
-        <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-          {t("activity.title")}
-        </h1>
+        <PageHeader title={t("activity.title")} />
         <div className="flex flex-col items-center justify-center gap-4 min-h-[40vh] px-4">
           <p className="text-muted-foreground text-center max-w-md">{loadError}</p>
           <Button type="button" onClick={() => fetchActivity()}>
@@ -98,68 +112,63 @@ export default function ActivityLog() {
     );
   }
 
+  const resourceTabs = RESOURCE_TABS.map((tab) => ({ value: tab.value, label: t(tab.labelKey) }));
+  const selectResource = (value: string) => {
+    setResourceFilter(value);
+    setPage(1);
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-          {t("activity.title")}
-        </h1>
-      </div>
+      <PageHeader title={t("activity.title")} />
 
-      <div className="flex gap-2">
-        <select
+      <Tabs value={resourceFilter} onValueChange={(v) => selectResource(String(v))}>
+        <OverflowTabsList
+          tabs={resourceTabs}
           value={resourceFilter}
-          onChange={(e) => {
-            setResourceFilter(e.target.value);
-            setPage(1);
-          }}
-          className="form-select text-sm"
-        >
-          <option value="">{t("activity.filter_all")}</option>
-          <option value="invoice">{t("activity.filter_invoices")}</option>
-          <option value="customer">{t("activity.filter_customers")}</option>
-          <option value="product">{t("activity.filter_products")}</option>
-          <option value="quote">{t("activity.filter_quotes")}</option>
-          <option value="user">{t("activity.filter_users")}</option>
-          <option value="settings">{t("activity.filter_settings")}</option>
-        </select>
-      </div>
+          onValueChange={selectResource}
+          moreLabel={t("common.more")}
+        />
+      </Tabs>
 
-      <Card>
-        <CardContent className="pt-6">
-          {loading ? (
-            <div className="flex justify-center py-16" role="status">
-              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
-            </div>
-          ) : entries.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <History className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-              <p>{t("activity.no_activity")}</p>
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {entries.map((entry: any) => (
-                <div
-                  key={entry.id}
-                  className="flex items-center gap-3 py-2 px-3 rounded-md hover:bg-accent/50 cursor-pointer transition-colors"
-                  onClick={() => handleClick(entry)}
+      <div className="table-panel p-1.5">
+        {loading ? (
+          <div className="flex justify-center py-16" role="status">
+            <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
+          </div>
+        ) : entries.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title={t("activity.empty_title")}
+            description={
+              resourceFilter === "all"
+                ? t("activity.empty_description")
+                : t("activity.empty_kind_description")
+            }
+          />
+        ) : (
+          <div className="space-y-0.5">
+            {entries.map((entry: any) => (
+              <div
+                key={entry.id}
+                className="flex items-center gap-3 py-2 px-3 rounded-md hover:bg-accent/50 cursor-pointer transition-colors"
+                onClick={() => handleClick(entry)}
+              >
+                <Badge
+                  variant="secondary"
+                  className={`text-[10px] min-w-[70px] justify-center ${RESOURCE_COLORS[entry.resource_type] || ""}`}
                 >
-                  <Badge
-                    variant="secondary"
-                    className={`text-[10px] min-w-[70px] justify-center ${RESOURCE_COLORS[entry.resource_type] || ""}`}
-                  >
-                    {entry.resource_type}
-                  </Badge>
-                  <span className="text-sm flex-1">{formatAction(entry)}</span>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">
-                    {formatTime(entry.created_at)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                  {entry.resource_type}
+                </Badge>
+                <span className="text-sm flex-1">{formatAction(entry)}</span>
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                  {formatTime(entry.created_at)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {totalPages > 1 && (
         <div className="flex justify-center gap-2">

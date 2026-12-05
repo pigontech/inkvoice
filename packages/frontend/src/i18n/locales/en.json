@@ -423,7 +423,11 @@
     "date": "Date",
     "amount": "Amount",
     "no_invoices": "No invoices for this customer yet.",
-    "statement": "Statement"
+    "statement": "Statement",
+    "customer_count_one": "{{count}} customer",
+    "customer_count_other": "{{count}} customers",
+    "no_matches_title": "No matching customers",
+    "no_matches_filters": "Nothing matches these filters. Change them or clear them all."
   },
   "statements": {
     "title": "Account statement",
@@ -473,7 +477,13 @@
     "product_reactivated": "Product reactivated",
     "usage_info": "Used in {{invoice_count}} invoices",
     "add_category": "Add Category",
-    "add_unit": "Add Unit"
+    "add_unit": "Add Unit",
+    "tab_other": "Other",
+    "product_count_one": "{{count}} product",
+    "product_count_other": "{{count}} products",
+    "no_matches_title": "No matching products",
+    "no_matches_filters": "Nothing matches this search. Try other words or clear it.",
+    "no_matches_category": "No products are in this category yet."
   },
   "einvoice": {
     "title": "E-invoices (E-Rechnung)",
@@ -558,7 +568,15 @@
     "source": "Source",
     "source_peppol": "PEPPOL",
     "source_qonto": "Qonto (France)",
-    "source_upload": "Upload"
+    "source_upload": "Upload",
+    "document_count_one": "{{count}} document",
+    "document_count_other": "{{count}} documents",
+    "search_placeholder": "Search by number, supplier or file...",
+    "no_matches_title": "No matching documents",
+    "no_matches_filters": "Nothing matches this search. Try other words or clear it.",
+    "no_matches_status": "No documents have this status right now.",
+    "empty_title": "No incoming e-invoices yet",
+    "empty_description": "Import XRechnung or ZUGFeRD files (XML or PDF) to keep them here."
   },
   "expenses": {
     "title": "Expenses",
@@ -601,7 +619,15 @@
     "notes": "Notes",
     "expense_created": "Expense created",
     "expense_updated": "Expense updated",
-    "rebill_success": "Invoice created from expense"
+    "rebill_success": "Invoice created from expense",
+    "expense_count_one": "{{count}} expense",
+    "expense_count_other": "{{count}} expenses",
+    "no_matches_title": "No matching expenses",
+    "no_matches_filters": "Nothing matches these filters. Change them or clear them all.",
+    "billable_empty_title": "No billable expenses yet",
+    "billable_empty_description": "Mark an expense as billable to re-bill it to a customer later.",
+    "unbilled_empty_title": "Nothing left to re-bill",
+    "unbilled_empty_description": "Billable expenses wait here until you re-bill them to a customer."
   },
   "product_settings": {
     "title": "Product Settings",
@@ -703,7 +729,13 @@
     "remove_instalment": "Remove instalment",
     "add_instalment": "Add instalment",
     "instalment_sum_label": "Total: {{sum}}",
-    "instalment_sum_error": "Instalments must total 100%"
+    "instalment_sum_error": "Instalments must total 100%",
+    "tab_expired": "Expired",
+    "quote_count_one": "{{count}} quote",
+    "quote_count_other": "{{count}} quotes",
+    "no_matches_title": "No matching quotes",
+    "no_matches_filters": "Nothing matches these filters. Change them or clear them all.",
+    "no_matches_status": "No quotes have this status right now."
   },
   "recurring": {
     "title": "Recurring Invoices",
@@ -750,7 +782,22 @@
     "creating": "Creating...",
     "create_schedule": "Create Schedule",
     "schedule_created": "Recurring schedule created",
-    "schedule_updated": "Recurring schedule updated"
+    "schedule_updated": "Recurring schedule updated",
+    "schedule_count_one": "{{count}} schedule",
+    "schedule_count_other": "{{count}} schedules",
+    "search_placeholder": "Search by customer...",
+    "no_matches_title": "No matching schedules",
+    "no_matches_filters": "Nothing matches this search. Try other words or clear it.",
+    "no_matches_status": "No schedules have this status right now.",
+    "empty_title": "No recurring schedules yet",
+    "empty_description": "Set up a schedule to send the same invoice every week, month or year.",
+    "status_active": "Active",
+    "status_paused": "Paused",
+    "status_completed": "Completed",
+    "every_days": "Every {{count}} days",
+    "every_weeks": "Every {{count}} weeks",
+    "every_months": "Every {{count}} months",
+    "every_years": "Every {{count}} years"
   },
   "reports": {
     "title": "Reports",
@@ -1080,7 +1127,12 @@
     "filter_products": "Products",
     "filter_quotes": "Quotes",
     "filter_users": "Users",
-    "filter_settings": "Settings"
+    "filter_settings": "Settings",
+    "tab_all": "All",
+    "filter_expenses": "Expenses",
+    "empty_title": "No activity yet",
+    "empty_description": "Changes to invoices, customers and other records show up here.",
+    "empty_kind_description": "Nothing of this kind has been recorded yet."
   },
   "templates": {
     "title": "Templates",
@@ -1445,7 +1497,7 @@
     "filter_placeholder": "Filter by tags",
     "remove": "Remove tag {{tag}}",
     "save_error": "Could not save tags",
-    "none_yet": "No tags yet. Add them to invoices, customers or expenses."
+    "none_yet": "No tags yet. Add them to invoices or customers."
   },
   "peppol": {
     "transmission_panel": "{{network}} delivery",

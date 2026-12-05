@@ -22,6 +22,11 @@ products.get("/", requirePermission("products", "read"), (c) => {
   return c.json({ success: true, data });
 });
 
+products.get("/counts", requirePermission("products", "read"), (c) => {
+  const data = productService.countProducts({ search: c.req.query("search") });
+  return c.json({ success: true, data });
+});
+
 // CSV export — before parameterized routes
 type ProductExportRow = Awaited<ReturnType<typeof productService.listProductsForExport>>[number];
 
