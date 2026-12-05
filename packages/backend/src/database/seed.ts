@@ -6,11 +6,13 @@ import {
   readTemplateFile,
 } from "../services/builtin-templates";
 import { updateSettings } from "../services/settings.service";
-import { toIsoDate } from "../utils/date";
 import { allowsDevDefaults, DEFAULT_ADMIN_PASS, getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
 import { hashPassword, verifyPassword } from "../utils/password";
 import { getDb } from "./connection";
+import { seedDemoData } from "./demo-data";
+
+export { seedDemoData };
 
 /**
  * Company profile for a public demo instance. A visitor signing in should land
@@ -33,10 +35,16 @@ const DEMO_SETTINGS: Record<string, string> = {
   company_country: "US",
   company_tax_id: "88-1234567",
   company_bank_details: "Cascade Bank\nAccount: 0042 1188 0031\nSWIFT: CASCUS33",
+  // EUR account for European clients. The standard documentation IBAN, so
+  // e-invoices and EPC QR codes have bank details without naming a real account.
+  company_iban: "DE89370400440532013000",
+  company_bic: "COBADEFFXXX",
   currency: "USD",
   base_currency: "USD",
   locale: "en-US",
   default_notes: "Thank you for your business. Payment is due within 30 days.",
+  // E-invoices for the EU customers that ask for them (XRechnung, ZUGFeRD/Factur-X, PEPPOL).
+  einvoice_enabled: "true",
 };
 
 /** Whether `html` is exactly a version of built-in `name` that some release bundled. */
@@ -318,264 +326,6 @@ export async function seed(): Promise<void> {
 
   // Seed/sync builtin templates (runs every startup to keep templates up-to-date)
   seedBuiltinTemplates();
-}
-
-export function seedDemoData(): void {
-  const db = getDb();
-
-  // Demo customers
-  const customers = [
-    {
-      name: "Acme Corp",
-      email: "billing@acme.com",
-      phone: "+1-555-0100",
-      city: "New York",
-      country: "US",
-    },
-    {
-      name: "TechStart Inc",
-      email: "finance@techstart.io",
-      phone: "+1-555-0200",
-      city: "San Francisco",
-      country: "US",
-    },
-    {
-      name: "Nordic Design AB",
-      email: "info@nordicdesign.se",
-      phone: "+46-8-1234",
-      city: "Stockholm",
-      country: "SE",
-      einvoice_receiver_scheme: "0007",
-      einvoice_receiver_id: "5566778899",
-    },
-    {
-      name: "Berlin Consulting GmbH",
-      email: "rechnungen@berlinconsulting.de",
-      phone: "+49-30-5678",
-      city: "Berlin",
-      country: "DE",
-      einvoice_receiver_scheme: "9930",
-      einvoice_receiver_id: "DE123456789",
-    },
-    {
-      name: "Tokyo Digital Co",
-      email: "accounts@tokyodigital.jp",
-      phone: "+81-3-9876",
-      city: "Tokyo",
-      country: "JP",
-    },
-  ];
-
-  const customerIds: string[] = [];
-  for (const c of customers) {
-    const id = crypto.randomBytes(16).toString("hex");
-    customerIds.push(id);
-    db.run(
-      `INSERT INTO customers (id, name, email, phone, city, country, einvoice_receiver_scheme, einvoice_receiver_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        c.name,
-        c.email,
-        c.phone,
-        c.city,
-        c.country,
-        c.einvoice_receiver_scheme ?? null,
-        c.einvoice_receiver_id ?? null,
-      ],
-    );
-  }
-
-  // Demo products
-  const products = [
-    { name: "Web Development", unit_price: 150, unit: "hour", category: "service" },
-    { name: "UI/UX Design", unit_price: 120, unit: "hour", category: "service" },
-    { name: "Server Hosting", unit_price: 49.99, unit: "piece", category: "subscription" },
-    { name: "Domain Registration", unit_price: 14.99, unit: "piece", category: "subscription" },
-    { name: "Logo Design", unit_price: 500, unit: "lump_sum", category: "service" },
-    { name: "SEO Audit", unit_price: 350, unit: "lump_sum", category: "service" },
-    { name: "Printed Business Cards", unit_price: 0.15, unit: "piece", category: "goods" },
-    { name: "Consulting", unit_price: 200, unit: "hour", category: "service" },
-  ];
-
-  const productIds: string[] = [];
-  for (const p of products) {
-    const id = crypto.randomBytes(16).toString("hex");
-    productIds.push(id);
-    db.run("INSERT INTO products (id, name, unit_price, unit, category) VALUES (?, ?, ?, ?, ?)", [
-      id,
-      p.name,
-      p.unit_price,
-      p.unit,
-      p.category,
-    ]);
-  }
-
-  // Demo invoices — spread across 12 months for revenue chart
-  // Each month gets 2-3 invoices with deterministic but varied data
-  const today = new Date();
-  const currentMonth = today.getMonth();
-  const currentYear = today.getFullYear();
-  let invoiceNum = 1;
-
-  // Deterministic "random" based on index
-  const seededValue = (i: number, max: number) => ((i * 7 + 3) % max) + 1;
-
-  for (let monthOffset = 11; monthOffset >= 0; monthOffset--) {
-    const invoicesThisMonth = monthOffset === 0 ? 3 : 2; // current month gets 3
-
-    for (let j = 0; j < invoicesThisMonth; j++) {
-      const invoiceId = crypto.randomBytes(16).toString("hex");
-      const idx = invoiceNum - 1;
-      const custIdx = idx % customerIds.length;
-
-      // Issue date: random-ish day within the month
-      const m = new Date(currentYear, currentMonth - monthOffset, 1);
-      const daysInMonth = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
-      const day = Math.min(seededValue(idx, 25), daysInMonth);
-      const issueDate = new Date(m.getFullYear(), m.getMonth(), day);
-      const dueDate = new Date(issueDate);
-      dueDate.setDate(dueDate.getDate() + 30);
-
-      // Status: older months mostly paid, recent months mixed
-      let status: string;
-      if (monthOffset >= 3) {
-        status = "paid";
-      } else if (monthOffset === 2) {
-        status = j === 0 ? "paid" : "sent";
-      } else if (monthOffset === 1) {
-        status = j === 0 ? "paid" : "overdue";
-      } else {
-        status = ["draft", "sent", "paid"][j];
-      }
-
-      const invoiceNumber = `DEMO-${String(invoiceNum).padStart(4, "0")}`;
-
-      // Pick 2-3 products per invoice
-      const p1 = idx % productIds.length;
-      const p2 = (idx + 3) % productIds.length;
-      const qty1 = seededValue(idx, 8);
-      const qty2 = seededValue(idx + 5, 4);
-      const price1 = products[p1].unit_price;
-      const price2 = products[p2].unit_price;
-      const line1 = qty1 * price1;
-      const line2 = qty2 * price2;
-      const subtotal = line1 + line2;
-      const total = subtotal;
-      const amountPaid = status === "paid" ? total : 0;
-
-      db.run(
-        // created_at follows the issue date: lists that sort by creation time
-        // (the dashboard's recent invoices) then show the newest invoice first
-        // instead of whichever row the seed happened to insert first.
-        `INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date, due_date, subtotal, total, amount_paid, currency, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'USD', ?)`,
-        [
-          invoiceId,
-          invoiceNumber,
-          customerIds[custIdx],
-          status,
-          toIsoDate(issueDate),
-          toIsoDate(dueDate),
-          subtotal,
-          total,
-          amountPaid,
-          `${toIsoDate(issueDate)} 09:00:00`,
-        ],
-      );
-
-      // Invoice items
-      const item1Id = crypto.randomBytes(16).toString("hex");
-      db.run(
-        "INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price, unit, line_total, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
-        [
-          item1Id,
-          invoiceId,
-          productIds[p1],
-          products[p1].name,
-          qty1,
-          price1,
-          products[p1].unit,
-          line1,
-        ],
-      );
-      const item2Id = crypto.randomBytes(16).toString("hex");
-      db.run(
-        "INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price, unit, line_total, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)",
-        [
-          item2Id,
-          invoiceId,
-          productIds[p2],
-          products[p2].name,
-          qty2,
-          price2,
-          products[p2].unit,
-          line2,
-        ],
-      );
-
-      invoiceNum++;
-    }
-  }
-
-  // Demo time tracking: 2 projects, ~15 unbilled entries over the last ~8 days.
-  const demoProjects = [
-    { name: "Acme Corp Retainer", customerIndex: 0, default_rate: 150, billable: 1 },
-    { name: "Internal R&D", customerIndex: null, default_rate: null, billable: 0 },
-  ];
-  const demoProjectIds: string[] = demoProjects.map((p) => {
-    const id = crypto.randomBytes(16).toString("hex");
-    db.run(
-      `INSERT INTO tt_projects (id, name, customer_id, default_rate, billable)
-       VALUES (?, ?, ?, ?, ?)`,
-      [
-        id,
-        p.name,
-        p.customerIndex === null ? null : customerIds[p.customerIndex],
-        p.default_rate,
-        p.billable,
-      ],
-    );
-    return id;
-  });
-
-  const adminId = (
-    db.query("SELECT id FROM users WHERE is_admin = 1 LIMIT 1").get() as { id: string }
-  ).id;
-
-  for (let i = 0; i < 15; i++) {
-    const entryId = crypto.randomBytes(16).toString("hex");
-    const projectIndex = i % demoProjects.length;
-    const projectId = demoProjectIds[projectIndex];
-    const project = demoProjects[projectIndex];
-    const dayOffset = Math.floor(i / 2) + 1; // entries over the last ~8 days
-    const startedAt = new Date();
-    startedAt.setDate(startedAt.getDate() - dayOffset);
-    startedAt.setHours(9 + (i % 6), 0, 0, 0);
-    const durationSeconds = 1800 + seededValue(i, 8) * 900; // 45min to ~2.5h
-    const endedAt = new Date(startedAt.getTime() + durationSeconds * 1000);
-    db.run(
-      `INSERT INTO tt_time_entries
-         (id, project_id, description, started_at, ended_at, duration_seconds, rate, billable, is_billed, user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-      [
-        entryId,
-        projectId,
-        i % 3 === 0 ? "Implementation" : i % 3 === 1 ? "Review and planning" : "Support",
-        startedAt.toISOString(),
-        endedAt.toISOString(),
-        durationSeconds,
-        null,
-        project.billable,
-        adminId,
-      ],
-    );
-  }
-
-  logger.info(
-    { customers: 5, products: 8, invoices: invoiceNum - 1, months: 12 },
-    "Demo data seeded",
-  );
 }
 
 /**
