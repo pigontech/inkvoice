@@ -84,6 +84,10 @@ export function ApiTokensCard() {
           <div>
             <CardTitle className="text-sm">{t("api_tokens.title")}</CardTitle>
             <p className="text-xs text-muted-foreground mt-1 max-w-md">{t("api_tokens.info")}</p>
+            <p className="text-xs text-muted-foreground mt-1 max-w-md">
+              {t("api_tokens.mcp_info")}{" "}
+              <code className="font-mono break-all">{`${window.location.origin}/api/v1/mcp`}</code>
+            </p>
           </div>
           <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
             <Plus className="h-3.5 w-3.5 mr-1.5" /> {t("api_tokens.generate")}

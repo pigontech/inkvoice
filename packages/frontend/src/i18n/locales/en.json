@@ -1238,6 +1238,7 @@
   "api_tokens": {
     "title": "API tokens",
     "info": "Long-lived tokens to access the REST API from Zapier, Make, or your own scripts. Send them as an Authorization: Bearer header.",
+    "mcp_info": "AI tools that speak MCP, such as Claude Code or Cursor, can use a token here too, at",
     "generate": "Generate token",
     "generate_title": "Generate API token",
     "empty": "No API tokens yet. Generate one to connect an integration.",

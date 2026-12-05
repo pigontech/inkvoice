@@ -85,6 +85,10 @@ export async function apiTokenScopeMiddleware(c: Context, next: Next) {
     return next();
   }
 
+  // The MCP endpoint holds no data itself: each tool is a REST call that
+  // passes back through this middleware, so the token's scopes apply there.
+  if (c.req.path === "/api/v1/mcp") return next();
+
   const resource = resourceForPath(c.req.path);
   if (!resource) {
     return c.json({ success: false, error: "API token is not permitted for this resource" }, 403);

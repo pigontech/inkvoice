@@ -1238,6 +1238,7 @@
   "api_tokens": {
     "title": "API-Token",
     "info": "Langlebige Token für den Zugriff auf die REST-API aus Zapier, Make oder eigenen Skripten. Senden Sie sie als Authorization: Bearer-Header.",
+    "mcp_info": "KI-Werkzeuge mit MCP, etwa Claude Code oder Cursor, verbinden sich ebenfalls mit einem Token, unter",
     "generate": "Token generieren",
     "generate_title": "API-Token generieren",
     "empty": "Noch keine API-Token. Generieren Sie eines, um eine Integration anzubinden.",

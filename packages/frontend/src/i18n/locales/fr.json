@@ -1238,6 +1238,7 @@
   "api_tokens": {
     "title": "Jetons API",
     "info": "Jetons de longue durée pour accéder à l'API REST depuis Zapier, Make ou vos propres scripts. Envoyez-les dans un en-tête Authorization: Bearer.",
+    "mcp_info": "Les outils d'IA compatibles MCP, comme Claude Code ou Cursor, peuvent aussi utiliser un jeton, à l'adresse",
     "generate": "Générer un jeton",
     "generate_title": "Générer un jeton API",
     "empty": "Aucun jeton API pour l'instant. Générez-en un pour connecter une intégration.",
