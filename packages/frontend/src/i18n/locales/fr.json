@@ -785,7 +785,7 @@
     "months_ahead": "Mois à venir",
     "month": "Mois",
     "tab_accounting_export": "Export comptable",
-    "ae_intro": "Téléchargez les factures, paiements et dépenses au format CSV prêt pour l'import dans QuickBooks Online ou Xero — un transfert à sens unique pour votre comptable.",
+    "ae_intro": "Téléchargez les factures, paiements et dépenses au format CSV prêt pour l'import dans QuickBooks Online, Xero ou DATEV : un transfert à sens unique pour votre comptable.",
     "ae_format": "Format",
     "ae_invoices": "Factures",
     "ae_invoices_hint": "Factures de vente — une ligne par ligne de facture.",
@@ -797,7 +797,16 @@
     "ae_expense_account": "Code du compte de dépenses",
     "ae_account_hint": "Xero exige un code de compte par ligne. Les valeurs par défaut sont affichées — ajustez-les selon votre plan comptable.",
     "ae_download": "Télécharger le CSV",
-    "ae_docs_hint": "Consultez la référence de correspondance des colonnes dans la documentation avant l'import."
+    "ae_docs_hint": "Consultez la référence de correspondance des colonnes dans la documentation avant l'import.",
+    "datev_consultant": "Numéro de conseiller (Beraternummer)",
+    "datev_client": "Numéro de mandant (Mandantennummer)",
+    "datev_length": "Longueur des comptes",
+    "datev_debtor": "Compte débiteur",
+    "datev_bank": "Compte bancaire",
+    "datev_chart": "Plan comptable",
+    "datev_hint": "Votre conseiller fiscal vous fournit ces numéros. Un fichier couvre un exercice et exige l'EUR comme devise de base. Le chiffre d'affaires va aux comptes automatiques 19 %, 7 %, petite entreprise, autoliquidation UE et exportations.",
+    "datev_invoices_hint": "Factures et avoirs en Buchungsstapel, une écriture par taux de TVA.",
+    "datev_payments_hint": "Paiements en Buchungsstapel, banque contre débiteur."
   },
   "settings": {
     "title": "Paramètres",

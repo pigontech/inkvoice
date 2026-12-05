@@ -1,12 +1,12 @@
 # Accounting Export
 
-Inkvoice can export your invoices, payments and expenses as CSV files formatted for import into **QuickBooks Online** or **Xero**. It's a one-way hand-off — Inkvoice does not sync data back — so you can keep invoicing in Inkvoice while your accountant books the figures in their ledger.
+Inkvoice can export your invoices, payments and expenses as CSV files formatted for import into **QuickBooks Online** or **Xero**, and invoices and payments as a **DATEV** Buchungsstapel for a German tax advisor. It's a one-way hand-off — Inkvoice does not sync data back — so you can keep invoicing in Inkvoice while your accountant books the figures in their ledger.
 
 ## How it works
 
 Open **Reports → Accounting Export** and:
 
-1. Choose a target format — **QuickBooks Online** or **Xero**.
+1. Choose a target format: **QuickBooks Online**, **Xero** or **DATEV**.
 2. Pick a date range. The presets respect your [fiscal-year start month](./reports) setting.
 3. (Xero only) Optionally set the sales/expense account codes.
 4. Download a CSV for each dataset you need: **Invoices**, **Payments**, **Expenses**.
@@ -118,3 +118,45 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 - **Xero:** *Business → Invoices / Bills → Import* for invoices and bills; *Accounting → Bank accounts → Import a Statement* for payments.
 
 Because account and tax mapping vary by organization, review the imported data in QuickBooks/Xero before finalizing.
+
+## DATEV (Germany)
+
+Choose **DATEV** to hand your bookings to a German Steuerberater. The download is a DATEV-Format Buchungsstapel (EXTF, format version 13), the file your advisor imports into DATEV Rechnungswesen.
+
+### What you enter
+
+| Field | What it is |
+|---|---|
+| Beraternummer | Your tax advisor's DATEV consultant number (1001 to 9999999). |
+| Mandantennummer | Your client number at the advisor (1 to 99999). |
+| Account length | Sachkontenlänge, usually 4. |
+| Debtor account | One collective debtor account for all customers. Default: 10000 (one digit longer than the account length). |
+| Bank account | Default 1200 for SKR03, 1800 for SKR04. |
+| Chart of accounts | SKR03 or SKR04. |
+
+Ask your advisor for these numbers. They are kept in your browser, so you enter them once.
+
+### What it contains
+
+- **Invoices:** invoices and credit notes past draft, by issue date, voided invoices left out. Each invoice is booked gross from the debtor account (Soll) to a revenue account, one booking per tax rate; a credit note books the same way on the Haben side. The invoice number goes to Belegfeld 1, the service date to Leistungsdatum and the due date to Fälligkeit.
+- **Payments:** recorded payments by payment date, booked from the bank account to the debtor account, with the invoice number in Belegfeld 1 so DATEV can clear the open item.
+- Expenses are not exported to DATEV: your advisor books them from the receipts.
+
+### Revenue accounts
+
+The revenue accounts are DATEV automatic accounts, so DATEV splits off the VAT itself:
+
+| Case | SKR03 | SKR04 |
+|---|---|---|
+| 19 % | 8400 | 4400 |
+| 7 % | 8300 | 4300 |
+| 0 %, small business (Kleinunternehmer setting on) | 8195 | 4185 |
+| 0 %, customer in another EU country (reverse charge) | 8336 | 4336 |
+| 0 %, customer outside the EU (export) | 8338 | 4338 |
+| Any other rate | 8200 | 4200 |
+
+### Rules
+
+- The base currency must be **EUR**. Invoices in another currency are booked in EUR at the invoice's exchange rate, with the currency named in the Buchungstext.
+- A file covers **one fiscal year**, following your fiscal-year start month, because DATEV dates carry no year.
+- The file is Windows-1252 with `;` separators and a decimal comma, as DATEV expects. Bookings are not locked (Festschreibung 0), so your advisor can still correct them.

@@ -841,6 +841,29 @@ export const api = {
     const query = filtered ? `?${new URLSearchParams(filtered).toString()}` : "";
     return `${API_BASE}/reports/accounting-export/csv${query}`;
   },
+  /** DATEV Buchungsstapel download. Fetched rather than opened, so a 400 can show its reason. */
+  downloadDatevExport: async (params: Record<string, string>) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(Object.entries(params).filter(([, v]) => v)),
+    ).toString();
+    const res = await fetch(`${API_BASE}/reports/accounting-export/datev?${query}`, {
+      credentials: "include",
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error || `Export failed: ${res.status}`);
+    }
+    const name =
+      /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ??
+      "EXTF_Buchungsstapel.csv";
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
 
   // Export
   backupUrl: () => `${API_BASE}/export/backup`,

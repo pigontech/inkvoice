@@ -785,7 +785,7 @@
     "months_ahead": "Monate im Voraus",
     "month": "Monat",
     "tab_accounting_export": "Buchhaltungsexport",
-    "ae_intro": "Laden Sie Rechnungen, Zahlungen und Ausgaben als CSV-Dateien herunter, formatiert für den Import in QuickBooks Online oder Xero — eine einseitige Übergabe an Ihre Buchhaltung.",
+    "ae_intro": "Laden Sie Rechnungen, Zahlungen und Ausgaben als CSV-Dateien herunter, formatiert für den Import in QuickBooks Online, Xero oder DATEV: eine einseitige Übergabe an Ihre Buchhaltung.",
     "ae_format": "Format",
     "ae_invoices": "Rechnungen",
     "ae_invoices_hint": "Ausgangsrechnungen — eine Zeile pro Position.",
@@ -797,7 +797,16 @@
     "ae_expense_account": "Aufwandskonto",
     "ae_account_hint": "Xero erfordert pro Position einen Kontocode. Standardwerte werden angezeigt — passen Sie sie an Ihren Kontenrahmen an.",
     "ae_download": "CSV herunterladen",
-    "ae_docs_hint": "Lesen Sie vor dem Import die Spaltenzuordnungs-Referenz in der Dokumentation."
+    "ae_docs_hint": "Lesen Sie vor dem Import die Spaltenzuordnungs-Referenz in der Dokumentation.",
+    "datev_consultant": "Beraternummer",
+    "datev_client": "Mandantennummer",
+    "datev_length": "Sachkontenlänge",
+    "datev_debtor": "Debitorenkonto",
+    "datev_bank": "Bankkonto",
+    "datev_chart": "Kontenrahmen",
+    "datev_hint": "Diese Nummern bekommen Sie von Ihrer Steuerberatung. Eine Datei umfasst ein Wirtschaftsjahr und setzt EUR als Basiswährung voraus. Erlöse werden auf die Automatikkonten für 19 %, 7 %, Kleinunternehmer, EU-Reverse-Charge und Ausfuhren gebucht.",
+    "datev_invoices_hint": "Rechnungen und Gutschriften als Buchungsstapel, eine Buchung je Steuersatz.",
+    "datev_payments_hint": "Zahlungen als Buchungsstapel, Bank an Debitor."
   },
   "settings": {
     "title": "Einstellungen",
