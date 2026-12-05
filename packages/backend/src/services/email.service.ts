@@ -8,6 +8,12 @@ import { getEnv } from "../utils/env";
 // registering a resolver via `setTenantSmtpResolver`. Standalone installs
 // fall back to the process env (`SMTP_HOST`, `SMTP_USER`, …); if no resolver
 // is installed we behave like standalone.
+//
+// Extension point: a hosting deployment can also register a fallback sender
+// via `setFallbackMailSender`, which delivers mail for a workspace that has no
+// SMTP server of its own (for example through the host's mail service). It is
+// consulted only when no SMTP configuration resolves. A standalone install has
+// none registered. Mirrors setTenantSmtpResolver and setSystemMailSender.
 
 export interface ResolvedSmtp {
   host: string;
@@ -27,6 +33,31 @@ export interface ResolvedSmtp {
 
 export type TenantSmtpResolver = () => Promise<ResolvedSmtp | null>;
 
+export interface OutgoingEmail {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  /** Per-send override for the From header. Falls back to resolved fromAddress/user. */
+  from?: string;
+  /** Per-send Reply-To header. */
+  replyTo?: string;
+  /** Attachments (e.g. ZUGFeRD hybrid PDF or XRechnung XML). */
+  attachments?: Array<{ filename: string; content: Buffer | Uint8Array; contentType: string }>;
+}
+
+export type SendEmailResult = { success: true } | { success: false; error: string };
+
+export interface FallbackMailSender {
+  /** Whether a message could be delivered now without an SMTP server. */
+  isAvailable(): Promise<boolean>;
+  /**
+   * Deliver the message. Return null when this sender cannot take it, and the
+   * send reports that SMTP is not configured, as it would without a fallback.
+   */
+  send(message: OutgoingEmail): Promise<SendEmailResult | null>;
+}
+
 let tenantSmtpResolver: TenantSmtpResolver | null = null;
 
 /** An overlay registers this so per-request sends look up tenant SMTP. */
@@ -35,6 +66,13 @@ export function setTenantSmtpResolver(resolver: TenantSmtpResolver | null): void
   // Invalidate any cached transporters when the resolver changes.
   envTransporterPromise = null;
   tenantTransporterCache.clear();
+}
+
+let fallbackMailSender: FallbackMailSender | null = null;
+
+/** A hosting deployment registers this to send for workspaces without SMTP. */
+export function setFallbackMailSender(sender: FallbackMailSender | null): void {
+  fallbackMailSender = sender;
 }
 
 // Process-wide cache for the env-based (self-hosted) transporter.
@@ -100,24 +138,15 @@ async function getTransporterForActiveContext(): Promise<{
 
 export async function isEmailConfigured(): Promise<boolean> {
   const cfg = await resolveActiveSmtp();
-  return !!cfg;
+  if (cfg) return true;
+  return fallbackMailSender ? fallbackMailSender.isAvailable() : false;
 }
 
-export async function sendEmail(opts: {
-  to: string;
-  subject: string;
-  html: string;
-  text?: string;
-  /** Per-send override for the From header. Falls back to resolved fromAddress/user. */
-  from?: string;
-  /** Per-send Reply-To header. */
-  replyTo?: string;
-  /** Attachments (e.g. ZUGFeRD hybrid PDF or XRechnung XML). */
-  attachments?: Array<{ filename: string; content: Buffer | Uint8Array; contentType: string }>;
-}): Promise<{ success: true } | { success: false; error: string }> {
+export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
   const result = await getTransporterForActiveContext();
   if (!result) {
-    return { success: false, error: "SMTP is not configured" };
+    const sent = fallbackMailSender ? await fallbackMailSender.send(opts) : null;
+    return sent ?? { success: false, error: "SMTP is not configured" };
   }
 
   const { transporter, cfg } = result;
