@@ -1497,7 +1497,11 @@
     "filter_placeholder": "Nach Schlagwörtern filtern",
     "remove": "Schlagwort {{tag}} entfernen",
     "save_error": "Schlagwörter konnten nicht gespeichert werden",
-    "none_yet": "Noch keine Schlagwörter. Fügen Sie sie Rechnungen oder Kunden hinzu."
+    "none_yet": "Noch keine Schlagwörter. Fügen Sie sie Rechnungen oder Kunden hinzu.",
+    "add": "Schlagwort hinzufügen",
+    "search_or_create": "Schlagwort suchen oder anlegen…",
+    "create": "„{{tag}}“ anlegen",
+    "type_to_create": "Geben Sie einen Namen ein, um ein Schlagwort anzulegen."
   },
   "peppol": {
     "transmission_panel": "{{network}}-Zustellung",

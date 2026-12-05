@@ -43,6 +43,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
@@ -71,6 +72,7 @@ export default function QuoteView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const unitLabel = useUnitLabel();
   // Quotes are covered by the invoices permission.
   const can = useCan();
   const [quote, setQuote] = useState<any>(null);
@@ -533,7 +535,9 @@ export default function QuoteView() {
                 <TableRow key={item.id}>
                   <TableCell className="whitespace-pre-line">{item.description}</TableCell>
                   <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
-                  <TableCell className="text-muted-foreground capitalize">{item.unit}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {item.unit ? unitLabel(item.unit) : ""}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatCurrency(item.unit_price, quote.currency)}
                   </TableCell>

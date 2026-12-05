@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type ProductCounts } from "@/api/client";
-import { LINE_UNITS } from "@/components/invoice-form/types";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import {
   ColumnVisibilityMenu,
@@ -34,6 +33,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
+import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
@@ -50,6 +50,7 @@ export default function Products() {
   const { t } = useTranslation();
   const plural = usePlural();
   const formatCount = useFormatCount();
+  const unitLabel = useUnitLabel();
   const [products, setProducts] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   // The category tab the rows on screen belong to.
@@ -270,9 +271,6 @@ export default function Products() {
   };
   const categoryLabel = (name: string) =>
     BUILTIN_CATEGORIES.includes(name) ? t(`products.tab_${name}`) : name;
-  // The units every install starts with have a translated label, as on invoices.
-  const unitLabel = (name: string) =>
-    (LINE_UNITS as readonly string[]).includes(name) ? t(`invoices.unit_${name}`) : name;
   const toCategory = (value: string) =>
     navigate(value === "all" ? "/products/all" : `/products/${encodeURIComponent(value)}`);
   // A category reached by link before the list is in still gets its tab.

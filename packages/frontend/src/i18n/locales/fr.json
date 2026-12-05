@@ -1497,7 +1497,11 @@
     "filter_placeholder": "Filtrer par étiquettes",
     "remove": "Retirer l'étiquette {{tag}}",
     "save_error": "Impossible d'enregistrer les étiquettes",
-    "none_yet": "Aucune étiquette pour l'instant. Ajoutez-en aux factures ou aux clients."
+    "none_yet": "Aucune étiquette pour l'instant. Ajoutez-en aux factures ou aux clients.",
+    "add": "Ajouter une étiquette",
+    "search_or_create": "Rechercher ou créer une étiquette…",
+    "create": "Créer « {{tag}} »",
+    "type_to_create": "Saisissez un nom pour créer une étiquette."
   },
   "peppol": {
     "transmission_panel": "Livraison {{network}}",

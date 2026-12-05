@@ -30,8 +30,8 @@ import { TransmissionPanel } from "@/components/invoices/TransmissionPanel";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
+import { RecordTags } from "@/components/shared/RecordTags";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { TagInput } from "@/components/shared/TagInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,6 +53,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { formatApiError } from "@/lib/format-api-error";
@@ -66,6 +67,7 @@ interface Props {
 
 export default function InvoiceView({ onBack }: Props) {
   const { t } = useTranslation();
+  const unitLabel = useUnitLabel();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
   const franceEnabled = useSettingsStore((s) => s.settings.france_enabled === "true");
@@ -300,216 +302,204 @@ export default function InvoiceView({ onBack }: Props) {
 
   return (
     <div className="max-w-4xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
-            {invoice.invoice_number.startsWith("DRAFT-") ? (
-              <span className="text-muted-foreground">{invoice.invoice_number}</span>
-            ) : (
-              invoice.invoice_number
+      {/* Header, with the invoice's tags under the title */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
+              {invoice.invoice_number.startsWith("DRAFT-") ? (
+                <span className="text-muted-foreground">{invoice.invoice_number}</span>
+              ) : (
+                invoice.invoice_number
+              )}
+            </h1>
+            <StatusBadge status={invoice.status}>
+              {t(`invoices.status_${invoice.status}`)}
+            </StatusBadge>
+            {invoice.first_viewed_at && (
+              <Badge
+                variant="secondary"
+                className="border-transparent bg-success-soft text-success"
+                title={t("invoices.viewed_on", {
+                  date: formatDate(invoice.last_viewed_at || invoice.first_viewed_at),
+                })}
+              >
+                <Eye className="h-3 w-3 mr-1" />
+                {t("invoices.viewed")}
+              </Badge>
             )}
-          </h1>
-          <StatusBadge status={invoice.status}>
-            {t(`invoices.status_${invoice.status}`)}
-          </StatusBadge>
-          {invoice.first_viewed_at && (
-            <Badge
-              variant="secondary"
-              className="border-transparent bg-success-soft text-success"
-              title={t("invoices.viewed_on", {
-                date: formatDate(invoice.last_viewed_at || invoice.first_viewed_at),
-              })}
-            >
-              <Eye className="h-3 w-3 mr-1" />
-              {t("invoices.viewed")}
-            </Badge>
-          )}
-          <span className="text-sm text-muted-foreground truncate">{invoice.customer?.name}</span>
-        </div>
+            <span className="text-sm text-muted-foreground truncate">{invoice.customer?.name}</span>
+          </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-          {isInvoiceFormEditable(invoice.status) && can("invoices", "update") && (
-            <Button variant="outline" size="sm" onClick={() => navigate(`/invoices/${id}/edit`)}>
-              <Pencil className="h-4 w-4 mr-1" /> {t("common.edit")}
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={handlePreview}>
-            <Eye className="h-4 w-4 mr-1" /> {t("invoices.preview")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={handlePrint}>
-            <Printer className="h-4 w-4 mr-1" /> {t("invoices.print")}
-          </Button>
-
-          {invoice.status === "draft" && can("invoices", "update") && (
-            <Button
-              size="sm"
-              onClick={() =>
-                setConfirmAction({
-                  type: "mark-sent",
-                  title: t("invoices.mark_sent"),
-                  description: t("invoices.confirm_mark_sent"),
-                })
-              }
-            >
-              <Send className="h-4 w-4 mr-1" /> {t("invoices.mark_sent")}
-            </Button>
-          )}
-          {["draft", "sent"].includes(invoice.status) &&
-            invoice.type !== "credit_note" &&
-            can("invoices", "publish") && (
-              <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
-                <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
+          <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+            {isInvoiceFormEditable(invoice.status) && can("invoices", "update") && (
+              <Button variant="outline" size="sm" onClick={() => navigate(`/invoices/${id}/edit`)}>
+                <Pencil className="h-4 w-4 mr-1" /> {t("common.edit")}
               </Button>
             )}
-          {["sent", "partially_paid", "overdue"].includes(invoice.status) &&
-            can("invoices", "update") && (
-              <>
-                <Button size="sm" variant="outline" onClick={() => setPaymentDialogOpen(true)}>
-                  {t("invoices.record_payment")}
-                </Button>
-                <Button size="sm" onClick={handleMarkPaid}>
-                  <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
-                </Button>
-              </>
-            )}
-          {invoice.status === "paid" && can("invoices", "update") && (
-            <Button size="sm" variant="outline" onClick={handleMarkComplete}>
-              <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_complete")}
+            <Button variant="outline" size="sm" onClick={handlePreview}>
+              <Eye className="h-4 w-4 mr-1" /> {t("invoices.preview")}
             </Button>
-          )}
+            <Button variant="outline" size="sm" onClick={handlePrint}>
+              <Printer className="h-4 w-4 mr-1" /> {t("invoices.print")}
+            </Button>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button variant="outline" size="icon-sm" aria-label={t("invoices.more_actions")} />
-              }
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto">
-              {invoice.status === "draft" && can("invoices", "create") && (
-                <DropdownMenuItem onClick={() => setConsolidateOpen(true)}>
-                  <Layers className="h-4 w-4 mr-2" /> {t("invoices.consolidate")}
-                </DropdownMenuItem>
-              )}
-              {can("invoices", "create") && (
-                <DropdownMenuItem onClick={handleDuplicate}>
-                  <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(JSON.stringify(invoice, null, 2));
-                    toast.success(t("invoices.copied_json"));
-                  } catch {
-                    toast.error(t("invoices.copy_failed"));
-                  }
-                }}
+            {invoice.status === "draft" && can("invoices", "update") && (
+              <Button
+                size="sm"
+                onClick={() =>
+                  setConfirmAction({
+                    type: "mark-sent",
+                    title: t("invoices.mark_sent"),
+                    description: t("invoices.confirm_mark_sent"),
+                  })
+                }
               >
-                <Braces className="h-4 w-4 mr-2" /> {t("invoices.copy_as_json")}
-              </DropdownMenuItem>
-              {invoice.type !== "credit_note" && can("invoices", "create") && (
-                <DropdownMenuItem onClick={handleDuplicateAsQuote}>
-                  <ClipboardList className="h-4 w-4 mr-2" /> {t("invoices.duplicate_as_quote")}
-                </DropdownMenuItem>
+                <Send className="h-4 w-4 mr-1" /> {t("invoices.mark_sent")}
+              </Button>
+            )}
+            {["draft", "sent"].includes(invoice.status) &&
+              invoice.type !== "credit_note" &&
+              can("invoices", "publish") && (
+                <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
+                  <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
+                </Button>
               )}
-              {["sent", "paid", "overdue", "complete"].includes(invoice.status) &&
-                invoice.type !== "credit_note" &&
-                can("invoices", "create") && (
-                  <DropdownMenuItem onClick={handleCreateCreditNote}>
-                    <ReceiptText className="h-4 w-4 mr-2" /> {t("invoices.create_credit_note")}
-                  </DropdownMenuItem>
-                )}
-              {invoice.status === "sent" && can("invoices", "void") && (
-                <DropdownMenuItem
-                  onClick={() =>
-                    setConfirmAction({
-                      type: "void",
-                      title: t("invoices.void_invoice"),
-                      description: t("invoices.confirm_void"),
-                    })
-                  }
-                >
-                  <Ban className="h-4 w-4 mr-2" /> {t("invoices.void")}
-                </DropdownMenuItem>
-              )}
-              {["sent", "partially_paid", "paid", "overdue", "complete"].includes(invoice.status) &&
-                !invoice.is_published &&
-                can("invoices", "publish") && (
-                  <DropdownMenuItem onClick={handlePublish}>
-                    <Globe className="h-4 w-4 mr-2" /> {t("invoices.publish")}
-                  </DropdownMenuItem>
-                )}
-              {!!invoice.is_published && (
+            {["sent", "partially_paid", "overdue"].includes(invoice.status) &&
+              can("invoices", "update") && (
                 <>
-                  {can("invoices", "publish") && (
-                    <DropdownMenuItem
-                      onClick={() =>
-                        setConfirmAction({
-                          type: "unpublish",
-                          title: t("invoices.unpublish"),
-                          description: t("invoices.confirm_unpublish"),
-                        })
-                      }
-                    >
-                      <Globe className="h-4 w-4 mr-2" /> {t("invoices.unpublish")}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={copyShareLink}>
-                    <Share2 className="h-4 w-4 mr-2" /> {t("invoices.copy_link")}
-                  </DropdownMenuItem>
+                  <Button size="sm" variant="outline" onClick={() => setPaymentDialogOpen(true)}>
+                    {t("invoices.record_payment")}
+                  </Button>
+                  <Button size="sm" onClick={handleMarkPaid}>
+                    <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
+                  </Button>
                 </>
               )}
-              {can("invoices", "delete") && (
-                <>
-                  <DropdownMenuSeparator />
+            {invoice.status === "paid" && can("invoices", "update") && (
+              <Button size="sm" variant="outline" onClick={handleMarkComplete}>
+                <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_complete")}
+              </Button>
+            )}
+
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={t("invoices.more_actions")}
+                  />
+                }
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-auto">
+                {invoice.status === "draft" && can("invoices", "create") && (
+                  <DropdownMenuItem onClick={() => setConsolidateOpen(true)}>
+                    <Layers className="h-4 w-4 mr-2" /> {t("invoices.consolidate")}
+                  </DropdownMenuItem>
+                )}
+                {can("invoices", "create") && (
+                  <DropdownMenuItem onClick={handleDuplicate}>
+                    <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(JSON.stringify(invoice, null, 2));
+                      toast.success(t("invoices.copied_json"));
+                    } catch {
+                      toast.error(t("invoices.copy_failed"));
+                    }
+                  }}
+                >
+                  <Braces className="h-4 w-4 mr-2" /> {t("invoices.copy_as_json")}
+                </DropdownMenuItem>
+                {invoice.type !== "credit_note" && can("invoices", "create") && (
+                  <DropdownMenuItem onClick={handleDuplicateAsQuote}>
+                    <ClipboardList className="h-4 w-4 mr-2" /> {t("invoices.duplicate_as_quote")}
+                  </DropdownMenuItem>
+                )}
+                {["sent", "paid", "overdue", "complete"].includes(invoice.status) &&
+                  invoice.type !== "credit_note" &&
+                  can("invoices", "create") && (
+                    <DropdownMenuItem onClick={handleCreateCreditNote}>
+                      <ReceiptText className="h-4 w-4 mr-2" /> {t("invoices.create_credit_note")}
+                    </DropdownMenuItem>
+                  )}
+                {invoice.status === "sent" && can("invoices", "void") && (
                   <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
                     onClick={() =>
                       setConfirmAction({
-                        type: "delete",
-                        title: t("invoices.delete_invoice"),
-                        description: t("invoices.confirm_delete_invoice"),
+                        type: "void",
+                        title: t("invoices.void_invoice"),
+                        description: t("invoices.confirm_void"),
                       })
                     }
                   >
-                    <Trash2 className="h-4 w-4 mr-2" /> {t("common.delete")}
+                    <Ban className="h-4 w-4 mr-2" /> {t("invoices.void")}
                   </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                )}
+                {["sent", "partially_paid", "paid", "overdue", "complete"].includes(
+                  invoice.status,
+                ) &&
+                  !invoice.is_published &&
+                  can("invoices", "publish") && (
+                    <DropdownMenuItem onClick={handlePublish}>
+                      <Globe className="h-4 w-4 mr-2" /> {t("invoices.publish")}
+                    </DropdownMenuItem>
+                  )}
+                {!!invoice.is_published && (
+                  <>
+                    {can("invoices", "publish") && (
+                      <DropdownMenuItem
+                        onClick={() =>
+                          setConfirmAction({
+                            type: "unpublish",
+                            title: t("invoices.unpublish"),
+                            description: t("invoices.confirm_unpublish"),
+                          })
+                        }
+                      >
+                        <Globe className="h-4 w-4 mr-2" /> {t("invoices.unpublish")}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={copyShareLink}>
+                      <Share2 className="h-4 w-4 mr-2" /> {t("invoices.copy_link")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {can("invoices", "delete") && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() =>
+                        setConfirmAction({
+                          type: "delete",
+                          title: t("invoices.delete_invoice"),
+                          description: t("invoices.confirm_delete_invoice"),
+                        })
+                      }
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" /> {t("common.delete")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-      </div>
 
-      {/* Tags (editable on any status, read-only without update rights) */}
-      {(can("invoices", "update") || tags.length > 0) && (
-        <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2">
-          <span className="mt-2 shrink-0 text-xs font-medium text-muted-foreground">
-            {t("tags.title")}
-          </span>
-          {can("invoices", "update") ? (
-            <TagInput
-              value={tags}
-              onChange={handleTagsChange}
-              suggestions={tagSuggestions}
-              placeholder={t("tags.placeholder")}
-              ariaLabel={t("tags.title")}
-              className="bg-transparent"
-            />
-          ) : (
-            <div className="flex min-h-9 flex-wrap items-center gap-1.5">
-              {tags.map((tag) => (
-                <Badge key={tag.toLowerCase()} variant="secondary">
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+        {/* Tags (editable on any status, read-only without update rights) */}
+        <RecordTags
+          value={tags}
+          onChange={can("invoices", "update") ? handleTagsChange : undefined}
+          suggestions={tagSuggestions}
+        />
+      </div>
 
       {/* Public share link panel */}
       {!!invoice.is_published && invoice.share_token && (
@@ -653,7 +643,9 @@ export default function InvoiceView({ onBack }: Props) {
                 <TableRow key={item.id}>
                   <TableCell className="whitespace-pre-line">{item.description}</TableCell>
                   <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
-                  <TableCell className="text-muted-foreground capitalize">{item.unit}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {item.unit ? unitLabel(item.unit) : ""}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatCurrency(item.unit_price, invoice.currency)}
                   </TableCell>

@@ -1497,7 +1497,11 @@
     "filter_placeholder": "Filter by tags",
     "remove": "Remove tag {{tag}}",
     "save_error": "Could not save tags",
-    "none_yet": "No tags yet. Add them to invoices or customers."
+    "none_yet": "No tags yet. Add them to invoices or customers.",
+    "add": "Add tag",
+    "search_or_create": "Find or create a tag…",
+    "create": "Create “{{tag}}”",
+    "type_to_create": "Type a name to create a tag."
   },
   "peppol": {
     "transmission_panel": "{{network}} delivery",

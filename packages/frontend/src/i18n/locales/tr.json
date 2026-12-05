@@ -1497,7 +1497,11 @@
     "filter_placeholder": "Etiketlere göre filtrele",
     "remove": "{{tag}} etiketini kaldır",
     "save_error": "Etiketler kaydedilemedi",
-    "none_yet": "Henüz etiket yok. Faturalara ya da müşterilere ekleyebilirsiniz."
+    "none_yet": "Henüz etiket yok. Faturalara ya da müşterilere ekleyebilirsiniz.",
+    "add": "Etiket ekle",
+    "search_or_create": "Etiket ara ya da oluştur…",
+    "create": "“{{tag}}” etiketini oluştur",
+    "type_to_create": "Yeni bir etiket için ad yazın."
   },
   "peppol": {
     "transmission_panel": "{{network}} teslimatı",

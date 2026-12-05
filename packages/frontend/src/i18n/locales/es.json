@@ -1497,7 +1497,11 @@
     "filter_placeholder": "Filtrar por etiquetas",
     "remove": "Eliminar etiqueta {{tag}}",
     "save_error": "No se pudieron guardar las etiquetas",
-    "none_yet": "Aún no hay etiquetas. Añádalas a facturas o clientes."
+    "none_yet": "Aún no hay etiquetas. Añádalas a facturas o clientes.",
+    "add": "Añadir etiqueta",
+    "search_or_create": "Buscar o crear etiqueta…",
+    "create": "Crear «{{tag}}»",
+    "type_to_create": "Escriba un nombre para crear una etiqueta."
   },
   "peppol": {
     "transmission_panel": "Entrega por {{network}}",
