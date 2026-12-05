@@ -31,6 +31,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
+import { builtinCategoriesFirst, useCategoryLabel } from "@/hooks/use-category-label";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useUnitLabel } from "@/hooks/use-unit-label";
@@ -41,16 +42,12 @@ import { isRecordId } from "@/lib/record-id";
 import { cn, formatCurrency } from "@/lib/utils";
 import ProductForm from "@/pages/ProductForm";
 
-// The categories every install starts with, in the order their tabs show. They
-// have a translated label; a category someone added (or renamed) shows under its
-// own name, after them.
-const BUILTIN_CATEGORIES = ["service", "goods", "subscription", "other"];
-
 export default function Products() {
   const { t } = useTranslation();
   const plural = usePlural();
   const formatCount = useFormatCount();
   const unitLabel = useUnitLabel();
+  const categoryLabel = useCategoryLabel();
   const [products, setProducts] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   // The category tab the rows on screen belong to.
@@ -124,10 +121,7 @@ export default function Products() {
       .listProductCategories()
       .then((res) => {
         const names = (res.data as { name: string }[]).map((c) => c.name);
-        setCategories([
-          ...BUILTIN_CATEGORIES.filter((name) => names.includes(name)),
-          ...names.filter((name) => !BUILTIN_CATEGORIES.includes(name)),
-        ]);
+        setCategories(builtinCategoriesFirst(names));
       })
       .catch(() => setCategories([]));
   }, [isForm]);
@@ -269,8 +263,6 @@ export default function Products() {
     setSearch("");
     setPage(1);
   };
-  const categoryLabel = (name: string) =>
-    BUILTIN_CATEGORIES.includes(name) ? t(`products.tab_${name}`) : name;
   const toCategory = (value: string) =>
     navigate(value === "all" ? "/products/all" : `/products/${encodeURIComponent(value)}`);
   // A category reached by link before the list is in still gets its tab.

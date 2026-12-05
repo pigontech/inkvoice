@@ -12,7 +12,9 @@ import { Label } from "@/components/ui/label";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
+import { builtinCategoriesFirst, useCategoryLabel } from "@/hooks/use-category-label";
 import { isPositive, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
+import { builtinUnitsFirst, isBuiltinUnit, useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
@@ -27,6 +29,8 @@ export default function ProductForm({ onSave }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
+  const unitLabel = useUnitLabel();
+  const categoryLabel = useCategoryLabel();
   const isEdit = !!id && id !== "new";
   const can = useCan();
   // Without update rights the product opens read-only: same page, no saving.
@@ -36,8 +40,8 @@ export default function ProductForm({ onSave }: Props) {
   const navState = location.state as { returnTo?: string; prefillName?: string } | null;
   const [loading, setLoading] = useState(false);
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
-  const [units, setUnits] = useState<any[]>([]);
+  const [categories, setCategories] = useState<{ name: string }[]>([]);
+  const [units, setUnits] = useState<{ name: string; symbol: string | null }[]>([]);
   const [form, setForm] = useState({
     name: navState?.prefillName ?? "",
     description: "",
@@ -130,6 +134,12 @@ export default function ProductForm({ onSave }: Props) {
     },
   ]);
 
+  // Built-in categories first, as on the list; a category no longer in the list
+  // still shows, so the product keeps it until someone picks another.
+  const categoryNames = builtinCategoriesFirst([
+    ...categories.map((c) => c.name),
+    ...(categories.some((c) => c.name === form.category) ? [] : [form.category]),
+  ]);
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl space-y-6" noValidate>
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
@@ -219,11 +229,20 @@ export default function ProductForm({ onSave }: Props) {
                   onChange={(e) => setField("unit", e.target.value)}
                   className="form-select"
                 >
-                  {units.map((u: any) => (
-                    <option key={u.id} value={u.name}>
-                      {u.symbol ? `${u.name} (${u.symbol})` : u.name}
-                    </option>
-                  ))}
+                  {builtinUnitsFirst(units.map((u) => u.name)).map((name) => {
+                    const unit = units.find((u) => u.name === name);
+                    // A built-in unit shows its translated name alone; a unit someone
+                    // added also shows its symbol, where that says something more.
+                    const showSymbol =
+                      !isBuiltinUnit(name) &&
+                      unit?.symbol &&
+                      unit.symbol.toLowerCase() !== name.toLowerCase();
+                    return (
+                      <option key={name} value={name}>
+                        {showSymbol ? `${name} (${unit?.symbol})` : unitLabel(name)}
+                      </option>
+                    );
+                  })}
                 </select>
               </FormField>
               <FormField label={t("products.category")}>
@@ -232,9 +251,9 @@ export default function ProductForm({ onSave }: Props) {
                   onChange={(e) => setField("category", e.target.value)}
                   className="form-select"
                 >
-                  {categories.map((cat: any) => (
-                    <option key={cat.id} value={cat.name}>
-                      {cat.name}
+                  {categoryNames.map((name) => (
+                    <option key={name} value={name}>
+                      {categoryLabel(name)}
                     </option>
                   ))}
                 </select>

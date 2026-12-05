@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { builtinCategoriesFirst, useCategoryLabel } from "@/hooks/use-category-label";
+import { builtinUnitsFirst, useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 
@@ -22,6 +24,8 @@ type Unit = { id: string; name: string; symbol: string | null; is_builtin: numbe
 
 export default function ProductSettings() {
   const { t } = useTranslation();
+  const categoryLabel = useCategoryLabel();
+  const unitLabel = useUnitLabel();
   const [categories, setCategories] = useState<Category[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
 
@@ -145,37 +149,38 @@ export default function ProductSettings() {
           </Button>
         </div>
         <div className="divide-y rounded-xl border bg-card">
-          {categories.map((cat) => (
-            <div key={cat.id} className="flex items-center justify-between px-4 py-3">
-              <div className="min-w-0">
-                <div className="font-medium">
-                  {cat.name.charAt(0).toUpperCase() + cat.name.slice(1)}
+          {builtinCategoriesFirst(categories.map((c) => c.name)).map((name) => {
+            const cat = categories.find((c) => c.name === name) as Category;
+            return (
+              <div key={cat.id} className="flex items-center justify-between px-4 py-3">
+                <div className="min-w-0">
+                  <div className="font-medium">{categoryLabel(cat.name)}</div>
+                  <div className="text-sm text-muted-foreground flex items-center gap-2">
+                    {cat.name}
+                    {cat.is_builtin === 1 && (
+                      <Badge variant="secondary" className="text-xs">
+                        {t("product_settings.builtin")}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-                <div className="text-sm text-muted-foreground flex items-center gap-2">
-                  {cat.name}
-                  {cat.is_builtin === 1 && (
-                    <Badge variant="secondary" className="text-xs">
-                      {t("product_settings.builtin")}
-                    </Badge>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon-xs" onClick={() => openEdit("category", cat)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  {cat.is_builtin !== 1 && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => setDeleteConfirm({ open: true, type: "category", id: cat.id })}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                    </Button>
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon-xs" onClick={() => openEdit("category", cat)}>
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                {cat.is_builtin !== 1 && (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => setDeleteConfirm({ open: true, type: "category", id: cat.id })}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -189,37 +194,38 @@ export default function ProductSettings() {
           </Button>
         </div>
         <div className="divide-y rounded-xl border bg-card">
-          {units.map((unit) => (
-            <div key={unit.id} className="flex items-center justify-between px-4 py-3">
-              <div className="min-w-0">
-                <div className="font-medium">
-                  {unit.name.charAt(0).toUpperCase() + unit.name.slice(1)}
+          {builtinUnitsFirst(units.map((u) => u.name)).map((name) => {
+            const unit = units.find((u) => u.name === name) as Unit;
+            return (
+              <div key={unit.id} className="flex items-center justify-between px-4 py-3">
+                <div className="min-w-0">
+                  <div className="font-medium">{unitLabel(unit.name)}</div>
+                  <div className="text-sm text-muted-foreground flex items-center gap-2">
+                    {unit.symbol || unit.name}
+                    {unit.is_builtin === 1 && (
+                      <Badge variant="secondary" className="text-xs">
+                        {t("product_settings.builtin")}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-                <div className="text-sm text-muted-foreground flex items-center gap-2">
-                  {unit.symbol || unit.name}
-                  {unit.is_builtin === 1 && (
-                    <Badge variant="secondary" className="text-xs">
-                      {t("product_settings.builtin")}
-                    </Badge>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon-xs" onClick={() => openEdit("unit", unit)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  {unit.is_builtin !== 1 && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => setDeleteConfirm({ open: true, type: "unit", id: unit.id })}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                    </Button>
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon-xs" onClick={() => openEdit("unit", unit)}>
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                {unit.is_builtin !== 1 && (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => setDeleteConfirm({ open: true, type: "unit", id: unit.id })}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
