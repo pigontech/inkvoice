@@ -14,6 +14,7 @@ let sessionToken: string;
 let fullToken: string;
 let readToken: string;
 let viewerToken: string;
+let accountantToken: string;
 
 let rpcSeq = 0;
 async function rpc(bearer: string | null, method: string, params?: unknown, notify = false) {
@@ -73,6 +74,10 @@ beforeAll(async () => {
     "INSERT INTO users (id, username, password_hash, is_admin, is_active, role) VALUES ('mcpviewer', 'viewer@mcp.test', 'x', 0, 1, 'Viewer')",
   );
   viewerToken = createToken("mcpviewer", "mcp-viewer", []).token;
+  getDb().run(
+    "INSERT INTO users (id, username, password_hash, is_admin, is_active, role) VALUES ('mcpacct', 'acct@mcp.test', 'x', 0, 1, 'ExternalAccountant')",
+  );
+  accountantToken = createToken("mcpacct", "mcp-acct", []).token;
 });
 
 afterAll(() => {
@@ -253,6 +258,14 @@ describe("MCP tools", () => {
     const read = await callTool(viewerToken, "list_customers", {});
     expect(read.isError).toBe(false);
     const write = await callTool(viewerToken, "create_customer", { name: "Nope" });
+    expect(write.isError).toBe(true);
+    expect(write.text).toContain("403");
+  });
+
+  test("an outside accountant reads through MCP, and its writes are still refused", async () => {
+    const read = await callTool(accountantToken, "list_customers", {});
+    expect(read.isError).toBe(false);
+    const write = await callTool(accountantToken, "create_customer", { name: "Nope" });
     expect(write.isError).toBe(true);
     expect(write.text).toContain("403");
   });

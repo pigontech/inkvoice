@@ -225,6 +225,9 @@ const READ_ONLY_ALLOWED_WRITES: RegExp[] = [
   /^\/api\/v1\/templates\/(?:[^/]+\/)?preview$/,
   /^\/api\/v1\/api-tokens(?:\/[^/]+)?$/,
   /^\/api\/v1\/feedback$/,
+  // MCP speaks JSON-RPC over POST; each tool call comes back through the app
+  // as its own request, where this guard refuses the writes.
+  /^\/api\/v1\/mcp$/,
 ];
 
 /** Whether the signed-in person's role may only read (see READ_ONLY_ROLES). */
