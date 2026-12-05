@@ -109,6 +109,8 @@ Some charges cannot succeed without the customer present, most commonly a bank r
 
 Customers in the euro area can pay from their bank account instead of a card. Turn on SEPA Direct Debit in your Stripe Dashboard (Settings, Payment methods), then tick **Offer SEPA Direct Debit on euro invoices** under **Settings → Payments**. Stripe Checkout then offers it next to cards on every invoice in euros, and shows the customer the mandate text they agree to. Invoices in other currencies stay card only.
 
+Your Stripe webhook must also send `checkout.session.async_payment_succeeded`, `payment_intent.succeeded` and `payment_intent.payment_failed` (see the events list above). Without them a debit never leaves processing and the invoice is never marked paid. When you tick the setting, Inkvoice checks your Stripe account and warns you if SEPA Direct Debit is not active there or if no enabled webhook endpoint sends these events. A restricted key may not be allowed to read either; the warning then says it could not check. If SEPA Direct Debit is ticked here but not active in Stripe, Checkout offers cards only, so customers can still pay.
+
 A debit takes about 5 business days to settle, so:
 
 - **The invoice is marked paid only when Stripe reports `payment_intent.succeeded`.** Until then the invoice shows **Payment processing**, the public invoice page tells the customer their payment is processing, and no second payment can be started for it.

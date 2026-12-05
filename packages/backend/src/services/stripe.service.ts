@@ -129,6 +129,88 @@ export function checkoutPaymentMethodTypes(currency: string): ("card" | "sepa_de
     : ["card"];
 }
 
+/** Webhook events a bank debit needs: without them it never leaves processing. */
+export const SEPA_WEBHOOK_EVENTS = [
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+  "payment_intent.succeeded",
+  "payment_intent.payment_failed",
+] as const;
+
+export interface SepaSetupCheck {
+  /** Whether Stripe answered about the account's SEPA capability (null: the key may not read it). */
+  sepa_active: boolean | null;
+  /** Whether Stripe answered about webhook endpoints (false: the key may not read them). */
+  webhooks_checked: boolean;
+  /** Events no enabled endpoint listens to; empty when one endpoint covers them all. */
+  missing_events: string[];
+}
+
+/**
+ * What the owner still has to do in their own Stripe account before bank
+ * debits work: SEPA Direct Debit turned on, and an endpoint that sends the
+ * events a debit settles with. Restricted keys often may not read either, so
+ * each part can come back unknown rather than failing the whole check.
+ */
+export async function checkSepaSetup(): Promise<SepaSetupCheck> {
+  const stripe = await getStripe();
+  let sepaActive: boolean | null = null;
+  try {
+    const account = await stripe.accounts.retrieveCurrent();
+    const capability = account.capabilities?.sepa_debit_payments;
+    sepaActive = capability === undefined ? null : capability === "active";
+  } catch {
+    sepaActive = null;
+  }
+  let webhooksChecked = false;
+  let missing: string[] = [...SEPA_WEBHOOK_EVENTS];
+  try {
+    const endpoints = await stripe.webhookEndpoints.list({ limit: 100 });
+    webhooksChecked = true;
+    for (const endpoint of endpoints.data) {
+      if (endpoint.status !== "enabled") continue;
+      const events = new Set(endpoint.enabled_events);
+      const lacking = events.has("*") ? [] : SEPA_WEBHOOK_EVENTS.filter((e) => !events.has(e));
+      if (lacking.length < missing.length) missing = lacking;
+    }
+  } catch {
+    webhooksChecked = false;
+    missing = [];
+  }
+  return { sepa_active: sepaActive, webhooks_checked: webhooksChecked, missing_events: missing };
+}
+
+type CheckoutSessionParams = NonNullable<Parameters<Stripe["checkout"]["sessions"]["create"]>[0]>;
+
+/**
+ * Creates a Checkout session, and when Stripe refuses SEPA Direct Debit (the
+ * owner ticked it here but never turned it on in Stripe) offers cards alone,
+ * so a customer can still pay.
+ */
+export async function createCheckoutSessionWithFallback(
+  stripe: Stripe,
+  params: CheckoutSessionParams,
+): Promise<Stripe.Checkout.Session> {
+  try {
+    return await stripe.checkout.sessions.create(params);
+  } catch (err) {
+    const types = params.payment_method_types ?? [];
+    const e = err as { type?: string; param?: string; message?: string };
+    const refusedSepa =
+      types.includes("sepa_debit") &&
+      e.type === "StripeInvalidRequestError" &&
+      (e.param === "payment_method_types" || /sepa_debit/i.test(e.message ?? ""));
+    if (!refusedSepa) throw err;
+    console.warn(
+      "[stripe] SEPA Direct Debit is not active on this Stripe account; offering cards only",
+    );
+    return stripe.checkout.sessions.create({
+      ...params,
+      payment_method_types: types.filter((t: string) => t !== "sepa_debit"),
+    });
+  }
+}
+
 /** The method name a payment row carries for a Stripe method type. */
 export function paymentMethodFor(methodType: string | null | undefined): string {
   return methodType === "sepa_debit" ? "direct_debit" : "card";
@@ -147,7 +229,7 @@ export async function createCheckoutSession(opts: {
   consentText?: string | null;
 }): Promise<{ url: string }> {
   const stripe = await getStripe();
-  const session = await stripe.checkout.sessions.create({
+  const session = await createCheckoutSessionWithFallback(stripe, {
     payment_method_types: checkoutPaymentMethodTypes(opts.currency),
     mode: "payment",
     line_items: [

@@ -1035,7 +1035,11 @@
     "default_theme": "Thème",
     "default_theme_hint": "L'apparence affichée à tous ceux qui n'ont pas choisi la leur dans le menu du compte. Elle s'applique aussi à la page de connexion et aux pages que vos clients ouvrent.",
     "stripe_sepa_enable": "Proposer le prélèvement SEPA sur les factures en euros",
-    "stripe_sepa_hint": "Les clients paient depuis leur compte bancaire. Un prélèvement prend environ 5 jours ouvrés ; d'ici là, la facture affiche le paiement comme en cours. Activez d'abord le prélèvement SEPA dans votre tableau de bord Stripe."
+    "stripe_sepa_hint": "Les clients paient depuis leur compte bancaire. Un prélèvement prend environ 5 jours ouvrés ; d'ici là, la facture affiche le paiement comme en cours. Activez d'abord le prélèvement SEPA dans votre tableau de bord Stripe et faites envoyer par votre webhook Stripe checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed, sinon les prélèvements restent en cours.",
+    "stripe_sepa_inactive": "Le prélèvement SEPA n'est pas encore actif sur votre compte Stripe. Activez-le dans votre tableau de bord Stripe, sous Paramètres, Moyens de paiement. D'ici là, les clients ne voient que les cartes.",
+    "stripe_sepa_missing_events": "Votre webhook Stripe n'envoie pas {{events}}. Ajoutez ces événements au endpoint, sinon les paiements SEPA restent en cours et la facture n'est jamais marquée payée.",
+    "stripe_sepa_webhooks_unknown": "Votre clé Stripe ne peut peut-être pas lire les endpoints de webhook, les événements n'ont donc pas pu être vérifiés. Assurez-vous que le endpoint envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed.",
+    "stripe_sepa_check_failed": "Impossible de vérifier votre compte Stripe. Assurez-vous que Stripe est connecté, que le prélèvement SEPA est actif et que le webhook envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed."
   },
   "users": {
     "title": "Utilisateurs",

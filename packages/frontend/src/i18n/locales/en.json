@@ -1035,7 +1035,11 @@
     "default_theme": "Theme",
     "default_theme_hint": "The look everyone gets unless they pick their own in the account menu. It also applies to the sign-in page and to the pages your customers open.",
     "stripe_sepa_enable": "Offer SEPA Direct Debit on euro invoices",
-    "stripe_sepa_hint": "Customers pay from their bank account. A debit takes about 5 business days to settle; the invoice shows the payment as processing until then. Turn on SEPA Direct Debit in your Stripe dashboard first."
+    "stripe_sepa_hint": "Customers pay from their bank account. A debit takes about 5 business days to settle; the invoice shows the payment as processing until then. First turn on SEPA Direct Debit in your Stripe dashboard, and have your Stripe webhook send checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed, or debits stay processing.",
+    "stripe_sepa_inactive": "SEPA Direct Debit is not active on your Stripe account yet. Turn it on under Settings, Payment methods in your Stripe dashboard. Until then customers see cards only.",
+    "stripe_sepa_missing_events": "Your Stripe webhook does not send {{events}}. Add them to the endpoint, or SEPA payments stay processing and the invoice is never marked paid.",
+    "stripe_sepa_webhooks_unknown": "Your Stripe key may not read webhook endpoints, so the events could not be checked. Make sure the endpoint sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed.",
+    "stripe_sepa_check_failed": "Could not check your Stripe account. Make sure Stripe is connected, SEPA Direct Debit is on, and the webhook sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed."
   },
   "users": {
     "title": "Users",

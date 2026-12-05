@@ -1035,7 +1035,11 @@
     "default_theme": "Tema",
     "default_theme_hint": "El aspecto que ven todos los que no han elegido uno propio en el menú de la cuenta. También se aplica a la página de inicio de sesión y a las páginas que abren sus clientes.",
     "stripe_sepa_enable": "Ofrecer adeudo directo SEPA en facturas en euros",
-    "stripe_sepa_hint": "Los clientes pagan desde su cuenta bancaria. Un adeudo tarda unos 5 días hábiles en completarse; hasta entonces la factura muestra el pago como en proceso. Activa primero el adeudo directo SEPA en tu panel de Stripe."
+    "stripe_sepa_hint": "Los clientes pagan desde su cuenta bancaria. Un adeudo tarda unos 5 días hábiles en completarse; hasta entonces la factura muestra el pago como en proceso. Activa primero el adeudo directo SEPA en tu panel de Stripe y haz que tu webhook de Stripe envíe checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed; si no, los adeudos se quedan en proceso.",
+    "stripe_sepa_inactive": "El adeudo directo SEPA aún no está activo en tu cuenta de Stripe. Actívalo en tu panel de Stripe, en Configuración, Métodos de pago. Hasta entonces los clientes solo ven tarjetas.",
+    "stripe_sepa_missing_events": "Tu webhook de Stripe no envía {{events}}. Añádelos al endpoint; si no, los pagos SEPA se quedan en proceso y la factura nunca se marca como pagada.",
+    "stripe_sepa_webhooks_unknown": "Puede que tu clave de Stripe no pueda leer los endpoints de webhook, así que no se pudieron comprobar los eventos. Asegúrate de que el endpoint envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed.",
+    "stripe_sepa_check_failed": "No se pudo comprobar tu cuenta de Stripe. Asegúrate de que Stripe está conectado, el adeudo directo SEPA está activo y el webhook envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed."
   },
   "users": {
     "title": "Usuarios",

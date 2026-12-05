@@ -11,6 +11,7 @@ import { FormField } from "@/components/shared/FormField";
 import { OutgoingWebhooksCard } from "@/components/shared/OutgoingWebhooksCard";
 import { PaymentTermsPicker } from "@/components/shared/PaymentTermsPicker";
 import { ReminderRulesCard } from "@/components/shared/ReminderRulesCard";
+import { SepaSetupNotice } from "@/components/shared/SepaSetupNotice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -1514,6 +1515,7 @@ export default function Settings() {
                   </span>
                 </span>
               </label>
+              <SepaSetupNotice enabled={settings.stripe_sepa_enabled === "true"} />
             </CardContent>
           </Card>
           <Card className="mt-4">

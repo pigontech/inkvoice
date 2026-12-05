@@ -17,6 +17,7 @@ import { getProcessingPayment } from "../services/payment-processing.service";
 import { updateSettings } from "../services/settings.service";
 import {
   checkoutPaymentMethodTypes,
+  checkSepaSetup,
   createCheckoutSession,
   processStripeEvent,
   saveMethodFromCheckoutSession,
@@ -24,6 +25,7 @@ import {
   setStripeConfiguredChecker,
 } from "../services/stripe.service";
 import { resetEnvCache } from "../utils/env";
+import { signToken } from "../utils/jwt";
 
 const TEST_DB = "./data/test-sepa-direct-debit.db";
 let app: Hono;
@@ -122,6 +124,138 @@ describe("offering SEPA Direct Debit", () => {
       setup_future_usage: "off_session",
     });
     expect(params.customer_creation).toBe("always");
+  });
+});
+
+describe("checking the owner's Stripe setup", () => {
+  const account = (sepa?: string) => ({
+    accounts: {
+      retrieveCurrent: async () => ({ capabilities: sepa ? { sepa_debit_payments: sepa } : {} }),
+    },
+  });
+  const hooks = (...endpoints: { status: string; enabled_events: string[] }[]) => ({
+    webhookEndpoints: { list: async () => ({ data: endpoints }) },
+  });
+
+  test("passes when SEPA is active and one endpoint sends every event", async () => {
+    setStripeClientResolver(
+      async () =>
+        ({
+          ...account("active"),
+          ...hooks(
+            { status: "enabled", enabled_events: ["checkout.session.completed"] },
+            {
+              status: "enabled",
+              enabled_events: [
+                "checkout.session.completed",
+                "checkout.session.async_payment_succeeded",
+                "payment_intent.succeeded",
+                "payment_intent.payment_failed",
+              ],
+            },
+          ),
+        }) as any,
+    );
+    expect(await checkSepaSetup()).toEqual({
+      sepa_active: true,
+      webhooks_checked: true,
+      missing_events: [],
+    });
+  });
+
+  test("names what is missing, ignoring disabled endpoints", async () => {
+    setStripeClientResolver(
+      async () =>
+        ({
+          ...account("inactive"),
+          ...hooks(
+            { status: "disabled", enabled_events: ["*"] },
+            { status: "enabled", enabled_events: ["checkout.session.completed"] },
+          ),
+        }) as any,
+    );
+    expect(await checkSepaSetup()).toEqual({
+      sepa_active: false,
+      webhooks_checked: true,
+      missing_events: [
+        "checkout.session.async_payment_succeeded",
+        "payment_intent.succeeded",
+        "payment_intent.payment_failed",
+      ],
+    });
+  });
+
+  test("an endpoint with every event (*) covers them all", async () => {
+    setStripeClientResolver(
+      async () =>
+        ({ ...account("active"), ...hooks({ status: "enabled", enabled_events: ["*"] }) }) as any,
+    );
+    expect((await checkSepaSetup()).missing_events).toEqual([]);
+  });
+
+  test("a restricted key that may read neither comes back unknown", async () => {
+    const denied = async () => {
+      throw Object.assign(new Error("permission"), { type: "StripePermissionError" });
+    };
+    setStripeClientResolver(
+      async () =>
+        ({ accounts: { retrieveCurrent: denied }, webhookEndpoints: { list: denied } }) as any,
+    );
+    expect(await checkSepaSetup()).toEqual({
+      sepa_active: null,
+      webhooks_checked: false,
+      missing_events: [],
+    });
+  });
+
+  test("the settings endpoint answers admins", async () => {
+    setStripeClientResolver(
+      async () =>
+        ({ ...account("active"), ...hooks({ status: "enabled", enabled_events: ["*"] }) }) as any,
+    );
+    const row = getDb().query("SELECT id FROM users WHERE username = 'admin'").get() as {
+      id: string;
+    };
+    const token = await signToken({ sub: row.id, username: "admin", is_admin: true });
+    const res = await app.request("/api/v1/settings/stripe-sepa-check", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as any).data.sepa_active).toBe(true);
+  });
+
+  test("checkout falls back to cards when Stripe refuses SEPA", async () => {
+    const calls: any[] = [];
+    setStripeClientResolver(
+      async () =>
+        ({
+          checkout: {
+            sessions: {
+              create: async (p: any) => {
+                calls.push(p.payment_method_types);
+                if (p.payment_method_types.includes("sepa_debit")) {
+                  throw Object.assign(new Error("The payment method type sepa_debit is invalid."), {
+                    type: "StripeInvalidRequestError",
+                    param: "payment_method_types",
+                  });
+                }
+                return { url: "https://checkout.example/card" };
+              },
+            },
+          },
+        }) as any,
+    );
+    const res = await createCheckoutSession({
+      invoiceId: "inv_y",
+      shareToken: "tok",
+      amount: 100,
+      currency: "EUR",
+      customerEmail: null,
+      successUrl: "https://a/ok",
+      cancelUrl: "https://a/no",
+    });
+    expect(res.url).toBe("https://checkout.example/card");
+    expect(calls).toEqual([["card", "sepa_debit"], ["card"]]);
   });
 });
 

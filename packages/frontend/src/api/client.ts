@@ -117,6 +117,12 @@ export class ApiError extends Error {
   }
 }
 
+export interface SepaSetupCheck {
+  sepa_active: boolean | null;
+  webhooks_checked: boolean;
+  missing_events: string[];
+}
+
 export const api = {
   // Auth
   login: (username: string, password: string) =>
@@ -154,6 +160,10 @@ export const api = {
 
   // Whether a newer release exists (admin only; cached server-side)
   getUpdateCheck: () => request<{ success: boolean; data: UpdateCheck }>("/settings/update-check"),
+
+  // What the workspace's Stripe account still lacks for SEPA Direct Debit (admin only)
+  checkSepaSetup: () =>
+    request<{ success: boolean; data: SepaSetupCheck }>("/settings/stripe-sepa-check"),
 
   // Dashboard
   getDashboardStats: () => request<{ success: boolean; data: any }>("/dashboard/stats"),
