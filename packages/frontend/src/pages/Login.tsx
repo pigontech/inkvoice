@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { InkvoiceLogo } from "@/components/InkvoiceLogo";
 import { Slot } from "@/components/layout/slot-registry";
@@ -11,6 +11,23 @@ import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { useAuthStore } from "@/stores/auth.store";
+
+/**
+ * Where to go after signing in: the page that sent the person here (a link in
+ * an email, say), when it is a path inside this app, otherwise home.
+ */
+export function returnPath(state: unknown): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  if (
+    typeof from !== "string" ||
+    !from.startsWith("/") ||
+    from.startsWith("//") ||
+    from.startsWith("/\\")
+  ) {
+    return "/";
+  }
+  return from.startsWith("/login") ? "/" : from;
+}
 
 export default function Login() {
   const [form, setForm] = useState({ username: "", password: "" });
@@ -37,6 +54,8 @@ export default function Login() {
   const login = useAuthStore((s) => s.login);
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = returnPath(location.state);
   const { t } = useTranslation();
 
   const { validateAll, onBlur, onChange, getError } = useFormValidation({
@@ -81,7 +100,7 @@ export default function Login() {
     setLoading(true);
     try {
       await login(form.username, form.password);
-      navigate("/");
+      navigate(returnTo);
     } catch (err: unknown) {
       setError(formatApiError(err, t));
     } finally {
@@ -92,7 +111,7 @@ export default function Login() {
   // Already signed in (active session, OAuth return, or a manual visit to
   // /login): skip the form and go straight to the dashboard home page.
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={returnTo} replace />;
   }
 
   return (

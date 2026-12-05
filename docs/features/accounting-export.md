@@ -119,6 +119,10 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 
 Because account and tax mapping vary by organization, review the imported data in QuickBooks/Xero before finalizing.
 
+## Giving your accountant access
+
+To let your accountant or tax advisor pull these files themselves, add them under **Users** with the role **External accountant**. They can open every invoice, quote, customer, product and expense and download any export, but they can't create, edit, send or delete anything.
+
 ## DATEV (Germany)
 
 Choose **DATEV** to hand your bookings to a German Steuerberater. The download is a DATEV-Format Buchungsstapel (EXTF, format version 13), the file your advisor imports into DATEV Rechnungswesen.

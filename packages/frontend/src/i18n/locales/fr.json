@@ -1040,6 +1040,8 @@
     "display_name": "Nom affiché",
     "email": "E-mail",
     "role": "Rôle",
+    "role_external_accountant": "Comptable externe (consultation et export uniquement)",
+    "role_external_accountant_short": "Comptable externe",
     "status": "Statut",
     "edit_user": "Modifier l'utilisateur",
     "new_user": "Nouvel utilisateur",

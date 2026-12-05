@@ -1040,6 +1040,8 @@
     "display_name": "Display Name",
     "email": "Email",
     "role": "Role",
+    "role_external_accountant": "External accountant (view and export only)",
+    "role_external_accountant_short": "External accountant",
     "status": "Status",
     "edit_user": "Edit User",
     "new_user": "New User",

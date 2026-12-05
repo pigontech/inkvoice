@@ -352,7 +352,9 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
                     </div>
                     <div className="truncate text-[11px] leading-[14px] text-muted-foreground">
                       {/* Match the Users table: show the RBAC role when present. */}
-                      {user?.role || (user?.is_admin ? "Admin" : "User")}
+                      {user?.role === "ExternalAccountant"
+                        ? t("users.role_external_accountant_short")
+                        : user?.role || (user?.is_admin ? "Admin" : "User")}
                     </div>
                   </div>
                   <ChevronsUpDown className="mr-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />

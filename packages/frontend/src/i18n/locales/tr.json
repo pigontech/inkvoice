@@ -1040,6 +1040,8 @@
     "display_name": "Görünen Ad",
     "email": "E-posta",
     "role": "Rol",
+    "role_external_accountant": "Dış muhasebeci (yalnızca görüntüleme ve dışa aktarma)",
+    "role_external_accountant_short": "Dış muhasebeci",
     "status": "Durum",
     "edit_user": "Kullanıcı Düzenle",
     "new_user": "Yeni Kullanıcı",

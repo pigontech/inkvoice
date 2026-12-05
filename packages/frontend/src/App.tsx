@@ -61,7 +61,10 @@ function ProtectedRoute({
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    // Come back here after signing in, so a link from an email still works.
+    return (
+      <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
+    );
   }
 
   // First-run wizard for admins on a fresh setup. The onboarding route opts

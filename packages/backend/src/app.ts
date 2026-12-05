@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { apiTokenScopeMiddleware } from "./middleware/api-token-scope";
-import { authMiddleware } from "./middleware/auth";
+import { authMiddleware, readOnlyRoleGuard } from "./middleware/auth";
 import { errorHandler } from "./middleware/error-handler";
 import { metricsMiddleware, metricsRoute } from "./middleware/metrics";
 import { requestContextMiddleware } from "./middleware/request-context";
@@ -144,6 +144,8 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.use("/api/v1/*", authMiddleware);
   // Enforce per-token scopes (no-op for session auth).
   app.use("/api/v1/*", apiTokenScopeMiddleware);
+  // A read-only role (the outside accountant) changes nothing anywhere.
+  app.use("/api/v1/*", readOnlyRoleGuard);
 
   // Admin-only routes
   const adminOnly = async (c: Context, next: Next) => {

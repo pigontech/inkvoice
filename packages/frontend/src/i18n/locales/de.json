@@ -1040,6 +1040,8 @@
     "display_name": "Anzeigename",
     "email": "E-Mail",
     "role": "Rolle",
+    "role_external_accountant": "Externer Steuerberater (nur ansehen und exportieren)",
+    "role_external_accountant_short": "Externer Steuerberater",
     "status": "Status",
     "edit_user": "Benutzer bearbeiten",
     "new_user": "Neuer Benutzer",

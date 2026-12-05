@@ -207,7 +207,9 @@ export default function Users() {
                       variant={u.role === "Owner" ? "default" : "secondary"}
                       title={t("users.role")}
                     >
-                      {u.role}
+                      {u.role === "ExternalAccountant"
+                        ? t("users.role_external_accountant")
+                        : u.role}
                     </Badge>
                   ) : (
                     <Badge variant={u.is_admin ? "default" : "secondary"}>
@@ -430,6 +432,7 @@ function UserFormDialog({
               <option value="Admin">Admin</option>
               <option value="Accountant">Accountant</option>
               <option value="Viewer">Viewer</option>
+              <option value="ExternalAccountant">{t("users.role_external_accountant")}</option>
             </select>
           </FormField>
           <div className="flex gap-4">
