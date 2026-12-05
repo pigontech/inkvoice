@@ -1238,6 +1238,7 @@
   "api_tokens": {
     "title": "API anahtarları",
     "info": "Zapier, Make veya kendi betiklerinizden REST API'ye erişmek için kalıcı anahtarlar. Authorization: Bearer başlığıyla gönderin.",
+    "mcp_info": "Claude Code veya Cursor gibi MCP destekleyen yapay zekâ araçları da bir token ile şu adrese bağlanabilir:",
     "generate": "Anahtar oluştur",
     "generate_title": "API anahtarı oluştur",
     "empty": "Henüz API anahtarı yok. Bir entegrasyon bağlamak için oluşturun.",

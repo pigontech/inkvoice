@@ -25,6 +25,7 @@ import { exportRoutes } from "./routes/export";
 import { feedback } from "./routes/feedback";
 import { healthRoute } from "./routes/health";
 import { invoices } from "./routes/invoices";
+import { createMcpRoutes } from "./routes/mcp";
 import { oidcRoutes } from "./routes/oidc";
 import { outgoingWebhooks } from "./routes/outgoing-webhooks";
 import { products } from "./routes/products";
@@ -183,6 +184,11 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.route("/api/v1/outgoing-webhooks", outgoingWebhooks);
   app.route("/api/v1/api-tokens", apiTokens);
   app.route("/api/v1/tags", tags);
+  // MCP server for AI assistants; its tools call the routes above through the app.
+  app.route(
+    "/api/v1/mcp",
+    createMcpRoutes((req, env) => app.fetch(req, env)),
+  );
 
   // Official plugins. Mounted after core auth (registered above), each behind
   // its per-install enablement gate; the management API lists the catalog and
