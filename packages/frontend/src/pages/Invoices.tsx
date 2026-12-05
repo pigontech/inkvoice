@@ -7,20 +7,23 @@ import {
   ReceiptText,
   RotateCcw,
   Search,
+  SearchX,
   Trash2,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { api, type InvoiceCounts, type InvoiceStatus } from "@/api/client";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import {
   ColumnVisibilityMenu,
   useColumnVisibility,
 } from "@/components/shared/ColumnVisibilityMenu";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
+import { DateRangeFilter, useDateRangeLabel } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { FilterChip } from "@/components/shared/FilterChip";
+import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { type CurrentFilters, SavedFiltersMenu } from "@/components/shared/SavedFiltersMenu";
 import {
   SortableColumnHeader,
@@ -28,13 +31,12 @@ import {
   sortData,
 } from "@/components/shared/SortableColumnHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { TagInput } from "@/components/shared/TagInput";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { TagsFilter } from "@/components/shared/TagsFilter";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useTranslation } from "@/i18n";
@@ -53,6 +55,35 @@ const InvoicePageFallback = () => (
   </div>
 );
 
+// The status tabs. When the row runs short, Overdue keeps its place first,
+// so a phone still shows what needs chasing.
+const STATUS_TABS: { value: InvoiceStatus | "all"; labelKey: string; priority: number }[] = [
+  { value: "all", labelKey: "invoices.tab_all", priority: 0 },
+  { value: "draft", labelKey: "invoices.tab_draft", priority: 2 },
+  { value: "sent", labelKey: "invoices.tab_sent", priority: 3 },
+  { value: "paid", labelKey: "invoices.tab_paid", priority: 4 },
+  { value: "partially_paid", labelKey: "invoices.tab_partial", priority: 5 },
+  { value: "overdue", labelKey: "invoices.tab_overdue", priority: 1 },
+  { value: "voided", labelKey: "invoices.tab_voided", priority: 6 },
+  { value: "complete", labelKey: "invoices.tab_complete", priority: 7 },
+];
+
+/** The list filters other than status, as query parameters. */
+function filterParams(filters: {
+  search: string;
+  customerId: string | null;
+  dateRange: { from?: string; to?: string };
+  tags: string[];
+}): Record<string, string> {
+  const params: Record<string, string> = {};
+  if (filters.search) params.search = filters.search;
+  if (filters.customerId) params.customer_id = filters.customerId;
+  if (filters.dateRange.from) params.from = filters.dateRange.from;
+  if (filters.dateRange.to) params.to = filters.dateRange.to;
+  if (filters.tags.length > 0) params.tags = filters.tags.join(",");
+  return params;
+}
+
 const INVOICE_LIST_SEGMENTS = new Set([
   "all",
   "draft",
@@ -67,9 +98,13 @@ const INVOICE_LIST_SEGMENTS = new Set([
 ]);
 
 export default function Invoices() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
+  // The view (status tab, credit notes or trash) the rows on screen belong to.
+  const [loadedView, setLoadedView] = useState<string | null>(null);
+  const [counts, setCounts] = useState<InvoiceCounts | null>(null);
+  const [countsVersion, setCountsVersion] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -89,6 +124,7 @@ export default function Invoices() {
   const isNew = location.pathname === "/invoices/new";
   const isEdit = location.pathname.endsWith("/edit");
   const isView = Boolean(id && isRecordId(id) && !isNew && !isEdit);
+  const isList = !isNew && !isEdit && !isView;
   const statusFilter = id && INVOICE_LIST_SEGMENTS.has(id) ? id : "all";
   const isTrash = statusFilter === "trash";
   const isCreditNotes = statusFilter === "credit_notes";
@@ -96,32 +132,55 @@ export default function Invoices() {
   const customerIdFilter = searchParams.get("customer_id");
   const customerNameFilter = searchParams.get("customer_name");
 
+  // Typing in the search sends a request per key; only the latest one may land.
+  const listRequest = useRef(0);
   const fetchInvoices = useCallback(async () => {
+    const request = ++listRequest.current;
+    let res: Awaited<ReturnType<typeof api.listInvoices>>;
     if (isTrash) {
-      const res = await api.listTrashedInvoices({ page: String(page), limit: "20" });
-      setInvoices(res.data.items);
-      setTotal(res.data.total);
+      res = await api.listTrashedInvoices({ page: String(page), limit: "20" });
     } else {
-      const params: Record<string, string> = { page: String(page), limit: "20" };
-      if (search) params.search = search;
+      const params: Record<string, string> = {
+        page: String(page),
+        limit: "20",
+        ...filterParams({ search, customerId: customerIdFilter, dateRange, tags }),
+      };
       if (isCreditNotes) {
         params.type = "credit_note";
       } else if (statusFilter !== "all") {
         params.status = statusFilter;
       }
-      if (customerIdFilter) params.customer_id = customerIdFilter;
-      if (dateRange.from) params.from = dateRange.from;
-      if (dateRange.to) params.to = dateRange.to;
-      if (tags.length > 0) params.tags = tags.join(",");
-      const res = await api.listInvoices(params);
-      setInvoices(res.data.items);
-      setTotal(res.data.total);
+      res = await api.listInvoices(params);
     }
+    if (request !== listRequest.current) return;
+    setInvoices(res.data.items);
+    setTotal(res.data.total);
+    setLoadedView(statusFilter);
   }, [page, search, statusFilter, customerIdFilter, isTrash, isCreditNotes, dateRange, tags]);
 
+  // Fetch whenever the list comes into view, so it is fresh after an invoice
+  // was opened and changed.
   useEffect(() => {
-    fetchInvoices();
-  }, [fetchInvoices]);
+    if (isList) fetchInvoices();
+  }, [fetchInvoices, isList]);
+
+  // The status tab numbers follow the other filters, not the tab itself.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: countsVersion asks for a refetch after a batch action
+  useEffect(() => {
+    if (!isList) return;
+    let cancelled = false;
+    api
+      .getInvoiceCounts(filterParams({ search, customerId: customerIdFilter, dateRange, tags }))
+      .then((res) => {
+        if (!cancelled) setCounts(res.data);
+      })
+      .catch(() => {
+        // The tabs work without numbers.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isList, search, customerIdFilter, dateRange, tags, countsVersion]);
   useEffect(() => {
     api.listTags().then((r) => setTagSuggestions(r.data.map((t) => t.name)));
   }, []);
@@ -155,6 +214,8 @@ export default function Invoices() {
     canCreate && !isNew && !isEdit && !isView && !isTrash,
   );
 
+  const { label: dateLabel, active: dateActive } = useDateRangeLabel(dateRange);
+
   const invoiceColumns = [
     { key: "invoice_number", label: t("invoices.invoice_number"), required: true },
     { key: "customer_name", label: t("invoices.customer") },
@@ -186,12 +247,7 @@ export default function Invoices() {
   if (isView) {
     return (
       <Suspense fallback={<InvoicePageFallback />}>
-        <InvoiceView
-          onBack={() => {
-            navigate("/invoices/all");
-            fetchInvoices();
-          }}
-        />
+        <InvoiceView onBack={() => navigate("/invoices/all")} />
       </Suspense>
     );
   }
@@ -246,6 +302,7 @@ export default function Invoices() {
       }
       setSelected(new Set());
       fetchInvoices();
+      setCountsVersion((v) => v + 1);
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
     } finally {
@@ -254,64 +311,97 @@ export default function Invoices() {
     }
   };
 
+  // Changing the view keeps the filters, the customer one included.
+  const toSegment = (segment: string) => ({
+    pathname: `/invoices/${segment}`,
+    search: location.search,
+  });
+  const hasFilters = !!customerIdFilter || dateActive || tags.length > 0 || !!search;
+  // Until this view's rows arrive, the totals on screen are the last view's.
+  const loaded = loadedView === statusFilter;
+  const clearFilters = () => {
+    setSearch("");
+    setDateRange({});
+    setTags([]);
+    setPage(1);
+    if (customerIdFilter || customerNameFilter) navigate(`/invoices/${statusFilter}`);
+  };
+  // French counts zero as singular, so ask the language rather than test for 1.
+  const plural = (key: string, count: number) =>
+    t(`${key}_${new Intl.PluralRules(language).select(count) === "one" ? "one" : "other"}`, {
+      count: String(count),
+    });
+  const collectionTotal = counts
+    ? isCreditNotes
+      ? counts.totals.credit_notes
+      : counts.totals.invoices
+    : null;
+  const collectionLabel = (count: number) =>
+    plural(isCreditNotes ? "invoices.credit_note_count" : "invoices.invoice_count", count);
+  const headerCount = isTrash
+    ? loaded
+      ? plural("invoices.trash_count", total)
+      : null
+    : collectionTotal === null
+      ? null
+      : collectionLabel(collectionTotal);
+  const statusTabs = STATUS_TABS.map((tab) => {
+    const count =
+      tab.value === "all"
+        ? counts && Object.values(counts.by_status).reduce((sum, n) => sum + n, 0)
+        : counts?.by_status[tab.value];
+    return {
+      value: tab.value,
+      label: t(tab.labelKey),
+      count: count ?? undefined,
+      tone: tab.value === "overdue" ? ("danger" as const) : undefined,
+      priority: tab.priority,
+    };
+  });
+  const viewLinkClass = (active: boolean) =>
+    cn(
+      buttonVariants({ variant: "ghost" }),
+      "h-[30px] text-muted-foreground",
+      active && "bg-accent font-semibold text-foreground",
+    );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-          {isTrash ? t("invoices.trash") : t("invoices.title")}
-        </h1>
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <h1 className="truncate text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
+            {isTrash
+              ? t("invoices.trash")
+              : isCreditNotes
+                ? t("invoices.tab_credit_notes")
+                : t("invoices.title")}
+          </h1>
+          {headerCount && (
+            <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+              {headerCount}
+            </span>
+          )}
+        </div>
         {!isTrash && (
-          <div className="flex flex-auto flex-wrap items-center justify-end gap-2">
-            <TagInput
-              value={tags}
-              onChange={(next) => {
-                setTags(next);
-                setPage(1);
-              }}
-              suggestions={tagSuggestions}
-              placeholder={t("tags.filter_placeholder")}
-              ariaLabel={t("tags.filter_placeholder")}
-              className="max-w-xs"
-            />
-            <SavedFiltersMenu
-              storageKey="inkvoice-saved-filters-invoices"
-              current={{
-                segment: statusFilter,
-                date_from: dateRange.from,
-                date_to: dateRange.to,
-                search: search || undefined,
-              }}
-              onApply={(preset: CurrentFilters) => {
-                setSearch(preset.search ?? "");
-                setDateRange({ from: preset.date_from, to: preset.date_to });
-                setPage(1);
-                if (preset.segment !== statusFilter) {
-                  navigate(`/invoices/${preset.segment}`);
-                }
-              }}
-            />
-            <DateRangeFilter
-              value={dateRange}
-              onChange={(r) => {
-                setDateRange(r);
-                setPage(1);
-              }}
-            />
+          <div className="flex shrink-0 items-center gap-2">
             {can("invoices", "export") && (
               <Button
                 variant="outline"
+                title={t("common.export_csv")}
                 onClick={() => {
-                  const params: Record<string, string> = {};
-                  if (search) params.search = search;
-                  if (statusFilter !== "all") params.status = statusFilter;
-                  if (customerIdFilter) params.customer_id = customerIdFilter;
-                  if (dateRange.from) params.from = dateRange.from;
-                  if (dateRange.to) params.to = dateRange.to;
-                  if (tags.length > 0) params.tags = tags.join(",");
+                  const params = filterParams({
+                    search,
+                    customerId: customerIdFilter,
+                    dateRange,
+                    tags,
+                  });
+                  if (isCreditNotes) params.type = "credit_note";
+                  else if (statusFilter !== "all") params.status = statusFilter;
                   window.open(api.exportCsvUrl("invoices", params), "_blank");
                 }}
               >
-                <Download className="h-4 w-4 mr-2" /> {t("common.export_csv")}
+                <Download className="h-4 w-4" />
+                <span className="max-sm:sr-only">{t("common.export_csv")}</span>
               </Button>
             )}
             {canCreate && (
@@ -319,60 +409,48 @@ export default function Invoices() {
                 onClick={() => navigate("/invoices/new")}
                 title={`${t("invoices.new_invoice")} (N)`}
               >
-                <Plus className="h-4 w-4 mr-2" /> {t("invoices.new_invoice")}
+                <Plus className="h-4 w-4" />
+                <span className="max-sm:sr-only">{t("invoices.new_invoice")}</span>
               </Button>
             )}
-            <ColumnVisibilityMenu storageKey="inkvoice-cols-invoices" columns={invoiceColumns} />
           </div>
         )}
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Tabs value={statusFilter} onValueChange={(v) => navigate(`/invoices/${v}`)}>
-          <TabsList>
-            <TabsTrigger value="all">{t("invoices.tab_all")}</TabsTrigger>
-            <TabsTrigger value="draft">{t("invoices.tab_draft")}</TabsTrigger>
-            <TabsTrigger value="sent">{t("invoices.tab_sent")}</TabsTrigger>
-            <TabsTrigger value="paid">{t("invoices.tab_paid")}</TabsTrigger>
-            <TabsTrigger value="partially_paid">{t("invoices.tab_partial")}</TabsTrigger>
-            <TabsTrigger value="overdue">{t("invoices.tab_overdue")}</TabsTrigger>
-            <TabsTrigger value="voided">{t("invoices.tab_voided")}</TabsTrigger>
-            <TabsTrigger value="complete">{t("invoices.tab_complete")}</TabsTrigger>
-            <TabsTrigger value="credit_notes" className="gap-1">
-              <ReceiptText className="h-3.5 w-3.5" /> {t("invoices.tab_credit_notes")}
-            </TabsTrigger>
-            <TabsTrigger value="trash" className="gap-1">
-              <Trash2 className="h-3.5 w-3.5" /> {t("invoices.tab_trash")}
-            </TabsTrigger>
-          </TabsList>
+      <div className="flex items-center gap-3">
+        <Tabs
+          value={statusFilter}
+          onValueChange={(v) => navigate(toSegment(String(v)))}
+          className="min-w-0 flex-1"
+        >
+          <OverflowTabsList
+            tabs={statusTabs}
+            value={statusFilter}
+            onValueChange={(v) => navigate(toSegment(v))}
+            moreLabel={t("common.more")}
+          />
         </Tabs>
-        {!isTrash && (
-          <div className="flex items-center gap-3">
-            <div className="relative max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder={t("invoices.search_placeholder")}
-                aria-label={t("common.search")}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                className="pl-9"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {customerNameFilter && !isTrash && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          {t("common.filtered_by")} <Badge variant="secondary">{customerNameFilter}</Badge>
-          <Button variant="ghost" size="xs" onClick={() => navigate("/invoices/all")}>
-            {t("common.clear")}
-          </Button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Link
+            to={toSegment("credit_notes")}
+            aria-current={isCreditNotes ? "page" : undefined}
+            title={t("invoices.tab_credit_notes")}
+            className={viewLinkClass(isCreditNotes)}
+          >
+            <ReceiptText className="h-4 w-4" />
+            <span className="max-sm:sr-only">{t("invoices.tab_credit_notes")}</span>
+          </Link>
+          <Link
+            to={toSegment("trash")}
+            aria-current={isTrash ? "page" : undefined}
+            title={t("invoices.tab_trash")}
+            className={viewLinkClass(isTrash)}
+          >
+            <Trash2 className="h-4 w-4" />
+            <span className="max-sm:sr-only">{t("invoices.tab_trash")}</span>
+          </Link>
         </div>
-      )}
+      </div>
 
       {isTrash ? (
         <BatchActionToolbar selectedCount={selected.size} onClear={() => setSelected(new Set())}>
@@ -442,6 +520,123 @@ export default function Invoices() {
       )}
 
       <div className="table-panel">
+        {!isTrash && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
+            <div className="relative min-w-0 flex-[1_1_15rem] max-sm:basis-full sm:max-w-[21rem]">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder={t("invoices.search_placeholder")}
+                aria-label={t("common.search")}
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                className="pl-8"
+              />
+            </div>
+            <DateRangeFilter
+              value={dateRange}
+              onChange={(r) => {
+                setDateRange(r);
+                setPage(1);
+              }}
+              clearInChips
+            />
+            <TagsFilter
+              value={tags}
+              onChange={(next) => {
+                setTags(next);
+                setPage(1);
+              }}
+              options={tagSuggestions}
+            />
+            <SavedFiltersMenu
+              compact
+              storageKey="inkvoice-saved-filters-invoices"
+              current={{
+                segment: statusFilter,
+                date_from: dateRange.from,
+                date_to: dateRange.to,
+                search: search || undefined,
+              }}
+              onApply={(preset: CurrentFilters) => {
+                setSearch(preset.search ?? "");
+                setDateRange({ from: preset.date_from, to: preset.date_to });
+                setPage(1);
+                if (preset.segment !== statusFilter) {
+                  navigate(`/invoices/${preset.segment}`);
+                }
+              }}
+            />
+            <div className="ml-auto max-sm:hidden">
+              <ColumnVisibilityMenu
+                storageKey="inkvoice-cols-invoices"
+                columns={invoiceColumns}
+                iconOnly
+              />
+            </div>
+          </div>
+        )}
+
+        {!isTrash && hasFilters && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted px-3 py-2">
+            {customerIdFilter && (
+              <FilterChip
+                label={t("invoices.customer")}
+                value={customerNameFilter || customerIdFilter}
+                removeLabel={t("common.remove_filter", { filter: t("invoices.customer") })}
+                onRemove={() => navigate(`/invoices/${statusFilter}`)}
+              />
+            )}
+            {dateActive && (
+              <FilterChip
+                label={t("invoices.issue_date")}
+                value={dateLabel}
+                removeLabel={t("common.remove_filter", { filter: t("invoices.issue_date") })}
+                onRemove={() => {
+                  setDateRange({});
+                  setPage(1);
+                }}
+              />
+            )}
+            {tags.length > 0 && (
+              <FilterChip
+                label={t("tags.title")}
+                value={tags.join(", ")}
+                removeLabel={t("common.remove_filter", { filter: t("tags.title") })}
+                onRemove={() => {
+                  setTags([]);
+                  setPage(1);
+                }}
+              />
+            )}
+            {search && (
+              <FilterChip
+                label={t("common.search")}
+                value={search}
+                removeLabel={t("common.remove_filter", { filter: t("common.search") })}
+                onRemove={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+              />
+            )}
+            <Button variant="ghost" size="xs" onClick={clearFilters}>
+              {t("common.clear_all")}
+            </Button>
+            {collectionTotal !== null && loaded && (
+              <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                {t("common.shown_of", {
+                  shown: String(total),
+                  total: collectionLabel(collectionTotal),
+                })}
+              </span>
+            )}
+          </div>
+        )}
+
         <Table stickyFirstColumn>
           <TableHeader>
             <TableRow>
@@ -506,7 +701,7 @@ export default function Invoices() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sorted.length === 0 && (
+            {loaded && sorted.length === 0 && (
               <TableRow>
                 <TableCell colSpan={visibleColCount} className="p-0">
                   {isTrash ? (
@@ -514,6 +709,26 @@ export default function Invoices() {
                       icon={Trash2}
                       title={t("invoices.trash_empty")}
                       description={t("invoices.trash_empty_description")}
+                    />
+                  ) : hasFilters ? (
+                    <EmptyState
+                      icon={SearchX}
+                      title={t("invoices.no_matches_title")}
+                      description={t("invoices.no_matches_filters")}
+                      actionLabel={t("common.clear_all")}
+                      onAction={clearFilters}
+                    />
+                  ) : isCreditNotes ? (
+                    <EmptyState
+                      icon={ReceiptText}
+                      title={t("invoices.credit_notes_empty_title")}
+                      description={t("invoices.credit_notes_empty_description")}
+                    />
+                  ) : statusFilter !== "all" ? (
+                    <EmptyState
+                      icon={FileText}
+                      title={t("invoices.no_matches_title")}
+                      description={t("invoices.no_matches_status")}
                     />
                   ) : (
                     <EmptyState

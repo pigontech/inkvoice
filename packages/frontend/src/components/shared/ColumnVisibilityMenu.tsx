@@ -22,6 +22,8 @@ interface Props {
   columns: ColumnDef[];
   /** Default-hidden column keys (only used the first time the user opens this menu). */
   defaultHidden?: string[];
+  /** A square button with only the icon, for a toolbar short on room. */
+  iconOnly?: boolean;
 }
 
 export function useColumnVisibility(
@@ -43,7 +45,7 @@ export function useColumnVisibility(
   };
 }
 
-export function ColumnVisibilityMenu({ storageKey, columns, defaultHidden = [] }: Props) {
+export function ColumnVisibilityMenu({ storageKey, columns, defaultHidden = [], iconOnly }: Props) {
   const { t } = useTranslation();
   const { isVisible, toggle } = useColumnVisibility(storageKey, defaultHidden);
 
@@ -51,11 +53,16 @@ export function ColumnVisibilityMenu({ storageKey, columns, defaultHidden = [] }
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="outline" aria-label={t("common.columns")} title={t("common.columns")} />
+          <Button
+            variant="outline"
+            size={iconOnly ? "icon" : "default"}
+            aria-label={t("common.columns")}
+            title={t("common.columns")}
+          />
         }
       >
         <Columns3 className="h-4 w-4 mr-2" />
-        {t("common.columns")}
+        {!iconOnly && t("common.columns")}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <div className="px-1.5 py-1 text-xs font-medium text-muted-foreground">

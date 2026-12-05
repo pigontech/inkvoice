@@ -61,7 +61,10 @@
     "saved_at": "Enregistré {{when}}",
     "save_failed": "Échec de l'enregistrement",
     "columns": "Colonnes",
-    "toggle_columns": "Afficher/masquer les colonnes"
+    "toggle_columns": "Afficher/masquer les colonnes",
+    "clear_all": "Tout effacer",
+    "remove_filter": "Retirer le filtre : {{filter}}",
+    "shown_of": "{{shown}} sur {{total}}"
   },
   "nav": {
     "main": "Principal",
@@ -326,7 +329,18 @@
     "consolidate_source_invoices": "Factures sources (brouillons)",
     "no_drafts_to_consolidate": "Aucun brouillon pour ce client pour le moment.",
     "consolidate_hint": "Sélectionnez au moins deux brouillons. La facture consolidée regroupe les lignes par source dans le PDF.",
-    "consolidated_from": "Consolidée depuis"
+    "consolidated_from": "Consolidée depuis",
+    "invoice_count_one": "{{count}} facture",
+    "invoice_count_other": "{{count}} factures",
+    "credit_note_count_one": "{{count}} avoir",
+    "credit_note_count_other": "{{count}} avoirs",
+    "trash_count_one": "{{count}} élément",
+    "trash_count_other": "{{count}} éléments",
+    "no_matches_title": "Aucune facture correspondante",
+    "no_matches_filters": "Rien ne correspond à ces filtres. Modifiez-les ou effacez-les tous.",
+    "no_matches_status": "Aucune facture n'a ce statut pour le moment.",
+    "credit_notes_empty_title": "Aucun avoir pour l'instant",
+    "credit_notes_empty_description": "Pour corriger ou annuler une facture envoyée, ouvrez-la et créez un avoir."
   },
   "customers": {
     "title": "Clients",
@@ -1430,7 +1444,8 @@
     "placeholder": "Ajouter une étiquette…",
     "filter_placeholder": "Filtrer par étiquettes",
     "remove": "Retirer l'étiquette {{tag}}",
-    "save_error": "Impossible d'enregistrer les étiquettes"
+    "save_error": "Impossible d'enregistrer les étiquettes",
+    "none_yet": "Aucune étiquette pour l'instant. Ajoutez-en aux factures, aux clients ou aux dépenses."
   },
   "peppol": {
     "transmission_panel": "Livraison {{network}}",

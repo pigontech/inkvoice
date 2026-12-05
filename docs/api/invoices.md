@@ -10,13 +10,44 @@ GET /api/v1/invoices
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `status` | string | Filter by status (`draft`, `sent`, `paid`, `overdue`, `voided`) |
+| `status` | string | Filter by status (`draft`, `sent`, `paid`, `partially_paid`, `overdue`, `voided`, `complete`) |
+| `type` | string | `invoice` (default), `credit_note` or `all` |
 | `customer_id` | string | Filter by customer |
-| `from_date` | string | Filter by issue date (ISO 8601) |
-| `to_date` | string | Filter by issue date (ISO 8601) |
+| `from` | string | Issued on or after this date (ISO 8601) |
+| `to` | string | Issued on or before this date (ISO 8601) |
 | `search` | string | Search in invoice number and customer name |
+| `tags` | string | Comma-separated tag names; matches invoices with any of them |
 | `page` | number | Page number |
 | `limit` | number | Items per page |
+
+## Count Invoices by Status
+
+```
+GET /api/v1/invoices/counts
+```
+
+Takes the list's `customer_id`, `from`, `to`, `search` and `tags` filters and
+returns how many invoices match them in each status, plus the size of the whole
+list. A `status` in the query is ignored. Credit notes and the trash are not in
+`by_status`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "by_status": {
+      "draft": 1,
+      "sent": 1,
+      "paid": 21,
+      "partially_paid": 0,
+      "overdue": 2,
+      "voided": 0,
+      "complete": 0
+    },
+    "totals": { "invoices": 25, "credit_notes": 0 }
+  }
+}
+```
 
 ## Create Invoice
 

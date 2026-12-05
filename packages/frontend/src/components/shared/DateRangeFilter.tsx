@@ -16,10 +16,16 @@ import {
 import { parseFiscalYearStartMonth } from "@/lib/fiscal-year";
 import { cn, formatDate, getCurrentLocale } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
+import { activeFilterButtonClass } from "./FilterChip";
 
 interface DateRangeFilterProps {
   value: DateRange;
   onChange: (range: DateRange) => void;
+  /**
+   * The list shows the range as a filter chip that removes it: highlight the
+   * button while a range is set and leave out the separate clear button.
+   */
+  clearInChips?: boolean;
 }
 
 const PRESET_LABEL_KEYS: Record<DateRangePreset, string> = {
@@ -32,12 +38,33 @@ const PRESET_LABEL_KEYS: Record<DateRangePreset, string> = {
 };
 
 /**
+ * What a date filter shows for `value`: "This year" for a preset, the dates
+ * for a custom range. `active` is false for all time.
+ */
+export function useDateRangeLabel(value: DateRange): { label: string; active: boolean } {
+  const { t } = useTranslation();
+  const fiscalStartMonth = useSettingsStore((s) =>
+    parseFiscalYearStartMonth(s.settings.fiscal_year_start_month),
+  );
+  const locale = getCurrentLocale();
+  const preset = matchPreset(value, fiscalStartMonth);
+
+  let label: string;
+  if (preset === "all") label = t("date_range.all_time");
+  else if (preset !== "custom") label = t(PRESET_LABEL_KEYS[preset]);
+  else if (value.from && value.to) label = formatDateSpan(value.from, value.to, locale);
+  else if (value.from) label = t("date_range.since", { date: formatDate(value.from) });
+  else label = t("date_range.until", { date: formatDate(value.to ?? "") });
+  return { label, active: preset !== "all" };
+}
+
+/**
  * One toolbar control for a date filter: a button that names the range in
  * effect, opening a panel with the presets (each showing the dates it covers)
  * and a custom start and end that apply together. The label is derived from
  * `value`, so a range set elsewhere (a saved filter) shows up here too.
  */
-export function DateRangeFilter({ value, onChange }: DateRangeFilterProps) {
+export function DateRangeFilter({ value, onChange, clearInChips }: DateRangeFilterProps) {
   const { t } = useTranslation();
   const fiscalStartMonth = useSettingsStore((s) =>
     parseFiscalYearStartMonth(s.settings.fiscal_year_start_month),
@@ -63,14 +90,8 @@ export function DateRangeFilter({ value, onChange }: DateRangeFilterProps) {
   );
 
   const active = matchPreset(value, fiscalStartMonth);
-  const hasFilter = active !== "all";
-
-  let label: string;
-  if (active === "all") label = t("date_range.all_time");
-  else if (active !== "custom") label = t(PRESET_LABEL_KEYS[active]);
-  else if (value.from && value.to) label = formatDateSpan(value.from, value.to, locale);
-  else if (value.from) label = t("date_range.since", { date: formatDate(value.from) });
-  else label = t("date_range.until", { date: formatDate(value.to ?? "") });
+  const { label, active: hasFilter } = useDateRangeLabel(value);
+  const highlight = clearInChips && hasFilter;
 
   const draftValid = isValidRange(draft);
   const canApply = draftValid && !!(draft.from || draft.to);
@@ -106,13 +127,13 @@ export function DateRangeFilter({ value, onChange }: DateRangeFilterProps) {
             <Button
               variant="outline"
               aria-label={`${t("date_range.placeholder")}: ${label}`}
-              className="max-w-[18rem]"
+              className={cn("max-w-[18rem]", highlight && activeFilterButtonClass)}
             />
           }
         >
-          <CalendarDays className="h-4 w-4 text-muted-foreground" />
+          <CalendarDays className={cn("h-4 w-4", !highlight && "text-muted-foreground")} />
           <span className="truncate">{label}</span>
-          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+          <ChevronDown className={cn("h-4 w-4", !highlight && "text-muted-foreground")} />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-80 gap-0 p-1">
           <fieldset className="flex flex-col">
@@ -195,7 +216,7 @@ export function DateRangeFilter({ value, onChange }: DateRangeFilterProps) {
         </PopoverContent>
       </Popover>
 
-      {hasFilter && (
+      {hasFilter && !clearInChips && (
         <Button
           variant="ghost"
           size="icon"

@@ -57,6 +57,18 @@ invoices.get("/", requirePermission("invoices", "read"), (c) => {
   return c.json({ success: true, data });
 });
 
+// How many invoices each status tab holds under the list's other filters.
+invoices.get("/counts", requirePermission("invoices", "read"), (c) => {
+  const data = invoiceService.countInvoices({
+    customer_id: c.req.query("customer_id"),
+    from: c.req.query("from"),
+    to: c.req.query("to"),
+    search: c.req.query("search"),
+    tags: c.req.query("tags"),
+  });
+  return c.json({ success: true, data });
+});
+
 invoices.get("/next-number", requirePermission("invoices", "read"), (c) => {
   const number = invoiceService.getNextNumber();
   return c.json({ success: true, data: { number } });
@@ -178,6 +190,7 @@ const invoiceCsvColumns: CsvColumn<InvoiceRow>[] = [
 invoices.get("/export/csv", requirePermission("invoices", "export"), (c) => {
   const rows = invoiceService.listInvoicesForExport({
     status: c.req.query("status"),
+    type: c.req.query("type"),
     customer_id: c.req.query("customer_id"),
     from: c.req.query("from"),
     to: c.req.query("to"),

@@ -6,6 +6,7 @@ import type {
   InvoiceConsolidation,
   InvoiceConsolidationSource,
   InvoiceItem,
+  InvoiceStatus,
   InvoiceWithItems,
 } from "../types/invoice";
 import { todayIso } from "../utils/date";
@@ -148,17 +149,79 @@ function buildInvoiceFilters(params: InvoiceFilterParams): {
   return { where: `WHERE ${conditions.join(" AND ")}`, queryParams };
 }
 
+/** Sent and partially paid invoices past their due date become overdue. */
+function markOverdueInvoices(): void {
+  getDb().run(
+    "UPDATE invoices SET status = 'overdue', updated_at = datetime('now') WHERE status IN ('sent', 'partially_paid') AND due_date IS NOT NULL AND due_date < ? AND deleted_at IS NULL",
+    [todayIso()],
+  );
+}
+
+const INVOICE_STATUSES: InvoiceStatus[] = [
+  "draft",
+  "sent",
+  "paid",
+  "partially_paid",
+  "overdue",
+  "voided",
+  "complete",
+];
+
+export interface InvoiceCounts {
+  /** Invoices that match the filters, per status. A status filter is not applied. */
+  by_status: Record<InvoiceStatus, number>;
+  /** Everything outside the trash, with no filter applied. */
+  totals: { invoices: number; credit_notes: number };
+}
+
+/**
+ * The numbers behind the invoice list's status tabs: how many invoices each
+ * tab holds under the other filters in effect, and how big the whole list is.
+ */
+export function countInvoices(
+  params: Omit<InvoiceFilterParams, "status" | "type" | "updated_since">,
+): InvoiceCounts {
+  const db = getDb();
+  markOverdueInvoices();
+
+  const { where, queryParams } = buildInvoiceFilters({
+    customer_id: params.customer_id,
+    from: params.from,
+    to: params.to,
+    search: params.search,
+    tags: params.tags,
+  });
+  const rows = db
+    .query(
+      `SELECT i.status, COUNT(*) as count FROM invoices i
+     LEFT JOIN customers c ON i.customer_id = c.id ${where} GROUP BY i.status`,
+    )
+    .all(...queryParams) as { status: string; count: number }[];
+  const by_status = Object.fromEntries(INVOICE_STATUSES.map((s) => [s, 0])) as Record<
+    InvoiceStatus,
+    number
+  >;
+  for (const row of rows) {
+    if (row.status in by_status) by_status[row.status as InvoiceStatus] = row.count;
+  }
+
+  const typeRows = db
+    .query("SELECT type, COUNT(*) as count FROM invoices WHERE deleted_at IS NULL GROUP BY type")
+    .all() as { type: string; count: number }[];
+  const totalOf = (type: string) => typeRows.find((r) => r.type === type)?.count ?? 0;
+
+  return {
+    by_status,
+    totals: { invoices: totalOf("invoice"), credit_notes: totalOf("credit_note") },
+  };
+}
+
 export function listInvoices(
   params: InvoiceListParams,
 ): PaginatedResponse<Invoice & { customer_name: string; tags: string[] }> {
   const db = getDb();
 
-  // Auto-detect overdue invoices (sent and partially_paid can become overdue)
-  const today = todayIso();
-  db.run(
-    "UPDATE invoices SET status = 'overdue', updated_at = datetime('now') WHERE status IN ('sent', 'partially_paid') AND due_date IS NOT NULL AND due_date < ? AND deleted_at IS NULL",
-    [today],
-  );
+  markOverdueInvoices();
 
   // Build-apply configured late fees to overdue invoices (idempotent). Late-fee
   // failures must never break invoice listing.

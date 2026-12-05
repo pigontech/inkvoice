@@ -61,7 +61,10 @@
     "saved_at": "Guardado {{when}}",
     "save_failed": "No se pudo guardar",
     "columns": "Columnas",
-    "toggle_columns": "Mostrar u ocultar columnas"
+    "toggle_columns": "Mostrar u ocultar columnas",
+    "clear_all": "Borrar todo",
+    "remove_filter": "Quitar filtro: {{filter}}",
+    "shown_of": "{{shown}} de {{total}}"
   },
   "nav": {
     "main": "Principal",
@@ -326,7 +329,18 @@
     "consolidate_source_invoices": "Facturas de origen (borradores)",
     "no_drafts_to_consolidate": "Aún no hay borradores para este cliente.",
     "consolidate_hint": "Seleccione al menos dos borradores. La factura consolidada agrupa las líneas por origen en el PDF.",
-    "consolidated_from": "Consolidada desde"
+    "consolidated_from": "Consolidada desde",
+    "invoice_count_one": "{{count}} factura",
+    "invoice_count_other": "{{count}} facturas",
+    "credit_note_count_one": "{{count}} nota de crédito",
+    "credit_note_count_other": "{{count}} notas de crédito",
+    "trash_count_one": "{{count}} elemento",
+    "trash_count_other": "{{count}} elementos",
+    "no_matches_title": "Ninguna factura coincide",
+    "no_matches_filters": "Nada coincide con estos filtros. Cámbielos o bórrelos todos.",
+    "no_matches_status": "Ahora mismo ninguna factura tiene este estado.",
+    "credit_notes_empty_title": "Aún no hay notas de crédito",
+    "credit_notes_empty_description": "Para corregir o anular una factura enviada, ábrala y cree una nota de crédito."
   },
   "customers": {
     "title": "Clientes",
@@ -1430,7 +1444,8 @@
     "placeholder": "Añadir etiqueta…",
     "filter_placeholder": "Filtrar por etiquetas",
     "remove": "Eliminar etiqueta {{tag}}",
-    "save_error": "No se pudieron guardar las etiquetas"
+    "save_error": "No se pudieron guardar las etiquetas",
+    "none_yet": "Aún no hay etiquetas. Añádalas a facturas, clientes o gastos."
   },
   "peppol": {
     "transmission_panel": "Entrega por {{network}}",

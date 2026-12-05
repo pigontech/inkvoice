@@ -61,7 +61,10 @@
     "saved_at": "{{when}} kaydedildi",
     "save_failed": "Kaydedilemedi",
     "columns": "Sütunlar",
-    "toggle_columns": "Sütunları aç/kapa"
+    "toggle_columns": "Sütunları aç/kapa",
+    "clear_all": "Tümünü temizle",
+    "remove_filter": "Filtreyi kaldır: {{filter}}",
+    "shown_of": "{{total}} içinden {{shown}}"
   },
   "nav": {
     "main": "Ana Menü",
@@ -326,7 +329,18 @@
     "consolidate_source_invoices": "Kaynak faturalar (taslaklar)",
     "no_drafts_to_consolidate": "Bu müşteri için henüz taslak yok.",
     "consolidate_hint": "En az iki taslak seçin. Birleştirilen fatura, satır öğelerini PDF'de kaynağa göre gruplar.",
-    "consolidated_from": "Şunlardan birleştirildi:"
+    "consolidated_from": "Şunlardan birleştirildi:",
+    "invoice_count_one": "{{count}} fatura",
+    "invoice_count_other": "{{count}} fatura",
+    "credit_note_count_one": "{{count}} alacak dekontu",
+    "credit_note_count_other": "{{count}} alacak dekontu",
+    "trash_count_one": "{{count}} öğe",
+    "trash_count_other": "{{count}} öğe",
+    "no_matches_title": "Eşleşen fatura yok",
+    "no_matches_filters": "Bu filtrelere uyan bir şey yok. Filtreleri değiştirin ya da hepsini temizleyin.",
+    "no_matches_status": "Şu anda bu durumda fatura yok.",
+    "credit_notes_empty_title": "Henüz alacak dekontu yok",
+    "credit_notes_empty_description": "Gönderilmiş bir faturayı düzeltmek ya da iptal etmek için faturayı açıp alacak dekontu oluşturun."
   },
   "customers": {
     "title": "Müşteriler",
@@ -1430,7 +1444,8 @@
     "placeholder": "Etiket ekle…",
     "filter_placeholder": "Etiketlere göre filtrele",
     "remove": "{{tag}} etiketini kaldır",
-    "save_error": "Etiketler kaydedilemedi"
+    "save_error": "Etiketler kaydedilemedi",
+    "none_yet": "Henüz etiket yok. Faturalara, müşterilere ya da giderlere ekleyebilirsiniz."
   },
   "peppol": {
     "transmission_panel": "{{network}} teslimatı",

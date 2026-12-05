@@ -12,6 +12,12 @@ import { cn } from "@/lib/utils";
 export interface OverflowTab {
   value: string;
   label: string;
+  /** A number after the label, such as how many rows the tab holds. Zero shows nothing. */
+  count?: number;
+  /** "danger" draws the count in red, for rows that need attention. */
+  tone?: "danger";
+  /** Tabs with a lower priority keep their place longer when room runs out. Defaults to the position. */
+  priority?: number;
 }
 
 interface Props {
@@ -27,7 +33,7 @@ interface Props {
 // Same box as TabsTrigger. Text is measured at the selected (semibold) weight,
 // so which tabs fit never depends on which tab is selected.
 const slotClass =
-  "inline-flex h-[23px] flex-none items-center gap-1 rounded-sm border border-transparent px-2.5 text-[12.5px] whitespace-nowrap";
+  "inline-flex h-[23px] flex-none items-center gap-1.5 rounded-sm border border-transparent px-2.5 text-[12.5px] whitespace-nowrap";
 
 const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
 
@@ -51,6 +57,38 @@ export function fitTabCount(
     if (sum(tabWidths.slice(0, count)) + slot <= available) return count;
   }
   return 0;
+}
+
+/**
+ * Tab positions in the order they keep their place: by priority, then by
+ * position. The first ones stay in the row; the last ones move to the menu first.
+ */
+export function keepOrder(priorities: (number | undefined)[]): number[] {
+  return priorities
+    .map((priority, index) => ({ index, rank: priority ?? index }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.index);
+}
+
+// The count sits in its own pill, so give assistive tech "Paid (21)", not "Paid21".
+const nameOf = (tab: OverflowTab) => (tab.count ? `${tab.label} (${tab.count})` : undefined);
+
+function TabCount({ tab, selected }: { tab: OverflowTab; selected: boolean }) {
+  if (!tab.count) return null;
+  return (
+    <span
+      className={cn(
+        "rounded-full px-[5px] text-[11px] leading-4 font-semibold tabular-nums",
+        selected
+          ? "bg-white/20 text-brand-foreground"
+          : tab.tone === "danger"
+            ? "bg-destructive-soft text-destructive"
+            : "bg-accent text-muted-foreground",
+      )}
+    >
+      {tab.count}
+    </span>
+  );
 }
 
 interface Metrics {
@@ -94,7 +132,7 @@ export function OverflowTabsList({ tabs, value, onValueChange, moreLabel, classN
     });
   }, []);
 
-  const labels = tabs.map((tab) => tab.label).join("\u0000");
+  const labels = tabs.map((tab) => `${tab.label}\u0001${tab.count || ""}`).join("\u0000");
   // Measure before paint, then again whenever the room or the text size
   // changes (window resize, sidebar toggle, web font swap, language change).
   // biome-ignore lint/correctness/useExhaustiveDependencies: labels and moreLabel change what the ruler renders
@@ -107,17 +145,19 @@ export function OverflowTabsList({ tabs, value, onValueChange, moreLabel, classN
   }, [measure, labels, moreLabel]);
 
   // Until the first measurement (before paint) every tab is shown.
-  const visibleCount = metrics
+  const order = keepOrder(tabs.map((tab) => tab.priority));
+  const keepCount = metrics
     ? fitTabCount(
-        metrics.tabWidths,
-        metrics.slotWidths,
+        order.map((i) => metrics.tabWidths[i] ?? 0),
+        order.map((i) => metrics.slotWidths[i] ?? 0),
         metrics.moreWidth,
         metrics.available,
-        tabs.findIndex((tab) => tab.value === value),
+        order.indexOf(tabs.findIndex((tab) => tab.value === value)),
       )
     : tabs.length;
-  const visible = tabs.slice(0, visibleCount);
-  const overflow = tabs.slice(visibleCount);
+  const kept = new Set(order.slice(0, keepCount));
+  const visible = tabs.filter((_, i) => kept.has(i));
+  const overflow = tabs.filter((_, i) => !kept.has(i));
   const selectedOverflow = overflow.find((tab) => tab.value === value);
 
   return (
@@ -131,6 +171,7 @@ export function OverflowTabsList({ tabs, value, onValueChange, moreLabel, classN
           {tabs.map((tab) => (
             <span key={tab.value} data-ruler="tab" className={slotClass}>
               {tab.label}
+              <TabCount tab={tab} selected={false} />
             </span>
           ))}
           {tabs.map((tab) => (
@@ -152,8 +193,9 @@ export function OverflowTabsList({ tabs, value, onValueChange, moreLabel, classN
       >
         <TabsList className="min-h-0 min-w-0 flex-nowrap rounded-none border-0 bg-transparent p-0">
           {visible.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
+            <TabsTrigger key={tab.value} value={tab.value} aria-label={nameOf(tab)}>
               {tab.label}
+              <TabCount tab={tab} selected={tab.value === value} />
             </TabsTrigger>
           ))}
         </TabsList>
@@ -172,11 +214,27 @@ export function OverflowTabsList({ tabs, value, onValueChange, moreLabel, classN
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-44">
               {overflow.map((tab) => (
-                <DropdownMenuItem key={tab.value} onClick={() => onValueChange(tab.value)}>
+                <DropdownMenuItem
+                  key={tab.value}
+                  aria-label={nameOf(tab)}
+                  onClick={() => onValueChange(tab.value)}
+                >
                   <span className={cn("flex-1", tab.value === value && "font-medium")}>
                     {tab.label}
                   </span>
-                  {tab.value === value && <Check className="ml-auto text-muted-foreground" />}
+                  {!!tab.count && (
+                    <span
+                      className={cn(
+                        "text-xs tabular-nums",
+                        tab.tone === "danger" ? "text-destructive" : "text-muted-foreground",
+                      )}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                  <Check
+                    className={cn("text-muted-foreground", tab.value !== value && "invisible")}
+                  />
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

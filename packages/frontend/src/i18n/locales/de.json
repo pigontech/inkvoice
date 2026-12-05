@@ -61,7 +61,10 @@
     "saved_at": "Gespeichert {{when}}",
     "save_failed": "Speichern fehlgeschlagen",
     "columns": "Spalten",
-    "toggle_columns": "Spalten ein-/ausblenden"
+    "toggle_columns": "Spalten ein-/ausblenden",
+    "clear_all": "Alle entfernen",
+    "remove_filter": "Filter entfernen: {{filter}}",
+    "shown_of": "{{shown}} von {{total}}"
   },
   "nav": {
     "main": "Hauptmenü",
@@ -326,7 +329,18 @@
     "consolidate_source_invoices": "Quellrechnungen (Entwürfe)",
     "no_drafts_to_consolidate": "Noch keine Entwürfe für diesen Kunden.",
     "consolidate_hint": "Wählen Sie mindestens zwei Entwürfe aus. Die zusammengeführte Rechnung gruppiert Positionen je Quelle im PDF.",
-    "consolidated_from": "Konsolidiert aus"
+    "consolidated_from": "Konsolidiert aus",
+    "invoice_count_one": "{{count}} Rechnung",
+    "invoice_count_other": "{{count}} Rechnungen",
+    "credit_note_count_one": "{{count}} Gutschrift",
+    "credit_note_count_other": "{{count}} Gutschriften",
+    "trash_count_one": "{{count}} Eintrag",
+    "trash_count_other": "{{count}} Einträge",
+    "no_matches_title": "Keine passenden Rechnungen",
+    "no_matches_filters": "Zu diesen Filtern passt nichts. Ändern Sie sie oder entfernen Sie alle.",
+    "no_matches_status": "Derzeit hat keine Rechnung diesen Status.",
+    "credit_notes_empty_title": "Noch keine Gutschriften",
+    "credit_notes_empty_description": "Um eine versendete Rechnung zu korrigieren oder zu stornieren, öffnen Sie sie und erstellen Sie eine Gutschrift."
   },
   "customers": {
     "title": "Kunden",
@@ -1430,7 +1444,8 @@
     "placeholder": "Schlagwort hinzufügen…",
     "filter_placeholder": "Nach Schlagwörtern filtern",
     "remove": "Schlagwort {{tag}} entfernen",
-    "save_error": "Schlagwörter konnten nicht gespeichert werden"
+    "save_error": "Schlagwörter konnten nicht gespeichert werden",
+    "none_yet": "Noch keine Schlagwörter. Fügen Sie sie Rechnungen, Kunden oder Ausgaben hinzu."
   },
   "peppol": {
     "transmission_panel": "{{network}}-Zustellung",

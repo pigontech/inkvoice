@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fitTabCount } from "@/components/shared/OverflowTabsList";
+import { fitTabCount, keepOrder } from "@/components/shared/OverflowTabsList";
 
 // Five tabs 50px wide. As the selected label in the menu slot the last one
 // needs 130px; "More" needs 40px.
@@ -31,5 +31,21 @@ describe("fitTabCount", () => {
 
   test("returns zero when only the menu fits", () => {
     expect(fitTabCount(tabs, slots, more, 30, 0)).toBe(0);
+  });
+});
+
+describe("keepOrder", () => {
+  test("keeps the row order when no tab has a priority", () => {
+    expect(keepOrder([undefined, undefined, undefined])).toEqual([0, 1, 2]);
+  });
+
+  test("a tab with a lower priority outlasts the tabs in front of it", () => {
+    // The invoice statuses: All, Draft, Sent, Paid, Partial, Overdue, Voided,
+    // Complete, with Overdue kept right after All.
+    expect(keepOrder([0, 2, 3, 4, 5, 1, 6, 7])).toEqual([0, 5, 1, 2, 3, 4, 6, 7]);
+  });
+
+  test("equal priorities keep the row order", () => {
+    expect(keepOrder([1, 0, 1, 0])).toEqual([1, 3, 0, 2]);
   });
 });

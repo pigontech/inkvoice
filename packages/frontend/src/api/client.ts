@@ -117,6 +117,22 @@ export class ApiError extends Error {
   }
 }
 
+export type InvoiceStatus =
+  | "draft"
+  | "sent"
+  | "paid"
+  | "partially_paid"
+  | "overdue"
+  | "voided"
+  | "complete";
+
+export interface InvoiceCounts {
+  /** Invoices that match the filters, per status. A status filter is not applied. */
+  by_status: Record<InvoiceStatus, number>;
+  /** Everything outside the trash, with no filter applied. */
+  totals: { invoices: number; credit_notes: number };
+}
+
 export const api = {
   // Auth
   login: (username: string, password: string) =>
@@ -172,6 +188,11 @@ export const api = {
   listInvoices: (params?: Record<string, string>) => {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/invoices${query}`);
+  },
+  /** How many invoices each status tab holds under the list's other filters. */
+  getInvoiceCounts: (params?: Record<string, string>) => {
+    const query = params ? `?${new URLSearchParams(params).toString()}` : "";
+    return request<{ success: boolean; data: InvoiceCounts }>(`/invoices/counts${query}`);
   },
   getInvoice: (id: string) => request<{ success: boolean; data: any }>(`/invoices/${id}`),
   createInvoice: (data: any) =>

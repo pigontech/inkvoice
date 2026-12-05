@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
 import { presetRange } from "@/lib/date-range";
+import { cn } from "@/lib/utils";
 
 /**
  * A filter preset captures the URL segment / status, optional date range, and
@@ -104,9 +105,11 @@ interface Props {
   storageKey: string;
   current: CurrentFilters;
   onApply: (preset: CurrentFilters) => void;
+  /** On a phone, show only the icon, so the toolbar keeps to one row. */
+  compact?: boolean;
 }
 
-export function SavedFiltersMenu({ storageKey, current, onApply }: Props) {
+export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Props) {
   const { t } = useTranslation();
   const [presets, setPresets] = usePersistentState<InvoiceFilterPreset[]>(storageKey, []);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
@@ -160,9 +163,15 @@ export function SavedFiltersMenu({ storageKey, current, onApply }: Props) {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className="inline-flex shrink-0 items-center gap-1.5 h-8 px-3 rounded-md border border-border-strong bg-card hover:bg-muted text-sm font-medium whitespace-nowrap transition-colors">
+        <DropdownMenuTrigger
+          title={compact ? t("saved_filters.button") : undefined}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 h-8 px-3 rounded-md border border-border-strong bg-card hover:bg-muted text-sm font-medium whitespace-nowrap transition-colors",
+            compact && "max-sm:w-8 max-sm:justify-center max-sm:px-0",
+          )}
+        >
           <Bookmark className="h-3.5 w-3.5" />
-          {t("saved_filters.button")}
+          <span className={cn(compact && "max-sm:sr-only")}>{t("saved_filters.button")}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
           <DropdownMenuGroup>

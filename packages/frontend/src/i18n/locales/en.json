@@ -61,7 +61,10 @@
     "saved_at": "Saved {{when}}",
     "save_failed": "Couldn't save",
     "columns": "Columns",
-    "toggle_columns": "Toggle columns"
+    "toggle_columns": "Toggle columns",
+    "clear_all": "Clear all",
+    "remove_filter": "Remove filter: {{filter}}",
+    "shown_of": "{{shown}} of {{total}}"
   },
   "nav": {
     "main": "Main",
@@ -326,7 +329,18 @@
     "consolidate_source_invoices": "Source invoices (drafts)",
     "no_drafts_to_consolidate": "No drafts for this customer yet.",
     "consolidate_hint": "Select at least two drafts. The merged invoice groups line items per source on the PDF.",
-    "consolidated_from": "Consolidated from"
+    "consolidated_from": "Consolidated from",
+    "invoice_count_one": "{{count}} invoice",
+    "invoice_count_other": "{{count}} invoices",
+    "credit_note_count_one": "{{count}} credit note",
+    "credit_note_count_other": "{{count}} credit notes",
+    "trash_count_one": "{{count}} item",
+    "trash_count_other": "{{count}} items",
+    "no_matches_title": "No matching invoices",
+    "no_matches_filters": "Nothing matches these filters. Change them or clear them all.",
+    "no_matches_status": "No invoices have this status right now.",
+    "credit_notes_empty_title": "No credit notes yet",
+    "credit_notes_empty_description": "To correct or cancel a sent invoice, open it and create a credit note."
   },
   "customers": {
     "title": "Customers",
@@ -1430,7 +1444,8 @@
     "placeholder": "Add a tag…",
     "filter_placeholder": "Filter by tags",
     "remove": "Remove tag {{tag}}",
-    "save_error": "Could not save tags"
+    "save_error": "Could not save tags",
+    "none_yet": "No tags yet. Add them to invoices, customers or expenses."
   },
   "peppol": {
     "transmission_panel": "{{network}} delivery",
