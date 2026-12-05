@@ -1199,6 +1199,16 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 38,
+    name: "reminder_rule_view_condition",
+    up: (db) => {
+      // A reminder rule can target only invoices the client has not opened
+      // yet, or only those they have opened (read receipts), so the wording
+      // can match. 'any' keeps every existing rule as it was.
+      addColumnIfMissing(db, "reminder_rules", "view_condition", "TEXT NOT NULL DEFAULT 'any'");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

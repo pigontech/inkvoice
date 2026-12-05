@@ -24,12 +24,17 @@ interface ReminderRule {
   name: string;
   days_offset: number;
   type: "before_due" | "on_due" | "after_due";
+  view_condition: ViewCondition;
   email_subject: string;
   email_body: string;
   is_active: number;
   created_at: string;
   updated_at: string;
 }
+
+// Read receipts: remind about every unpaid invoice, or only about those the
+// client has or hasn't opened, so the wording can fit.
+type ViewCondition = "any" | "not_viewed" | "viewed";
 
 const DEFAULT_BODY = `Hi {{customer_name}},
 
@@ -94,6 +99,12 @@ export function ReminderRulesCard() {
     return t("reminder_rules.days_after_due", { days: String(rule.days_offset) });
   };
 
+  const audienceLabel = (rule: ReminderRule): string | null => {
+    if (rule.view_condition === "not_viewed") return t("reminder_rules.audience_not_viewed_short");
+    if (rule.view_condition === "viewed") return t("reminder_rules.audience_viewed_short");
+    return null;
+  };
+
   return (
     <>
       <Card className="mt-4">
@@ -123,7 +134,9 @@ export function ReminderRulesCard() {
                       )}
                     </div>
                     <div className="text-xs text-muted-foreground truncate">
-                      {offsetLabel(rule)} · {rule.email_subject}
+                      {offsetLabel(rule)}
+                      {audienceLabel(rule) ? ` · ${audienceLabel(rule)}` : ""} ·{" "}
+                      {rule.email_subject}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -199,6 +212,7 @@ function ReminderRuleDialog({
     rule?.type ?? "before_due",
   );
   const [days, setDays] = useState<number>(rule?.days_offset ?? 7);
+  const [viewCondition, setViewCondition] = useState<ViewCondition>(rule?.view_condition ?? "any");
   const [subject, setSubject] = useState(
     rule?.email_subject ?? t("reminder_rules.default_subject"),
   );
@@ -209,6 +223,7 @@ function ReminderRuleDialog({
     setName(rule?.name ?? "");
     setType(rule?.type ?? "before_due");
     setDays(rule?.days_offset ?? 7);
+    setViewCondition(rule?.view_condition ?? "any");
     setSubject(rule?.email_subject ?? t("reminder_rules.default_subject"));
     setBody(rule?.email_body ?? DEFAULT_BODY);
     setActive(rule ? !!rule.is_active : true);
@@ -220,6 +235,7 @@ function ReminderRuleDialog({
       name: name.trim(),
       type,
       days_offset: type === "on_due" ? 0 : Math.max(1, Math.floor(days || 1)),
+      view_condition: viewCondition,
       email_subject: subject.trim(),
       email_body: body,
       is_active: active ? 1 : 0,
@@ -260,6 +276,17 @@ function ReminderRuleDialog({
               </FormField>
             )}
           </div>
+          <FormField label={t("reminder_rules.field_audience")}>
+            <select
+              className="form-select"
+              value={viewCondition}
+              onChange={(e) => setViewCondition(e.target.value as ViewCondition)}
+            >
+              <option value="any">{t("reminder_rules.audience_any")}</option>
+              <option value="not_viewed">{t("reminder_rules.audience_not_viewed")}</option>
+              <option value="viewed">{t("reminder_rules.audience_viewed")}</option>
+            </select>
+          </FormField>
           <FormField label={t("reminder_rules.field_subject")}>
             <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
           </FormField>
