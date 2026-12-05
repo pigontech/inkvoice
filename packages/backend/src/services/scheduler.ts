@@ -2,6 +2,7 @@ import { unlinkSync } from "node:fs";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed, seedDemoData } from "../database/seed";
+import { runPluginMigrations } from "../plugins/runner";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
 import { startTransportWorker, stopTransportWorker } from "./einvoice-transport.service";
@@ -76,6 +77,7 @@ export async function resetDemoData(): Promise<void> {
     }
     initDatabase();
     runMigrations();
+    runPluginMigrations();
     await seed();
     seedDemoData();
     logger.info("Demo database reset complete.");
