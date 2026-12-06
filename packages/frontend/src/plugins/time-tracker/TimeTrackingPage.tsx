@@ -1031,6 +1031,50 @@ function EntriesTable({
     [entries],
   );
 
+  const duration = (e: TtTimeEntry) =>
+    e.ended_at ? (
+      formatDuration(e.duration_seconds)
+    ) : (
+      <span className="font-mono">{formatClock((now - serverTime(e.started_at)) / 1000)}</span>
+    );
+
+  const status = (e: TtTimeEntry): ReactNode =>
+    !e.ended_at ? (
+      <Badge variant="secondary">{t("time_tracker.running")}</Badge>
+    ) : e.is_billed ? (
+      t("time_tracker.billed")
+    ) : e.billable ? (
+      t("time_tracker.unbilled")
+    ) : null;
+
+  const actions = (e: TtTimeEntry) => (
+    <div className="flex shrink-0 items-center justify-end gap-1">
+      {!e.is_billed && e.ended_at && (
+        <>
+          <IconAction
+            label={t("time_tracker.resume")}
+            onClick={() => resume(e)}
+            disabled={hasActive}
+          >
+            <Play className="h-3.5 w-3.5" />
+          </IconAction>
+          <IconAction
+            label={t("time_tracker.edit")}
+            onClick={() => {
+              setEditTarget(e);
+              setDialogOpen(true);
+            }}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </IconAction>
+          <IconAction label={t("time_tracker.delete")} onClick={() => setDeleteTarget(e)}>
+            <Trash2 className="h-3.5 w-3.5 text-destructive" />
+          </IconAction>
+        </>
+      )}
+    </div>
+  );
+
   const resume = async (e: TtTimeEntry) => {
     try {
       await ttApi.startTimer({ project_id: e.project_id, description: e.description });
@@ -1121,96 +1165,88 @@ function EntriesTable({
         {entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("time_tracker.no_entries")}</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("time_tracker.project")}</TableHead>
-                <TableHead>{t("time_tracker.description_label")}</TableHead>
-                <TableHead>{t("time_tracker.started")}</TableHead>
-                <TableHead className="text-right">{t("time_tracker.duration")}</TableHead>
-                <TableHead>{t("time_tracker.status")}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            {/* On phones each entry is a card: the table would cut off its columns. */}
+            <ul aria-label={t("time_tracker.entries")} className="divide-y divide-border sm:hidden">
               {entries.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell className="font-medium">
-                    <span className="inline-flex items-center gap-2">
-                      <ProjectDot
-                        color={projects.find((p) => p.id === e.project_id)?.color ?? null}
-                        name={e.project_name}
-                      />
-                      {e.project_name}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{e.description || "-"}</TableCell>
-                  <TableCell>{formatDate(e.started_at)}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {e.ended_at ? (
-                      formatDuration(e.duration_seconds)
-                    ) : (
-                      <span className="font-mono">
-                        {formatClock((now - serverTime(e.started_at)) / 1000)}
+                <li key={e.id} className="flex items-start gap-3 py-3 first:pt-0">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="inline-flex min-w-0 items-center gap-2 font-medium">
+                        <ProjectDot
+                          color={projects.find((p) => p.id === e.project_id)?.color ?? null}
+                          name={e.project_name}
+                        />
+                        <span className="truncate">{e.project_name}</span>
                       </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {!e.ended_at ? (
-                      <Badge variant="secondary">{t("time_tracker.running")}</Badge>
-                    ) : e.is_billed ? (
-                      t("time_tracker.billed")
-                    ) : e.billable ? (
-                      t("time_tracker.unbilled")
-                    ) : (
-                      "-"
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {!e.is_billed && e.ended_at && (
-                        <>
-                          <IconAction
-                            label={t("time_tracker.resume")}
-                            onClick={() => resume(e)}
-                            disabled={hasActive}
-                          >
-                            <Play className="h-3.5 w-3.5" />
-                          </IconAction>
-                          <IconAction
-                            label={t("time_tracker.edit")}
-                            onClick={() => {
-                              setEditTarget(e);
-                              setDialogOpen(true);
-                            }}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </IconAction>
-                          <IconAction
-                            label={t("time_tracker.delete")}
-                            onClick={() => setDeleteTarget(e)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                          </IconAction>
-                        </>
-                      )}
+                      <span className="shrink-0 font-medium tabular-nums">{duration(e)}</span>
                     </div>
-                  </TableCell>
-                </TableRow>
+                    {e.description && (
+                      <p className="truncate text-sm text-muted-foreground">{e.description}</p>
+                    )}
+                    {/* The status is a pill, so it reads alone when it wraps. */}
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                      <span>{formatDate(e.started_at)}</span>
+                      {e.ended_at && status(e) && (
+                        <Badge variant="outline" className="font-normal text-muted-foreground">
+                          {status(e)}
+                        </Badge>
+                      )}
+                      {!e.ended_at && status(e)}
+                    </p>
+                  </div>
+                  {actions(e)}
+                </li>
               ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={3} className="text-right font-medium">
-                  {t("time_tracker.entries_total")}
-                </TableCell>
-                <TableCell className="text-right font-medium tabular-nums">
-                  {formatDuration(totalSeconds)}
-                </TableCell>
-                <TableCell colSpan={2} />
-              </TableRow>
-            </TableFooter>
-          </Table>
+              <li className="flex items-center justify-between pt-3 font-medium">
+                <span>{t("time_tracker.entries_total")}</span>
+                <span className="tabular-nums">{formatDuration(totalSeconds)}</span>
+              </li>
+            </ul>
+            <Table className="max-sm:hidden">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("time_tracker.project")}</TableHead>
+                  <TableHead>{t("time_tracker.description_label")}</TableHead>
+                  <TableHead>{t("time_tracker.started")}</TableHead>
+                  <TableHead className="text-right">{t("time_tracker.duration")}</TableHead>
+                  <TableHead>{t("time_tracker.status")}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entries.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell className="font-medium">
+                      <span className="inline-flex items-center gap-2">
+                        <ProjectDot
+                          color={projects.find((p) => p.id === e.project_id)?.color ?? null}
+                          name={e.project_name}
+                        />
+                        {e.project_name}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{e.description || "-"}</TableCell>
+                    <TableCell>{formatDate(e.started_at)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{duration(e)}</TableCell>
+                    <TableCell>{status(e) ?? "-"}</TableCell>
+                    <TableCell className="text-right">{actions(e)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell colSpan={3} className="text-right font-medium">
+                    {t("time_tracker.entries_total")}
+                  </TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">
+                    {formatDuration(totalSeconds)}
+                  </TableCell>
+                  <TableCell colSpan={2} />
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </>
         )}
       </CardContent>
 

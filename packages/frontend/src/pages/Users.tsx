@@ -129,6 +129,65 @@ export default function Users() {
     }
   };
 
+  const roleBadge = (u: any) => (
+    <Badge variant={userRole(u) === "Owner" ? "default" : "secondary"} title={t("users.role")}>
+      {roleName(userRole(u), t)}
+    </Badge>
+  );
+
+  const statusBadge = (u: any) =>
+    !!u.invited && !!u.is_active ? (
+      <Badge
+        variant="secondary"
+        className="border-transparent bg-warning-soft text-warning"
+        title={t("users.status_invited_hint")}
+      >
+        {t("users.status_invited")}
+      </Badge>
+    ) : (
+      <Badge
+        variant={u.is_active ? "default" : "secondary"}
+        className={u.is_active ? "border-transparent bg-success-soft text-success" : ""}
+      >
+        {u.is_active ? t("common.active") : t("common.inactive")}
+      </Badge>
+    );
+
+  const rowActions = (u: any) => (
+    <div className="flex shrink-0 gap-1">
+      {!!u.invited && canInvite && u.email && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("users.resend_invite")}
+          title={t("users.resend_invite")}
+          disabled={inviting === u.id}
+          onClick={() => resendInvite(u)}
+        >
+          <Send className="h-4 w-4" />
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("common.edit")}
+        onClick={() => setEditingUser(u)}
+      >
+        <Pencil className="h-4 w-4" />
+      </Button>
+      {u.id !== currentUser?.id && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("common.delete")}
+          onClick={() => setDeleteConfirm({ open: true, id: u.id })}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -164,7 +223,7 @@ export default function Users() {
         </Button>
       </BatchActionToolbar>
 
-      <div className="table-panel">
+      <div className="table-panel max-sm:hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -231,73 +290,56 @@ export default function Users() {
                 <TableCell className="font-medium">{u.username}</TableCell>
                 <TableCell>{u.display_name || "-"}</TableCell>
                 <TableCell>{u.email || "-"}</TableCell>
-                <TableCell>
-                  <Badge
-                    variant={userRole(u) === "Owner" ? "default" : "secondary"}
-                    title={t("users.role")}
-                  >
-                    {roleName(userRole(u), t)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {!!u.invited && !!u.is_active ? (
-                    <Badge
-                      variant="secondary"
-                      className="border-transparent bg-warning-soft text-warning"
-                      title={t("users.status_invited_hint")}
-                    >
-                      {t("users.status_invited")}
-                    </Badge>
-                  ) : (
-                    <Badge
-                      variant={u.is_active ? "default" : "secondary"}
-                      className={
-                        u.is_active ? "border-transparent bg-success-soft text-success" : ""
-                      }
-                    >
-                      {u.is_active ? t("common.active") : t("common.inactive")}
-                    </Badge>
-                  )}
-                </TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  <div className="flex gap-1">
-                    {!!u.invited && canInvite && u.email && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("users.resend_invite")}
-                        title={t("users.resend_invite")}
-                        disabled={inviting === u.id}
-                        onClick={() => resendInvite(u)}
-                      >
-                        <Send className="h-4 w-4" />
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("common.edit")}
-                      onClick={() => setEditingUser(u)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    {u.id !== currentUser?.id && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("common.delete")}
-                        onClick={() => setDeleteConfirm({ open: true, id: u.id })}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </TableCell>
+                <TableCell>{roleBadge(u)}</TableCell>
+                <TableCell>{statusBadge(u)}</TableCell>
+                <TableCell onClick={(e) => e.stopPropagation()}>{rowActions(u)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
+
+      {/* On phones each user is a card: the table would cut off its columns. */}
+      <ul aria-label={t("users.title")} className="table-panel divide-y divide-border sm:hidden">
+        {sorted.map((u: any) => (
+          <li
+            key={u.id}
+            className={cn("flex items-start gap-3 p-3", selected.has(u.id) && "bg-brand-soft")}
+          >
+            {/* No column when nobody can be picked, such as the owner alone. */}
+            {selectableIds.length > 0 && (
+              <div className="flex h-6 w-4 shrink-0 items-center">
+                {u.id !== currentUser?.id && (
+                  <Checkbox
+                    checked={selected.has(u.id)}
+                    aria-label={t("common.select_row", { name: u.display_name || u.username })}
+                    onCheckedChange={() => toggleSelect(u.id)}
+                  />
+                )}
+              </div>
+            )}
+            <button
+              type="button"
+              className="min-w-0 flex-1 space-y-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              onClick={() => setEditingUser(u)}
+            >
+              <span className="block truncate font-medium leading-6">
+                {u.display_name || u.username}
+              </span>
+              {(u.display_name || u.email) && (
+                <span className="block truncate text-sm text-muted-foreground">
+                  {[u.display_name ? u.username : null, u.email].filter(Boolean).join(" · ")}
+                </span>
+              )}
+              <span className="flex flex-wrap gap-1.5 pt-0.5">
+                {roleBadge(u)}
+                {statusBadge(u)}
+              </span>
+            </button>
+            {rowActions(u)}
+          </li>
+        ))}
+      </ul>
 
       {(creating || editingUser) && (
         <UserFormDialog

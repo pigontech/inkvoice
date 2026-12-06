@@ -15,14 +15,17 @@ export function BatchActionToolbar({ selectedCount, onClear, children }: BatchAc
   if (selectedCount === 0) return null;
 
   return (
-    <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2">
-      <span className="text-sm font-medium">{t("batch.selected", { count: selectedCount })}</span>
+    // On phones the actions wrap to a line of their own instead of running off.
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2">
+      <span className="whitespace-nowrap text-sm font-medium">
+        {t("batch.selected", { count: selectedCount })}
+      </span>
       <Button variant="ghost" size="xs" onClick={onClear}>
         <X className="size-3" />
         {t("batch.clear")}
       </Button>
-      <div className="mx-1 h-4 w-px bg-border" />
-      <div className="flex items-center gap-1">{children}</div>
+      <div className="mx-1 h-4 w-px bg-border max-sm:hidden" />
+      <div className="flex flex-wrap items-center gap-1">{children}</div>
     </div>
   );
 }
