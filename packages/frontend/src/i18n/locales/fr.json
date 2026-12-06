@@ -360,6 +360,7 @@
     "consolidate_source_invoices": "Factures sources (brouillons)",
     "no_drafts_to_consolidate": "Aucun brouillon pour ce client pour le moment.",
     "consolidate_hint": "Sélectionnez au moins deux brouillons. La facture consolidée regroupe les lignes par source dans le PDF.",
+    "consolidate_needs_two": "Il faut au moins deux brouillons pour ce client",
     "consolidated_from": "Consolidée depuis",
     "invoice_count_one": "{{count}} facture",
     "invoice_count_other": "{{count}} factures",

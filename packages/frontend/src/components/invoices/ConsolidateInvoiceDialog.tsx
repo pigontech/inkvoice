@@ -21,6 +21,8 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Customer of the invoice the action was launched from; preselected. */
   defaultCustomerId: string | null;
+  /** The draft the action was launched from; ticked once the list loads. */
+  currentInvoiceId?: string;
   /** Called with the id of the new consolidated draft. */
   onConsolidated: (invoiceId: string) => void;
 }
@@ -29,6 +31,7 @@ export function ConsolidateInvoiceDialog({
   open,
   onOpenChange,
   defaultCustomerId,
+  currentInvoiceId,
   onConsolidated,
 }: Props) {
   const { t } = useTranslation();
@@ -45,16 +48,26 @@ export function ConsolidateInvoiceDialog({
     setSelected(new Set());
   }, [open, defaultCustomerId]);
 
-  const loadDrafts = useCallback((customer: string | null) => {
-    setDrafts([]);
-    if (!customer) return;
-    setLoading(true);
-    api
-      .listInvoices({ status: "draft", type: "invoice", customer_id: customer, limit: "100" })
-      .then((r) => setDrafts((r.data as any).items || []))
-      .catch(() => setDrafts([]))
-      .finally(() => setLoading(false));
-  }, []);
+  const loadDrafts = useCallback(
+    (customer: string | null) => {
+      setDrafts([]);
+      if (!customer) return;
+      setLoading(true);
+      api
+        .listInvoices({ status: "draft", type: "invoice", customer_id: customer, limit: "100" })
+        .then((r) => {
+          const items: any[] = (r.data as any).items || [];
+          setDrafts(items);
+          // Start with the draft the action was launched from.
+          if (currentInvoiceId && items.some((d) => d.id === currentInvoiceId)) {
+            setSelected((prev) => (prev.size === 0 ? new Set([currentInvoiceId]) : prev));
+          }
+        })
+        .catch(() => setDrafts([]))
+        .finally(() => setLoading(false));
+    },
+    [currentInvoiceId],
+  );
 
   useEffect(() => {
     if (open) loadDrafts(customerId);

@@ -60,7 +60,7 @@ import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { formatApiError } from "@/lib/format-api-error";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
@@ -91,6 +91,9 @@ export default function InvoiceView({ onBack }: Props) {
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [consolidateOpen, setConsolidateOpen] = useState(false);
+  // How many drafts (up to two) the customer has, so Consolidate can say
+  // up front that it needs two; null while unknown.
+  const [customerDrafts, setCustomerDrafts] = useState<number | null>(null);
   const [creditNoteOpen, setCreditNoteOpen] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
@@ -125,6 +128,25 @@ export default function InvoiceView({ onBack }: Props) {
   useEffect(() => {
     api.listTags().then((r) => setTagSuggestions(r.data.map((t) => t.name)));
   }, []);
+
+  const canConsolidate =
+    invoice?.status === "draft" && invoice.type === "invoice" && can("invoices", "create");
+  const draftCustomerId = canConsolidate ? (invoice.customer?.id as string | undefined) : undefined;
+  useEffect(() => {
+    setCustomerDrafts(null);
+    if (!draftCustomerId) return;
+    let stale = false;
+    api
+      .listInvoices({ status: "draft", type: "invoice", customer_id: draftCustomerId, limit: "2" })
+      .then((r) => {
+        if (!stale) setCustomerDrafts(((r.data as any).items || []).length);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [draftCustomerId, invoice?.id]);
+  const consolidateBlocked = customerDrafts !== null && customerDrafts < 2;
 
   const handleTagsChange = (next: string[]) => {
     setTags(next);
@@ -408,9 +430,26 @@ export default function InvoiceView({ onBack }: Props) {
                 <MoreHorizontal className="h-4 w-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-auto">
-                {invoice.status === "draft" && can("invoices", "create") && (
-                  <DropdownMenuItem onClick={() => setConsolidateOpen(true)}>
-                    <Layers className="h-4 w-4 mr-2" /> {t("invoices.consolidate")}
+                {canConsolidate && (
+                  <DropdownMenuItem
+                    disabled={consolidateBlocked}
+                    onClick={() => setConsolidateOpen(true)}
+                    // Dim the action, not the note that says why it is off.
+                    className="items-start data-disabled:opacity-100"
+                  >
+                    <Layers
+                      className={cn("mt-0.5 h-4 w-4 mr-2", consolidateBlocked && "opacity-50")}
+                    />
+                    <span className="flex flex-col">
+                      <span className={cn(consolidateBlocked && "opacity-50")}>
+                        {t("invoices.consolidate")}
+                      </span>
+                      {consolidateBlocked && (
+                        <span className="text-xs text-muted-foreground">
+                          {t("invoices.consolidate_needs_two")}
+                        </span>
+                      )}
+                    </span>
                   </DropdownMenuItem>
                 )}
                 {can("invoices", "create") && (
@@ -874,6 +913,7 @@ export default function InvoiceView({ onBack }: Props) {
         open={consolidateOpen}
         onOpenChange={setConsolidateOpen}
         defaultCustomerId={invoice.customer?.id ?? null}
+        currentInvoiceId={invoice.id}
         onConsolidated={handleConsolidated}
       />
 

@@ -360,6 +360,7 @@
     "consolidate_source_invoices": "Source invoices (drafts)",
     "no_drafts_to_consolidate": "No drafts for this customer yet.",
     "consolidate_hint": "Select at least two drafts. The merged invoice groups line items per source on the PDF.",
+    "consolidate_needs_two": "Needs two or more drafts for this customer",
     "consolidated_from": "Consolidated from",
     "invoice_count_one": "{{count}} invoice",
     "invoice_count_other": "{{count}} invoices",
