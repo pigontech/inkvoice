@@ -107,8 +107,11 @@ describe("invoiceDeliveryEmail", () => {
       expect(result.text).not.toContain("&#x2F;");
       expect(result.text).toContain("Hi Jane <Accounting>,");
 
-      // HTML body preserves slashes in URLs while still escaping <, >, & once.
-      expect(result.html).toContain("View it online at https://example.com/public/invoice/abc123.");
+      // HTML body preserves slashes in URLs while still escaping <, >, & once,
+      // and links the address without the full stop after it.
+      expect(result.html).toContain(
+        'View it online at <a href="https://example.com/public/invoice/abc123">https://example.com/public/invoice/abc123</a>.',
+      );
       expect(result.html).not.toContain("&#x2F;");
       expect(result.html).not.toContain("&amp;#x2F;");
       expect(result.html).toContain("Hi Jane &lt;Accounting&gt;,");

@@ -119,9 +119,9 @@ creating an e-invoice, plus the format and the file an email would attach:
 
 When the module is enabled, **Send** on an invoice emits the e-invoice and attaches it to the
 email automatically: a **ZUGFeRD hybrid PDF** for `zugferd`, the **raw XML** for XRechnung.
-Per-email control lives in the send dialog (Advanced → "Attach e-invoice"), which names the
-file this customer gets (for example XRechnung XML when they have a Leitweg-ID), and the global
-switch is the module toggle itself.
+The send dialog lists the file under **Attachments**, named as this customer gets it (for
+example XRechnung XML when they have a Leitweg-ID). Remove it there to send one email without it;
+the global switch is the module toggle itself.
 
 ## Inbox (receiving)
 

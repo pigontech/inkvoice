@@ -20,7 +20,7 @@ import {
   runInvoiceImport,
   suggestInvoiceImportMapping,
 } from "../services/invoice-import.service";
-import { sendInvoiceEmail } from "../services/invoice-send.service";
+import { invoiceEmailDraft, sendInvoiceEmail } from "../services/invoice-send.service";
 import { dispatchEvent } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
 import { getProcessingPayment } from "../services/payment-processing.service";
@@ -31,6 +31,7 @@ import type { Invoice } from "../types/invoice";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
+import { readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
 import { publicOrigin } from "../utils/public-origin";
@@ -604,16 +605,31 @@ invoices.get("/:id/credit-notes", requirePermission("invoices", "read"), (c) => 
   return c.json({ success: true, data: creditNotes });
 });
 
+// The email the send dialog starts from: subject, text and the e-invoice file.
+// A POST, since browsers send their Origin (which the link is built from) on
+// POSTs but not on same-origin GETs, and it may give the invoice a share token.
+invoices.post("/:id/email-draft", requirePermission("invoices", "publish"), (c) => {
+  const draft = invoiceEmailDraft(c.req.param("id"), publicOrigin(c) || undefined);
+  if (!draft) return c.json({ success: false, error: "Invoice not found" }, 404);
+  return c.json({ success: true, data: draft });
+});
+
 // Send invoice via email
 invoices.post("/:id/send", requirePermission("invoices", "publish"), async (c) => {
-  const body = await c.req.json().catch(() => ({}));
+  const input = await c.req.json().catch(() => ({}));
+  const text = (key: string) => (typeof input[key] === "string" ? input[key] : undefined);
+  const cc = readCc(input.cc);
+  if ("error" in cc) return c.json({ success: false, error: cc.error }, 400);
   const result = await sendInvoiceEmail(c.req.param("id"), {
-    to: typeof body.to === "string" ? body.to : undefined,
-    subject: typeof body.subject === "string" ? body.subject : undefined,
-    message: typeof body.message === "string" ? body.message : undefined,
-    from: typeof body.from === "string" ? body.from : undefined,
-    replyTo: typeof body.reply_to === "string" ? body.reply_to : undefined,
-    attachEinvoice: body.attach_einvoice !== false,
+    to: text("to"),
+    cc: cc.cc,
+    subject: text("subject"),
+    message: text("message"),
+    body: text("body"),
+    previewNumber: text("preview_number"),
+    from: text("from"),
+    replyTo: text("reply_to"),
+    attachEinvoice: input.attach_einvoice !== false,
     origin: publicOrigin(c) || undefined,
   });
 

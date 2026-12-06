@@ -1,17 +1,31 @@
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
+import { generateInvoiceNumber, isDraftNumber } from "../utils/invoice-number";
 import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import { checkEinvoice, emitEinvoice } from "./einvoice.service";
 import { isEmailConfigured, sendEmail } from "./email.service";
-import { invoiceDeliveryEmail } from "./email-templates";
+import { invoiceDeliveryEmail, plainTextEmailHtml } from "./email-templates";
 import * as invoiceService from "./invoice.service";
 import { getAllSettings } from "./settings.service";
 
 export interface SendInvoiceOptions {
   to?: string;
+  /** Copy recipients, already checked (see `readCc`). */
+  cc?: string[];
   subject?: string;
+  /** A note the bundled template puts above the greeting. */
   message?: string;
+  /**
+   * The whole plain-text body, as edited in the send dialog. It takes the
+   * template's place, and `message` is left out.
+   */
+  body?: string;
+  /**
+   * The invoice number the send dialog showed: a draft's expected number. If
+   * sending assigns another, the edited subject and body get the real one.
+   */
+  previewNumber?: string;
   from?: string;
   replyTo?: string;
   attachEinvoice?: boolean;
@@ -48,6 +62,98 @@ export function shouldAttachEinvoice(
   return opts.attachEinvoice !== false && settings.einvoice_enabled === "true";
 }
 
+/** The name an e-invoice file goes out under. */
+export function einvoiceFileName(invoiceNumber: string, format: string, pdf: boolean): string {
+  return pdf ? `${invoiceNumber}-zugferd.pdf` : `${invoiceNumber}-${format}.xml`;
+}
+
+/** A subject as one line: a line break can't start another header. */
+export function oneLine(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").trim();
+}
+
+/** Replace `from` with `to` where it stands alone, not inside a longer number or word. */
+function replaceNumber(text: string, from: string, to: string): string {
+  const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`, "g"), to);
+}
+
+type Invoice = NonNullable<ReturnType<typeof invoiceService.getInvoice>>;
+
+function deliveryEmail(
+  invoice: Invoice,
+  number: string,
+  publicUrl: string | null,
+  settings: Record<string, string>,
+  message?: string,
+) {
+  const localeOverride = invoice.locale || invoice.customer?.language || undefined;
+  const numberFormat = settings.number_format || undefined;
+  const dateFormat = settings.date_format || undefined;
+  return invoiceDeliveryEmail({
+    company_name: settings.company_name || "Inkvoice",
+    customer_name: invoice.customer?.name || "Customer",
+    invoice_number: number,
+    total: formatCurrency(invoice.total, invoice.currency, numberFormat, localeOverride),
+    currency: invoice.currency,
+    due_date: invoice.due_date ? formatDateStr(invoice.due_date, dateFormat, localeOverride) : null,
+    public_url: publicUrl,
+    custom_message: message,
+  });
+}
+
+export interface InvoiceEmailDraft {
+  /** The number the email shows: for a draft, the number sending will give it. */
+  number: string;
+  subject: string;
+  /** The plain-text body. */
+  body: string;
+  /** The e-invoice file the email attaches unless the sender leaves it out. */
+  einvoice_file: { name: string; type: "pdf" | "xml" } | null;
+}
+
+/**
+ * The email the send dialog starts from, as it would go out now. Nothing is
+ * sent or published. An invoice with no share token gets one, so the text
+ * shows the link the email will carry.
+ */
+export function invoiceEmailDraft(
+  invoiceId: string,
+  requestOrigin?: string,
+): InvoiceEmailDraft | null {
+  const invoice = invoiceService.getInvoice(invoiceId);
+  if (!invoice) return null;
+  const settings = getAllSettings();
+
+  const number = isDraftNumber(invoice.invoice_number)
+    ? generateInvoiceNumber()
+    : invoice.invoice_number;
+  // Sending publishes a draft or a shareable invoice; others keep what they have.
+  const publishes =
+    invoice.status === "draft" || invoiceService.SHAREABLE_STATUSES.includes(invoice.status);
+  const token = publishes ? invoiceService.ensureShareToken(invoice.id) : invoice.share_token;
+  const origin = resolvePublicOrigin(requestOrigin);
+  const publicUrl = token && origin ? `${origin}/public/invoice/${token}` : null;
+  const email = deliveryEmail(invoice, number, publicUrl, settings);
+
+  let einvoiceFile: InvoiceEmailDraft["einvoice_file"] = null;
+  if (shouldAttachEinvoice(settings, {})) {
+    try {
+      const check = checkEinvoice(invoice.id);
+      if (check.file) {
+        einvoiceFile = {
+          name: einvoiceFileName(number, check.format, check.file === "pdf"),
+          type: check.file,
+        };
+      }
+    } catch {
+      // No file to name: the send itself logs why emission fails.
+    }
+  }
+
+  return { number, subject: email.subject, body: email.text, einvoice_file: einvoiceFile };
+}
+
 export async function sendInvoiceEmail(
   invoiceId: string,
   opts: SendInvoiceOptions = {},
@@ -65,6 +171,13 @@ export async function sendInvoiceEmail(
   }
 
   const finalised = invoiceService.finaliseForSending(invoice.id) ?? invoice;
+  const number = finalised.invoice_number;
+  // The dialog showed a draft's expected number; if another invoice took it
+  // meanwhile, text typed around it gets the number this one really has.
+  const withNumber = (text: string) =>
+    isDraftNumber(invoice.invoice_number) && opts.previewNumber && opts.previewNumber !== number
+      ? replaceNumber(text, opts.previewNumber, number)
+      : text;
 
   const settings = getAllSettings();
   const origin = resolvePublicOrigin(opts.origin);
@@ -82,22 +195,9 @@ export async function sendInvoiceEmail(
   const publicUrl =
     finalised.share_token && origin ? `${origin}/public/invoice/${finalised.share_token}` : null;
 
-  const localeOverride = finalised.locale || finalised.customer?.language || undefined;
-  const numberFormat = settings.number_format || undefined;
-  const dateFormat = settings.date_format || undefined;
-
-  const email = invoiceDeliveryEmail({
-    company_name: settings.company_name || "Inkvoice",
-    customer_name: finalised.customer?.name || "Customer",
-    invoice_number: finalised.invoice_number,
-    total: formatCurrency(finalised.total, finalised.currency, numberFormat, localeOverride),
-    currency: finalised.currency,
-    due_date: finalised.due_date
-      ? formatDateStr(finalised.due_date, dateFormat, localeOverride)
-      : null,
-    public_url: publicUrl,
-    custom_message: opts.message,
-  });
+  const email = deliveryEmail(finalised, number, publicUrl, settings, opts.message);
+  const subject = oneLine(opts.subject || "");
+  const body = opts.body?.trim() ? withNumber(opts.body.trim()) : null;
 
   // E-invoice delivery: attach the ZUGFeRD hybrid PDF (or XRechnung XML) when
   // the workspace uses e-invoicing. Errors must not block the plain email.
@@ -121,13 +221,13 @@ export async function sendInvoiceEmail(
         const emitted = await emitEinvoice(finalised.id);
         if (emitted.pdf) {
           attachments.push({
-            filename: `${finalised.invoice_number}-zugferd.pdf`,
+            filename: einvoiceFileName(number, emitted.format, true),
             content: emitted.pdf,
             contentType: "application/pdf",
           });
         } else {
           attachments.push({
-            filename: `${finalised.invoice_number}-${emitted.format}.xml`,
+            filename: einvoiceFileName(number, emitted.format, false),
             content: Buffer.from(emitted.xml, "utf-8"),
             contentType: "application/xml",
           });
@@ -140,9 +240,10 @@ export async function sendInvoiceEmail(
 
   const result = await sendEmail({
     to: customerEmail,
-    subject: opts.subject || email.subject,
-    html: email.html,
-    text: email.text,
+    cc: opts.cc,
+    subject: subject ? withNumber(subject) : email.subject,
+    html: body ? plainTextEmailHtml(body) : email.html,
+    text: body ?? email.text,
     from: opts.from?.trim() || undefined,
     replyTo: opts.replyTo?.trim() || undefined,
     attachments,

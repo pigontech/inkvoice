@@ -20,6 +20,77 @@ function href(url: string | null | undefined): string {
   }
 }
 
+/**
+ * HTML for an email written as plain text, such as a saved template or text
+ * edited in the send dialog: escaped, line breaks kept, and web addresses
+ * turned into links.
+ */
+export function plainTextEmailHtml(text: string): string {
+  const linked = escapeHtml(text).replace(
+    /https?:\/\/(?:(?!&lt;|&gt;|&quot;|&#39;)[^\s<])+/g,
+    (match) => {
+      // Punctuation that ends a sentence stays out of the link.
+      const url = match.replace(/[.,;:!?)\]]+$/, "");
+      return `<a href="${url}">${url}</a>${match.slice(url.length)}`;
+    },
+  );
+  return `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;white-space:pre-wrap;">${linked.replace(/\n/g, "<br>")}</div>`;
+}
+
+interface DocumentEmail {
+  /** The heading, such as "Invoice INV-1". */
+  title: string;
+  customer_name: string;
+  /** What the details belong to, as in "your invoice". */
+  noun: string;
+  rows: Array<{ label: string; value: string; strong?: boolean }>;
+  public_url: string | null;
+  /** The button text; the plain-text body writes it in sentence case. */
+  link_label: string;
+  custom_message?: string;
+  footer: string;
+}
+
+/** The bundled email for a document: greeting, a details table and a link. */
+function documentEmail(e: DocumentEmail): { html: string; text: string } {
+  const link = href(e.public_url);
+  const rowsHtml = e.rows
+    .map(
+      (r) =>
+        `<tr><td style="padding:8px 0;color:#666;">${h(r.label)}</td><td style="padding:8px 0;${r.strong ? "font-weight:600;" : ""}">${h(r.value)}</td></tr>`,
+    )
+    .join("\n    ");
+  const html = `
+<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;">
+  <h2>${h(e.title)}</h2>
+  ${e.custom_message ? `<p>${hm(e.custom_message)}</p>` : ""}
+  <p>Dear ${h(e.customer_name)},</p>
+  <p>Please find the details of ${h(e.noun)} below:</p>
+  <table style="width:100%;border-collapse:collapse;margin:20px 0;">
+    ${rowsHtml}
+  </table>
+  ${link ? `<p><a href="${link}" style="display:inline-block;padding:10px 20px;background:#2571ec;color:#fff;text-decoration:none;border-radius:6px;">${h(e.link_label)}</a></p>` : ""}
+  ${e.footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${hm(e.footer)}</p>` : ""}
+</div>`.trim();
+
+  const linkText = e.link_label.charAt(0) + e.link_label.slice(1).toLowerCase();
+  const text = [
+    e.title,
+    e.custom_message,
+    `Dear ${e.customer_name},`,
+    [
+      `Please find the details of ${e.noun}:`,
+      ...e.rows.map((r) => `- ${r.label}: ${r.value}`),
+    ].join("\n"),
+    e.public_url ? `${linkText}: ${e.public_url}` : "",
+    e.footer ? `---\n${e.footer}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return { html, text };
+}
+
 interface InvoiceEmailContext {
   company_name: string;
   customer_name: string;
@@ -59,49 +130,66 @@ export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): {
     const plain = { escape: (v: unknown) => String(v ?? "") };
     const subject = Mustache.render(customSubject, view, undefined, plain);
     const text = Mustache.render(customBody, view, undefined, plain);
-    // Render plain-text body as HTML by escaping + converting newlines to <br>
-    const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const html = `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;white-space:pre-wrap;">${escaped.replace(/\n/g, "<br>")}</div>`;
-    return { subject, html, text };
+    return { subject, html: plainTextEmailHtml(text), text };
   }
 
   const subject = `Invoice ${ctx.invoice_number} from ${fromName}`;
+  const rows = [
+    { label: "Invoice Number", value: ctx.invoice_number, strong: true },
+    { label: "Total", value: `${ctx.total} ${ctx.currency}`, strong: true },
+  ];
+  if (ctx.due_date) rows.push({ label: "Due Date", value: ctx.due_date, strong: false });
+  return {
+    subject,
+    ...documentEmail({
+      title: `Invoice ${ctx.invoice_number}`,
+      customer_name: ctx.customer_name,
+      noun: "your invoice",
+      rows,
+      public_url: ctx.public_url,
+      link_label: "View Invoice",
+      custom_message: ctx.custom_message,
+      footer,
+    }),
+  };
+}
 
-  const linkHtml = href(ctx.public_url)
-    ? `<p><a href="${href(ctx.public_url)}" style="display:inline-block;padding:10px 20px;background:#2571ec;color:#fff;text-decoration:none;border-radius:6px;">View Invoice</a></p>`
-    : "";
-  const linkText = ctx.public_url ? `\nView invoice: ${ctx.public_url}` : "";
+interface QuoteEmailContext {
+  company_name: string;
+  customer_name: string;
+  quote_number: string;
+  total: string;
+  currency: string;
+  valid_until: string | null;
+  public_url: string | null;
+  custom_message?: string;
+}
 
-  const messageHtml = ctx.custom_message ? `<p>${hm(ctx.custom_message)}</p>` : "";
-  const messageText = ctx.custom_message ? `\n${ctx.custom_message}\n` : "";
-
-  const html = `
-<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;">
-  <h2>Invoice ${h(ctx.invoice_number)}</h2>
-  ${messageHtml}
-  <p>Dear ${h(ctx.customer_name)},</p>
-  <p>Please find the details of your invoice below:</p>
-  <table style="width:100%;border-collapse:collapse;margin:20px 0;">
-    <tr><td style="padding:8px 0;color:#666;">Invoice Number</td><td style="padding:8px 0;font-weight:600;">${h(ctx.invoice_number)}</td></tr>
-    <tr><td style="padding:8px 0;color:#666;">Total</td><td style="padding:8px 0;font-weight:600;">${h(ctx.total)} ${h(ctx.currency)}</td></tr>
-    ${ctx.due_date ? `<tr><td style="padding:8px 0;color:#666;">Due Date</td><td style="padding:8px 0;">${h(ctx.due_date)}</td></tr>` : ""}
-  </table>
-  ${linkHtml}
-  ${footer ? `<hr style="margin:20px 0;border:none;border-top:1px solid #eee;"><p style="color:#999;font-size:12px;">${hm(footer)}</p>` : ""}
-</div>`.trim();
-
-  const text = `Invoice ${ctx.invoice_number}
-${messageText}
-Dear ${ctx.customer_name},
-
-Please find the details of your invoice:
-- Invoice Number: ${ctx.invoice_number}
-- Total: ${ctx.total} ${ctx.currency}
-${ctx.due_date ? `- Due Date: ${ctx.due_date}` : ""}
-${linkText}
-${footer ? `\n---\n${footer}` : ""}`.trim();
-
-  return { subject, html, text };
+/** Render a quote delivery email, laid out like the bundled invoice email. */
+export function quoteDeliveryEmail(ctx: QuoteEmailContext): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
+  const rows = [
+    { label: "Quote Number", value: ctx.quote_number, strong: true },
+    { label: "Total", value: `${ctx.total} ${ctx.currency}`, strong: true },
+  ];
+  if (ctx.valid_until) rows.push({ label: "Valid Until", value: ctx.valid_until, strong: false });
+  return {
+    subject: `Quote ${ctx.quote_number} from ${fromName}`,
+    ...documentEmail({
+      title: `Quote ${ctx.quote_number}`,
+      customer_name: ctx.customer_name,
+      noun: "your quote",
+      rows,
+      public_url: ctx.public_url,
+      link_label: "View Quote",
+      custom_message: ctx.custom_message,
+      footer: getSetting("email_footer_text") || "",
+    }),
+  };
 }
 
 interface StatementEmailContext {

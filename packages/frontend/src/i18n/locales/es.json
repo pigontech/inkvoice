@@ -1360,10 +1360,8 @@
     "send_quote": "Enviar presupuesto {{number}}",
     "to": "Para",
     "subject": "Asunto",
-    "subject_hint": "Deje en blanco para usar el predeterminado",
-    "subject_placeholder": "Se genera automáticamente si se deja vacío",
     "message": "Mensaje",
-    "message_hint": "Mensaje opcional incluido en el correo",
+    "message_hint": "Los cambios solo afectan a este correo.",
     "send": "Enviar",
     "invoice_sent": "Factura enviada",
     "quote_sent": "Presupuesto enviado",
@@ -1374,7 +1372,6 @@
     "reply_to": "Responder a",
     "reply_to_hint": "Adónde deben ir las respuestas del cliente",
     "attach_einvoice": "Adjuntar factura electrónica ({{format}})",
-    "attach_einvoice_hint": "Si está marcado, este archivo se adjunta al correo",
     "einvoice_file": {
       "zugferd_pdf": "PDF híbrido ZUGFeRD",
       "zugferd_xml": "XML ZUGFeRD",
@@ -1382,7 +1379,15 @@
       "peppol_xml": "XML PEPPOL BIS"
     },
     "einvoice_errors_title": "La factura electrónica tiene errores",
-    "einvoice_errors_hint": "Su cliente recibiría una factura electrónica que no supera la validación. Corrija primero estos errores o desmarque la casilla para enviar el correo sin ella."
+    "einvoice_errors_hint": "Su cliente recibiría una factura electrónica que no supera la validación. Corrija primero estos errores o desmarque la casilla para enviar el correo sin ella.",
+    "cc": "CC",
+    "cc_hint": "Direcciones separadas por comas.",
+    "cc_invalid": "Hay una dirección no válida. Las direcciones van separadas por comas.",
+    "cc_too_many": "Se admiten como máximo {{count}} direcciones.",
+    "from_template": "De la plantilla de correo",
+    "attachments": "Adjuntos",
+    "no_attachments": "Sin archivos adjuntos.",
+    "remove_attachment": "Quitar {{name}}"
   },
   "record_payment": {
     "title": "Registrar pago",

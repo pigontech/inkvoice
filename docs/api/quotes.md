@@ -134,6 +134,20 @@ POST /api/v1/quotes/:id/publish
 POST /api/v1/quotes/:id/send
 ```
 
+Publishes the quote, marks it sent and emails it to the customer. Takes the same body as
+[sending an invoice](./invoices.md#send-by-email), without `preview_number` and
+`attach_einvoice`.
+
+## Email Draft
+
+```
+POST /api/v1/quotes/:id/email-draft
+```
+
+The email **Send** would send now: `number`, `subject` and the plain-text `body`. Nothing is
+sent or published, but a quote without a share token gets one, so the text carries the link the
+email will have.
+
 ## Accept
 
 ```

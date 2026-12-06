@@ -1360,10 +1360,8 @@
     "send_quote": "Send Quote {{number}}",
     "to": "To",
     "subject": "Subject",
-    "subject_hint": "Leave blank to use default",
-    "subject_placeholder": "Auto-generated if empty",
     "message": "Message",
-    "message_hint": "Optional message included in the email",
+    "message_hint": "Changes apply to this email only.",
     "send": "Send",
     "invoice_sent": "Invoice sent",
     "quote_sent": "Quote sent",
@@ -1374,7 +1372,6 @@
     "reply_to": "Reply-To",
     "reply_to_hint": "Where customer replies should go",
     "attach_einvoice": "Attach e-invoice ({{format}})",
-    "attach_einvoice_hint": "When checked, this file is attached to the email",
     "einvoice_file": {
       "zugferd_pdf": "ZUGFeRD hybrid PDF",
       "zugferd_xml": "ZUGFeRD XML",
@@ -1382,7 +1379,15 @@
       "peppol_xml": "PEPPOL BIS XML"
     },
     "einvoice_errors_title": "The e-invoice has errors",
-    "einvoice_errors_hint": "Your customer would get an e-invoice that fails validation. Fix these first, or untick the box to send the email without it."
+    "einvoice_errors_hint": "Your customer would get an e-invoice that fails validation. Fix these first, or untick the box to send the email without it.",
+    "cc": "Cc",
+    "cc_hint": "Separate addresses with commas.",
+    "cc_invalid": "Check the addresses and separate them with commas.",
+    "cc_too_many": "Add at most {{count}} addresses.",
+    "from_template": "From the email template",
+    "attachments": "Attachments",
+    "no_attachments": "No files attached.",
+    "remove_attachment": "Remove {{name}}"
   },
   "record_payment": {
     "title": "Record Payment",

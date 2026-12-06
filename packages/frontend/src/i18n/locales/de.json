@@ -1360,10 +1360,8 @@
     "send_quote": "Angebot {{number}} senden",
     "to": "An",
     "subject": "Betreff",
-    "subject_hint": "Leer lassen, um den Standard zu verwenden",
-    "subject_placeholder": "Wird automatisch erzeugt, wenn leer",
     "message": "Nachricht",
-    "message_hint": "Optionale Nachricht, die in der E-Mail enthalten ist",
+    "message_hint": "Änderungen gelten nur für diese E-Mail.",
     "send": "Senden",
     "invoice_sent": "Rechnung gesendet",
     "quote_sent": "Angebot gesendet",
@@ -1374,7 +1372,6 @@
     "reply_to": "Antwort an",
     "reply_to_hint": "Wohin Antworten des Kunden gehen sollen",
     "attach_einvoice": "E-Rechnung anhängen ({{format}})",
-    "attach_einvoice_hint": "Wenn aktiviert, wird diese Datei an die E-Mail angehängt",
     "einvoice_file": {
       "zugferd_pdf": "ZUGFeRD-Hybrid-PDF",
       "zugferd_xml": "ZUGFeRD-XML",
@@ -1382,7 +1379,15 @@
       "peppol_xml": "PEPPOL-BIS-XML"
     },
     "einvoice_errors_title": "Die E-Rechnung enthält Fehler",
-    "einvoice_errors_hint": "Ihr Kunde würde eine E-Rechnung erhalten, die die Prüfung nicht besteht. Beheben Sie zuerst die Fehler oder entfernen Sie den Haken, um die E-Mail ohne E-Rechnung zu senden."
+    "einvoice_errors_hint": "Ihr Kunde würde eine E-Rechnung erhalten, die die Prüfung nicht besteht. Beheben Sie zuerst die Fehler oder entfernen Sie den Haken, um die E-Mail ohne E-Rechnung zu senden.",
+    "cc": "Cc",
+    "cc_hint": "Mehrere Adressen durch Kommas trennen.",
+    "cc_invalid": "Bitte prüfen Sie die Adressen und trennen Sie sie durch Kommas.",
+    "cc_too_many": "Höchstens {{count}} Adressen möglich.",
+    "from_template": "Aus der E-Mail-Vorlage",
+    "attachments": "Anhänge",
+    "no_attachments": "Keine Dateien angehängt.",
+    "remove_attachment": "{{name}} entfernen"
   },
   "record_payment": {
     "title": "Zahlung erfassen",

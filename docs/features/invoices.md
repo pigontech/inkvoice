@@ -65,6 +65,19 @@ Totals are calculated automatically: `line_total = quantity × unit_price + tax_
 | **Void** | Cancel the invoice |
 | **Download PDF** | Generate and download a PDF |
 
+## Sending by Email
+
+**Send** opens the email as it will go out, with the invoice number, total, due date and link
+filled in from your email template (**Settings > Email**). A draft shows the number it gets when
+you send it.
+
+- **Subject** and **Message** can be changed for this email only. Changed text goes out as plain
+  text, with its web addresses as links; text you leave alone keeps the template's layout.
+- **Cc** sends copies to up to 10 more addresses, separated by commas.
+- **Attachments** lists the files the email carries. With e-invoicing on, that is the
+  e-invoice, which you can remove for one email. The invoice itself is not attached: the email
+  links to it online.
+
 ## Early Payment Discount (Skonto)
 
 An invoice can offer a discount for paying early:

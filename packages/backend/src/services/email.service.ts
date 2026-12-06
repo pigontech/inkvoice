@@ -35,6 +35,8 @@ export type TenantSmtpResolver = () => Promise<ResolvedSmtp | null>;
 
 export interface OutgoingEmail {
   to: string;
+  /** Copy recipients, already checked (see `readCc`). */
+  cc?: string[];
   subject: string;
   html: string;
   text?: string;
@@ -159,6 +161,7 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
     await transporter.sendMail({
       from,
       to: opts.to,
+      cc: opts.cc?.length ? opts.cc : undefined,
       subject: opts.subject,
       html: opts.html,
       text: opts.text,

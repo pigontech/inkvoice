@@ -1,7 +1,7 @@
-import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { FileText, Loader2, Paperclip, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { api, type EmailDraft } from "@/api/client";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { type EinvoiceIssue, einvoiceIssueText } from "@/lib/einvoice-issues";
+import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -45,6 +46,7 @@ export function SendInvoiceDialog({
   const { t } = useTranslation();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const [to, setTo] = useState(customerEmail || "");
+  const [cc, setCc] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [from, setFrom] = useState("");
@@ -55,23 +57,62 @@ export function SendInvoiceDialog({
   // The file this email would carry (the format follows the customer, e.g. a
   // Leitweg-ID means XRechnung); null hides the option, nothing would attach.
   const [einvoiceFile, setEinvoiceFile] = useState<string | null>(null);
+  // The email as it would go out unchanged; null until it loads, or if it can't.
+  const [draft, setDraft] = useState<EmailDraft | null>(null);
+  const [draftLoading, setDraftLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toError, setToError] = useState("");
-  const { dirty, markSaved } = useDirty({ to, subject, message, from, replyTo });
+  const [ccError, setCcError] = useState("");
+  const { dirty, markSaved } = useDirty({ to, cc, subject, message, from, replyTo });
+  // A field with an error may be scrolled out of the dialog: focus brings it back.
+  const toRef = useRef<HTMLInputElement>(null);
+  const ccRef = useRef<HTMLInputElement>(null);
 
-  // Each opening starts from the customer's address and no text, so closing
-  // the dialog drops what was typed.
+  // Each opening starts from the customer's address and the email as it would
+  // go out, so closing the dialog drops what was typed.
   useEffect(() => {
     if (!open) return;
-    const initial = { to: customerEmail || "", subject: "", message: "", from: "", replyTo: "" };
+    const initial = {
+      to: customerEmail || "",
+      cc: "",
+      subject: "",
+      message: "",
+      from: "",
+      replyTo: "",
+    };
     setTo(initial.to);
+    setCc(initial.cc);
     setSubject(initial.subject);
     setMessage(initial.message);
     setFrom(initial.from);
     setReplyTo(initial.replyTo);
     setToError("");
+    setCcError("");
+    setAttachEinvoice(true);
+    setDraft(null);
     markSaved(initial);
-  }, [open, customerEmail, markSaved]);
+
+    let cancelled = false;
+    setDraftLoading(true);
+    const load = type === "quote" ? api.getQuoteEmailDraft : api.getInvoiceEmailDraft;
+    load(invoiceId)
+      .then((r) => {
+        if (cancelled) return;
+        setDraft(r.data);
+        setSubject(r.data.subject);
+        setMessage(r.data.body);
+        markSaved({ ...initial, subject: r.data.subject, message: r.data.body });
+      })
+      .catch(() => {
+        // Empty fields send the email from the template, as before.
+      })
+      .finally(() => {
+        if (!cancelled) setDraftLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, customerEmail, invoiceId, type, markSaved]);
 
   // Warn before an e-invoice with errors goes out with the email.
   useEffect(() => {
@@ -99,26 +140,48 @@ export function SendInvoiceDialog({
   }, [open, type, einvoiceEnabled, invoiceId]);
   const showEinvoice = type === "invoice" && einvoiceEnabled && einvoiceFile !== null;
   const einvoiceWarning = showEinvoice && einvoiceErrors.length > 0;
-  const attachLabel = t("send_dialog.attach_einvoice", {
-    format: t(`send_dialog.einvoice_file.${einvoiceFile}`),
-  });
+  const formatName = t(`send_dialog.einvoice_file.${einvoiceFile}`);
+  const attachLabel = t("send_dialog.attach_einvoice", { format: formatName });
+  const fileName = draft?.einvoice_file?.name ?? formatName;
+  const number = draft?.number || invoiceNumber;
 
   const handleSubmit = async () => {
     if (!to.trim()) {
       setToError(t("send_dialog.recipient_required"));
+      toRef.current?.focus();
       return;
     }
+    const copies = parseAddressList(cc);
+    if (!copies || copies.length > MAX_CC) {
+      setCcError(
+        copies ? t("send_dialog.cc_too_many", { count: MAX_CC }) : t("send_dialog.cc_invalid"),
+      );
+      ccRef.current?.focus();
+      return;
+    }
+    // Text left as loaded is not sent, so the server renders the template
+    // itself (with its layout, and the number a draft really gets).
+    const editedSubject = subject.trim() !== (draft?.subject ?? "").trim();
+    const editedBody = message.trim() !== (draft?.body ?? "").trim();
     setLoading(true);
     try {
-      const sendFn = type === "quote" ? api.sendQuote : api.sendInvoice;
-      await sendFn(invoiceId, {
+      const common = {
         to: to.trim(),
-        subject: subject || undefined,
-        message: message || undefined,
+        cc: copies.length > 0 ? copies.join(", ") : undefined,
+        subject: editedSubject && subject.trim() ? subject.trim() : undefined,
+        body: editedBody && message.trim() ? message : undefined,
         from: from || undefined,
         reply_to: replyTo || undefined,
-        ...(type === "invoice" ? { attach_einvoice: attachEinvoice } : {}),
-      });
+      };
+      if (type === "quote") {
+        await api.sendQuote(invoiceId, common);
+      } else {
+        await api.sendInvoice(invoiceId, {
+          ...common,
+          preview_number: draft?.number,
+          attach_einvoice: attachEinvoice,
+        });
+      }
       toast.success(type === "quote" ? t("send_dialog.quote_sent") : t("send_dialog.invoice_sent"));
       onOpenChange(false);
       onSuccess();
@@ -129,19 +192,22 @@ export function SendInvoiceDialog({
     }
   };
 
+  const loadingPlaceholder = draftLoading ? t("common.loading") : t("send_dialog.from_template");
+
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !loading}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {type === "quote"
-              ? t("send_dialog.send_quote", { number: invoiceNumber })
-              : t("send_dialog.send_invoice", { number: invoiceNumber })}
+              ? t("send_dialog.send_quote", { number })
+              : t("send_dialog.send_invoice", { number })}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <FormField label={t("send_dialog.to")} error={toError || undefined} required>
             <Input
+              ref={toRef}
               type="email"
               value={to}
               onChange={(e) => {
@@ -151,20 +217,71 @@ export function SendInvoiceDialog({
               placeholder="customer@example.com"
             />
           </FormField>
-          <FormField label={t("send_dialog.subject")} hint={t("send_dialog.subject_hint")}>
+          <FormField
+            label={t("send_dialog.cc")}
+            hint={t("send_dialog.cc_hint")}
+            error={ccError || undefined}
+          >
+            <Input
+              ref={ccRef}
+              type="email"
+              multiple
+              value={cc}
+              onChange={(e) => {
+                setCc(e.target.value);
+                setCcError("");
+              }}
+              placeholder="accounts@example.com"
+            />
+          </FormField>
+          <FormField label={t("send_dialog.subject")}>
             <Input
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder={t("send_dialog.subject_placeholder")}
+              disabled={draftLoading}
+              placeholder={loadingPlaceholder}
             />
           </FormField>
           <FormField label={t("send_dialog.message")} hint={t("send_dialog.message_hint")}>
             <Textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              rows={3}
-              placeholder={t("common.optional")}
+              disabled={draftLoading}
+              rows={9}
+              placeholder={loadingPlaceholder}
             />
+          </FormField>
+          <FormField label={t("send_dialog.attachments")} group>
+            <div className="flex flex-wrap items-center gap-2">
+              {showEinvoice && attachEinvoice ? (
+                <span
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-md border bg-muted/40 py-1 pr-1 pl-2 text-xs"
+                  title={formatName}
+                >
+                  <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="truncate font-medium">{fileName}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => setAttachEinvoice(false)}
+                    aria-label={t("send_dialog.remove_attachment", { name: fileName })}
+                    title={t("send_dialog.remove_attachment", { name: fileName })}
+                  >
+                    <X />
+                  </Button>
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {t("send_dialog.no_attachments")}
+                </span>
+              )}
+              {showEinvoice && !attachEinvoice && (
+                <Button variant="outline" size="xs" onClick={() => setAttachEinvoice(true)}>
+                  <Paperclip data-icon="inline-start" />
+                  {attachLabel}
+                </Button>
+              )}
+            </div>
           </FormField>
           {einvoiceWarning && (
             <div
@@ -218,22 +335,6 @@ export function SendInvoiceDialog({
                   placeholder="support@example.com"
                 />
               </FormField>
-              {showEinvoice && !einvoiceWarning && (
-                <div className="flex items-start gap-2 text-sm">
-                  <Checkbox
-                    id="attach-einvoice"
-                    checked={attachEinvoice}
-                    onCheckedChange={(checked) => setAttachEinvoice(checked === true)}
-                    className="mt-0.5"
-                  />
-                  <label htmlFor="attach-einvoice">
-                    <span className="font-medium">{attachLabel}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {t("send_dialog.attach_einvoice_hint")}
-                    </span>
-                  </label>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -241,7 +342,7 @@ export function SendInvoiceDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={handleSubmit} disabled={loading}>
+          <Button onClick={handleSubmit} disabled={loading || draftLoading}>
             {loading && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
             {t("send_dialog.send")}
           </Button>

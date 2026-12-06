@@ -739,6 +739,27 @@ export function publishInvoice(id: string): InvoiceWithItems | null {
   return getInvoice(id);
 }
 
+/**
+ * The share token the invoice publishes with, created now when it has none.
+ * Nothing is published: the public page still answers only once it is.
+ */
+export function ensureShareToken(id: string): string | null {
+  const db = getDb();
+  const row = db
+    .query("SELECT share_token FROM invoices WHERE id = ? AND deleted_at IS NULL")
+    .get(id) as { share_token: string | null } | null;
+  if (!row) return null;
+  if (row.share_token) return row.share_token;
+  db.run("UPDATE invoices SET share_token = ? WHERE id = ? AND share_token IS NULL", [
+    crypto.randomBytes(16).toString("hex"),
+    id,
+  ]);
+  const saved = db.query("SELECT share_token FROM invoices WHERE id = ?").get(id) as {
+    share_token: string | null;
+  };
+  return saved.share_token;
+}
+
 export function unpublishInvoice(id: string): InvoiceWithItems | null {
   const db = getDb();
   const existing = db

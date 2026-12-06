@@ -181,7 +181,43 @@ Marks a draft invoice as sent without emailing.
 POST /api/v1/invoices/:id/send
 ```
 
-Sends the invoice to the customer via email. Requires SMTP configuration.
+Sends the invoice to the customer via email. Requires SMTP configuration. A draft gets its
+number and is published first.
+
+**Request Body (all optional):**
+
+```json
+{
+  "to": "billing@example.com",
+  "cc": "boss@example.com, books@example.com",
+  "subject": "Your invoice INV-2026-0042",
+  "body": "Hello,\n\nHere is your invoice: https://...",
+  "preview_number": "INV-2026-0042",
+  "message": "Thanks for your order",
+  "from": "billing@example.com",
+  "reply_to": "support@example.com",
+  "attach_einvoice": true
+}
+```
+
+- `to` defaults to the customer's email address.
+- `cc` takes up to 10 addresses, separated by commas, semicolons or spaces.
+- `subject` and `body` replace the template's subject and plain-text body. Without `body`, the
+  template's email goes out, with `message` as a note above the greeting.
+- `preview_number` is the number the text was written with (see Email Draft). If another
+  invoice took that number before this one was sent, it is replaced with the real number.
+- `attach_einvoice: false` leaves the e-invoice out when e-invoicing is on.
+
+## Email Draft
+
+```
+POST /api/v1/invoices/:id/email-draft
+```
+
+The email **Send** would send now: `number` (for a draft, the number sending gives it),
+`subject`, the plain-text `body`, and `einvoice_file` (`{ "name", "type" }` of the e-invoice the
+email attaches, or `null`). Nothing is sent or published, but an invoice without a share token
+gets one, so the text carries the link the email will have.
 
 ## Duplicate
 

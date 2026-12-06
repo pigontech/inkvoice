@@ -241,11 +241,17 @@ export function getQuote(id: string): QuoteWithItems | null {
   const db = getDb();
   const quote = db
     .query(
-      `SELECT q.*, c.name as customer_name, c.email as customer_email, c.id as cust_id
+      `SELECT q.*, c.name as customer_name, c.email as customer_email, c.id as cust_id,
+       c.language as customer_language
      FROM quotes q LEFT JOIN customers c ON q.customer_id = c.id WHERE q.id = ?`,
     )
     .get(id) as
-    | (Quote & { customer_name: string; customer_email: string | null; cust_id: string })
+    | (Quote & {
+        customer_name: string;
+        customer_email: string | null;
+        cust_id: string;
+        customer_language: string | null;
+      })
     | null;
 
   if (!quote) return null;
@@ -262,6 +268,7 @@ export function getQuote(id: string): QuoteWithItems | null {
       id: quote.cust_id,
       name: quote.customer_name,
       email: quote.customer_email,
+      language: quote.customer_language,
     },
   };
 }
@@ -453,6 +460,27 @@ export function publishQuote(id: string): QuoteWithItems | null {
     [shareToken, id],
   );
   return getQuote(id);
+}
+
+/**
+ * The share token the quote publishes with, created now when it has none.
+ * Nothing is published: the public page still answers only once it is.
+ */
+export function ensureShareToken(id: string): string | null {
+  const db = getDb();
+  const row = db
+    .query("SELECT share_token FROM quotes WHERE id = ? AND deleted_at IS NULL")
+    .get(id) as { share_token: string | null } | null;
+  if (!row) return null;
+  if (row.share_token) return row.share_token;
+  db.run("UPDATE quotes SET share_token = ? WHERE id = ? AND share_token IS NULL", [
+    crypto.randomBytes(16).toString("hex"),
+    id,
+  ]);
+  const saved = db.query("SELECT share_token FROM quotes WHERE id = ?").get(id) as {
+    share_token: string | null;
+  };
+  return saved.share_token;
 }
 
 export function sendQuote(id: string): QuoteWithItems | null {

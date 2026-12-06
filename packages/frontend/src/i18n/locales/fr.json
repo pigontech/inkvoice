@@ -1360,10 +1360,8 @@
     "send_quote": "Envoyer le devis {{number}}",
     "to": "À",
     "subject": "Objet",
-    "subject_hint": "Laissez vide pour utiliser l'objet par défaut",
-    "subject_placeholder": "Généré automatiquement si vide",
     "message": "Message",
-    "message_hint": "Message facultatif inclus dans l'e-mail",
+    "message_hint": "Les modifications ne valent que pour cet e-mail.",
     "send": "Envoyer",
     "invoice_sent": "Facture envoyée",
     "quote_sent": "Devis envoyé",
@@ -1374,7 +1372,6 @@
     "reply_to": "Répondre à",
     "reply_to_hint": "Où doivent arriver les réponses des clients",
     "attach_einvoice": "Joindre la facture électronique ({{format}})",
-    "attach_einvoice_hint": "Si la case est cochée, ce fichier est joint à l’e-mail",
     "einvoice_file": {
       "zugferd_pdf": "PDF hybride ZUGFeRD",
       "zugferd_xml": "XML ZUGFeRD",
@@ -1382,7 +1379,15 @@
       "peppol_xml": "XML PEPPOL BIS"
     },
     "einvoice_errors_title": "La facture électronique contient des erreurs",
-    "einvoice_errors_hint": "Votre client recevrait une facture électronique qui ne passe pas la validation. Corrigez d'abord ces erreurs ou décochez la case pour envoyer l'e-mail sans elle."
+    "einvoice_errors_hint": "Votre client recevrait une facture électronique qui ne passe pas la validation. Corrigez d'abord ces erreurs ou décochez la case pour envoyer l'e-mail sans elle.",
+    "cc": "Cc",
+    "cc_hint": "Séparez les adresses par des virgules.",
+    "cc_invalid": "Vérifiez les adresses et séparez-les par des virgules.",
+    "cc_too_many": "{{count}} adresses au maximum.",
+    "from_template": "Depuis le modèle d’e-mail",
+    "attachments": "Pièces jointes",
+    "no_attachments": "Aucun fichier joint.",
+    "remove_attachment": "Retirer {{name}}"
   },
   "record_payment": {
     "title": "Enregistrer un paiement",

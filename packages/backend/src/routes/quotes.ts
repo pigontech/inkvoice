@@ -5,11 +5,13 @@ import { getDb } from "../database/connection";
 import { requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
+import { plainTextEmailHtml } from "../services/email-templates";
+import { oneLine } from "../services/invoice-send.service";
 import * as quoteService from "../services/quote.service";
-import { getAllSettings } from "../services/settings.service";
+import { quoteEmail, quoteEmailDraft, quotePublicUrl } from "../services/quote-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
-import { formatCurrency } from "../utils/currency";
-import { escapeHtml, escapeMultiline, RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { readCc } from "../utils/email-address";
+import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
 
@@ -170,12 +172,24 @@ quotes.post("/:id/publish", requirePermission("invoices", "publish"), (c) => {
   return c.json({ success: true, data: quote });
 });
 
+// The email the send dialog starts from: subject and text. A POST for the
+// same reasons as the invoice one: the browser's Origin, and a share token.
+quotes.post("/:id/email-draft", requirePermission("invoices", "publish"), (c) => {
+  const draft = quoteEmailDraft(c.req.param("id"), publicOrigin(c) || undefined);
+  if (!draft) return c.json({ success: false, error: "Quote not found" }, 404);
+  return c.json({ success: true, data: draft });
+});
+
 quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => {
   const quote = quoteService.getQuote(c.req.param("id"));
   if (!quote) return c.json({ success: false, error: "Quote not found" }, 404);
 
-  const body = await c.req.json().catch(() => ({}));
-  const customerEmail = body.to || quote.customer?.email;
+  const input = await c.req.json().catch(() => ({}));
+  const text = (key: string) =>
+    typeof input[key] === "string" && input[key].trim() ? (input[key].trim() as string) : "";
+  const cc = readCc(input.cc);
+  if ("error" in cc) return c.json({ success: false, error: cc.error }, 400);
+  const customerEmail = text("to") || quote.customer?.email;
   const emailConfigured = await isEmailConfigured();
 
   if (customerEmail && !emailConfigured) {
@@ -189,27 +203,20 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
   quoteService.sendQuote(quote.id);
 
   if (customerEmail && emailConfigured) {
-    const settings = getAllSettings();
-    const origin = publicOrigin(c);
-    const publicUrl =
-      quote.share_token && origin ? `${origin}/public/quote/${quote.share_token}` : null;
-    const fromName = settings.email_from_name || settings.company_name || "Inkvoice";
-    const subject = body.subject || `Quote ${quote.quote_number} from ${fromName}`;
+    // Read again: publishing may just have given the quote its share token.
+    const current = quoteService.getQuote(quote.id) ?? quote;
+    const publicUrl = quotePublicUrl(current.share_token, publicOrigin(c) || undefined);
+    const email = quoteEmail(current, publicUrl, text("message") || undefined);
+    const body = text("body");
 
     const result = await sendEmail({
       to: customerEmail,
-      subject,
-      // Customer name and the sender's message are data, not markup.
-      html: `<p>Dear ${escapeHtml(quote.customer?.name || "Customer")},</p>
-<p>Please find your quote <strong>${escapeHtml(quote.quote_number)}</strong> for <strong>${escapeHtml(formatCurrency(quote.total, quote.currency))}</strong>.</p>
-${publicUrl ? `<p><a href="${escapeHtml(publicUrl)}" style="display:inline-block;padding:10px 20px;background:#2571ec;color:#fff;text-decoration:none;border-radius:6px;">View Quote</a></p>` : ""}
-${body.message ? `<p>${escapeMultiline(String(body.message))}</p>` : ""}`,
-      text: `Quote ${quote.quote_number} - ${formatCurrency(quote.total, quote.currency)}\n${publicUrl ? `View: ${publicUrl}` : ""}`,
-      from: typeof body.from === "string" && body.from.trim() ? body.from.trim() : undefined,
-      replyTo:
-        typeof body.reply_to === "string" && body.reply_to.trim()
-          ? body.reply_to.trim()
-          : undefined,
+      cc: cc.cc,
+      subject: oneLine(text("subject")) || email.subject,
+      html: body ? plainTextEmailHtml(body) : email.html,
+      text: body || email.text,
+      from: text("from") || undefined,
+      replyTo: text("reply_to") || undefined,
     });
 
     if (!result.success) {

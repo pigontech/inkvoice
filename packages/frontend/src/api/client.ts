@@ -156,6 +156,17 @@ export interface ProductCounts {
   total: number;
 }
 
+/** The email a send starts from, as it would go out now. */
+export interface EmailDraft {
+  /** The number the email shows: for a draft invoice, the number sending gives it. */
+  number: string;
+  subject: string;
+  /** The plain-text body. */
+  body: string;
+  /** Invoices only: the e-invoice file the email attaches unless left out. */
+  einvoice_file?: { name: string; type: "pdf" | "xml" } | null;
+}
+
 export interface SepaSetupCheck {
   sepa_active: boolean | null;
   webhooks_checked: boolean;
@@ -421,12 +432,19 @@ export const api = {
     request<{ success: boolean; data: any }>(`/invoices/${id}/payments`),
   deletePayment: (invoiceId: string, paymentId: string) =>
     request(`/invoices/${invoiceId}/payments/${paymentId}`, { method: "DELETE" }),
+  getInvoiceEmailDraft: (id: string) =>
+    request<{ success: boolean; data: EmailDraft }>(`/invoices/${id}/email-draft`, {
+      method: "POST",
+    }),
   sendInvoice: (
     id: string,
     data?: {
       to?: string;
+      cc?: string;
       subject?: string;
       message?: string;
+      body?: string;
+      preview_number?: string;
       from?: string;
       reply_to?: string;
       attach_einvoice?: boolean;
@@ -800,12 +818,18 @@ export const api = {
     request<{ success: boolean; data: any }>(`/quotes/${id}/duplicate`, { method: "POST" }),
   getNextQuoteNumber: () =>
     request<{ success: boolean; data: { number: string } }>("/quotes/next-number"),
+  getQuoteEmailDraft: (id: string) =>
+    request<{ success: boolean; data: EmailDraft }>(`/quotes/${id}/email-draft`, {
+      method: "POST",
+    }),
   sendQuote: (
     id: string,
     data?: {
       to?: string;
+      cc?: string;
       subject?: string;
       message?: string;
+      body?: string;
       from?: string;
       reply_to?: string;
     },

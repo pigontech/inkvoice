@@ -1360,10 +1360,8 @@
     "send_quote": "Teklif Gönder {{number}}",
     "to": "Kime",
     "subject": "Konu",
-    "subject_hint": "Varsayılanı kullanmak için boş bırakın",
-    "subject_placeholder": "Boş bırakılırsa otomatik oluşturulur",
     "message": "Mesaj",
-    "message_hint": "E-postaya dahil edilecek isteğe bağlı mesaj",
+    "message_hint": "Değişiklikler yalnızca bu e-posta için geçerlidir.",
     "send": "Gönder",
     "invoice_sent": "Fatura gönderildi",
     "quote_sent": "Teklif gönderildi",
@@ -1374,7 +1372,6 @@
     "reply_to": "Yanıt Adresi",
     "reply_to_hint": "Müşteri yanıtlarının gideceği adres",
     "attach_einvoice": "E-faturayı ekle ({{format}})",
-    "attach_einvoice_hint": "İşaretliyse bu dosya e-postaya eklenir",
     "einvoice_file": {
       "zugferd_pdf": "ZUGFeRD hibrit PDF",
       "zugferd_xml": "ZUGFeRD XML",
@@ -1382,7 +1379,15 @@
       "peppol_xml": "PEPPOL BIS XML"
     },
     "einvoice_errors_title": "E-faturada hatalar var",
-    "einvoice_errors_hint": "Müşteriniz doğrulamadan geçmeyen bir e-fatura alır. Önce bunları düzeltin ya da e-postayı e-fatura olmadan göndermek için işareti kaldırın."
+    "einvoice_errors_hint": "Müşteriniz doğrulamadan geçmeyen bir e-fatura alır. Önce bunları düzeltin ya da e-postayı e-fatura olmadan göndermek için işareti kaldırın.",
+    "cc": "Bilgi (Cc)",
+    "cc_hint": "Adresleri virgülle ayırın.",
+    "cc_invalid": "Adresleri kontrol edin ve virgülle ayırın.",
+    "cc_too_many": "En fazla {{count}} adres ekleyebilirsiniz.",
+    "from_template": "E-posta şablonundan",
+    "attachments": "Ekler",
+    "no_attachments": "Ekli dosya yok.",
+    "remove_attachment": "Kaldır: {{name}}"
   },
   "record_payment": {
     "title": "Ödeme Kaydet",

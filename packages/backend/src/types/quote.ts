@@ -54,5 +54,6 @@ export interface QuoteWithItems extends Quote {
     id: string;
     name: string;
     email: string | null;
+    language?: string | null;
   };
 }
