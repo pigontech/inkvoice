@@ -188,7 +188,19 @@ Creates a new draft invoice with the same customer and line items.
 POST /api/v1/invoices/:id/credit-note
 ```
 
-Generates a credit note from the invoice.
+Generates a draft credit note from a sent, paid, overdue or complete invoice. With no body it
+reverses every line. To credit part of the invoice, list the lines and how much of each to credit
+(at most the invoiced quantity); a fixed document discount shrinks with the credited share.
+An optional reason goes into the credit note's notes, under the invoice reference.
+
+**Request Body (optional):**
+
+```json
+{
+  "items": [{ "item_id": "a1b2c3", "quantity": 2 }],
+  "reason": "Two licenses returned"
+}
+```
 
 ## Record Payment
 

@@ -1,0 +1,251 @@
+import { Info, Loader2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { toast } from "sonner";
+import { api } from "@/api/client";
+import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
+import { computeTotals } from "@/components/invoice-form/totals";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { NumberInput } from "@/components/ui/number-input";
+import { Textarea } from "@/components/ui/textarea";
+import { usePlural } from "@/hooks/use-plural";
+import { useTranslation } from "@/i18n";
+import { formatApiError } from "@/lib/format-api-error";
+import { formatCurrency } from "@/lib/utils";
+
+interface InvoiceLine {
+  id: string;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  tax_id?: string | null;
+  tax_rate: number;
+}
+
+interface CreditNoteDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  invoice: {
+    id: string;
+    invoice_number: string;
+    currency: string;
+    items: InvoiceLine[];
+    discount_type?: string | null;
+    discount_value?: number | null;
+    prices_include_tax?: number | boolean | null;
+  };
+  /** Credit notes already issued against the invoice, to warn before crediting twice. */
+  existing: { total: number; status: string }[];
+  onCreated: (creditNote: { id: string; invoice_number: string }) => void;
+}
+
+/**
+ * Asks what to credit before a credit note exists: the whole invoice or some
+ * of its lines (each up to its invoiced quantity), with an optional reason
+ * that is printed on the credit note.
+ */
+export function CreditNoteDialog({
+  open,
+  onOpenChange,
+  invoice,
+  existing,
+  onCreated,
+}: CreditNoteDialogProps) {
+  const { t } = useTranslation();
+  const plural = usePlural();
+  const scopeId = useId();
+  const reasonId = useId();
+  const [scope, setScope] = useState<"full" | "lines">("full");
+  // Quantity to credit per line; a line is chosen when it has an entry.
+  const [chosen, setChosen] = useState<Record<string, number>>({});
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setScope("full");
+      setChosen({});
+      setReason("");
+    }
+  }, [open]);
+
+  const money = (n: number) => formatCurrency(n, invoice.currency);
+  const lines =
+    scope === "full"
+      ? invoice.items.map((item) => ({ item, quantity: item.quantity }))
+      : invoice.items
+          .filter((item) => chosen[item.id] !== undefined)
+          .map((item) => ({ item, quantity: chosen[item.id] }));
+
+  // A fixed discount shrinks with the credited share, as the server does it.
+  let discountValue = invoice.discount_value ?? 0;
+  if (scope === "lines" && invoice.discount_type === "amount" && discountValue) {
+    const net = (rows: { item: InvoiceLine; quantity: number }[]) =>
+      rows.reduce((sum, r) => sum + Math.abs(r.quantity * r.item.unit_price), 0);
+    const full = net(invoice.items.map((item) => ({ item, quantity: item.quantity })));
+    discountValue = full > 0 ? discountValue * (net(lines) / full) : 0;
+  }
+  const totals = computeTotals(
+    lines.map(({ item, quantity }) => ({
+      quantity,
+      unit_price: item.unit_price,
+      tax_id: item.tax_id ?? "",
+      tax_rate: item.tax_rate,
+    })),
+    !!invoice.prices_include_tax,
+    invoice.discount_type ?? "",
+    discountValue,
+  );
+
+  const live = existing.filter((cn) => cn.status !== "voided");
+  const credited = live.reduce((sum, cn) => sum + Math.abs(cn.total), 0);
+  const badQuantity = lines.some(
+    ({ item, quantity }) => !(quantity > 0) || quantity > Math.abs(item.quantity),
+  );
+  const canCreate = lines.length > 0 && !badQuantity && !saving;
+
+  const toggle = (item: InvoiceLine, on: boolean) =>
+    setChosen((c) => {
+      const next = { ...c };
+      if (on) next[item.id] = Math.abs(item.quantity);
+      else delete next[item.id];
+      return next;
+    });
+
+  const create = async () => {
+    setSaving(true);
+    try {
+      const body = {
+        reason: reason.trim() || undefined,
+        items:
+          scope === "lines"
+            ? lines.map(({ item, quantity }) => ({ item_id: item.id, quantity }))
+            : undefined,
+      };
+      const res = await api.createCreditNote(invoice.id, body);
+      onCreated(res.data);
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t("credit_note_dialog.title")}</DialogTitle>
+          <DialogDescription>
+            {t("credit_note_dialog.description", { number: invoice.invoice_number })}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {live.length > 0 && (
+            <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              {plural("credit_note_dialog.existing", live.length, { amount: money(credited) })}
+            </p>
+          )}
+
+          <div className="space-y-1.5">
+            <p id={scopeId} className="text-sm font-medium">
+              {t("credit_note_dialog.what")}
+            </p>
+            <ChoiceChips
+              labelledBy={scopeId}
+              value={scope}
+              onChange={(v) => setScope(v as "full" | "lines")}
+              choices={[
+                { value: "full", label: t("credit_note_dialog.whole_invoice") },
+                { value: "lines", label: t("credit_note_dialog.some_lines") },
+              ]}
+            />
+          </div>
+
+          {scope === "lines" && (
+            <ul className="max-h-64 divide-y overflow-y-auto rounded-md border">
+              {invoice.items.map((item) => {
+                const on = chosen[item.id] !== undefined;
+                const boxId = `cn-line-${item.id}`;
+                return (
+                  <li key={item.id} className="flex items-center gap-3 px-3 py-2">
+                    <Checkbox
+                      id={boxId}
+                      checked={on}
+                      onCheckedChange={(checked) => toggle(item, checked)}
+                    />
+                    <Label htmlFor={boxId} className="min-w-0 flex-1 cursor-pointer font-normal">
+                      <span className="block truncate">{item.description}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {t("credit_note_dialog.line_detail", {
+                          quantity: Math.abs(item.quantity),
+                          price: money(Math.abs(item.unit_price)),
+                        })}
+                      </span>
+                    </Label>
+                    {on && (
+                      <NumberInput
+                        className="h-8 w-20 text-right"
+                        aria-label={t("credit_note_dialog.quantity_for", {
+                          line: item.description,
+                        })}
+                        aria-invalid={
+                          !(chosen[item.id] > 0) || chosen[item.id] > Math.abs(item.quantity)
+                        }
+                        value={chosen[item.id]}
+                        min={0}
+                        max={Math.abs(item.quantity)}
+                        onValueChange={(v) => setChosen((c) => ({ ...c, [item.id]: v }))}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor={reasonId}>{t("credit_note_dialog.reason")}</Label>
+            <Textarea
+              id={reasonId}
+              rows={2}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={t("credit_note_dialog.reason_placeholder")}
+            />
+            <p className="text-xs text-muted-foreground">{t("credit_note_dialog.reason_hint")}</p>
+          </div>
+
+          <div className="flex items-baseline justify-between border-t pt-3">
+            <span className="text-sm text-muted-foreground">{t("credit_note_dialog.total")}</span>
+            <span className="text-base font-semibold tabular-nums">
+              {money(lines.length ? -Math.abs(totals.total) : 0)}
+            </span>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            {t("common.cancel")}
+          </Button>
+          <Button onClick={create} disabled={!canCreate}>
+            {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+            {t("invoices.create_credit_note")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

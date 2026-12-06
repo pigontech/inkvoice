@@ -401,8 +401,15 @@ export const api = {
       success: boolean;
       data: Array<{ id: string; label: string; networks: string[]; configured: boolean }>;
     }>("/einvoices/peppol/transports"),
-  createCreditNote: (id: string) =>
-    request<{ success: boolean; data: any }>(`/invoices/${id}/credit-note`, { method: "POST" }),
+  /** A draft credit note: the whole invoice, or the given lines and quantities. */
+  createCreditNote: (
+    id: string,
+    body?: { items?: { item_id: string; quantity: number }[]; reason?: string },
+  ) =>
+    request<{ success: boolean; data: any }>(`/invoices/${id}/credit-note`, {
+      method: "POST",
+      body: JSON.stringify(body ?? {}),
+    }),
   listCreditNotes: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/credit-notes`),
   recordPayment: (id: string, data: any) =>

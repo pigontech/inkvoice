@@ -239,6 +239,14 @@
     "confirm_restore": "Les factures sélectionnées seront restaurées à leur statut d'origine.",
     "confirm_batch": "Cette action va {{action}} les factures sélectionnées.",
     "batch_success": "{{count}} facture(s) {{action}}",
+    "credit_note_created": "Avoir {{number}} créé",
+    "toast_marked_sent": "{{number}} marquée comme envoyée",
+    "toast_published": "{{number}} publiée",
+    "toast_unpublished": "{{number}} n'est plus publiée",
+    "toast_voided": "{{number}} annulée",
+    "toast_marked_paid": "{{number}} marquée comme payée",
+    "toast_moved_to_trash": "{{number}} placée dans la corbeille",
+    "toast_duplicated": "Copie de {{number}} créée en brouillon",
     "batch_failed": "{{count}} facture(s) en échec",
     "invoice_created": "Facture créée",
     "invoice_updated": "Facture mise à jour",
@@ -1696,5 +1704,20 @@
     "searching": "Recherche…",
     "list_cut": "Les {{shown}} plus récents sont affichés. Tapez pour trouver n'importe quel client.",
     "none": "Aucun client"
+  },
+  "credit_note_dialog": {
+    "title": "Créer un avoir",
+    "description": "Un avoir en brouillon pour la facture {{number}}. Vous pouvez le vérifier avant de l'envoyer.",
+    "existing_one": "Cette facture a déjà {{count}} avoir, pour {{amount}}.",
+    "existing_other": "Cette facture a déjà {{count}} avoirs, pour {{amount}} au total.",
+    "what": "Ce qui est crédité",
+    "whole_invoice": "Toute la facture",
+    "some_lines": "Certaines lignes",
+    "line_detail": "{{quantity}} × {{price}} sur la facture",
+    "quantity_for": "Quantité à créditer pour {{line}}",
+    "reason": "Motif (facultatif)",
+    "reason_placeholder": "Par exemple : retour de marchandise ou correction de prix",
+    "reason_hint": "Imprimé sur l'avoir, sous la référence de la facture.",
+    "total": "Total de l'avoir"
   }
 }

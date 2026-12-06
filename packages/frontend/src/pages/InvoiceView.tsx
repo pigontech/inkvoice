@@ -23,6 +23,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
+import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
@@ -90,6 +91,7 @@ export default function InvoiceView({ onBack }: Props) {
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [consolidateOpen, setConsolidateOpen] = useState(false);
+  const [creditNoteOpen, setCreditNoteOpen] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const printIframeRef = useRef<HTMLIFrameElement>(null);
@@ -106,7 +108,10 @@ export default function InvoiceView({ onBack }: Props) {
           sublabel: r.data.customer?.name ?? undefined,
         });
       }
-      if (r.data.type !== "credit_note") {
+      if (r.data.type === "credit_note") {
+        // Moving here from the invoice keeps the page mounted: drop its list.
+        setCreditNotes([]);
+      } else {
         api.listCreditNotes(id!).then((cn) => setCreditNotes(cn.data));
       }
       api.listPayments(id!).then((p) => setPayments(p.data));
@@ -158,23 +163,23 @@ export default function InvoiceView({ onBack }: Props) {
     try {
       if (confirmAction.type === "mark-sent") {
         await api.markSent(id!);
-        toast.success(t("invoices.batch_success", { count: 1, action: "marked as sent" }));
+        toast.success(t("invoices.toast_marked_sent", { number: invoice.invoice_number }));
         fetchInvoice();
       } else if (confirmAction.type === "publish") {
         await api.publishInvoice(id!);
-        toast.success(t("invoices.batch_success", { count: 1, action: "published" }));
+        toast.success(t("invoices.toast_published", { number: invoice.invoice_number }));
         fetchInvoice();
       } else if (confirmAction.type === "unpublish") {
         await api.unpublishInvoice(id!);
-        toast.success(t("invoices.batch_success", { count: 1, action: "unpublished" }));
+        toast.success(t("invoices.toast_unpublished", { number: invoice.invoice_number }));
         fetchInvoice();
       } else if (confirmAction.type === "void") {
         await api.voidInvoice(id!);
-        toast.success(t("invoices.batch_success", { count: 1, action: "voided" }));
+        toast.success(t("invoices.toast_voided", { number: invoice.invoice_number }));
         fetchInvoice();
       } else if (confirmAction.type === "mark-paid") {
         await api.markPaid(id!);
-        toast.success(t("invoices.batch_success", { count: 1, action: "marked as paid" }));
+        toast.success(t("invoices.toast_marked_paid", { number: invoice.invoice_number }));
         fetchInvoice();
       } else if (confirmAction.type === "mark-complete") {
         await api.markComplete(id!);
@@ -182,7 +187,7 @@ export default function InvoiceView({ onBack }: Props) {
         fetchInvoice();
       } else if (confirmAction.type === "delete") {
         await api.deleteInvoice(id!);
-        toast.success(t("invoices.batch_success", { count: 1, action: "deleted" }));
+        toast.success(t("invoices.toast_moved_to_trash", { number: invoice.invoice_number }));
         onBack();
       }
     } catch (err: unknown) {
@@ -212,7 +217,7 @@ export default function InvoiceView({ onBack }: Props) {
   const handleDuplicate = async () => {
     try {
       const res = await api.duplicateInvoice(id!);
-      toast.success(t("invoices.batch_success", { count: 1, action: "duplicated" }));
+      toast.success(t("invoices.toast_duplicated", { number: invoice.invoice_number }));
       navigate(`/invoices/${res.data.id}`);
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -229,14 +234,10 @@ export default function InvoiceView({ onBack }: Props) {
     }
   };
 
-  const handleCreateCreditNote = async () => {
-    try {
-      const res = await api.createCreditNote(id!);
-      toast.success(t("invoices.batch_success", { count: 1, action: "credit note created" }));
-      navigate(`/invoices/${res.data.id}`);
-    } catch (err: unknown) {
-      toast.error(formatApiError(err, t));
-    }
+  const handleCreditNoteCreated = (creditNote: { id: string; invoice_number: string }) => {
+    setCreditNoteOpen(false);
+    toast.success(t("invoices.credit_note_created", { number: creditNote.invoice_number }));
+    navigate(`/invoices/${creditNote.id}`);
   };
 
   const handleConsolidated = (invoiceId: string) => {
@@ -246,7 +247,7 @@ export default function InvoiceView({ onBack }: Props) {
   const handlePublish = async () => {
     try {
       await api.publishInvoice(id!);
-      toast.success(t("invoices.batch_success", { count: 1, action: "published" }));
+      toast.success(t("invoices.toast_published", { number: invoice.invoice_number }));
       fetchInvoice();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -437,7 +438,7 @@ export default function InvoiceView({ onBack }: Props) {
                 {["sent", "paid", "overdue", "complete"].includes(invoice.status) &&
                   invoice.type !== "credit_note" &&
                   can("invoices", "create") && (
-                    <DropdownMenuItem onClick={handleCreateCreditNote}>
+                    <DropdownMenuItem onClick={() => setCreditNoteOpen(true)}>
                       <ReceiptText className="h-4 w-4 mr-2" /> {t("invoices.create_credit_note")}
                     </DropdownMenuItem>
                   )}
@@ -799,7 +800,7 @@ export default function InvoiceView({ onBack }: Props) {
             <CardTitle className="text-sm">{t("invoices.notes")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">{invoice.notes}</p>
+            <p className="text-sm whitespace-pre-line text-muted-foreground">{invoice.notes}</p>
           </CardContent>
         </Card>
       )}
@@ -857,6 +858,16 @@ export default function InvoiceView({ onBack }: Props) {
         invoiceNumber={invoice.invoice_number}
         onSuccess={fetchInvoice}
       />
+
+      {invoice.type !== "credit_note" && (
+        <CreditNoteDialog
+          open={creditNoteOpen}
+          onOpenChange={setCreditNoteOpen}
+          invoice={invoice}
+          existing={creditNotes}
+          onCreated={handleCreditNoteCreated}
+        />
+      )}
 
       {/* Consolidate Drafts Dialog */}
       <ConsolidateInvoiceDialog

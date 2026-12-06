@@ -1065,8 +1065,15 @@ export function listInvoicesForExport(
     .all(...queryParams) as (Invoice & { customer_name: string })[];
 }
 
+/** Which lines of the invoice a partial credit note reverses, and how much of each. */
+export interface CreditNoteLine {
+  item_id: string;
+  quantity: number;
+}
+
 export function createCreditNote(
   invoiceId: string,
+  options: { items?: CreditNoteLine[]; reason?: string } = {},
 ): { success: true; data: InvoiceWithItems } | { success: false; error: string } {
   const source = getInvoice(invoiceId);
   if (!source) return { success: false, error: "Invoice not found" };
@@ -1077,6 +1084,38 @@ export function createCreditNote(
     };
   }
 
+  // A partial credit note reverses only the chosen lines, each up to its invoiced quantity.
+  let lines = source.items.map((item) => ({ item, quantity: item.quantity }));
+  if (options.items) {
+    if (options.items.length === 0) {
+      return { success: false, error: "Choose at least one line to credit" };
+    }
+    const byId = new Map(source.items.map((item) => [item.id, item]));
+    lines = [];
+    for (const line of options.items) {
+      const item = byId.get(line.item_id);
+      if (!item) return { success: false, error: "A line to credit is not on this invoice" };
+      if (!(line.quantity > 0) || line.quantity > Math.abs(item.quantity)) {
+        return {
+          success: false,
+          error: `The quantity to credit for "${item.description}" must be above 0 and at most ${Math.abs(item.quantity)}`,
+        };
+      }
+      // Keep the line's sign, so a negative line is reversed the same way as in a full credit.
+      lines.push({ item, quantity: Math.sign(item.quantity || 1) * line.quantity });
+    }
+  }
+
+  // A fixed document discount shrinks with the share of the invoice being credited.
+  let discountValue = source.discount_value;
+  if (options.items && source.discount_type === "amount" && discountValue) {
+    const net = (rows: { item: (typeof source.items)[number]; quantity: number }[]) =>
+      rows.reduce((sum, r) => sum + Math.abs(r.quantity * r.item.unit_price), 0);
+    const full = net(source.items.map((item) => ({ item, quantity: item.quantity })));
+    discountValue = full > 0 ? Math.round(discountValue * (net(lines) / full) * 100) / 100 : 0;
+  }
+
+  const reason = options.reason?.trim();
   const creditNote = createInvoice({
     customer_id: source.customer_id,
     type: "credit_note",
@@ -1088,19 +1127,21 @@ export function createCreditNote(
     service_date: source.service_date,
     service_period_start: source.service_period_start,
     service_period_end: source.service_period_end,
-    notes: `Credit note for invoice ${source.invoice_number}`,
+    notes: reason
+      ? `Credit note for invoice ${source.invoice_number}\n${reason}`
+      : `Credit note for invoice ${source.invoice_number}`,
     currency: source.currency,
     // Same rate and document discount as the invoice, so the credit note
     // reverses exactly what was charged.
     exchange_rate: source.exchange_rate,
     discount_type: source.discount_type,
-    discount_value: source.discount_value,
+    discount_value: discountValue,
     locale: source.locale,
     template_id: source.template_id,
-    items: source.items.map((item) => ({
+    items: lines.map(({ item, quantity }) => ({
       product_id: item.product_id,
       description: item.description,
-      quantity: item.quantity,
+      quantity,
       unit_price: -Math.abs(item.unit_price),
       unit: item.unit,
       tax_id: item.tax_id,

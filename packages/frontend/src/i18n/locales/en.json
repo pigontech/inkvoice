@@ -239,6 +239,14 @@
     "confirm_restore": "Selected invoices will be restored to their original status.",
     "confirm_batch": "This will {{action}} the selected invoices.",
     "batch_success": "{{count}} invoice(s) {{action}}",
+    "credit_note_created": "Credit note {{number}} created",
+    "toast_marked_sent": "{{number}} marked as sent",
+    "toast_published": "{{number}} published",
+    "toast_unpublished": "{{number}} is no longer published",
+    "toast_voided": "{{number}} voided",
+    "toast_marked_paid": "{{number}} marked as paid",
+    "toast_moved_to_trash": "{{number}} moved to the trash",
+    "toast_duplicated": "Copy of {{number}} created as a draft",
     "batch_failed": "{{count}} invoice(s) failed",
     "invoice_created": "Invoice created",
     "invoice_updated": "Invoice updated",
@@ -1696,5 +1704,20 @@
     "searching": "Searching…",
     "list_cut": "Showing the latest {{shown}}. Type to find any customer.",
     "none": "No customer"
+  },
+  "credit_note_dialog": {
+    "title": "Create credit note",
+    "description": "A draft credit note against invoice {{number}}. You can check it before you send it.",
+    "existing_one": "This invoice already has {{count}} credit note, for {{amount}}.",
+    "existing_other": "This invoice already has {{count}} credit notes, for {{amount}} in all.",
+    "what": "What to credit",
+    "whole_invoice": "Whole invoice",
+    "some_lines": "Some lines",
+    "line_detail": "{{quantity}} × {{price}} on the invoice",
+    "quantity_for": "Quantity to credit for {{line}}",
+    "reason": "Reason (optional)",
+    "reason_placeholder": "For example: returned goods or a price correction",
+    "reason_hint": "Printed on the credit note, under the invoice reference.",
+    "total": "Credit note total"
   }
 }

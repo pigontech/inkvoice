@@ -239,6 +239,14 @@
     "confirm_restore": "Seçili faturalar orijinal durumlarına geri yüklenecek.",
     "confirm_batch": "Seçili faturalara {{action}} işlemi uygulanacak.",
     "batch_success": "{{count}} fatura {{action}}",
+    "credit_note_created": "{{number}} numaralı alacak dekontu oluşturuldu",
+    "toast_marked_sent": "{{number}} gönderildi olarak işaretlendi",
+    "toast_published": "{{number}} yayımlandı",
+    "toast_unpublished": "{{number}} yayından kaldırıldı",
+    "toast_voided": "{{number}} iptal edildi",
+    "toast_marked_paid": "{{number}} ödendi olarak işaretlendi",
+    "toast_moved_to_trash": "{{number}} çöp kutusuna taşındı",
+    "toast_duplicated": "{{number}} kopyalandı, taslak olarak oluşturuldu",
     "batch_failed": "{{count}} fatura başarısız oldu",
     "invoice_created": "Fatura oluşturuldu",
     "invoice_updated": "Fatura güncellendi",
@@ -1696,5 +1704,20 @@
     "searching": "Aranıyor…",
     "list_cut": "Son {{shown}} müşteri gösteriliyor. Herhangi bir müşteriyi bulmak için yazın.",
     "none": "Müşteri yok"
+  },
+  "credit_note_dialog": {
+    "title": "Alacak dekontu oluştur",
+    "description": "{{number}} numaralı faturaya karşı taslak bir alacak dekontu. Göndermeden önce kontrol edebilirsiniz.",
+    "existing_one": "Bu faturanın zaten {{amount}} tutarında {{count}} alacak dekontu var.",
+    "existing_other": "Bu faturanın zaten toplam {{amount}} tutarında {{count}} alacak dekontu var.",
+    "what": "Neyin iadesi yapılacak",
+    "whole_invoice": "Faturanın tamamı",
+    "some_lines": "Bazı satırlar",
+    "line_detail": "Faturada {{quantity}} × {{price}}",
+    "quantity_for": "{{line}} için iade miktarı",
+    "reason": "Neden (isteğe bağlı)",
+    "reason_placeholder": "Örneğin: iade edilen ürünler veya fiyat düzeltmesi",
+    "reason_hint": "Alacak dekontunda fatura referansının altında yazdırılır.",
+    "total": "Alacak dekontu toplamı"
   }
 }

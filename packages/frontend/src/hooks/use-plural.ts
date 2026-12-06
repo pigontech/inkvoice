@@ -12,11 +12,15 @@ export function useFormatCount(): (count: number) => string {
  * which form a number takes: French counts 0 as singular, so testing for 1
  * would get it wrong.
  */
-export function usePlural(): (key: string, count: number) => string {
+export function usePlural(): (
+  key: string,
+  count: number,
+  params?: Record<string, string | number>,
+) => string {
   const { t, language } = useTranslation();
   const formatCount = useFormatCount();
-  return (key, count) => {
+  return (key, count, params) => {
     const form = new Intl.PluralRules(language).select(count) === "one" ? "one" : "other";
-    return t(`${key}_${form}`, { count: formatCount(count) });
+    return t(`${key}_${form}`, { ...params, count: formatCount(count) });
   };
 }

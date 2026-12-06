@@ -239,6 +239,14 @@
     "confirm_restore": "Las facturas seleccionadas se restaurarán a su estado original.",
     "confirm_batch": "Esto aplicará {{action}} a las facturas seleccionadas.",
     "batch_success": "{{count}} factura(s) {{action}}",
+    "credit_note_created": "Nota de crédito {{number}} creada",
+    "toast_marked_sent": "{{number}} marcada como enviada",
+    "toast_published": "{{number}} publicada",
+    "toast_unpublished": "{{number}} ya no está publicada",
+    "toast_voided": "{{number}} anulada",
+    "toast_marked_paid": "{{number}} marcada como pagada",
+    "toast_moved_to_trash": "{{number}} movida a la papelera",
+    "toast_duplicated": "Copia de {{number}} creada como borrador",
     "batch_failed": "{{count}} factura(s) con error",
     "invoice_created": "Factura creada",
     "invoice_updated": "Factura actualizada",
@@ -1696,5 +1704,20 @@
     "searching": "Buscando…",
     "list_cut": "Se muestran los {{shown}} más recientes. Escribe para encontrar cualquier cliente.",
     "none": "Sin cliente"
+  },
+  "credit_note_dialog": {
+    "title": "Crear nota de crédito",
+    "description": "Una nota de crédito en borrador para la factura {{number}}. Puedes revisarla antes de enviarla.",
+    "existing_one": "Esta factura ya tiene {{count}} nota de crédito, por {{amount}}.",
+    "existing_other": "Esta factura ya tiene {{count}} notas de crédito, por {{amount}} en total.",
+    "what": "Qué abonar",
+    "whole_invoice": "Factura completa",
+    "some_lines": "Algunas líneas",
+    "line_detail": "{{quantity}} × {{price}} en la factura",
+    "quantity_for": "Cantidad a abonar de {{line}}",
+    "reason": "Motivo (opcional)",
+    "reason_placeholder": "Por ejemplo: devolución de mercancía o corrección de precio",
+    "reason_hint": "Se imprime en la nota de crédito, bajo la referencia de la factura.",
+    "total": "Total de la nota de crédito"
   }
 }

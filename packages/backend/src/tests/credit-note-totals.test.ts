@@ -111,3 +111,64 @@ describe("credit note totals", () => {
     expect(html).toContain(creditCtx.formatted_total);
   });
 });
+
+describe("partial credit notes", () => {
+  function sentInvoice(data: Partial<Parameters<typeof createInvoice>[0]> = {}) {
+    const inv = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-11-01",
+      items: [
+        { description: "Consulting", quantity: 10, unit_price: 100, tax_rate: 20 },
+        { description: "Hosting", quantity: 2, unit_price: 50, tax_rate: 20 },
+      ],
+      ...data,
+    });
+    markSent(inv.id);
+    return inv;
+  }
+
+  test("credits only the chosen lines and quantities", () => {
+    const inv = sentInvoice();
+    const consulting = inv.items.find((i) => i.description === "Consulting")!;
+    const result = createCreditNote(inv.id, { items: [{ item_id: consulting.id, quantity: 3 }] });
+    if (!result.success) throw new Error(result.error);
+    expect(result.data.items).toHaveLength(1);
+    expect(result.data.items[0].quantity).toBe(3);
+    expect(result.data.items[0].unit_price).toBe(-100);
+    expect(result.data.subtotal).toBe(-300);
+    expect(result.data.total).toBe(-360);
+  });
+
+  test("a fixed discount shrinks with the credited share", () => {
+    const inv = sentInvoice({ discount_type: "amount", discount_value: 110 });
+    const hosting = inv.items.find((i) => i.description === "Hosting")!;
+    // Hosting is 100 of the 1,100 net, so it carries 10 of the 110 discount.
+    const result = createCreditNote(inv.id, { items: [{ item_id: hosting.id, quantity: 2 }] });
+    if (!result.success) throw new Error(result.error);
+    expect(result.data.discount_value).toBe(10);
+    expect(result.data.discount_amount).toBe(-10);
+    expect(result.data.total).toBe(-108);
+  });
+
+  test("the reason goes into the note under the reference", () => {
+    const inv = sentInvoice();
+    const result = createCreditNote(inv.id, { reason: "Returned goods" });
+    if (!result.success) throw new Error(result.error);
+    expect(result.data.notes).toMatch(/^Credit note for invoice INV-\S+\nReturned goods$/);
+    expect(result.data.items).toHaveLength(2);
+  });
+
+  test("refuses lines from another invoice and quantities above the invoiced ones", () => {
+    const inv = sentInvoice();
+    const other = sentInvoice();
+    const consulting = inv.items.find((i) => i.description === "Consulting")!;
+    const foreign = createCreditNote(inv.id, {
+      items: [{ item_id: other.items[0].id, quantity: 1 }],
+    });
+    expect(foreign.success).toBe(false);
+    const tooMany = createCreditNote(inv.id, { items: [{ item_id: consulting.id, quantity: 11 }] });
+    expect(tooMany.success).toBe(false);
+    const none = createCreditNote(inv.id, { items: [] });
+    expect(none.success).toBe(false);
+  });
+});

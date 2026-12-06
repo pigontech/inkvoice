@@ -598,8 +598,25 @@ invoices.post("/:id/duplicate-as-quote", requirePermission("invoices", "create")
   return c.json({ success: true, data: result.data }, 201);
 });
 
-invoices.post("/:id/credit-note", requirePermission("invoices", "create"), (c) => {
-  const result = invoiceService.createCreditNote(c.req.param("id"));
+// Optional body: a partial credit note (chosen lines and quantities) and a reason.
+const creditNoteSchema = z.object({
+  items: z
+    .array(z.object({ item_id: z.string().min(1), quantity: z.number().positive() }))
+    .max(500)
+    .optional(),
+  reason: z.string().max(500).optional(),
+});
+
+invoices.post("/:id/credit-note", requirePermission("invoices", "create"), async (c) => {
+  const raw = await c.req.json().catch(() => ({}));
+  const parsed = creditNoteSchema.safeParse(raw ?? {});
+  if (!parsed.success) {
+    return c.json(
+      { success: false, error: parsed.error.issues[0]?.message ?? "Invalid body" },
+      400,
+    );
+  }
+  const result = invoiceService.createCreditNote(c.req.param("id"), parsed.data);
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }

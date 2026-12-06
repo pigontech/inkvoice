@@ -239,6 +239,14 @@
     "confirm_restore": "Die ausgewählten Rechnungen werden in ihren ursprünglichen Status zurückversetzt.",
     "confirm_batch": "Dies führt „{{action}}“ für die ausgewählten Rechnungen aus.",
     "batch_success": "{{count}} Rechnung(en): {{action}}",
+    "credit_note_created": "Gutschrift {{number}} erstellt",
+    "toast_marked_sent": "{{number}} als versendet markiert",
+    "toast_published": "{{number}} veröffentlicht",
+    "toast_unpublished": "{{number}} ist nicht mehr veröffentlicht",
+    "toast_voided": "{{number}} storniert",
+    "toast_marked_paid": "{{number}} als bezahlt markiert",
+    "toast_moved_to_trash": "{{number}} in den Papierkorb verschoben",
+    "toast_duplicated": "Kopie von {{number}} als Entwurf erstellt",
     "batch_failed": "{{count}} Rechnung(en) fehlgeschlagen",
     "invoice_created": "Rechnung erstellt",
     "invoice_updated": "Rechnung aktualisiert",
@@ -1696,5 +1704,20 @@
     "searching": "Suche läuft…",
     "list_cut": "Die neuesten {{shown}} werden angezeigt. Tippen Sie, um jeden Kunden zu finden.",
     "none": "Kein Kunde"
+  },
+  "credit_note_dialog": {
+    "title": "Gutschrift erstellen",
+    "description": "Ein Gutschriftsentwurf zur Rechnung {{number}}. Sie können ihn vor dem Versand prüfen.",
+    "existing_one": "Zu dieser Rechnung gibt es bereits {{count}} Gutschrift über {{amount}}.",
+    "existing_other": "Zu dieser Rechnung gibt es bereits {{count}} Gutschriften über insgesamt {{amount}}.",
+    "what": "Was gutgeschrieben wird",
+    "whole_invoice": "Ganze Rechnung",
+    "some_lines": "Einzelne Positionen",
+    "line_detail": "{{quantity}} × {{price}} auf der Rechnung",
+    "quantity_for": "Gutzuschreibende Menge für {{line}}",
+    "reason": "Grund (optional)",
+    "reason_placeholder": "Zum Beispiel: Warenrücksendung oder Preiskorrektur",
+    "reason_hint": "Wird auf der Gutschrift unter dem Rechnungsbezug gedruckt.",
+    "total": "Gutschriftsbetrag"
   }
 }
