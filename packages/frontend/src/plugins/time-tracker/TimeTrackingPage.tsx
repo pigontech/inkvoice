@@ -12,6 +12,7 @@ import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -133,6 +134,11 @@ function hashColor(name: string): string {
   return COLOR_PALETTE[Math.abs(h) % COLOR_PALETTE.length];
 }
 
+/** Amounts here are summed across customers, so they are shown in the base currency. */
+function useTtCurrency(): string {
+  return useSettingsStore((s) => s.settings.base_currency || s.settings.currency) || "USD";
+}
+
 function ProjectDot({ color, name }: { color: string | null; name: string }) {
   return (
     <span
@@ -145,8 +151,7 @@ function ProjectDot({ color, name }: { color: string | null; name: string }) {
 
 export default function TimeTrackingPage() {
   const { t } = useTranslation();
-  const currency =
-    useSettingsStore((s) => s.settings.base_currency || s.settings.currency) || "USD";
+  const currency = useTtCurrency();
   const { user } = useAuthStore();
   const isAdmin = !!user?.is_admin;
   // Billing time writes an invoice (POST /invoice needs invoices:create).
@@ -465,6 +470,7 @@ function ProjectsManager({
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
+  const currency = useTtCurrency();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TtProject | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TtProject | null>(null);
@@ -536,7 +542,9 @@ function ProjectsManager({
                       </span>
                     </span>
                     {p.default_rate != null && (
-                      <span className="text-xs text-muted-foreground ml-2">{p.default_rate}/h</span>
+                      <span className="text-xs text-muted-foreground ml-2">
+                        {formatCurrency(p.default_rate, currency)}/h
+                      </span>
                     )}
                     {row && row.unbilled_seconds > 0 && (
                       <span className="text-xs text-muted-foreground ml-2">
@@ -612,6 +620,7 @@ function ProjectDialog({
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
+  const currency = useTtCurrency();
   const isEdit = !!project;
   const [name, setName] = useState("");
   const [customerId, setCustomerId] = useState("");
@@ -681,7 +690,13 @@ function ProjectDialog({
             />
           </FormField>
           <FormField label={t("time_tracker.rate")}>
-            <Input type="number" value={rate} onChange={(e) => setRate(e.target.value)} />
+            <MoneyInput
+              currency={currency}
+              value={rate}
+              min={0}
+              onValueChange={(v) => setRate(String(v))}
+              onEmpty={() => setRate("")}
+            />
           </FormField>
           <label className="flex items-center gap-2 text-sm" htmlFor="tt-billable">
             <Checkbox id="tt-billable" checked={billable} onCheckedChange={setBillable} />

@@ -5,12 +5,12 @@ import { api } from "@/api/client";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
@@ -144,7 +144,7 @@ export function RecordPaymentDialog({
             label={t("record_payment.amount")}
             hint={t("record_payment.balance_due", { amount: formatCurrency(balanceDue, currency) })}
           >
-            <NumberInput value={amount} min={0.01} decimals={2} onValueChange={setAmount} />
+            <MoneyInput currency={currency} value={amount} min={0.01} onValueChange={setAmount} />
             {amount > balanceDue && (
               <p className="text-xs text-warning mt-1">{t("record_payment.exceeds_balance")}</p>
             )}

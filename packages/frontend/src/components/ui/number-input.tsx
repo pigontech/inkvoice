@@ -7,6 +7,8 @@ interface NumberInputProps
   extends Omit<React.ComponentProps<"input">, "type" | "value" | "onChange" | "min" | "max" | "step"> {
   value: number | string | undefined | null
   onValueChange: (value: number) => void
+  /** For an optional number: called when the field is left empty, which otherwise becomes `min`. */
+  onEmpty?: () => void
   min?: number
   max?: number
   decimals?: number
@@ -45,6 +47,7 @@ function formatForDisplay(value: number | string | undefined | null, decimals?: 
 function NumberInput({
   value,
   onValueChange,
+  onEmpty,
   min = 0,
   max,
   decimals,
@@ -77,6 +80,11 @@ function NumberInput({
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     isFocused.current = false
+    if (onEmpty && displayValue.trim() === "") {
+      onEmpty()
+      onBlurProp?.(e)
+      return
+    }
     const parsed = parseFloat(displayValue)
     let final = Number.isNaN(parsed) ? min : parsed
     if (min !== undefined && final < min) final = min

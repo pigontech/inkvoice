@@ -11,13 +11,13 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
 import { isPositive, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
@@ -269,10 +269,10 @@ export default function ExpenseForm({ onSave }: Props) {
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <FormField label={t("expenses.amount")} error={getError("amount")} required>
-                <NumberInput
+                <MoneyInput
+                  currency={form.currency}
                   value={form.amount}
                   min={0}
-                  decimals={2}
                   onValueChange={(v) => {
                     const newForm = { ...form, amount: v };
                     setForm(newForm);

@@ -6,12 +6,12 @@ import { taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
 import { builtinCategoriesFirst, useCategoryLabel } from "@/hooks/use-category-label";
@@ -191,10 +191,9 @@ export default function ProductForm({ onSave }: Props) {
                 />
               </FormField>
               <FormField label={t("products.unit_price")} error={getError("unit_price")} required>
-                <NumberInput
+                <MoneyInput
                   value={form.unit_price}
                   min={0}
-                  decimals={2}
                   onValueChange={(v) => {
                     const newForm = { ...form, unit_price: v };
                     setForm(newForm);
