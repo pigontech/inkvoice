@@ -100,12 +100,14 @@ export function FormField({
   }
 
   const ownDescribedBy = child.props["aria-describedby"] as string | undefined;
-  const field = cloneElement(child, {
-    id: inputId,
-    "aria-describedby": [ownDescribedBy, describedBy].filter(Boolean).join(" ") || undefined,
-    "aria-invalid": error ? true : child.props["aria-invalid"],
-    "aria-required": required || child.props["aria-required"] ? true : undefined,
-  });
+  // Only what FormField knows is added: a key set to undefined would hide the
+  // field's own value, such as a picker's `error`.
+  const extra: Record<string, unknown> = { id: inputId };
+  const allDescribedBy = [ownDescribedBy, describedBy].filter(Boolean).join(" ");
+  if (allDescribedBy) extra["aria-describedby"] = allDescribedBy;
+  if (error) extra["aria-invalid"] = true;
+  if (required) extra["aria-required"] = true;
+  const field = cloneElement(child, extra);
 
   return (
     <div className={cn("space-y-1.5", className)}>

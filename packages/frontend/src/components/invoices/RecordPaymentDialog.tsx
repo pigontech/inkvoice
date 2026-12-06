@@ -61,6 +61,7 @@ export function RecordPaymentDialog({
   const [notes, setNotes] = useState("");
   const [applyDiscount, setApplyDiscount] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [amountError, setAmountError] = useState("");
   const { dirty, markSaved } = useDirty({ amount, paymentDate, reference, notes, applyDiscount });
 
   const discountInfo = useMemo(() => {
@@ -95,6 +96,7 @@ export function RecordPaymentDialog({
       setReference(initial.reference);
       setNotes(initial.notes);
       setApplyDiscount(initial.applyDiscount);
+      setAmountError("");
       markSaved(initial);
     }
   }, [open, balanceDue, markSaved]);
@@ -110,7 +112,7 @@ export function RecordPaymentDialog({
 
   const handleSubmit = async () => {
     if (!amount || amount <= 0) {
-      toast.error(t("record_payment.amount_error"));
+      setAmountError(t("record_payment.amount_error"));
       return;
     }
     setLoading(true);
@@ -143,8 +145,17 @@ export function RecordPaymentDialog({
           <FormField
             label={t("record_payment.amount")}
             hint={t("record_payment.balance_due", { amount: formatCurrency(balanceDue, currency) })}
+            error={amountError || undefined}
           >
-            <MoneyInput currency={currency} value={amount} min={0.01} onValueChange={setAmount} />
+            <MoneyInput
+              currency={currency}
+              value={amount}
+              min={0.01}
+              onValueChange={(v) => {
+                setAmount(v);
+                if (v > 0) setAmountError("");
+              }}
+            />
             {amount > balanceDue && (
               <p className="text-xs text-warning mt-1">{t("record_payment.exceeds_balance")}</p>
             )}

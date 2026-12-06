@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
+import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { addDaysIso, todayIso } from "@/lib/date";
@@ -231,6 +232,15 @@ function ReminderRuleDialog({
   const [active, setActive] = useState<boolean>(rule ? !!rule.is_active : true);
   const [saving, setSaving] = useState(false);
   const { dirty } = useDirty({ name, type, days, viewCondition, subject, body, active });
+  const check = useFormValidation<{ name: string; subject: string; body: string }>({
+    name: [required(t("validation.required", { field: t("reminder_rules.field_name") }))],
+    subject: [required(t("validation.required", { field: t("reminder_rules.field_subject") }))],
+    body: [required(t("validation.required", { field: t("reminder_rules.field_body") }))],
+  });
+  const texts = (next: Partial<{ name: string; subject: string; body: string }> = {}) => {
+    const all = { name, subject, body, ...next };
+    return { name: all.name.trim(), subject: all.subject.trim(), body: all.body.trim() };
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: defaults only reads t
   useEffect(() => {
@@ -252,6 +262,8 @@ function ReminderRuleDialog({
     if (subject === was.subject) setSubject(now.subject);
     if (body === was.body) setBody(now.body);
     setType(next);
+    check.onChange("subject", texts({ subject: subject === was.subject ? now.subject : subject }));
+    check.onChange("body", texts({ body: body === was.body ? now.body : body }));
   };
 
   // Sample values for the preview, dated as if the reminder went out today.
@@ -271,7 +283,7 @@ function ReminderRuleDialog({
     text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => sample[key] ?? match);
 
   const submit = async () => {
-    if (!name.trim() || !subject.trim() || !body.trim()) return;
+    if (!check.validateAll(texts())) return;
     setSaving(true);
     try {
       await onSave({
@@ -297,10 +309,13 @@ function ReminderRuleDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <FormField label={t("reminder_rules.field_name")}>
+          <FormField label={t("reminder_rules.field_name")} error={check.getError("name")} required>
             <Input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                check.onChange("name", texts({ name: e.target.value }));
+              }}
               placeholder={t("reminder_rules.name_placeholder")}
             />
           </FormField>
@@ -328,14 +343,27 @@ function ReminderRuleDialog({
               <option value="viewed">{t("reminder_rules.audience_viewed")}</option>
             </NativeSelect>
           </FormField>
-          <FormField label={t("reminder_rules.field_subject")}>
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <FormField
+            label={t("reminder_rules.field_subject")}
+            error={check.getError("subject")}
+            required
+          >
+            <Input
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                check.onChange("subject", texts({ subject: e.target.value }));
+              }}
+            />
           </FormField>
-          <FormField label={t("reminder_rules.field_body")}>
+          <FormField label={t("reminder_rules.field_body")} error={check.getError("body")} required>
             <Textarea
               rows={6}
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {
+                setBody(e.target.value);
+                check.onChange("body", texts({ body: e.target.value }));
+              }}
               className="font-mono text-xs"
             />
           </FormField>
@@ -357,7 +385,7 @@ function ReminderRuleDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={submit} disabled={!name.trim() || !subject.trim() || !body.trim()}>
+          <Button onClick={submit} disabled={saving}>
             {t("common.save")}
           </Button>
         </DialogFooter>

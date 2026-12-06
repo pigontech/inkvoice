@@ -20,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
@@ -50,6 +51,16 @@ interface Delivery {
 }
 
 const SLACK_HINT = "https://hooks.slack.com/services/T…/B…/…";
+
+/** A full http(s) address, as the server requires. */
+function isWebAddress(text: string): boolean {
+  try {
+    const u = new URL(text);
+    return (u.protocol === "https:" || u.protocol === "http:") && !!u.hostname;
+  } catch {
+    return false;
+  }
+}
 
 function parseEvents(s: string): string[] {
   try {
@@ -343,6 +354,19 @@ function WebhookDialog({
   );
   const [saving, setSaving] = useState(false);
   const { dirty } = useDirty({ name, url, preset, active, events });
+  type Fields = { name: string; url: string; events: string[] };
+  const check = useFormValidation<Fields>({
+    name: [required(t("validation.required", { field: t("webhooks.field_name") }))],
+    url: [
+      required(t("validation.required", { field: t("webhooks.field_url") })),
+      (v) => (isWebAddress(v) ? undefined : t("validation.invalid_url")),
+    ],
+    events: [(v) => (v.length > 0 ? undefined : t("webhooks.events_required"))],
+  });
+  const fields = (next: Partial<Fields> = {}): Fields => {
+    const all = { name, url, events, ...next };
+    return { name: all.name.trim(), url: all.url.trim(), events: all.events };
+  };
 
   useEffect(() => {
     setName(webhook?.name ?? "");
@@ -353,11 +377,18 @@ function WebhookDialog({
   }, [webhook]);
 
   const toggleEvent = (e: string) => {
-    setEvents((prev) => (prev.includes(e) ? prev.filter((x) => x !== e) : [...prev, e]));
+    const next = events.includes(e) ? events.filter((x) => x !== e) : [...events, e];
+    setEvents(next);
+    check.onChange("events", fields({ events: next }));
+  };
+
+  const changeUrl = (next: string) => {
+    setUrl(next);
+    check.onChange("url", fields({ url: next }));
   };
 
   const submit = async () => {
-    if (!name.trim() || !url.trim() || events.length === 0) return;
+    if (!check.validateAll(fields())) return;
     setSaving(true);
     try {
       await onSave({ name: name.trim(), url: url.trim(), events, preset, is_active: active });
@@ -373,10 +404,13 @@ function WebhookDialog({
           <DialogTitle>{webhook ? t("webhooks.edit_title") : t("webhooks.add_title")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <FormField label={t("webhooks.field_name")}>
+          <FormField label={t("webhooks.field_name")} error={check.getError("name")} required>
             <Input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                check.onChange("name", fields({ name: e.target.value }));
+              }}
               placeholder={t("webhooks.name_placeholder")}
             />
           </FormField>
@@ -385,7 +419,7 @@ function WebhookDialog({
               value={preset}
               onChange={(e) => {
                 setPreset(e.target.value);
-                if (e.target.value === "slack" && !url) setUrl(SLACK_HINT);
+                if (e.target.value === "slack" && !url) changeUrl(SLACK_HINT);
               }}
             >
               <option value="generic">{t("webhooks.preset_generic")}</option>
@@ -395,15 +429,22 @@ function WebhookDialog({
           <FormField
             label={t("webhooks.field_url")}
             hint={preset === "slack" ? t("webhooks.slack_url_hint") : t("webhooks.url_hint")}
+            error={check.getError("url")}
+            required
           >
             <Input
               type="url"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => changeUrl(e.target.value)}
               placeholder={preset === "slack" ? SLACK_HINT : "https://example.com/webhook"}
             />
           </FormField>
-          <FormField label={t("webhooks.field_events")} group>
+          <FormField
+            label={t("webhooks.field_events")}
+            error={check.getError("events")}
+            required
+            group
+          >
             <div className="flex flex-wrap gap-2">
               {availableEvents.map((e) => (
                 <label
@@ -433,7 +474,7 @@ function WebhookDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={submit} disabled={!name.trim() || !url.trim() || events.length === 0}>
+          <Button onClick={submit} disabled={saving}>
             {t("common.save")}
           </Button>
         </DialogFooter>

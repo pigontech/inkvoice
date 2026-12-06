@@ -1,5 +1,6 @@
 import { Bookmark, Check, Plus, Star, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -114,6 +115,7 @@ export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Prop
   const [presets, setPresets] = usePersistentState<InvoiceFilterPreset[]>(storageKey, []);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [draftName, setDraftName] = useState("");
+  const [nameError, setNameError] = useState("");
 
   const now = useMemo(() => new Date(), []);
   const builtins = useMemo(
@@ -140,7 +142,10 @@ export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Prop
 
   const handleSave = () => {
     const name = draftName.trim();
-    if (!name) return;
+    if (!name) {
+      setNameError(t("validation.required", { field: t("saved_filters.name_label") }));
+      return;
+    }
     setPresets((prev) => [
       ...prev,
       {
@@ -231,7 +236,10 @@ export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Prop
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={!hasActiveFilters(current)}
-            onClick={() => setSaveDialogOpen(true)}
+            onClick={() => {
+              setNameError("");
+              setSaveDialogOpen(true);
+            }}
             className="flex items-center gap-2"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -245,22 +253,25 @@ export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Prop
           <DialogHeader>
             <DialogTitle>{t("saved_filters.dialog_title")}</DialogTitle>
           </DialogHeader>
-          <Input
-            autoFocus
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-            placeholder={t("saved_filters.name_placeholder")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleSave();
-            }}
-          />
+          <FormField label={t("saved_filters.name_label")} error={nameError || undefined} required>
+            <Input
+              autoFocus
+              value={draftName}
+              onChange={(e) => {
+                setDraftName(e.target.value);
+                if (e.target.value.trim()) setNameError("");
+              }}
+              placeholder={t("saved_filters.name_placeholder")}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleSave();
+              }}
+            />
+          </FormField>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setSaveDialogOpen(false)}>
               {t("common.cancel")}
             </Button>
-            <Button onClick={handleSave} disabled={!draftName.trim()}>
-              {t("common.save")}
-            </Button>
+            <Button onClick={handleSave}>{t("common.save")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -56,6 +56,7 @@ export function SendInvoiceDialog({
   // Leitweg-ID means XRechnung); null hides the option, nothing would attach.
   const [einvoiceFile, setEinvoiceFile] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [toError, setToError] = useState("");
   const { dirty, markSaved } = useDirty({ to, subject, message, from, replyTo });
 
   // Each opening starts from the customer's address and no text, so closing
@@ -68,6 +69,7 @@ export function SendInvoiceDialog({
     setMessage(initial.message);
     setFrom(initial.from);
     setReplyTo(initial.replyTo);
+    setToError("");
     markSaved(initial);
   }, [open, customerEmail, markSaved]);
 
@@ -102,15 +104,15 @@ export function SendInvoiceDialog({
   });
 
   const handleSubmit = async () => {
-    if (!to) {
-      toast.error(t("send_dialog.recipient_required"));
+    if (!to.trim()) {
+      setToError(t("send_dialog.recipient_required"));
       return;
     }
     setLoading(true);
     try {
       const sendFn = type === "quote" ? api.sendQuote : api.sendInvoice;
       await sendFn(invoiceId, {
-        to,
+        to: to.trim(),
         subject: subject || undefined,
         message: message || undefined,
         from: from || undefined,
@@ -138,11 +140,14 @@ export function SendInvoiceDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
-          <FormField label={t("send_dialog.to")}>
+          <FormField label={t("send_dialog.to")} error={toError || undefined} required>
             <Input
               type="email"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                if (e.target.value.trim()) setToError("");
+              }}
               placeholder="customer@example.com"
             />
           </FormField>

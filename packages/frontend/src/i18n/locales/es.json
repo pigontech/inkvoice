@@ -1161,7 +1161,8 @@
     "stripe_sepa_inactive": "El adeudo directo SEPA aún no está activo en tu cuenta de Stripe. Actívalo en tu panel de Stripe, en Configuración, Métodos de pago. Hasta entonces los clientes solo ven tarjetas.",
     "stripe_sepa_missing_events": "Tu webhook de Stripe no envía {{events}}. Añádelos al endpoint; si no, los pagos SEPA se quedan en proceso y la factura nunca se marca como pagada.",
     "stripe_sepa_webhooks_unknown": "Puede que tu clave de Stripe no pueda leer los endpoints de webhook, así que no se pudieron comprobar los eventos. Asegúrate de que el endpoint envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed.",
-    "stripe_sepa_check_failed": "No se pudo comprobar tu cuenta de Stripe. Asegúrate de que Stripe está conectado, el adeudo directo SEPA está activo y el webhook envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed."
+    "stripe_sepa_check_failed": "No se pudo comprobar tu cuenta de Stripe. Asegúrate de que Stripe está conectado, el adeudo directo SEPA está activo y el webhook envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed.",
+    "tax_rate_required": "Introduzca un tipo, o 0 si no hay impuesto"
   },
   "users": {
     "title": "Usuarios",
@@ -1370,7 +1371,8 @@
     "must_be_positive_field": "{{field}} debe ser positivo",
     "min_value": "{{field}} debe ser al menos {{min}}",
     "select_customer_error": "Seleccione un cliente",
-    "items_need_description": "Todos los conceptos necesitan una descripción"
+    "items_need_description": "Todos los conceptos necesitan una descripción",
+    "invalid_url": "Introduzca una dirección completa que empiece por https://"
   },
   "webhooks": {
     "title": "Webhooks salientes",
@@ -1397,7 +1399,8 @@
     "updated": "Webhook actualizado",
     "deleted": "Webhook eliminado",
     "delivery_retried": "Entrega reintentada",
-    "retry": "Reintentar entrega"
+    "retry": "Reintentar entrega",
+    "events_required": "Elija al menos un evento"
   },
   "api_tokens": {
     "title": "Tokens de API",
@@ -1422,7 +1425,8 @@
     "revoked": "Token revocado",
     "confirm_delete_title": "¿Revocar token?",
     "confirm_delete_body": "Cualquier integración que use este token dejará de funcionar de inmediato. Esta acción no se puede deshacer.",
-    "mcp_info": "Las herramientas de IA con MCP, como Claude Code o Cursor, también pueden usar un token, en"
+    "mcp_info": "Las herramientas de IA con MCP, como Claude Code o Cursor, también pueden usar un token, en",
+    "scopes_required": "Elija al menos un ámbito, o conceda acceso completo"
   },
   "device_sessions": {
     "title": "Dispositivos con sesión iniciada",
@@ -1530,7 +1534,8 @@
     "preset_outstanding": "Enviadas (sin pagar)",
     "preset_overdue": "Vencidas",
     "preset_paid_this_month": "Pagadas este mes",
-    "preset_paid_last_month": "Pagadas el mes pasado"
+    "preset_paid_last_month": "Pagadas el mes pasado",
+    "name_label": "Nombre"
   },
   "date_range": {
     "all_time": "Desde siempre",

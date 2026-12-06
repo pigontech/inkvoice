@@ -1161,7 +1161,8 @@
     "stripe_sepa_inactive": "Le prélèvement SEPA n'est pas encore actif sur votre compte Stripe. Activez-le dans votre tableau de bord Stripe, sous Paramètres, Moyens de paiement. D'ici là, les clients ne voient que les cartes.",
     "stripe_sepa_missing_events": "Votre webhook Stripe n'envoie pas {{events}}. Ajoutez ces événements au endpoint, sinon les paiements SEPA restent en cours et la facture n'est jamais marquée payée.",
     "stripe_sepa_webhooks_unknown": "Votre clé Stripe ne peut peut-être pas lire les endpoints de webhook, les événements n'ont donc pas pu être vérifiés. Assurez-vous que le endpoint envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed.",
-    "stripe_sepa_check_failed": "Impossible de vérifier votre compte Stripe. Assurez-vous que Stripe est connecté, que le prélèvement SEPA est actif et que le webhook envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed."
+    "stripe_sepa_check_failed": "Impossible de vérifier votre compte Stripe. Assurez-vous que Stripe est connecté, que le prélèvement SEPA est actif et que le webhook envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed.",
+    "tax_rate_required": "Saisissez un taux, ou 0 s'il n'y a pas de taxe"
   },
   "users": {
     "title": "Utilisateurs",
@@ -1370,7 +1371,8 @@
     "must_be_positive_field": "{{field}} doit être positif",
     "min_value": "{{field}} doit être au moins {{min}}",
     "select_customer_error": "Sélectionnez un client",
-    "items_need_description": "Toutes les lignes doivent avoir une description"
+    "items_need_description": "Toutes les lignes doivent avoir une description",
+    "invalid_url": "Saisissez une adresse complète commençant par https://"
   },
   "webhooks": {
     "title": "Webhooks sortants",
@@ -1397,7 +1399,8 @@
     "updated": "Webhook mis à jour",
     "deleted": "Webhook supprimé",
     "delivery_retried": "Livraison relancée",
-    "retry": "Relancer la livraison"
+    "retry": "Relancer la livraison",
+    "events_required": "Choisissez au moins un événement"
   },
   "api_tokens": {
     "title": "Jetons API",
@@ -1422,7 +1425,8 @@
     "revoked": "Jeton révoqué",
     "confirm_delete_title": "Révoquer le jeton ?",
     "confirm_delete_body": "Toute intégration utilisant ce jeton cessera immédiatement de fonctionner. Cette action est irréversible.",
-    "mcp_info": "Les outils d'IA compatibles MCP, comme Claude Code ou Cursor, peuvent aussi utiliser un jeton, à l'adresse"
+    "mcp_info": "Les outils d'IA compatibles MCP, comme Claude Code ou Cursor, peuvent aussi utiliser un jeton, à l'adresse",
+    "scopes_required": "Choisissez au moins une portée, ou accordez un accès complet"
   },
   "device_sessions": {
     "title": "Appareils connectés",
@@ -1530,7 +1534,8 @@
     "preset_outstanding": "Envoyées (impayées)",
     "preset_overdue": "En retard",
     "preset_paid_this_month": "Payées ce mois-ci",
-    "preset_paid_last_month": "Payées le mois dernier"
+    "preset_paid_last_month": "Payées le mois dernier",
+    "name_label": "Nom"
   },
   "date_range": {
     "all_time": "Toute la période",

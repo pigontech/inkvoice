@@ -1161,7 +1161,8 @@
     "stripe_sepa_inactive": "SEPA-Lastschrift ist in Ihrem Stripe-Konto noch nicht aktiv. Schalten Sie sie im Stripe-Dashboard unter Einstellungen, Zahlungsmethoden ein. Bis dahin sehen Kunden nur Karten.",
     "stripe_sepa_missing_events": "Ihr Stripe-Webhook sendet {{events}} nicht. Fügen Sie die Ereignisse dem Endpunkt hinzu, sonst bleiben SEPA-Zahlungen in Bearbeitung und die Rechnung wird nie als bezahlt markiert.",
     "stripe_sepa_webhooks_unknown": "Ihr Stripe-Schlüssel darf Webhook-Endpunkte womöglich nicht lesen, daher konnten die Ereignisse nicht geprüft werden. Stellen Sie sicher, dass der Endpunkt checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet.",
-    "stripe_sepa_check_failed": "Ihr Stripe-Konto konnte nicht geprüft werden. Stellen Sie sicher, dass Stripe verbunden ist, SEPA-Lastschrift aktiv ist und der Webhook checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet."
+    "stripe_sepa_check_failed": "Ihr Stripe-Konto konnte nicht geprüft werden. Stellen Sie sicher, dass Stripe verbunden ist, SEPA-Lastschrift aktiv ist und der Webhook checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet.",
+    "tax_rate_required": "Geben Sie einen Satz ein, oder 0 für steuerfrei"
   },
   "users": {
     "title": "Benutzer",
@@ -1370,7 +1371,8 @@
     "must_be_positive_field": "{{field}} muss positiv sein",
     "min_value": "{{field}} muss mindestens {{min}} sein",
     "select_customer_error": "Wählen Sie einen Kunden",
-    "items_need_description": "Alle Positionen benötigen eine Beschreibung"
+    "items_need_description": "Alle Positionen benötigen eine Beschreibung",
+    "invalid_url": "Geben Sie eine vollständige Adresse ein, die mit https:// beginnt"
   },
   "webhooks": {
     "title": "Ausgehende Webhooks",
@@ -1397,7 +1399,8 @@
     "updated": "Webhook aktualisiert",
     "deleted": "Webhook gelöscht",
     "delivery_retried": "Zustellung wiederholt",
-    "retry": "Zustellung wiederholen"
+    "retry": "Zustellung wiederholen",
+    "events_required": "Wählen Sie mindestens ein Ereignis"
   },
   "api_tokens": {
     "title": "API-Token",
@@ -1422,7 +1425,8 @@
     "revoked": "Token widerrufen",
     "confirm_delete_title": "Token widerrufen?",
     "confirm_delete_body": "Jede Integration, die dieses Token verwendet, funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.",
-    "mcp_info": "KI-Werkzeuge mit MCP, etwa Claude Code oder Cursor, verbinden sich ebenfalls mit einem Token, unter"
+    "mcp_info": "KI-Werkzeuge mit MCP, etwa Claude Code oder Cursor, verbinden sich ebenfalls mit einem Token, unter",
+    "scopes_required": "Wählen Sie mindestens eine Berechtigung, oder geben Sie vollen Zugriff"
   },
   "device_sessions": {
     "title": "Angemeldete Geräte",
@@ -1530,7 +1534,8 @@
     "preset_outstanding": "Versendet (unbezahlt)",
     "preset_overdue": "Überfällig",
     "preset_paid_this_month": "Diesen Monat bezahlt",
-    "preset_paid_last_month": "Letzten Monat bezahlt"
+    "preset_paid_last_month": "Letzten Monat bezahlt",
+    "name_label": "Name"
   },
   "date_range": {
     "all_time": "Gesamter Zeitraum",

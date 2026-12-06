@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
@@ -192,25 +193,35 @@ function CreateTokenDialog({
   const [name, setName] = useState("");
   const [fullAccess, setFullAccess] = useState(true);
   const [scopes, setScopes] = useState<Set<string>>(new Set());
+  type Fields = { name: string; scopes: number };
+  const check = useFormValidation<Fields>({
+    name: [required(t("validation.required", { field: t("api_tokens.name") }))],
+    scopes: [(v) => (v > 0 ? undefined : t("api_tokens.scopes_required"))],
+  });
+  // Full access needs no scope picked.
+  const fields = (next: Partial<{ name: string; full: boolean; count: number }> = {}): Fields => {
+    const full = next.full ?? fullAccess;
+    return {
+      name: (next.name ?? name).trim(),
+      scopes: full ? 1 : (next.count ?? scopes.size),
+    };
+  };
 
   const toggleScope = (scope: string) => {
-    setScopes((prev) => {
-      const next = new Set(prev);
-      if (next.has(scope)) next.delete(scope);
-      else next.add(scope);
-      return next;
-    });
+    const next = new Set(scopes);
+    if (next.has(scope)) next.delete(scope);
+    else next.add(scope);
+    setScopes(next);
+    check.onChange("scopes", fields({ count: next.size }));
   };
 
   const submit = () => {
-    if (!name.trim()) return;
+    if (!check.validateAll(fields())) return;
     void onCreate({
       name: name.trim(),
       scopes: fullAccess ? [] : [...scopes],
     });
   };
-
-  const valid = name.trim() !== "" && (fullAccess || scopes.size > 0);
 
   // Core resources, then one row per enabled plugin. A plugin's routes are the
   // "plugins:<id>" resource; its row carries the plugin's own name.
@@ -229,17 +240,26 @@ function CreateTokenDialog({
           <DialogTitle>{t("api_tokens.generate_title")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <FormField label={t("api_tokens.name")}>
+          <FormField label={t("api_tokens.name")} error={check.getError("name")} required>
             <Input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                check.onChange("name", fields({ name: e.target.value }));
+              }}
               placeholder={t("api_tokens.name_placeholder")}
             />
           </FormField>
 
-          <FormField label={t("api_tokens.scopes")} group>
+          <FormField label={t("api_tokens.scopes")} error={check.getError("scopes")} group>
             <label className="flex items-center gap-2 text-sm mb-2">
-              <Checkbox checked={fullAccess} onCheckedChange={setFullAccess} />
+              <Checkbox
+                checked={fullAccess}
+                onCheckedChange={(full) => {
+                  setFullAccess(full);
+                  check.onChange("scopes", fields({ full }));
+                }}
+              />
               <span>
                 {t("api_tokens.full_access")}
                 <span className="text-muted-foreground"> — {t("api_tokens.full_access_hint")}</span>
@@ -276,9 +296,7 @@ function CreateTokenDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={submit} disabled={!valid}>
-            {t("api_tokens.generate")}
-          </Button>
+          <Button onClick={submit}>{t("api_tokens.generate")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

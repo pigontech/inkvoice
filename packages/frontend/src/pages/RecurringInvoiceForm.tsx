@@ -31,6 +31,8 @@ export default function RecurringInvoiceForm() {
   const [autoBill, setAutoBill] = useState(false);
   const [hasSavedMethod, setHasSavedMethod] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Shown under the fields once Save was tried, and cleared as each is filled.
+  const [errors, setErrors] = useState<{ customer?: string; template?: string }>({});
   const { dirty, markSaved } = useDirty({
     customerId,
     templateInvoiceId,
@@ -105,14 +107,12 @@ export default function RecurringInvoiceForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerId) {
-      toast.error(t("recurring.select_customer_error"));
-      return;
-    }
-    if (!templateInvoiceId) {
-      toast.error(t("recurring.select_invoice_error"));
-      return;
-    }
+    const found = {
+      customer: customerId ? undefined : t("recurring.select_customer_error"),
+      template: templateInvoiceId ? undefined : t("recurring.select_invoice_error"),
+    };
+    setErrors(found);
+    if (found.customer || found.template) return;
     setLoading(true);
     try {
       const payload = {
@@ -155,17 +155,29 @@ export default function RecurringInvoiceForm() {
           <CardTitle className="text-sm">{t("recurring.schedule_details")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FormField label={t("recurring.customer")}>
-            <CustomerCombobox value={customerId} onChange={(id) => setCustomerId(id)} quickAdd />
+          <FormField label={t("recurring.customer")} error={errors.customer} required>
+            <CustomerCombobox
+              value={customerId}
+              onChange={(id) => {
+                setCustomerId(id);
+                setErrors((prev) => ({ ...prev, customer: undefined }));
+              }}
+              quickAdd
+            />
           </FormField>
 
           <FormField
             label={t("recurring.template_invoice")}
             hint={t("recurring.template_invoice_hint")}
+            error={errors.template}
+            required
           >
             <NativeSelect
               value={templateInvoiceId}
-              onChange={(e) => setTemplateInvoiceId(e.target.value)}
+              onChange={(e) => {
+                setTemplateInvoiceId(e.target.value);
+                setErrors((prev) => ({ ...prev, template: undefined }));
+              }}
             >
               <option value="">{t("recurring.select_invoice")}</option>
               {invoices.map((inv: any) => (

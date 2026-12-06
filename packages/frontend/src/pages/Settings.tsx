@@ -33,6 +33,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/hooks/use-palette";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { type Language, languages, useTranslation } from "@/i18n";
@@ -121,6 +122,17 @@ export default function Settings() {
     category_code: "S",
   });
   const { dirty: taxDirty, markSaved: markTaxSaved } = useDirty(taxForm);
+  const taxCheck = useFormValidation<{ name: string; rate: string }>({
+    name: [required(t("validation.required", { field: t("settings.tax_name") }))],
+    rate: [required(t("settings.tax_rate_required"))],
+  });
+  const setTaxField = (field: keyof typeof taxForm, value: string) => {
+    const next = { ...taxForm, [field]: value };
+    setTaxForm(next);
+    if (field === "name" || field === "rate") {
+      taxCheck.onChange(field, { name: next.name.trim(), rate: next.rate });
+    }
+  };
   const [deletingTaxId, setDeletingTaxId] = useState<string | null>(null);
   const [taxLoading, setTaxLoading] = useState(false);
 
@@ -333,6 +345,7 @@ export default function Settings() {
     const initial = { name: "", rate: "", description: "", category_code: "S" };
     setTaxForm(initial);
     markTaxSaved(initial);
+    taxCheck.clearErrors();
     setTaxDialogOpen(true);
   };
 
@@ -347,15 +360,16 @@ export default function Settings() {
     };
     setTaxForm(initial);
     markTaxSaved(initial);
+    taxCheck.clearErrors();
     setTaxDialogOpen(true);
   };
 
   const handleSaveTax = async () => {
-    if (!taxForm.name.trim()) return;
+    if (!taxCheck.validateAll({ name: taxForm.name.trim(), rate: taxForm.rate })) return;
     setTaxLoading(true);
     try {
       const payload = {
-        name: taxForm.name,
+        name: taxForm.name.trim(),
         rate: parseFloat(taxForm.rate) || 0,
         description: taxForm.description || undefined,
         // Always sent: the API stores "S" when it is missing.
@@ -1269,26 +1283,35 @@ export default function Settings() {
                 </DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
-                <FormField label={t("settings.tax_name")}>
+                <FormField
+                  label={t("settings.tax_name")}
+                  error={taxCheck.getError("name")}
+                  required
+                >
                   <Input
                     value={taxForm.name}
-                    onChange={(e) => setTaxForm({ ...taxForm, name: e.target.value })}
+                    onChange={(e) => setTaxField("name", e.target.value)}
                     placeholder={t("settings.tax_label_placeholder")}
                   />
                 </FormField>
-                <FormField label={t("settings.tax_rate")}>
+                <FormField
+                  label={t("settings.tax_rate")}
+                  error={taxCheck.getError("rate")}
+                  required
+                >
                   <NumberInput
                     value={taxForm.rate}
                     min={0}
                     max={100}
                     decimals={2}
-                    onValueChange={(v) => setTaxForm({ ...taxForm, rate: String(v) })}
+                    onValueChange={(v) => setTaxField("rate", String(v))}
+                    onEmpty={() => setTaxField("rate", "")}
                   />
                 </FormField>
                 <FormField label={t("settings.tax_description")}>
                   <Input
                     value={taxForm.description}
-                    onChange={(e) => setTaxForm({ ...taxForm, description: e.target.value })}
+                    onChange={(e) => setTaxField("description", e.target.value)}
                   />
                 </FormField>
                 {settings.einvoice_enabled === "true" && (
@@ -1298,7 +1321,7 @@ export default function Settings() {
                   >
                     <NativeSelect
                       value={taxForm.category_code}
-                      onChange={(e) => setTaxForm({ ...taxForm, category_code: e.target.value })}
+                      onChange={(e) => setTaxField("category_code", e.target.value)}
                     >
                       {(["S", "Z", "E", "AE", "K", "G", "O"] as const).map((code) => (
                         <option key={code} value={code}>
@@ -1310,7 +1333,7 @@ export default function Settings() {
                 )}
               </div>
               <DialogFooter>
-                <Button onClick={handleSaveTax} disabled={taxLoading || !taxForm.name.trim()}>
+                <Button onClick={handleSaveTax} disabled={taxLoading}>
                   <Save className="h-4 w-4 mr-1" />
                   {taxLoading ? t("common.saving") : t("common.save")}
                 </Button>

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { builtinCategoriesFirst, useCategoryLabel } from "@/hooks/use-category-label";
+import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { builtinUnitsFirst, useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
@@ -45,6 +46,13 @@ export default function ProductSettings() {
   const [formSymbol, setFormSymbol] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const nameLabel =
+    editDialog.type === "category"
+      ? t("product_settings.category_name")
+      : t("product_settings.unit_name");
+  const check = useFormValidation<{ name: string }>({
+    name: [required(t("validation.required", { field: nameLabel }))],
+  });
 
   const fetchCategories = useCallback(async () => {
     const res = await api.listProductCategories();
@@ -64,17 +72,19 @@ export default function ProductSettings() {
   const openCreate = (type: "category" | "unit") => {
     setFormName("");
     setFormSymbol("");
+    check.clearErrors();
     setEditDialog({ open: true, type, item: null });
   };
 
   const openEdit = (type: "category" | "unit", item: Category | Unit) => {
     setFormName(item.name);
     setFormSymbol(type === "unit" ? (item as Unit).symbol || "" : "");
+    check.clearErrors();
     setEditDialog({ open: true, type, item });
   };
 
   const handleSave = async () => {
-    if (!formName.trim()) return;
+    if (!check.validateAll({ name: formName.trim() })) return;
     setSaving(true);
     try {
       const isEdit = editDialog.item !== null;
@@ -255,15 +265,15 @@ export default function ProductSettings() {
             }}
             className="space-y-4"
           >
-            <FormField
-              label={
-                editDialog.type === "category"
-                  ? t("product_settings.category_name")
-                  : t("product_settings.unit_name")
-              }
-              required
-            >
-              <Input value={formName} onChange={(e) => setFormName(e.target.value)} autoFocus />
+            <FormField label={nameLabel} error={check.getError("name")} required>
+              <Input
+                value={formName}
+                onChange={(e) => {
+                  setFormName(e.target.value);
+                  check.onChange("name", { name: e.target.value.trim() });
+                }}
+                autoFocus
+              />
             </FormField>
             {editDialog.type === "unit" && (
               <FormField
@@ -278,7 +288,7 @@ export default function ProductSettings() {
               </FormField>
             )}
             <DialogFooter>
-              <Button type="submit" disabled={saving || !formName.trim()}>
+              <Button type="submit" disabled={saving}>
                 {saving ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>

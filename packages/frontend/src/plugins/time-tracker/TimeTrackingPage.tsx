@@ -36,6 +36,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { canUser } from "@/hooks/use-can";
+import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime, todayIso } from "@/lib/date";
@@ -628,6 +629,10 @@ function ProjectDialog({
   const [billable, setBillable] = useState(true);
   const [saving, setSaving] = useState(false);
   const { dirty, markSaved } = useDirty({ name, customerId, rate, billable });
+  const check = useFormValidation<{ name: string }>({
+    name: [required(t("validation.required", { field: t("time_tracker.project_name") }))],
+  });
+  const { clearErrors } = check;
 
   useEffect(() => {
     if (!open) return;
@@ -642,10 +647,11 @@ function ProjectDialog({
     setRate(initial.rate);
     setBillable(initial.billable);
     markSaved(initial);
-  }, [open, project, markSaved]);
+    clearErrors();
+  }, [open, project, markSaved, clearErrors]);
 
   const save = async () => {
-    if (!name.trim()) return;
+    if (!check.validateAll({ name: name.trim() })) return;
     const input = {
       name: name.trim(),
       customer_id: customerId || null,
@@ -678,8 +684,14 @@ function ProjectDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <FormField label={t("time_tracker.project_name")}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          <FormField label={t("time_tracker.project_name")} error={check.getError("name")} required>
+            <Input
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                check.onChange("name", { name: e.target.value.trim() });
+              }}
+            />
           </FormField>
           <FormField label={t("time_tracker.customer")}>
             <CustomerCombobox
@@ -707,7 +719,7 @@ function ProjectDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={save} disabled={!name.trim()}>
+          <Button onClick={save} disabled={saving}>
             {t("common.save")}
           </Button>
         </DialogFooter>
@@ -737,6 +749,18 @@ function EntryDialog({
   const [hours, setHours] = useState("");
   const [saving, setSaving] = useState(false);
   const { dirty, markSaved } = useDirty({ projectId, description, date, hours });
+  const durationLabel = t("time_tracker.duration");
+  const check = useFormValidation<{ projectId: string; hours: string }>({
+    projectId: [required(t("validation.required", { field: t("time_tracker.project") }))],
+    hours: [
+      required(t("validation.required", { field: durationLabel })),
+      (v) =>
+        Number(v) > 0
+          ? undefined
+          : t("validation.must_be_positive_field", { field: durationLabel }),
+    ],
+  });
+  const { clearErrors } = check;
 
   useEffect(() => {
     if (!open) return;
@@ -753,10 +777,11 @@ function EntryDialog({
     setDate(initial.date);
     setHours(initial.hours);
     markSaved(initial);
-  }, [open, entry, projects, markSaved]);
+    clearErrors();
+  }, [open, entry, projects, markSaved, clearErrors]);
 
   const save = async () => {
-    if (!projectId || !hours) return;
+    if (!check.validateAll({ projectId, hours: hours.trim() })) return;
     const duration = Math.round(Number(hours) * 3600);
     setSaving(true);
     try {
@@ -798,9 +823,15 @@ function EntryDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <FormField label={t("time_tracker.project")}>
-            <Select value={projectId} onValueChange={(v) => setProjectId(v ?? "")}>
-              <SelectTrigger className="w-full">
+          <FormField label={t("time_tracker.project")} error={check.getError("projectId")} required>
+            <Select
+              value={projectId}
+              onValueChange={(v) => {
+                setProjectId(v ?? "");
+                check.onChange("projectId", { projectId: v ?? "", hours: hours.trim() });
+              }}
+            >
+              <SelectTrigger className="w-full" aria-invalid={!!check.getError("projectId")}>
                 <SelectValue placeholder={t("time_tracker.project")}>
                   {projects.find((p) => p.id === projectId)?.name}
                 </SelectValue>
@@ -821,13 +852,21 @@ function EntryDialog({
             <FormField label={t("time_tracker.started")} className="min-w-0 flex-1">
               <DatePicker value={date} presets={["today", "yesterday"]} onChange={setDate} />
             </FormField>
-            <FormField label={`${t("time_tracker.duration")} (h)`} className="w-32">
+            <FormField
+              label={`${durationLabel} (h)`}
+              error={check.getError("hours")}
+              required
+              className="w-32"
+            >
               <Input
                 type="number"
                 step="0.25"
                 min="0"
                 value={hours}
-                onChange={(e) => setHours(e.target.value)}
+                onChange={(e) => {
+                  setHours(e.target.value);
+                  check.onChange("hours", { projectId, hours: e.target.value.trim() });
+                }}
               />
             </FormField>
           </div>
@@ -836,7 +875,7 @@ function EntryDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={save} disabled={!projectId || !hours}>
+          <Button onClick={save} disabled={saving}>
             {t("common.save")}
           </Button>
         </DialogFooter>

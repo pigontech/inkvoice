@@ -1161,7 +1161,8 @@
     "stripe_sepa_inactive": "SEPA Direct Debit is not active on your Stripe account yet. Turn it on under Settings, Payment methods in your Stripe dashboard. Until then customers see cards only.",
     "stripe_sepa_missing_events": "Your Stripe webhook does not send {{events}}. Add them to the endpoint, or SEPA payments stay processing and the invoice is never marked paid.",
     "stripe_sepa_webhooks_unknown": "Your Stripe key may not read webhook endpoints, so the events could not be checked. Make sure the endpoint sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed.",
-    "stripe_sepa_check_failed": "Could not check your Stripe account. Make sure Stripe is connected, SEPA Direct Debit is on, and the webhook sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed."
+    "stripe_sepa_check_failed": "Could not check your Stripe account. Make sure Stripe is connected, SEPA Direct Debit is on, and the webhook sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed.",
+    "tax_rate_required": "Enter a rate, or 0 for no tax"
   },
   "users": {
     "title": "Users",
@@ -1370,7 +1371,8 @@
     "must_be_positive_field": "{{field}} must be positive",
     "min_value": "{{field}} must be at least {{min}}",
     "select_customer_error": "Select a customer",
-    "items_need_description": "All items need a description"
+    "items_need_description": "All items need a description",
+    "invalid_url": "Enter a full address that starts with https://"
   },
   "webhooks": {
     "title": "Outgoing webhooks",
@@ -1397,7 +1399,8 @@
     "updated": "Webhook updated",
     "deleted": "Webhook deleted",
     "delivery_retried": "Delivery retried",
-    "retry": "Retry delivery"
+    "retry": "Retry delivery",
+    "events_required": "Choose at least one event"
   },
   "api_tokens": {
     "title": "API tokens",
@@ -1422,7 +1425,8 @@
     "revoked": "Token revoked",
     "confirm_delete_title": "Revoke token?",
     "confirm_delete_body": "Any integration using this token will immediately stop working. This cannot be undone.",
-    "mcp_info": "AI tools that speak MCP, such as Claude Code or Cursor, can use a token here too, at"
+    "mcp_info": "AI tools that speak MCP, such as Claude Code or Cursor, can use a token here too, at",
+    "scopes_required": "Choose at least one scope, or give full access"
   },
   "device_sessions": {
     "title": "Signed-in devices",
@@ -1530,7 +1534,8 @@
     "preset_outstanding": "Sent (unpaid)",
     "preset_overdue": "Overdue",
     "preset_paid_this_month": "Paid this month",
-    "preset_paid_last_month": "Paid last month"
+    "preset_paid_last_month": "Paid last month",
+    "name_label": "Name"
   },
   "date_range": {
     "all_time": "All time",

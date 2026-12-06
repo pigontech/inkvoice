@@ -1161,7 +1161,8 @@
     "stripe_sepa_inactive": "SEPA Direct Debit Stripe hesabınızda henüz etkin değil. Stripe panelinizde Ayarlar, Ödeme yöntemleri altından açın. O zamana kadar müşteriler yalnızca kartları görür.",
     "stripe_sepa_missing_events": "Stripe webhook'unuz {{events}} olaylarını göndermiyor. Bunları uç noktaya ekleyin; yoksa SEPA ödemeleri işleniyor durumunda kalır ve fatura hiçbir zaman ödendi olarak işaretlenmez.",
     "stripe_sepa_webhooks_unknown": "Stripe anahtarınız webhook uç noktalarını okuyamıyor olabilir, bu yüzden olaylar denetlenemedi. Uç noktanın checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun.",
-    "stripe_sepa_check_failed": "Stripe hesabınız denetlenemedi. Stripe'ın bağlı olduğundan, SEPA Direct Debit'in açık olduğundan ve webhook'un checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun."
+    "stripe_sepa_check_failed": "Stripe hesabınız denetlenemedi. Stripe'ın bağlı olduğundan, SEPA Direct Debit'in açık olduğundan ve webhook'un checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun.",
+    "tax_rate_required": "Bir oran girin, vergi yoksa 0 yazın"
   },
   "users": {
     "title": "Kullanıcılar",
@@ -1370,7 +1371,8 @@
     "must_be_positive_field": "{{field}} pozitif olmalıdır",
     "min_value": "{{field}} en az {{min}} olmalıdır",
     "select_customer_error": "Bir müşteri seçin",
-    "items_need_description": "Tüm kalemlere açıklama gerekli"
+    "items_need_description": "Tüm kalemlere açıklama gerekli",
+    "invalid_url": "https:// ile başlayan tam bir adres girin"
   },
   "webhooks": {
     "title": "Giden webhook'lar",
@@ -1397,7 +1399,8 @@
     "updated": "Webhook güncellendi",
     "deleted": "Webhook silindi",
     "delivery_retried": "Teslimat yeniden denendi",
-    "retry": "Teslimatı yeniden dene"
+    "retry": "Teslimatı yeniden dene",
+    "events_required": "En az bir olay seçin"
   },
   "api_tokens": {
     "title": "API anahtarları",
@@ -1422,7 +1425,8 @@
     "revoked": "Anahtar iptal edildi",
     "confirm_delete_title": "Anahtar iptal edilsin mi?",
     "confirm_delete_body": "Bu anahtarı kullanan tüm entegrasyonlar anında çalışmayı durdurur. Bu işlem geri alınamaz.",
-    "mcp_info": "Claude Code veya Cursor gibi MCP destekleyen yapay zekâ araçları da bir token ile şu adrese bağlanabilir:"
+    "mcp_info": "Claude Code veya Cursor gibi MCP destekleyen yapay zekâ araçları da bir token ile şu adrese bağlanabilir:",
+    "scopes_required": "En az bir kapsam seçin veya tam erişim verin"
   },
   "device_sessions": {
     "title": "Oturum açık cihazlar",
@@ -1530,7 +1534,8 @@
     "preset_outstanding": "Gönderildi (ödenmedi)",
     "preset_overdue": "Vadesi geçmiş",
     "preset_paid_this_month": "Bu ay ödendi",
-    "preset_paid_last_month": "Geçen ay ödendi"
+    "preset_paid_last_month": "Geçen ay ödendi",
+    "name_label": "Ad"
   },
   "date_range": {
     "all_time": "Tüm zamanlar",
