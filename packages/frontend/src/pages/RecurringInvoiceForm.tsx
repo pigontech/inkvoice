@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
@@ -67,6 +68,11 @@ export default function RecurringInvoiceForm() {
     autoSend,
     autoBill,
   });
+
+  usePageTrail([
+    { label: t("nav.recurring"), href: "/recurring" },
+    { label: isEdit ? t("recurring.edit_schedule") : t("recurring.new_schedule") },
+  ]);
 
   // Only the customer's own invoices: the copy goes to this customer, so a
   // template from someone else would bring their lines and terms.

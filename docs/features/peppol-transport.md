@@ -10,7 +10,7 @@ Agreement and no conformance testing to run.
 - **Send** invoices and credit notes from the invoice detail view ("Send via
   PEPPOL"), with a delivery state machine: `queued → sending → sent →
   delivered` (or `rejected` / `failed`).
-- **Receive** inbound PEPPOL documents straight into the **E-Rechnung inbox**
+- **Receive** inbound PEPPOL documents straight into the **E-invoices** inbox
   (they carry a "PEPPOL" source badge).
 - **Register** your business as a PEPPOL receiver with a three-step wizard
   (check → register → confirm KYC), including conflict detection: a business

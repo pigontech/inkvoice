@@ -104,7 +104,7 @@ fire the same outgoing webhook events as other transports (`einvoice.delivered`,
 
 ## Inbox (receiving)
 
-Inbound Factur-X documents delivered by Qonto land directly in the **E-Rechnung inbox**
+Inbound Factur-X documents delivered by Qonto land directly in the **E-invoices** inbox
 with a **Qonto** source badge. They are parsed like any other inbound e-invoice
 (supplier, document number, date and total extracted automatically) and can be linked to
 a customer or archived. Inbound documents count toward your monthly quota.

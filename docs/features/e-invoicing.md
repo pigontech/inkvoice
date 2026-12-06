@@ -11,8 +11,8 @@ above €800k) and **2028** (all businesses).
 E-Rechnung is **disabled by default** and invisible unless you turn it on — non-German users
 never see the E-Rechnung UI. Enable it under **Settings → E-invoicing**:
 
-- Shows the **E-Rechnung panel** on every invoice detail view
-- Adds the **E-Rechnungen** inbox to the sidebar (`/einvoices`)
+- Shows the **E-invoices** panel on every invoice detail view
+- Adds the **E-invoices** inbox to the sidebar (`/einvoices`)
 - Shows the **E-Rechnung section** in the customer form
 - Enables auto-attaching the e-invoice to sent invoice emails
 - The setting applies immediately after saving, no restart needed
@@ -125,7 +125,7 @@ the global switch is the module toggle itself.
 
 ## Inbox (receiving)
 
-The **E-Rechnungen** page (`/einvoices`) is a mailbox for incoming e-invoices:
+The **E-invoices** page (`/einvoices`) is a mailbox for incoming e-invoices:
 
 - **Import**: upload XRechnung (UBL) or ZUGFeRD (CII) XML files, or ZUGFeRD / Factur-X hybrid
   PDFs; duplicates (sha256) are rejected

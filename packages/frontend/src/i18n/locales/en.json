@@ -91,7 +91,7 @@
     "recurring": "Recurring",
     "customers": "Customers",
     "products": "Products",
-    "einvoices": "E-Rechnungen",
+    "einvoices": "E-invoices",
     "expenses": "Expenses",
     "reports": "Reports",
     "settings": "Settings",
@@ -558,7 +558,7 @@
     "no_matches_category": "No products are in this category yet."
   },
   "einvoice": {
-    "title": "E-invoices (E-Rechnung)",
+    "title": "E-invoices",
     "emit": "Emit",
     "emit_success": "E-invoice emitted ({{format}})",
     "emit_with_issues": "E-invoice emitted with {{count}} validation error(s). Review company settings.",
@@ -1045,7 +1045,7 @@
     "data_backup": "Backup",
     "einvoice_section": "E-invoice settings",
     "einvoice_enabled_label": "E-invoice module",
-    "einvoice_enabled_hint": "Shows the E-Rechnung panel on invoices, the e-invoice inbox in the sidebar, and the customer e-invoice fields. Only required for German e-invoicing (ZUGFeRD/XRechnung/PEPPOL).",
+    "einvoice_enabled_hint": "Shows the E-invoices panel on invoices, the e-invoice inbox in the sidebar, and the customer e-invoice fields. Only required for German e-invoicing (ZUGFeRD/XRechnung/PEPPOL).",
     "einvoice_enabled_checkbox": "Enable e-invoice module",
     "einvoice_profile_ok": "E-invoices use the address and tax registration from Business.",
     "einvoice_profile_missing": "E-invoices need these from Business:",

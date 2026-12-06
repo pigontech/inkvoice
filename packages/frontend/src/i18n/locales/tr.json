@@ -91,7 +91,7 @@
     "recurring": "Tekrarlanan",
     "customers": "Müşteriler",
     "products": "Ürünler",
-    "einvoices": "E-Rechnungen",
+    "einvoices": "E-faturalar",
     "expenses": "Giderler",
     "reports": "Raporlar",
     "settings": "Ayarlar",
@@ -558,7 +558,7 @@
     "no_matches_category": "Bu kategoride henüz ürün yok."
   },
   "einvoice": {
-    "title": "E-faturalar (E-Rechnung)",
+    "title": "E-faturalar",
     "emit": "Oluştur",
     "emit_success": "E-fatura oluşturuldu ({{format}})",
     "emit_with_issues": "E-fatura {{count}} doğrulama hatasıyla oluşturuldu. Şirket ayarlarını kontrol edin.",

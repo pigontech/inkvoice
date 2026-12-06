@@ -20,7 +20,7 @@ Manage your client directory. Each customer stores contact information and billi
 | **SIREN / SIRET** | French registration and establishment numbers, used for French e-invoicing |
 | **Notes** | Internal notes about the customer |
 
-> E-invoice fields only appear in the form when the **E-Rechnung module** is enabled in Settings. See [E-Invoicing (E-Rechnung)](/features/e-invoicing). The German fields (Steuernummer, Leitweg-ID) show for customers in Germany and the French ones (SIREN, SIRET) for customers in France. A customer without a country gets the fields of your business's country, and a field that already holds a value always shows.
+> E-invoice fields only appear in the form when the **E-invoice module** is enabled in Settings. See [E-Invoicing (E-Rechnung)](/features/e-invoicing). The German fields (Steuernummer, Leitweg-ID) show for customers in Germany and the French ones (SIREN, SIRET) for customers in France. A customer without a country gets the fields of your business's country, and a field that already holds a value always shows.
 
 ## Customer Detail View
 

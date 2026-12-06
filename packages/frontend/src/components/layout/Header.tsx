@@ -34,6 +34,8 @@ const PATH_KEY: Record<string, string> = {
   recurring: "nav.recurring",
   customers: "nav.customers",
   products: "nav.products",
+  expenses: "nav.expenses",
+  einvoices: "nav.einvoices",
   reports: "nav.reports",
   settings: "nav.settings",
   users: "nav.users",
@@ -76,7 +78,10 @@ export function Header({ onToggleSidebar }: HeaderProps) {
     const root = segments[0];
     // Pages added by plugins and overlays are named as in the sidebar.
     const key = PATH_KEY[root] ?? getNavItems().find((n) => n.to === `/${root}`)?.labelKey;
-    return key ? t(key) : root.charAt(0).toUpperCase() + root.slice(1);
+    if (key) return t(key);
+    // An unknown section is named from its path, "time-tracking" as "Time tracking".
+    const words = root.replace(/[-_]+/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
   }, [location.pathname, t]);
 
   return (

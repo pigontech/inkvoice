@@ -10,6 +10,7 @@ import { ArrowLeft, BookOpen, ExternalLink, ThumbsUp } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,6 +56,17 @@ export function PluginDetailView({ pluginId }: { pluginId: string }) {
   useEffect(() => {
     ensureFetched();
   }, [ensureFetched]);
+
+  const name = entries.find((p) => p.id === pluginId)?.name;
+  usePageTrail(
+    name
+      ? [
+          { label: t("nav.settings"), href: "/settings" },
+          { label: t("nav.plugins"), href: "/settings/plugins" },
+          { label: name },
+        ]
+      : null,
+  );
 
   if (!loaded) return null;
 

@@ -91,7 +91,7 @@
     "recurring": "Récurrences",
     "customers": "Clients",
     "products": "Produits",
-    "einvoices": "E-Rechnungen",
+    "einvoices": "Factures électroniques",
     "expenses": "Dépenses",
     "reports": "Rapports",
     "settings": "Paramètres",
@@ -558,7 +558,7 @@
     "no_matches_category": "Aucun produit dans cette catégorie pour l'instant."
   },
   "einvoice": {
-    "title": "Factures électroniques (E-Rechnung)",
+    "title": "Factures électroniques",
     "emit": "Générer",
     "emit_success": "Facture électronique générée ({{format}})",
     "emit_with_issues": "Facture électronique générée avec {{count}} erreur(s) de validation. Vérifiez les paramètres de l’entreprise.",
@@ -1045,7 +1045,7 @@
     "data_backup": "Sauvegarde",
     "einvoice_section": "Paramètres de facture électronique",
     "einvoice_enabled_label": "Module facture électronique",
-    "einvoice_enabled_hint": "Affiche le panneau E-Rechnung sur les factures, la boîte de réception des factures électroniques dans la barre latérale et les champs de facture électronique du client. Requis uniquement pour la facturation électronique allemande (ZUGFeRD/XRechnung/PEPPOL).",
+    "einvoice_enabled_hint": "Affiche le panneau Factures électroniques sur les factures, la boîte de réception des factures électroniques dans la barre latérale et les champs de facture électronique du client. Requis uniquement pour la facturation électronique allemande (ZUGFeRD/XRechnung/PEPPOL).",
     "einvoice_enabled_checkbox": "Activer le module facture électronique",
     "einvoice_profile_ok": "Les factures électroniques utilisent l'adresse et l'immatriculation fiscale de l'onglet Entreprise.",
     "einvoice_profile_missing": "Les factures électroniques ont besoin de ceci dans l'onglet Entreprise :",

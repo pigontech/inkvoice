@@ -15,6 +15,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, getAuthToken } from "@/api/client";
+import { usePageTrail } from "@/components/layout/page-trail";
 import { CodeEditor, type CodeEditorHandle } from "@/components/shared/CodeEditor";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormField } from "@/components/shared/FormField";
@@ -686,6 +687,13 @@ function TemplateEditor({
 }) {
   const { t } = useTranslation();
   const source = template ?? initial;
+  usePageTrail([
+    { label: t("nav.settings"), href: "/settings" },
+    { label: t("nav.templates"), href: "/settings/templates" },
+    {
+      label: template ? template.name || t("templates.edit_template") : t("templates.new_template"),
+    },
+  ]);
   const [name, setName] = useState(source?.name || "");
   const [description, setDescription] = useState(source?.description || "");
   const [htmlContent, setHtmlContent] = useState(source?.html_content || "");
