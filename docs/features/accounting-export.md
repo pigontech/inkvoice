@@ -161,6 +161,6 @@ The revenue accounts are DATEV automatic accounts, so DATEV splits off the VAT i
 
 ### Rules
 
-- The base currency must be **EUR**. Invoices in another currency are booked in EUR at the invoice's exchange rate, with the currency named in the Buchungstext.
+- The reporting currency (**Settings → General**, formerly base currency) must be **EUR**. Invoices in another currency are booked in EUR at the invoice's exchange rate, with the currency named in the Buchungstext.
 - A file covers **one fiscal year**, following your fiscal-year start month, because DATEV dates carry no year.
 - The file is Windows-1252 with `;` separators and a decimal comma, as DATEV expects. Bookings are not locked (Festschreibung 0), so your advisor can still correct them.

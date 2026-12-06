@@ -317,7 +317,7 @@ export function validateDatevOptions(opts: DatevOptions, fiscalStartMonth: numbe
     throw new HttpError(400, msg);
   };
   if (getBaseCurrency().toUpperCase() !== "EUR") {
-    bad("DATEV export needs EUR as the base currency");
+    bad("DATEV export needs EUR as the reporting currency");
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.from) || !/^\d{4}-\d{2}-\d{2}$/.test(opts.to)) {
     bad("Choose a date range");

@@ -9,7 +9,7 @@ above €800k) and **2028** (all businesses).
 ## Opt-in module
 
 E-Rechnung is **disabled by default** and invisible unless you turn it on — non-German users
-never see the E-Rechnung UI. Enable it under **Settings → E-Rechnung (e-invoice)**:
+never see the E-Rechnung UI. Enable it under **Settings → E-invoicing**:
 
 - Shows the **E-Rechnung panel** on every invoice detail view
 - Adds the **E-Rechnungen** inbox to the sidebar (`/einvoices`)
@@ -39,7 +39,7 @@ print:
 - Company name, email, phone and **IBAN/BIC** (payment instructions in the e-invoice).
   XRechnung also requires a phone number and an email address.
 
-With the module on, **Settings → General → E-Rechnung** names anything still missing there and
+With the module on, **Settings → E-invoicing** names anything still missing there and
 holds the **Default format** (ZUGFeRD or XRechnung) and the **Kleinunternehmer (§ 19 UStG)**
 switch: a Kleinunternehmer's 0 % lines are emitted as VAT category `E` with the exemption
 reason "Kleinunternehmer gemäß § 19 UStG" and the § 19 note.

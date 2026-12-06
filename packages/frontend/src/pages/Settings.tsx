@@ -41,7 +41,7 @@ import { useDirty } from "@/hooks/use-unsaved-changes";
 import { type Language, languages, useTranslation } from "@/i18n";
 import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/company-details";
 import { formatApiError } from "@/lib/format-api-error";
-import { safeLocale } from "@/lib/utils";
+import { REGION_PRESETS, regionOptions } from "@/lib/region-presets";
 import ProductSettings from "@/pages/ProductSettings";
 import { getSettingsTabs } from "@/pages/settings-tab-registry";
 import Templates from "@/pages/Templates";
@@ -76,12 +76,14 @@ const BASE_SETTINGS_TABS = [
   "business",
   "invoicing",
   "tax",
+  "einvoicing",
   "email",
   "payments",
   "reminders",
   "products",
   "templates",
   "api",
+  "data",
 ] as const;
 type SettingsTab = string; // Validated dynamically via the tab registry + base set.
 
@@ -243,6 +245,11 @@ export default function Settings() {
 
   const set = (key: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setSettings({ ...settings, [key]: e.target.value });
+
+  const regions = useMemo(
+    () => regionOptions(language, settings.locale),
+    [language, settings.locale],
+  );
 
   // A state or province only where addresses carry one, or where one is set.
   const showState =
@@ -432,12 +439,14 @@ export default function Settings() {
             { value: "business", label: t("settings.tab_business") },
             { value: "invoicing", label: t("settings.tab_invoicing") },
             { value: "tax", label: t("settings.tab_tax") },
+            { value: "einvoicing", label: t("settings.tab_einvoicing") },
             { value: "email", label: t("settings.tab_email") },
             { value: "payments", label: t("settings.tab_payments") },
             { value: "reminders", label: t("settings.tab_reminders") },
             { value: "products", label: t("settings.tab_products") },
             { value: "templates", label: t("settings.tab_templates") },
             { value: "api", label: t("settings.tab_api") },
+            { value: "data", label: t("settings.tab_data") },
             ...getSettingsTabs()
               .filter((tab) => !(tab.hidden?.() ?? false))
               .map((tab) => ({ value: tab.id, label: t(tab.label) })),
@@ -477,53 +486,35 @@ export default function Settings() {
                   ))}
                 </NativeSelect>
               </FormField>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label={t("settings.currency")}>
-                  <CurrencyCombobox
-                    value={settings.currency || "USD"}
-                    onChange={(code) => setSettings({ ...settings, currency: code })}
-                  />
-                </FormField>
-                <FormField label={t("settings.locale")} hint={t("settings.locale_hint")}>
-                  <Input
-                    value={settings.locale || ""}
-                    onChange={set("locale")}
-                    placeholder="en-US"
-                  />
-                </FormField>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  label={t("settings.base_currency")}
-                  hint={t("settings.base_currency_hint")}
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.region_section")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <FormField label={t("settings.locale")} hint={t("settings.locale_hint")}>
+                <NativeSelect
+                  value={settings.locale || "en-US"}
+                  onChange={(e) => {
+                    const preset = REGION_PRESETS[e.target.value];
+                    setSettings({
+                      ...settings,
+                      locale: e.target.value,
+                      ...(preset?.date ? { date_format: preset.date } : {}),
+                      ...(preset?.number ? { number_format: preset.number } : {}),
+                    });
+                  }}
                 >
-                  <CurrencyCombobox
-                    value={settings.base_currency || settings.currency || "USD"}
-                    onChange={(code) => setSettings({ ...settings, base_currency: code })}
-                  />
-                </FormField>
-                <FormField
-                  label={t("settings.auto_fetch_rates")}
-                  hint={t("settings.auto_fetch_rates_hint")}
-                  group
-                >
-                  <label className="flex items-center gap-2 h-9">
-                    <Checkbox
-                      checked={settings.exchange_rate_auto_fetch === "true"}
-                      onCheckedChange={(checked) =>
-                        setSettings({
-                          ...settings,
-                          exchange_rate_auto_fetch: checked ? "true" : "false",
-                        })
-                      }
-                    />
-                    <span className="text-sm text-muted-foreground">
-                      {t("settings.auto_fetch_rates_label")}
-                    </span>
-                  </label>
-                </FormField>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+                  {regions.map((region) => (
+                    <option key={region.code} value={region.code}>
+                      {region.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormField>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FormField label={t("settings.date_format")}>
                   <NativeSelect
                     value={settings.date_format || "YYYY-MM-DD"}
@@ -540,9 +531,9 @@ export default function Settings() {
                     value={settings.number_format || "1,000.00"}
                     onChange={(e) => setSettings({ ...settings, number_format: e.target.value })}
                   >
-                    <option value="1,000.00">1,000.00 (US/UK)</option>
-                    <option value="1.000,00">1.000,00 (EU)</option>
-                    <option value="1 000,00">1 000,00 (FR)</option>
+                    <option value="1,000.00">1,000.00</option>
+                    <option value="1.000,00">1.000,00</option>
+                    <option value="1 000,00">1 000,00</option>
                   </NativeSelect>
                 </FormField>
               </div>
@@ -557,7 +548,7 @@ export default function Settings() {
                   }
                 >
                   {Array.from({ length: 12 }, (_, i) => {
-                    const monthName = new Intl.DateTimeFormat(safeLocale(settings.locale), {
+                    const monthName = new Intl.DateTimeFormat(language, {
                       month: "long",
                     }).format(new Date(2000, i, 1));
                     return (
@@ -571,6 +562,53 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.currencies_section")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label={t("settings.currency")} hint={t("settings.currency_hint")}>
+                  <CurrencyCombobox
+                    value={settings.currency || "USD"}
+                    onChange={(code) => setSettings({ ...settings, currency: code })}
+                  />
+                </FormField>
+                <FormField
+                  label={t("settings.base_currency")}
+                  hint={t("settings.base_currency_hint")}
+                >
+                  <CurrencyCombobox
+                    value={settings.base_currency || settings.currency || "USD"}
+                    onChange={(code) => setSettings({ ...settings, base_currency: code })}
+                  />
+                </FormField>
+              </div>
+              <FormField
+                label={t("settings.auto_fetch_rates")}
+                hint={t("settings.auto_fetch_rates_hint")}
+                group
+              >
+                <label className="flex items-center gap-2">
+                  <Checkbox
+                    checked={settings.exchange_rate_auto_fetch === "true"}
+                    onCheckedChange={(checked) =>
+                      setSettings({
+                        ...settings,
+                        exchange_rate_auto_fetch: checked ? "true" : "false",
+                      })
+                    }
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    {t("settings.auto_fetch_rates_label")}
+                  </span>
+                </label>
+              </FormField>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="einvoicing" className="max-w-3xl">
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-sm">{t("settings.einvoice_section")}</CardTitle>
@@ -636,7 +674,9 @@ export default function Settings() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
 
+        <TabsContent value="data" className="max-w-3xl">
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-sm">{t("settings.data_backup")}</CardTitle>
@@ -664,57 +704,37 @@ export default function Settings() {
 
           {/* A deployment can disable restore and wipe; the backend then refuses them. */}
           {settings.destructive_db_ops !== "false" && (
-            <>
-              <Card className="mt-4">
-                <CardHeader>
-                  <CardTitle className="text-sm">{t("settings.restore_section")}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    {t("settings.restore_description")}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      id="restore-file-input"
-                      type="file"
-                      accept=".db,application/octet-stream"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0] ?? null;
-                        setRestoreFile(f);
-                        if (f) setRestoreConfirmOpen(true);
-                        e.target.value = "";
-                      }}
-                    />
-                    <Button
-                      variant="outline"
-                      disabled={restoreBusy}
-                      onClick={() => document.getElementById("restore-file-input")?.click()}
-                    >
-                      <Upload className="h-4 w-4 mr-2" /> {t("settings.restore_button")}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="mt-4 border-destructive/50">
-                <CardHeader>
-                  <CardTitle className="text-sm">{t("settings.wipe_section")}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    {t("settings.wipe_description")}
-                  </p>
+            <Card className="mt-4">
+              <CardHeader>
+                <CardTitle className="text-sm">{t("settings.restore_section")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                  {t("settings.restore_description")}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    id="restore-file-input"
+                    type="file"
+                    accept=".db,application/octet-stream"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] ?? null;
+                      setRestoreFile(f);
+                      if (f) setRestoreConfirmOpen(true);
+                      e.target.value = "";
+                    }}
+                  />
                   <Button
-                    variant="destructive"
-                    disabled={wipeBusy}
-                    onClick={() => setWipeConfirmOpen(true)}
+                    variant="outline"
+                    disabled={restoreBusy}
+                    onClick={() => document.getElementById("restore-file-input")?.click()}
                   >
-                    <Trash2 className="h-4 w-4 mr-2" /> {t("settings.wipe_button")}
+                    <Upload className="h-4 w-4 mr-2" /> {t("settings.restore_button")}
                   </Button>
-                </CardContent>
-              </Card>
-            </>
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           <Card className="mt-4">
@@ -752,6 +772,26 @@ export default function Settings() {
               )}
             </CardContent>
           </Card>
+
+          {settings.destructive_db_ops !== "false" && (
+            <Card className="mt-4 border-destructive/50">
+              <CardHeader>
+                <CardTitle className="text-sm">{t("settings.wipe_section")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                  {t("settings.wipe_description")}
+                </p>
+                <Button
+                  variant="destructive"
+                  disabled={wipeBusy}
+                  onClick={() => setWipeConfirmOpen(true)}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" /> {t("settings.wipe_button")}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
           <ConfirmDialog
             open={demoResetConfirmOpen}
