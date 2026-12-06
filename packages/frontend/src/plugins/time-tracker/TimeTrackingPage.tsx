@@ -821,7 +821,7 @@ function EntryDialog({
             <Input value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="flex gap-3">
-            <div className="space-y-1 flex-1">
+            <div className="min-w-0 flex-1 space-y-1">
               <Label>{t("time_tracker.started")}</Label>
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
@@ -1214,11 +1214,11 @@ function InvoiceFromUnbilled({
           </p>
         )}
         <div className="flex gap-3">
-          <div className="space-y-1 flex-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <Label>{t("time_tracker.from")}</Label>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           </div>
-          <div className="space-y-1 flex-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <Label>{t("time_tracker.to")}</Label>
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>

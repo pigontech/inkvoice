@@ -298,7 +298,7 @@ export default function CustomerForm({ onSave }: Props) {
                 <Input value={form.address_line2} onChange={set("address_line2")} />
               </FormField>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <FormField label={t("customers.city")}>
                   <Input value={form.city} onChange={set("city")} />
                 </FormField>
@@ -663,7 +663,7 @@ export default function CustomerForm({ onSave }: Props) {
         {isEdit && stats && (
           <div className="space-y-6">
             {/* Stat Cards */}
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Card>
                 <CardContent className="pt-4 pb-3">
                   <div className="flex items-center gap-2 text-muted-foreground mb-1">

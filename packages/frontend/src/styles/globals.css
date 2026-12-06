@@ -338,7 +338,8 @@
 
   /* Custom select styling */
   .form-select {
-    @apply flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 py-1 text-sm outline-none transition-colors;
+    /* 16px on phones like text fields, so iOS doesn't zoom in on focus. */
+    @apply flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 py-1 text-base outline-none transition-colors md:text-sm dark:bg-input/30;
     @apply focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50;
     @apply disabled:pointer-events-none disabled:opacity-50;
     @apply aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20;
