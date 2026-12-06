@@ -11,6 +11,7 @@ import {
   isValidRange,
   matchPreset,
   presetRange,
+  weekStartsOn,
 } from "@/lib/date-range";
 import { parseFiscalYearStartMonth } from "@/lib/fiscal-year";
 import { cn, formatDate, getCurrentLocale } from "@/lib/utils";
@@ -26,9 +27,13 @@ interface DateRangeFilterProps {
    * button while a range is set and leave out the separate clear button.
    */
   clearInChips?: boolean;
+  /** The presets to offer; a list's month, quarter and year ones by default. */
+  presets?: readonly DateRangePreset[];
 }
 
 const PRESET_LABEL_KEYS: Record<DateRangePreset, string> = {
+  "this-week": "date_range.this_week",
+  "last-week": "date_range.last_week",
   "this-month": "date_range.this_month",
   "last-month": "date_range.last_month",
   "this-quarter": "date_range.this_quarter",
@@ -36,6 +41,12 @@ const PRESET_LABEL_KEYS: Record<DateRangePreset, string> = {
   "this-year": "date_range.this_year",
   "last-year": "date_range.last_year",
 };
+
+/** The day weeks start on in the business's region. */
+function useWeekStart() {
+  const region = useSettingsStore((s) => s.settings.locale);
+  return weekStartsOn(region || getCurrentLocale());
+}
 
 /**
  * What a date filter shows for `value`: "This year" for a preset, the dates
@@ -46,8 +57,9 @@ export function useDateRangeLabel(value: DateRange): { label: string; active: bo
   const fiscalStartMonth = useSettingsStore((s) =>
     parseFiscalYearStartMonth(s.settings.fiscal_year_start_month),
   );
+  const weekStart = useWeekStart();
   const locale = getCurrentLocale();
-  const preset = matchPreset(value, fiscalStartMonth);
+  const preset = matchPreset(value, fiscalStartMonth, undefined, weekStart);
 
   let label: string;
   if (preset === "all") label = t("date_range.all_time");
@@ -64,11 +76,17 @@ export function useDateRangeLabel(value: DateRange): { label: string; active: bo
  * and a custom start and end that apply together. The label is derived from
  * `value`, so a range set elsewhere (a saved filter) shows up here too.
  */
-export function DateRangeFilter({ value, onChange, clearInChips }: DateRangeFilterProps) {
+export function DateRangeFilter({
+  value,
+  onChange,
+  clearInChips,
+  presets: presetIds = DATE_RANGE_PRESETS,
+}: DateRangeFilterProps) {
   const { t } = useTranslation();
   const fiscalStartMonth = useSettingsStore((s) =>
     parseFiscalYearStartMonth(s.settings.fiscal_year_start_month),
   );
+  const weekStart = useWeekStart();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange>(value);
   const fromId = useId();
@@ -77,8 +95,8 @@ export function DateRangeFilter({ value, onChange, clearInChips }: DateRangeFilt
   const locale = getCurrentLocale();
   const presets = useMemo(
     () =>
-      DATE_RANGE_PRESETS.map((id) => {
-        const range = presetRange(id, fiscalStartMonth);
+      presetIds.map((id) => {
+        const range = presetRange(id, fiscalStartMonth, undefined, weekStart);
         return {
           id,
           label: t(PRESET_LABEL_KEYS[id]),
@@ -86,10 +104,10 @@ export function DateRangeFilter({ value, onChange, clearInChips }: DateRangeFilt
           hint: formatDateSpan(range.from, range.to, locale),
         };
       }),
-    [t, fiscalStartMonth, locale],
+    [t, presetIds, fiscalStartMonth, weekStart, locale],
   );
 
-  const active = matchPreset(value, fiscalStartMonth);
+  const active = matchPreset(value, fiscalStartMonth, undefined, weekStart);
   const { label, active: hasFilter } = useDateRangeLabel(value);
   const highlight = clearInChips && hasFilter;
 

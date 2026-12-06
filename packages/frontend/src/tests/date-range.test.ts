@@ -2,7 +2,13 @@
 // how a stored range maps back to a preset, and how a range is labelled.
 
 import { describe, expect, test } from "bun:test";
-import { formatDateSpan, isValidRange, matchPreset, presetRange } from "@/lib/date-range";
+import {
+  formatDateSpan,
+  isValidRange,
+  matchPreset,
+  presetRange,
+  weekStartsOn,
+} from "@/lib/date-range";
 
 const NOV_15_2026 = new Date(2026, 10, 15);
 
@@ -39,6 +45,41 @@ describe("presetRange", () => {
       from: "2025-04-01",
       to: "2026-03-31",
     });
+  });
+});
+
+describe("week presets", () => {
+  // November 15, 2026 is a Sunday: the last day of a Monday week, the first
+  // of a Sunday one.
+  test("start on the given day", () => {
+    expect(presetRange("this-week", 1, NOV_15_2026, 1)).toEqual({
+      from: "2026-11-09",
+      to: "2026-11-15",
+    });
+    expect(presetRange("this-week", 1, NOV_15_2026, 0)).toEqual({
+      from: "2026-11-15",
+      to: "2026-11-21",
+    });
+    expect(presetRange("last-week", 1, NOV_15_2026, 1)).toEqual({
+      from: "2026-11-02",
+      to: "2026-11-08",
+    });
+  });
+
+  test("are matched back", () => {
+    expect(matchPreset({ from: "2026-11-09", to: "2026-11-15" }, 1, NOV_15_2026, 1)).toBe(
+      "this-week",
+    );
+    // A Sunday week: the same dates are no week at all.
+    expect(matchPreset({ from: "2026-11-09", to: "2026-11-15" }, 1, NOV_15_2026, 0)).toBe("custom");
+    expect(matchPreset({ from: "2026-11-08", to: "2026-11-14" }, 1, NOV_15_2026, 0)).toBe(
+      "last-week",
+    );
+  });
+
+  test("weeks start on Monday without week data", () => {
+    expect(weekStartsOn("not a locale")).toBe(1);
+    expect(weekStartsOn("de-DE")).toBe(1);
   });
 });
 

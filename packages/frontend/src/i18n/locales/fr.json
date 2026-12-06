@@ -1591,6 +1591,8 @@
   },
   "date_range": {
     "all_time": "Toute la période",
+    "this_week": "Cette semaine",
+    "last_week": "La semaine dernière",
     "this_month": "Ce mois-ci",
     "last_month": "Le mois dernier",
     "this_quarter": "Ce trimestre",

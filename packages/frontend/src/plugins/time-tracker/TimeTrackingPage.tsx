@@ -2,23 +2,25 @@
 // table, and "create invoice from unbilled time". Wrapped in PluginGuard by the
 // route registration, so it only renders when the plugin is enabled.
 
-import { Clock, Pencil, Play, Plus, RotateCcw, Square, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Archive, ArchiveRestore, Clock, Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
+import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -26,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -40,7 +43,8 @@ import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime, todayIso } from "@/lib/date";
-import { formatCurrency } from "@/lib/utils";
+import type { DateRange, DateRangePreset } from "@/lib/date-range";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
 import { type TtProject, type TtSummaryRow, type TtTimeEntry, ttApi } from "./api";
@@ -67,6 +71,20 @@ function todayISO(): string {
     d.getDate(),
   ).padStart(2, "0")}`;
 }
+
+/**
+ * A range of local calendar days as the UTC timestamps entries start at, so
+ * "to" takes in the whole last day (a bare date would stop at its midnight).
+ */
+function rangeBounds(range: DateRange): { from?: string; to?: string } {
+  return {
+    from: range.from ? new Date(`${range.from}T00:00:00`).toISOString() : undefined,
+    to: range.to ? new Date(`${range.to}T23:59:59.999`).toISOString() : undefined,
+  };
+}
+
+/** Time is tracked in weeks and billed in months. */
+const PERIOD_PRESETS: DateRangePreset[] = ["this-week", "last-week", "this-month", "last-month"];
 
 // Mirrors the backend summary formula: running entries are excluded, unbilled
 // amount is hours times the entry rate (falling back to the project default).
@@ -164,8 +182,7 @@ export default function TimeTrackingPage() {
   const [active, setActive] = useState<TtTimeEntry | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [filterProject, setFilterProject] = useState<string>("all");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [range, setRange] = useState<DateRange>({});
   const [userIdFilter, setUserIdFilter] = useState("all");
   const [users, setUsers] = useState<
     { id: string; username: string; display_name: string | null }[]
@@ -191,11 +208,10 @@ export default function TimeTrackingPage() {
       await ttApi.listEntries({
         project_id: filterProject === "all" ? undefined : filterProject,
         user_id: isAdmin && userIdFilter !== "all" ? userIdFilter : undefined,
-        from: from || undefined,
-        to: to ? `${to}T23:59:59` : undefined,
+        ...rangeBounds(range),
       }),
     );
-  }, [filterProject, userIdFilter, isAdmin, from, to]);
+  }, [filterProject, userIdFilter, isAdmin, range]);
 
   const loadSummary = useCallback(async () => {
     setSummary(await ttApi.summary());
@@ -279,8 +295,7 @@ export default function TimeTrackingPage() {
         entries={entries}
         projects={activeProjects}
         filterProject={filterProject}
-        from={from}
-        to={to}
+        range={range}
         now={now}
         hasActive={!!active}
         isAdmin={isAdmin}
@@ -288,8 +303,7 @@ export default function TimeTrackingPage() {
         userIdFilter={userIdFilter}
         onFilterProject={setFilterProject}
         onUserFilter={setUserIdFilter}
-        onFrom={setFrom}
-        onTo={setTo}
+        onRange={setRange}
         onResume={() => {
           loadActive();
           loadEntries();
@@ -359,7 +373,7 @@ function TimerWidget({
     }
     const today = todayISO();
     ttApi
-      .summary({ from: today, to: `${today}T23:59:59` })
+      .summary(rangeBounds({ from: today, to: today }))
       .then((rows) => setTodaySeconds(rows.reduce((s, r) => s + r.total_seconds, 0)))
       .catch(() => setTodaySeconds(0));
   }, [active]);
@@ -455,6 +469,32 @@ function TimerWidget({
   );
 }
 
+/** A small icon button named by its tooltip. */
+function IconAction({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+    >
+      {children}
+    </Button>
+  );
+}
+
 function ProjectsManager({
   projects,
   summary,
@@ -472,10 +512,12 @@ function ProjectsManager({
 }) {
   const { t } = useTranslation();
   const currency = useTtCurrency();
+  const archivedId = useId();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TtProject | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TtProject | null>(null);
   const [busy, setBusy] = useState(false);
+  const hasArchived = projects.some((p) => p.is_archived);
 
   const summaryByProject = useMemo(() => new Map(summary.map((r) => [r.project_id, r])), [summary]);
 
@@ -502,12 +544,17 @@ function ProjectsManager({
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
+      <CardHeader className="items-center">
         <CardTitle className="text-base">{t("time_tracker.projects")}</CardTitle>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={onToggleArchived}>
-            {t("time_tracker.show_archived")}
-          </Button>
+        <CardAction className="flex items-center gap-3">
+          {hasArchived && (
+            <div className="flex items-center gap-2">
+              <Switch id={archivedId} checked={showArchived} onCheckedChange={onToggleArchived} />
+              <Label htmlFor={archivedId} className="text-xs font-normal text-muted-foreground">
+                {t("time_tracker.show_archived")}
+              </Label>
+            </div>
+          )}
           {isAdmin && (
             <Button
               variant="outline"
@@ -521,7 +568,7 @@ function ProjectsManager({
               {t("time_tracker.add_project")}
             </Button>
           )}
-        </div>
+        </CardAction>
       </CardHeader>
       <CardContent>
         {visible.length === 0 ? (
@@ -557,28 +604,33 @@ function ProjectsManager({
                   </div>
                   {isAdmin && (
                     <div className="flex items-center gap-1 shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="sm"
+                      <IconAction
+                        label={t("time_tracker.edit_project")}
                         onClick={() => {
                           setEditTarget(p);
                           setDialogOpen(true);
                         }}
-                        aria-label={t("time_tracker.edit_project")}
                       >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => archive(p)}>
-                        {p.is_archived ? t("time_tracker.unarchive") : t("time_tracker.archive")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
+                        <Pencil className="h-3.5 w-3.5" />
+                      </IconAction>
+                      <IconAction
+                        label={
+                          p.is_archived ? t("time_tracker.unarchive") : t("time_tracker.archive")
+                        }
+                        onClick={() => archive(p)}
+                      >
+                        {p.is_archived ? (
+                          <ArchiveRestore className="h-3.5 w-3.5" />
+                        ) : (
+                          <Archive className="h-3.5 w-3.5" />
+                        )}
+                      </IconAction>
+                      <IconAction
+                        label={t("time_tracker.delete")}
                         onClick={() => setDeleteTarget(p)}
-                        title={t("time_tracker.delete")}
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </IconAction>
                     </div>
                   )}
                 </div>
@@ -889,8 +941,7 @@ function EntriesTable({
   entries,
   projects,
   filterProject,
-  from,
-  to,
+  range,
   now,
   hasActive,
   isAdmin,
@@ -898,16 +949,14 @@ function EntriesTable({
   userIdFilter,
   onFilterProject,
   onUserFilter,
-  onFrom,
-  onTo,
+  onRange,
   onResume,
   onChanged,
 }: {
   entries: TtTimeEntry[];
   projects: TtProject[];
   filterProject: string;
-  from: string;
-  to: string;
+  range: DateRange;
   now: number;
   hasActive: boolean;
   isAdmin: boolean;
@@ -915,8 +964,7 @@ function EntriesTable({
   userIdFilter: string;
   onFilterProject: (v: string) => void;
   onUserFilter: (v: string) => void;
-  onFrom: (v: string) => void;
-  onTo: (v: string) => void;
+  onRange: (range: DateRange) => void;
   onResume: () => void;
   onChanged: () => void;
 }) {
@@ -972,69 +1020,48 @@ function EntriesTable({
               {t("time_tracker.add_entry")}
             </Button>
           </div>
-          <div className="flex items-end gap-2 flex-wrap">
-            <FormField label={t("time_tracker.project")}>
-              <Select value={filterProject} onValueChange={(v) => onFilterProject(v ?? "all")}>
-                <SelectTrigger className="w-44">
-                  <SelectValue>
-                    {filterProject === "all"
-                      ? t("time_tracker.all_projects")
-                      : projects.find((p) => p.id === filterProject)?.name}
-                  </SelectValue>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Select value={filterProject} onValueChange={(v) => onFilterProject(v ?? "all")}>
+              <SelectTrigger className="w-44" aria-label={t("time_tracker.project")}>
+                <SelectValue>
+                  {filterProject === "all"
+                    ? t("time_tracker.all_projects")
+                    : projects.find((p) => p.id === filterProject)?.name}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("time_tracker.all_projects")}</SelectItem>
+                {projects.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {isAdmin && (
+              <Select
+                value={userIdFilter}
+                onValueChange={(v) => onUserFilter(v ?? "all")}
+                // The trigger shows the user's name, not the raw id.
+                items={[
+                  { value: "all", label: t("time_tracker.all_users") },
+                  ...users.map((u) => ({ value: u.id, label: u.display_name || u.username })),
+                ]}
+              >
+                <SelectTrigger className="w-44" aria-label={t("time_tracker.user")}>
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t("time_tracker.all_projects")}</SelectItem>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
+                  <SelectItem value="all">{t("time_tracker.all_users")}</SelectItem>
+                  {users.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.display_name || u.username}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </FormField>
-            {isAdmin && (
-              <FormField label={t("time_tracker.user")}>
-                <Select
-                  value={userIdFilter}
-                  onValueChange={(v) => onUserFilter(v ?? "all")}
-                  // The trigger shows the user's name, not the raw id.
-                  items={[
-                    { value: "all", label: t("time_tracker.all_users") },
-                    ...users.map((u) => ({ value: u.id, label: u.display_name || u.username })),
-                  ]}
-                >
-                  <SelectTrigger className="w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t("time_tracker.all_users")}</SelectItem>
-                    {users.map((u) => (
-                      <SelectItem key={u.id} value={u.id}>
-                        {u.display_name || u.username}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
             )}
-            <FormField label={t("time_tracker.from")}>
-              <DatePicker
-                value={from}
-                max={to || undefined}
-                clearable
-                onChange={onFrom}
-                className="w-40"
-              />
-            </FormField>
-            <FormField label={t("time_tracker.to")}>
-              <DatePicker
-                value={to}
-                min={from || undefined}
-                clearable
-                onChange={onTo}
-                className="w-40"
-              />
-            </FormField>
+            <DateRangeFilter value={range} onChange={onRange} presets={PERIOD_PRESETS} />
           </div>
         </div>
       </CardHeader>
@@ -1066,7 +1093,7 @@ function EntriesTable({
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{e.description || "-"}</TableCell>
-                  <TableCell>{e.started_at.slice(0, 10)}</TableCell>
+                  <TableCell>{formatDate(e.started_at)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {e.ended_at ? (
                       formatDuration(e.duration_seconds)
@@ -1090,38 +1117,30 @@ function EntriesTable({
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {!e.is_billed && e.ended_at && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => resume(e)}
-                          disabled={hasActive}
-                          title={t("time_tracker.resume")}
-                        >
-                          <RotateCcw className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {!e.is_billed && e.ended_at && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setEditTarget(e);
-                            setDialogOpen(true);
-                          }}
-                          title={t("time_tracker.edit")}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {!e.is_billed && e.ended_at && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteTarget(e)}
-                          title={t("time_tracker.delete")}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
+                        <>
+                          <IconAction
+                            label={t("time_tracker.resume")}
+                            onClick={() => resume(e)}
+                            disabled={hasActive}
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                          </IconAction>
+                          <IconAction
+                            label={t("time_tracker.edit")}
+                            onClick={() => {
+                              setEditTarget(e);
+                              setDialogOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </IconAction>
+                          <IconAction
+                            label={t("time_tracker.delete")}
+                            onClick={() => setDeleteTarget(e)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                          </IconAction>
+                        </>
                       )}
                     </div>
                   </TableCell>
@@ -1178,17 +1197,34 @@ function InvoiceFromUnbilled({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [customerId, setCustomerId] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [range, setRange] = useState<DateRange>({});
+  // The totals for the period; the page's summary covers all time.
+  const [periodSummary, setPeriodSummary] = useState<TtSummaryRow[] | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!range.from && !range.to) {
+      setPeriodSummary(null);
+      return;
+    }
+    let stale = false;
+    ttApi
+      .summary(rangeBounds(range))
+      .then((rows) => !stale && setPeriodSummary(rows))
+      .catch(() => !stale && setPeriodSummary([]));
+    return () => {
+      stale = true;
+    };
+    // The page's summary changes after time is billed: refresh with it.
+  }, [range, summary]);
+
   const preview = useMemo(() => {
-    const rows = summary.filter((r) => r.customer_id === customerId);
+    const rows = (periodSummary ?? summary).filter((r) => r.customer_id === customerId);
     return {
       unbilled: rows.reduce((s, r) => s + r.unbilled_seconds, 0),
       amount: rows.reduce((s, r) => s + r.unbilled_amount, 0),
     };
-  }, [summary, customerId]);
+  }, [periodSummary, summary, customerId]);
 
   const create = async () => {
     if (!customerId) return;
@@ -1196,8 +1232,7 @@ function InvoiceFromUnbilled({
     try {
       const res = await ttApi.createInvoice({
         customer_id: customerId,
-        from: from || undefined,
-        to: to || undefined,
+        ...rangeBounds(range),
         // The user's calendar day. The server only knows the UTC date, which
         // is already tomorrow in the evening west of UTC.
         issue_date: todayIso(),
@@ -1232,14 +1267,9 @@ function InvoiceFromUnbilled({
               : t("time_tracker.no_unbilled")}
           </p>
         )}
-        <div className="flex gap-3">
-          <FormField label={t("time_tracker.from")} className="min-w-0 flex-1">
-            <DatePicker value={from} max={to || undefined} clearable onChange={setFrom} />
-          </FormField>
-          <FormField label={t("time_tracker.to")} className="min-w-0 flex-1">
-            <DatePicker value={to} min={from || undefined} clearable onChange={setTo} />
-          </FormField>
-        </div>
+        <FormField label={t("time_tracker.period")} group>
+          <DateRangeFilter value={range} onChange={setRange} presets={PERIOD_PRESETS} />
+        </FormField>
         <Button
           onClick={create}
           disabled={!customerId || preview.unbilled <= 0 || busy}

@@ -20,6 +20,7 @@ import {
   subscribeRecentlyViewed,
 } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
+import { getNavItems } from "@/nav-registry";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface HeaderProps {
@@ -73,7 +74,8 @@ export function Header({ onToggleSidebar }: HeaderProps) {
     const segments = location.pathname.split("/").filter(Boolean);
     if (segments.length === 0) return t("nav.dashboard");
     const root = segments[0];
-    const key = PATH_KEY[root];
+    // Pages added by plugins and overlays are named as in the sidebar.
+    const key = PATH_KEY[root] ?? getNavItems().find((n) => n.to === `/${root}`)?.labelKey;
     return key ? t(key) : root.charAt(0).toUpperCase() + root.slice(1);
   }, [location.pathname, t]);
 

@@ -47,15 +47,19 @@ A plugin can be blocked from enabling for five reasons:
 Track time against projects and turn unbilled hours into draft invoices.
 
 - **Projects** group time by client work. A project can be linked to a
-  customer with a default hourly rate. Project management is admin-only.
+  customer with a default hourly rate. Project management is admin-only. An
+  archived project leaves the timer and the project list until **Show
+  archived** is on.
 - **Timer**: start/stop a personal timer from the Time Tracking page. One
   running timer per user.
 - **Entries**: manual or timer-captured time with duration, rate, and
   billable flag. Non-admin users see and edit only their own entries;
-  admins see and manage all entries.
+  admins see and manage all entries. The list filters by project, user (admins)
+  and period, such as this week or last month.
 - **Summary**: per-project totals (total, billable, unbilled time and value).
-- **Invoice from unbilled time**: pick a customer and date range to create a
+- **Invoice from unbilled time**: pick a customer and a period to create a
   draft invoice from unbilled billable time (one line per project and rate).
+  The period takes in whole days in your time zone, the last one included.
   Requires invoice creation permission. Entries are marked billed and linked
   to the invoice.
 

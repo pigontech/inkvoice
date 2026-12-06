@@ -1591,6 +1591,8 @@
   },
   "date_range": {
     "all_time": "Tüm zamanlar",
+    "this_week": "Bu hafta",
+    "last_week": "Geçen hafta",
     "this_month": "Bu ay",
     "last_month": "Geçen ay",
     "this_quarter": "Bu çeyrek",

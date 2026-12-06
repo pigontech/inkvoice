@@ -1591,6 +1591,8 @@
   },
   "date_range": {
     "all_time": "Desde siempre",
+    "this_week": "Esta semana",
+    "last_week": "La semana pasada",
     "this_month": "Este mes",
     "last_month": "Mes anterior",
     "this_quarter": "Este trimestre",
