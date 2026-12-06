@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -12,6 +12,7 @@ import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
 import { MoneyInput } from "@/components/shared/MoneyInput";
+import { SuggestInput } from "@/components/shared/SuggestInput";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,29 +21,31 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
-import { isPositive, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
+import { maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
+import { formatCurrency } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
   onSave: () => void;
 }
 
+/** Offered in the user's language after the categories used before. */
 const DEFAULT_CATEGORIES = [
-  "Office",
-  "Travel",
-  "Meals",
-  "Software",
-  "Equipment",
-  "Marketing",
-  "Utilities",
-  "Rent",
-  "Professional Services",
-  "Other",
+  "office",
+  "travel",
+  "meals",
+  "software",
+  "equipment",
+  "marketing",
+  "utilities",
+  "rent",
+  "professional_services",
+  "other",
 ];
 
 export default function ExpenseForm({ onSave }: Props) {
@@ -63,6 +66,10 @@ export default function ExpenseForm({ onSave }: Props) {
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
   const noTaxDef = plainZeroTax(taxDefs);
   const [billedInvoiceId, setBilledInvoiceId] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<{ categories: string[]; vendors: string[] }>({
+    categories: [],
+    vendors: [],
+  });
   const [form, setForm] = useState({
     vendor: "",
     category: "",
@@ -85,11 +92,22 @@ export default function ExpenseForm({ onSave }: Props) {
       maxLength(t("validation.max_length", { field: t("expenses.vendor"), max: "255" }), 255),
     ],
     expense_date: [required(t("validation.required", { field: t("expenses.date") }))],
-    amount: [isPositive(t("validation.must_be_positive_field", { field: t("expenses.amount") }))],
+    amount: [
+      (value: unknown) =>
+        typeof value === "number" && value <= 0
+          ? t("validation.above_zero_field", { field: t("expenses.amount") })
+          : undefined,
+    ],
   });
 
   useEffect(() => {
     api.listTaxDefinitions().then((r) => setTaxDefs(r.data));
+    api
+      .getExpenseSuggestions()
+      .then((r) => setSuggestions(r.data))
+      .catch(() => {
+        // The defaults are still offered.
+      });
     if (isEdit) {
       api.getExpense(id).then((r) => {
         const d = r.data;
@@ -105,7 +123,8 @@ export default function ExpenseForm({ onSave }: Props) {
           exchange_rate: d.exchange_rate ?? 1,
           receipt_reference: d.receipt_reference || "",
           customer_id: d.customer_id || "",
-          is_billable: d.is_billable ?? 0,
+          // Billable needs someone to bill; older expenses may lack one.
+          is_billable: d.customer_id ? (d.is_billable ?? 0) : 0,
           notes: d.notes || "",
         };
         setForm(loaded);
@@ -181,6 +200,28 @@ export default function ExpenseForm({ onSave }: Props) {
     }
   };
 
+  // Categories used before first, then the defaults not used yet.
+  const categoryOptions = useMemo(() => {
+    const used = new Set(suggestions.categories.map((c) => c.toLocaleLowerCase()));
+    const defaults = DEFAULT_CATEGORIES.map((key) => t(`expenses.category_${key}`)).filter(
+      (name) => !used.has(name.toLocaleLowerCase()),
+    );
+    return [...suggestions.categories, ...defaults];
+  }, [suggestions.categories, t]);
+
+  // The amount is before tax: the server adds the chosen rate on top, rounded
+  // the same way here.
+  const taxRate = taxDefs.find((td) => td.id === (form.tax_id || noTaxDef?.id))?.rate ?? 0;
+  const amountHint =
+    taxRate > 0 && form.amount > 0
+      ? t("expenses.amount_hint_total", {
+          total: formatCurrency(
+            Math.round((form.amount + Math.round(form.amount * taxRate) / 100) * 100) / 100,
+            form.currency,
+          ),
+        })
+      : t("expenses.amount_hint");
+
   // Rebilling updates the expense and writes an invoice, so it needs both.
   const canRebill =
     isEdit &&
@@ -220,10 +261,12 @@ export default function ExpenseForm({ onSave }: Props) {
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <FormField label={t("expenses.vendor")} error={getError("vendor")}>
-                <Input
+                <SuggestInput
                   value={form.vendor}
-                  onChange={(e) => setField("vendor", e.target.value)}
+                  onValueChange={(vendor) => setField("vendor", vendor)}
+                  suggestions={suggestions.vendors}
                   onBlur={() => onBlur("vendor", form)}
+                  maxLength={255}
                   aria-invalid={!!getError("vendor")}
                 />
               </FormField>
@@ -247,18 +290,13 @@ export default function ExpenseForm({ onSave }: Props) {
             </FormField>
 
             <FormField label={t("expenses.category")}>
-              <Input
-                list="expense-category-options"
+              <SuggestInput
                 value={form.category}
-                onChange={(e) => setField("category", e.target.value)}
-                placeholder={t("expenses.category_placeholder")}
+                onValueChange={(category) => setField("category", category)}
+                suggestions={categoryOptions}
+                maxLength={100}
               />
             </FormField>
-            <datalist id="expense-category-options">
-              {DEFAULT_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat} />
-              ))}
-            </datalist>
           </CardContent>
         </Card>
 
@@ -268,7 +306,12 @@ export default function ExpenseForm({ onSave }: Props) {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <FormField label={t("expenses.amount")} error={getError("amount")} required>
+              <FormField
+                label={t("expenses.amount")}
+                error={getError("amount")}
+                hint={amountHint}
+                required
+              >
                 <MoneyInput
                   currency={form.currency}
                   value={form.amount}
@@ -328,23 +371,36 @@ export default function ExpenseForm({ onSave }: Props) {
           <FormField label={t("expenses.customer")}>
             <CustomerCombobox
               value={form.customer_id}
-              onChange={(id) => setField("customer_id", id)}
+              onChange={(id) => {
+                // Without a customer there is nobody to bill.
+                const next = { ...form, customer_id: id, is_billable: id ? form.is_billable : 0 };
+                setForm(next);
+                onChange("customer_id" as any, next as any);
+              }}
               noneLabel={t("expenses.no_customer")}
               quickAdd
               disabled={readOnly}
             />
           </FormField>
 
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="is_billable"
-              checked={!!form.is_billable}
-              onCheckedChange={(checked) => setField("is_billable", checked ? 1 : 0)}
-              disabled={readOnly}
-            />
-            <Label htmlFor="is_billable" className="text-sm font-normal">
-              {t("expenses.is_billable")}
-            </Label>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="is_billable"
+                checked={!!form.is_billable}
+                onCheckedChange={(checked) => setField("is_billable", checked ? 1 : 0)}
+                disabled={readOnly || !form.customer_id}
+                aria-describedby={form.customer_id ? undefined : "is_billable_hint"}
+              />
+              <Label htmlFor="is_billable" className="text-sm font-normal">
+                {t("expenses.is_billable")}
+              </Label>
+            </div>
+            {!form.customer_id && !readOnly && (
+              <p id="is_billable_hint" className="pl-6 text-xs text-muted-foreground">
+                {t("expenses.billable_needs_customer")}
+              </p>
+            )}
           </div>
 
           {billedInvoiceId && (

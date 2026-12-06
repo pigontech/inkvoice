@@ -50,6 +50,31 @@ List rows carry `has_receipt` (`1` when a receipt file is attached).
 On `PUT`, leaving `receipt_reference` out of the body keeps the stored value;
 an empty string clears it. Deleting an expense also deletes its receipt file.
 
+`amount` is the amount before tax and must be above 0: the chosen tax rate is
+added on top to give `tax_amount` and `total`. A billable expense
+(`is_billable: 1`) needs a `customer_id`; without one the request fails with
+`400`. The CSV import applies the same amount rule.
+
+## Suggestions
+
+```
+GET /api/v1/expenses/suggestions
+```
+
+Returns the categories and vendors used on earlier expenses, most used first,
+for filling in a form. Values that differ only in case count as one, under
+their most used spelling.
+
+```json
+{
+  "success": true,
+  "data": {
+    "categories": ["Software", "Travel", "Hosting"],
+    "vendors": ["Adobe", "Deutsche Bahn"]
+  }
+}
+```
+
 ## Count expenses
 
 ```

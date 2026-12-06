@@ -168,6 +168,36 @@ export interface ExpenseCounts {
  * The numbers behind the expense list's tabs (All, Billable, Unbilled) under the
  * other filters in effect, and how big the whole list is.
  */
+/**
+ * Categories and vendors used before, most used first, for the expense form
+ * to offer. Spellings that differ only in case count as one, shown the way
+ * it was written most often.
+ */
+export function expenseSuggestions(limit = 50): { categories: string[]; vendors: string[] } {
+  const db = getDb();
+  const pick = (column: "category" | "vendor"): string[] => {
+    const rows = db
+      .query(
+        `SELECT TRIM(${column}) AS value, COUNT(*) AS uses FROM expenses
+         WHERE ${column} IS NOT NULL AND TRIM(${column}) != ''
+         GROUP BY TRIM(${column}) ORDER BY uses DESC, value`,
+      )
+      .all() as { value: string; uses: number }[];
+    const merged = new Map<string, { value: string; uses: number }>();
+    for (const row of rows) {
+      const key = row.value.toLocaleLowerCase();
+      const entry = merged.get(key);
+      if (entry) entry.uses += row.uses;
+      else merged.set(key, { ...row });
+    }
+    return [...merged.values()]
+      .sort((a, b) => b.uses - a.uses || a.value.localeCompare(b.value))
+      .slice(0, limit)
+      .map((entry) => entry.value);
+  };
+  return { categories: pick("category"), vendors: pick("vendor") };
+}
+
 export function countExpenses(
   params: Pick<ExpenseListParams, "category" | "customer_id" | "search" | "date_from" | "date_to">,
 ): ExpenseCounts {

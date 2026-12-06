@@ -344,3 +344,46 @@ describe("Expense receipts", () => {
     expect(sniffReceiptType(new TextEncoder().encode("GIF89a"))).toBeNull();
   });
 });
+
+describe("Expense rules and suggestions", () => {
+  const post = (body: Record<string, unknown>) =>
+    authed("/api/v1/expenses", { method: "POST", body: JSON.stringify(body) });
+
+  test("an amount of 0 is refused", async () => {
+    const res = await post({ vendor: "Zero", expense_date: "2026-05-01", amount: 0 });
+    expect(res.status).toBe(400);
+  });
+
+  test("a billable expense needs a customer", async () => {
+    const res = await post({
+      vendor: "Nobody",
+      expense_date: "2026-05-01",
+      amount: 10,
+      is_billable: 1,
+    });
+    expect(res.status).toBe(400);
+  });
+
+  test("suggests categories and vendors used before, most used first, one per spelling", async () => {
+    for (const [vendor, category] of [
+      ["Hetzner", "Hosting"],
+      ["hetzner", "hosting"],
+      ["Hetzner", "Hosting"],
+      ["Deutsche Bahn", "Travel"],
+      ["  ", ""],
+    ]) {
+      const res = await post({ vendor, category, expense_date: "2026-06-01", amount: 5 });
+      expect(res.status).toBe(201);
+    }
+    const res = await authed("/api/v1/expenses/suggestions");
+    expect(res.status).toBe(200);
+    const { data } = (await res.json()) as {
+      data: { categories: string[]; vendors: string[] };
+    };
+    expect(data.categories.filter((c) => c.toLowerCase() === "hosting")).toEqual(["Hosting"]);
+    expect(data.categories.indexOf("Hosting")).toBeLessThan(data.categories.indexOf("Travel"));
+    expect(data.vendors.filter((v) => v.toLowerCase() === "hetzner")).toEqual(["Hetzner"]);
+    expect(data.vendors).toContain("Deutsche Bahn");
+    expect(data.vendors).not.toContain("");
+  });
+});

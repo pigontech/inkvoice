@@ -544,6 +544,10 @@ export const api = {
     return request<{ success: boolean; data: ExpenseCounts }>(`/expenses/counts${query}`);
   },
   getExpense: (id: string) => request<{ success: boolean; data: any }>(`/expenses/${id}`),
+  getExpenseSuggestions: () =>
+    request<{ success: boolean; data: { categories: string[]; vendors: string[] } }>(
+      "/expenses/suggestions",
+    ),
   createExpense: (data: any) =>
     request<{ success: boolean; data: any }>("/expenses", {
       method: "POST",

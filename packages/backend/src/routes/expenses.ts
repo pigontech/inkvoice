@@ -38,6 +38,11 @@ expenses.get("/counts", requirePermission("expenses", "read"), (c) => {
   return c.json({ success: true, data });
 });
 
+// Before /:id, which would take "suggestions" for an id.
+expenses.get("/suggestions", requirePermission("expenses", "read"), (c) => {
+  return c.json({ success: true, data: expenseService.expenseSuggestions() });
+});
+
 // CSV export — before parameterized routes
 type ExpenseExportRow = ReturnType<typeof expenseService.listExpensesForExport>[number];
 
@@ -162,8 +167,8 @@ expenses.post("/import", requirePermission("expenses", "create"), async (c) => {
       errors.push({ row: idx + 2, reason: "Missing or invalid 'amount'" });
       return;
     }
-    if ((expense.amount as number) < 0) {
-      errors.push({ row: idx + 2, reason: "amount must be >= 0" });
+    if ((expense.amount as number) <= 0) {
+      errors.push({ row: idx + 2, reason: "amount must be above 0" });
       return;
     }
     validRows.push(expense);
@@ -208,20 +213,26 @@ expenses.get("/:id", requirePermission("expenses", "read"), (c) => {
   return c.json({ success: true, data: expense });
 });
 
-const expenseSchema = z.object({
-  vendor: z.string().max(255).optional().or(z.literal("")),
-  category: z.string().max(100).optional().or(z.literal("")),
-  description: z.string().max(1000).optional().or(z.literal("")),
-  expense_date: z.string().min(1),
-  amount: z.number().min(0),
-  tax_id: z.string().optional().nullable(),
-  currency: z.string().max(3).optional(),
-  exchange_rate: z.number().positive().optional(),
-  receipt_reference: z.string().max(500).optional().or(z.literal("")),
-  customer_id: z.string().optional().nullable(),
-  is_billable: z.number().min(0).max(1).optional(),
-  notes: z.string().max(2000).optional().or(z.literal("")),
-});
+const expenseSchema = z
+  .object({
+    vendor: z.string().max(255).optional().or(z.literal("")),
+    category: z.string().max(100).optional().or(z.literal("")),
+    description: z.string().max(1000).optional().or(z.literal("")),
+    expense_date: z.string().min(1),
+    amount: z.number().positive(),
+    tax_id: z.string().optional().nullable(),
+    currency: z.string().max(3).optional(),
+    exchange_rate: z.number().positive().optional(),
+    receipt_reference: z.string().max(500).optional().or(z.literal("")),
+    customer_id: z.string().optional().nullable(),
+    is_billable: z.number().min(0).max(1).optional(),
+    notes: z.string().max(2000).optional().or(z.literal("")),
+  })
+  // Billing an expense on means billing someone.
+  .refine((v) => v.is_billable !== 1 || !!v.customer_id, {
+    path: ["is_billable"],
+    message: "A billable expense needs a customer",
+  });
 
 expenses.post("/", requirePermission("expenses", "create"), async (c) => {
   const body = await c.req.json();
