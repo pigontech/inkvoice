@@ -825,7 +825,9 @@ export function getNextNumber(): string {
 export function getQuoteByShareToken(shareToken: string): QuoteWithItems | null {
   const db = getDb();
   const quote = db
-    .query("SELECT id, status, is_published FROM quotes WHERE share_token = ?")
+    .query(
+      "SELECT id, status, is_published FROM quotes WHERE share_token = ? AND deleted_at IS NULL",
+    )
     .get(shareToken) as { id: string; status: string; is_published: number } | null;
 
   if (!quote) return null;

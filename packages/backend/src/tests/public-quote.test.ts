@@ -142,4 +142,15 @@ describe("public quote accept/reject", () => {
     const res = await app.request(`/api/v1/public/quotes/${tokenB}/accept`, { method: "POST" });
     expect(res.status).toBe(400);
   });
+
+  test("a deleted quote's link stops working", async () => {
+    const c = await createPublishedQuote();
+    expect((await app.request(`/api/v1/public/quotes/${c.shareToken}`)).status).toBe(200);
+    await authed(`/api/v1/quotes/${c.id}`, { method: "DELETE" });
+    expect((await app.request(`/api/v1/public/quotes/${c.shareToken}`)).status).toBe(404);
+    const accept = await app.request(`/api/v1/public/quotes/${c.shareToken}/accept`, {
+      method: "POST",
+    });
+    expect(accept.status).toBe(404);
+  });
 });

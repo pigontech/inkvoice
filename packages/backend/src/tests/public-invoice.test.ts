@@ -58,6 +58,7 @@ beforeAll(async () => {
       customer_id: customerId,
       issue_date: "2026-01-15",
       items: [{ description: "Service", quantity: 1, unit_price: 100, tax_rate: 0 }],
+      tags: ["Slow payer"],
     }),
   });
   const inv1Id = ((await inv1.json()) as any).data.id;
@@ -97,6 +98,8 @@ describe("public invoice route", () => {
     const data = (await res.json()) as any;
     expect(data.success).toBe(true);
     expect(data.data.invoice.invoice_number).toBeDefined();
+    // The business's own labels stay private.
+    expect(data.data.invoice.tags).toBeUndefined();
   });
 
   test("invalid (random) token returns 404", async () => {

@@ -142,11 +142,13 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
   }
 
   const settings = getAllSettings();
+  // Tags are the business's own labels, not for the customer.
+  const { tags: _tags, ...publicInvoice } = invoice;
 
   return c.json({
     success: true,
     data: {
-      invoice: { ...invoice, payment_processing: getProcessingPayment(invoice.id) },
+      invoice: { ...publicInvoice, payment_processing: getProcessingPayment(invoice.id) },
       settings: {
         company_name: settings.company_name,
         company_email: settings.company_email,
