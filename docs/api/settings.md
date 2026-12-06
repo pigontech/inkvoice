@@ -6,7 +6,11 @@
 GET /api/v1/settings
 ```
 
-Returns all business settings as key-value pairs.
+Returns all business settings as key-value pairs. A few are worked out rather
+than stored: `email_configured`, `stripe_configured` and `paypal_configured`
+(`"true"` or `"false"`) say whether the server has the email, Stripe or PayPal
+settings it needs, and the [next numbers](#next-number) say where each
+numbering sequence stands.
 
 ## Update Settings
 

@@ -138,3 +138,12 @@ describe("next number", () => {
     expect((await preview("kind=invoice&next=0")).status).toBe(400);
   });
 });
+
+describe("payment keys", () => {
+  test("settings say whether each gateway has its keys", async () => {
+    const data = await storedSettings();
+    // The test environment sets no Stripe or PayPal keys.
+    expect(data.stripe_configured).toBe("false");
+    expect(data.paypal_configured).toBe("false");
+  });
+});

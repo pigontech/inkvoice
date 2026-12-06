@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "../database/connection";
 import { seedDemoData } from "../database/seed";
 import { isEmailConfigured, sendEmail, testConnection } from "../services/email.service";
+import { getGateway } from "../services/payment-gateways/registry";
 import { resetDemoData } from "../services/scheduler";
 import {
   getAllSettings,
@@ -56,6 +57,15 @@ function numberSequences(): Record<string, string> {
   return out;
 }
 
+/** Whether each payment gateway has its keys, as stripe_configured and paypal_configured. */
+function gatewayStatus(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const id of ["stripe", "paypal"]) {
+    out[`${id}_configured`] = getGateway(id)?.isConfigured() ? "true" : "false";
+  }
+  return out;
+}
+
 settings.get("/", async (c) => {
   const data = stripInternalSettings(getAllSettings());
   const emailConfigured = await isEmailConfigured();
@@ -65,6 +75,7 @@ settings.get("/", async (c) => {
       ...data,
       ...taxDefaults(),
       ...numberSequences(),
+      ...gatewayStatus(),
       email_configured: emailConfigured ? "true" : "false",
       destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
       demo_mode: getEnv().DEMO_MODE ? "true" : "false",
@@ -359,6 +370,7 @@ settings.put("/", async (c) => {
       ...data,
       ...taxDefaults(),
       ...numberSequences(),
+      ...gatewayStatus(),
       email_configured: emailConfigured ? "true" : "false",
       destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
     },

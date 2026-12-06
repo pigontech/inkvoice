@@ -4,6 +4,8 @@ Accept payments directly from invoice links using **Stripe** or **PayPal**. Cust
 
 You can enable either gateway or both. Each is configured with its own credentials (below) and turned on per workspace under **Settings → Payments** once its credentials are set. When more than one is enabled, the customer chooses which to pay with on the invoice page.
 
+Settings → Payments shows for each gateway whether its keys were found. Its **Setup** section lists the environment variables, the webhook URL and the webhook events, each with a copy button; it starts open while keys are missing, and a gateway without keys can't be switched on.
+
 ## Stripe
 
 ### 1. Create a Stripe Account

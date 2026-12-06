@@ -7,6 +7,7 @@ import { taxLabel } from "@/components/invoice-form/types";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
 import { NumberPatternField } from "@/components/settings/NumberPatternField";
+import { KeysBadge, SetupBlock } from "@/components/settings/PaymentSetup";
 import { PrintedTextField } from "@/components/settings/PrintedTextField";
 import { ApiTokensCard } from "@/components/shared/ApiTokensCard";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -25,7 +26,14 @@ import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -269,6 +277,10 @@ export default function Settings() {
     { token: "{SEQ}", description: t("settings.token_seq") },
     { token: "{RAND4}", description: t("settings.token_rand4") },
   ];
+  const stripeConfigured = settings.stripe_configured === "true";
+  const paypalConfigured = settings.paypal_configured === "true";
+  // Where payment providers send their webhooks: the public address if set.
+  const webhookBase = (settings.public_url || window.location.origin).replace(/\/+$/, "");
   // The one-click periods, plus a stored period they don't include.
   const storedValidity = defaultQuoteValidityDays(settings.default_quote_validity_days);
   const quoteValidityChoices: number[] =
@@ -1717,12 +1729,17 @@ export default function Settings() {
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-sm">{t("settings.stripe_title")}</CardTitle>
+              <CardAction>
+                <KeysBadge configured={stripeConfigured} />
+              </CardAction>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">{t("settings.stripe_info")}</p>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm has-disabled:opacity-60">
                 <Checkbox
                   checked={settings.stripe_enabled === "true"}
+                  // Without keys it can only be switched off.
+                  disabled={!stripeConfigured && settings.stripe_enabled !== "true"}
                   onCheckedChange={(checked) =>
                     setSettings({
                       ...settings,
@@ -1732,9 +1749,10 @@ export default function Settings() {
                 />
                 {t("settings.stripe_enable")}
               </label>
-              <label className="flex items-start gap-2 text-sm">
+              <label className="flex items-start gap-2 text-sm has-disabled:opacity-60">
                 <Checkbox
                   checked={settings.stripe_sepa_enabled === "true"}
+                  disabled={!stripeConfigured && settings.stripe_sepa_enabled !== "true"}
                   onCheckedChange={(checked) =>
                     setSettings({
                       ...settings,
@@ -1751,17 +1769,34 @@ export default function Settings() {
                 </span>
               </label>
               <SepaSetupNotice enabled={settings.stripe_sepa_enabled === "true"} />
+              <SetupBlock
+                open={!stripeConfigured}
+                envVars={["STRIPE_SECRET_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET"]}
+                webhookUrl={`${webhookBase}/api/v1/webhooks/stripe`}
+                events={[
+                  "checkout.session.completed",
+                  "checkout.session.async_payment_succeeded",
+                  "checkout.session.async_payment_failed",
+                  "payment_intent.succeeded",
+                  "payment_intent.payment_failed",
+                ]}
+                docsHref="https://docs.inkvoice.app/features/payments#stripe"
+              />
             </CardContent>
           </Card>
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-sm">{t("settings.paypal_title")}</CardTitle>
+              <CardAction>
+                <KeysBadge configured={paypalConfigured} />
+              </CardAction>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">{t("settings.paypal_info")}</p>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm has-disabled:opacity-60">
                 <Checkbox
                   checked={settings.paypal_enabled === "true"}
+                  disabled={!paypalConfigured && settings.paypal_enabled !== "true"}
                   onCheckedChange={(checked) =>
                     setSettings({
                       ...settings,
@@ -1771,6 +1806,13 @@ export default function Settings() {
                 />
                 {t("settings.paypal_enable")}
               </label>
+              <SetupBlock
+                open={!paypalConfigured}
+                envVars={["PAYPAL_CLIENT_ID", "PAYPAL_SECRET", "PAYPAL_WEBHOOK_ID", "PAYPAL_ENV"]}
+                webhookUrl={`${webhookBase}/api/v1/webhooks/paypal`}
+                events={["CHECKOUT.ORDER.APPROVED"]}
+                docsHref="https://docs.inkvoice.app/features/payments#paypal"
+              />
             </CardContent>
           </Card>
         </TabsContent>
