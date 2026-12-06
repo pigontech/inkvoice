@@ -532,6 +532,8 @@
     "product_info": "Produktinformationen",
     "description": "Beschreibung",
     "default_tax": "Standardsteuer",
+    "pricing_and_tax": "Preis und Steuer",
+    "active_hint": "Inaktive Produkte erscheinen nicht in der Positionssuche.",
     "no_default_tax": "Keine Standardsteuer",
     "product_created": "Produkt erstellt",
     "product_updated": "Produkt aktualisiert",

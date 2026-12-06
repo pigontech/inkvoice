@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -32,6 +32,7 @@ export default function ProductForm({ onSave }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
+  const activeHintId = useId();
   const unitLabel = useUnitLabel();
   const categoryLabel = useCategoryLabel();
   const isEdit = !!id && id !== "new";
@@ -190,6 +191,45 @@ export default function ProductForm({ onSave }: Props) {
                   aria-invalid={!!getError("sku")}
                 />
               </FormField>
+              <FormField label={t("products.category")}>
+                <NativeSelect
+                  value={form.category}
+                  onChange={(e) => setField("category", e.target.value)}
+                >
+                  {categoryNames.map((name) => (
+                    <option key={name} value={name}>
+                      {categoryLabel(name)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormField>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="is_active"
+                  checked={!!form.is_active}
+                  onCheckedChange={(checked) => setForm({ ...form, is_active: checked ? 1 : 0 })}
+                  aria-describedby={activeHintId}
+                />
+                <Label htmlFor="is_active" className="text-sm font-normal">
+                  {t("common.active")}
+                </Label>
+              </div>
+              <p id={activeHintId} className="text-xs text-muted-foreground">
+                {t("products.active_hint")}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">{t("products.pricing_and_tax")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <FormField label={t("products.unit_price")} error={getError("unit_price")} required>
                 <MoneyInput
                   value={form.unit_price}
@@ -203,16 +243,6 @@ export default function ProductForm({ onSave }: Props) {
                   aria-invalid={!!getError("unit_price")}
                 />
               </FormField>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">{t("products.category")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <FormField label={t("products.unit")}>
                 <NativeSelect value={form.unit} onChange={(e) => setField("unit", e.target.value)}>
                   {builtinUnitsFirst(units.map((u) => u.name)).map((name) => {
@@ -231,18 +261,6 @@ export default function ProductForm({ onSave }: Props) {
                   })}
                 </NativeSelect>
               </FormField>
-              <FormField label={t("products.category")}>
-                <NativeSelect
-                  value={form.category}
-                  onChange={(e) => setField("category", e.target.value)}
-                >
-                  {categoryNames.map((name) => (
-                    <option key={name} value={name}>
-                      {categoryLabel(name)}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </FormField>
               <FormField label={t("products.default_tax")}>
                 <NativeSelect
                   value={form.tax_id}
@@ -256,17 +274,6 @@ export default function ProductForm({ onSave }: Props) {
                   ))}
                 </NativeSelect>
               </FormField>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="is_active"
-                checked={!!form.is_active}
-                onCheckedChange={(checked) => setForm({ ...form, is_active: checked ? 1 : 0 })}
-              />
-              <Label htmlFor="is_active" className="text-sm font-normal">
-                {t("common.active")}
-              </Label>
             </div>
           </CardContent>
         </Card>

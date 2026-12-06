@@ -532,6 +532,8 @@
     "product_info": "Información del producto",
     "description": "Descripción",
     "default_tax": "Impuesto predeterminado",
+    "pricing_and_tax": "Precio e impuestos",
+    "active_hint": "Los productos inactivos no aparecen en la búsqueda de conceptos.",
     "no_default_tax": "Sin impuesto predeterminado",
     "product_created": "Producto creado",
     "product_updated": "Producto actualizado",

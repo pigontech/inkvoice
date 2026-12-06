@@ -532,6 +532,8 @@
     "product_info": "Ürün Bilgileri",
     "description": "Açıklama",
     "default_tax": "Varsayılan Vergi",
+    "pricing_and_tax": "Fiyat ve vergi",
+    "active_hint": "Pasif ürünler kalem aramasında gösterilmez.",
     "no_default_tax": "Varsayılan vergi yok",
     "product_created": "Ürün oluşturuldu",
     "product_updated": "Ürün güncellendi",

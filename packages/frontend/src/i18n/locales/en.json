@@ -532,6 +532,8 @@
     "product_info": "Product Information",
     "description": "Description",
     "default_tax": "Default Tax",
+    "pricing_and_tax": "Pricing and tax",
+    "active_hint": "Inactive products are hidden from the item search.",
     "no_default_tax": "No default tax",
     "product_created": "Product created",
     "product_updated": "Product updated",

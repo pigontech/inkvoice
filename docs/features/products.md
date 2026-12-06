@@ -13,7 +13,7 @@ Maintain a catalog of the products and services you offer. When adding line item
 | **Unit** | Unit type — piece, hour, day, kg, meter, lump sum, or custom |
 | **Category** | Service, goods, subscription, or custom categories |
 | **Tax** | Default tax rate applied when adding this product to an invoice |
-| **Active** | Whether the product appears in the catalog |
+| **Active** | Whether the product shows up in the item search on invoices and quotes |
 
 ## Categories
 
