@@ -2,13 +2,31 @@ export interface Settings {
   company_name: string;
   company_email: string;
   company_phone: string;
+  /**
+   * Typed address text that documents print instead of the address fields
+   * below. Empty: they print the fields (utils/company-details.ts).
+   */
   company_address: string;
+  company_street?: string;
+  company_postal_code?: string;
+  company_city?: string;
+  /** State or province, for countries that write one in addresses. */
+  company_state?: string;
+  /** ISO 3166-1 alpha-2. */
+  company_country?: string;
+  /** VAT ID; outside the EU, the business tax ID. */
   company_tax_id: string;
-  /** Multiline; rendered as HTML line breaks in PDF templates */
+  /** The tax office's number (Steuernummer), for e-invoices without a VAT ID. */
+  company_tax_number?: string;
+  /**
+   * Typed bank text that documents print instead of the bank fields below;
+   * multiline, rendered as HTML line breaks in PDF templates.
+   */
   company_bank_details?: string;
-  /** Structured bank details, used to build the EPC/SEPA payment QR code. */
+  /** Structured bank details: the printed bank block, e-invoices and the EPC/SEPA QR code. */
   company_iban?: string;
   company_bic?: string;
+  company_bank_name?: string;
   /** Account holder, when it differs from company_name. */
   company_account_holder?: string;
   company_logo: string;

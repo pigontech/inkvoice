@@ -30,19 +30,24 @@ Leitweg-ID always forces XRechnung.
 
 ## Company requirements
 
-With the module on, **Settings → General → E-Rechnung** asks for what e-invoices need on top of
-your business profile:
+E-invoices take your business profile from **Settings → Business**, the same fields your PDFs
+print:
 
-- **Street, postcode, city and country** as separate fields (the free-text address is only used
-  on printed invoices)
-- **Steuernummer**, needed if you have no **USt-IdNr.** (`DE` + 9 digits, under Settings →
-  Business)
-- **Default format** (ZUGFeRD or XRechnung) and the **Kleinunternehmer (§ 19 UStG)** switch:
-  a Kleinunternehmer's 0 % lines are emitted as VAT category `E` with the exemption reason
-  "Kleinunternehmer gemäß § 19 UStG" and the § 19 note
+- **Street, postal code, city and country**
+- **USt-IdNr.** (`DE` + 9 digits) or, if you have none, the **Steuernummer** (both under Tax
+  Registration)
+- Company name, email, phone and **IBAN/BIC** (payment instructions in the e-invoice).
+  XRechnung also requires a phone number and an email address.
 
-From **Settings → Business**: company name, email, phone and **IBAN/BIC** (payment
-instructions in the e-invoice). XRechnung also requires a phone number and an email address.
+With the module on, **Settings → General → E-Rechnung** names anything still missing there and
+holds the **Default format** (ZUGFeRD or XRechnung) and the **Kleinunternehmer (§ 19 UStG)**
+switch: a Kleinunternehmer's 0 % lines are emitted as VAT category `E` with the exemption
+reason "Kleinunternehmer gemäß § 19 UStG" and the § 19 note.
+
+PDFs print the address and bank account from these fields. For an address or account the
+fields can't express (an account without an IBAN, say), type the text to print under **Type the
+address as it should print** or **Type the bank details as they should print**. E-invoices
+keep using the fields.
 
 **VAT categories.** With the module on, the tax rate dialog (Settings → Tax) has an EN 16931
 VAT category: `S` for 19 % and 7 %, `Z` zero rated, `E` exempt, `AE` reverse charge (§ 13b

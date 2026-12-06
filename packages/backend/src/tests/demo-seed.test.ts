@@ -84,11 +84,15 @@ describe("seed() company profile", () => {
       "company_name",
       "company_email",
       "company_phone",
-      "company_address",
+      "company_street",
+      "company_postal_code",
+      "company_city",
       "company_tax_id",
     ]) {
       expect(settings[key]).toBeTruthy();
     }
+    // Documents print the address fields, not typed text.
+    expect(settings.company_address).toBe("");
     expect(settings.company_country).toBe("US");
     // The demo invoices are USD, so the profile must not drift from them.
     expect(settings.currency).toBe("USD");

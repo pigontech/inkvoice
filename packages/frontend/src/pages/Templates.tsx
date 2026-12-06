@@ -374,6 +374,7 @@ const TEMPLATE_VARIABLES = [
       { tag: "company.address", desc: "Company address (HTML, <br> separated)" },
       { tag: "company.address_inline", desc: "Company address on one line, comma separated" },
       { tag: "company.tax_id", desc: "Company tax/VAT ID" },
+      { tag: "company.tax_number", desc: "Tax number from the tax office (Steuernummer)" },
       { tag: "company.bank_details", desc: "Bank details (HTML, <br> separated)" },
     ],
   },

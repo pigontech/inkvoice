@@ -18,6 +18,7 @@ import {
   type Palette,
 } from "../services/settings.service";
 import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stripe.service";
+import { companyAddressText } from "../utils/company-details";
 import { outstandingBalance } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
@@ -153,7 +154,7 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
         company_name: settings.company_name,
         company_email: settings.company_email,
         company_phone: settings.company_phone,
-        company_address: settings.company_address,
+        company_address: companyAddressText(settings, invoice.locale || settings.locale || "en-US"),
         company_tax_id: settings.company_tax_id,
         company_logo: settings.company_logo,
         currency: settings.currency,
@@ -277,7 +278,7 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
         company_name: settings.company_name,
         company_email: settings.company_email,
         company_phone: settings.company_phone,
-        company_address: settings.company_address,
+        company_address: companyAddressText(settings, quote.locale || settings.locale || "en-US"),
         company_tax_id: settings.company_tax_id,
         company_logo: settings.company_logo,
         currency: settings.currency,

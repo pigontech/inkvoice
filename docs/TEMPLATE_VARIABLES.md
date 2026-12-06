@@ -67,10 +67,12 @@ Pulled from the **Settings** page.
 | `{{company.name}}`          |                                                |
 | `{{company.email}}`         |                                                |
 | `{{company.phone}}`         |                                                |
-| `{{company.address}}`       | Newlines pre-converted to `<br>`.              |
-| `{{company.tax_id}}`        |                                                |
+| `{{company.address}}`       | Newlines pre-converted to `<br>`. Built from the address fields, or the typed address text when there is one. |
+| `{{company.address_inline}}` | The address on one line, comma separated.     |
+| `{{company.tax_id}}`        | VAT ID (or the business tax ID).               |
+| `{{company.tax_number}}`    | Tax number from the tax office (Steuernummer). |
 | `{{company.logo}}`          | Data-URI; drop into `<img src="…">` directly. |
-| `{{company.bank_details}}`  | Newlines pre-converted to `<br>`.              |
+| `{{company.bank_details}}`  | Newlines pre-converted to `<br>`. Built from the bank fields (holder, bank name, IBAN, BIC), or the typed bank text when there is one. |
 
 ### Customer
 

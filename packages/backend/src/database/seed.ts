@@ -28,12 +28,15 @@ const DEMO_SETTINGS: Record<string, string> = {
   company_name: "Northwind Studio",
   company_email: "billing@northwindstudio.com",
   company_phone: "+1-555-0142",
-  company_address: "1200 Harbor View Drive\nSuite 300\nSeattle, WA 98101\nUnited States",
+  // Empty, so documents print the address fields below.
+  company_address: "",
   company_street: "1200 Harbor View Drive, Suite 300",
   company_city: "Seattle",
+  company_state: "WA",
   company_postal_code: "98101",
   company_country: "US",
   company_tax_id: "88-1234567",
+  // A US account has no IBAN, so its bank block is typed text.
   company_bank_details: "Cascade Bank\nAccount: 0042 1188 0031\nSWIFT: CASCUS33",
   // EUR account for European clients. The standard documentation IBAN, so
   // e-invoices and EPC QR codes have bank details without naming a real account.

@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
+import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
+import { PrintedTextField } from "@/components/settings/PrintedTextField";
 import { ApiTokensCard } from "@/components/shared/ApiTokensCard";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
@@ -37,6 +39,7 @@ import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/hooks/use-palette";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { type Language, languages, useTranslation } from "@/i18n";
+import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/company-details";
 import { formatApiError } from "@/lib/format-api-error";
 import { safeLocale } from "@/lib/utils";
 import ProductSettings from "@/pages/ProductSettings";
@@ -240,6 +243,10 @@ export default function Settings() {
 
   const set = (key: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setSettings({ ...settings, [key]: e.target.value });
+
+  // A state or province only where addresses carry one, or where one is set.
+  const showState =
+    STATE_COUNTRIES.has((settings.company_country || "").toUpperCase()) || !!settings.company_state;
 
   const [demoBusy, setDemoBusy] = useState<"sample" | "reset" | null>(null);
   const [demoResetConfirmOpen, setDemoResetConfirmOpen] = useState(false);
@@ -591,42 +598,10 @@ export default function Settings() {
               </FormField>
               {settings.einvoice_enabled === "true" && (
                 <div className="space-y-4 mt-2">
-                  <p className="text-xs text-muted-foreground">
-                    {t("settings.einvoice_details_hint")}
-                  </p>
-                  <FormField label={t("settings.einvoice_street")}>
-                    <Input value={settings.company_street || ""} onChange={set("company_street")} />
-                  </FormField>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <FormField label={t("settings.einvoice_postal_code")}>
-                      <Input
-                        value={settings.company_postal_code || ""}
-                        onChange={set("company_postal_code")}
-                      />
-                    </FormField>
-                    <div className="col-span-2">
-                      <FormField label={t("settings.einvoice_city")}>
-                        <Input value={settings.company_city || ""} onChange={set("company_city")} />
-                      </FormField>
-                    </div>
-                  </div>
-                  <FormField label={t("settings.einvoice_country")}>
-                    <CountryCombobox
-                      value={settings.company_country || ""}
-                      onChange={(code) => setSettings({ ...settings, company_country: code })}
-                      placeholder={t("settings.einvoice_select_country")}
-                    />
-                  </FormField>
-                  <FormField
-                    label={t("settings.einvoice_tax_number")}
-                    hint={t("settings.einvoice_tax_number_hint")}
-                  >
-                    <Input
-                      value={settings.company_tax_number || ""}
-                      onChange={set("company_tax_number")}
-                      placeholder="12/345/67890"
-                    />
-                  </FormField>
+                  <EinvoiceProfileNote
+                    settings={settings}
+                    onOpenBusiness={() => navigate("/settings/business")}
+                  />
                   <FormField
                     label={t("settings.einvoice_format_label")}
                     hint={t("settings.einvoice_format_hint")}
@@ -867,53 +842,159 @@ export default function Settings() {
                   />
                 </FormField>
                 <FormField label={t("settings.phone")}>
-                  <Input value={settings.company_phone || ""} onChange={set("company_phone")} />
+                  <Input
+                    type="tel"
+                    value={settings.company_phone || ""}
+                    onChange={set("company_phone")}
+                  />
                 </FormField>
               </div>
-              <FormField label={t("settings.address")}>
-                <Textarea
-                  value={settings.company_address || ""}
-                  onChange={set("company_address")}
-                  rows={2}
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.address")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <FormField label={t("settings.street")}>
+                <Input
+                  value={settings.company_street || ""}
+                  onChange={set("company_street")}
+                  autoComplete="address-line1"
                 />
               </FormField>
-              <FormField label={t("settings.tax_id")}>
-                <Input value={settings.company_tax_id || ""} onChange={set("company_tax_id")} />
-              </FormField>
-              <FormField label={t("settings.bank_details")} hint={t("settings.bank_details_hint")}>
-                <Textarea
-                  value={settings.company_bank_details || ""}
-                  onChange={set("company_bank_details")}
-                  rows={4}
-                  placeholder={"IBAN: …\nBIC: …\nBank name …"}
-                />
-              </FormField>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label={t("settings.iban")} hint={t("settings.iban_hint")}>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField label={t("settings.postal_code")}>
                   <Input
-                    value={settings.company_iban || ""}
-                    onChange={set("company_iban")}
-                    placeholder="DE89 3704 0044 0532 0130 00"
+                    value={settings.company_postal_code || ""}
+                    onChange={set("company_postal_code")}
+                    autoComplete="postal-code"
                   />
+                </FormField>
+                <FormField label={t("settings.city")} className="sm:col-span-2">
+                  <Input
+                    value={settings.company_city || ""}
+                    onChange={set("company_city")}
+                    autoComplete="address-level2"
+                  />
+                </FormField>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label={t("settings.country")}>
+                  <CountryCombobox
+                    value={settings.company_country || ""}
+                    onChange={(code) => setSettings({ ...settings, company_country: code })}
+                    placeholder={t("settings.select_country")}
+                  />
+                </FormField>
+                {showState && (
+                  <FormField label={t("settings.state")}>
+                    <Input
+                      value={settings.company_state || ""}
+                      onChange={set("company_state")}
+                      autoComplete="address-level1"
+                    />
+                  </FormField>
+                )}
+              </div>
+              <PrintedTextField
+                toggleLabel={t("settings.custom_address_toggle")}
+                label={t("settings.custom_address")}
+                hint={t("settings.custom_address_hint")}
+                value={settings.company_address || ""}
+                onChange={(text) => setSettings({ ...settings, company_address: text })}
+                placeholder={addressFromFields(settings, language)}
+                open={!!saved.company_address}
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.tax_registration")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label={t("settings.vat_id")} hint={t("settings.vat_id_hint")}>
+                  <Input value={settings.company_tax_id || ""} onChange={set("company_tax_id")} />
+                </FormField>
+                <FormField label={t("settings.tax_number")} hint={t("settings.tax_number_hint")}>
+                  <Input
+                    value={settings.company_tax_number || ""}
+                    onChange={set("company_tax_number")}
+                  />
+                </FormField>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.bank_account")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField
+                  label={t("settings.account_holder")}
+                  hint={t("settings.account_holder_hint")}
+                >
+                  <Input
+                    value={settings.company_account_holder || ""}
+                    onChange={set("company_account_holder")}
+                    placeholder={settings.company_name || ""}
+                  />
+                </FormField>
+                <FormField label={t("settings.bank_name")}>
+                  <Input
+                    value={settings.company_bank_name || ""}
+                    onChange={set("company_bank_name")}
+                  />
+                </FormField>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label={t("settings.iban")} hint={t("settings.iban_hint")}>
+                  <Input value={settings.company_iban || ""} onChange={set("company_iban")} />
                 </FormField>
                 <FormField label={t("settings.bic")}>
-                  <Input
-                    value={settings.company_bic || ""}
-                    onChange={set("company_bic")}
-                    placeholder="COBADEFFXXX"
-                  />
+                  <Input value={settings.company_bic || ""} onChange={set("company_bic")} />
                 </FormField>
               </div>
-              <FormField
-                label={t("settings.account_holder")}
-                hint={t("settings.account_holder_hint")}
-              >
-                <Input
-                  value={settings.company_account_holder || ""}
-                  onChange={set("company_account_holder")}
-                  placeholder={settings.company_name || ""}
-                />
+              <PrintedTextField
+                toggleLabel={t("settings.custom_bank_toggle")}
+                label={t("settings.bank_details")}
+                hint={t("settings.bank_details_hint")}
+                value={settings.company_bank_details || ""}
+                onChange={(text) => setSettings({ ...settings, company_bank_details: text })}
+                placeholder={bankFromFields(settings, t("settings.account_holder"))}
+                open={!!saved.company_bank_details}
+              />
+              <FormField label={t("settings.epc_qr_code")} group>
+                <label className="inline-flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={settings.pdf_epc_qr_enabled === "true"}
+                    onCheckedChange={(checked) =>
+                      setSettings({
+                        ...settings,
+                        pdf_epc_qr_enabled: checked ? "true" : "false",
+                      })
+                    }
+                    disabled={!settings.company_iban}
+                  />
+                  {t("settings.epc_qr_code_enabled")}
+                </label>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t("settings.epc_qr_code_hint")}
+                </p>
               </FormField>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.branding")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
               <FormField label={t("settings.logo")} group>
                 <div className="flex items-center gap-4 mt-1">
                   {settings.company_logo && (
@@ -1030,7 +1111,14 @@ export default function Settings() {
                   </label>
                 )}
               </FormField>
+            </CardContent>
+          </Card>
 
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.online_invoices")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
               <FormField label={t("settings.public_url")} hint={t("settings.public_url_hint")}>
                 <Input
                   value={settings.public_url || ""}
@@ -1056,25 +1144,6 @@ export default function Settings() {
                 </label>
                 <p className="text-xs text-muted-foreground mt-1">
                   {t("settings.pdf_qr_code_hint")}
-                </p>
-              </FormField>
-
-              <FormField label={t("settings.epc_qr_code")} group>
-                <label className="inline-flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={settings.pdf_epc_qr_enabled === "true"}
-                    onCheckedChange={(checked) =>
-                      setSettings({
-                        ...settings,
-                        pdf_epc_qr_enabled: checked ? "true" : "false",
-                      })
-                    }
-                    disabled={!settings.company_iban}
-                  />
-                  {t("settings.epc_qr_code_enabled")}
-                </label>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {t("settings.epc_qr_code_hint")}
                 </p>
               </FormField>
             </CardContent>

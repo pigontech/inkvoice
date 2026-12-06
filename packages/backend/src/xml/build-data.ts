@@ -1,5 +1,6 @@
 import { getDb } from "../database/connection";
 import { getAllSettings } from "../services/settings.service";
+import { companyBankText } from "../utils/company-details";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { taxByRate } from "../utils/tax-calculator";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "./types";
@@ -131,7 +132,8 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       country: (settings.company_country || "").toUpperCase() || null,
       tax_id: settings.company_tax_id || null,
       tax_number: settings.company_tax_number || null,
-      bank_details: settings.company_bank_details || null,
+      // Only the e-invoice's own PDF prints it, in German.
+      bank_details: companyBankText(settings, "de-DE") || null,
       iban: settings.company_iban || null,
       bic: settings.company_bic || null,
       account_holder: settings.company_account_holder || null,

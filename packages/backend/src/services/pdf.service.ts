@@ -2,6 +2,7 @@ import Mustache from "mustache";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
 import { cashDiscountDeadline, cashDiscountOn, hasCashDiscount } from "../utils/cash-discount";
+import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
@@ -98,15 +99,17 @@ function buildEpcQrContext(
   }
 }
 
-function resolveCountryName(countryCode: string | null | undefined, locale: string): string | null {
-  const code = (countryCode || "").trim();
-  if (!code) return null;
-  try {
-    const dn = new Intl.DisplayNames([locale], { type: "region" });
-    return dn.of(code.toUpperCase()) || code.toUpperCase();
-  } catch {
-    return code.toUpperCase();
-  }
+/** The `company` fields after name, email and phone, as documents in `locale` print them. */
+function companyContext(settings: Record<string, string>, locale: string) {
+  const address = companyAddressText(settings, locale);
+  return {
+    address: escapeMultiline(address),
+    address_inline: inlineAddress(address),
+    tax_id: settings.company_tax_id || "",
+    tax_number: settings.company_tax_number || "",
+    logo: settings.company_logo || "",
+    bank_details: escapeMultiline(companyBankText(settings, locale)),
+  };
 }
 
 export function buildInvoiceContext(invoiceId: string) {
@@ -184,11 +187,7 @@ export function buildInvoiceContext(invoiceId: string) {
       name: settings.company_name || "",
       email: settings.company_email || "",
       phone: settings.company_phone || "",
-      address: escapeMultiline(settings.company_address || ""),
-      address_inline: inlineAddress(settings.company_address || ""),
-      tax_id: settings.company_tax_id || "",
-      logo: settings.company_logo || "",
-      bank_details: escapeMultiline(settings.company_bank_details ?? ""),
+      ...companyContext(settings, locale),
     },
     watermark: buildWatermarkContext(settings, invoice.status),
     qr: buildQrContext(settings, invoice.share_token, "invoice"),
@@ -208,7 +207,7 @@ export function buildInvoiceContext(invoiceId: string) {
           state: customer.state,
           postal_code: customer.postal_code,
           country: customer.country,
-          country_name: resolveCountryName(customer.country, locale),
+          country_name: countryName(customer.country, locale),
           tax_id: customer.tax_id,
         }
       : {},
@@ -428,11 +427,7 @@ export function buildQuoteContext(quoteId: string) {
       name: settings.company_name || "",
       email: settings.company_email || "",
       phone: settings.company_phone || "",
-      address: escapeMultiline(settings.company_address || ""),
-      address_inline: inlineAddress(settings.company_address || ""),
-      tax_id: settings.company_tax_id || "",
-      logo: settings.company_logo || "",
-      bank_details: escapeMultiline(settings.company_bank_details ?? ""),
+      ...companyContext(settings, locale),
     },
     watermark: buildWatermarkContext(settings, quote.status),
     qr: buildQrContext(settings, quote.share_token, "quote"),
@@ -447,7 +442,7 @@ export function buildQuoteContext(quoteId: string) {
           state: customer.state,
           postal_code: customer.postal_code,
           country: customer.country,
-          country_name: resolveCountryName(customer.country, locale),
+          country_name: countryName(customer.country, locale),
           tax_id: customer.tax_id,
         }
       : {},

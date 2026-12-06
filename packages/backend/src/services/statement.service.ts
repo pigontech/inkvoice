@@ -1,6 +1,7 @@
 import Mustache from "mustache";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
+import { companyAddressText } from "../utils/company-details";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr, todayIso } from "../utils/date";
 import { escapeLines, escapeMultiline, withDocumentCsp } from "../utils/html";
@@ -375,7 +376,7 @@ export function buildStatementData(
       name: settings.company_name || "",
       email: settings.company_email || "",
       phone: settings.company_phone || "",
-      address: escapeMultiline(settings.company_address || ""),
+      address: escapeMultiline(companyAddressText(settings, localeOverride || "en-US")),
       tax_id: settings.company_tax_id || "",
       logo: settings.company_logo || "",
     },
