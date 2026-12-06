@@ -103,8 +103,12 @@ invoices.post("/trash/batch", requirePermission("invoices", "delete"), async (c)
   const parsed = trashBatchSchema.parse(body);
   const errors: { id: string; reason: string }[] = [];
   let succeeded = 0;
+  // Credit notes go first, so a trash that holds an invoice and its credit
+  // notes can be emptied in one go.
+  const ids =
+    parsed.action === "restore" ? parsed.ids : invoiceService.creditNotesFirst(parsed.ids);
 
-  for (const id of parsed.ids) {
+  for (const id of ids) {
     const result =
       parsed.action === "restore"
         ? invoiceService.restoreInvoice(id)

@@ -266,16 +266,39 @@ export function updateCustomer(
 
 export function deleteCustomer(id: string): { success: boolean; error?: string } {
   const db = getDb();
-  const invoiceCount = db
-    .query("SELECT COUNT(*) as count FROM invoices WHERE customer_id = ? AND deleted_at IS NULL")
-    .get(id) as { count: number };
-
-  if (invoiceCount.count > 0) {
+  const has = (sql: string) => db.query(sql).get(id) != null;
+  if (has("SELECT 1 FROM invoices WHERE customer_id = ? AND deleted_at IS NULL")) {
     return { success: false, error: "Cannot delete customer with existing invoices" };
   }
+  if (has("SELECT 1 FROM invoices WHERE customer_id = ?")) {
+    return {
+      success: false,
+      error: "Cannot delete customer with invoices in the trash. Delete them permanently first.",
+    };
+  }
+  if (has("SELECT 1 FROM quotes WHERE customer_id = ? AND deleted_at IS NULL")) {
+    return { success: false, error: "Cannot delete customer with existing quotes" };
+  }
+  if (has("SELECT 1 FROM recurring_invoices WHERE customer_id = ?")) {
+    return { success: false, error: "Cannot delete customer with recurring invoices" };
+  }
 
-  db.run("DELETE FROM customers WHERE id = ?", [id]);
-  removeItemTags(id, "customer");
+  db.transaction(() => {
+    // Deleted quotes have no way back, so they go with the customer.
+    const deletedQuotes = db.query("SELECT id FROM quotes WHERE customer_id = ?").all(id) as {
+      id: string;
+    }[];
+    for (const quote of deletedQuotes) removeItemTags(quote.id, "quote");
+    db.run("DELETE FROM quotes WHERE customer_id = ?", [id]);
+    // Expenses and received e-invoices only lose their link to the customer.
+    db.run(
+      "UPDATE expenses SET customer_id = NULL, updated_at = datetime('now') WHERE customer_id = ?",
+      [id],
+    );
+    db.run("UPDATE einvoice_inbox SET customer_id = NULL WHERE customer_id = ?", [id]);
+    db.run("DELETE FROM customers WHERE id = ?", [id]);
+    removeItemTags(id, "customer");
+  })();
   return { success: true };
 }
 

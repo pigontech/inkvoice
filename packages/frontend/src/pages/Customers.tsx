@@ -199,7 +199,9 @@ export default function Customers() {
       if (res.data.succeeded > 0)
         toast.success(t("customers.batch_deleted", { count: res.data.succeeded }));
       if (res.data.failed > 0)
-        toast.error(t("customers.batch_delete_failed", { count: res.data.failed }));
+        toast.error(t("customers.batch_delete_failed", { count: res.data.failed }), {
+          description: res.data.errors[0]?.reason,
+        });
       setSelected(new Set());
       refresh();
     } catch (err: unknown) {

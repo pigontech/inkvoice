@@ -301,7 +301,10 @@ export default function Invoices() {
         toast.success(
           plural(`invoices.batch_done.${batchKey(batchAction.action)}`, res.data.succeeded),
         );
-      if (res.data.failed > 0) toast.error(plural("invoices.batch_not_changed", res.data.failed));
+      if (res.data.failed > 0)
+        toast.error(plural("invoices.batch_not_changed", res.data.failed), {
+          description: res.data.errors[0]?.reason,
+        });
       setSelected(new Set());
       fetchInvoices();
       setCountsVersion((v) => v + 1);

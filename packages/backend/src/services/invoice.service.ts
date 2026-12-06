@@ -710,9 +710,59 @@ export function permanentlyDeleteInvoice(id: string): { success: boolean; error?
     .get(id) as { id: string } | null;
   if (!existing) return { success: false, error: "Invoice not found in trash" };
 
-  db.run("DELETE FROM invoices WHERE id = ?", [id]);
-  removeItemTags(id, "invoice");
+  // Records that can't do without the invoice keep it.
+  if (db.query("SELECT 1 FROM invoices WHERE reference_invoice_id = ?").get(id)) {
+    return {
+      success: false,
+      error: "This invoice has credit notes. Delete them permanently first.",
+    };
+  }
+  if (db.query("SELECT 1 FROM recurring_invoices WHERE template_invoice_id = ?").get(id)) {
+    return {
+      success: false,
+      error:
+        "A recurring invoice uses this invoice as its template. Delete the recurring invoice first.",
+    };
+  }
+
+  db.transaction(() => {
+    // Everything else only points at the invoice, and lets go of it.
+    db.run(
+      "UPDATE expenses SET billed_invoice_id = NULL, updated_at = datetime('now') WHERE billed_invoice_id = ?",
+      [id],
+    );
+    db.run("DELETE FROM quote_instalments WHERE invoice_id = ?", [id]);
+    // A quote converted into the invoice moves on to its next instalment.
+    // With none left, it is accepted again and can be converted anew.
+    db.run(
+      `UPDATE quotes SET
+         converted_invoice_id = (SELECT qi.invoice_id FROM quote_instalments qi
+                                 WHERE qi.quote_id = quotes.id ORDER BY qi.seq LIMIT 1),
+         status = CASE WHEN status = 'converted' AND NOT EXISTS (
+                    SELECT 1 FROM quote_instalments qi WHERE qi.quote_id = quotes.id)
+                  THEN 'accepted' ELSE status END,
+         updated_at = datetime('now')
+       WHERE converted_invoice_id = ?`,
+      [id],
+    );
+    db.run("DELETE FROM reminder_log WHERE invoice_id = ?", [id]);
+    db.run("DELETE FROM payments WHERE invoice_id = ?", [id]);
+    db.run("DELETE FROM invoices WHERE id = ?", [id]);
+    removeItemTags(id, "invoice");
+  })();
   return { success: true };
+}
+
+/** Trashed invoices in the order to delete them: credit notes before the invoices they correct. */
+export function creditNotesFirst(ids: string[]): string[] {
+  if (ids.length === 0) return ids;
+  const rows = getDb()
+    .query(
+      `SELECT id FROM invoices WHERE type = 'credit_note' AND id IN (${ids.map(() => "?").join(", ")})`,
+    )
+    .all(...ids) as { id: string }[];
+  const credit = new Set(rows.map((r) => r.id));
+  return [...ids.filter((id) => credit.has(id)), ...ids.filter((id) => !credit.has(id))];
 }
 
 export function listTrashedInvoices(params: {
