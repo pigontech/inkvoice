@@ -76,7 +76,8 @@
     "remove_filter": "Quitar filtro: {{filter}}",
     "shown_of": "{{shown}} de {{total}}",
     "select_all_rows": "Seleccionar todas las filas",
-    "select_row": "Seleccionar {{name}}"
+    "select_row": "Seleccionar {{name}}",
+    "refresh": "Actualizar"
   },
   "nav": {
     "main": "Principal",
@@ -1162,7 +1163,8 @@
     "stripe_sepa_missing_events": "Tu webhook de Stripe no envía {{events}}. Añádelos al endpoint; si no, los pagos SEPA se quedan en proceso y la factura nunca se marca como pagada.",
     "stripe_sepa_webhooks_unknown": "Puede que tu clave de Stripe no pueda leer los endpoints de webhook, así que no se pudieron comprobar los eventos. Asegúrate de que el endpoint envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed.",
     "stripe_sepa_check_failed": "No se pudo comprobar tu cuenta de Stripe. Asegúrate de que Stripe está conectado, el adeudo directo SEPA está activo y el webhook envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed.",
-    "tax_rate_required": "Introduzca un tipo, o 0 si no hay impuesto"
+    "tax_rate_required": "Introduzca un tipo, o 0 si no hay impuesto",
+    "delete_tax_title": "¿Eliminar esta definición de impuesto?"
   },
   "users": {
     "title": "Usuarios",

@@ -620,6 +620,7 @@ export default function CustomerForm({ onSave }: Props) {
                       type="button"
                       size="sm"
                       variant="outline"
+                      aria-label={t("invoices.copy_link")}
                       onClick={() => {
                         const url = `${window.location.origin}/portal/${portal.token}`;
                         navigator.clipboard.writeText(url);

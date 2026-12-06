@@ -76,7 +76,8 @@
     "remove_filter": "Remove filter: {{filter}}",
     "shown_of": "{{shown}} of {{total}}",
     "select_all_rows": "Select all rows",
-    "select_row": "Select {{name}}"
+    "select_row": "Select {{name}}",
+    "refresh": "Refresh"
   },
   "nav": {
     "main": "Main",
@@ -1162,7 +1163,8 @@
     "stripe_sepa_missing_events": "Your Stripe webhook does not send {{events}}. Add them to the endpoint, or SEPA payments stay processing and the invoice is never marked paid.",
     "stripe_sepa_webhooks_unknown": "Your Stripe key may not read webhook endpoints, so the events could not be checked. Make sure the endpoint sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed.",
     "stripe_sepa_check_failed": "Could not check your Stripe account. Make sure Stripe is connected, SEPA Direct Debit is on, and the webhook sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed.",
-    "tax_rate_required": "Enter a rate, or 0 for no tax"
+    "tax_rate_required": "Enter a rate, or 0 for no tax",
+    "delete_tax_title": "Delete this tax definition?"
   },
   "users": {
     "title": "Users",

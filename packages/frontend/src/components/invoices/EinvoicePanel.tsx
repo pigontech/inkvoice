@@ -103,7 +103,13 @@ function EinvoicePanel({ invoiceId, draft = false }: Props) {
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base">{t("einvoice.title")}</CardTitle>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={load}
+            disabled={loading}
+            aria-label={t("common.refresh")}
+          >
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
           {can("invoices", "publish") && (
@@ -187,6 +193,7 @@ function EinvoicePanel({ invoiceId, draft = false }: Props) {
                         size="icon"
                         className="h-7 w-7"
                         onClick={() => setDeleting(rec)}
+                        aria-label={t("common.delete")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

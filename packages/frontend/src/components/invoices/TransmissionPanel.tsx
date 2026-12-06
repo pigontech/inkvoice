@@ -119,7 +119,13 @@ function TransmissionPanel({ invoiceId }: Props) {
           <Share2 className="h-4 w-4" /> {t("peppol.transmission_panel", { network: networkLabel })}
         </CardTitle>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={load}
+            disabled={loading}
+            aria-label={t("common.refresh")}
+          >
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
           {canSend && (

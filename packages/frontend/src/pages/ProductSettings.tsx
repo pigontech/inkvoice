@@ -175,7 +175,12 @@ export default function ProductSettings() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon-xs" onClick={() => openEdit("category", cat)}>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => openEdit("category", cat)}
+                    aria-label={t("common.edit")}
+                  >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
                   {cat.is_builtin !== 1 && (
@@ -183,6 +188,7 @@ export default function ProductSettings() {
                       variant="ghost"
                       size="icon-xs"
                       onClick={() => setDeleteConfirm({ open: true, type: "category", id: cat.id })}
+                      aria-label={t("common.delete")}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
                     </Button>
@@ -220,7 +226,12 @@ export default function ProductSettings() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon-xs" onClick={() => openEdit("unit", unit)}>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => openEdit("unit", unit)}
+                    aria-label={t("common.edit")}
+                  >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
                   {unit.is_builtin !== 1 && (
@@ -228,6 +239,7 @@ export default function ProductSettings() {
                       variant="ghost"
                       size="icon-xs"
                       onClick={() => setDeleteConfirm({ open: true, type: "unit", id: unit.id })}
+                      aria-label={t("common.delete")}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
                     </Button>

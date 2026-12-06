@@ -564,6 +564,7 @@ function ProjectsManager({
                           setEditTarget(p);
                           setDialogOpen(true);
                         }}
+                        aria-label={t("time_tracker.edit_project")}
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>

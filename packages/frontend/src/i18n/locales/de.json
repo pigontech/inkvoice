@@ -76,7 +76,8 @@
     "remove_filter": "Filter entfernen: {{filter}}",
     "shown_of": "{{shown}} von {{total}}",
     "select_all_rows": "Alle Zeilen auswählen",
-    "select_row": "{{name}} auswählen"
+    "select_row": "{{name}} auswählen",
+    "refresh": "Aktualisieren"
   },
   "nav": {
     "main": "Hauptmenü",
@@ -1162,7 +1163,8 @@
     "stripe_sepa_missing_events": "Ihr Stripe-Webhook sendet {{events}} nicht. Fügen Sie die Ereignisse dem Endpunkt hinzu, sonst bleiben SEPA-Zahlungen in Bearbeitung und die Rechnung wird nie als bezahlt markiert.",
     "stripe_sepa_webhooks_unknown": "Ihr Stripe-Schlüssel darf Webhook-Endpunkte womöglich nicht lesen, daher konnten die Ereignisse nicht geprüft werden. Stellen Sie sicher, dass der Endpunkt checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet.",
     "stripe_sepa_check_failed": "Ihr Stripe-Konto konnte nicht geprüft werden. Stellen Sie sicher, dass Stripe verbunden ist, SEPA-Lastschrift aktiv ist und der Webhook checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet.",
-    "tax_rate_required": "Geben Sie einen Satz ein, oder 0 für steuerfrei"
+    "tax_rate_required": "Geben Sie einen Satz ein, oder 0 für steuerfrei",
+    "delete_tax_title": "Diese Steuerdefinition löschen?"
   },
   "users": {
     "title": "Benutzer",

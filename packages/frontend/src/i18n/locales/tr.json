@@ -76,7 +76,8 @@
     "remove_filter": "Filtreyi kaldır: {{filter}}",
     "shown_of": "{{total}} içinden {{shown}}",
     "select_all_rows": "Tüm satırları seç",
-    "select_row": "{{name}} öğesini seç"
+    "select_row": "{{name}} öğesini seç",
+    "refresh": "Yenile"
   },
   "nav": {
     "main": "Ana Menü",
@@ -1162,7 +1163,8 @@
     "stripe_sepa_missing_events": "Stripe webhook'unuz {{events}} olaylarını göndermiyor. Bunları uç noktaya ekleyin; yoksa SEPA ödemeleri işleniyor durumunda kalır ve fatura hiçbir zaman ödendi olarak işaretlenmez.",
     "stripe_sepa_webhooks_unknown": "Stripe anahtarınız webhook uç noktalarını okuyamıyor olabilir, bu yüzden olaylar denetlenemedi. Uç noktanın checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun.",
     "stripe_sepa_check_failed": "Stripe hesabınız denetlenemedi. Stripe'ın bağlı olduğundan, SEPA Direct Debit'in açık olduğundan ve webhook'un checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun.",
-    "tax_rate_required": "Bir oran girin, vergi yoksa 0 yazın"
+    "tax_rate_required": "Bir oran girin, vergi yoksa 0 yazın",
+    "delete_tax_title": "Bu vergi tanımı silinsin mi?"
   },
   "users": {
     "title": "Kullanıcılar",

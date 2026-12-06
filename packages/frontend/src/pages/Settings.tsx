@@ -1250,6 +1250,7 @@ export default function Settings() {
                                 variant="ghost"
                                 size="icon-sm"
                                 onClick={() => openEditTax(td)}
+                                aria-label={t("common.edit")}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </Button>
@@ -1257,6 +1258,7 @@ export default function Settings() {
                                 variant="ghost"
                                 size="icon-sm"
                                 onClick={() => setDeletingTaxId(td.id)}
+                                aria-label={t("common.delete")}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -1352,7 +1354,7 @@ export default function Settings() {
             onOpenChange={(open) => {
               if (!open) setDeletingTaxId(null);
             }}
-            title={t("settings.tax_deleted")}
+            title={t("settings.delete_tax_title")}
             description={t("settings.confirm_delete_tax")}
             variant="destructive"
             confirmLabel={t("common.delete")}
