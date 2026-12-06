@@ -11,6 +11,7 @@ import {
   sendInvoiceEmail,
   shouldAttachEinvoice,
 } from "../services/invoice-send.service";
+import * as webhookService from "../services/outgoing-webhooks.service";
 import { getAllSettings, updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -162,6 +163,40 @@ describe("sendInvoiceEmail", () => {
     const result = await sendInvoiceEmail(inv.id);
     expect(result.success).toBe(false);
     if (!result.success) expect(result.status).toBe(400);
+  });
+
+  test("fires invoice.sent once the email is out", async () => {
+    const events: Array<{ type: string; data: Record<string, unknown> }> = [];
+    const realEmail = { ...emailService };
+    const realHooks = { ...webhookService };
+    mock.module("../services/email.service", () => ({
+      ...realEmail,
+      isEmailConfigured: async () => true,
+      sendEmail: async () => ({ success: true as const }),
+    }));
+    mock.module("../services/outgoing-webhooks.service", () => ({
+      ...realHooks,
+      dispatchEvent: async (type: string, data: Record<string, unknown>) => {
+        events.push({ type, data });
+      },
+    }));
+
+    try {
+      const inv = createInvoice({
+        customer_id: customerId,
+        issue_date: "2026-11-12",
+        currency: "EUR",
+        items: [{ description: "Work", quantity: 1, unit_price: 10 }],
+      });
+      const res = await sendInvoiceEmail(inv.id, { origin: "https://billing.example.com" });
+      expect(res.success).toBe(true);
+      expect(events.map((e) => e.type)).toEqual(["invoice.sent"]);
+      expect(events[0].data.invoice_id).toBe(inv.id);
+      expect(String(events[0].data.invoice_number)).not.toStartWith("DRAFT");
+    } finally {
+      mock.module("../services/email.service", () => realEmail);
+      mock.module("../services/outgoing-webhooks.service", () => realHooks);
+    }
   });
 
   test("formats {{total}} and {{due_date}} using customer language and configured number/date formats", async () => {

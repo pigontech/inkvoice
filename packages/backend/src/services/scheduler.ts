@@ -6,6 +6,7 @@ import { runPluginMigrations } from "../plugins/runner";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
 import { startTransportWorker, stopTransportWorker } from "./einvoice-transport.service";
+import { markOverdueInvoices } from "./invoice.service";
 import { processAllDue } from "./recurring.service";
 import { processAllReminders } from "./reminder.service";
 
@@ -97,6 +98,15 @@ async function runScheduledTasks(): Promise<void> {
     }
   } catch (err) {
     logger.error({ err }, "Scheduler recurring error");
+  }
+
+  // Also done whenever invoices are listed; here so invoice.overdue fires
+  // even when nobody opens the app.
+  try {
+    const overdue = markOverdueInvoices();
+    if (overdue > 0) logger.info({ overdue }, "Scheduler: invoices marked overdue");
+  } catch (err) {
+    logger.error({ err }, "Scheduler overdue error");
   }
 
   try {

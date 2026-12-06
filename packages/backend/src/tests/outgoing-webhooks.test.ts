@@ -5,6 +5,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { markOverdueInvoices } from "../services/invoice.service";
 import {
   createWebhook,
   dispatchEvent,
@@ -241,6 +242,65 @@ describe("dispatchEvent", () => {
 
       const after = listDeliveries(wh.id);
       expect(after.length).toBe(2);
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
+});
+
+describe("invoice.overdue", () => {
+  test("fires once when a sent invoice passes its due date", async () => {
+    const realFetch = global.fetch;
+    const bodies: string[] = [];
+    global.fetch = mock(async (_url: unknown, init?: RequestInit) => {
+      bodies.push((init?.body as string) ?? "");
+      return new Response("ok", { status: 200 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const authed = (path: string, body?: unknown) =>
+        app.request(path, {
+          method: body ? "POST" : "GET",
+          headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+      const customer = (await (await authed("/api/v1/customers", { name: "Late Payer" })).json())
+        .data as { id: string };
+      const invoice = (
+        await (
+          await authed("/api/v1/invoices", {
+            customer_id: customer.id,
+            issue_date: "2020-01-01",
+            due_date: "2020-01-15",
+            items: [{ description: "Work", quantity: 1, unit_price: 100 }],
+          })
+        ).json()
+      ).data as { id: string };
+      expect((await authed(`/api/v1/invoices/${invoice.id}/mark-sent`, {})).status).toBe(200);
+
+      getDb().run("UPDATE outgoing_webhooks SET is_active = 0");
+      const wh = createWebhook({
+        name: "Overdue",
+        url: "https://example.test/overdue",
+        events: ["invoice.overdue"],
+        preset: "generic",
+      });
+
+      expect(markOverdueInvoices()).toBeGreaterThanOrEqual(1);
+      expect(markOverdueInvoices()).toBe(0);
+      for (let i = 0; i < 50 && listDeliveries(wh.id).length === 0; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+      }
+
+      const deliveries = listDeliveries(wh.id);
+      expect(deliveries.map((d) => d.event_type)).toEqual(["invoice.overdue"]);
+      const sent = JSON.parse(bodies.at(-1) ?? "{}");
+      expect(sent.data.invoice_id).toBe(invoice.id);
+      expect(sent.data.customer_name).toBe("Late Payer");
+      const status = getDb().query("SELECT status FROM invoices WHERE id = ?").get(invoice.id) as {
+        status: string;
+      };
+      expect(status.status).toBe("overdue");
     } finally {
       global.fetch = realFetch;
     }

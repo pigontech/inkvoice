@@ -27,6 +27,7 @@ import {
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { applyLateFees } from "./late-fee.service";
+import { dispatchEvent } from "./outgoing-webhooks.service";
 import { recordPayment as recordPaymentService } from "./payment.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 import { lineTaxRate } from "./tax.service";
@@ -157,12 +158,45 @@ function buildInvoiceFilters(params: InvoiceFilterParams): {
   return { where: `WHERE ${conditions.join(" AND ")}`, queryParams };
 }
 
-/** Sent and partially paid invoices past their due date become overdue. */
-function markOverdueInvoices(): void {
-  getDb().run(
-    "UPDATE invoices SET status = 'overdue', updated_at = datetime('now') WHERE status IN ('sent', 'partially_paid') AND due_date IS NOT NULL AND due_date < ? AND deleted_at IS NULL",
-    [todayIso()],
+/**
+ * Sent and partially paid invoices past their due date become overdue. Each
+ * one fires invoice.overdue once, when it turns. Returns how many turned.
+ */
+export function markOverdueInvoices(): number {
+  const db = getDb();
+  const due = db
+    .query(
+      `SELECT i.id, i.invoice_number, i.total, i.currency, i.due_date, c.name AS customer_name
+       FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id
+       WHERE i.status IN ('sent', 'partially_paid') AND i.due_date IS NOT NULL
+         AND i.due_date < ? AND i.deleted_at IS NULL`,
+    )
+    .all(todayIso()) as Array<{
+    id: string;
+    invoice_number: string;
+    total: number;
+    currency: string;
+    due_date: string;
+    customer_name: string | null;
+  }>;
+  if (due.length === 0) return 0;
+  const turn = db.prepare(
+    "UPDATE invoices SET status = 'overdue', updated_at = datetime('now') WHERE id = ?",
   );
+  db.transaction(() => {
+    for (const inv of due) turn.run(inv.id);
+  })();
+  for (const inv of due) {
+    void dispatchEvent("invoice.overdue", {
+      invoice_id: inv.id,
+      invoice_number: inv.invoice_number,
+      total: inv.total,
+      currency: inv.currency,
+      due_date: inv.due_date,
+      customer_name: inv.customer_name,
+    });
+  }
+  return due.length;
 }
 
 const INVOICE_STATUSES: InvoiceStatus[] = [

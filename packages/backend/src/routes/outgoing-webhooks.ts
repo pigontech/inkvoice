@@ -27,6 +27,12 @@ const SUPPORTED_EVENTS = [
   "invoice.created",
   "invoice.voided",
   "invoice.viewed",
+  "invoice.auto_bill_failed",
+  "einvoice.transmitted",
+  "einvoice.delivered",
+  "einvoice.rejected",
+  "einvoice.failed",
+  "einvoice.received",
 ] as const;
 
 const webhookSchema = z.object({

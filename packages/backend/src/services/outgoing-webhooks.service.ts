@@ -115,6 +115,14 @@ export function getDelivery(id: string): WebhookDelivery | null {
     .get(id) as WebhookDelivery | null;
 }
 
+const EINVOICE_SLACK: Record<string, string> = {
+  "einvoice.transmitted": ":outbox_tray: E-invoice sent",
+  "einvoice.delivered": ":white_check_mark: E-invoice delivered",
+  "einvoice.rejected": ":no_entry: E-invoice rejected",
+  "einvoice.failed": ":x: E-invoice could not be sent",
+  "einvoice.received": ":inbox_tray: E-invoice received",
+};
+
 /**
  * Format an event payload for the destination. Generic webhooks receive the
  * raw event JSON; Slack receives a pre-rendered "Slack incoming-webhook"
@@ -144,6 +152,15 @@ function formatPayload(
     } else if (event_type === "invoice.viewed") {
       const inv = data as { invoice_number?: string; customer_name?: string };
       message = `:eyes: Invoice *${inv.invoice_number ?? ""}* was viewed by *${inv.customer_name ?? ""}*`;
+    } else if (event_type === "invoice.auto_bill_failed") {
+      const inv = data as { invoice_number?: string; reason?: string };
+      message = `:x: Automatic payment for invoice *${inv.invoice_number ?? ""}* failed${inv.reason ? `: ${inv.reason}` : ""}`;
+    } else if (event_type in EINVOICE_SLACK) {
+      const ev = data as { invoice_number?: string; sender_id?: string; detail?: string };
+      message = EINVOICE_SLACK[event_type];
+      if (ev.invoice_number) message += ` for invoice *${ev.invoice_number}*`;
+      if (ev.sender_id) message += ` from *${ev.sender_id}*`;
+      if (ev.detail && event_type !== "einvoice.delivered") message += `: ${ev.detail}`;
     }
     return JSON.stringify({ text: message });
   }

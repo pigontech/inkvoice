@@ -7,6 +7,7 @@ import { checkEinvoice, emitEinvoice } from "./einvoice.service";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { invoiceDeliveryEmail, plainTextEmailHtml } from "./email-templates";
 import * as invoiceService from "./invoice.service";
+import { dispatchEvent } from "./outgoing-webhooks.service";
 import { getAllSettings } from "./settings.service";
 
 export interface SendInvoiceOptions {
@@ -259,5 +260,10 @@ export async function sendInvoiceEmail(
     return { success: false, error: msg, status };
   }
 
+  void dispatchEvent("invoice.sent", {
+    invoice_id: finalised.id,
+    invoice_number: number,
+    customer_name: (finalised as { customer_name?: string }).customer_name ?? null,
+  });
   return { success: true };
 }
