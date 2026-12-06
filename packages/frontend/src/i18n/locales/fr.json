@@ -1313,6 +1313,11 @@
   "templates": {
     "title": "Modèles",
     "new_template": "Nouveau modèle",
+    "start_from_title": "Partir d'un modèle",
+    "start_from_desc": "Votre nouveau modèle part d'une copie, l'aperçu s'affiche donc tout de suite. Vous pouvez tout modifier.",
+    "start_from_named": "Partir de {{name}}",
+    "start_blank": "Commencer avec un modèle vide",
+    "copy_name": "{{name}} (copie)",
     "edit_template": "Modifier le modèle",
     "default": "Par défaut",
     "set_as_default": "Définir par défaut",

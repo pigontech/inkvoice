@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, getAuthToken } from "@/api/client";
 import { CodeEditor, type CodeEditorHandle } from "@/components/shared/CodeEditor";
@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -160,8 +161,12 @@ export default function Templates() {
   const { id } = useParams<{ id: string }>();
   const isNew = location.pathname === "/settings/templates/new";
   const isEditing = !!id;
+  // The template a new one starts as a copy of.
+  const [searchParams] = useSearchParams();
+  const from = isNew ? searchParams.get("from") : null;
+  const [picking, setPicking] = useState(false);
 
-  const [templates, setTemplates] = useState<any[]>([]);
+  const [templates, setTemplates] = useState<any[] | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<any>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean; id: string | null }>({
     open: false,
@@ -186,7 +191,7 @@ export default function Templates() {
 
   // Load template for editing when route has an id
   useEffect(() => {
-    if (isEditing && templates.length > 0) {
+    if (isEditing && templates && templates.length > 0) {
       const tpl = templates.find((t: any) => t.id === id);
       if (tpl) {
         setEditingTemplate(tpl);
@@ -245,9 +250,23 @@ export default function Templates() {
   }
 
   if (isNew) {
+    // Wait for the list before seeding the editor from it.
+    if (from && !templates) return null;
+    const base = from ? templates?.find((tpl: any) => tpl.id === from) : null;
     return (
       <TemplateEditor
+        key={base?.id ?? "blank"}
         template={null}
+        initial={
+          base
+            ? {
+                name: t("templates.copy_name", { name: base.name }),
+                description: templateDescription(base, t),
+                html_content: base.html_content ?? "",
+                css_content: base.css_content ?? "",
+              }
+            : undefined
+        }
         onSave={handleSave}
         onCancel={() => navigate("/settings/templates")}
       />
@@ -260,13 +279,22 @@ export default function Templates() {
         <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
           {t("templates.title")}
         </h1>
-        <Button onClick={() => navigate("/settings/templates/new")}>
+        <Button onClick={() => setPicking(true)}>
           <Plus className="h-4 w-4 mr-2" /> {t("templates.new_template")}
         </Button>
       </div>
 
+      <StartFromDialog
+        open={picking}
+        onOpenChange={setPicking}
+        templates={templates ?? []}
+        onPick={(tplId) =>
+          navigate(tplId ? `/settings/templates/new?from=${tplId}` : "/settings/templates/new")
+        }
+      />
+
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        {templates.map((tpl: any) => (
+        {(templates ?? []).map((tpl: any) => (
           <li
             key={tpl.id}
             className="group relative overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-md"
@@ -347,6 +375,65 @@ export default function Templates() {
         loading={deleteLoading}
       />
     </div>
+  );
+}
+
+/**
+ * Asks which template a new one starts from, built-in ones first, so the
+ * editor opens with a working page and a preview instead of nothing.
+ */
+function StartFromDialog({
+  open,
+  onOpenChange,
+  templates,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  templates: any[];
+  /** A template's id, or null for an empty one. */
+  onPick: (id: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const ordered = [...templates].sort(
+    (a, b) => Number(b.type === "builtin") - Number(a.type === "builtin"),
+  );
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{t("templates.start_from_title")}</DialogTitle>
+          <DialogDescription>{t("templates.start_from_desc")}</DialogDescription>
+        </DialogHeader>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {ordered.map((tpl) => (
+            <li key={tpl.id} className="group overflow-hidden rounded-lg border bg-card">
+              <button
+                type="button"
+                onClick={() => onPick(tpl.id)}
+                aria-label={t("templates.start_from_named", { name: tpl.name })}
+                className="block w-full cursor-pointer text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                {open && <TemplateThumbnail templateId={tpl.id} />}
+                <span className="flex items-center gap-1.5 px-3 py-2">
+                  <span className="truncate text-sm font-medium">{tpl.name}</span>
+                  {tpl.type === "builtin" && (
+                    <Badge variant="secondary" className="shrink-0">
+                      {t("templates.builtin")}
+                    </Badge>
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onPick(null)}>
+            {t("templates.start_blank")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -587,18 +674,22 @@ function LivePreviewIframe({ html, title, fit }: { html: string; title: string; 
 
 function TemplateEditor({
   template,
+  initial,
   onSave,
   onCancel,
 }: {
   template: any;
+  /** What a new template starts with, copied from another one. */
+  initial?: { name: string; description: string; html_content: string; css_content: string };
   onSave: (data: any) => Promise<void> | void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(template?.name || "");
-  const [description, setDescription] = useState(template?.description || "");
-  const [htmlContent, setHtmlContent] = useState(template?.html_content || "");
-  const [cssContent] = useState(template?.css_content || "");
+  const source = template ?? initial;
+  const [name, setName] = useState(source?.name || "");
+  const [description, setDescription] = useState(source?.description || "");
+  const [htmlContent, setHtmlContent] = useState(source?.html_content || "");
+  const [cssContent] = useState(source?.css_content || "");
   const [saving, setSaving] = useState(false);
   const { dirty } = useDirty({ name, description, htmlContent });
 

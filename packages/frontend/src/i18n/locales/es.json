@@ -1313,6 +1313,11 @@
   "templates": {
     "title": "Plantillas",
     "new_template": "Nueva plantilla",
+    "start_from_title": "Empezar desde una plantilla",
+    "start_from_desc": "Su nueva plantilla empieza como una copia, así la vista previa se ve al momento. Puede cambiarla por completo.",
+    "start_from_named": "Empezar desde {{name}}",
+    "start_blank": "Empezar con una plantilla vacía",
+    "copy_name": "{{name}} (copia)",
     "edit_template": "Editar plantilla",
     "default": "Predeterminada",
     "set_as_default": "Establecer como predeterminada",

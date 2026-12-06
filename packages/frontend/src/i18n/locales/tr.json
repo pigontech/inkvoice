@@ -1313,6 +1313,11 @@
   "templates": {
     "title": "Şablonlar",
     "new_template": "Yeni Şablon",
+    "start_from_title": "Bir şablondan başla",
+    "start_from_desc": "Yeni şablonunuz bir kopya olarak başlar, böylece önizleme hemen görünür. Her şeyini değiştirebilirsiniz.",
+    "start_from_named": "{{name}} ile başla",
+    "start_blank": "Boş bir şablonla başla",
+    "copy_name": "{{name}} (kopya)",
     "edit_template": "Şablon Düzenle",
     "default": "Varsayılan",
     "set_as_default": "Varsayılan yap",

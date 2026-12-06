@@ -12,10 +12,12 @@ Upgrades bring new versions of the built-in templates you have not edited. Once 
 
 ### Creating a Template
 
-1. Navigate to **Templates** and click **New Template**
-2. Write your HTML template using Mustache syntax
-3. Add CSS for styling
-4. Preview with sample data
+1. Go to **Settings → Templates** and click **New template**
+2. Pick the template to start from. The new one begins as a copy of it, so the
+   live preview shows a finished page right away. **Start with an empty
+   template** opens a blank editor instead
+3. Change the HTML (Mustache syntax) and the styles in it
+4. Check the live preview, filled with sample data, or open **Test PDF**
 5. Save
 
 ### Template Variables

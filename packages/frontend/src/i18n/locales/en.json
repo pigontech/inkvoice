@@ -1313,6 +1313,11 @@
   "templates": {
     "title": "Templates",
     "new_template": "New Template",
+    "start_from_title": "Start from a template",
+    "start_from_desc": "Your new template starts as a copy, so the preview shows right away. You can change all of it.",
+    "start_from_named": "Start from {{name}}",
+    "start_blank": "Start with an empty template",
+    "copy_name": "{{name}} (copy)",
     "edit_template": "Edit Template",
     "default": "Default",
     "set_as_default": "Set as default",
