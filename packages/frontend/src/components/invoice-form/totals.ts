@@ -17,6 +17,27 @@ export interface InvoiceTotals {
 }
 
 /**
+ * The gross unit price a tax-inclusive line is edited with. The server stores
+ * every line with its net unit price (six decimals), so the gross one is worked
+ * back from it.
+ */
+export function grossUnitPrice(net: number, taxRate: number): number {
+  return Math.round(net * (1 + taxRate / 100) * 1e4) / 1e4;
+}
+
+/** Stored lines in the prices the form edits: gross when prices include tax. */
+export function editablePrices<T extends { unit_price: number; tax_rate?: number | null }>(
+  items: T[],
+  pricesIncludeTax: boolean,
+): T[] {
+  if (!pricesIncludeTax) return items;
+  return items.map((item) => ({
+    ...item,
+    unit_price: grossUnitPrice(item.unit_price, item.tax_rate ?? 0),
+  }));
+}
+
+/**
  * The form's live totals, with the backend calculator's rules: with
  * tax-inclusive prices the net is taken out of each gross line, a fixed
  * discount is capped at the subtotal and signed like it, and the discount

@@ -13,7 +13,7 @@ import { CATALOG_PAGE, type CatalogProduct } from "@/components/invoice-form/Ite
 import { LineItemsEditor } from "@/components/invoice-form/LineItemsEditor";
 import { StepCard } from "@/components/invoice-form/StepCard";
 import { TotalsSummary } from "@/components/invoice-form/TotalsSummary";
-import { computeTotals } from "@/components/invoice-form/totals";
+import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
 import {
   type CustomerDetails,
   genKey,
@@ -253,6 +253,7 @@ export default function InvoiceForm({ onSave }: Props) {
                   : f.due_date,
               notes: r.data.default_notes || "",
               currency: r.data.currency || "USD",
+              prices_include_tax: r.data.prices_include_tax === "true",
             };
           });
         });
@@ -301,7 +302,7 @@ export default function InvoiceForm({ onSave }: Props) {
       setDueCustom(
         !isPresetTerms(inv.payment_terms || "") && !!(inv.payment_terms || inv.due_date),
       );
-      loadItems(inv.items);
+      loadItems(editablePrices(inv.items, !!inv.prices_include_tax));
       if (inv.updated_at) {
         setLastSavedAt(new Date(inv.updated_at).getTime());
         setSaveStatus("saved");
@@ -764,7 +765,9 @@ export default function InvoiceForm({ onSave }: Props) {
               errors={errors}
               previous={previous}
               onApplyPrevious={() => {
-                if (previous) lines.appendLines(previous.items);
+                if (previous) {
+                  lines.appendLines(editablePrices(previous.items, form.prices_include_tax));
+                }
                 setPrevious(null);
               }}
             />

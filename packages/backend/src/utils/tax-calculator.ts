@@ -48,6 +48,20 @@ export function calculateLineItemTaxInclusive(item: LineItemInput): CalculatedLi
   return { line_total: net, tax_amount: taxAmount };
 }
 
+/**
+ * The net unit price stored for a line entered with a tax-inclusive (gross)
+ * price. Lines are always stored net, so PDFs and e-invoices show net prices;
+ * six decimals keep the gross price recoverable with grossUnitPrice.
+ */
+export function netUnitPrice(gross: number, taxRate: number): number {
+  return Math.round((gross / (1 + taxRate / 100)) * 1e6) / 1e6;
+}
+
+/** The gross unit price a stored tax-inclusive line was entered with. */
+export function grossUnitPrice(net: number, taxRate: number): number {
+  return Math.round(net * (1 + taxRate / 100) * 1e4) / 1e4;
+}
+
 export function calculateLineItemMultiTax(item: MultiTaxLineItemInput): CalculatedMultiTaxLineItem {
   const lineTotal = round2(item.quantity * item.unit_price);
   const taxAmounts = item.tax_rates.map((rate) => round2(lineTotal * (rate / 100)));

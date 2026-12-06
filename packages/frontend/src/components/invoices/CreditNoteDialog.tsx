@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
-import { computeTotals } from "@/components/invoice-form/totals";
+import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -94,14 +94,19 @@ export function CreditNoteDialog({
     const full = net(invoice.items.map((item) => ({ item, quantity: item.quantity })));
     discountValue = full > 0 ? discountValue * (net(lines) / full) : 0;
   }
+  // Tax-inclusive lines are priced from their gross prices, as the server does it.
+  const inclusive = !!invoice.prices_include_tax;
   const totals = computeTotals(
-    lines.map(({ item, quantity }) => ({
-      quantity,
-      unit_price: item.unit_price,
-      tax_id: item.tax_id ?? "",
-      tax_rate: item.tax_rate,
-    })),
-    !!invoice.prices_include_tax,
+    editablePrices(
+      lines.map(({ item, quantity }) => ({
+        quantity,
+        unit_price: item.unit_price,
+        tax_id: item.tax_id ?? "",
+        tax_rate: item.tax_rate,
+      })),
+      inclusive,
+    ),
+    inclusive,
     invoice.discount_type ?? "",
     discountValue,
   );

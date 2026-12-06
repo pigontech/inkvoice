@@ -17,7 +17,13 @@ import {
   generateInvoiceNumber,
   isDraftNumber,
 } from "../utils/invoice-number";
-import { calculateInvoiceTotals, calculateLineItem } from "../utils/tax-calculator";
+import {
+  calculateInvoiceTotals,
+  calculateLineItem,
+  calculateLineItemTaxInclusive,
+  grossUnitPrice,
+  netUnitPrice,
+} from "../utils/tax-calculator";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { applyLateFees } from "./late-fee.service";
@@ -75,6 +81,8 @@ interface CreateInvoiceData {
   cash_discount_days?: number | null;
   locale?: string | null;
   template_id?: string | null;
+  /** Unit prices are gross: the tax is taken out of them. Lines are stored net. */
+  prices_include_tax?: boolean;
   tags?: string[];
   items: {
     product_id?: string | null;
@@ -369,6 +377,51 @@ export function getInvoice(id: string): InvoiceWithItems | null {
   };
 }
 
+/**
+ * Totals and stored amounts for the lines of an invoice. With tax-inclusive
+ * prices the tax is taken out of each gross line (so the total is what was
+ * entered) and the line is stored with its net unit price.
+ */
+function priceLines(
+  items: CreateInvoiceData["items"],
+  rates: number[],
+  data: Pick<CreateInvoiceData, "discount_type" | "discount_value" | "prices_include_tax">,
+) {
+  const inclusive = !!data.prices_include_tax;
+  const inputs = items.map((item, i) => ({
+    quantity: item.quantity,
+    unit_price: item.unit_price,
+    tax_rate: rates[i],
+  }));
+  const totals = calculateInvoiceTotals(inputs, data.discount_type, data.discount_value, {
+    pricesIncludeTax: inclusive,
+  });
+  const lines = inputs.map((input) => {
+    const calc = inclusive ? calculateLineItemTaxInclusive(input) : calculateLineItem(input);
+    return {
+      unit_price: inclusive ? netUnitPrice(input.unit_price, input.tax_rate) : input.unit_price,
+      line_total: calc.line_total,
+      tax_amount: calc.tax_amount,
+    };
+  });
+  return { totals, lines, inclusive };
+}
+
+/** A stored invoice's lines as createInvoice takes them, for a copy of the invoice. */
+function copyLines(invoice: InvoiceWithItems) {
+  const inclusive = !!invoice.prices_include_tax;
+  return invoice.items.map((item) => ({
+    product_id: item.product_id,
+    description: item.description,
+    quantity: item.quantity,
+    unit_price: inclusive ? grossUnitPrice(item.unit_price, item.tax_rate) : item.unit_price,
+    unit: item.unit,
+    tax_id: item.tax_id,
+    tax_rate: item.tax_rate,
+    sort_order: item.sort_order,
+  }));
+}
+
 export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
   const db = getDb();
 
@@ -380,20 +433,15 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
 
     // Totals use the same rate each line is stored with.
     const rates = data.items.map((item) => lineTaxRate(item, "definition"));
-    const itemInputs = data.items.map((item, i) => ({
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      tax_rate: rates[i],
-    }));
-    const totals = calculateInvoiceTotals(itemInputs, data.discount_type, data.discount_value);
+    const { totals, lines, inclusive } = priceLines(data.items, rates, data);
 
     db.run(
       `INSERT INTO invoices (id, invoice_number, customer_id, status, type, reference_invoice_id,
        issue_date, due_date, service_date, service_period_start, service_period_end,
        subtotal, tax_total, discount_type, discount_value, discount_amount,
        cash_discount_type, cash_discount_value, cash_discount_days,
-       total, notes, payment_terms, currency, exchange_rate, locale, template_id)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       total, notes, payment_terms, currency, exchange_rate, locale, template_id, prices_include_tax)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         invoiceId,
         invoiceNumber,
@@ -420,6 +468,7 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
         resolveExchangeRate(data.currency, data.exchange_rate),
         data.locale || null,
         data.template_id || null,
+        inclusive ? 1 : 0,
       ],
     );
 
@@ -432,24 +481,18 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
 
     for (const [i, item] of data.items.entries()) {
       const itemId = crypto.randomBytes(16).toString("hex");
-      const taxRate = rates[i];
-      const calc = calculateLineItem({
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tax_rate: taxRate,
-      });
       itemStmt.run(
         itemId,
         invoiceId,
         item.product_id || null,
         item.description,
         item.quantity,
-        item.unit_price,
+        lines[i].unit_price,
         item.unit || "piece",
         item.tax_id || null,
-        taxRate,
-        calc.tax_amount,
-        calc.line_total,
+        rates[i],
+        lines[i].tax_amount,
+        lines[i].line_total,
         item.sort_order ?? 0,
       );
     }
@@ -509,14 +552,10 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
 
   // Wrap in transaction for atomicity
   db.transaction(() => {
-    // Totals use the same rate each line is stored with.
+    // Totals use the same rate each line is stored with. A body without
+    // prices_include_tax holds net prices (as GET returns them).
     const rates = data.items.map((item) => lineTaxRate(item, "line"));
-    const itemInputs = data.items.map((item, i) => ({
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      tax_rate: rates[i],
-    }));
-    const totals = calculateInvoiceTotals(itemInputs, data.discount_type, data.discount_value);
+    const { totals, lines, inclusive } = priceLines(data.items, rates, data);
 
     db.run(
       `UPDATE invoices SET customer_id = ?, issue_date = ?, due_date = ?,
@@ -524,7 +563,8 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
        subtotal = ?, tax_total = ?, discount_type = ?, discount_value = ?,
        discount_amount = ?, cash_discount_type = ?, cash_discount_value = ?,
        cash_discount_days = ?, total = ?, notes = ?, payment_terms = ?,
-       currency = ?, exchange_rate = ?, locale = ?, template_id = ?, updated_at = datetime('now') WHERE id = ?`,
+       currency = ?, exchange_rate = ?, locale = ?, template_id = ?, prices_include_tax = ?,
+       updated_at = datetime('now') WHERE id = ?`,
       [
         data.customer_id,
         data.issue_date,
@@ -547,6 +587,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         resolveExchangeRate(data.currency, data.exchange_rate),
         data.locale || null,
         data.template_id || null,
+        inclusive ? 1 : 0,
         id,
       ],
     );
@@ -561,23 +602,18 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
 
     for (const [i, item] of data.items.entries()) {
       const itemId = crypto.randomBytes(16).toString("hex");
-      const calc = calculateLineItem({
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tax_rate: rates[i],
-      });
       itemStmt.run(
         itemId,
         id,
         item.product_id || null,
         item.description,
         item.quantity,
-        item.unit_price,
+        lines[i].unit_price,
         item.unit || "piece",
         item.tax_id || null,
         rates[i],
-        calc.tax_amount,
-        calc.line_total,
+        lines[i].tax_amount,
+        lines[i].line_total,
         item.sort_order ?? 0,
       );
     }
@@ -857,17 +893,9 @@ export function duplicateInvoice(id: string): InvoiceWithItems | null {
     discount_type: existing.discount_type,
     discount_value: existing.discount_value,
     template_id: existing.template_id,
+    prices_include_tax: !!existing.prices_include_tax,
     tags: existing.tags,
-    items: existing.items.map((item) => ({
-      product_id: item.product_id,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      unit: item.unit,
-      tax_id: item.tax_id,
-      tax_rate: item.tax_rate,
-      sort_order: item.sort_order,
-    })),
+    items: copyLines(existing),
   });
 }
 
@@ -1116,6 +1144,9 @@ export function createCreditNote(
   }
 
   const reason = options.reason?.trim();
+  // Tax-inclusive lines are credited from their gross prices, so the credit
+  // note's total mirrors the invoice's to the cent.
+  const inclusive = !!source.prices_include_tax;
   const creditNote = createInvoice({
     customer_id: source.customer_id,
     type: "credit_note",
@@ -1138,11 +1169,14 @@ export function createCreditNote(
     discount_value: discountValue,
     locale: source.locale,
     template_id: source.template_id,
+    prices_include_tax: inclusive,
     items: lines.map(({ item, quantity }) => ({
       product_id: item.product_id,
       description: item.description,
       quantity,
-      unit_price: -Math.abs(item.unit_price),
+      unit_price: -Math.abs(
+        inclusive ? grossUnitPrice(item.unit_price, item.tax_rate) : item.unit_price,
+      ),
       unit: item.unit,
       tax_id: item.tax_id,
       tax_rate: item.tax_rate,

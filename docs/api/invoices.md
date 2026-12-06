@@ -86,6 +86,11 @@ POST /api/v1/invoices
 }
 ```
 
+Set `"prices_include_tax": true` when the unit prices are gross (tax
+included). The tax is then taken out of each line, so the invoice total is the
+gross amount sent, and the lines are stored and returned with their net unit
+prices (up to six decimals). The invoice keeps `prices_include_tax: 1`.
+
 ## Get Invoice
 
 ```
@@ -101,6 +106,10 @@ PUT /api/v1/invoices/:id
 ```
 
 Same body as create. Only draft invoices can be edited.
+
+Unit prices are net unless the body sets `prices_include_tax: true`, so a body
+built from `GET` (which returns net prices) can be sent back as it is. To keep
+an invoice tax-inclusive, send the gross unit prices with the flag.
 
 The cash-discount fields (`cash_discount_type`, `cash_discount_value`,
 `cash_discount_days`) are optional on update: a field left out of the body

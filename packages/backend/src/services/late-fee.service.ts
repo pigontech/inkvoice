@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import { todayIso, toIsoDate } from "../utils/date";
-import { calculateInvoiceTotals } from "../utils/tax-calculator";
+import { calculateInvoiceTotals, grossUnitPrice } from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
 import { getAllSettings } from "./settings.service";
 
@@ -89,15 +89,18 @@ export function applyLateFees(): number {
       const items = db
         .query("SELECT quantity, unit_price, tax_rate FROM invoice_items WHERE invoice_id = ?")
         .all(inv.id) as { quantity: number; unit_price: number; tax_rate: number }[];
+      // Lines are stored net; tax-inclusive ones are priced from their gross
+      // price again, so their tax stays what it was.
+      const inclusive = inv.prices_include_tax === 1;
       const totals = calculateInvoiceTotals(
         items.map((i) => ({
           quantity: i.quantity,
-          unit_price: i.unit_price,
+          unit_price: inclusive ? grossUnitPrice(i.unit_price, i.tax_rate) : i.unit_price,
           tax_rate: i.tax_rate,
         })),
         inv.discount_type,
         inv.discount_value,
-        { pricesIncludeTax: inv.prices_include_tax === 1 },
+        { pricesIncludeTax: inclusive },
       );
 
       const nextDate = frequency === "monthly" ? addDaysIso(today, 30) : null;
