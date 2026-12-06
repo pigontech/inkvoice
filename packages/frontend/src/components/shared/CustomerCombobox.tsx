@@ -1,6 +1,7 @@
 import { ChevronsUpDown, Loader2, Plus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
+import { NewCustomerDialog } from "@/components/shared/NewCustomerDialog";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -11,6 +12,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useCan } from "@/hooks/use-can";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -43,6 +45,9 @@ interface CustomerComboboxProps {
    *  current search text so the customer-create page can pre-fill the name.
    *  Omit when the user may not create a customer: the add entries are hidden. */
   onAddNew?: (search: string) => void;
+  /** Without `onAddNew`: adds a customer in a small dialog, without leaving
+   *  the form, and picks it. Shown only to users who may create customers. */
+  quickAdd?: boolean;
   /** Called each time the list opens, for example to refresh `customers`. */
   onOpen?: () => void;
   error?: boolean;
@@ -70,6 +75,7 @@ export function CustomerCombobox({
   value,
   onChange,
   onAddNew,
+  quickAdd,
   onOpen,
   error,
   noneLabel,
@@ -79,8 +85,15 @@ export function CustomerCombobox({
   ...aria
 }: CustomerComboboxProps) {
   const { t } = useTranslation();
+  const can = useCan();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  // The name the new-customer dialog opens with; null while it is closed.
+  const [creating, setCreating] = useState<string | null>(null);
+  const addNew =
+    onAddNew ??
+    (quickAdd && can("customers", "create") ? (name: string) => setCreating(name) : undefined);
   const query = useDebouncedValue(search.trim(), 200);
   const [own, setOwn] = useState<{ items: CustomerOption[]; total: number } | null>(null);
   const [found, setFound] = useState<{ q: string; items: CustomerOption[] } | null>(null);
@@ -156,121 +169,144 @@ export function CustomerCombobox({
     };
   }, [value, selected, listLoaded]);
 
+  // Closing from code skips onOpenChange, so the search is cleared here too.
+  const close = () => {
+    setOpen(false);
+    setSearch("");
+  };
+
   const pick = (c: CustomerOption | null) => {
     if (c) setKnown(c);
     onChange(c?.id ?? "", c);
-    setOpen(false);
+    close();
   };
 
   const handleAddNew = () => {
-    setOpen(false);
-    onAddNew?.(search.trim());
+    close();
+    addNew?.(search.trim());
   };
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) {
-          if (onOpen) onOpen();
-          else if (!customers) loadOwn();
-        } else setSearch("");
-      }}
-    >
-      <PopoverTrigger
-        id={id}
-        disabled={disabled}
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            aria-invalid={error || undefined}
-            className={cn("w-full justify-between font-normal", className)}
-            {...aria}
-          />
-        }
+    <>
+      <Popover
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (o) {
+            if (onOpen) onOpen();
+            else if (!customers) loadOwn();
+          } else setSearch("");
+        }}
       >
-        <span className={cn("truncate", !selected && "text-muted-foreground")}>
-          {selected ? selected.name : value ? "…" : (noneLabel ?? t("invoices.select_customer"))}
-        </span>
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-      </PopoverTrigger>
-      <PopoverContent className="w-(--anchor-width) min-w-72 p-0">
-        <Command shouldFilter={false}>
-          <CommandInput
-            value={search}
-            onValueChange={setSearch}
-            placeholder={t("invoices.search_customer")}
-          />
-          <CommandList>
-            {searching && shown.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 px-2 py-6 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {t("customer_picker.searching")}
-              </div>
-            ) : (
-              <CommandEmpty>
-                {onAddNew ? (
-                  <button
-                    type="button"
-                    onClick={handleAddNew}
-                    className="flex w-full items-center justify-center gap-1.5 px-2 py-1.5 text-sm text-primary hover:underline"
-                  >
-                    <Plus className="h-4 w-4" />
-                    {search.trim()
-                      ? t("invoices.add_customer_named", { name: search.trim() })
-                      : t("invoices.add_new_customer")}
-                  </button>
-                ) : (
-                  <span className="block px-2 py-1.5 text-sm text-muted-foreground">
-                    {t("command.no_results")}
-                  </span>
-                )}
-              </CommandEmpty>
-            )}
-            <CommandGroup>
-              {noneLabel && !q && (
-                <CommandItem value={NONE} data-checked={!value} onSelect={() => pick(null)}>
-                  <span className="text-muted-foreground">{noneLabel}</span>
-                </CommandItem>
+        <PopoverTrigger
+          id={id}
+          disabled={disabled}
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              aria-invalid={error || undefined}
+              className={cn("w-full justify-between font-normal", className)}
+              {...aria}
+            />
+          }
+        >
+          <span className={cn("truncate", !selected && "text-muted-foreground")}>
+            {selected ? selected.name : value ? "…" : (noneLabel ?? t("invoices.select_customer"))}
+          </span>
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </PopoverTrigger>
+        <PopoverContent className="w-(--anchor-width) min-w-72 p-0" initialFocus={inputRef}>
+          <Command shouldFilter={false}>
+            <CommandInput
+              ref={inputRef}
+              value={search}
+              onValueChange={setSearch}
+              placeholder={t("invoices.search_customer")}
+            />
+            <CommandList>
+              {searching && shown.length === 0 ? (
+                <div className="flex items-center justify-center gap-2 px-2 py-6 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {t("customer_picker.searching")}
+                </div>
+              ) : (
+                <CommandEmpty>
+                  {addNew ? (
+                    <button
+                      type="button"
+                      onClick={handleAddNew}
+                      className="flex w-full items-center justify-center gap-1.5 px-2 py-1.5 text-sm text-primary hover:underline"
+                    >
+                      <Plus className="h-4 w-4" />
+                      {search.trim()
+                        ? t("invoices.add_customer_named", { name: search.trim() })
+                        : t("invoices.add_new_customer")}
+                    </button>
+                  ) : (
+                    <span className="block px-2 py-1.5 text-sm text-muted-foreground">
+                      {t("command.no_results")}
+                    </span>
+                  )}
+                </CommandEmpty>
               )}
-              {shown.map((c) => (
-                <CommandItem
-                  key={c.id}
-                  value={c.id}
-                  data-checked={value === c.id}
-                  onSelect={() => pick(c)}
+              <CommandGroup>
+                {noneLabel && !q && (
+                  <CommandItem value={NONE} data-checked={!value} onSelect={() => pick(null)}>
+                    <span className="text-muted-foreground">{noneLabel}</span>
+                  </CommandItem>
+                )}
+                {shown.map((c) => (
+                  <CommandItem
+                    key={c.id}
+                    value={c.id}
+                    data-checked={value === c.id}
+                    onSelect={() => pick(c)}
+                  >
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate">{c.name}</span>
+                      {c.email && (
+                        <span className="truncate text-xs text-muted-foreground">{c.email}</span>
+                      )}
+                    </div>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+            {cut && !q && (
+              <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+                {t("customer_picker.list_cut", { shown: base.length })}
+              </p>
+            )}
+            {addNew && (
+              <div className="border-t p-1">
+                <button
+                  type="button"
+                  onClick={handleAddNew}
+                  className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-primary hover:bg-muted"
                 >
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate">{c.name}</span>
-                    {c.email && (
-                      <span className="truncate text-xs text-muted-foreground">{c.email}</span>
-                    )}
-                  </div>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-          {cut && !q && (
-            <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">
-              {t("customer_picker.list_cut", { shown: base.length })}
-            </p>
-          )}
-          {onAddNew && (
-            <div className="border-t p-1">
-              <button
-                type="button"
-                onClick={handleAddNew}
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-primary hover:bg-muted"
-              >
-                <Plus className="h-4 w-4" />
-                {t("invoices.add_new_customer")}
-              </button>
-            </div>
-          )}
-        </Command>
-      </PopoverContent>
-    </Popover>
+                  <Plus className="h-4 w-4" />
+                  {t("invoices.add_new_customer")}
+                </button>
+              </div>
+            )}
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {quickAdd && (
+        <NewCustomerDialog
+          open={creating !== null}
+          onOpenChange={(o) => {
+            if (!o) setCreating(null);
+          }}
+          initialName={creating ?? ""}
+          onCreated={(c) => {
+            pick(c);
+            // The new customer leads the list next time it opens.
+            if (!customers) loadOwn();
+          }}
+        />
+      )}
+    </>
   );
 }

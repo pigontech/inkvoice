@@ -1758,7 +1758,10 @@
   "customer_picker": {
     "searching": "Aranıyor…",
     "list_cut": "Son {{shown}} müşteri gösteriliyor. Herhangi bir müşteriyi bulmak için yazın.",
-    "none": "Müşteri yok"
+    "none": "Müşteri yok",
+    "new_title": "Yeni müşteri",
+    "new_hint": "Adres ve diğer bilgileri daha sonra müşterinin sayfasından ekleyebilirsiniz.",
+    "add": "Müşteri ekle"
   },
   "credit_note_dialog": {
     "title": "Alacak dekontu oluştur",

@@ -1758,7 +1758,10 @@
   "customer_picker": {
     "searching": "Suche läuft…",
     "list_cut": "Die neuesten {{shown}} werden angezeigt. Tippen Sie, um jeden Kunden zu finden.",
-    "none": "Kein Kunde"
+    "none": "Kein Kunde",
+    "new_title": "Neuer Kunde",
+    "new_hint": "Adresse und weitere Angaben können Sie später auf der Seite des Kunden ergänzen.",
+    "add": "Kunde hinzufügen"
   },
   "credit_note_dialog": {
     "title": "Gutschrift erstellen",

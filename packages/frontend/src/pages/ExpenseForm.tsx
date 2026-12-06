@@ -6,6 +6,7 @@ import { api } from "@/api/client";
 import { plainZeroTax, taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
+import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,6 @@ export default function ExpenseForm({ onSave }: Props) {
   const [rebilling, setRebilling] = useState(false);
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
   const noTaxDef = plainZeroTax(taxDefs);
-  const [customers, setCustomers] = useState<any[]>([]);
   const [billedInvoiceId, setBilledInvoiceId] = useState<string | null>(null);
   const [form, setForm] = useState({
     vendor: "",
@@ -83,7 +83,6 @@ export default function ExpenseForm({ onSave }: Props) {
 
   useEffect(() => {
     api.listTaxDefinitions().then((r) => setTaxDefs(r.data));
-    api.listCustomers({ limit: "100" }).then((r) => setCustomers(r.data.items ?? []));
     if (isEdit) {
       api.getExpense(id).then((r) => {
         const d = r.data;
@@ -329,19 +328,13 @@ export default function ExpenseForm({ onSave }: Props) {
         </CardHeader>
         <CardContent className="space-y-4">
           <FormField label={t("expenses.customer")}>
-            <select
+            <CustomerCombobox
               value={form.customer_id}
-              onChange={(e) => setField("customer_id", e.target.value)}
-              className="form-select"
+              onChange={(id) => setField("customer_id", id)}
+              noneLabel={t("expenses.no_customer")}
+              quickAdd
               disabled={readOnly}
-            >
-              <option value="">{t("expenses.no_customer")}</option>
-              {customers.map((cust: any) => (
-                <option key={cust.id} value={cust.id}>
-                  {cust.name}
-                </option>
-              ))}
-            </select>
+            />
           </FormField>
 
           <div className="flex items-center gap-2">

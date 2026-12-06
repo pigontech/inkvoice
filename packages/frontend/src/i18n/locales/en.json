@@ -1758,7 +1758,10 @@
   "customer_picker": {
     "searching": "Searching…",
     "list_cut": "Showing the latest {{shown}}. Type to find any customer.",
-    "none": "No customer"
+    "none": "No customer",
+    "new_title": "New customer",
+    "new_hint": "You can add the address and other details later on the customer's page.",
+    "add": "Add customer"
   },
   "credit_note_dialog": {
     "title": "Create credit note",

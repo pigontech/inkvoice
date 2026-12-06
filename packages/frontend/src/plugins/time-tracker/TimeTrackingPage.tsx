@@ -3,11 +3,12 @@
 // route registration, so it only renders when the plugin is enabled.
 
 import { Clock, Pencil, Play, Plus, RotateCcw, Square, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,11 +45,6 @@ import { formatCurrency } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
 import { type TtProject, type TtSummaryRow, type TtTimeEntry, ttApi } from "./api";
-
-interface Customer {
-  id: string;
-  name: string;
-}
 
 function formatDuration(seconds: number | null): string {
   if (!seconds || seconds < 0) return "0m";
@@ -160,7 +156,6 @@ export default function TimeTrackingPage() {
   const canBill = canUser(user, "invoices", "create");
 
   const [projects, setProjects] = useState<TtProject[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
   const [entries, setEntries] = useState<TtTimeEntry[]>([]);
   const [summary, setSummary] = useState<TtSummaryRow[]>([]);
   const [active, setActive] = useState<TtTimeEntry | null>(null);
@@ -211,10 +206,6 @@ export default function TimeTrackingPage() {
     loadProjects();
     loadActive();
     loadSummary();
-    api
-      .listCustomers({ limit: "1000" })
-      .then((r) => setCustomers(r.data.items ?? []))
-      .catch(() => setCustomers([]));
   }, [loadProjects, loadActive, loadSummary]);
 
   useEffect(() => {
@@ -260,7 +251,6 @@ export default function TimeTrackingPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <ProjectsManager
           projects={projects}
-          customers={customers}
           summary={summary}
           showArchived={showArchived}
           isAdmin={isAdmin}
@@ -272,7 +262,6 @@ export default function TimeTrackingPage() {
         />
         {canBill && (
           <InvoiceFromUnbilled
-            customers={customers}
             summary={summary}
             currency={currency}
             onCreated={() => {
@@ -467,7 +456,6 @@ function TimerWidget({
 
 function ProjectsManager({
   projects,
-  customers,
   summary,
   showArchived,
   isAdmin,
@@ -475,7 +463,6 @@ function ProjectsManager({
   onChanged,
 }: {
   projects: TtProject[];
-  customers: Customer[];
   summary: TtSummaryRow[];
   showArchived: boolean;
   isAdmin: boolean;
@@ -599,7 +586,6 @@ function ProjectsManager({
       <ProjectDialog
         open={dialogOpen}
         project={editTarget}
-        customers={customers}
         onOpenChange={(o) => {
           setDialogOpen(o);
           if (!o) setEditTarget(null);
@@ -622,27 +608,26 @@ function ProjectsManager({
 function ProjectDialog({
   open,
   project,
-  customers,
   onOpenChange,
   onSaved,
 }: {
   open: boolean;
   project: TtProject | null;
-  customers: Customer[];
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
   const isEdit = !!project;
   const [name, setName] = useState("");
-  const [customerId, setCustomerId] = useState("none");
+  const customerFieldId = useId();
+  const [customerId, setCustomerId] = useState("");
   const [rate, setRate] = useState("");
   const [billable, setBillable] = useState(true);
 
   useEffect(() => {
     if (!open) return;
     setName(project?.name ?? "");
-    setCustomerId(project?.customer_id ?? "none");
+    setCustomerId(project?.customer_id ?? "");
     setRate(project?.default_rate != null ? String(project.default_rate) : "");
     setBillable(project ? project.billable === 1 : true);
   }, [open, project]);
@@ -651,7 +636,7 @@ function ProjectDialog({
     if (!name.trim()) return;
     const input = {
       name: name.trim(),
-      customer_id: customerId === "none" ? null : customerId,
+      customer_id: customerId || null,
       default_rate: rate ? Number(rate) : null,
       billable,
     };
@@ -683,24 +668,14 @@ function ProjectDialog({
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label>{t("time_tracker.customer")}</Label>
-            <Select value={customerId} onValueChange={(v) => setCustomerId(v ?? "none")}>
-              <SelectTrigger className="w-full">
-                <SelectValue>
-                  {customerId === "none"
-                    ? t("time_tracker.no_customer")
-                    : customers.find((c) => c.id === customerId)?.name}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("time_tracker.no_customer")}</SelectItem>
-                {customers.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label htmlFor={customerFieldId}>{t("time_tracker.customer")}</Label>
+            <CustomerCombobox
+              id={customerFieldId}
+              value={customerId}
+              onChange={(id) => setCustomerId(id)}
+              noneLabel={t("time_tracker.no_customer")}
+              quickAdd
+            />
           </div>
           <div className="space-y-1">
             <Label>{t("time_tracker.rate")}</Label>
@@ -1134,18 +1109,17 @@ function EntriesTable({
 }
 
 function InvoiceFromUnbilled({
-  customers,
   summary,
   currency,
   onCreated,
 }: {
-  customers: Customer[];
   summary: TtSummaryRow[];
   currency: string;
   onCreated: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const customerFieldId = useId();
   const [customerId, setCustomerId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -1189,28 +1163,21 @@ function InvoiceFromUnbilled({
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-col gap-1">
-          <Label>{t("time_tracker.customer")}</Label>
-          <Select value={customerId} onValueChange={(v) => setCustomerId(v ?? "")}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder={t("time_tracker.select_customer")}>
-                {customers.find((c) => c.id === customerId)?.name}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {customers.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label htmlFor={customerFieldId}>{t("time_tracker.customer")}</Label>
+          <CustomerCombobox
+            id={customerFieldId}
+            value={customerId}
+            onChange={(id) => setCustomerId(id)}
+          />
         </div>
-        {customerId && preview.unbilled > 0 && (
+        {customerId && (
           <p className="text-xs text-muted-foreground">
-            {t("time_tracker.unbilled_preview", {
-              hours: formatDuration(preview.unbilled),
-              amount: formatCurrency(preview.amount, currency),
-            })}
+            {preview.unbilled > 0
+              ? t("time_tracker.unbilled_preview", {
+                  hours: formatDuration(preview.unbilled),
+                  amount: formatCurrency(preview.amount, currency),
+                })
+              : t("time_tracker.no_unbilled")}
           </p>
         )}
         <div className="flex gap-3">
@@ -1223,7 +1190,11 @@ function InvoiceFromUnbilled({
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
         </div>
-        <Button onClick={create} disabled={!customerId || busy} className="w-full">
+        <Button
+          onClick={create}
+          disabled={!customerId || preview.unbilled <= 0 || busy}
+          className="w-full"
+        >
           {t("time_tracker.create_invoice")}
         </Button>
       </CardContent>

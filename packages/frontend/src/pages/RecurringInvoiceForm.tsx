@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +18,6 @@ export default function RecurringInvoiceForm() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
-  const [customers, setCustomers] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [templateInvoiceId, setTemplateInvoiceId] = useState("");
@@ -31,7 +31,6 @@ export default function RecurringInvoiceForm() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    api.listCustomers({ limit: "200" }).then((r) => setCustomers(r.data.items));
     api.listInvoices({ limit: "200" }).then((r) => setInvoices(r.data.items));
   }, []);
 
@@ -162,18 +161,7 @@ export default function RecurringInvoiceForm() {
         </CardHeader>
         <CardContent className="space-y-4">
           <FormField label={t("recurring.customer")}>
-            <select
-              value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-              className="form-select"
-            >
-              <option value="">{t("recurring.select_customer")}</option>
-              {customers.map((c: any) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <CustomerCombobox value={customerId} onChange={(id) => setCustomerId(id)} quickAdd />
           </FormField>
 
           <FormField

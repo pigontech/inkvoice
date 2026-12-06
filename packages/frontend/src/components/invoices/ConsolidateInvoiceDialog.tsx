@@ -1,7 +1,8 @@
 import { Layers, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -11,13 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatCurrency } from "@/lib/utils";
@@ -38,7 +32,7 @@ export function ConsolidateInvoiceDialog({
   onConsolidated,
 }: Props) {
   const { t } = useTranslation();
-  const [customers, setCustomers] = useState<any[]>([]);
+  const customerFieldId = useId();
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<any[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -49,10 +43,6 @@ export function ConsolidateInvoiceDialog({
     if (!open) return;
     setCustomerId(defaultCustomerId);
     setSelected(new Set());
-    api
-      .listCustomers({ limit: "100" })
-      .then((r) => setCustomers((r.data as any).items || []))
-      .catch(() => setCustomers([]));
   }, [open, defaultCustomerId]);
 
   const loadDrafts = useCallback((customer: string | null) => {
@@ -107,21 +97,18 @@ export function ConsolidateInvoiceDialog({
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <span className="block text-sm font-medium">{t("invoices.customer")}</span>
-            <Select value={customerId || ""} onValueChange={(v) => v && setCustomerId(v)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder={t("invoices.select_customer")}>
-                  {customers.find((c) => c.id === customerId)?.name}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {customers.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <label htmlFor={customerFieldId} className="block text-sm font-medium">
+              {t("invoices.customer")}
+            </label>
+            <CustomerCombobox
+              id={customerFieldId}
+              value={customerId ?? ""}
+              onChange={(id) => {
+                if (id === customerId) return;
+                setCustomerId(id || null);
+                setSelected(new Set());
+              }}
+            />
           </div>
 
           <div className="space-y-1.5">

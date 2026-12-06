@@ -1758,7 +1758,10 @@
   "customer_picker": {
     "searching": "Buscando…",
     "list_cut": "Se muestran los {{shown}} más recientes. Escribe para encontrar cualquier cliente.",
-    "none": "Sin cliente"
+    "none": "Sin cliente",
+    "new_title": "Nuevo cliente",
+    "new_hint": "Puede añadir la dirección y otros datos más tarde en la página del cliente.",
+    "add": "Añadir cliente"
   },
   "credit_note_dialog": {
     "title": "Crear nota de crédito",

@@ -1758,7 +1758,10 @@
   "customer_picker": {
     "searching": "Recherche…",
     "list_cut": "Les {{shown}} plus récents sont affichés. Tapez pour trouver n'importe quel client.",
-    "none": "Aucun client"
+    "none": "Aucun client",
+    "new_title": "Nouveau client",
+    "new_hint": "Vous pourrez ajouter l'adresse et les autres informations plus tard sur la page du client.",
+    "add": "Ajouter le client"
   },
   "credit_note_dialog": {
     "title": "Créer un avoir",
