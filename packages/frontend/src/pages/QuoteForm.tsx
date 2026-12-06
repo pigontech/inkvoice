@@ -33,7 +33,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
-import { addDaysIso, todayIso } from "@/lib/date";
+import { addDaysIso, serverTime, todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { consumeInvoiceDraft, saveInvoiceDraft } from "@/lib/invoice-draft";
@@ -247,7 +247,7 @@ export default function QuoteForm() {
         });
         loadItems(q.items);
         if (q.updated_at) {
-          setLastSavedAt(new Date(q.updated_at).getTime());
+          setLastSavedAt(serverTime(q.updated_at));
           setSaveStatus("saved");
         }
         // Re-arm autosave once the loaded values have rendered.

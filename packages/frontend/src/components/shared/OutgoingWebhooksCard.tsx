@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
+import { serverTime } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatRelativeTime } from "@/lib/format-relative";
 
@@ -294,7 +295,7 @@ function DeliveryList({ webhookId }: { webhookId: string }) {
                   {d.error_message || d.response_body?.slice(0, 80) || "OK"}
                 </span>
                 <span className="text-muted-foreground shrink-0">
-                  {formatRelativeTime(new Date(d.created_at).getTime(), t)}
+                  {formatRelativeTime(serverTime(d.created_at), t)}
                 </span>
                 <Button
                   variant="ghost"

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
+import { serverTime } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatRelativeTime } from "@/lib/format-relative";
 import { getPlugins } from "@/plugins/registry";
@@ -120,7 +121,7 @@ export function ApiTokensCard() {
                       <div className="text-[11px] text-muted-foreground">
                         {tk.last_used_at
                           ? t("api_tokens.last_used", {
-                              time: formatRelativeTime(new Date(tk.last_used_at).getTime(), t),
+                              time: formatRelativeTime(serverTime(tk.last_used_at), t),
                             })
                           : t("api_tokens.never_used")}
                       </div>

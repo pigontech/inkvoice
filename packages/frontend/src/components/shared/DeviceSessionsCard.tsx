@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslation } from "@/i18n";
+import { serverTime } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatRelativeTime } from "@/lib/format-relative";
 
@@ -81,7 +82,7 @@ export function DeviceSessionsCard() {
                       <div className="text-[11px] text-muted-foreground">
                         {s.last_seen_at
                           ? t("device_sessions.last_seen", {
-                              time: formatRelativeTime(new Date(s.last_seen_at).getTime(), t),
+                              time: formatRelativeTime(serverTime(s.last_seen_at), t),
                             })
                           : t("device_sessions.never_seen")}
                       </div>

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
+import { serverTime } from "@/lib/date";
 import { formatRelativeTime } from "@/lib/format-relative";
 
 interface ActivityItem {
@@ -173,7 +174,7 @@ export function NotificationsDropdown() {
                   )}
                   <div className="text-[11px] text-muted-foreground mt-0.5">
                     {item.user_name ? `${item.user_name} · ` : ""}
-                    {formatRelativeTime(new Date(item.created_at).getTime(), t)}
+                    {formatRelativeTime(serverTime(item.created_at), t)}
                   </div>
                 </div>
               </DropdownMenuItem>

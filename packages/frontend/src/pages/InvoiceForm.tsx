@@ -39,7 +39,7 @@ import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
-import { addDaysIso, todayIso } from "@/lib/date";
+import { addDaysIso, serverTime, todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { consumeInvoiceDraft, saveInvoiceDraft } from "@/lib/invoice-draft";
@@ -304,7 +304,7 @@ export default function InvoiceForm({ onSave }: Props) {
       );
       loadItems(editablePrices(inv.items, !!inv.prices_include_tax));
       if (inv.updated_at) {
-        setLastSavedAt(new Date(inv.updated_at).getTime());
+        setLastSavedAt(serverTime(inv.updated_at));
         setSaveStatus("saved");
       }
       // Re-arm autosave after fresh load. Wait one tick so the form/items state updates first.

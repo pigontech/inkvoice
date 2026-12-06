@@ -33,3 +33,14 @@ export function addDaysIso(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().split("T")[0];
 }
+
+/**
+ * Milliseconds for a timestamp the server sends. SQLite's `datetime('now')`
+ * is UTC written without a zone ("2026-12-06 16:03:45"), which `Date` would
+ * read as local time, so "saved 3h ago" showed east of UTC. ISO strings with
+ * a zone pass through unchanged.
+ */
+export function serverTime(value: string): number {
+  const sqlite = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
+  return new Date(sqlite ? `${value.replace(" ", "T")}Z` : value).getTime();
+}

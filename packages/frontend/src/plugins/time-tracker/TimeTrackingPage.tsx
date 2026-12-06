@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/table";
 import { canUser } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
-import { todayIso } from "@/lib/date";
+import { serverTime, todayIso } from "@/lib/date";
 import { formatCurrency } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -249,7 +249,7 @@ export default function TimeTrackingPage() {
       <TimerWidget
         projects={activeProjects}
         active={active}
-        elapsed={active ? (now - new Date(active.started_at).getTime()) / 1000 : 0}
+        elapsed={active ? (now - serverTime(active.started_at)) / 1000 : 0}
         onChanged={() => {
           loadActive();
           loadEntries();
@@ -1039,7 +1039,7 @@ function EntriesTable({
                       formatDuration(e.duration_seconds)
                     ) : (
                       <span className="font-mono">
-                        {formatClock((now - new Date(e.started_at).getTime()) / 1000)}
+                        {formatClock((now - serverTime(e.started_at)) / 1000)}
                       </span>
                     )}
                   </TableCell>
