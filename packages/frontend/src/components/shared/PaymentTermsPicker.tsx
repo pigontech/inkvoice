@@ -14,22 +14,14 @@ export function isPresetTerms(terms: string): boolean {
   return PAYMENT_TERM_PRESETS.includes(terms);
 }
 
-/** A stored preset in the UI language; custom terms as typed. */
+/**
+ * A stored preset in the UI language, worded as the invoice form's due date
+ * choices ("30 days", "On receipt"); custom terms as typed.
+ */
 export function paymentTermsLabel(terms: string, t: TFunction): string {
-  switch (terms) {
-    case "Due on receipt":
-      return t("settings.payment_terms_due_on_receipt");
-    case "Net 7":
-      return t("settings.payment_terms_net_7");
-    case "Net 14":
-      return t("settings.payment_terms_net_14");
-    case "Net 30":
-      return t("settings.payment_terms_net_30");
-    case "Net 60":
-      return t("settings.payment_terms_net_60");
-    default:
-      return terms;
-  }
+  const days = isPresetTerms(terms) ? paymentTermsToDays(terms) : null;
+  if (days === null) return terms;
+  return days === 0 ? t("invoice_form.due_on_receipt") : t("invoice_form.due_days", { days });
 }
 
 /**

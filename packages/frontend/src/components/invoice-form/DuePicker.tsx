@@ -1,5 +1,5 @@
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
-import { PAYMENT_TERM_PRESETS, paymentTermsToDays } from "@/components/shared/PaymentTermsPicker";
+import { PAYMENT_TERM_PRESETS, paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
 import { useTranslation } from "@/i18n";
 
 const CUSTOM = "__custom__";
@@ -18,13 +18,10 @@ interface DuePickerProps {
 export function DuePicker({ terms, custom, onPreset, onCustom, labelledBy }: DuePickerProps) {
   const { t } = useTranslation();
   const choices = [
-    ...PAYMENT_TERM_PRESETS.map((preset) => {
-      const days = paymentTermsToDays(preset) ?? 0;
-      return {
-        value: preset,
-        label: days === 0 ? t("invoice_form.due_on_receipt") : t("invoice_form.due_days", { days }),
-      };
-    }),
+    ...PAYMENT_TERM_PRESETS.map((preset) => ({
+      value: preset,
+      label: paymentTermsLabel(preset, t),
+    })),
     { value: CUSTOM, label: t("invoice_form.pick_date") },
   ];
 
