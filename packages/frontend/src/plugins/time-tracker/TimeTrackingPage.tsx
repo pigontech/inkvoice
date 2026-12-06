@@ -3,7 +3,7 @@
 // route registration, so it only renders when the plugin is enabled.
 
 import { Archive, ArchiveRestore, Clock, Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -42,12 +42,13 @@ import { canUser } from "@/hooks/use-can";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { serverTime, todayIso } from "@/lib/date";
+import { serverTime, todayIso, toLocalIsoDate } from "@/lib/date";
 import type { DateRange, DateRangePreset } from "@/lib/date-range";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, getCurrentLocale } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
 import { type TtProject, type TtSummaryRow, type TtTimeEntry, ttApi } from "./api";
+import { formatDurationInput, parseDuration } from "./duration";
 
 function formatDuration(seconds: number | null): string {
   if (!seconds || seconds < 0) return "0m";
@@ -65,11 +66,19 @@ function formatClock(seconds: number): string {
   return `${hh}:${mm}:${ss}`;
 }
 
-function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
+/** A time as HH:MM in local time, as a time input takes it. */
+function clockISO(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/** The start of an entry from a local date and an optional HH:MM time. */
+function localStart(date: string, time: string, fallback: Date): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  if (time) {
+    const [hh, mm] = time.split(":").map(Number);
+    return new Date(y, m - 1, d, hh, mm);
+  }
+  return new Date(y, m - 1, d, fallback.getHours(), fallback.getMinutes(), fallback.getSeconds());
 }
 
 /**
@@ -371,7 +380,7 @@ function TimerWidget({
       setTodaySeconds(0);
       return;
     }
-    const today = todayISO();
+    const today = todayIso();
     ttApi
       .summary(rangeBounds({ from: today, to: today }))
       .then((rows) => setTodaySeconds(rows.reduce((s, r) => s + r.total_seconds, 0)))
@@ -798,17 +807,22 @@ function EntryDialog({
   const isEdit = !!entry;
   const [projectId, setProjectId] = useState("");
   const [description, setDescription] = useState("");
-  const [date, setDate] = useState(todayISO());
+  const [date, setDate] = useState(todayIso());
+  const [startTime, setStartTime] = useState("");
   const [hours, setHours] = useState("");
   const [saving, setSaving] = useState(false);
-  const { dirty, markSaved } = useDirty({ projectId, description, date, hours });
+  const { dirty, markSaved } = useDirty({ projectId, description, date, startTime, hours });
+  // What the dialog opened with, so an untouched start or duration keeps its
+  // seconds instead of being rounded to the minute the fields show.
+  const opened = useRef({ date: "", startTime: "", hours: "" });
   const durationLabel = t("time_tracker.duration");
   const check = useFormValidation<{ projectId: string; hours: string }>({
     projectId: [required(t("validation.required", { field: t("time_tracker.project") }))],
     hours: [
       required(t("validation.required", { field: durationLabel })),
+      (v) => (parseDuration(v) === null ? t("time_tracker.duration_invalid") : undefined),
       (v) =>
-        Number(v) > 0
+        (parseDuration(v) ?? 1) > 0
           ? undefined
           : t("validation.must_be_positive_field", { field: durationLabel }),
     ],
@@ -817,32 +831,56 @@ function EntryDialog({
 
   useEffect(() => {
     if (!open) return;
+    // Entries are stored in UTC; the dialog shows the day and time they
+    // started where the user is.
+    const start = entry ? new Date(serverTime(entry.started_at)) : null;
     const initial = entry
       ? {
           projectId: entry.project_id,
           description: entry.description ?? "",
-          date: entry.started_at.slice(0, 10),
-          hours: ((entry.duration_seconds ?? 0) / 3600).toFixed(2),
+          date: start ? toLocalIsoDate(start) : todayIso(),
+          startTime: start ? clockISO(start) : "",
+          hours: formatDurationInput(entry.duration_seconds ?? 0),
         }
-      : { projectId: projects[0]?.id ?? "", description: "", date: todayISO(), hours: "" };
+      : {
+          projectId: projects[0]?.id ?? "",
+          description: "",
+          date: todayIso(),
+          startTime: "",
+          hours: "",
+        };
     setProjectId(initial.projectId);
     setDescription(initial.description);
     setDate(initial.date);
+    setStartTime(initial.startTime);
     setHours(initial.hours);
+    opened.current = initial;
     markSaved(initial);
     clearErrors();
   }, [open, entry, projects, markSaved, clearErrors]);
 
+  const seconds = parseDuration(hours);
+  const endsAt =
+    startTime && seconds
+      ? new Date(localStart(date, startTime, new Date()).getTime() + seconds * 1000)
+      : null;
+
   const save = async () => {
     if (!check.validateAll({ projectId, hours: hours.trim() })) return;
-    const duration = Math.round(Number(hours) * 3600);
+    const untouchedDuration = isEdit && hours === opened.current.hours;
+    const duration =
+      untouchedDuration && entry?.duration_seconds != null
+        ? entry.duration_seconds
+        : (seconds ?? 0);
     setSaving(true);
     try {
       if (isEdit) {
-        // Keep the original clock time, only move the date.
-        const orig = new Date(entry!.started_at);
-        const [y, m, d] = date.split("-").map(Number);
-        const started = new Date(y, m - 1, d, orig.getHours(), orig.getMinutes()).toISOString();
+        const untouchedStart =
+          date === opened.current.date && startTime === opened.current.startTime;
+        // A cleared start time keeps the clock time the entry had.
+        const started = untouchedStart
+          ? entry!.started_at
+          : localStart(date, startTime, new Date(serverTime(entry!.started_at))).toISOString();
         await ttApi.updateEntry(entry!.id, {
           project_id: projectId,
           description: description || null,
@@ -850,10 +888,13 @@ function EntryDialog({
           duration_seconds: duration,
         });
       } else {
+        // Without a start time a new entry starts at 9:00, as before.
+        const nine = new Date();
+        nine.setHours(9, 0, 0, 0);
         await ttApi.createEntry({
           project_id: projectId,
           description: description || null,
-          started_at: new Date(`${date}T09:00:00`).toISOString(),
+          started_at: localStart(date, startTime, nine).toISOString(),
           duration_seconds: duration,
         });
       }
@@ -869,7 +910,7 @@ function EntryDialog({
 
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !saving}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {isEdit ? t("time_tracker.edit_entry") : t("time_tracker.add_entry")}
@@ -901,21 +942,32 @@ function EntryDialog({
           <FormField label={t("time_tracker.description_label")}>
             <Input value={description} onChange={(e) => setDescription(e.target.value)} />
           </FormField>
-          <div className="flex gap-3">
-            <FormField label={t("time_tracker.started")} className="min-w-0 flex-1">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_8rem]">
+            <FormField label={t("time_tracker.started")} className="min-w-0">
               <DatePicker value={date} presets={["today", "yesterday"]} onChange={setDate} />
             </FormField>
+            <FormField label={t("time_tracker.start_time")} hint={t("common.optional")}>
+              <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+            </FormField>
             <FormField
-              label={`${durationLabel} (h)`}
+              label={durationLabel}
+              hint={
+                endsAt
+                  ? t("time_tracker.ends_at", {
+                      time: endsAt.toLocaleTimeString(getCurrentLocale(), {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      }),
+                    })
+                  : t("time_tracker.duration_hint")
+              }
               error={check.getError("hours")}
               required
-              className="w-32"
             >
               <Input
-                type="number"
-                step="0.25"
-                min="0"
                 value={hours}
+                placeholder="1:30"
+                autoComplete="off"
                 onChange={(e) => {
                   setHours(e.target.value);
                   check.onChange("hours", { projectId, hours: e.target.value.trim() });
