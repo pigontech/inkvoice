@@ -1,6 +1,6 @@
 # Online Payments
 
-Accept payments directly from invoice links using **Stripe** or **PayPal**. Customers click a **Pay Now** button on their shared invoice page and complete payment through the gateway's hosted checkout.
+Accept payments directly from invoice links using **Stripe** or **PayPal**. Customers click a **Pay now** button on their shared invoice page and complete payment through the gateway's hosted checkout.
 
 You can enable either gateway or both. Each is configured with its own credentials (below) and turned on per workspace under **Settings → Payments** once its credentials are set. When more than one is enabled, the customer chooses which to pay with on the invoice page.
 
@@ -61,7 +61,7 @@ PAYPAL_ENV=live   # or "sandbox" (default) for testing
 ## How It Works
 
 1. You publish an invoice and share the link with your customer
-2. The customer opens the link and clicks **Pay Now** (choosing a gateway if more than one is enabled)
+2. The customer opens the link and clicks **Pay now** (choosing a gateway if more than one is enabled)
 3. They're redirected to Stripe Checkout or PayPal to complete payment
 4. On successful payment, the gateway's webhook marks the invoice as paid automatically
 5. Both you and the customer see the updated status
@@ -70,7 +70,7 @@ PAYPAL_ENV=live   # or "sandbox" (default) for testing
 
 ```
 Customer opens invoice link
-  → Clicks "Pay Now"
+  → Clicks "Pay now"
   → Stripe / PayPal checkout created
   → Customer completes payment on the gateway
   → Gateway sends webhook to Inkvoice
@@ -80,7 +80,7 @@ Customer opens invoice link
 
 ## Partial Payments
 
-Online payments through the public invoice link always pay the full outstanding amount. For partial payments, use the **Record Payment** action from the invoice detail page in the admin UI.
+Online payments through the public invoice link always pay the full outstanding amount. For partial payments, use the **Record payment** action from the invoice detail page in the admin UI.
 
 ## Saved Cards and Auto-Billing
 
@@ -92,7 +92,7 @@ When a customer pays an invoice through Stripe Checkout, they see a "save this c
 
 A customer's saved card is what makes the **Auto-bill** toggle on a recurring invoice profile (see Recurring Invoices) usable: the toggle stays disabled until the selected customer has at least one saved card.
 
-Turning Stripe off under **Settings → Payments** (the same switch that hides the **Pay Now** button and blocks the public pay endpoint) also stops auto-billing: a recurring profile with Auto-bill on is skipped rather than charged while the gateway is disabled, and the customer is emailed a payment link as if the charge had failed, exactly like a saved card that stops working.
+Turning Stripe off under **Settings → Payments** (the same switch that hides the **Pay now** button and blocks the public pay endpoint) also stops auto-billing: a recurring profile with Auto-bill on is skipped rather than charged while the gateway is disabled, and the customer is emailed a payment link as if the charge had failed, exactly like a saved card that stops working.
 
 ### Retry schedule
 

@@ -22,7 +22,7 @@ Voided  Overdue → Paid
 
 ## Creating an Invoice
 
-1. Navigate to **Invoices** and click **New Invoice**
+1. Navigate to **Invoices** and click **New invoice**
 2. Pick a customer, or add a new one from the customer list
 3. Add items: type to search your product catalog, or describe the work. Enter moves to the next line, Shift+Enter starts a new line inside the item text, and **Same as last time** copies the lines of the customer's last invoice
 4. Choose when the invoice is due: on receipt, in 7 to 60 days, or on a date you pick
@@ -58,7 +58,7 @@ Each line item has:
 
 - **Description** — What you're billing for. It can span several lines (Shift+Enter), up to 500 characters
 - **Quantity** — How many units
-- **Unit Price** — Price per unit
+- **Unit price** — Price per unit
 - **Unit** — The unit type (piece, hour, day, kg, etc.)
 - **Tax** — Tax rate applied to this line
 
@@ -72,7 +72,7 @@ Totals are calculated automatically: `line_total = quantity × unit_price + tax_
 | **Send** | Emails the invoice to the customer (requires SMTP configuration) |
 | **Mark as Sent** | Manually mark as sent without emailing |
 | **Mark as Paid** | Record full payment |
-| **Record Payment** | Record a partial payment |
+| **Record payment** | Record a partial payment |
 | **Duplicate** | Create a new draft with the same line items and customer |
 | **Credit Note** | Generate a credit note from the invoice |
 | **Void** | Cancel the invoice |

@@ -10,7 +10,7 @@ Manage your client directory. Each customer stores contact information and billi
 | **Email** | Used for sending invoices |
 | **Phone** | Contact phone number |
 | **Address** | Street address (line 1 and line 2) |
-| **City / State / Postal Code** | Billing address |
+| **City / State / Postal code** | Billing address |
 | **Country** | ISO country code |
 | **Tax ID** | VAT or GST registration number |
 | **E-invoice format** | Per-customer e-invoice format override (visible when the E-Rechnung module is enabled) |

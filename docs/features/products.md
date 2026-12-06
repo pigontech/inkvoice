@@ -9,7 +9,7 @@ Maintain a catalog of the products and services you offer. When adding line item
 | **Name** | Product or service name (required) |
 | **Description** | Detailed description |
 | **SKU** | Stock keeping unit code |
-| **Unit Price** | Default price per unit |
+| **Unit price** | Default price per unit |
 | **Unit** | Unit type — piece, hour, day, kg, meter, lump sum, or custom |
 | **Category** | Service, goods, subscription, or custom categories |
 | **Tax** | Default tax rate applied when adding this product to an invoice |
@@ -17,11 +17,11 @@ Maintain a catalog of the products and services you offer. When adding line item
 
 ## Categories
 
-Create custom categories to organize your products. Categories are managed from the **Product Settings** page.
+Create custom categories to organize your products. Categories are managed from the **Product settings** page.
 
 ## Units
 
-Define custom unit types beyond the built-in options (piece, hour, day, kg, meter, lump sum). Manage units from the **Product Settings** page.
+Define custom unit types beyond the built-in options (piece, hour, day, kg, meter, lump sum). Manage units from the **Product settings** page.
 
 ## Deactivation
 

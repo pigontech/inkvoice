@@ -4,7 +4,7 @@ Automate invoice generation for subscription billing, retainers, or any regular 
 
 ## Creating a Recurring Invoice
 
-1. Navigate to **Recurring Invoices** and click **New**
+1. Navigate to **Recurring invoices** and click **New**
 2. Select a customer, then pick one of their invoices as the template. Each new invoice copies its lines, currency, discount, notes and payment terms. A customer without invoices needs one first.
 3. Set the schedule:
    - **Repeat every**: a number and a unit, such as 1 month, 2 weeks, or 3 months for a quarterly invoice
@@ -36,6 +36,6 @@ Turning on either toggle finalises the generated invoice right away (it is numbe
 |--------|-------------|
 | **Pause** | Temporarily stop generating invoices |
 | **Resume** | Resume a paused recurring invoice |
-| **Generate Now** | Immediately create the next invoice regardless of schedule |
+| **Generate now** | Immediately create the next invoice regardless of schedule |
 | **Edit** | Change the customer, the template invoice, the next invoice date or the rest of the schedule for future invoices. To change the lines, edit the template invoice. |
 | **Delete** | Remove the recurring template (existing generated invoices are not affected) |

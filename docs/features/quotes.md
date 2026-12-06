@@ -21,7 +21,7 @@ Draft → Sent → Accepted → Converted to Invoice
 
 ## Creating a Quote
 
-Click **New Quote** on the Quotes page. The form works like the invoice form: pick a customer,
+Click **New quote** on the Quotes page. The form works like the invoice form: pick a customer,
 add items, and choose how long the quote is valid (no end date, 14 to 90 days, or a date you
 pick). A new quote starts with the validity and note set under **Settings › Invoicing › Quote
 defaults**. The quote saves itself as a draft once it has a customer and an item, with a live preview
@@ -36,7 +36,7 @@ Converting a quote to an invoice carries its tax-inclusive pricing, service date
 
 ## Converting to Invoice
 
-Once a quote is accepted, click **Convert to Invoice**. A dialog offers two modes:
+Once a quote is accepted, click **Convert to invoice**. A dialog offers two modes:
 
 - **Single invoice** — creates one draft invoice with the same customer, line items, and totals. The quote is linked to the resulting invoice for traceability.
 - **Split into instalments** — creates several draft invoices that add up to the quote total (e.g. a deposit plus staged payments).

@@ -4,7 +4,7 @@ Inkvoice can export your invoices, payments and expenses as CSV files formatted 
 
 ## How it works
 
-Open **Reports → Accounting Export** and:
+Open **Reports → Accounting export** and:
 
 1. Choose a target format: **QuickBooks Online**, **Xero** or **DATEV**.
 2. Pick a date range. The presets respect your [fiscal-year start month](./reports) setting.

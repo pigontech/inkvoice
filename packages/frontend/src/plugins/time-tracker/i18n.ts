@@ -4,10 +4,10 @@ import { registerTranslations } from "@/i18n";
 
 registerTranslations("en", {
   time_tracker: {
-    nav: "Time Tracking",
+    nav: "Time tracking",
     name: "Time Tracker",
     description: "Track time against projects and bill unbilled hours to an invoice.",
-    title: "Time Tracking",
+    title: "Time tracking",
 
     timer: "Timer",
     project: "Project",
