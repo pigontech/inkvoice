@@ -90,3 +90,26 @@ describe("quote defaults", () => {
     }
   });
 });
+
+describe("email templates", () => {
+  test("stores a quote template", async () => {
+    const res = await saveSettings({
+      quote_email_subject: "Quote {{quote_number}}",
+      quote_email_body: "Hi {{customer_name}}, valid until {{valid_until}}.",
+    });
+    expect(res.status).toBe(200);
+    const stored = await storedSettings();
+    expect(stored.quote_email_subject).toBe("Quote {{quote_number}}");
+    expect(stored.quote_email_body).toBe("Hi {{customer_name}}, valid until {{valid_until}}.");
+    await saveSettings({ quote_email_subject: "", quote_email_body: "" });
+  });
+
+  test("rejects a template that does not parse", async () => {
+    for (const key of ["invoice_email_body", "quote_email_subject"]) {
+      const res = await saveSettings({ [key]: "Hi {{#customer_name}} there" });
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { error: string };
+      expect(body.error).toContain(`"${key}" is not a valid template`);
+    }
+  });
+});

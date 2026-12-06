@@ -6,6 +6,7 @@ import { api } from "@/api/client";
 import { taxLabel } from "@/components/invoice-form/types";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
+import { EmailTemplates } from "@/components/settings/EmailTemplates";
 import { NumberPatternField } from "@/components/settings/NumberPatternField";
 import { KeysBadge, SetupBlock } from "@/components/settings/PaymentSetup";
 import { PrintedTextField } from "@/components/settings/PrintedTextField";
@@ -257,12 +258,10 @@ export default function Settings() {
   const set = (key: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setSettings({ ...settings, [key]: e.target.value });
 
-  // Fields that take tokens from a chip row: number patterns and the email template.
+  // Fields that take tokens from a chip row: the number patterns.
   const invoicePatternRef = useRef<HTMLInputElement>(null);
   const quotePatternRef = useRef<HTMLInputElement>(null);
   const creditPatternRef = useRef<HTMLInputElement>(null);
-  const emailSubjectRef = useRef<HTMLInputElement>(null);
-  const emailBodyRef = useRef<HTMLTextAreaElement>(null);
   const tokenTarget = (key: string, ref: TokenTarget["ref"]): TokenTarget => ({
     ref,
     value: settings[key] || "",
@@ -1621,49 +1620,11 @@ export default function Settings() {
                   placeholder={t("settings.email_footer_placeholder")}
                 />
               </FormField>
-              <div className="pt-2 border-t space-y-3">
-                <div>
-                  <p className="text-sm font-medium">{t("settings.invoice_email_template")}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {t("settings.invoice_email_template_hint")}
-                  </p>
-                </div>
-                <FormField label={t("settings.email_template_subject")}>
-                  <Input
-                    ref={emailSubjectRef}
-                    value={settings.invoice_email_subject || ""}
-                    onChange={set("invoice_email_subject")}
-                    placeholder={t("settings.email_template_subject_default")}
-                  />
-                </FormField>
-                <FormField label={t("settings.email_template_body")}>
-                  <Textarea
-                    ref={emailBodyRef}
-                    value={settings.invoice_email_body || ""}
-                    onChange={set("invoice_email_body")}
-                    rows={8}
-                    className="font-mono text-xs"
-                    placeholder={t("settings.email_template_body_default")}
-                  />
-                </FormField>
-                <FormField label={t("common.variables")} hint={t("common.tokens_hint")} group>
-                  <TokenChips
-                    tokens={[
-                      "customer_name",
-                      "company_name",
-                      "invoice_number",
-                      "total",
-                      "currency",
-                      "due_date",
-                      "public_url",
-                      "custom_message",
-                    ].map((name) => ({ token: `{{${name}}}` }))}
-                    targets={[
-                      tokenTarget("invoice_email_body", emailBodyRef),
-                      tokenTarget("invoice_email_subject", emailSubjectRef),
-                    ]}
-                  />
-                </FormField>
+              <div className="pt-2 border-t">
+                <EmailTemplates
+                  settings={settings}
+                  onChange={(key, value) => setSettings((s) => ({ ...s, [key]: value }))}
+                />
               </div>
               {settings.email_configured === "true" && !hasSlot("settings-email") && (
                 <div className="pt-2 border-t">

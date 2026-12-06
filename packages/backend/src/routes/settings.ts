@@ -1,8 +1,10 @@
 import { Hono } from "hono";
+import Mustache from "mustache";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { seedDemoData } from "../database/seed";
 import { isEmailConfigured, sendEmail, testConnection } from "../services/email.service";
+import { EMAIL_TEMPLATE_KEYS } from "../services/email-templates";
 import { getGateway } from "../services/payment-gateways/registry";
 import { resetDemoData } from "../services/scheduler";
 import {
@@ -124,6 +126,8 @@ const ALLOWED_SETTINGS = new Set([
   "notify_on_auto_bill_failure",
   "invoice_email_subject",
   "invoice_email_body",
+  "quote_email_subject",
+  "quote_email_body",
   "late_fee_enabled",
   "late_fee_type",
   "late_fee_value",
@@ -330,6 +334,21 @@ settings.put("/", async (c) => {
           error:
             'Setting "default_quote_validity_days" must be a number of days from 1 to 365, or empty for no end date',
         },
+        400,
+      );
+    }
+  }
+
+  // A saved email template must parse, or every email sent with it would fail.
+  for (const key of EMAIL_TEMPLATE_KEYS) {
+    const template = filtered[key];
+    if (!template || template === current[key]) continue;
+    try {
+      Mustache.parse(template);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "it does not parse";
+      return c.json(
+        { success: false, error: `Setting "${key}" is not a valid template: ${reason}` },
         400,
       );
     }

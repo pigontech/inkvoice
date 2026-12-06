@@ -91,6 +91,42 @@ function documentEmail(e: DocumentEmail): { html: string; text: string } {
   return { html, text };
 }
 
+type EmailKind = "invoice" | "quote";
+type RenderedEmail = { subject: string; html: string; text: string };
+
+/** The settings that hold a saved email template for each kind of email. */
+export const EMAIL_TEMPLATE_KEYS = [
+  "invoice_email_subject",
+  "invoice_email_body",
+  "quote_email_subject",
+  "quote_email_body",
+] as const;
+
+// Saved subjects and bodies are plain-text templates: no HTML escaper (which
+// turns `/` into `&#x2F;` and would double-escape `&` in the HTML below).
+const PLAIN = { escape: (v: unknown) => String(v ?? "") };
+
+/**
+ * The bundled email with a saved subject or body in its place. Each is
+ * rendered through Mustache with the email's own values, and each left blank
+ * keeps the bundled text.
+ */
+function withSavedTemplate(
+  kind: EmailKind,
+  bundled: RenderedEmail,
+  view: Record<string, unknown>,
+): RenderedEmail {
+  const subject = (getSetting(`${kind}_email_subject`) || "").trim();
+  const body = (getSetting(`${kind}_email_body`) || "").trim();
+  const result = { ...bundled };
+  if (subject) result.subject = Mustache.render(subject, view, undefined, PLAIN);
+  if (body) {
+    result.text = Mustache.render(body, view, undefined, PLAIN);
+    result.html = plainTextEmailHtml(result.text);
+  }
+  return result;
+}
+
 interface InvoiceEmailContext {
   company_name: string;
   customer_name: string;
@@ -103,44 +139,19 @@ interface InvoiceEmailContext {
 }
 
 /**
- * Render an invoice delivery email. If the user has saved
- * `invoice_email_subject` / `invoice_email_body` in settings, those are
- * rendered through Mustache with the same context the bundled template uses.
- * Otherwise we fall back to the bundled HTML template below.
+ * Render an invoice delivery email: the bundled one, or the subject and body
+ * saved under Settings > Email (`invoice_email_subject`, `invoice_email_body`).
  */
-export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): {
-  subject: string;
-  html: string;
-  text: string;
-} {
+export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): RenderedEmail {
   const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
   const footer = getSetting("email_footer_text") || "";
-
-  const customSubject = (getSetting("invoice_email_subject") || "").trim();
-  const customBody = (getSetting("invoice_email_body") || "").trim();
-
-  if (customSubject && customBody) {
-    const view = {
-      ...ctx,
-      from_name: fromName,
-      footer,
-    };
-    // Custom subject and body are plain-text templates: disable Mustache's
-    // HTML escaper (which turns `/` into `&#x2F;` and double-escapes `&` below).
-    const plain = { escape: (v: unknown) => String(v ?? "") };
-    const subject = Mustache.render(customSubject, view, undefined, plain);
-    const text = Mustache.render(customBody, view, undefined, plain);
-    return { subject, html: plainTextEmailHtml(text), text };
-  }
-
-  const subject = `Invoice ${ctx.invoice_number} from ${fromName}`;
   const rows = [
     { label: "Invoice Number", value: ctx.invoice_number, strong: true },
     { label: "Total", value: `${ctx.total} ${ctx.currency}`, strong: true },
   ];
   if (ctx.due_date) rows.push({ label: "Due Date", value: ctx.due_date, strong: false });
-  return {
-    subject,
+  const bundled = {
+    subject: `Invoice ${ctx.invoice_number} from ${fromName}`,
     ...documentEmail({
       title: `Invoice ${ctx.invoice_number}`,
       customer_name: ctx.customer_name,
@@ -152,6 +163,7 @@ export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): {
       footer,
     }),
   };
+  return withSavedTemplate("invoice", bundled, { ...ctx, from_name: fromName, footer });
 }
 
 interface QuoteEmailContext {
@@ -165,19 +177,19 @@ interface QuoteEmailContext {
   custom_message?: string;
 }
 
-/** Render a quote delivery email, laid out like the bundled invoice email. */
-export function quoteDeliveryEmail(ctx: QuoteEmailContext): {
-  subject: string;
-  html: string;
-  text: string;
-} {
+/**
+ * Render a quote delivery email, laid out like the bundled invoice email, or
+ * the subject and body saved as `quote_email_subject` and `quote_email_body`.
+ */
+export function quoteDeliveryEmail(ctx: QuoteEmailContext): RenderedEmail {
   const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
+  const footer = getSetting("email_footer_text") || "";
   const rows = [
     { label: "Quote Number", value: ctx.quote_number, strong: true },
     { label: "Total", value: `${ctx.total} ${ctx.currency}`, strong: true },
   ];
   if (ctx.valid_until) rows.push({ label: "Valid Until", value: ctx.valid_until, strong: false });
-  return {
+  const bundled = {
     subject: `Quote ${ctx.quote_number} from ${fromName}`,
     ...documentEmail({
       title: `Quote ${ctx.quote_number}`,
@@ -187,9 +199,10 @@ export function quoteDeliveryEmail(ctx: QuoteEmailContext): {
       public_url: ctx.public_url,
       link_label: "View Quote",
       custom_message: ctx.custom_message,
-      footer: getSetting("email_footer_text") || "",
+      footer,
     }),
   };
+  return withSavedTemplate("quote", bundled, { ...ctx, from_name: fromName, footer });
 }
 
 interface StatementEmailContext {

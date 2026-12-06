@@ -81,8 +81,9 @@ Totals are calculated automatically: `line_total = quantity × unit_price + tax_
 ## Sending by Email
 
 **Send** opens the email as it will go out, with the invoice number, total, due date and link
-filled in from your email template (**Settings > Email**). A draft shows the number it gets when
-you send it.
+filled in from your email template (**Settings > Email > Email templates**, one tab for invoices
+and one for quotes; a blank subject or body uses the built-in text). A draft shows the number it
+gets when you send it.
 
 - **Subject** and **Message** can be changed for this email only. Changed text goes out as plain
   text, with its web addresses as links; text you leave alone keeps the template's layout.

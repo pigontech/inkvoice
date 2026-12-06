@@ -3,7 +3,7 @@ import { unlinkSync } from "node:fs";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { invoiceDeliveryEmail } from "../services/email-templates";
+import { invoiceDeliveryEmail, quoteDeliveryEmail } from "../services/email-templates";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -117,6 +117,71 @@ describe("invoiceDeliveryEmail", () => {
       expect(result.html).toContain("Hi Jane &lt;Accounting&gt;,");
     } finally {
       updateSettings({ invoice_email_subject: "", invoice_email_body: "" });
+    }
+  });
+});
+
+describe("saved templates", () => {
+  const quote = {
+    company_name: "Acme",
+    customer_name: "Ann",
+    quote_number: "QT-7",
+    total: "$100.00",
+    currency: "USD",
+    valid_until: "2026-12-31",
+    public_url: "https://x.test/public/quote/t",
+  };
+
+  test("a quote uses its saved subject and body", () => {
+    updateSettings({
+      quote_email_subject: "Your quote {{quote_number}} from {{from_name}}",
+      quote_email_body: "Hi {{customer_name}},\n\nValid until {{valid_until}}: {{public_url}}",
+    });
+    try {
+      const email = quoteDeliveryEmail(quote);
+      expect(email.subject).toBe("Your quote QT-7 from Acme");
+      expect(email.text).toBe("Hi Ann,\n\nValid until 2026-12-31: https://x.test/public/quote/t");
+      expect(email.html).toContain('<a href="https://x.test/public/quote/t">');
+    } finally {
+      updateSettings({ quote_email_subject: "", quote_email_body: "" });
+    }
+  });
+
+  test("a blank body keeps the bundled one, a blank subject the bundled subject", () => {
+    updateSettings({ quote_email_subject: "Angebot {{quote_number}}", quote_email_body: "" });
+    try {
+      const email = quoteDeliveryEmail(quote);
+      expect(email.subject).toBe("Angebot QT-7");
+      expect(email.text).toContain("Dear Ann,");
+      expect(email.html).toContain("View Quote");
+    } finally {
+      updateSettings({ quote_email_subject: "" });
+    }
+
+    updateSettings({ invoice_email_body: "Pay {{invoice_number}} by {{due_date}}." });
+    try {
+      const email = invoiceDeliveryEmail({
+        company_name: "Acme",
+        customer_name: "Ann",
+        invoice_number: "INV-9",
+        total: "$5.00",
+        currency: "USD",
+        due_date: "2026-12-01",
+        public_url: null,
+      });
+      expect(email.subject).toBe("Invoice INV-9 from Acme");
+      expect(email.text).toBe("Pay INV-9 by 2026-12-01.");
+    } finally {
+      updateSettings({ invoice_email_body: "" });
+    }
+  });
+
+  test("an invoice template does not touch quote emails", () => {
+    updateSettings({ invoice_email_subject: "Invoice {{invoice_number}}" });
+    try {
+      expect(quoteDeliveryEmail(quote).subject).toBe("Quote QT-7 from Acme");
+    } finally {
+      updateSettings({ invoice_email_subject: "" });
     }
   });
 });

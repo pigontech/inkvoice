@@ -143,26 +143,38 @@ Only present when `pdf_qr_code_enabled` is on, the document is published (has a 
 
 ---
 
-## Email templates (built-in)
+## Email templates
 
-Emails are rendered in `services/email-templates.ts`. They aren't user-editable yet — these are the variables the existing templates feed in. (A user-facing email template editor is on the backlog.)
+Emails are rendered in `services/email-templates.ts`. The invoice and quote emails can be
+rewritten under **Settings > Email > Email templates** (settings `invoice_email_subject`,
+`invoice_email_body`, `quote_email_subject`, `quote_email_body`). Saved text is a plain-text
+Mustache template: a blank subject or body keeps the built-in one, web addresses in the body become
+links, and a template that does not parse is refused when you save it.
 
-### `invoiceDeliveryEmail` — sent when you click "Send" on an invoice
+### Invoice email, sent when you click "Send" on an invoice
 
 | Token                  | Notes                                                                |
 | ---------------------- | -------------------------------------------------------------------- |
-| `company_name`         | From `email_from_name` setting, falls back to company name.          |
+| `company_name`         | Your company name.                                                   |
+| `from_name`            | The `email_from_name` setting, falling back to the company name.     |
 | `customer_name`        |                                                                      |
 | `invoice_number`       |                                                                      |
 | `total`                | Pre-formatted currency string.                                       |
 | `currency`             |                                                                      |
 | `due_date`             | Pre-formatted, may be `null`.                                        |
 | `public_url`           | Public share link (only present if invoice is published).            |
-| `custom_message`       | Optional message typed by the sender in the "Send invoice" dialog.   |
+| `custom_message`       | Optional message passed by the sender.                               |
+| `footer`               | The `email_footer_text` setting.                                     |
 
-The footer pulls from the `email_footer_text` setting if set.
+### Quote email, sent when you click "Send" on a quote
 
-### `portalWelcomeEmail` — sent when you enable client-portal access on a customer
+The same tokens, with `quote_number` for `invoice_number` and `valid_until` (pre-formatted, may be
+`null`) for `due_date`.
+
+The built-in emails add the footer from the `email_footer_text` setting if set; a saved body
+includes it only where it uses `{{footer}}`.
+
+### Portal welcome email, sent when you enable client-portal access on a customer (not editable)
 
 | Token            | Notes                                                                  |
 | ---------------- | ---------------------------------------------------------------------- |
