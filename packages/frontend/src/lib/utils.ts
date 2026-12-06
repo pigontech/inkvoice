@@ -20,7 +20,13 @@ export function safeLocale(locale: string | null | undefined, fallback = "en-US"
 export function getCurrentLocale(): string {
   try {
     const lang = localStorage.getItem("inkvoice-lang") || "en";
-    const localeMap: Record<string, string> = { en: "en-US", tr: "tr-TR" };
+    const localeMap: Record<string, string> = {
+      en: "en-US",
+      tr: "tr-TR",
+      de: "de-DE",
+      es: "es-ES",
+      fr: "fr-FR",
+    };
     return localeMap[lang] || "en-US";
   } catch {
     return "en-US";
