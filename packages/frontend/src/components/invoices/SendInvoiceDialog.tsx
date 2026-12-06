@@ -2,18 +2,14 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { type EinvoiceIssue, einvoiceIssueText } from "@/lib/einvoice-issues";
 import { formatApiError } from "@/lib/format-api-error";
@@ -60,6 +56,20 @@ export function SendInvoiceDialog({
   // Leitweg-ID means XRechnung); null hides the option, nothing would attach.
   const [einvoiceFile, setEinvoiceFile] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const { dirty, markSaved } = useDirty({ to, subject, message, from, replyTo });
+
+  // Each opening starts from the customer's address and no text, so closing
+  // the dialog drops what was typed.
+  useEffect(() => {
+    if (!open) return;
+    const initial = { to: customerEmail || "", subject: "", message: "", from: "", replyTo: "" };
+    setTo(initial.to);
+    setSubject(initial.subject);
+    setMessage(initial.message);
+    setFrom(initial.from);
+    setReplyTo(initial.replyTo);
+    markSaved(initial);
+  }, [open, customerEmail, markSaved]);
 
   // Warn before an e-invoice with errors goes out with the email.
   useEffect(() => {
@@ -118,7 +128,7 @@ export function SendInvoiceDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !loading}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -232,6 +242,6 @@ export function SendInvoiceDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

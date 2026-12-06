@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Eye,
   FileText,
+  Loader2,
   Pencil,
   Plus,
   RotateCcw,
@@ -18,6 +19,7 @@ import { CodeEditor, type CodeEditorHandle } from "@/components/shared/CodeEdito
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormField } from "@/components/shared/FormField";
 import { FormHeader } from "@/components/shared/FormPage";
+import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,6 +34,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { createT, type TFunction, useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { cn } from "@/lib/utils";
@@ -581,7 +584,7 @@ function TemplateEditor({
   onCancel,
 }: {
   template: any;
-  onSave: (data: any) => void;
+  onSave: (data: any) => Promise<void> | void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
@@ -589,6 +592,23 @@ function TemplateEditor({
   const [description, setDescription] = useState(template?.description || "");
   const [htmlContent, setHtmlContent] = useState(template?.html_content || "");
   const [cssContent] = useState(template?.css_content || "");
+  const [saving, setSaving] = useState(false);
+  const { dirty } = useDirty({ name, description, htmlContent });
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await onSave({
+        id: template?.id,
+        name,
+        description,
+        html_content: htmlContent,
+        css_content: cssContent,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewFit, setPreviewFit] = usePersistentState("inkvoice-template-preview-fit", true);
@@ -751,22 +771,15 @@ function TemplateEditor({
             <Button variant="outline" onClick={onCancel}>
               {t("common.cancel")}
             </Button>
-            <Button
-              onClick={() =>
-                onSave({
-                  id: template?.id,
-                  name,
-                  description,
-                  html_content: htmlContent,
-                  css_content: cssContent,
-                })
-              }
-            >
-              <Save className="h-4 w-4" /> {t("common.save")}
+            <Button onClick={save} disabled={saving}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {saving ? t("common.saving") : t("common.save")}
             </Button>
           </>
         }
       />
+
+      <UnsavedChangesPrompt when={dirty && !saving} />
 
       <ConfirmDialog
         open={resetConfirmOpen}

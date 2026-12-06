@@ -1,5 +1,6 @@
 import { Loader2, Save } from "lucide-react";
 import { type FormEvent, type ReactNode, useRef } from "react";
+import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
 import { Button } from "@/components/ui/button";
 import { useBottomBar } from "@/hooks/use-bottom-bar";
 import { useTranslation } from "@/i18n";
@@ -83,6 +84,8 @@ interface FormPageProps {
   extraActions?: ReactNode;
   /** "form" for one column of cards, "full" for pages that lay out their own columns. */
   width?: "form" | "full";
+  /** The fields hold unsaved changes: leaving the page asks first. */
+  dirty?: boolean;
   children: ReactNode;
 }
 
@@ -101,6 +104,7 @@ export function FormPage({
   submittingLabel,
   extraActions,
   width = "form",
+  dirty = false,
   children,
 }: FormPageProps) {
   const { t } = useTranslation();
@@ -141,6 +145,7 @@ export function FormPage({
         {children}
       </div>
       {!readOnly && <PhoneFormBar>{actions}</PhoneFormBar>}
+      <UnsavedChangesPrompt when={dirty && !readOnly && !submitting} />
     </form>
   );
 }

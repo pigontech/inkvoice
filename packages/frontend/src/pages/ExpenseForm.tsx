@@ -19,6 +19,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
 import { isPositive, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
@@ -75,6 +76,8 @@ export default function ExpenseForm({ onSave }: Props) {
     notes: "",
   });
 
+  const { dirty, markSaved } = useDirty(form);
+
   const { validateAll, onBlur, onChange, getError } = useFormValidation({
     vendor: [
       maxLength(t("validation.max_length", { field: t("expenses.vendor"), max: "255" }), 255),
@@ -89,7 +92,7 @@ export default function ExpenseForm({ onSave }: Props) {
       api.getExpense(id).then((r) => {
         const d = r.data;
         setBilledInvoiceId(d.billed_invoice_id || null);
-        setForm({
+        const loaded = {
           vendor: d.vendor || "",
           category: d.category || "",
           description: d.description || "",
@@ -102,12 +105,14 @@ export default function ExpenseForm({ onSave }: Props) {
           customer_id: d.customer_id || "",
           is_billable: d.is_billable ?? 0,
           notes: d.notes || "",
-        });
+        };
+        setForm(loaded);
+        markSaved(loaded);
       });
     }
     // defaultCurrency intentionally only seeds the initial new-expense form.
     // biome-ignore lint/correctness/useExhaustiveDependencies: seed-once on mount/id
-  }, [id, isEdit]);
+  }, [id, isEdit, markSaved]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,6 +208,7 @@ export default function ExpenseForm({ onSave }: Props) {
       onCancel={() => navigate("/expenses")}
       submitLabel={readOnly ? undefined : t("common.save")}
       submitting={loading}
+      dirty={dirty && !rebilling}
     >
       <fieldset disabled={readOnly} className="min-w-0 space-y-6">
         <Card>
@@ -353,15 +359,23 @@ export default function ExpenseForm({ onSave }: Props) {
             </Button>
           )}
           {canRebill && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={rebilling}
-              onClick={handleRebill}
-            >
-              {rebilling ? t("common.saving") : t("expenses.rebill")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={rebilling || dirty}
+                onClick={handleRebill}
+              >
+                {rebilling ? t("common.saving") : t("expenses.rebill")}
+              </Button>
+              {/* Re-billing uses the saved expense, not the fields as edited. */}
+              {dirty && (
+                <span className="text-xs text-muted-foreground">
+                  {t("expenses.rebill_save_first")}
+                </span>
+              )}
+            </div>
           )}
 
           <FormField label={t("expenses.notes")}>

@@ -3,18 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { DatePicker } from "@/components/shared/DatePicker";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
@@ -63,6 +59,7 @@ export function RecordPaymentDialog({
   const [notes, setNotes] = useState("");
   const [applyDiscount, setApplyDiscount] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { dirty, markSaved } = useDirty({ amount, paymentDate, reference, notes, applyDiscount });
 
   const discountInfo = useMemo(() => {
     if (!cashDiscount || !cashDiscount.type || cashDiscount.days <= 0) {
@@ -84,13 +81,21 @@ export function RecordPaymentDialog({
 
   useEffect(() => {
     if (open) {
-      setAmount(balanceDue);
-      setPaymentDate(todayIso());
-      setReference("");
-      setNotes("");
-      setApplyDiscount(false);
+      const initial = {
+        amount: balanceDue,
+        paymentDate: todayIso(),
+        reference: "",
+        notes: "",
+        applyDiscount: false,
+      };
+      setAmount(initial.amount);
+      setPaymentDate(initial.paymentDate);
+      setReference(initial.reference);
+      setNotes(initial.notes);
+      setApplyDiscount(initial.applyDiscount);
+      markSaved(initial);
     }
-  }, [open, balanceDue]);
+  }, [open, balanceDue, markSaved]);
 
   const discountedAmount = discountEligible
     ? round2(Math.max(0, balanceDue - discountInfo.amount))
@@ -127,7 +132,7 @@ export function RecordPaymentDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !loading}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("record_payment.title")}</DialogTitle>
@@ -223,6 +228,6 @@ export function RecordPaymentDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

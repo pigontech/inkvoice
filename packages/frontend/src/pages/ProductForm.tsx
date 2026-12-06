@@ -15,6 +15,7 @@ import { useCan } from "@/hooks/use-can";
 import { builtinCategoriesFirst, useCategoryLabel } from "@/hooks/use-category-label";
 import { isPositive, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
 import { builtinUnitsFirst, isBuiltinUnit, useUnitLabel } from "@/hooks/use-unit-label";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
@@ -53,6 +54,8 @@ export default function ProductForm({ onSave }: Props) {
     is_active: 1,
   });
 
+  const { dirty, markSaved } = useDirty(form);
+
   const { validateAll, onBlur, onChange, getError } = useFormValidation({
     name: [
       required(t("validation.required", { field: t("products.name") })),
@@ -77,7 +80,7 @@ export default function ProductForm({ onSave }: Props) {
     if (isEdit) {
       api.getProduct(id).then((r) => {
         const d = r.data;
-        setForm({
+        const loaded = {
           name: d.name || "",
           description: d.description || "",
           sku: d.sku || "",
@@ -86,7 +89,9 @@ export default function ProductForm({ onSave }: Props) {
           category: d.category || "service",
           tax_id: d.tax_id || "",
           is_active: d.is_active ?? 1,
-        });
+        };
+        setForm(loaded);
+        markSaved(loaded);
         if (d.name) {
           pushRecentlyViewed({
             type: "product",
@@ -97,7 +102,7 @@ export default function ProductForm({ onSave }: Props) {
         }
       });
     }
-  }, [id, isEdit]);
+  }, [id, isEdit, markSaved]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,6 +152,7 @@ export default function ProductForm({ onSave }: Props) {
       onCancel={() => navigate(navState?.returnTo || "/products/all")}
       submitLabel={readOnly ? undefined : t("common.save")}
       submitting={loading}
+      dirty={dirty}
     >
       <fieldset disabled={readOnly} className="min-w-0 space-y-6">
         <Card>

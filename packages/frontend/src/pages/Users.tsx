@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import {
   SortableColumnHeader,
@@ -13,9 +14,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { useAuthStore } from "@/stores/auth.store";
@@ -327,6 +329,7 @@ function UserFormDialog({
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const { dirty } = useDirty(form);
 
   const validate = useCallback(
     (f: typeof form): Record<string, string> => {
@@ -377,7 +380,7 @@ function UserFormDialog({
   };
 
   return (
-    <Dialog open onOpenChange={() => onClose()}>
+    <FormDialog open onOpenChange={(o) => !o && onClose()} dirty={dirty && !loading}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{user ? t("users.edit_user") : t("users.new_user")}</DialogTitle>
@@ -456,6 +459,6 @@ function UserFormDialog({
           </div>
         </form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

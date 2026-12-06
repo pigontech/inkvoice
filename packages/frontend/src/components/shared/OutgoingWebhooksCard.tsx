@@ -12,17 +12,13 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
@@ -343,6 +339,8 @@ function WebhookDialog({
   const [events, setEvents] = useState<string[]>(
     webhook ? parseEvents(webhook.events) : ["invoice.paid"],
   );
+  const [saving, setSaving] = useState(false);
+  const { dirty } = useDirty({ name, url, preset, active, events });
 
   useEffect(() => {
     setName(webhook?.name ?? "");
@@ -356,13 +354,18 @@ function WebhookDialog({
     setEvents((prev) => (prev.includes(e) ? prev.filter((x) => x !== e) : [...prev, e]));
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!name.trim() || !url.trim() || events.length === 0) return;
-    void onSave({ name: name.trim(), url: url.trim(), events, preset, is_active: active });
+    setSaving(true);
+    try {
+      await onSave({ name: name.trim(), url: url.trim(), events, preset, is_active: active });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !saving}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{webhook ? t("webhooks.edit_title") : t("webhooks.add_title")}</DialogTitle>
@@ -440,6 +443,6 @@ function WebhookDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

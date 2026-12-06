@@ -10,17 +10,12 @@ import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -40,6 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { canUser } from "@/hooks/use-can";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime, todayIso } from "@/lib/date";
 import { formatCurrency } from "@/lib/utils";
@@ -624,14 +620,23 @@ function ProjectDialog({
   const [customerId, setCustomerId] = useState("");
   const [rate, setRate] = useState("");
   const [billable, setBillable] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const { dirty, markSaved } = useDirty({ name, customerId, rate, billable });
 
   useEffect(() => {
     if (!open) return;
-    setName(project?.name ?? "");
-    setCustomerId(project?.customer_id ?? "");
-    setRate(project?.default_rate != null ? String(project.default_rate) : "");
-    setBillable(project ? project.billable === 1 : true);
-  }, [open, project]);
+    const initial = {
+      name: project?.name ?? "",
+      customerId: project?.customer_id ?? "",
+      rate: project?.default_rate != null ? String(project.default_rate) : "",
+      billable: project ? project.billable === 1 : true,
+    };
+    setName(initial.name);
+    setCustomerId(initial.customerId);
+    setRate(initial.rate);
+    setBillable(initial.billable);
+    markSaved(initial);
+  }, [open, project, markSaved]);
 
   const save = async () => {
     if (!name.trim()) return;
@@ -641,6 +646,7 @@ function ProjectDialog({
       default_rate: rate ? Number(rate) : null,
       billable,
     };
+    setSaving(true);
     try {
       if (isEdit) {
         await ttApi.updateProject(project!.id, input);
@@ -652,11 +658,13 @@ function ProjectDialog({
       onSaved();
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !saving}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -696,7 +704,7 @@ function ProjectDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -719,25 +727,30 @@ function EntryDialog({
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(todayISO());
   const [hours, setHours] = useState("");
+  const [saving, setSaving] = useState(false);
+  const { dirty, markSaved } = useDirty({ projectId, description, date, hours });
 
   useEffect(() => {
     if (!open) return;
-    if (entry) {
-      setProjectId(entry.project_id);
-      setDescription(entry.description ?? "");
-      setDate(entry.started_at.slice(0, 10));
-      setHours(((entry.duration_seconds ?? 0) / 3600).toFixed(2));
-    } else {
-      setProjectId(projects[0]?.id ?? "");
-      setDescription("");
-      setDate(todayISO());
-      setHours("");
-    }
-  }, [open, entry, projects]);
+    const initial = entry
+      ? {
+          projectId: entry.project_id,
+          description: entry.description ?? "",
+          date: entry.started_at.slice(0, 10),
+          hours: ((entry.duration_seconds ?? 0) / 3600).toFixed(2),
+        }
+      : { projectId: projects[0]?.id ?? "", description: "", date: todayISO(), hours: "" };
+    setProjectId(initial.projectId);
+    setDescription(initial.description);
+    setDate(initial.date);
+    setHours(initial.hours);
+    markSaved(initial);
+  }, [open, entry, projects, markSaved]);
 
   const save = async () => {
     if (!projectId || !hours) return;
     const duration = Math.round(Number(hours) * 3600);
+    setSaving(true);
     try {
       if (isEdit) {
         // Keep the original clock time, only move the date.
@@ -763,11 +776,13 @@ function EntryDialog({
       onSaved();
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !saving}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -822,7 +837,7 @@ function EntryDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
 

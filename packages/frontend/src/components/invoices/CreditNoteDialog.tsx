@@ -4,10 +4,10 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -69,6 +69,7 @@ export function CreditNoteDialog({
   const [chosen, setChosen] = useState<Record<string, number>>({});
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const dirty = scope !== "full" || Object.keys(chosen).length > 0 || reason.trim() !== "";
 
   useEffect(() => {
     if (open) {
@@ -146,7 +147,11 @@ export function CreditNoteDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
+    <FormDialog
+      open={open}
+      onOpenChange={(o) => !saving && onOpenChange(o)}
+      dirty={dirty && !saving}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("credit_note_dialog.title")}</DialogTitle>
@@ -251,6 +256,6 @@ export function CreditNoteDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

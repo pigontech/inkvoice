@@ -8,6 +8,7 @@ import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NumberInput } from "@/components/ui/number-input";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
@@ -28,6 +29,16 @@ export default function RecurringInvoiceForm() {
   const [autoBill, setAutoBill] = useState(false);
   const [hasSavedMethod, setHasSavedMethod] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { dirty, markSaved } = useDirty({
+    customerId,
+    templateInvoiceId,
+    frequency,
+    intervalValue,
+    nextRunDate,
+    endDate,
+    autoSend,
+    autoBill,
+  });
 
   useEffect(() => {
     api.listInvoices({ limit: "200" }).then((r) => setInvoices(r.data.items));
@@ -64,20 +75,31 @@ export default function RecurringInvoiceForm() {
       .getRecurring(id)
       .then((r) => {
         const s = r.data;
-        setCustomerId(s.customer_id);
-        setTemplateInvoiceId(s.template_invoice_id);
-        setFrequency(s.frequency);
-        setIntervalValue(s.interval_value || 1);
-        setNextRunDate(s.next_run_date);
-        setEndDate(s.end_date || "");
-        setAutoSend(!!s.auto_send);
-        setAutoBill(!!s.auto_bill);
+        const loaded = {
+          customerId: s.customer_id,
+          templateInvoiceId: s.template_invoice_id,
+          frequency: s.frequency,
+          intervalValue: s.interval_value || 1,
+          nextRunDate: s.next_run_date,
+          endDate: s.end_date || "",
+          autoSend: !!s.auto_send,
+          autoBill: !!s.auto_bill,
+        };
+        setCustomerId(loaded.customerId);
+        setTemplateInvoiceId(loaded.templateInvoiceId);
+        setFrequency(loaded.frequency);
+        setIntervalValue(loaded.intervalValue);
+        setNextRunDate(loaded.nextRunDate);
+        setEndDate(loaded.endDate);
+        setAutoSend(loaded.autoSend);
+        setAutoBill(loaded.autoBill);
+        markSaved(loaded);
       })
       .catch((err: unknown) => {
         toast.error(formatApiError(err, t));
         navigate("/recurring/all", { replace: true });
       });
-  }, [id, navigate, t]);
+  }, [id, navigate, t, markSaved]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,6 +146,7 @@ export default function RecurringInvoiceForm() {
       submitLabel={isEdit ? t("common.save") : t("recurring.create_schedule")}
       submitting={loading}
       submittingLabel={isEdit ? undefined : t("recurring.creating")}
+      dirty={dirty}
     >
       <Card>
         <CardHeader>

@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { isEmail, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { COUNTRIES } from "@/lib/countries";
 import { formatApiError } from "@/lib/format-api-error";
@@ -115,6 +116,8 @@ export default function CustomerForm({ onSave }: Props) {
     tags: [] as string[],
   });
 
+  const { dirty, markSaved } = useDirty(form);
+
   const { validateAll, onBlur, onChange, getError } = useFormValidation({
     name: [
       required(t("validation.required", { field: t("customers.name") })),
@@ -137,7 +140,7 @@ export default function CustomerForm({ onSave }: Props) {
     if (isEdit) {
       api.getCustomer(id).then((r) => {
         const d = r.data;
-        setForm({
+        const loaded = {
           name: d.name || "",
           email: d.email || "",
           phone: d.phone || "",
@@ -161,7 +164,9 @@ export default function CustomerForm({ onSave }: Props) {
           default_template_id: d.default_template_id || "",
           currency: d.currency || "",
           tags: d.tags || [],
-        });
+        };
+        setForm(loaded);
+        markSaved(loaded);
         setFranceReachable(d.france_reachable === 1);
         setStats({
           invoice_count: d.invoice_count,
@@ -182,7 +187,7 @@ export default function CustomerForm({ onSave }: Props) {
         setInvoices(r.data.items);
       });
     }
-  }, [id, isEdit]);
+  }, [id, isEdit, markSaved]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -228,6 +233,7 @@ export default function CustomerForm({ onSave }: Props) {
       submitLabel={t("common.save")}
       submitting={loading}
       width="full"
+      dirty={dirty}
     >
       <div
         className={

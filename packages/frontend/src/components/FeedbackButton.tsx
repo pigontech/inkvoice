@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -73,7 +73,14 @@ export function FeedbackButton() {
         {t("feedback.button")}
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <FormDialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setMessage("");
+        }}
+        dirty={message.trim() !== "" && !submitting}
+      >
         <DialogContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <DialogHeader>
@@ -90,7 +97,15 @@ export function FeedbackButton() {
               required
             />
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setOpen(false);
+                  setMessage("");
+                }}
+              >
                 {t("common.cancel")}
               </Button>
               <Button type="submit" size="sm" disabled={submitting || !message.trim()}>
@@ -99,7 +114,7 @@ export function FeedbackButton() {
             </DialogFooter>
           </form>
         </DialogContent>
-      </Dialog>
+      </FormDialog>
     </>
   );
 }

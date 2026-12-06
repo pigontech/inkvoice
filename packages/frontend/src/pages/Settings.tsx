@@ -7,6 +7,7 @@ import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { ApiTokensCard } from "@/components/shared/ApiTokensCard";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { DeviceSessionsCard } from "@/components/shared/DeviceSessionsCard";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { OutgoingWebhooksCard } from "@/components/shared/OutgoingWebhooksCard";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
@@ -14,6 +15,7 @@ import { PaymentTermsPicker } from "@/components/shared/PaymentTermsPicker";
 import { ReminderRulesCard } from "@/components/shared/ReminderRulesCard";
 import { SepaSetupNotice } from "@/components/shared/SepaSetupNotice";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
+import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -28,6 +30,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/hooks/use-palette";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { type Language, languages, useTranslation } from "@/i18n";
 import { COUNTRIES } from "@/lib/countries";
 import { formatApiError } from "@/lib/format-api-error";
@@ -114,6 +117,7 @@ export default function Settings() {
     description: "",
     category_code: "S",
   });
+  const { dirty: taxDirty, markSaved: markTaxSaved } = useDirty(taxForm);
   const [deletingTaxId, setDeletingTaxId] = useState<string | null>(null);
   const [taxLoading, setTaxLoading] = useState(false);
 
@@ -323,19 +327,23 @@ export default function Settings() {
 
   const openAddTax = () => {
     setEditingTax(null);
-    setTaxForm({ name: "", rate: "", description: "", category_code: "S" });
+    const initial = { name: "", rate: "", description: "", category_code: "S" };
+    setTaxForm(initial);
+    markTaxSaved(initial);
     setTaxDialogOpen(true);
   };
 
   const openEditTax = (tax: any) => {
     setEditingTax(tax);
-    setTaxForm({
+    const initial = {
       name: tax.name,
       rate: String(tax.rate),
       description: tax.description || "",
       // "AA" was an old preset value; EN 16931 has no such category.
       category_code: !tax.category_code || tax.category_code === "AA" ? "S" : tax.category_code,
-    });
+    };
+    setTaxForm(initial);
+    markTaxSaved(initial);
     setTaxDialogOpen(true);
   };
 
@@ -1287,7 +1295,11 @@ export default function Settings() {
             </CardContent>
           </Card>
 
-          <Dialog open={taxDialogOpen} onOpenChange={setTaxDialogOpen}>
+          <FormDialog
+            open={taxDialogOpen}
+            onOpenChange={setTaxDialogOpen}
+            dirty={taxDirty && !taxLoading}
+          >
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
                 <DialogTitle>
@@ -1343,7 +1355,7 @@ export default function Settings() {
                 </Button>
               </DialogFooter>
             </DialogContent>
-          </Dialog>
+          </FormDialog>
 
           <ConfirmDialog
             open={!!deletingTaxId}
@@ -1689,6 +1701,11 @@ export default function Settings() {
         saving={loading}
         onDiscard={handleDiscard}
         onSave={handleSave}
+      />
+      {/* The tabs share one set of fields, so moving between them keeps the changes. */}
+      <UnsavedChangesPrompt
+        when={dirty && !loading}
+        allow={(to) => to.pathname === "/settings" || to.pathname.startsWith("/settings/")}
       />
     </div>
   );

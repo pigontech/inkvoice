@@ -3,19 +3,15 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
+import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { addDaysIso, todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
@@ -231,6 +227,8 @@ function ReminderRuleDialog({
   const [subject, setSubject] = useState(rule?.email_subject ?? defaults("before_due").subject);
   const [body, setBody] = useState(rule?.email_body ?? defaults("before_due").body);
   const [active, setActive] = useState<boolean>(rule ? !!rule.is_active : true);
+  const [saving, setSaving] = useState(false);
+  const { dirty } = useDirty({ name, type, days, viewCondition, subject, body, active });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: defaults only reads t
   useEffect(() => {
@@ -270,21 +268,26 @@ function ReminderRuleDialog({
   const fill = (text: string) =>
     text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => sample[key] ?? match);
 
-  const submit = () => {
+  const submit = async () => {
     if (!name.trim() || !subject.trim() || !body.trim()) return;
-    void onSave({
-      name: name.trim(),
-      type,
-      days_offset: type === "on_due" ? 0 : Math.max(1, Math.floor(days || 1)),
-      view_condition: viewCondition,
-      email_subject: subject.trim(),
-      email_body: body,
-      is_active: active ? 1 : 0,
-    });
+    setSaving(true);
+    try {
+      await onSave({
+        name: name.trim(),
+        type,
+        days_offset: type === "on_due" ? 0 : Math.max(1, Math.floor(days || 1)),
+        view_condition: viewCondition,
+        email_subject: subject.trim(),
+        email_body: body,
+        is_active: active ? 1 : 0,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !saving}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
@@ -367,6 +370,6 @@ function ReminderRuleDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import type { CustomerOption } from "@/components/shared/CustomerCombobox";
+import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -54,6 +54,7 @@ export function NewCustomerDialog({
   }, [open, initialName, clearErrors]);
 
   const trimmed = { name: form.name.trim(), email: form.email.trim() };
+  const dirty = trimmed.name !== initialName.trim() || trimmed.email !== "";
 
   const set = (field: "name" | "email", value: string) => {
     const next = { ...form, [field]: value };
@@ -82,7 +83,11 @@ export function NewCustomerDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
+    <FormDialog
+      open={open}
+      onOpenChange={(o) => !saving && onOpenChange(o)}
+      dirty={dirty && !saving}
+    >
       <DialogContent>
         <form onSubmit={submit} noValidate className="grid gap-4">
           <DialogHeader>
@@ -121,6 +126,6 @@ export function NewCustomerDialog({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

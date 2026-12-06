@@ -7,6 +7,8 @@ import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { type Action, type Resource, useCan } from "@/hooks/use-can";
 import { setInstallPalette } from "@/hooks/use-palette";
+// Loaded before the router mounts, so its back-button listener runs first.
+import "@/hooks/use-unsaved-changes";
 import Login from "@/pages/Login";
 import { getRoutes } from "@/route-registry";
 import { useAuthStore } from "@/stores/auth.store";
