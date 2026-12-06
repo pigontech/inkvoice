@@ -1,7 +1,8 @@
-import { Mail, Printer } from "lucide-react";
-import { useRef, useState } from "react";
+import { Loader2, Mail, Printer } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -14,13 +15,21 @@ import {
 } from "@/components/ui/dialog";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
-import { todayIso } from "@/lib/date";
+import { parseFiscalYearStartMonth } from "@/lib/fiscal-year";
 import { formatApiError } from "@/lib/format-api-error";
+import {
+  STATEMENT_PERIODS as PERIODS,
+  type StatementPeriod as Period,
+  statementPeriod,
+} from "@/lib/statement-period";
+import { cn } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settings.store";
 
-function defaultRange(): { from: string; to: string } {
-  const today = todayIso();
-  return { from: `${today.slice(0, 4)}-01-01`, to: today };
-}
+const PERIOD_LABELS: Record<Period, string> = {
+  "this-year": "date_range.this_year",
+  "last-year": "date_range.last_year",
+  "last-12-months": "date_range.last_12_months",
+};
 
 export function CustomerStatementDialog({
   open,
@@ -34,32 +43,59 @@ export function CustomerStatementDialog({
   customerEmail: string | null;
 }) {
   const { t } = useTranslation();
+  const periodsId = useId();
   // Emailing the statement sends customer data out, like sending an invoice.
   const canEmail = useCan()("customers", "publish");
-  const init = defaultRange();
-  const [from, setFrom] = useState(init.from);
-  const [to, setTo] = useState(init.to);
+  const fiscalStartMonth = useSettingsStore((s) =>
+    parseFiscalYearStartMonth(s.settings.fiscal_year_start_month),
+  );
+  const [range, setRange] = useState(() => statementPeriod("this-year", fiscalStartMonth));
+  const { from, to } = range;
+  const valid = !!from && !!to && from <= to;
   const [html, setHtml] = useState("");
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  // Only the answer to the latest request is shown.
+  const latest = useRef(0);
 
-  const loadPreview = async (): Promise<string> => {
+  const active = PERIODS.find((period) => {
+    const r = statementPeriod(period, fiscalStartMonth);
+    return r.from === from && r.to === to;
+  });
+
+  // The statement shows as soon as the dialog opens, and again for every
+  // new period.
+  useEffect(() => {
+    if (!open || !valid) return;
+    const ticket = ++latest.current;
     setLoading(true);
-    try {
-      const result = await api.previewStatement(customerId, from, to);
-      setHtml(result);
-      return result;
-    } catch (err) {
-      toast.error(formatApiError(err, t));
-      return "";
-    } finally {
-      setLoading(false);
-    }
-  };
+    const timer = setTimeout(async () => {
+      try {
+        const result = await api.previewStatement(customerId, from, to);
+        if (ticket !== latest.current) return;
+        setHtml(result);
+        setFailed(false);
+      } catch {
+        if (ticket === latest.current) setFailed(true);
+      } finally {
+        if (ticket === latest.current) setLoading(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [open, valid, customerId, from, to]);
 
   const handlePrint = async () => {
-    const content = html || (await loadPreview());
+    let content = html;
+    if (!content) {
+      try {
+        content = await api.previewStatement(customerId, from, to);
+      } catch (err) {
+        toast.error(formatApiError(err, t));
+        return;
+      }
+    }
     const iframe = iframeRef.current;
     if (!content || !iframe) return;
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
@@ -82,27 +118,54 @@ export function CustomerStatementDialog({
     }
   };
 
+  const showDocument = valid && !failed && !!html;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("statements.title")}</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-wrap items-end gap-3">
           <FormField label={t("statements.from")}>
-            <DatePicker value={from} max={to || undefined} onChange={setFrom} className="w-40" />
+            <DatePicker
+              value={from}
+              max={to || undefined}
+              onChange={(value) => setRange((r) => ({ ...r, from: value }))}
+              className="w-40"
+            />
           </FormField>
           <FormField label={t("statements.to")}>
-            <DatePicker value={to} min={from || undefined} onChange={setTo} className="w-40" />
+            <DatePicker
+              value={to}
+              min={from || undefined}
+              onChange={(value) => setRange((r) => ({ ...r, to: value }))}
+              className="w-40"
+            />
           </FormField>
-          <Button variant="outline" onClick={loadPreview} disabled={loading}>
-            {loading ? t("common.loading") : t("statements.preview")}
-          </Button>
+          <div className="space-y-1.5">
+            <div
+              id={periodsId}
+              className="leading-none select-none text-xs font-semibold text-foreground"
+            >
+              {t("statements.periods")}
+            </div>
+            <ChoiceChips
+              labelledBy={periodsId}
+              value={active ?? ""}
+              onChange={(period) => setRange(statementPeriod(period as Period, fiscalStartMonth))}
+              choices={PERIODS.map((period) => ({
+                value: period,
+                label: t(PERIOD_LABELS[period]),
+              }))}
+            />
+          </div>
         </div>
 
-        <div className="border rounded-md overflow-hidden bg-white h-[420px]">
-          {html ? (
+        {/* A sheet of paper on a muted stage, in light and dark mode alike. */}
+        <div className="relative h-[420px] overflow-hidden rounded-md border bg-muted/40">
+          {showDocument ? (
             <iframe
               ref={iframeRef}
               title={t("statements.title")}
@@ -110,13 +173,30 @@ export function CustomerStatementDialog({
               // into it, modals so the print dialog may open.
               sandbox="allow-same-origin allow-modals"
               srcDoc={html}
-              className="w-full h-full"
+              className="h-full w-full bg-white"
             />
           ) : (
-            <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-              {t("statements.preview_hint")}
+            <div className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
+              {!valid
+                ? t("date_range.invalid_order")
+                : failed
+                  ? t("statements.preview_failed")
+                  : null}
               {/* Hidden iframe used for printing before a preview is shown. */}
               <iframe ref={iframeRef} title="print" className="hidden" />
+            </div>
+          )}
+          {loading && valid && (
+            <div
+              className={cn(
+                "absolute inset-0 flex items-center justify-center",
+                showDocument && "bg-background/30",
+              )}
+            >
+              <Loader2
+                className="h-5 w-5 animate-spin text-muted-foreground"
+                aria-label={t("common.loading")}
+              />
             </div>
           )}
         </div>
@@ -130,11 +210,11 @@ export function CustomerStatementDialog({
         )}
 
         <DialogFooter showCloseButton>
-          <Button variant="outline" onClick={handlePrint}>
+          <Button variant="outline" onClick={handlePrint} disabled={!valid}>
             <Printer className="h-4 w-4" /> {t("statements.print")}
           </Button>
           {canEmail && (
-            <Button onClick={handleEmail} disabled={sending || !customerEmail}>
+            <Button onClick={handleEmail} disabled={sending || !customerEmail || !valid}>
               <Mail className="h-4 w-4" />
               {sending ? t("common.loading") : t("statements.email")}
             </Button>
