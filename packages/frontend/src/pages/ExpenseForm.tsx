@@ -7,6 +7,7 @@ import { plainZeroTax, taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -229,10 +230,10 @@ export default function ExpenseForm({ onSave }: Props) {
                 />
               </FormField>
               <FormField label={t("expenses.date")} error={getError("expense_date")} required>
-                <Input
-                  type="date"
+                <DatePicker
                   value={form.expense_date}
-                  onChange={(e) => setField("expense_date", e.target.value)}
+                  presets={["today", "yesterday"]}
+                  onChange={(day) => setField("expense_date", day)}
                   onBlur={() => onBlur("expense_date", form)}
                   aria-invalid={!!getError("expense_date")}
                 />

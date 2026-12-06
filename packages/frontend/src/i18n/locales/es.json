@@ -1777,5 +1777,20 @@
     "reason_placeholder": "Por ejemplo: devolución de mercancía o corrección de precio",
     "reason_hint": "Se imprime en la nota de crédito, bajo la referencia de la factura.",
     "total": "Total de la nota de crédito"
+  },
+  "date_picker": {
+    "open_calendar": "Elegir fecha",
+    "previous_month": "Mes anterior",
+    "next_month": "Mes siguiente",
+    "clear": "Borrar fecha",
+    "presets": {
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "in_7_days": "En 7 días",
+      "in_14_days": "En 14 días",
+      "in_30_days": "En 30 días",
+      "end_of_month": "Fin de mes",
+      "start_of_next_month": "1 del mes que viene"
+    }
   }
 }

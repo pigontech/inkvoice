@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -115,18 +116,20 @@ function DateRangePicker({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Input
-        type="date"
+      <DatePicker
+        aria-label={t("date_range.from_date")}
         value={dateFrom}
-        onChange={(e) => onChange(e.target.value, dateTo)}
-        className="w-auto"
+        max={dateTo || undefined}
+        onChange={(day) => onChange(day, dateTo)}
+        className="w-40"
       />
       <span className="text-muted-foreground text-sm">{t("common.to")}</span>
-      <Input
-        type="date"
+      <DatePicker
+        aria-label={t("date_range.to_date")}
         value={dateTo}
-        onChange={(e) => onChange(dateFrom, e.target.value)}
-        className="w-auto"
+        min={dateFrom || undefined}
+        onChange={(day) => onChange(dateFrom, day)}
+        className="w-40"
       />
       {presets.map((p) => (
         <Button key={p.label} variant="outline" size="sm" onClick={() => onChange(p.from, p.to)}>

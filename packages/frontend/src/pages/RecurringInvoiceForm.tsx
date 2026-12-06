@@ -4,10 +4,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
@@ -202,14 +202,19 @@ export default function RecurringInvoiceForm() {
 
           <div className="grid grid-cols-2 gap-4">
             <FormField label={t("recurring.start_date")}>
-              <Input
-                type="date"
+              <DatePicker
                 value={nextRunDate}
-                onChange={(e) => setNextRunDate(e.target.value)}
+                presets={["today", "start_of_next_month"]}
+                onChange={setNextRunDate}
               />
             </FormField>
             <FormField label={t("recurring.end_date")} hint={t("common.optional")}>
-              <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              <DatePicker
+                value={endDate}
+                min={nextRunDate || undefined}
+                clearable
+                onChange={setEndDate}
+              />
             </FormField>
           </div>
 

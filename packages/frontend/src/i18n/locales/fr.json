@@ -1777,5 +1777,20 @@
     "reason_placeholder": "Par exemple : retour de marchandise ou correction de prix",
     "reason_hint": "Imprimé sur l'avoir, sous la référence de la facture.",
     "total": "Total de l'avoir"
+  },
+  "date_picker": {
+    "open_calendar": "Choisir une date",
+    "previous_month": "Mois précédent",
+    "next_month": "Mois suivant",
+    "clear": "Effacer la date",
+    "presets": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "in_7_days": "Dans 7 jours",
+      "in_14_days": "Dans 14 jours",
+      "in_30_days": "Dans 30 jours",
+      "end_of_month": "Fin du mois",
+      "start_of_next_month": "1er du mois prochain"
+    }
   }
 }

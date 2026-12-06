@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -798,7 +799,7 @@ function EntryDialog({
           <div className="flex gap-3">
             <div className="min-w-0 flex-1 space-y-1">
               <Label>{t("time_tracker.started")}</Label>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <DatePicker value={date} presets={["today", "yesterday"]} onChange={setDate} />
             </div>
             <div className="space-y-1 w-32">
               <Label>{t("time_tracker.duration")} (h)</Label>
@@ -961,19 +962,21 @@ function EntriesTable({
             )}
             <div className="flex flex-col gap-1">
               <Label>{t("time_tracker.from")}</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={from}
-                onChange={(e) => onFrom(e.target.value)}
+                max={to || undefined}
+                clearable
+                onChange={onFrom}
                 className="w-40"
               />
             </div>
             <div className="flex flex-col gap-1">
               <Label>{t("time_tracker.to")}</Label>
-              <Input
-                type="date"
+              <DatePicker
                 value={to}
-                onChange={(e) => onTo(e.target.value)}
+                min={from || undefined}
+                clearable
+                onChange={onTo}
                 className="w-40"
               />
             </div>
@@ -1183,11 +1186,11 @@ function InvoiceFromUnbilled({
         <div className="flex gap-3">
           <div className="min-w-0 flex-1 space-y-1">
             <Label>{t("time_tracker.from")}</Label>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <DatePicker value={from} max={to || undefined} clearable onChange={setFrom} />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
             <Label>{t("time_tracker.to")}</Label>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <DatePicker value={to} min={from || undefined} clearable onChange={setTo} />
           </div>
         </div>
         <Button

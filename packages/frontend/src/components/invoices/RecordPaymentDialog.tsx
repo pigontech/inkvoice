@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import {
@@ -142,11 +143,10 @@ export function RecordPaymentDialog({
             )}
           </FormField>
           <FormField label={t("record_payment.payment_date")}>
-            <Input
-              type="date"
+            <DatePicker
               value={paymentDate}
-              onChange={(e) => {
-                const nextDate = e.target.value;
+              presets={["today", "yesterday"]}
+              onChange={(nextDate) => {
                 setPaymentDate(nextDate);
                 if (applyDiscount) {
                   const stillEligible =

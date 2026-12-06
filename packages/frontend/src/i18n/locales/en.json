@@ -1777,5 +1777,20 @@
     "reason_placeholder": "For example: returned goods or a price correction",
     "reason_hint": "Printed on the credit note, under the invoice reference.",
     "total": "Credit note total"
+  },
+  "date_picker": {
+    "open_calendar": "Choose date",
+    "previous_month": "Previous month",
+    "next_month": "Next month",
+    "clear": "Clear date",
+    "presets": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "in_7_days": "In 7 days",
+      "in_14_days": "In 14 days",
+      "in_30_days": "In 30 days",
+      "end_of_month": "End of month",
+      "start_of_next_month": "1st of next month"
+    }
   }
 }

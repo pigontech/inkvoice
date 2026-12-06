@@ -25,6 +25,7 @@ import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { CUSTOMER_PAGE, type CustomerOption } from "@/components/shared/CustomerCombobox";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
 import { isPresetTerms, paymentTermsToDays } from "@/components/shared/PaymentTermsPicker";
@@ -806,13 +807,13 @@ export default function InvoiceForm({ onSave }: Props) {
               {dueCustom && (
                 <div className="grid gap-3 pt-1 sm:grid-cols-2">
                   <FormField label={t("invoices.due_date")} error={errors.due_date}>
-                    <Input
-                      type="date"
+                    <DatePicker
                       value={form.due_date}
                       min={form.issue_date || undefined}
-                      onChange={(e) => {
+                      clearable
+                      onChange={(due) => {
                         markTouched("due_date");
-                        setForm((f) => ({ ...f, due_date: e.target.value }));
+                        setForm((f) => ({ ...f, due_date: due }));
                       }}
                       aria-invalid={!!errors.due_date}
                     />
@@ -862,10 +863,10 @@ export default function InvoiceForm({ onSave }: Props) {
                   required
                   className="max-w-[16rem]"
                 >
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={form.issue_date}
-                    onChange={(e) => handleIssueDateChange(e.target.value)}
+                    presets={["today"]}
+                    onChange={handleIssueDateChange}
                     onBlur={() => markTouched("issue_date")}
                     aria-invalid={!!errors.issue_date}
                   />
@@ -913,14 +914,18 @@ export default function InvoiceForm({ onSave }: Props) {
                         >
                           {t(`invoices.${key}`)}
                         </Label>
-                        <Input
+                        <DatePicker
                           id={`${servicePeriodId}-${key}`}
-                          type="date"
                           value={form[key]}
-                          min={key === "service_period_end" ? form.service_period_start : undefined}
-                          onChange={(e) => {
+                          min={
+                            key === "service_period_end"
+                              ? form.service_period_start || undefined
+                              : undefined
+                          }
+                          clearable
+                          onChange={(day) => {
                             markTouched("service_date");
-                            setForm((f) => ({ ...f, [key]: e.target.value }));
+                            setForm((f) => ({ ...f, [key]: day }));
                           }}
                           aria-invalid={!!errors.service_date}
                         />
@@ -928,11 +933,11 @@ export default function InvoiceForm({ onSave }: Props) {
                     ))}
                   </div>
                 ) : (
-                  <Input
-                    type="date"
+                  <DatePicker
                     aria-label={t("invoices.service_date")}
                     value={form.service_date}
-                    onChange={(e) => setForm((f) => ({ ...f, service_date: e.target.value }))}
+                    clearable
+                    onChange={(day) => setForm((f) => ({ ...f, service_date: day }))}
                   />
                 )}
                 <button

@@ -1777,5 +1777,20 @@
     "reason_placeholder": "Örneğin: iade edilen ürünler veya fiyat düzeltmesi",
     "reason_hint": "Alacak dekontunda fatura referansının altında yazdırılır.",
     "total": "Alacak dekontu toplamı"
+  },
+  "date_picker": {
+    "open_calendar": "Tarih seç",
+    "previous_month": "Önceki ay",
+    "next_month": "Sonraki ay",
+    "clear": "Tarihi temizle",
+    "presets": {
+      "today": "Bugün",
+      "yesterday": "Dün",
+      "in_7_days": "7 gün sonra",
+      "in_14_days": "14 gün sonra",
+      "in_30_days": "30 gün sonra",
+      "end_of_month": "Ay sonu",
+      "start_of_next_month": "Gelecek ayın 1'i"
+    }
   }
 }

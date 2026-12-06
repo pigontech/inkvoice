@@ -1,7 +1,6 @@
 import { CalendarDays, Check, ChevronDown, X } from "lucide-react";
 import { type FormEvent, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslation } from "@/i18n";
 import {
@@ -16,6 +15,7 @@ import {
 import { parseFiscalYearStartMonth } from "@/lib/fiscal-year";
 import { cn, formatDate, getCurrentLocale } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
+import { DatePicker } from "./DatePicker";
 import { activeFilterButtonClass } from "./FilterChip";
 
 interface DateRangeFilterProps {
@@ -181,12 +181,12 @@ export function DateRangeFilter({ value, onChange, clearInChips }: DateRangeFilt
                 <label htmlFor={fromId} className="text-xs text-muted-foreground">
                   {t("date_range.from_date")}
                 </label>
-                <Input
+                <DatePicker
                   id={fromId}
-                  type="date"
                   value={draft.from ?? ""}
                   max={draft.to || undefined}
-                  onChange={(e) => setDraft({ ...draft, from: e.target.value || undefined })}
+                  clearable
+                  onChange={(day) => setDraft({ ...draft, from: day || undefined })}
                   aria-invalid={!draftValid || undefined}
                 />
               </div>
@@ -194,12 +194,12 @@ export function DateRangeFilter({ value, onChange, clearInChips }: DateRangeFilt
                 <label htmlFor={toId} className="text-xs text-muted-foreground">
                   {t("date_range.to_date")}
                 </label>
-                <Input
+                <DatePicker
                   id={toId}
-                  type="date"
                   value={draft.to ?? ""}
                   min={draft.from || undefined}
-                  onChange={(e) => setDraft({ ...draft, to: e.target.value || undefined })}
+                  clearable
+                  onChange={(day) => setDraft({ ...draft, to: day || undefined })}
                   aria-invalid={!draftValid || undefined}
                 />
               </div>

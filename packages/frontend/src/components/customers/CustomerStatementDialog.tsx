@@ -2,10 +2,10 @@ import { Mail, Printer } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
@@ -85,10 +85,10 @@ export function CustomerStatementDialog({
 
         <div className="flex flex-wrap items-end gap-3">
           <FormField label={t("statements.from")}>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <DatePicker value={from} max={to || undefined} onChange={setFrom} className="w-40" />
           </FormField>
           <FormField label={t("statements.to")}>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <DatePicker value={to} min={from || undefined} onChange={setTo} className="w-40" />
           </FormField>
           <Button variant="outline" onClick={loadPreview} disabled={loading}>
             {loading ? t("common.loading") : t("statements.preview")}

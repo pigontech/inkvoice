@@ -26,11 +26,11 @@ import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { CUSTOMER_PAGE, type CustomerOption } from "@/components/shared/CustomerCombobox";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import type { SaveStatus } from "@/components/shared/SaveStatusIndicator";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { addDaysIso, serverTime, todayIso } from "@/lib/date";
@@ -663,13 +663,13 @@ export default function QuoteForm() {
                   error={errors.valid_until}
                   className="max-w-[16rem] pt-1"
                 >
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={form.valid_until}
                     min={form.issue_date || undefined}
-                    onChange={(e) => {
+                    clearable
+                    onChange={(day) => {
                       markTouched("valid_until");
-                      setForm((f) => ({ ...f, valid_until: e.target.value }));
+                      setForm((f) => ({ ...f, valid_until: day }));
                     }}
                     aria-invalid={!!errors.valid_until}
                   />
@@ -711,10 +711,10 @@ export default function QuoteForm() {
                   required
                   className="max-w-[16rem]"
                 >
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={form.issue_date}
-                    onChange={(e) => handleIssueDateChange(e.target.value)}
+                    presets={["today"]}
+                    onChange={handleIssueDateChange}
                     onBlur={() => markTouched("issue_date")}
                     aria-invalid={!!errors.issue_date}
                   />

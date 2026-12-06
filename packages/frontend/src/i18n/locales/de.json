@@ -1777,5 +1777,20 @@
     "reason_placeholder": "Zum Beispiel: Warenrücksendung oder Preiskorrektur",
     "reason_hint": "Wird auf der Gutschrift unter dem Rechnungsbezug gedruckt.",
     "total": "Gutschriftsbetrag"
+  },
+  "date_picker": {
+    "open_calendar": "Datum wählen",
+    "previous_month": "Vorheriger Monat",
+    "next_month": "Nächster Monat",
+    "clear": "Datum entfernen",
+    "presets": {
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "in_7_days": "In 7 Tagen",
+      "in_14_days": "In 14 Tagen",
+      "in_30_days": "In 30 Tagen",
+      "end_of_month": "Monatsende",
+      "start_of_next_month": "1. des nächsten Monats"
+    }
   }
 }
