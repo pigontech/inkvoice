@@ -21,7 +21,7 @@ import { cn, formatCurrency } from "@/lib/utils";
  * amount; from 600px it is one spreadsheet-like row.
  */
 export const LINE_GRID =
-  "grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_1.75rem] gap-x-2 gap-y-2 [grid-template-areas:'drag_item_item_remove'_'._qty_price_.'_'._tax_amount_.'] @min-[600px]/items:grid-cols-[1rem_minmax(0,1fr)_7.25rem_6rem_5.5rem_5.75rem_1.75rem] @min-[600px]/items:[grid-template-areas:'drag_item_qty_price_tax_amount_remove']";
+  "grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_1.75rem] gap-x-2 gap-y-2 [grid-template-areas:'drag_item_item_remove'_'._qty_price_.'_'._tax_amount_.'] @min-[600px]/items:grid-cols-[1rem_minmax(0,1fr)_7.25rem_6rem_7rem_5.75rem_1.75rem] @min-[600px]/items:[grid-template-areas:'drag_item_qty_price_tax_amount_remove']";
 
 export type LineField = "description" | "quantity" | "unit" | "unit_price" | "tax_id";
 
@@ -58,6 +58,9 @@ export function LineItemRow({
 }: LineItemRowProps) {
   const { t } = useTranslation();
   const noTaxDef = plainZeroTax(taxDefs);
+  const shownTax = taxDefs.find((td) => td.id === (item.tax_id || noTaxDef?.id));
+  // The full name when a long one is cut off in the narrow column.
+  const taxTitle = shownTax ? taxLabel(shownTax) : undefined;
   const {
     attributes,
     listeners,
@@ -189,6 +192,7 @@ export function LineItemRow({
             id={fieldId("tax")}
             value={item.tax_id || noTaxDef?.id || ""}
             onChange={(e) => onUpdate(index, "tax_id", e.target.value)}
+            title={taxTitle}
             className="form-select truncate pr-6"
           >
             {!noTaxDef && <option value="">{t("invoices.no_tax")}</option>}
