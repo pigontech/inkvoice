@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { plainZeroTax, taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
@@ -54,6 +55,7 @@ export default function ExpenseForm({ onSave }: Props) {
   const [loading, setLoading] = useState(false);
   const [rebilling, setRebilling] = useState(false);
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
+  const noTaxDef = plainZeroTax(taxDefs);
   const [customers, setCustomers] = useState<any[]>([]);
   const [billedInvoiceId, setBilledInvoiceId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -284,14 +286,14 @@ export default function ExpenseForm({ onSave }: Props) {
               </FormField>
               <FormField label={t("expenses.tax")}>
                 <select
-                  value={form.tax_id}
+                  value={form.tax_id || noTaxDef?.id || ""}
                   onChange={(e) => setField("tax_id", e.target.value)}
                   className="form-select"
                 >
-                  <option value="">{t("expenses.no_tax")}</option>
+                  {!noTaxDef && <option value="">{t("expenses.no_tax")}</option>}
                   {taxDefs.map((td: any) => (
                     <option key={td.id} value={td.id}>
-                      {td.name} ({td.rate}%)
+                      {taxLabel(td)}
                     </option>
                   ))}
                 </select>

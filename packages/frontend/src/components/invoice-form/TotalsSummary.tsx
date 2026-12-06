@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import type { InvoiceTotals } from "@/components/invoice-form/totals";
-import type { TaxDef } from "@/components/invoice-form/types";
+import { type TaxDef, taxLabel } from "@/components/invoice-form/types";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
 import { useTranslation } from "@/i18n";
@@ -31,8 +31,10 @@ export function TotalsSummary({
 }: TotalsSummaryProps) {
   const { t } = useTranslation();
   const money = (amount: number) => formatCurrency(amount, currency);
-  const taxLineLabel = (taxId: string, rate: number) =>
-    taxDefs.find((td) => td.id === taxId)?.name ?? `${t("invoices.tax")} ${rate}%`;
+  const taxLineLabel = (taxId: string, rate: number) => {
+    const td = taxDefs.find((d) => d.id === taxId);
+    return td ? taxLabel(td) : `${t("invoices.tax")} ${rate}%`;
+  };
   const showBase =
     !!baseCurrency &&
     exchangeRate !== undefined &&

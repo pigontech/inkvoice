@@ -3,7 +3,13 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, X } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { type CatalogProduct, ItemField } from "@/components/invoice-form/ItemField";
-import { LINE_UNITS, type LineItem, type TaxDef } from "@/components/invoice-form/types";
+import {
+  LINE_UNITS,
+  type LineItem,
+  plainZeroTax,
+  type TaxDef,
+  taxLabel,
+} from "@/components/invoice-form/types";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
 import { useTranslation } from "@/i18n";
@@ -51,6 +57,7 @@ export function LineItemRow({
   onEnter,
 }: LineItemRowProps) {
   const { t } = useTranslation();
+  const noTaxDef = plainZeroTax(taxDefs);
   const {
     attributes,
     listeners,
@@ -180,14 +187,18 @@ export function LineItemRow({
           </label>
           <select
             id={fieldId("tax")}
-            value={item.tax_id}
+            value={item.tax_id || noTaxDef?.id || ""}
             onChange={(e) => onUpdate(index, "tax_id", e.target.value)}
             className="form-select truncate pr-6"
           >
-            <option value="">{t("invoices.no_tax")}</option>
+            {!noTaxDef && <option value="">{t("invoices.no_tax")}</option>}
+            {item.tax_id && !taxDefs.some((td) => td.id === item.tax_id) && (
+              // A rate that was removed since the line was saved.
+              <option value={item.tax_id}>{`${item.tax_rate}%`}</option>
+            )}
             {taxDefs.map((td) => (
               <option key={td.id} value={td.id}>
-                {td.name}
+                {taxLabel(td)}
               </option>
             ))}
           </select>

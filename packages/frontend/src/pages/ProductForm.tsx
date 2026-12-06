@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -267,7 +268,7 @@ export default function ProductForm({ onSave }: Props) {
                   <option value="">{t("products.no_default_tax")}</option>
                   {taxDefs.map((td: any) => (
                     <option key={td.id} value={td.id}>
-                      {td.name} ({td.rate}%)
+                      {taxLabel(td)}
                     </option>
                   ))}
                 </select>

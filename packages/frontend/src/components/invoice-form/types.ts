@@ -15,6 +15,29 @@ export interface TaxDef {
   name: string;
   rate: number;
   is_default?: number | boolean | null;
+  /** VAT category (UNCL 5305); empty, S or Z for an ordinary rate. */
+  category_code?: string | null;
+}
+
+/** "VAT (19%)": a tax rate's name with its rate, unless the name already says it. */
+export function taxLabel(td: { name: string; rate: number }): string {
+  const rate = `${td.rate}%`;
+  return td.name.replace(/\s/g, "").includes(rate) ? td.name : `${td.name} (${rate})`;
+}
+
+/**
+ * A 0% rate with no special VAT category (not exempt, reverse charge and so
+ * on). Where one exists it stands in for "no tax", so the list doesn't offer
+ * two of them.
+ */
+export function plainZeroTax<T extends Pick<TaxDef, "rate" | "category_code">>(
+  taxDefs: T[],
+): T | null {
+  return (
+    taxDefs.find(
+      (td) => td.rate === 0 && ["", "S", "Z"].includes((td.category_code ?? "").toUpperCase()),
+    ) ?? null
+  );
 }
 
 export const LINE_UNITS = ["piece", "hour", "day", "kg", "meter", "lump_sum"] as const;
