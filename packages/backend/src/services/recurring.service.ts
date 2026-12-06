@@ -169,21 +169,31 @@ export function deleteRecurring(id: string): { success: boolean; error?: string 
   return { success: true };
 }
 
-function advanceDate(dateStr: string, frequency: string, interval: number): string {
-  const d = new Date(dateStr);
+/**
+ * The run after `dateStr`, counted in UTC so the server's time zone cannot
+ * shift it. Months and years keep the day of the month where the target month
+ * has it, and take its last day where it does not: a monthly schedule on the
+ * 31st runs on 28 February instead of skipping to 3 March.
+ */
+export function advanceDate(dateStr: string, frequency: string, interval: number): string {
+  const d = new Date(`${dateStr}T00:00:00Z`);
   switch (frequency) {
     case "daily":
-      d.setDate(d.getDate() + interval);
+      d.setUTCDate(d.getUTCDate() + interval);
       break;
     case "weekly":
-      d.setDate(d.getDate() + 7 * interval);
+      d.setUTCDate(d.getUTCDate() + 7 * interval);
       break;
     case "monthly":
-      d.setMonth(d.getMonth() + interval);
+    case "yearly": {
+      const months = frequency === "monthly" ? interval : 12 * interval;
+      const day = d.getUTCDate();
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() + months);
+      const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      d.setUTCDate(Math.min(day, lastDay));
       break;
-    case "yearly":
-      d.setFullYear(d.getFullYear() + interval);
-      break;
+    }
   }
   return toIsoDate(d);
 }
