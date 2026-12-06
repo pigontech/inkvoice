@@ -24,6 +24,7 @@ No authentication. Besides the fields the web login page uses, it reports:
     "server": { "version": "0.4.0", "api_level": 1 },
     "auth": {
       "password": true,
+      "password_reset": false,
       "device_sessions": true,
       "oidc": { "enabled": false, "label": null, "mobile": false },
       "oauth": []
@@ -45,6 +46,7 @@ No authentication. Besides the fields the web login page uses, it reports:
 | `default_palette` | Color theme of the web app for anyone without their own pick: `classic` or `highlighter` ([Themes](/features/themes)) |
 | `server.version` | The server's release version |
 | `server.api_level` | API contract level the app checks for compatibility (currently `1`) |
+| `auth.password_reset` | A forgotten password can be reset by email: mail can go out and reset links have an address (`PUBLIC_BASE_URL`). The sign-in page offers "Forgot password?" only then |
 | `auth.oidc` | Whether SSO is configured, its button label, and whether the app can use it (`mobile`) |
 | `auth.oauth` | Extra sign-in providers a deployment adds (empty on a self-hosted server) |
 | `features` | Optional server features the app can turn on |

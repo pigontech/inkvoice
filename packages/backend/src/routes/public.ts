@@ -27,6 +27,7 @@ import { isLikelyBot } from "../utils/user-agent";
 import { APP_VERSION } from "../utils/version";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile } from "../xml/profile-registry";
+import { passwordResetAvailable } from "./auth";
 
 const publicRoutes = new Hono();
 
@@ -61,7 +62,7 @@ function publicDefaultPalette(): Palette {
 // What an unauthenticated visitor is allowed to know about this instance.
 // Everything here answers before auth, so it is permanently public — keep the
 // payload minimal.
-publicRoutes.get("/config", (c) => {
+publicRoutes.get("/config", async (c) => {
   const env = getEnv();
 
   // Only ever publish the well-known demo pair. Someone who turns DEMO_MODE on
@@ -85,6 +86,8 @@ publicRoutes.get("/config", (c) => {
     server: { version: APP_VERSION, api_level: API_LEVEL },
     auth: {
       password: true,
+      // A "Forgot password?" link only helps when the reset email can go out.
+      password_reset: await passwordResetAvailable(),
       device_sessions: true,
       oidc: {
         enabled: env.OIDC_ENABLED,

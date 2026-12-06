@@ -158,9 +158,15 @@
     "reset_button": "Reset password",
     "reset_error": "Could not reset the password. The link may have expired.",
     "reset_token_expired": "This reset link is invalid or has expired.",
-    "reset_token_missing": "This reset link is incomplete — request a new one.",
+    "reset_token_missing": "This reset link is incomplete. Request a new one.",
     "password_too_short": "Password must be at least 12 characters",
-    "passwords_do_not_match": "Passwords do not match"
+    "passwords_do_not_match": "Passwords do not match",
+    "forgot_password": "Forgot password?",
+    "show_password": "Show password",
+    "hide_password": "Hide password",
+    "reset_success": "Your password was changed. Sign in with the new one.",
+    "request_new_link": "Request a new link",
+    "password_hint": "At least 12 characters"
   },
   "dashboard": {
     "title": "Dashboard",

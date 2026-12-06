@@ -158,9 +158,15 @@
     "reset_button": "Şifreyi sıfırla",
     "reset_error": "Şifre sıfırlanamadı. Bağlantının süresi dolmuş olabilir.",
     "reset_token_expired": "Bu sıfırlama bağlantısı geçersiz veya süresi dolmuş.",
-    "reset_token_missing": "Bu sıfırlama bağlantısı eksik — yenisini isteyin.",
+    "reset_token_missing": "Bu sıfırlama bağlantısı eksik. Yenisini isteyin.",
     "password_too_short": "Şifre en az 12 karakter olmalıdır",
-    "passwords_do_not_match": "Şifreler eşleşmiyor"
+    "passwords_do_not_match": "Şifreler eşleşmiyor",
+    "forgot_password": "Şifrenizi mi unuttunuz?",
+    "show_password": "Şifreyi göster",
+    "hide_password": "Şifreyi gizle",
+    "reset_success": "Şifreniz değiştirildi. Yeni şifrenizle giriş yapın.",
+    "request_new_link": "Yeni bağlantı iste",
+    "password_hint": "En az 12 karakter"
   },
   "dashboard": {
     "title": "Kontrol Paneli",

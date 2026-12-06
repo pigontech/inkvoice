@@ -158,9 +158,15 @@
     "reset_button": "Passwort zurücksetzen",
     "reset_error": "Das Passwort konnte nicht zurückgesetzt werden. Der Link ist möglicherweise abgelaufen.",
     "reset_token_expired": "Dieser Link zum Zurücksetzen ist ungültig oder abgelaufen.",
-    "reset_token_missing": "Dieser Link zum Zurücksetzen ist unvollständig — fordern Sie einen neuen an.",
+    "reset_token_missing": "Dieser Link zum Zurücksetzen ist unvollständig. Fordern Sie einen neuen an.",
     "password_too_short": "Das Passwort muss mindestens 12 Zeichen lang sein",
-    "passwords_do_not_match": "Die Passwörter stimmen nicht überein"
+    "passwords_do_not_match": "Die Passwörter stimmen nicht überein",
+    "forgot_password": "Passwort vergessen?",
+    "show_password": "Passwort anzeigen",
+    "hide_password": "Passwort verbergen",
+    "reset_success": "Ihr Passwort wurde geändert. Melden Sie sich mit dem neuen Passwort an.",
+    "request_new_link": "Neuen Link anfordern",
+    "password_hint": "Mindestens 12 Zeichen"
   },
   "dashboard": {
     "title": "Dashboard",

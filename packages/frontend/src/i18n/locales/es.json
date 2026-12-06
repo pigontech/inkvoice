@@ -158,9 +158,15 @@
     "reset_button": "Restablecer contraseña",
     "reset_error": "No se pudo restablecer la contraseña. Puede que el enlace haya expirado.",
     "reset_token_expired": "Este enlace de restablecimiento no es válido o ha expirado.",
-    "reset_token_missing": "Este enlace de restablecimiento está incompleto — solicite uno nuevo.",
+    "reset_token_missing": "Este enlace de restablecimiento está incompleto. Solicite uno nuevo.",
     "password_too_short": "La contraseña debe tener al menos 12 caracteres",
-    "passwords_do_not_match": "Las contraseñas no coinciden"
+    "passwords_do_not_match": "Las contraseñas no coinciden",
+    "forgot_password": "¿Olvidó su contraseña?",
+    "show_password": "Mostrar contraseña",
+    "hide_password": "Ocultar contraseña",
+    "reset_success": "Se ha cambiado su contraseña. Inicie sesión con la nueva.",
+    "request_new_link": "Solicitar un enlace nuevo",
+    "password_hint": "Al menos 12 caracteres"
   },
   "dashboard": {
     "title": "Panel",

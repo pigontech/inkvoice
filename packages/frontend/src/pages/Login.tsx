@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
-import { InkvoiceLogo } from "@/components/InkvoiceLogo";
 import { Slot } from "@/components/layout/slot-registry";
+import { AuthCard } from "@/components/shared/AuthCard";
 import { FormField } from "@/components/shared/FormField";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useTranslation } from "@/i18n";
@@ -35,6 +35,8 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [demo, setDemo] = useState<{ username: string; password: string } | null>(null);
   const [sso, setSso] = useState<{ enabled: boolean; providerName: string | null } | null>(null);
+  // "Forgot password?" only shows where the reset email can go out.
+  const [passwordReset, setPasswordReset] = useState(false);
   const OIDC_ERROR_CODES = new Set([
     "invalid_state",
     "auth_failed",
@@ -45,7 +47,9 @@ export default function Login() {
     "user_inactive",
     "misconfigured",
   ]);
-  const oidcErrorParam = new URLSearchParams(window.location.search).get("oidc_error");
+  const search = new URLSearchParams(window.location.search);
+  const resetDone = search.get("reset") === "success";
+  const oidcErrorParam = search.get("oidc_error");
   const oidcError = oidcErrorParam
     ? OIDC_ERROR_CODES.has(oidcErrorParam)
       ? oidcErrorParam
@@ -75,6 +79,7 @@ export default function Login() {
           enabled: res.data.oidc_enabled,
           providerName: res.data.oidc_provider_name,
         });
+        setPasswordReset(res.data.auth?.password_reset === true);
       })
       .catch(() => {});
   }, []);
@@ -115,94 +120,97 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <InkvoiceLogo className="h-16" />
+    <AuthCard title={t("auth.welcome_back")} description={t("auth.sign_in_to")}>
+      {resetDone && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-success/25 bg-success-soft p-3 text-sm text-success"
+        >
+          {t("auth.reset_success")}
+        </p>
+      )}
+      {sso?.enabled && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              window.location.href = "/api/v1/auth/oidc/start";
+            }}
+          >
+            {sso.providerName
+              ? t("auth.sign_in_with_provider", { provider: sso.providerName })
+              : t("auth.sign_in_with_sso")}
+          </Button>
+          <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
+            <div className="h-px flex-1 bg-border" />
+            <span>{t("auth.sso_or")}</span>
+            <div className="h-px flex-1 bg-border" />
           </div>
-          <CardTitle className="text-xl">{t("auth.welcome_back")}</CardTitle>
-          <CardDescription>{t("auth.sign_in_to")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {sso?.enabled && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  window.location.href = "/api/v1/auth/oidc/start";
-                }}
-              >
-                {sso.providerName
-                  ? t("auth.sign_in_with_provider", { provider: sso.providerName })
-                  : t("auth.sign_in_with_sso")}
-              </Button>
-              <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
-                <div className="h-px flex-1 bg-border" />
-                <span>{t("auth.sso_or")}</span>
-                <div className="h-px flex-1 bg-border" />
-              </div>
-            </>
-          )}
-          {oidcError && (
-            <div className="mb-4 text-sm text-destructive bg-destructive/10 rounded-lg p-3 animate-slide-down">
-              {t(`auth.oidc_error.${oidcError}`)}
-            </div>
-          )}
-          {/* Overlay-provided sign-in alternatives (e.g. OAuth buttons). */}
-          <Slot name="login-oauth" />
-          {demo && (
-            <div
-              role="status"
-              className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-warning/25 bg-warning-soft p-3 text-sm text-warning"
-            >
-              <span>
-                {t("auth.demo_credentials")}{" "}
-                <span className="font-mono font-semibold">
-                  {demo.username} / {demo.password}
-                </span>
-              </span>
-              <Button type="button" variant="outline" size="sm" onClick={fillDemo}>
-                {t("auth.demo_fill")}
-              </Button>
-            </div>
-          )}
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            {error && (
-              <div className="text-sm text-destructive bg-destructive/10 rounded-lg p-3 animate-slide-down">
-                {error}
-              </div>
-            )}
-            <FormField label={t("auth.username")} error={getError("username")} required>
-              <Input
-                value={form.username}
-                onChange={update("username")}
-                onBlur={() => onBlur("username", form)}
-                aria-invalid={!!getError("username")}
-                autoComplete="username"
-                autoFocus
-              />
-            </FormField>
-            <FormField label={t("auth.password")} error={getError("password")} required>
-              <Input
-                type="password"
-                value={form.password}
-                onChange={update("password")}
-                onBlur={() => onBlur("password", form)}
-                aria-invalid={!!getError("password")}
-                autoComplete="current-password"
-              />
-            </FormField>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? t("auth.signing_in") : t("auth.sign_in")}
-            </Button>
-          </form>
-          {/* Overlay-provided footer (e.g. a sign-up link). */}
-          <Slot name="login-footer" />
-        </CardContent>
-      </Card>
-    </div>
+        </>
+      )}
+      {oidcError && (
+        <div className="mb-4 text-sm text-destructive bg-destructive/10 rounded-lg p-3 animate-slide-down">
+          {t(`auth.oidc_error.${oidcError}`)}
+        </div>
+      )}
+      {/* Overlay-provided sign-in alternatives (e.g. OAuth buttons). */}
+      <Slot name="login-oauth" />
+      {demo && (
+        <div
+          role="status"
+          className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-warning/25 bg-warning-soft p-3 text-sm text-warning"
+        >
+          <span>
+            {t("auth.demo_credentials")}{" "}
+            <span className="font-mono font-semibold">
+              {demo.username} / {demo.password}
+            </span>
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={fillDemo}>
+            {t("auth.demo_fill")}
+          </Button>
+        </div>
+      )}
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {error && (
+          <div className="text-sm text-destructive bg-destructive/10 rounded-lg p-3 animate-slide-down">
+            {error}
+          </div>
+        )}
+        <FormField label={t("auth.username")} error={getError("username")} required>
+          <Input
+            value={form.username}
+            onChange={update("username")}
+            onBlur={() => onBlur("username", form)}
+            aria-invalid={!!getError("username")}
+            autoComplete="username"
+            autoFocus
+          />
+        </FormField>
+        <FormField label={t("auth.password")} error={getError("password")} required>
+          <PasswordInput
+            value={form.password}
+            onChange={update("password")}
+            onBlur={() => onBlur("password", form)}
+            aria-invalid={!!getError("password")}
+            autoComplete="current-password"
+          />
+        </FormField>
+        {passwordReset && (
+          <p className="-mt-2 text-right text-xs">
+            <Link to="/forgot-password" className="text-primary hover:underline">
+              {t("auth.forgot_password")}
+            </Link>
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={loading}>
+          {loading ? t("auth.signing_in") : t("auth.sign_in")}
+        </Button>
+      </form>
+      {/* Overlay-provided footer (e.g. a sign-up link). */}
+      <Slot name="login-footer" />
+    </AuthCard>
   );
 }

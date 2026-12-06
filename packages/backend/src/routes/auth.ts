@@ -9,7 +9,7 @@ import { logActivity } from "../services/activity.service";
 import { revokeAllTokens } from "../services/api-token.service";
 import { getCurrentUser, login } from "../services/auth.service";
 import { revokeAllDeviceSessions } from "../services/device-session.service";
-import { sendEmail } from "../services/email.service";
+import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { passwordResetEmail } from "../services/email-templates";
 import { getSystemMailSender } from "../services/system-mail";
 import { getEnv } from "../utils/env";
@@ -25,6 +25,23 @@ let resetUrlBuilder: ResetUrlBuilder | null = null;
 
 export function setResetUrlBuilder(fn: ResetUrlBuilder | null): void {
   resetUrlBuilder = fn;
+}
+
+/**
+ * Whether a forgotten password can be reset by email here: a reset email can
+ * go out, and its link has an address to point at. The sign-in page offers
+ * "Forgot password?" only then.
+ */
+export async function passwordResetAvailable(): Promise<boolean> {
+  const linkBase = resetUrlBuilder !== null || !!(process.env.PUBLIC_BASE_URL || "").trim();
+  if (!linkBase) return false;
+  if (getSystemMailSender()) return true;
+  try {
+    return await isEmailConfigured();
+  } catch {
+    // No settings to read (a shared sign-in host): no reset by email.
+    return false;
+  }
 }
 
 const auth = new Hono();

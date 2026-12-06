@@ -163,6 +163,7 @@ describe("GET /api/v1/public/config server info", () => {
     expect(data.server).toEqual({ version, api_level: 1 });
     expect(data.auth).toEqual({
       password: true,
+      password_reset: false,
       device_sessions: true,
       oidc: { enabled: false, label: null, mobile: false },
       oauth: [],
@@ -179,6 +180,26 @@ describe("GET /api/v1/public/config server info", () => {
     expect(data.oidc_enabled).toBe(false);
     expect(data.oidc_provider_name).toBeNull();
     expect(data.demo_mode).toBe(false);
+  });
+
+  test("password reset is offered once a reset email can go out with a link", async () => {
+    const before = { smtp: process.env.SMTP_HOST, base: process.env.PUBLIC_BASE_URL };
+    try {
+      process.env.SMTP_HOST = "smtp.example.com";
+      delete process.env.PUBLIC_BASE_URL;
+      resetEnvCache();
+      // Mail without an address for the link is no use.
+      expect((await getRaw()).auth.password_reset).toBe(false);
+      process.env.PUBLIC_BASE_URL = "https://invoices.example.com";
+      resetEnvCache();
+      expect((await getRaw()).auth.password_reset).toBe(true);
+    } finally {
+      if (before.smtp === undefined) delete process.env.SMTP_HOST;
+      else process.env.SMTP_HOST = before.smtp;
+      if (before.base === undefined) delete process.env.PUBLIC_BASE_URL;
+      else process.env.PUBLIC_BASE_URL = before.base;
+      resetEnvCache();
+    }
   });
 
   test("a registered extender can merge extra fields", async () => {

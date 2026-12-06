@@ -688,6 +688,8 @@ export const api = {
         oidc_provider_name: string | null;
         /** The install-wide color theme. Absent on servers older than the setting. */
         default_palette?: string;
+        /** Sign-in options; password_reset is absent on older servers. */
+        auth?: { password_reset?: boolean };
       };
     }>("/public/config"),
   getPublicInvoice: (shareToken: string) =>
