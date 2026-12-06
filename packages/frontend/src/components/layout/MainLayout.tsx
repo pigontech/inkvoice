@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { CommandPalette } from "@/components/CommandPalette";
-import { FeedbackButton } from "@/components/FeedbackButton";
+import { FEEDBACK_OPEN_EVENT, FeedbackButton } from "@/components/FeedbackButton";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePersistentState } from "@/hooks/use-persistent-state";
@@ -18,6 +18,13 @@ export function MainLayout() {
   );
   const [mobileOpen, setMobileOpen] = useState(false);
   const isMobile = useMediaQuery("(max-width: 768px)");
+
+  // Feedback opened from the account menu: the phone sidebar steps aside.
+  useEffect(() => {
+    const close = () => setMobileOpen(false);
+    window.addEventListener(FEEDBACK_OPEN_EVENT, close);
+    return () => window.removeEventListener(FEEDBACK_OPEN_EVENT, close);
+  }, []);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">

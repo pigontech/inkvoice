@@ -1,7 +1,8 @@
 import { Eye } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 import { type SaveStatus, SaveStatusIndicator } from "@/components/shared/SaveStatusIndicator";
 import { Button } from "@/components/ui/button";
+import { useBottomBar } from "@/hooks/use-bottom-bar";
 import { useTranslation } from "@/i18n";
 
 interface FormToolbarProps {
@@ -64,13 +65,7 @@ export function FormToolbar({
 export function PhoneActionBar({ total, children }: { total: string; children: ReactNode }) {
   const { t } = useTranslation();
 
-  // Floating buttons, such as feedback, move above the bar while it is shown.
-  useEffect(() => {
-    document.body.dataset.bottomBar = "";
-    return () => {
-      delete document.body.dataset.bottomBar;
-    };
-  }, []);
+  useBottomBar();
 
   return (
     <div className="sticky -bottom-6 z-20 -mx-4 -mb-6 mt-6 flex items-center gap-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">

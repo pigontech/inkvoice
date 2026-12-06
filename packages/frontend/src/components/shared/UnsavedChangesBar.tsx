@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useBottomBar } from "@/hooks/use-bottom-bar";
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ export function UnsavedChangesBar({
   className = "mt-6",
 }: UnsavedChangesBarProps) {
   const { t } = useTranslation();
+  useBottomBar(show);
   if (!show) return null;
   return (
     <div

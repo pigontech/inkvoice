@@ -10,6 +10,7 @@ import {
   History,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Monitor,
   Moon,
   Package,
@@ -31,6 +32,7 @@ import {
 } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
+import { openFeedback } from "@/components/FeedbackButton";
 import { InkvoiceIcon, InkvoiceLogo } from "@/components/InkvoiceLogo";
 import {
   DropdownMenu,
@@ -386,6 +388,10 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={openFeedback}>
+                <MessageSquare className="h-4 w-4 mr-2" />
+                {t("feedback.button")}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="h-4 w-4 mr-2" />
                 {t("header.logout")}
