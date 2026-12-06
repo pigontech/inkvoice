@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Command,
   CommandEmpty,
@@ -84,6 +84,9 @@ export function SearchSelect({
 }: SearchSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  // Typing goes to the search box every time the list opens: without a
+  // target, reopening after a pick left focus on the field.
+  const inputRef = useRef<HTMLInputElement>(null);
   const selected = options.find((o) => o.value === value);
   const query = fold(search.trim());
 
@@ -133,9 +136,18 @@ export function SearchSelect({
       >
         <span className="truncate">{text}</span>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[max(var(--anchor-width),18rem)] p-0">
+      <PopoverContent
+        align="start"
+        className="w-[max(var(--anchor-width),18rem)] p-0"
+        initialFocus={inputRef}
+      >
         <Command shouldFilter={false} defaultValue={value || (noneLabel ? NONE : undefined)}>
-          <CommandInput value={search} onValueChange={setSearch} placeholder={searchPlaceholder} />
+          <CommandInput
+            ref={inputRef}
+            value={search}
+            onValueChange={setSearch}
+            placeholder={searchPlaceholder}
+          />
           <CommandList>
             <CommandEmpty>{emptyText}</CommandEmpty>
             <CommandGroup>
