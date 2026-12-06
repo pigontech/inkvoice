@@ -31,8 +31,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { cn } from "@/lib/utils";
 
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1122;
@@ -468,10 +470,21 @@ function writeIframeScroll(win: Window, pos: { x: number; y: number }) {
  * Updating `srcDoc` reloads the iframe document (scroll resets to 0); we
  * capture scroll before the attribute changes and restore it on load.
  */
-function LivePreviewIframe({ html, title }: { html: string; title: string }) {
+function LivePreviewIframe({ html, title, fit }: { html: string; title: string; fit: boolean }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef({ x: 0, y: 0 });
   const [srcDoc, setSrcDoc] = useState(html);
+  const [stageWidth, setStageWidth] = useState(0);
+  const [docHeight, setDocHeight] = useState(A4_HEIGHT);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setStageWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useLayoutEffect(() => {
     if (html === srcDoc) return;
@@ -493,15 +506,44 @@ function LivePreviewIframe({ html, title }: { html: string; title: string }) {
     });
   }, []);
 
+  const handleLoad = useCallback(() => {
+    const height = iframeRef.current?.contentDocument?.documentElement.scrollHeight;
+    if (height) setDocHeight(Math.max(A4_HEIGHT, height));
+    restoreScroll();
+  }, [restoreScroll]);
+
+  // Fit: the whole page width shows, scaled down to the pane (never up), and
+  // the pane scrolls. 100%: the page at full size, scrolling inside the frame.
+  const scale = fit && stageWidth > 0 ? Math.min(1, stageWidth / A4_WIDTH) : 1;
+
   return (
-    <iframe
-      ref={iframeRef}
-      srcDoc={srcDoc}
-      className="w-full h-full"
-      title={title}
-      sandbox="allow-same-origin"
-      onLoad={restoreScroll}
-    />
+    <div ref={stageRef} className={cn("h-full", fit && "overflow-y-auto bg-muted/40 p-3")}>
+      {fit ? (
+        <div
+          className="relative mx-auto overflow-hidden bg-white shadow-sm"
+          style={{ width: A4_WIDTH * scale, height: docHeight * scale }}
+        >
+          <iframe
+            ref={iframeRef}
+            srcDoc={srcDoc}
+            title={title}
+            sandbox="allow-same-origin"
+            onLoad={handleLoad}
+            className="absolute top-0 left-0 origin-top-left border-0 bg-white"
+            style={{ width: A4_WIDTH, height: docHeight, transform: `scale(${scale})` }}
+          />
+        </div>
+      ) : (
+        <iframe
+          ref={iframeRef}
+          srcDoc={srcDoc}
+          className="h-full w-full bg-white"
+          title={title}
+          sandbox="allow-same-origin"
+          onLoad={handleLoad}
+        />
+      )}
+    </div>
   );
 }
 
@@ -521,6 +563,7 @@ function TemplateEditor({
   const [cssContent] = useState(template?.css_content || "");
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewFit, setPreviewFit] = usePersistentState("inkvoice-template-preview-fit", true);
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const htmlEditorRef = useRef<CodeEditorHandle>(null);
   const [refDialogOpen, setRefDialogOpen] = useState(false);
@@ -889,10 +932,38 @@ function TemplateEditor({
                 aria-label={t("common.loading")}
               />
             )}
+            <fieldset
+              aria-label={t("templates.preview_size")}
+              className="ml-auto flex rounded-md border border-border p-0.5"
+            >
+              {[
+                { fit: true, label: t("templates.preview_fit") },
+                { fit: false, label: t("templates.preview_actual") },
+              ].map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={previewFit === option.fit}
+                  onClick={() => setPreviewFit(option.fit)}
+                  className={cn(
+                    "rounded-sm px-2 py-0.5 text-xs transition-colors",
+                    previewFit === option.fit
+                      ? "bg-muted font-medium text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </fieldset>
           </div>
-          <div className="flex-1 border rounded-lg overflow-hidden bg-white min-h-0">
+          <div className="flex-1 border rounded-lg overflow-hidden bg-card min-h-0">
             {previewHtml ? (
-              <LivePreviewIframe html={previewHtml} title="Template Preview" />
+              <LivePreviewIframe
+                html={previewHtml}
+                title={t("templates.live_preview")}
+                fit={previewFit}
+              />
             ) : (
               <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
                 {t("templates.start_typing")}
