@@ -235,6 +235,318 @@ export default function CustomerForm({ onSave }: Props) {
     },
   ]);
 
+  // Preferences, e-invoicing, notes and portal access sit beside contact and
+  // address on a new customer, and under them when editing, where the stats
+  // take the right side.
+  const sideCards = (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">{t("customers.preferences")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <FormField label={t("customers.language")} hint={t("customers.language_hint")}>
+            <NativeSelect
+              value={form.language}
+              onChange={(e) => setForm({ ...form, language: e.target.value })}
+            >
+              <option value="">{t("customers.language_default")}</option>
+              <option value="en-US">English (US)</option>
+              <option value="en-GB">English (UK)</option>
+              <option value="tr-TR">Türkçe</option>
+              <option value="de-DE">Deutsch</option>
+              <option value="fr-FR">Français</option>
+              <option value="es-ES">Español</option>
+              <option value="it-IT">Italiano</option>
+              <option value="pt-PT">Português</option>
+              <option value="nl-NL">Nederlands</option>
+            </NativeSelect>
+          </FormField>
+
+          <FormField
+            label={t("customers.default_currency")}
+            hint={t("customers.default_currency_hint")}
+          >
+            <CurrencyCombobox
+              value={form.currency}
+              onChange={(code) => setForm({ ...form, currency: code })}
+              noneLabel={t("customers.default_currency_inherit")}
+            />
+          </FormField>
+
+          <FormField
+            label={t("customers.default_template")}
+            hint={t("customers.default_template_hint")}
+          >
+            <NativeSelect
+              value={form.default_template_id}
+              onChange={(e) => setForm({ ...form, default_template_id: e.target.value })}
+            >
+              <option value="">{t("customers.default_template_inherit")}</option>
+              {templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </FormField>
+        </CardContent>
+      </Card>
+
+      {einvoiceEnabled && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">{t("customers.einvoice_section")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <FormField
+              label={t("customers.einvoice_format")}
+              hint={t("customers.einvoice_format_hint")}
+            >
+              <NativeSelect
+                value={form.einvoice_format}
+                onChange={(e) => setForm({ ...form, einvoice_format: e.target.value })}
+              >
+                <option value="">{t("customers.einvoice_format_inherit")}</option>
+                <option value="zugferd">ZUGFeRD 2.2</option>
+                <option value="xrechnung">XRechnung (UBL)</option>
+                <option value="peppol">PEPPOL BIS 3.0</option>
+              </NativeSelect>
+            </FormField>
+            {showGerman && (
+              <>
+                <FormField label={t("customers.tax_number")} hint={t("customers.tax_number_hint")}>
+                  <Input value={form.tax_number} onChange={set("tax_number")} />
+                </FormField>
+                <FormField label={t("customers.leitweg_id")} hint={t("customers.leitweg_id_hint")}>
+                  <Input value={form.leitweg_id} onChange={set("leitweg_id")} />
+                </FormField>
+              </>
+            )}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                label={t("customers.einvoice_receiver_id")}
+                hint={t("customers.einvoice_receiver_id_hint")}
+              >
+                <Input value={form.einvoice_receiver_id} onChange={set("einvoice_receiver_id")} />
+              </FormField>
+              <FormField
+                label={t("customers.einvoice_receiver_scheme")}
+                hint={t("customers.einvoice_receiver_scheme_hint")}
+              >
+                <Input
+                  value={form.einvoice_receiver_scheme}
+                  onChange={set("einvoice_receiver_scheme")}
+                />
+              </FormField>
+            </div>
+            {showFrench && (
+              <>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FormField label={t("customers.siren")} hint={t("customers.siren_hint")}>
+                    <Input
+                      value={form.siren ?? ""}
+                      onChange={(e) => {
+                        set("siren")(e);
+                        setFranceReachable(null);
+                        setFranceResult(null);
+                      }}
+                      maxLength={9}
+                    />
+                  </FormField>
+                  <FormField label={t("customers.siret")} hint={t("customers.siret_hint")}>
+                    <Input value={form.siret ?? ""} onChange={set("siret")} maxLength={14} />
+                  </FormField>
+                </div>
+                {franceEnabled && (
+                  <div className="flex items-center justify-between gap-4">
+                    <p className="text-sm text-muted-foreground">
+                      {franceResult ||
+                        (franceReachable === null
+                          ? ""
+                          : franceReachable
+                            ? t("customers.france_reachable")
+                            : t("customers.france_unreachable"))}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!form.siren || checkingFrance}
+                      onClick={checkFrance}
+                    >
+                      {t("customers.france_check")}
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
+            {peppolEnabled && (
+              <div className="pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    peppolChecking || !form.einvoice_receiver_id || !form.einvoice_receiver_scheme
+                  }
+                  onClick={async () => {
+                    setPeppolChecking(true);
+                    setPeppolResult(null);
+                    try {
+                      const res = await api.lookupPeppolParticipant(
+                        form.einvoice_receiver_scheme,
+                        form.einvoice_receiver_id,
+                        isEdit ? id : undefined,
+                      );
+                      const cap = res.data;
+                      if (cap.servedElsewhere) {
+                        setPeppolResult({
+                          ok: "conflict",
+                          detail: cap.accessPointName
+                            ? t("peppol.lookup_conflict_with", {
+                                name: cap.accessPointName,
+                              })
+                            : t("peppol.lookup_conflict"),
+                        });
+                      } else if (cap.exists) {
+                        setPeppolResult({
+                          ok: "reachable",
+                          detail: t("peppol.lookup_reachable", {
+                            types: cap.documentTypes.join(", ") || "invoice",
+                          }),
+                        });
+                      } else {
+                        setPeppolResult({
+                          ok: "unreachable",
+                          detail: t("peppol.lookup_unreachable"),
+                        });
+                      }
+                    } catch (err) {
+                      setPeppolResult({ ok: "error", detail: formatApiError(err, t) });
+                    } finally {
+                      setPeppolChecking(false);
+                    }
+                  }}
+                >
+                  {peppolChecking ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <SearchCheck className="h-4 w-4" />
+                  )}
+                  {t("peppol.check_button")}
+                </Button>
+                {peppolResult && (
+                  <p
+                    className={`mt-2 text-sm ${
+                      peppolResult.ok === "reachable" ? "text-success" : "text-warning"
+                    }`}
+                  >
+                    {peppolResult.detail}
+                  </p>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">{t("customers.additional")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <FormField label={t("invoices.notes")} error={getError("notes")}>
+            <Textarea
+              value={form.notes}
+              onChange={set("notes")}
+              onBlur={() => onBlur("notes", form)}
+              aria-invalid={!!getError("notes")}
+              rows={3}
+              placeholder={t("customers.notes_placeholder")}
+            />
+          </FormField>
+          <FormField label={t("tags.title")} hint={t("tags.hint")}>
+            <TagInput
+              value={form.tags}
+              onChange={(tags) => setForm((f) => ({ ...f, tags }))}
+              suggestions={tagSuggestions}
+              placeholder={t("tags.placeholder")}
+              ariaLabel={t("tags.title")}
+            />
+          </FormField>
+        </CardContent>
+      </Card>
+
+      {isEdit && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">{t("customers.portal_access")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">{t("customers.portal_access_hint")}</p>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={portal.enabled ? "outline" : "default"}
+                disabled={portalBusy}
+                onClick={async () => {
+                  setPortalBusy(true);
+                  try {
+                    if (portal.enabled) {
+                      await api.disableCustomerPortal(id!);
+                      setPortal({ enabled: false, token: null });
+                      toast.success(t("customers.portal_disabled"));
+                    } else {
+                      const res = await api.enableCustomerPortal(id!);
+                      setPortal({ enabled: true, token: res.data.token });
+                      if (res.data.email_status === "sent") {
+                        toast.success(t("customers.portal_enabled_with_email"));
+                      } else {
+                        toast.success(t("customers.portal_enabled"));
+                      }
+                    }
+                  } catch (err) {
+                    toast.error(formatApiError(err, t));
+                  } finally {
+                    setPortalBusy(false);
+                  }
+                }}
+              >
+                {portal.enabled ? t("customers.disable_portal") : t("customers.enable_portal")}
+              </Button>
+              {portal.enabled && <Badge variant="secondary">{t("customers.portal_active")}</Badge>}
+            </div>
+            {portal.enabled && portal.token && (
+              <div className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  value={`${window.location.origin}/portal/${portal.token}`}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label={t("invoices.copy_link")}
+                  onClick={() => {
+                    const url = `${window.location.origin}/portal/${portal.token}`;
+                    navigator.clipboard.writeText(url);
+                    toast.success(t("invoices.link_copied"));
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </>
+  );
+
   return (
     <FormPage
       title={isEdit ? t("customers.edit_customer") : t("customers.new_customer")}
@@ -245,11 +557,7 @@ export default function CustomerForm({ onSave }: Props) {
       width="full"
       dirty={dirty}
     >
-      <div
-        className={
-          isEdit ? "grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-6 items-start" : "max-w-2xl"
-        }
-      >
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         {/* Left: form fields */}
         <div className="space-y-6">
           <Card>
@@ -257,14 +565,24 @@ export default function CustomerForm({ onSave }: Props) {
               <CardTitle className="text-sm">{t("customers.contact_info")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FormField label={t("customers.name")} error={getError("name")} required>
-                <Input
-                  value={form.name}
-                  onChange={set("name")}
-                  onBlur={() => onBlur("name", form)}
-                  aria-invalid={!!getError("name")}
-                />
-              </FormField>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField
+                  label={t("customers.name")}
+                  error={getError("name")}
+                  required
+                  className="sm:col-span-2"
+                >
+                  <Input
+                    value={form.name}
+                    onChange={set("name")}
+                    onBlur={() => onBlur("name", form)}
+                    aria-invalid={!!getError("name")}
+                  />
+                </FormField>
+                <FormField label={t("customers.tax_id")}>
+                  <Input value={form.tax_id} onChange={set("tax_id")} />
+                </FormField>
+              </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <FormField label={t("customers.email")} error={getError("email")}>
@@ -324,324 +642,14 @@ export default function CustomerForm({ onSave }: Props) {
                     placeholder={t("customers.select_country")}
                   />
                 </FormField>
-                <FormField label={t("customers.tax_id")}>
-                  <Input value={form.tax_id} onChange={set("tax_id")} />
-                </FormField>
               </div>
-
-              <FormField label={t("customers.language")} hint={t("customers.language_hint")}>
-                <NativeSelect
-                  value={form.language}
-                  onChange={(e) => setForm({ ...form, language: e.target.value })}
-                >
-                  <option value="">{t("customers.language_default")}</option>
-                  <option value="en-US">English (US)</option>
-                  <option value="en-GB">English (UK)</option>
-                  <option value="tr-TR">Türkçe</option>
-                  <option value="de-DE">Deutsch</option>
-                  <option value="fr-FR">Français</option>
-                  <option value="es-ES">Español</option>
-                  <option value="it-IT">Italiano</option>
-                  <option value="pt-PT">Português</option>
-                  <option value="nl-NL">Nederlands</option>
-                </NativeSelect>
-              </FormField>
-
-              <FormField
-                label={t("customers.default_currency")}
-                hint={t("customers.default_currency_hint")}
-              >
-                <CurrencyCombobox
-                  value={form.currency}
-                  onChange={(code) => setForm({ ...form, currency: code })}
-                  noneLabel={t("customers.default_currency_inherit")}
-                />
-              </FormField>
-
-              <FormField
-                label={t("customers.default_template")}
-                hint={t("customers.default_template_hint")}
-              >
-                <NativeSelect
-                  value={form.default_template_id}
-                  onChange={(e) => setForm({ ...form, default_template_id: e.target.value })}
-                >
-                  <option value="">{t("customers.default_template_inherit")}</option>
-                  {templates.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {tpl.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </FormField>
             </CardContent>
           </Card>
 
-          {einvoiceEnabled && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">{t("customers.einvoice_section")}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <FormField
-                  label={t("customers.einvoice_format")}
-                  hint={t("customers.einvoice_format_hint")}
-                >
-                  <NativeSelect
-                    value={form.einvoice_format}
-                    onChange={(e) => setForm({ ...form, einvoice_format: e.target.value })}
-                  >
-                    <option value="">{t("customers.einvoice_format_inherit")}</option>
-                    <option value="zugferd">ZUGFeRD 2.2</option>
-                    <option value="xrechnung">XRechnung (UBL)</option>
-                    <option value="peppol">PEPPOL BIS 3.0</option>
-                  </NativeSelect>
-                </FormField>
-                {showGerman && (
-                  <>
-                    <FormField
-                      label={t("customers.tax_number")}
-                      hint={t("customers.tax_number_hint")}
-                    >
-                      <Input value={form.tax_number} onChange={set("tax_number")} />
-                    </FormField>
-                    <FormField
-                      label={t("customers.leitweg_id")}
-                      hint={t("customers.leitweg_id_hint")}
-                    >
-                      <Input value={form.leitweg_id} onChange={set("leitweg_id")} />
-                    </FormField>
-                  </>
-                )}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FormField
-                    label={t("customers.einvoice_receiver_id")}
-                    hint={t("customers.einvoice_receiver_id_hint")}
-                  >
-                    <Input
-                      value={form.einvoice_receiver_id}
-                      onChange={set("einvoice_receiver_id")}
-                    />
-                  </FormField>
-                  <FormField
-                    label={t("customers.einvoice_receiver_scheme")}
-                    hint={t("customers.einvoice_receiver_scheme_hint")}
-                  >
-                    <Input
-                      value={form.einvoice_receiver_scheme}
-                      onChange={set("einvoice_receiver_scheme")}
-                    />
-                  </FormField>
-                </div>
-                {showFrench && (
-                  <>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <FormField label={t("customers.siren")} hint={t("customers.siren_hint")}>
-                        <Input
-                          value={form.siren ?? ""}
-                          onChange={(e) => {
-                            set("siren")(e);
-                            setFranceReachable(null);
-                            setFranceResult(null);
-                          }}
-                          maxLength={9}
-                        />
-                      </FormField>
-                      <FormField label={t("customers.siret")} hint={t("customers.siret_hint")}>
-                        <Input value={form.siret ?? ""} onChange={set("siret")} maxLength={14} />
-                      </FormField>
-                    </div>
-                    {franceEnabled && (
-                      <div className="flex items-center justify-between gap-4">
-                        <p className="text-sm text-muted-foreground">
-                          {franceResult ||
-                            (franceReachable === null
-                              ? ""
-                              : franceReachable
-                                ? t("customers.france_reachable")
-                                : t("customers.france_unreachable"))}
-                        </p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!form.siren || checkingFrance}
-                          onClick={checkFrance}
-                        >
-                          {t("customers.france_check")}
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                )}
-                {peppolEnabled && (
-                  <div className="pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={
-                        peppolChecking ||
-                        !form.einvoice_receiver_id ||
-                        !form.einvoice_receiver_scheme
-                      }
-                      onClick={async () => {
-                        setPeppolChecking(true);
-                        setPeppolResult(null);
-                        try {
-                          const res = await api.lookupPeppolParticipant(
-                            form.einvoice_receiver_scheme,
-                            form.einvoice_receiver_id,
-                            isEdit ? id : undefined,
-                          );
-                          const cap = res.data;
-                          if (cap.servedElsewhere) {
-                            setPeppolResult({
-                              ok: "conflict",
-                              detail: cap.accessPointName
-                                ? t("peppol.lookup_conflict_with", {
-                                    name: cap.accessPointName,
-                                  })
-                                : t("peppol.lookup_conflict"),
-                            });
-                          } else if (cap.exists) {
-                            setPeppolResult({
-                              ok: "reachable",
-                              detail: t("peppol.lookup_reachable", {
-                                types: cap.documentTypes.join(", ") || "invoice",
-                              }),
-                            });
-                          } else {
-                            setPeppolResult({
-                              ok: "unreachable",
-                              detail: t("peppol.lookup_unreachable"),
-                            });
-                          }
-                        } catch (err) {
-                          setPeppolResult({ ok: "error", detail: formatApiError(err, t) });
-                        } finally {
-                          setPeppolChecking(false);
-                        }
-                      }}
-                    >
-                      {peppolChecking ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <SearchCheck className="h-4 w-4" />
-                      )}
-                      {t("peppol.check_button")}
-                    </Button>
-                    {peppolResult && (
-                      <p
-                        className={`mt-2 text-sm ${
-                          peppolResult.ok === "reachable" ? "text-success" : "text-warning"
-                        }`}
-                      >
-                        {peppolResult.detail}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">{t("customers.additional")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <FormField label={t("invoices.notes")} error={getError("notes")}>
-                <Textarea
-                  value={form.notes}
-                  onChange={set("notes")}
-                  onBlur={() => onBlur("notes", form)}
-                  aria-invalid={!!getError("notes")}
-                  rows={3}
-                  placeholder={t("customers.notes_placeholder")}
-                />
-              </FormField>
-              <FormField label={t("tags.title")} hint={t("tags.hint")}>
-                <TagInput
-                  value={form.tags}
-                  onChange={(tags) => setForm((f) => ({ ...f, tags }))}
-                  suggestions={tagSuggestions}
-                  placeholder={t("tags.placeholder")}
-                  ariaLabel={t("tags.title")}
-                />
-              </FormField>
-            </CardContent>
-          </Card>
-
-          {isEdit && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">{t("customers.portal_access")}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <p className="text-sm text-muted-foreground">{t("customers.portal_access_hint")}</p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={portal.enabled ? "outline" : "default"}
-                    disabled={portalBusy}
-                    onClick={async () => {
-                      setPortalBusy(true);
-                      try {
-                        if (portal.enabled) {
-                          await api.disableCustomerPortal(id!);
-                          setPortal({ enabled: false, token: null });
-                          toast.success(t("customers.portal_disabled"));
-                        } else {
-                          const res = await api.enableCustomerPortal(id!);
-                          setPortal({ enabled: true, token: res.data.token });
-                          if (res.data.email_status === "sent") {
-                            toast.success(t("customers.portal_enabled_with_email"));
-                          } else {
-                            toast.success(t("customers.portal_enabled"));
-                          }
-                        }
-                      } catch (err) {
-                        toast.error(formatApiError(err, t));
-                      } finally {
-                        setPortalBusy(false);
-                      }
-                    }}
-                  >
-                    {portal.enabled ? t("customers.disable_portal") : t("customers.enable_portal")}
-                  </Button>
-                  {portal.enabled && (
-                    <Badge variant="secondary">{t("customers.portal_active")}</Badge>
-                  )}
-                </div>
-                {portal.enabled && portal.token && (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      readOnly
-                      value={`${window.location.origin}/portal/${portal.token}`}
-                      onFocus={(e) => e.currentTarget.select()}
-                      className="font-mono text-xs"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-label={t("invoices.copy_link")}
-                      onClick={() => {
-                        const url = `${window.location.origin}/portal/${portal.token}`;
-                        navigator.clipboard.writeText(url);
-                        toast.success(t("invoices.link_copied"));
-                      }}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
+          {isEdit && sideCards}
         </div>
+
+        {!isEdit && <div className="space-y-6">{sideCards}</div>}
 
         {/* Right: Stats + Invoices (edit mode only) */}
         {isEdit && stats && (
