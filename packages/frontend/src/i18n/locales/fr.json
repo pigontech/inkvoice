@@ -14,6 +14,8 @@
     "previous": "Précédent",
     "loading": "Chargement...",
     "saving": "Enregistrement...",
+    "unsaved_changes": "Modifications non enregistrées",
+    "discard": "Abandonner",
     "actions": "Actions",
     "export_csv": "Exporter en CSV",
     "page_of": "Page {{page}} sur {{total}}",

@@ -13,6 +13,7 @@ import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { PaymentTermsPicker } from "@/components/shared/PaymentTermsPicker";
 import { ReminderRulesCard } from "@/components/shared/ReminderRulesCard";
 import { SepaSetupNotice } from "@/components/shared/SepaSetupNotice";
+import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -98,6 +99,8 @@ export default function Settings() {
         ? (tabParam as SettingsTab)
         : "general";
   const [settings, setSettings] = useState<Record<string, string>>({});
+  // The settings as last loaded or saved: the save bar shows when they differ.
+  const [saved, setSaved] = useState<Record<string, string>>({});
   const [pendingLanguage, setPendingLanguage] = useState<Language>(language);
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
@@ -115,7 +118,10 @@ export default function Settings() {
   const [taxLoading, setTaxLoading] = useState(false);
 
   useEffect(() => {
-    api.getSettings().then((r) => setSettings(r.data));
+    api.getSettings().then((r) => {
+      setSettings(r.data);
+      setSaved(r.data);
+    });
     api.listTaxDefinitions().then((r) => setTaxDefs(r.data));
   }, []);
 
@@ -155,6 +161,7 @@ export default function Settings() {
     try {
       const res = await api.updateSettings(settings);
       setSettings(res.data);
+      setSaved(res.data);
       // Show a new install-wide theme right away instead of on the next load.
       setInstallPalette(res.data.default_palette);
       await useSettingsStore.getState().fetchSettings();
@@ -169,12 +176,26 @@ export default function Settings() {
     }
   };
 
+  const dirty =
+    pendingLanguage !== language ||
+    Object.keys({ ...saved, ...settings }).some(
+      (key) => (settings[key] ?? "") !== (saved[key] ?? ""),
+    );
+
+  const handleDiscard = () => {
+    setSettings(saved);
+    setPendingLanguage(language);
+    setEmailError("");
+  };
+
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const res = await api.uploadLogo(file);
-      setSettings({ ...settings, company_logo: res.data.logo });
+      // The upload is stored right away, so it is not an unsaved change.
+      setSettings((s) => ({ ...s, company_logo: res.data.logo }));
+      setSaved((s) => ({ ...s, company_logo: res.data.logo }));
       toast.success(t("settings.logo_uploaded"));
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -186,11 +207,12 @@ export default function Settings() {
     if (!file) return;
     try {
       const res = await api.uploadWatermark(file);
-      setSettings({
-        ...settings,
+      setSettings((s) => ({
+        ...s,
         watermark_image: res.data.watermark,
-        watermark_enabled: settings.watermark_enabled || "true",
-      });
+        watermark_enabled: s.watermark_enabled || "true",
+      }));
+      setSaved((s) => ({ ...s, watermark_image: res.data.watermark }));
       toast.success(t("settings.watermark_uploaded"));
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -362,7 +384,7 @@ export default function Settings() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex min-h-full flex-col gap-6">
       <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
         {t("settings.title")}
       </h1>
@@ -1655,14 +1677,13 @@ export default function Settings() {
           ))}
       </Tabs>
 
-      {tab !== "templates" &&
-        tab !== "products" &&
-        !getSettingsTabs().some((s) => s.id === tab && s.hideSave) && (
-          <Button onClick={handleSave} disabled={loading}>
-            <Save className="h-4 w-4 mr-1" />
-            {loading ? t("common.saving") : t("settings.save_settings")}
-          </Button>
-        )}
+      <UnsavedChangesBar
+        className="mt-auto"
+        show={dirty}
+        saving={loading}
+        onDiscard={handleDiscard}
+        onSave={handleSave}
+      />
     </div>
   );
 }

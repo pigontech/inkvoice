@@ -14,6 +14,8 @@
     "previous": "Previous",
     "loading": "Loading...",
     "saving": "Saving...",
+    "unsaved_changes": "Unsaved changes",
+    "discard": "Discard",
     "actions": "Actions",
     "export_csv": "Export CSV",
     "page_of": "Page {{page}} of {{total}}",

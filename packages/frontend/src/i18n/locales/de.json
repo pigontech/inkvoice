@@ -14,6 +14,8 @@
     "previous": "Vorherige",
     "loading": "Wird geladen...",
     "saving": "Wird gespeichert...",
+    "unsaved_changes": "Ungespeicherte Änderungen",
+    "discard": "Verwerfen",
     "actions": "Aktionen",
     "export_csv": "CSV exportieren",
     "page_of": "Seite {{page}} von {{total}}",

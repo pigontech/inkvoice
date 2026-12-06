@@ -14,6 +14,8 @@
     "previous": "Önceki",
     "loading": "Yükleniyor...",
     "saving": "Kaydediliyor...",
+    "unsaved_changes": "Kaydedilmemiş değişiklikler",
+    "discard": "Vazgeç",
     "actions": "İşlemler",
     "export_csv": "CSV İndir",
     "page_of": "Sayfa {{page}} / {{total}}",
