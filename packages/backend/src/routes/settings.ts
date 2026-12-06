@@ -10,6 +10,7 @@ import {
   stripInternalSettings,
   updateSettings,
 } from "../services/settings.service";
+import { checkSepaSetup, isStripeConfigured } from "../services/stripe.service";
 import { getUpdateCheck } from "../services/update-check.service";
 import { getEnv } from "../utils/env";
 import { isSepaIban, isValidBic, normalizeBic, normalizeIban } from "../utils/epc-qr";
@@ -74,6 +75,7 @@ const ALLOWED_SETTINGS = new Set([
   "late_fee_grace_days",
   "late_fee_frequency",
   "stripe_enabled",
+  "stripe_sepa_enabled",
   "paypal_enabled",
   "accent_color",
   "date_format",
@@ -365,6 +367,20 @@ settings.post("/test-email", async (c) => {
 // rest of /settings; cached server-side, so calling it on every page load is fine.
 settings.get("/update-check", async (c) => {
   return c.json({ success: true, data: await getUpdateCheck() });
+});
+
+// What is still missing in the workspace's own Stripe account before SEPA
+// Direct Debit works (the capability and the webhook events a debit settles
+// with). Shown when the owner turns SEPA on.
+settings.get("/stripe-sepa-check", async (c) => {
+  if (!isStripeConfigured()) {
+    return c.json({ success: false, error: "Stripe is not configured" }, 400);
+  }
+  try {
+    return c.json({ success: true, data: await checkSepaSetup() });
+  } catch {
+    return c.json({ success: false, error: "Could not reach Stripe" }, 502);
+  }
 });
 
 // Reset the database to seeded demo state. Only available when DEMO_MODE=true

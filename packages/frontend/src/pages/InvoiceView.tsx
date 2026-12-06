@@ -3,6 +3,7 @@ import {
   Braces,
   CheckCircle,
   ClipboardList,
+  Clock,
   Copy,
   Eye,
   FileText,
@@ -144,10 +145,10 @@ export default function InvoiceView({ onBack }: Props) {
 
   if (!invoice) {
     return (
-      <div className="flex justify-center py-12" role="status">
+      <output className="flex justify-center py-12">
         <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
         <span className="sr-only">{t("common.loading")}</span>
-      </div>
+      </output>
     );
   }
 
@@ -326,6 +327,17 @@ export default function InvoiceView({ onBack }: Props) {
               >
                 <Eye className="h-3 w-3 mr-1" />
                 {t("invoices.viewed")}
+              </Badge>
+            )}
+            {invoice.payment_processing && invoice.status !== "paid" && (
+              <Badge
+                variant="secondary"
+                title={t("invoices.payment_processing_hint", {
+                  date: formatDate(invoice.payment_processing.since),
+                })}
+              >
+                <Clock className="h-3 w-3 mr-1" />
+                {t("invoices.payment_processing")}
               </Badge>
             )}
             <span className="text-sm text-muted-foreground truncate">{invoice.customer?.name}</span>

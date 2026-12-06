@@ -9,11 +9,29 @@ export interface ReminderRule {
   name: string;
   days_offset: number;
   type: string;
+  view_condition: ReminderViewCondition;
   email_subject: string;
   email_body: string;
   is_active: number;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * Which invoices a rule reminds about, by read receipt: every unpaid invoice,
+ * only those the client has not opened yet, or only those they have opened.
+ */
+export const REMINDER_VIEW_CONDITIONS = ["any", "not_viewed", "viewed"] as const;
+export type ReminderViewCondition = (typeof REMINDER_VIEW_CONDITIONS)[number];
+
+const VIEW_FILTER: Record<ReminderViewCondition, string> = {
+  any: "",
+  not_viewed: "AND i.first_viewed_at IS NULL",
+  viewed: "AND i.first_viewed_at IS NOT NULL",
+};
+
+function viewFilter(condition: string): string {
+  return VIEW_FILTER[condition as ReminderViewCondition] ?? "";
 }
 
 export function listRules(): ReminderRule[] {
@@ -30,6 +48,7 @@ export interface ReminderRuleInput {
   name: string;
   days_offset: number;
   type: string;
+  view_condition?: ReminderViewCondition;
   email_subject: string;
   email_body: string;
   is_active?: boolean;
@@ -39,12 +58,13 @@ export function createRule(data: ReminderRuleInput): ReminderRule {
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
   db.run(
-    "INSERT INTO reminder_rules (id, name, days_offset, type, email_subject, email_body, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO reminder_rules (id, name, days_offset, type, view_condition, email_subject, email_body, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     [
       id,
       data.name,
       data.days_offset,
       data.type,
+      data.view_condition ?? "any",
       data.email_subject,
       data.email_body,
       data.is_active ? 1 : 0,
@@ -60,11 +80,12 @@ export function updateRule(id: string, data: Partial<ReminderRuleInput>): Remind
   if (!existing) return null;
   const db = getDb();
   db.run(
-    `UPDATE reminder_rules SET name = ?, days_offset = ?, type = ?, email_subject = ?, email_body = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?`,
+    `UPDATE reminder_rules SET name = ?, days_offset = ?, type = ?, view_condition = ?, email_subject = ?, email_body = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?`,
     [
       data.name ?? existing.name,
       data.days_offset ?? existing.days_offset,
       data.type ?? existing.type,
+      data.view_condition ?? existing.view_condition,
       data.email_subject ?? existing.email_subject,
       data.email_body ?? existing.email_body,
       data.is_active !== undefined ? (data.is_active ? 1 : 0) : existing.is_active,
@@ -76,8 +97,12 @@ export function updateRule(id: string, data: Partial<ReminderRuleInput>): Remind
 
 export function deleteRule(id: string): boolean {
   const db = getDb();
-  const result = db.run("DELETE FROM reminder_rules WHERE id = ?", [id]);
-  return result.changes > 0;
+  // reminder_log references the rule, so a rule that has sent reminders could
+  // not be deleted (foreign key). Its log rows go with it.
+  return db.transaction(() => {
+    db.run("DELETE FROM reminder_log WHERE rule_id = ?", [id]);
+    return db.run("DELETE FROM reminder_rules WHERE id = ?", [id]).changes > 0;
+  })();
 }
 
 export function getReminderLog(invoiceId: string) {
@@ -123,13 +148,14 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
       total: number;
       amount_paid: number | null;
       due_date: string | null;
+      first_viewed_at: string | null;
       currency: string;
       customer_name: string | null;
       customer_email: string;
     }
     const invoices = db
       .query(
-        `SELECT i.id, i.invoice_number, i.total, i.amount_paid, i.due_date, i.currency,
+        `SELECT i.id, i.invoice_number, i.total, i.amount_paid, i.due_date, i.first_viewed_at, i.currency,
                 c.name as customer_name, c.email as customer_email
          FROM invoices i
          LEFT JOIN customers c ON i.customer_id = c.id
@@ -137,6 +163,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
            AND i.deleted_at IS NULL
            AND i.due_date = ?
            AND c.email IS NOT NULL
+           ${viewFilter(rule.view_condition)}
            AND i.id NOT IN (SELECT invoice_id FROM reminder_log WHERE rule_id = ?)`,
       )
       .all(targetDateStr, rule.id) as ReminderInvoiceRow[];
@@ -152,6 +179,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
           "{{amount_due}}": String(inv.total - (inv.amount_paid || 0)),
           "{{due_date}}": inv.due_date || "",
           "{{total}}": String(inv.total),
+          "{{viewed_date}}": inv.first_viewed_at ? inv.first_viewed_at.slice(0, 10) : "",
         };
         for (const [key, val] of Object.entries(vars)) {
           subject = subject.replaceAll(key, val);

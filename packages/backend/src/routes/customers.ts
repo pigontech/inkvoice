@@ -422,6 +422,7 @@ customers.get("/:id/payment-methods", requirePermission("customers", "read"), (c
 
   const data = listMethodsForCustomer(id).map((m) => ({
     id: m.id,
+    method_type: m.method_type,
     brand: m.brand,
     last4: m.last4,
     exp_month: m.exp_month,

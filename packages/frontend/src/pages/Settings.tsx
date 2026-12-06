@@ -12,6 +12,7 @@ import { OutgoingWebhooksCard } from "@/components/shared/OutgoingWebhooksCard";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { PaymentTermsPicker } from "@/components/shared/PaymentTermsPicker";
 import { ReminderRulesCard } from "@/components/shared/ReminderRulesCard";
+import { SepaSetupNotice } from "@/components/shared/SepaSetupNotice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -1498,6 +1499,26 @@ export default function Settings() {
                 />
                 {t("settings.stripe_enable")}
               </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={settings.stripe_sepa_enabled === "true"}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      stripe_sepa_enabled: e.target.checked ? "true" : "false",
+                    })
+                  }
+                  className="rounded mt-0.5"
+                />
+                <span>
+                  <span className="block">{t("settings.stripe_sepa_enable")}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t("settings.stripe_sepa_hint")}
+                  </span>
+                </span>
+              </label>
+              <SepaSetupNotice enabled={settings.stripe_sepa_enabled === "true"} />
             </CardContent>
           </Card>
           <Card className="mt-4">

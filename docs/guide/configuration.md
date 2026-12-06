@@ -32,7 +32,8 @@ The database is created automatically on first run. Back it up by copying this f
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `3000` | Server port |
-| `HOST` | `0.0.0.0` | Server bind address |
+| `HOST` | `0.0.0.0` | Server bind address inside the container |
+| `HOST_BIND_ADDRESS` | `0.0.0.0` | `docker-compose.yml` only: the host address port 3000 is published on. Set `127.0.0.1` when a reverse proxy on the same host serves Inkvoice, so nobody reaches port 3000 around it |
 
 ## Security
 

@@ -13,14 +13,23 @@ import {
   listEinvoiceRecords,
 } from "../services/einvoice.service";
 import * as invoiceService from "../services/invoice.service";
+import {
+  INVOICE_IMPORT_FIELDS,
+  planInvoiceImport,
+  REQUIRED_INVOICE_IMPORT_FIELDS,
+  runInvoiceImport,
+  suggestInvoiceImportMapping,
+} from "../services/invoice-import.service";
 import { sendInvoiceEmail } from "../services/invoice-send.service";
 import { dispatchEvent } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
+import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
 import { getReminderLog } from "../services/reminder.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
 import type { Invoice } from "../types/invoice";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
+import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
@@ -209,6 +218,105 @@ invoices.get("/next-cn-number", requirePermission("invoices", "read"), (c) => {
   return c.json({ success: true, data: { number } });
 });
 
+// Import invoice history from another app's CSV export, in the same two
+// steps as the customer import: preview (headers, samples, a suggested
+// mapping) and then import with a mapping, dry run first.
+const invoiceImportSchema = z.object({
+  csv: z.string().min(1).max(5_000_000),
+  mapping: z.record(z.string(), z.enum(INVOICE_IMPORT_FIELDS)),
+  dry_run: z.boolean().default(false),
+});
+
+invoices.post("/import/preview", requirePermission("invoices", "create"), async (c) => {
+  const body = await c.req.parseBody();
+  const file = body.csv;
+  if (!file || !(file instanceof File)) {
+    return c.json({ success: false, error: "No CSV file provided" }, 400);
+  }
+  if (file.size > 5_000_000) {
+    return c.json({ success: false, error: "CSV file too large (max 5MB)" }, 400);
+  }
+  const parsed = parseCsv(await file.text());
+  if (parsed.headers.length === 0) {
+    return c.json({ success: false, error: "CSV has no header row" }, 400);
+  }
+  return c.json({
+    success: true,
+    data: {
+      headers: parsed.headers,
+      sample_rows: parsed.rows.slice(0, 5),
+      total_rows: parsed.rows.length,
+      suggested_mapping: suggestInvoiceImportMapping(parsed.headers),
+      available_fields: INVOICE_IMPORT_FIELDS,
+    },
+  });
+});
+
+invoices.post("/import", requirePermission("invoices", "create"), async (c) => {
+  const parsed = invoiceImportSchema.parse(await c.req.json().catch(() => null));
+  // Customers that don't exist yet are created on the way.
+  if (!hasPermission(c.get("user"), "customers", "create")) {
+    return c.json(
+      { success: false, error: "Importing invoices also needs permission to create customers" },
+      403,
+    );
+  }
+  const csv = parseCsv(parsed.csv);
+  if (csv.headers.length === 0) {
+    return c.json({ success: false, error: "CSV is empty" }, 400);
+  }
+  const mapped = new Set(Object.values(parsed.mapping));
+  const missing = REQUIRED_INVOICE_IMPORT_FIELDS.filter((f) => !mapped.has(f));
+  if (missing.length > 0) {
+    return c.json(
+      { success: false, error: `Mapping must include ${missing.map((f) => `'${f}'`).join(", ")}` },
+      400,
+    );
+  }
+
+  const plan = planInvoiceImport(csv.headers, csv.rows, parsed.mapping);
+  if (parsed.dry_run) {
+    return c.json({
+      success: true,
+      data: {
+        dry_run: true,
+        would_create: plan.invoices.length,
+        new_customers: plan.new_customers,
+        skipped_existing: plan.skipped_existing.length,
+        errors: plan.errors,
+        first_preview: plan.invoices.slice(0, 3).map((i) => ({
+          invoice_number: i.invoice_number,
+          customer: i.customer_name,
+          issue_date: i.issue_date,
+          status: i.status,
+          total: i.total,
+          currency: i.currency,
+        })),
+      },
+    });
+  }
+
+  const result = runInvoiceImport(plan);
+  logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    action: "imported",
+    resource_type: "invoice",
+    resource_id: null,
+    metadata: { created: result.created, customers_created: result.customers_created },
+  });
+  return c.json({
+    success: true,
+    data: {
+      created: result.created,
+      customers_created: result.customers_created,
+      skipped_existing: plan.skipped_existing.length,
+      failed: result.errors.length,
+      errors: result.errors,
+    },
+  });
+});
+
 // Consolidate several draft invoices into one merged draft (grouped per source
 // on the PDF). Must be registered before parameterized routes.
 const consolidateSchema = z.object({
@@ -338,7 +446,10 @@ invoices.get("/:id", requirePermission("invoices", "read"), (c) => {
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found" }, 404);
   }
-  return c.json({ success: true, data: invoice });
+  return c.json({
+    success: true,
+    data: { ...invoice, payment_processing: getProcessingPayment(invoice.id) },
+  });
 });
 
 invoices.put("/:id", requirePermission("invoices", "update"), async (c) => {

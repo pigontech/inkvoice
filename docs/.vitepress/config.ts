@@ -65,6 +65,7 @@ export default defineConfig({
           { text: "Settings", link: "/api/settings" },
           { text: "Reports", link: "/api/reports" },
           { text: "Integrations", link: "/api/integrations" },
+          { text: "MCP server", link: "/api/mcp" },
           { text: "Mobile app", link: "/api/mobile" },
         ],
       },

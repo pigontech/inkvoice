@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { apiTokenScopeMiddleware } from "./middleware/api-token-scope";
-import { authMiddleware } from "./middleware/auth";
+import { authMiddleware, readOnlyRoleGuard } from "./middleware/auth";
 import { errorHandler } from "./middleware/error-handler";
 import { metricsMiddleware, metricsRoute } from "./middleware/metrics";
 import { requestContextMiddleware } from "./middleware/request-context";
@@ -25,6 +25,7 @@ import { exportRoutes } from "./routes/export";
 import { feedback } from "./routes/feedback";
 import { healthRoute } from "./routes/health";
 import { invoices } from "./routes/invoices";
+import { createMcpRoutes } from "./routes/mcp";
 import { oidcRoutes } from "./routes/oidc";
 import { outgoingWebhooks } from "./routes/outgoing-webhooks";
 import { products } from "./routes/products";
@@ -144,6 +145,8 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.use("/api/v1/*", authMiddleware);
   // Enforce per-token scopes (no-op for session auth).
   app.use("/api/v1/*", apiTokenScopeMiddleware);
+  // A read-only role (the outside accountant) changes nothing anywhere.
+  app.use("/api/v1/*", readOnlyRoleGuard);
 
   // Admin-only routes
   const adminOnly = async (c: Context, next: Next) => {
@@ -183,6 +186,11 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.route("/api/v1/outgoing-webhooks", outgoingWebhooks);
   app.route("/api/v1/api-tokens", apiTokens);
   app.route("/api/v1/tags", tags);
+  // MCP server for AI assistants; its tools call the routes above through the app.
+  app.route(
+    "/api/v1/mcp",
+    createMcpRoutes((req, env) => app.fetch(req, env)),
+  );
 
   // Official plugins. Mounted after core auth (registered above), each behind
   // its per-install enablement gate; the management API lists the catalog and

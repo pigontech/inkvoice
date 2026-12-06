@@ -103,6 +103,15 @@ header is believed only from a proxy on a loopback or private address
 use `TRUST_PROXY=cloudflare`. Set `PUBLIC_BASE_URL=https://invoices.example.com`
 too, so e-mailed and payment links point at the public address.
 
+With the bundled `docker-compose.yml`, port 3000 is published on every host
+address, so anyone can reach Inkvoice over plain http around the proxy. When the
+proxy runs on the same host, set `HOST_BIND_ADDRESS=127.0.0.1` in `.env` and run
+`docker compose up -d`: the port is then open to the host only. A proxy in a
+container on a shared Docker network (Traefik in Dokploy or Coolify, for
+example) reaches the container directly and does not use this port at all.
+Docker publishes ports past host firewalls such as ufw, so a firewall rule alone
+does not close it.
+
 ### Caddy
 
 ```

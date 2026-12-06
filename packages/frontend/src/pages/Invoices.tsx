@@ -8,6 +8,7 @@ import {
   RotateCcw,
   SearchX,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -19,6 +20,7 @@ import {
   useColumnVisibility,
 } from "@/components/shared/ColumnVisibilityMenu";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CsvImportDialog } from "@/components/shared/CsvImportDialog";
 import { DateRangeFilter, useDateRangeLabel } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterChip } from "@/components/shared/FilterChip";
@@ -128,6 +130,7 @@ export default function Invoices() {
   const [searchParams] = useSearchParams();
   const can = useCan();
   const canCreate = can("invoices", "create");
+  const [importOpen, setImportOpen] = useState(false);
 
   const isNew = location.pathname === "/invoices/new";
   const isEdit = location.pathname.endsWith("/edit");
@@ -380,6 +383,14 @@ export default function Invoices() {
         }
         count={headerCount}
       >
+        {!isTrash && canCreate && can("customers", "create") && (
+          <PageAction
+            variant="outline"
+            icon={Upload}
+            label={t("import.import_button")}
+            onClick={() => setImportOpen(true)}
+          />
+        )}
         {!isTrash && can("invoices", "export") && (
           <PageAction
             variant="outline"
@@ -885,6 +896,12 @@ export default function Invoices() {
         }
         onConfirm={executeBatch}
         loading={batchLoading}
+      />
+      <CsvImportDialog
+        resource="invoices"
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={fetchInvoices}
       />
     </div>
   );

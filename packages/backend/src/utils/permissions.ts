@@ -4,8 +4,15 @@
 
 import type { Action, Resource } from "../types/user";
 
-export type Role = "Owner" | "Admin" | "Accountant" | "Viewer";
-export const ROLES: Role[] = ["Owner", "Admin", "Accountant", "Viewer"];
+export type Role = "Owner" | "Admin" | "Accountant" | "Viewer" | "ExternalAccountant";
+export const ROLES: Role[] = ["Owner", "Admin", "Accountant", "Viewer", "ExternalAccountant"];
+
+/**
+ * Roles that may only look: every write to the API is refused for them, not
+ * just the ones a permission names (see readOnlyRoleGuard). The outside
+ * accountant reads and exports the books and changes nothing.
+ */
+export const READ_ONLY_ROLES: ReadonlySet<string> = new Set<Role>(["ExternalAccountant"]);
 
 export const ALL_ACTIONS: Action[] = [
   "read",
@@ -71,6 +78,19 @@ const ROLE_SPECS: Record<Role, RoleSpec> = {
     },
   },
   Viewer: {
+    permissions: {
+      invoices: READ_ACTIONS,
+      customers: READ_ACTIONS,
+      products: READ_ACTIONS,
+      expenses: READ_ACTIONS,
+      tax_definitions: ["read"],
+      templates: ["read"],
+      settings: ["read"],
+    },
+  },
+  // An outside accountant or tax advisor: reads and exports the books, like a
+  // Viewer, and is also kept away from every other write by readOnlyRoleGuard.
+  ExternalAccountant: {
     permissions: {
       invoices: READ_ACTIONS,
       customers: READ_ACTIONS,

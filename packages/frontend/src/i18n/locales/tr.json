@@ -340,7 +340,9 @@
     "no_matches_filters": "Bu filtrelere uyan bir şey yok. Filtreleri değiştirin ya da hepsini temizleyin.",
     "no_matches_status": "Şu anda bu durumda fatura yok.",
     "credit_notes_empty_title": "Henüz alacak dekontu yok",
-    "credit_notes_empty_description": "Gönderilmiş bir faturayı düzeltmek ya da iptal etmek için faturayı açıp alacak dekontu oluşturun."
+    "credit_notes_empty_description": "Gönderilmiş bir faturayı düzeltmek ya da iptal etmek için faturayı açıp alacak dekontu oluşturun.",
+    "payment_processing": "Ödeme işleniyor",
+    "payment_processing_hint": "{{date}} tarihinde bir otomatik tahsilat başladı. Banka onayladığında, genellikle 5 iş günü içinde, fatura ödendi olarak işaretlenir."
   },
   "customers": {
     "title": "Müşteriler",
@@ -847,7 +849,7 @@
     "months_ahead": "İleri ay sayısı",
     "month": "Ay",
     "tab_accounting_export": "Muhasebe Dışa Aktarımı",
-    "ae_intro": "Faturaları, ödemeleri ve giderleri QuickBooks Online veya Xero içe aktarımı için biçimlendirilmiş CSV dosyaları olarak indirin — muhasebeciniz için tek yönlü bir devir.",
+    "ae_intro": "Faturaları, ödemeleri ve giderleri QuickBooks Online, Xero veya DATEV için biçimlendirilmiş CSV dosyaları olarak indirin: muhasebeciniz için tek yönlü bir devir.",
     "ae_format": "Biçim",
     "ae_invoices": "Faturalar",
     "ae_invoices_hint": "Satış faturaları — her satır kalemi için bir satır.",
@@ -859,7 +861,16 @@
     "ae_expense_account": "Gider hesap kodu",
     "ae_account_hint": "Xero her satır için bir hesap kodu gerektirir. Varsayılanlar gösterilir — hesap planınıza göre ayarlayın.",
     "ae_download": "CSV İndir",
-    "ae_docs_hint": "İçe aktarmadan önce belgelerdeki sütun eşleme referansına bakın."
+    "ae_docs_hint": "İçe aktarmadan önce belgelerdeki sütun eşleme referansına bakın.",
+    "datev_consultant": "Danışman numarası (Beraternummer)",
+    "datev_client": "Müşteri numarası (Mandantennummer)",
+    "datev_length": "Hesap uzunluğu",
+    "datev_debtor": "Borçlu hesabı",
+    "datev_bank": "Banka hesabı",
+    "datev_chart": "Hesap planı",
+    "datev_hint": "Bu numaraları vergi danışmanınız verir. Bir dosya tek bir mali yılı kapsar ve temel para birimi EUR olmalıdır. Gelirler %19, %7, küçük işletme, AB ters ibraz ve ihracat için otomatik hesaplara gider.",
+    "datev_invoices_hint": "Faturalar ve alacak dekontları Buchungsstapel olarak, vergi oranı başına bir kayıt.",
+    "datev_payments_hint": "Ödemeler Buchungsstapel olarak, banka karşılığı borçlu."
   },
   "settings": {
     "title": "Ayarlar",
@@ -1084,7 +1095,13 @@
     "language": "Dil",
     "language_hint": "Arayüz dilini seçin",
     "default_theme": "Tema",
-    "default_theme_hint": "Hesap menüsünden kendi temasını seçmeyen herkes bu görünümü görür. Giriş sayfasında ve müşterilerinizin açtığı sayfalarda da geçerlidir."
+    "default_theme_hint": "Hesap menüsünden kendi temasını seçmeyen herkes bu görünümü görür. Giriş sayfasında ve müşterilerinizin açtığı sayfalarda da geçerlidir.",
+    "stripe_sepa_enable": "Euro faturalarda SEPA Otomatik Ödeme sun",
+    "stripe_sepa_hint": "Müşteriler banka hesaplarından öder. Bir tahsilatın tamamlanması yaklaşık 5 iş günü sürer; o zamana kadar faturada ödeme işleniyor olarak görünür. Önce Stripe panelinizde SEPA Direct Debit'i açın ve Stripe webhook'unuzun checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed olaylarını göndermesini sağlayın; yoksa tahsilatlar işleniyor durumunda kalır.",
+    "stripe_sepa_inactive": "SEPA Direct Debit Stripe hesabınızda henüz etkin değil. Stripe panelinizde Ayarlar, Ödeme yöntemleri altından açın. O zamana kadar müşteriler yalnızca kartları görür.",
+    "stripe_sepa_missing_events": "Stripe webhook'unuz {{events}} olaylarını göndermiyor. Bunları uç noktaya ekleyin; yoksa SEPA ödemeleri işleniyor durumunda kalır ve fatura hiçbir zaman ödendi olarak işaretlenmez.",
+    "stripe_sepa_webhooks_unknown": "Stripe anahtarınız webhook uç noktalarını okuyamıyor olabilir, bu yüzden olaylar denetlenemedi. Uç noktanın checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun.",
+    "stripe_sepa_check_failed": "Stripe hesabınız denetlenemedi. Stripe'ın bağlı olduğundan, SEPA Direct Debit'in açık olduğundan ve webhook'un checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun."
   },
   "users": {
     "title": "Kullanıcılar",
@@ -1116,7 +1133,9 @@
     "username_max": "Kullanıcı adı en fazla 50 karakter olmalıdır",
     "email_invalid": "Geçersiz e-posta adresi",
     "password_required": "Şifre gerekli",
-    "password_min": "Şifre en az 6 karakter olmalıdır"
+    "password_min": "Şifre en az 6 karakter olmalıdır",
+    "role_external_accountant": "Dış muhasebeci (yalnızca görüntüleme ve dışa aktarma)",
+    "role_external_accountant_short": "Dış muhasebeci"
   },
   "activity": {
     "title": "Aktivite Günlüğü",
@@ -1201,7 +1220,11 @@
     "accept_failed": "Teklif kabul edilemedi. Lütfen tekrar deneyin.",
     "reject_failed": "Teklif reddedilemedi. Lütfen tekrar deneyin.",
     "save_card": "Bu kartı gelecekteki faturalar için kaydet",
-    "save_card_consent": "Gelecekteki faturalar için bu karttan {{company}} tarafından tahsilat yapılmasına izin veriyorsunuz. İstediğiniz zaman müşteri portalınızdan kaldırabilirsiniz."
+    "save_card_consent": "Gelecekteki faturalar için bu karttan {{company}} tarafından tahsilat yapılmasına izin veriyorsunuz. İstediğiniz zaman müşteri portalınızdan kaldırabilirsiniz.",
+    "payment_processing": "Ödemeniz işleniyor",
+    "payment_processing_hint": "Otomatik tahsilat genellikle yaklaşık 5 iş günü sürer. Bankanız onayladığında bu fatura ödendi olarak görünecek.",
+    "save_payment_details": "Kartımı veya banka hesabımı sonraki faturalar için kaydet",
+    "save_payment_consent": "{{company}} şirketine sonraki faturalar için bu karttan çekim yapma veya bu banka hesabından tahsilat yapma yetkisi verirsiniz. Müşteri portalınızdan istediğiniz zaman kaldırabilirsiniz."
   },
   "send_dialog": {
     "send_invoice": "Fatura Gönder {{number}}",
@@ -1253,7 +1276,8 @@
     "amount_error": "Tutar 0'dan büyük olmalıdır",
     "apply_cash_discount": "Erken ödeme indirimini uygula",
     "cash_discount_detail": "({{deadline}} tarihine kadar ödenirse {{amount}} tasarruf)",
-    "cash_discount_expired": "indirim süresi doldu"
+    "cash_discount_expired": "indirim süresi doldu",
+    "method_direct_debit": "Otomatik ödeme"
   },
   "batch": {
     "selected": "{{count}} seçili",
@@ -1327,7 +1351,8 @@
     "done": "Tamam",
     "revoked": "Anahtar iptal edildi",
     "confirm_delete_title": "Anahtar iptal edilsin mi?",
-    "confirm_delete_body": "Bu anahtarı kullanan tüm entegrasyonlar anında çalışmayı durdurur. Bu işlem geri alınamaz."
+    "confirm_delete_body": "Bu anahtarı kullanan tüm entegrasyonlar anında çalışmayı durdurur. Bu işlem geri alınamaz.",
+    "mcp_info": "Claude Code veya Cursor gibi MCP destekleyen yapay zekâ araçları da bir token ile şu adrese bağlanabilir:"
   },
   "device_sessions": {
     "title": "Oturum açık cihazlar",
@@ -1362,12 +1387,18 @@
     "days_before_due": "Vadesinden {{days}} gün önce",
     "days_after_due": "Vadesinden {{days}} gün sonra",
     "default_subject": "Dostça hatırlatma: fatura {{invoice_number}}",
-    "variables_hint": "Kullanılabilir değişkenler: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}",
+    "variables_hint": "Kullanılabilir değişkenler: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (müşterinin faturayı ilk açtığı tarih)",
     "confirm_delete_title": "Hatırlatma kuralı silinsin mi?",
     "confirm_delete_body": "Bu kural artık eşleşen faturalar için tetiklenmeyecek. Gönderilmiş hatırlatmalar etkilenmez.",
     "created": "Hatırlatma kuralı oluşturuldu",
     "updated": "Hatırlatma kuralı güncellendi",
-    "deleted": "Hatırlatma kuralı silindi"
+    "deleted": "Hatırlatma kuralı silindi",
+    "field_audience": "Hangi faturalar",
+    "audience_any": "Ödenmemiş tüm faturalar",
+    "audience_not_viewed": "Yalnızca müşteri faturayı açmadıysa",
+    "audience_viewed": "Yalnızca müşteri faturayı açtıysa",
+    "audience_not_viewed_short": "açılmadı",
+    "audience_viewed_short": "açıldı"
   },
   "notifications": {
     "title": "Bildirimler",
@@ -1396,7 +1427,6 @@
     "sample": "Örnek değer",
     "maps_to": "Eşlenir",
     "skip_column": "— atla —",
-    "name_required": "En az bir sütun 'name' alanıyla eşleşmelidir.",
     "preview_button": "İçe aktarmayı önizle",
     "preview_failed": "İçe aktarma önizlenemedi. CSV dosyasını kontrol edin.",
     "dry_run_summary": "{{count}} satır içe aktarılmaya hazır.",
@@ -1406,7 +1436,12 @@
     "confirm_button": "{{count}} satırı içe aktar",
     "success_summary": "{{count}} satır içe aktarıldı.",
     "import_failed": "İçe aktarma başarısız",
-    "import_button": "CSV İçe Aktar"
+    "import_button": "CSV İçe Aktar",
+    "title_invoices": "Faturaları içe aktar",
+    "required_fields": "Şu alanların her biri için bir sütun seçin: {{fields}}.",
+    "invoices_hint": "Harvest, FreshBooks, Invoice Ninja veya başka bir faturalama uygulamasından aldığınız CSV dosyasını kullanın ve sonraki adımda sütun eşleşmelerini kontrol edin. Faturalar numaralarını ve durumlarını korur, e-posta gönderilmez ve zaten var olan numaralar atlanır.",
+    "invoices_new_customers": "Oluşturulacak yeni müşteri: {{count}}",
+    "invoices_skipped": "Zaten var olduğu için atlanacak fatura: {{count}}"
   },
   "saved_filters": {
     "button": "Kayıtlı filtreler",
@@ -1480,7 +1515,8 @@
     "remove_card": "Kaldır",
     "remove_card_confirm": "Bu kart kaldırılsın mı? Gelecekteki faturalar otomatik olarak tahsil edilmeyecek.",
     "remove_card_failed": "Kart kaldırılamadı. Lütfen tekrar deneyin.",
-    "card_line": "{{brand}}, sonu {{last4}}, son kullanma {{month}}/{{year}}"
+    "card_line": "{{brand}}, sonu {{last4}}, son kullanma {{month}}/{{year}}",
+    "sepa_line": "SEPA Otomatik Ödeme, hesap sonu {{last4}}"
   },
   "feedback": {
     "button": "Geri bildirim",

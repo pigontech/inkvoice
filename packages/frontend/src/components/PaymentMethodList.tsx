@@ -5,6 +5,8 @@ import { useTranslation } from "@/i18n";
 
 export interface PaymentMethodListItem {
   id: string;
+  /** "card" or "sepa_debit"; older servers leave it out (a card). */
+  method_type?: string;
   brand: string | null;
   last4: string | null;
   exp_month: number | null;
@@ -47,12 +49,14 @@ export function PaymentMethodList({ methods, onRemove, readOnly = false }: Payme
             <CreditCard className="h-4 w-4 text-muted-foreground shrink-0" />
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-sm font-medium truncate">
-                {t("portal.card_line", {
-                  brand: capitalize(m.brand || ""),
-                  last4: m.last4 || "----",
-                  month: String(m.exp_month ?? "").padStart(2, "0"),
-                  year: String(m.exp_year ?? ""),
-                })}
+                {m.method_type === "sepa_debit"
+                  ? t("portal.sepa_line", { last4: m.last4 || "----" })
+                  : t("portal.card_line", {
+                      brand: capitalize(m.brand || ""),
+                      last4: m.last4 || "----",
+                      month: String(m.exp_month ?? "").padStart(2, "0"),
+                      year: String(m.exp_year ?? ""),
+                    })}
               </span>
               {!!m.is_default && (
                 <Badge variant="secondary" className="text-[10px]">

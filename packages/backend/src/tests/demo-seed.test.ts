@@ -133,10 +133,10 @@ describe("seedDemoDataIfEmpty()", () => {
 
     expect(seedDemoDataIfEmpty()).toBe(true);
     const after = counts();
-    expect(after.customers).toBe(5);
-    expect(after.products).toBe(8);
+    expect(after.customers).toBe(9);
+    expect(after.products).toBe(11);
     // 12 months of history so the revenue chart has something to draw.
-    expect(after.invoices).toBe(25);
+    expect(after.invoices).toBeGreaterThanOrEqual(40);
   });
 
   test("does nothing on a second boot so a restart cannot duplicate the dataset", async () => {
@@ -182,5 +182,58 @@ describe("demo time tracking seed", () => {
     expect(projects).toBeGreaterThanOrEqual(2);
     expect(entries).toBeGreaterThanOrEqual(15);
     expect(running).toBe(0);
+  });
+});
+
+describe("demo dataset coverage", () => {
+  test("puts something on every screen", async () => {
+    await bootFresh(true);
+    expect(seedDemoDataIfEmpty()).toBe(true);
+    const db = getDb();
+    const one = (sql: string) => (db.query(sql).get() as { n: number }).n;
+
+    const statuses = (
+      db.query("SELECT DISTINCT status FROM invoices WHERE type = 'invoice'").all() as {
+        status: string;
+      }[]
+    ).map((r) => r.status);
+    for (const s of ["draft", "sent", "paid", "partially_paid", "overdue", "voided", "complete"]) {
+      expect(statuses).toContain(s);
+    }
+    const quoteStatuses = (
+      db.query("SELECT DISTINCT status FROM quotes").all() as { status: string }[]
+    ).map((r) => r.status);
+    for (const s of ["draft", "sent", "accepted", "rejected", "expired", "converted"]) {
+      expect(quoteStatuses).toContain(s);
+    }
+
+    expect(one("SELECT COUNT(*) AS n FROM invoices WHERE type = 'credit_note'")).toBe(1);
+    expect(one("SELECT COUNT(*) AS n FROM quote_instalments")).toBe(2);
+    expect(one("SELECT COUNT(*) AS n FROM invoices WHERE cash_discount_applied > 0")).toBe(1);
+    expect(one("SELECT COUNT(DISTINCT currency) AS n FROM invoices")).toBe(3);
+    expect(one("SELECT COUNT(*) AS n FROM recurring_invoices")).toBe(4);
+    expect(one("SELECT COUNT(DISTINCT view_condition) AS n FROM reminder_rules")).toBe(3);
+    expect(one("SELECT COUNT(*) AS n FROM reminder_log")).toBeGreaterThan(0);
+    expect(one("SELECT COUNT(*) AS n FROM expenses")).toBeGreaterThanOrEqual(15);
+    expect(one("SELECT COUNT(*) AS n FROM expense_receipts")).toBeGreaterThan(0);
+    expect(one("SELECT COUNT(*) AS n FROM item_tags")).toBeGreaterThan(0);
+    expect(one("SELECT COUNT(*) AS n FROM invoice_comments")).toBe(2);
+    expect(one("SELECT COUNT(*) AS n FROM customers WHERE leitweg_id IS NOT NULL")).toBe(1);
+    expect(one("SELECT COUNT(*) AS n FROM customers WHERE portal_enabled = 1")).toBe(2);
+    expect(one("SELECT COUNT(*) AS n FROM users WHERE role = 'ExternalAccountant'")).toBe(1);
+    expect(one("SELECT COUNT(*) AS n FROM tt_time_entries WHERE is_billed = 1")).toBeGreaterThan(0);
+    // Reminder and delivery mail can never reach a real inbox.
+    expect(one("SELECT COUNT(*) AS n FROM customers WHERE email NOT LIKE '%.example'")).toBe(0);
+
+    // Stored totals agree with the payments behind them.
+    const mismatched = one(
+      `SELECT COUNT(*) AS n FROM invoices i WHERE ABS(i.amount_paid -
+         (SELECT COALESCE(SUM(amount), 0) FROM payments p WHERE p.invoice_id = i.id)) > 0.005`,
+    );
+    expect(mismatched).toBe(0);
+    const unsettledPaid = one(
+      "SELECT COUNT(*) AS n FROM invoices WHERE status IN ('paid', 'complete') AND ABS(total - amount_paid - cash_discount_applied) > 0.005",
+    );
+    expect(unsettledPaid).toBe(0);
   });
 });

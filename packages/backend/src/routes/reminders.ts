@@ -14,6 +14,7 @@ const ruleSchema = z.object({
   name: z.string().min(1).max(255),
   days_offset: z.number().int(),
   type: z.enum(["before_due", "on_due", "after_due"]),
+  view_condition: z.enum(reminderService.REMINDER_VIEW_CONDITIONS).optional(),
   email_subject: z.string().min(1),
   email_body: z.string().min(1),
   is_active: z

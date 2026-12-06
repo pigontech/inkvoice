@@ -301,8 +301,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 37", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(37);
+  test("migrations reach version 39", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(39);
   });
 
   test("version 36 gives every user a session version of 0", () => {

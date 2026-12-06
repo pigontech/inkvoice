@@ -340,7 +340,9 @@
     "no_matches_filters": "Zu diesen Filtern passt nichts. Ändern Sie sie oder entfernen Sie alle.",
     "no_matches_status": "Derzeit hat keine Rechnung diesen Status.",
     "credit_notes_empty_title": "Noch keine Gutschriften",
-    "credit_notes_empty_description": "Um eine versendete Rechnung zu korrigieren oder zu stornieren, öffnen Sie sie und erstellen Sie eine Gutschrift."
+    "credit_notes_empty_description": "Um eine versendete Rechnung zu korrigieren oder zu stornieren, öffnen Sie sie und erstellen Sie eine Gutschrift.",
+    "payment_processing": "Zahlung in Bearbeitung",
+    "payment_processing_hint": "Am {{date}} wurde eine Lastschrift gestartet. Die Rechnung wird als bezahlt markiert, sobald die Bank sie bestätigt, meist innerhalb von 5 Werktagen."
   },
   "customers": {
     "title": "Kunden",
@@ -847,7 +849,7 @@
     "months_ahead": "Monate im Voraus",
     "month": "Monat",
     "tab_accounting_export": "Buchhaltungsexport",
-    "ae_intro": "Laden Sie Rechnungen, Zahlungen und Ausgaben als CSV-Dateien herunter, formatiert für den Import in QuickBooks Online oder Xero — eine einseitige Übergabe an Ihre Buchhaltung.",
+    "ae_intro": "Laden Sie Rechnungen, Zahlungen und Ausgaben als CSV-Dateien herunter, formatiert für den Import in QuickBooks Online, Xero oder DATEV: eine einseitige Übergabe an Ihre Buchhaltung.",
     "ae_format": "Format",
     "ae_invoices": "Rechnungen",
     "ae_invoices_hint": "Ausgangsrechnungen — eine Zeile pro Position.",
@@ -859,7 +861,16 @@
     "ae_expense_account": "Aufwandskonto",
     "ae_account_hint": "Xero erfordert pro Position einen Kontocode. Standardwerte werden angezeigt — passen Sie sie an Ihren Kontenrahmen an.",
     "ae_download": "CSV herunterladen",
-    "ae_docs_hint": "Lesen Sie vor dem Import die Spaltenzuordnungs-Referenz in der Dokumentation."
+    "ae_docs_hint": "Lesen Sie vor dem Import die Spaltenzuordnungs-Referenz in der Dokumentation.",
+    "datev_consultant": "Beraternummer",
+    "datev_client": "Mandantennummer",
+    "datev_length": "Sachkontenlänge",
+    "datev_debtor": "Debitorenkonto",
+    "datev_bank": "Bankkonto",
+    "datev_chart": "Kontenrahmen",
+    "datev_hint": "Diese Nummern bekommen Sie von Ihrer Steuerberatung. Eine Datei umfasst ein Wirtschaftsjahr und setzt EUR als Basiswährung voraus. Erlöse werden auf die Automatikkonten für 19 %, 7 %, Kleinunternehmer, EU-Reverse-Charge und Ausfuhren gebucht.",
+    "datev_invoices_hint": "Rechnungen und Gutschriften als Buchungsstapel, eine Buchung je Steuersatz.",
+    "datev_payments_hint": "Zahlungen als Buchungsstapel, Bank an Debitor."
   },
   "settings": {
     "title": "Einstellungen",
@@ -1084,7 +1095,13 @@
     "language": "Sprache",
     "language_hint": "Wählen Sie die Sprache der Benutzeroberfläche",
     "default_theme": "Design",
-    "default_theme_hint": "Dieses Design sehen alle, die im Kontomenü kein eigenes gewählt haben. Es gilt auch für die Anmeldeseite und für die Seiten, die Ihre Kunden öffnen."
+    "default_theme_hint": "Dieses Design sehen alle, die im Kontomenü kein eigenes gewählt haben. Es gilt auch für die Anmeldeseite und für die Seiten, die Ihre Kunden öffnen.",
+    "stripe_sepa_enable": "SEPA-Lastschrift für Rechnungen in Euro anbieten",
+    "stripe_sepa_hint": "Kunden zahlen von ihrem Bankkonto. Eine Lastschrift braucht etwa 5 Werktage; bis dahin zeigt die Rechnung die Zahlung als in Bearbeitung. Schalten Sie zuerst SEPA-Lastschrift in Ihrem Stripe-Dashboard ein und lassen Sie Ihren Stripe-Webhook checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed senden, sonst bleiben Lastschriften in Bearbeitung.",
+    "stripe_sepa_inactive": "SEPA-Lastschrift ist in Ihrem Stripe-Konto noch nicht aktiv. Schalten Sie sie im Stripe-Dashboard unter Einstellungen, Zahlungsmethoden ein. Bis dahin sehen Kunden nur Karten.",
+    "stripe_sepa_missing_events": "Ihr Stripe-Webhook sendet {{events}} nicht. Fügen Sie die Ereignisse dem Endpunkt hinzu, sonst bleiben SEPA-Zahlungen in Bearbeitung und die Rechnung wird nie als bezahlt markiert.",
+    "stripe_sepa_webhooks_unknown": "Ihr Stripe-Schlüssel darf Webhook-Endpunkte womöglich nicht lesen, daher konnten die Ereignisse nicht geprüft werden. Stellen Sie sicher, dass der Endpunkt checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet.",
+    "stripe_sepa_check_failed": "Ihr Stripe-Konto konnte nicht geprüft werden. Stellen Sie sicher, dass Stripe verbunden ist, SEPA-Lastschrift aktiv ist und der Webhook checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet."
   },
   "users": {
     "title": "Benutzer",
@@ -1116,7 +1133,9 @@
     "username_max": "Der Benutzername darf höchstens 50 Zeichen lang sein",
     "email_invalid": "Ungültige E-Mail-Adresse",
     "password_required": "Passwort ist erforderlich",
-    "password_min": "Das Passwort muss mindestens 6 Zeichen lang sein"
+    "password_min": "Das Passwort muss mindestens 6 Zeichen lang sein",
+    "role_external_accountant": "Externer Steuerberater (nur ansehen und exportieren)",
+    "role_external_accountant_short": "Externer Steuerberater"
   },
   "activity": {
     "title": "Aktivitätsprotokoll",
@@ -1201,7 +1220,11 @@
     "accept_failed": "Das Angebot konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
     "reject_failed": "Das Angebot konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut.",
     "save_card": "Diese Karte für zukünftige Rechnungen speichern",
-    "save_card_consent": "Sie ermächtigen {{company}}, diese Karte für zukünftige Rechnungen zu belasten. Sie können sie jederzeit über Ihr Kundenportal entfernen."
+    "save_card_consent": "Sie ermächtigen {{company}}, diese Karte für zukünftige Rechnungen zu belasten. Sie können sie jederzeit über Ihr Kundenportal entfernen.",
+    "payment_processing": "Ihre Zahlung wird bearbeitet",
+    "payment_processing_hint": "Eine Lastschrift dauert meist etwa 5 Werktage. Die Rechnung wird als bezahlt angezeigt, sobald Ihre Bank sie bestätigt.",
+    "save_payment_details": "Karte oder Bankkonto für künftige Rechnungen speichern",
+    "save_payment_consent": "Sie ermächtigen {{company}}, künftige Rechnungen von dieser Karte abzubuchen oder per Lastschrift von diesem Konto einzuziehen. Sie können die Angaben jederzeit in Ihrem Kundenportal entfernen."
   },
   "send_dialog": {
     "send_invoice": "Rechnung {{number}} senden",
@@ -1253,7 +1276,8 @@
     "amount_error": "Betrag muss größer als 0 sein",
     "apply_cash_discount": "Skonto anwenden",
     "cash_discount_detail": "(sparen Sie {{amount}}, wenn bis {{deadline}} bezahlt)",
-    "cash_discount_expired": "Skontofrist abgelaufen"
+    "cash_discount_expired": "Skontofrist abgelaufen",
+    "method_direct_debit": "Lastschrift"
   },
   "batch": {
     "selected": "{{count}} ausgewählt",
@@ -1327,7 +1351,8 @@
     "done": "Fertig",
     "revoked": "Token widerrufen",
     "confirm_delete_title": "Token widerrufen?",
-    "confirm_delete_body": "Jede Integration, die dieses Token verwendet, funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden."
+    "confirm_delete_body": "Jede Integration, die dieses Token verwendet, funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.",
+    "mcp_info": "KI-Werkzeuge mit MCP, etwa Claude Code oder Cursor, verbinden sich ebenfalls mit einem Token, unter"
   },
   "device_sessions": {
     "title": "Angemeldete Geräte",
@@ -1362,12 +1387,18 @@
     "days_before_due": "{{days}} Tage vor Fälligkeit",
     "days_after_due": "{{days}} Tage nach Fälligkeit",
     "default_subject": "Freundliche Erinnerung: Rechnung {{invoice_number}}",
-    "variables_hint": "Verfügbare Variablen: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}",
+    "variables_hint": "Verfügbare Variablen: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (wann der Kunde sie zuerst geöffnet hat)",
     "confirm_delete_title": "Erinnerungsregel löschen?",
     "confirm_delete_body": "Diese Regel wird auf passende Rechnungen nicht mehr angewendet. Bereits gesendete Erinnerungen sind nicht betroffen.",
     "created": "Erinnerungsregel erstellt",
     "updated": "Erinnerungsregel aktualisiert",
-    "deleted": "Erinnerungsregel gelöscht"
+    "deleted": "Erinnerungsregel gelöscht",
+    "field_audience": "Welche Rechnungen",
+    "audience_any": "Alle offenen Rechnungen",
+    "audience_not_viewed": "Nur wenn der Kunde die Rechnung noch nicht geöffnet hat",
+    "audience_viewed": "Nur wenn der Kunde die Rechnung geöffnet hat",
+    "audience_not_viewed_short": "nicht geöffnet",
+    "audience_viewed_short": "geöffnet"
   },
   "notifications": {
     "title": "Benachrichtigungen",
@@ -1396,7 +1427,6 @@
     "sample": "Beispielwert",
     "maps_to": "Zuordnung zu",
     "skip_column": "— überspringen —",
-    "name_required": "Mindestens eine Spalte muss dem Feld „name“ zugeordnet sein.",
     "preview_button": "Importvorschau",
     "preview_failed": "Importvorschau nicht möglich. Prüfen Sie die CSV-Datei.",
     "dry_run_summary": "{{count}} Zeile(n) bereit zum Import.",
@@ -1406,7 +1436,12 @@
     "confirm_button": "{{count}} Zeile(n) importieren",
     "success_summary": "{{count}} Zeile(n) importiert.",
     "import_failed": "Import fehlgeschlagen",
-    "import_button": "CSV importieren"
+    "import_button": "CSV importieren",
+    "title_invoices": "Rechnungen importieren",
+    "required_fields": "Ordnen Sie jedem dieser Felder eine Spalte zu: {{fields}}.",
+    "invoices_hint": "Verwenden Sie einen CSV-Export aus Harvest, FreshBooks, Invoice Ninja oder einem anderen Rechnungsprogramm und prüfen Sie im nächsten Schritt die Spaltenzuordnung. Rechnungen behalten Nummer und Status, es wird keine E-Mail verschickt, und bereits vorhandene Nummern werden übersprungen.",
+    "invoices_new_customers": "Neue Kunden, die angelegt werden: {{count}}",
+    "invoices_skipped": "Schon vorhandene Rechnungen, übersprungen: {{count}}"
   },
   "saved_filters": {
     "button": "Gespeicherte Filter",
@@ -1480,7 +1515,8 @@
     "remove_card": "Entfernen",
     "remove_card_confirm": "Diese Karte entfernen? Zukünftige Rechnungen werden nicht mehr automatisch belastet.",
     "remove_card_failed": "Die Karte konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
-    "card_line": "{{brand}}, endet auf {{last4}}, gültig bis {{month}}/{{year}}"
+    "card_line": "{{brand}}, endet auf {{last4}}, gültig bis {{month}}/{{year}}",
+    "sepa_line": "SEPA-Lastschrift, Konto endet auf {{last4}}"
   },
   "feedback": {
     "button": "Feedback",

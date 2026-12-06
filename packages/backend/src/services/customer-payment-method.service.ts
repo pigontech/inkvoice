@@ -9,6 +9,8 @@ export interface CustomerPaymentMethod {
   gateway: string;
   gateway_customer_id: string;
   gateway_method_id: string;
+  /** "card" or "sepa_debit" (a SEPA Direct Debit mandate). */
+  method_type: string;
   brand: string | null;
   last4: string | null;
   exp_month: number | null;
@@ -54,6 +56,7 @@ export function saveMethod(input: {
   gateway?: string;
   gatewayCustomerId: string;
   gatewayMethodId: string;
+  methodType?: string;
   brand?: string | null;
   last4?: string | null;
   expMonth?: number | null;
@@ -89,15 +92,16 @@ export function saveMethod(input: {
 
   db.run(
     `INSERT INTO customer_payment_methods
-       (id, customer_id, gateway, gateway_customer_id, gateway_method_id,
+       (id, customer_id, gateway, gateway_customer_id, gateway_method_id, method_type,
         brand, last4, exp_month, exp_year, is_default, consent_text, consent_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.customerId,
       gateway,
       input.gatewayCustomerId,
       input.gatewayMethodId,
+      input.methodType ?? "card",
       input.brand ?? null,
       input.last4 ?? null,
       input.expMonth ?? null,
@@ -140,21 +144,35 @@ export async function deleteMethod(
     }
   }
 
-  const db = getDb();
-  const wasDefault = method.is_default === 1;
-  db.run("DELETE FROM customer_payment_methods WHERE id = ?", [id]);
-
-  if (wasDefault) {
-    const next = db
-      .query(
-        `SELECT id FROM customer_payment_methods
-         WHERE customer_id = ? ORDER BY created_at ASC LIMIT 1`,
-      )
-      .get(customerId) as { id: string } | null;
-    if (next) {
-      db.run("UPDATE customer_payment_methods SET is_default = 1 WHERE id = ?", [next.id]);
-    }
-  }
-
+  dropLocal(method);
   return { success: true };
+}
+
+/** Remove the row, and hand the default to the customer's oldest other method. */
+function dropLocal(method: CustomerPaymentMethod): void {
+  const db = getDb();
+  db.run("DELETE FROM customer_payment_methods WHERE id = ?", [method.id]);
+  if (method.is_default !== 1) return;
+  const next = db
+    .query(
+      `SELECT id FROM customer_payment_methods
+       WHERE customer_id = ? ORDER BY created_at ASC LIMIT 1`,
+    )
+    .get(method.customer_id) as { id: string } | null;
+  if (next) {
+    db.run("UPDATE customer_payment_methods SET is_default = 1 WHERE id = ?", [next.id]);
+  }
+}
+
+/**
+ * Forget a method the customer's bank no longer honours, such as a SEPA
+ * mandate the customer revoked. Nothing to detach at the gateway: the
+ * mandate is already gone there. Returns the customers it belonged to.
+ */
+export function forgetRevokedMethod(gateway: string, gatewayMethodId: string): string[] {
+  const rows = getDb()
+    .query("SELECT * FROM customer_payment_methods WHERE gateway = ? AND gateway_method_id = ?")
+    .all(gateway, gatewayMethodId) as CustomerPaymentMethod[];
+  for (const row of rows) dropLocal(row);
+  return rows.map((r) => r.customer_id);
 }

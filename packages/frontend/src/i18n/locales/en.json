@@ -340,7 +340,9 @@
     "no_matches_filters": "Nothing matches these filters. Change them or clear them all.",
     "no_matches_status": "No invoices have this status right now.",
     "credit_notes_empty_title": "No credit notes yet",
-    "credit_notes_empty_description": "To correct or cancel a sent invoice, open it and create a credit note."
+    "credit_notes_empty_description": "To correct or cancel a sent invoice, open it and create a credit note.",
+    "payment_processing": "Payment processing",
+    "payment_processing_hint": "A direct debit started on {{date}}. The invoice is marked paid when the bank confirms it, usually within 5 business days."
   },
   "customers": {
     "title": "Customers",
@@ -847,7 +849,7 @@
     "months_ahead": "Months ahead",
     "month": "Month",
     "tab_accounting_export": "Accounting Export",
-    "ae_intro": "Download invoices, payments and expenses as CSV files formatted for QuickBooks Online or Xero import — a one-way hand-off for your accountant.",
+    "ae_intro": "Download invoices, payments and expenses as CSV files formatted for QuickBooks Online, Xero or DATEV: a one-way hand-off for your accountant.",
     "ae_format": "Format",
     "ae_invoices": "Invoices",
     "ae_invoices_hint": "Sales invoices — one row per line item.",
@@ -859,7 +861,16 @@
     "ae_expense_account": "Expense account code",
     "ae_account_hint": "Xero requires an account code per line. Defaults are shown — adjust to match your chart of accounts.",
     "ae_download": "Download CSV",
-    "ae_docs_hint": "See the column-mapping reference in the docs before importing."
+    "ae_docs_hint": "See the column-mapping reference in the docs before importing.",
+    "datev_consultant": "Beraternummer",
+    "datev_client": "Mandantennummer",
+    "datev_length": "Account length",
+    "datev_debtor": "Debtor account",
+    "datev_bank": "Bank account",
+    "datev_chart": "Chart of accounts",
+    "datev_hint": "Your tax advisor gives you these numbers. One file covers one fiscal year and needs EUR as the base currency. Revenue goes to the automatic accounts for 19 %, 7 %, small business, EU reverse charge and exports.",
+    "datev_invoices_hint": "Invoices and credit notes as a Buchungsstapel, one booking per tax rate.",
+    "datev_payments_hint": "Payments as a Buchungsstapel, bank against debtor."
   },
   "settings": {
     "title": "Settings",
@@ -1084,7 +1095,13 @@
     "language": "Language",
     "language_hint": "Select the interface language",
     "default_theme": "Theme",
-    "default_theme_hint": "The look everyone gets unless they pick their own in the account menu. It also applies to the sign-in page and to the pages your customers open."
+    "default_theme_hint": "The look everyone gets unless they pick their own in the account menu. It also applies to the sign-in page and to the pages your customers open.",
+    "stripe_sepa_enable": "Offer SEPA Direct Debit on euro invoices",
+    "stripe_sepa_hint": "Customers pay from their bank account. A debit takes about 5 business days to settle; the invoice shows the payment as processing until then. First turn on SEPA Direct Debit in your Stripe dashboard, and have your Stripe webhook send checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed, or debits stay processing.",
+    "stripe_sepa_inactive": "SEPA Direct Debit is not active on your Stripe account yet. Turn it on under Settings, Payment methods in your Stripe dashboard. Until then customers see cards only.",
+    "stripe_sepa_missing_events": "Your Stripe webhook does not send {{events}}. Add them to the endpoint, or SEPA payments stay processing and the invoice is never marked paid.",
+    "stripe_sepa_webhooks_unknown": "Your Stripe key may not read webhook endpoints, so the events could not be checked. Make sure the endpoint sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed.",
+    "stripe_sepa_check_failed": "Could not check your Stripe account. Make sure Stripe is connected, SEPA Direct Debit is on, and the webhook sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed."
   },
   "users": {
     "title": "Users",
@@ -1116,7 +1133,9 @@
     "username_max": "Username must be at most 50 characters",
     "email_invalid": "Invalid email address",
     "password_required": "Password is required",
-    "password_min": "Password must be at least 6 characters"
+    "password_min": "Password must be at least 6 characters",
+    "role_external_accountant": "External accountant (view and export only)",
+    "role_external_accountant_short": "External accountant"
   },
   "activity": {
     "title": "Activity Log",
@@ -1201,7 +1220,11 @@
     "accept_failed": "The quote could not be accepted. Please try again.",
     "reject_failed": "The quote could not be declined. Please try again.",
     "save_card": "Save this card for future invoices",
-    "save_card_consent": "You authorise {{company}} to charge this card for future invoices. You can remove it at any time from your customer portal."
+    "save_card_consent": "You authorise {{company}} to charge this card for future invoices. You can remove it at any time from your customer portal.",
+    "payment_processing": "Your payment is processing",
+    "payment_processing_hint": "A direct debit usually takes about 5 business days. This invoice will show as paid once your bank confirms it.",
+    "save_payment_details": "Save my card or bank account for future invoices",
+    "save_payment_consent": "You authorise {{company}} to charge this card or debit this bank account for future invoices. You can remove it at any time from your customer portal."
   },
   "send_dialog": {
     "send_invoice": "Send Invoice {{number}}",
@@ -1253,7 +1276,8 @@
     "amount_error": "Amount must be greater than 0",
     "apply_cash_discount": "Apply early-payment discount",
     "cash_discount_detail": "(save {{amount}} if paid by {{deadline}})",
-    "cash_discount_expired": "discount window has passed"
+    "cash_discount_expired": "discount window has passed",
+    "method_direct_debit": "Direct debit"
   },
   "batch": {
     "selected": "{{count}} selected",
@@ -1327,7 +1351,8 @@
     "done": "Done",
     "revoked": "Token revoked",
     "confirm_delete_title": "Revoke token?",
-    "confirm_delete_body": "Any integration using this token will immediately stop working. This cannot be undone."
+    "confirm_delete_body": "Any integration using this token will immediately stop working. This cannot be undone.",
+    "mcp_info": "AI tools that speak MCP, such as Claude Code or Cursor, can use a token here too, at"
   },
   "device_sessions": {
     "title": "Signed-in devices",
@@ -1362,12 +1387,18 @@
     "days_before_due": "{{days}} days before due",
     "days_after_due": "{{days}} days after due",
     "default_subject": "Friendly reminder: invoice {{invoice_number}}",
-    "variables_hint": "Available variables: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}",
+    "variables_hint": "Available variables: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (when the client first opened it)",
     "confirm_delete_title": "Delete reminder rule?",
     "confirm_delete_body": "This rule will no longer fire on matching invoices. Sent reminders are not affected.",
     "created": "Reminder rule created",
     "updated": "Reminder rule updated",
-    "deleted": "Reminder rule deleted"
+    "deleted": "Reminder rule deleted",
+    "field_audience": "Which invoices",
+    "audience_any": "Every unpaid invoice",
+    "audience_not_viewed": "Only if the client hasn't opened the invoice",
+    "audience_viewed": "Only if the client has opened the invoice",
+    "audience_not_viewed_short": "not opened",
+    "audience_viewed_short": "opened"
   },
   "notifications": {
     "title": "Notifications",
@@ -1396,7 +1427,6 @@
     "sample": "Sample value",
     "maps_to": "Maps to",
     "skip_column": "— skip —",
-    "name_required": "At least one column must map to 'name'.",
     "preview_button": "Preview import",
     "preview_failed": "Could not preview the import. Check the CSV file.",
     "dry_run_summary": "{{count}} row(s) ready to import.",
@@ -1406,7 +1436,12 @@
     "confirm_button": "Import {{count}} row(s)",
     "success_summary": "{{count}} row(s) imported.",
     "import_failed": "Import failed",
-    "import_button": "Import CSV"
+    "import_button": "Import CSV",
+    "title_invoices": "Import Invoices",
+    "required_fields": "Map a column to each of: {{fields}}.",
+    "invoices_hint": "Use a CSV export from Harvest, FreshBooks, Invoice Ninja or another invoicing app, and check the column matches in the next step. Invoices keep their numbers and status, nothing is emailed, and numbers that already exist are skipped.",
+    "invoices_new_customers": "New customers to create: {{count}}",
+    "invoices_skipped": "Invoices that already exist, skipped: {{count}}"
   },
   "saved_filters": {
     "button": "Saved filters",
@@ -1480,7 +1515,8 @@
     "remove_card": "Remove",
     "remove_card_confirm": "Remove this card? Future invoices will not be charged automatically.",
     "remove_card_failed": "Could not remove the card. Please try again.",
-    "card_line": "{{brand}} ending {{last4}}, expires {{month}}/{{year}}"
+    "card_line": "{{brand}} ending {{last4}}, expires {{month}}/{{year}}",
+    "sepa_line": "SEPA Direct Debit, account ending {{last4}}"
   },
   "feedback": {
     "button": "Feedback",

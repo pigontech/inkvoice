@@ -340,7 +340,9 @@
     "no_matches_filters": "Rien ne correspond à ces filtres. Modifiez-les ou effacez-les tous.",
     "no_matches_status": "Aucune facture n'a ce statut pour le moment.",
     "credit_notes_empty_title": "Aucun avoir pour l'instant",
-    "credit_notes_empty_description": "Pour corriger ou annuler une facture envoyée, ouvrez-la et créez un avoir."
+    "credit_notes_empty_description": "Pour corriger ou annuler une facture envoyée, ouvrez-la et créez un avoir.",
+    "payment_processing": "Paiement en cours",
+    "payment_processing_hint": "Un prélèvement a démarré le {{date}}. La facture sera marquée payée quand la banque le confirmera, en général sous 5 jours ouvrés."
   },
   "customers": {
     "title": "Clients",
@@ -847,7 +849,7 @@
     "months_ahead": "Mois à venir",
     "month": "Mois",
     "tab_accounting_export": "Export comptable",
-    "ae_intro": "Téléchargez les factures, paiements et dépenses au format CSV prêt pour l'import dans QuickBooks Online ou Xero — un transfert à sens unique pour votre comptable.",
+    "ae_intro": "Téléchargez les factures, paiements et dépenses au format CSV prêt pour l'import dans QuickBooks Online, Xero ou DATEV : un transfert à sens unique pour votre comptable.",
     "ae_format": "Format",
     "ae_invoices": "Factures",
     "ae_invoices_hint": "Factures de vente — une ligne par ligne de facture.",
@@ -859,7 +861,16 @@
     "ae_expense_account": "Code du compte de dépenses",
     "ae_account_hint": "Xero exige un code de compte par ligne. Les valeurs par défaut sont affichées — ajustez-les selon votre plan comptable.",
     "ae_download": "Télécharger le CSV",
-    "ae_docs_hint": "Consultez la référence de correspondance des colonnes dans la documentation avant l'import."
+    "ae_docs_hint": "Consultez la référence de correspondance des colonnes dans la documentation avant l'import.",
+    "datev_consultant": "Numéro de conseiller (Beraternummer)",
+    "datev_client": "Numéro de mandant (Mandantennummer)",
+    "datev_length": "Longueur des comptes",
+    "datev_debtor": "Compte débiteur",
+    "datev_bank": "Compte bancaire",
+    "datev_chart": "Plan comptable",
+    "datev_hint": "Votre conseiller fiscal vous fournit ces numéros. Un fichier couvre un exercice et exige l'EUR comme devise de base. Le chiffre d'affaires va aux comptes automatiques 19 %, 7 %, petite entreprise, autoliquidation UE et exportations.",
+    "datev_invoices_hint": "Factures et avoirs en Buchungsstapel, une écriture par taux de TVA.",
+    "datev_payments_hint": "Paiements en Buchungsstapel, banque contre débiteur."
   },
   "settings": {
     "title": "Paramètres",
@@ -1084,7 +1095,13 @@
     "language": "Langue",
     "language_hint": "Sélectionnez la langue de l'interface",
     "default_theme": "Thème",
-    "default_theme_hint": "L'apparence affichée à tous ceux qui n'ont pas choisi la leur dans le menu du compte. Elle s'applique aussi à la page de connexion et aux pages que vos clients ouvrent."
+    "default_theme_hint": "L'apparence affichée à tous ceux qui n'ont pas choisi la leur dans le menu du compte. Elle s'applique aussi à la page de connexion et aux pages que vos clients ouvrent.",
+    "stripe_sepa_enable": "Proposer le prélèvement SEPA sur les factures en euros",
+    "stripe_sepa_hint": "Les clients paient depuis leur compte bancaire. Un prélèvement prend environ 5 jours ouvrés ; d'ici là, la facture affiche le paiement comme en cours. Activez d'abord le prélèvement SEPA dans votre tableau de bord Stripe et faites envoyer par votre webhook Stripe checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed, sinon les prélèvements restent en cours.",
+    "stripe_sepa_inactive": "Le prélèvement SEPA n'est pas encore actif sur votre compte Stripe. Activez-le dans votre tableau de bord Stripe, sous Paramètres, Moyens de paiement. D'ici là, les clients ne voient que les cartes.",
+    "stripe_sepa_missing_events": "Votre webhook Stripe n'envoie pas {{events}}. Ajoutez ces événements au endpoint, sinon les paiements SEPA restent en cours et la facture n'est jamais marquée payée.",
+    "stripe_sepa_webhooks_unknown": "Votre clé Stripe ne peut peut-être pas lire les endpoints de webhook, les événements n'ont donc pas pu être vérifiés. Assurez-vous que le endpoint envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed.",
+    "stripe_sepa_check_failed": "Impossible de vérifier votre compte Stripe. Assurez-vous que Stripe est connecté, que le prélèvement SEPA est actif et que le webhook envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed."
   },
   "users": {
     "title": "Utilisateurs",
@@ -1116,7 +1133,9 @@
     "username_max": "Le nom d'utilisateur doit comporter au plus 50 caractères",
     "email_invalid": "Adresse e-mail invalide",
     "password_required": "Le mot de passe est requis",
-    "password_min": "Le mot de passe doit comporter au moins 6 caractères"
+    "password_min": "Le mot de passe doit comporter au moins 6 caractères",
+    "role_external_accountant": "Comptable externe (consultation et export uniquement)",
+    "role_external_accountant_short": "Comptable externe"
   },
   "activity": {
     "title": "Journal d'activité",
@@ -1201,7 +1220,11 @@
     "accept_failed": "Le devis n'a pas pu être accepté. Veuillez réessayer.",
     "reject_failed": "Le devis n'a pas pu être refusé. Veuillez réessayer.",
     "save_card": "Enregistrer cette carte pour les factures futures",
-    "save_card_consent": "Vous autorisez {{company}} à débiter cette carte pour les factures futures. Vous pouvez la supprimer à tout moment depuis votre portail client."
+    "save_card_consent": "Vous autorisez {{company}} à débiter cette carte pour les factures futures. Vous pouvez la supprimer à tout moment depuis votre portail client.",
+    "payment_processing": "Votre paiement est en cours",
+    "payment_processing_hint": "Un prélèvement prend en général environ 5 jours ouvrés. Cette facture apparaîtra comme payée dès que votre banque l'aura confirmé.",
+    "save_payment_details": "Enregistrer ma carte ou mon compte bancaire pour les prochaines factures",
+    "save_payment_consent": "Vous autorisez {{company}} à débiter cette carte ou à prélever ce compte bancaire pour les prochaines factures. Vous pouvez les supprimer à tout moment depuis votre portail client."
   },
   "send_dialog": {
     "send_invoice": "Envoyer la facture {{number}}",
@@ -1253,7 +1276,8 @@
     "amount_error": "Le montant doit être supérieur à 0",
     "apply_cash_discount": "Appliquer la remise pour paiement anticipé",
     "cash_discount_detail": "(économisez {{amount}} si payé avant le {{deadline}})",
-    "cash_discount_expired": "la période de remise est passée"
+    "cash_discount_expired": "la période de remise est passée",
+    "method_direct_debit": "Prélèvement"
   },
   "batch": {
     "selected": "{{count}} sélectionné(s)",
@@ -1327,7 +1351,8 @@
     "done": "Terminé",
     "revoked": "Jeton révoqué",
     "confirm_delete_title": "Révoquer le jeton ?",
-    "confirm_delete_body": "Toute intégration utilisant ce jeton cessera immédiatement de fonctionner. Cette action est irréversible."
+    "confirm_delete_body": "Toute intégration utilisant ce jeton cessera immédiatement de fonctionner. Cette action est irréversible.",
+    "mcp_info": "Les outils d'IA compatibles MCP, comme Claude Code ou Cursor, peuvent aussi utiliser un jeton, à l'adresse"
   },
   "device_sessions": {
     "title": "Appareils connectés",
@@ -1362,12 +1387,18 @@
     "days_before_due": "{{days}} jours avant l'échéance",
     "days_after_due": "{{days}} jours après l'échéance",
     "default_subject": "Rappel amical : facture {{invoice_number}}",
-    "variables_hint": "Variables disponibles : {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}",
+    "variables_hint": "Variables disponibles : {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (date de première ouverture par le client)",
     "confirm_delete_title": "Supprimer la règle de rappel ?",
     "confirm_delete_body": "Cette règle ne se déclenchera plus sur les factures correspondantes. Les rappels déjà envoyés ne sont pas affectés.",
     "created": "Règle de rappel créée",
     "updated": "Règle de rappel mise à jour",
-    "deleted": "Règle de rappel supprimée"
+    "deleted": "Règle de rappel supprimée",
+    "field_audience": "Quelles factures",
+    "audience_any": "Toutes les factures impayées",
+    "audience_not_viewed": "Seulement si le client n'a pas ouvert la facture",
+    "audience_viewed": "Seulement si le client a ouvert la facture",
+    "audience_not_viewed_short": "non ouverte",
+    "audience_viewed_short": "ouverte"
   },
   "notifications": {
     "title": "Notifications",
@@ -1396,7 +1427,6 @@
     "sample": "Exemple de valeur",
     "maps_to": "Correspond à",
     "skip_column": "— ignorer —",
-    "name_required": "Au moins une colonne doit correspondre à 'name'.",
     "preview_button": "Prévisualiser l'import",
     "preview_failed": "Impossible de prévisualiser l'import. Vérifiez le fichier CSV.",
     "dry_run_summary": "{{count}} ligne(s) prête(s) à importer.",
@@ -1406,7 +1436,12 @@
     "confirm_button": "Importer {{count}} ligne(s)",
     "success_summary": "{{count}} ligne(s) importée(s).",
     "import_failed": "Échec de l'import",
-    "import_button": "Importer un CSV"
+    "import_button": "Importer un CSV",
+    "title_invoices": "Importer des factures",
+    "required_fields": "Associez une colonne à chacun de ces champs : {{fields}}.",
+    "invoices_hint": "Utilisez un export CSV de Harvest, FreshBooks, Invoice Ninja ou d'un autre logiciel de facturation, puis vérifiez la correspondance des colonnes à l'étape suivante. Les factures gardent leur numéro et leur statut, aucun e-mail n'est envoyé et les numéros déjà présents sont ignorés.",
+    "invoices_new_customers": "Nouveaux clients à créer : {{count}}",
+    "invoices_skipped": "Factures déjà présentes, ignorées : {{count}}"
   },
   "saved_filters": {
     "button": "Filtres enregistrés",
@@ -1480,7 +1515,8 @@
     "remove_card": "Supprimer",
     "remove_card_confirm": "Supprimer cette carte ? Les prochaines factures ne seront plus prélevées automatiquement.",
     "remove_card_failed": "Impossible de supprimer la carte. Veuillez réessayer.",
-    "card_line": "{{brand}} se terminant par {{last4}}, expire {{month}}/{{year}}"
+    "card_line": "{{brand}} se terminant par {{last4}}, expire {{month}}/{{year}}",
+    "sepa_line": "Prélèvement SEPA, compte se terminant par {{last4}}"
   },
   "feedback": {
     "button": "Commentaires",

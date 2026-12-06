@@ -32,6 +32,7 @@ export default function PublicInvoice() {
   const [paying, setPaying] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState("");
   const [saveCard, setSaveCard] = useState(false);
+  const [sepaOffered, setSepaOffered] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +59,7 @@ export default function PublicInvoice() {
           if (jsonData?.data) {
             setInvoiceData(jsonData.data.invoice);
             setCompanyName(jsonData.data.settings?.company_name || "");
+            setSepaOffered(jsonData.data.sepa_debit_offered === true);
             // Prefer the multi-gateway list; fall back to the legacy flag.
             const methods: Array<{ id: string; label: string }> = jsonData.data.payment_methods
               ?.length
@@ -91,10 +93,10 @@ export default function PublicInvoice() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-20" role="status">
+      <output className="flex justify-center py-20">
         <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
         <span className="sr-only">{t("common.loading")}</span>
-      </div>
+      </output>
     );
   }
 
@@ -106,7 +108,12 @@ export default function PublicInvoice() {
       const body: Record<string, unknown> = { gateway };
       if (gateway === "stripe" && saveCard) {
         body.save_card = true;
-        body.consent_text = t("public.save_card_consent", { company: companyName });
+        body.consent_text = t(
+          sepaOffered ? "public.save_payment_consent" : "public.save_card_consent",
+          {
+            company: companyName,
+          },
+        );
       }
       const res = await fetch(`/api/v1/public/invoices/${shareToken}/pay`, {
         method: "POST",
@@ -135,39 +142,54 @@ export default function PublicInvoice() {
         style={{ minHeight: "900px" }}
         title={t("public.invoice")}
       />
-      {paymentMethods.length > 0 && balanceDue > 0 && invoiceData?.status !== "paid" && (
-        <div className="flex flex-col items-center gap-3 py-6">
-          {paymentMethods.some((m) => m.id === "stripe") && (
-            <label className="flex items-start gap-2 max-w-md text-left text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={saveCard}
-                onChange={(e) => setSaveCard(e.target.checked)}
-                className="mt-1"
-              />
-              <span>
-                <span className="block font-medium text-foreground">{t("public.save_card")}</span>
-                {t("public.save_card_consent", { company: companyName })}
-              </span>
-            </label>
-          )}
-          <div className="flex flex-wrap justify-center gap-3">
-            {paymentMethods.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => handlePay(m.id)}
-                disabled={paying !== null}
-                className="px-8 py-3 border border-brand-edge bg-brand text-brand-foreground font-semibold rounded-lg hover:bg-brand-hover disabled:opacity-50 text-lg"
-              >
-                {paying === m.id
-                  ? t("public.redirecting")
-                  : t("public.pay_with", { method: m.label })}
-              </button>
-            ))}
-          </div>
-        </div>
+      {invoiceData?.payment_processing && invoiceData?.status !== "paid" && (
+        <output className="mx-auto block max-w-md py-6 text-center text-sm text-muted-foreground">
+          <span className="block font-medium text-foreground">
+            {t("public.payment_processing")}
+          </span>
+          {t("public.payment_processing_hint")}
+        </output>
       )}
+      {paymentMethods.length > 0 &&
+        balanceDue > 0 &&
+        invoiceData?.status !== "paid" &&
+        !invoiceData?.payment_processing && (
+          <div className="flex flex-col items-center gap-3 py-6">
+            {paymentMethods.some((m) => m.id === "stripe") && (
+              <label className="flex items-start gap-2 max-w-md text-left text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={saveCard}
+                  onChange={(e) => setSaveCard(e.target.checked)}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block font-medium text-foreground">
+                    {t(sepaOffered ? "public.save_payment_details" : "public.save_card")}
+                  </span>
+                  {t(sepaOffered ? "public.save_payment_consent" : "public.save_card_consent", {
+                    company: companyName,
+                  })}
+                </span>
+              </label>
+            )}
+            <div className="flex flex-wrap justify-center gap-3">
+              {paymentMethods.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handlePay(m.id)}
+                  disabled={paying !== null}
+                  className="px-8 py-3 border border-brand-edge bg-brand text-brand-foreground font-semibold rounded-lg hover:bg-brand-hover disabled:opacity-50 text-lg"
+                >
+                  {paying === m.id
+                    ? t("public.redirecting")
+                    : t("public.pay_with", { method: m.label })}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
     </div>
   );
 }

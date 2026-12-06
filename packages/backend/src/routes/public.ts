@@ -8,6 +8,7 @@ import {
   isGatewayEnabled,
   listEnabledGatewayMeta,
 } from "../services/payment-gateways/registry";
+import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
 import {
   BUILT_IN_PALETTE,
@@ -16,7 +17,7 @@ import {
   getSetting,
   type Palette,
 } from "../services/settings.service";
-import { isStripeConfigured } from "../services/stripe.service";
+import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stripe.service";
 import { outstandingBalance } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
@@ -142,7 +143,7 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
   return c.json({
     success: true,
     data: {
-      invoice,
+      invoice: { ...invoice, payment_processing: getProcessingPayment(invoice.id) },
       settings: {
         company_name: settings.company_name,
         company_email: settings.company_email,
@@ -157,6 +158,10 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
       // for backward compatibility with older public-page bundles.
       payment_methods: listEnabledGatewayMeta(),
       stripe_enabled: isStripeConfigured() && getSetting("stripe_enabled") === "true",
+      sepa_debit_offered:
+        isStripeConfigured() &&
+        getSetting("stripe_enabled") === "true" &&
+        checkoutPaymentMethodTypes(invoice.currency).includes("sepa_debit"),
     },
   });
 });
@@ -179,6 +184,9 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
     return c.json({ success: false, error: "Invoice already paid" }, 400);
   if (invoice.status === "voided")
     return c.json({ success: false, error: "Invoice is voided" }, 400);
+  // A bank debit for it is still settling; a second payment would collect twice.
+  if (getProcessingPayment(invoice.id))
+    return c.json({ success: false, error: "A payment for this invoice is processing" }, 409);
 
   // A credit note issued against the invoice lowers what may be charged for it.
   const balanceDue = outstandingBalance(
@@ -443,6 +451,7 @@ publicRoutes.get("/portal/:token/payment-methods", (c) => {
   // chargeable references, not something a browser ever needs.
   const data = listMethodsForCustomer(customer.id).map((m) => ({
     id: m.id,
+    method_type: m.method_type,
     brand: m.brand,
     last4: m.last4,
     exp_month: m.exp_month,

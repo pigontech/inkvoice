@@ -340,7 +340,9 @@
     "no_matches_filters": "Nada coincide con estos filtros. Cámbielos o bórrelos todos.",
     "no_matches_status": "Ahora mismo ninguna factura tiene este estado.",
     "credit_notes_empty_title": "Aún no hay notas de crédito",
-    "credit_notes_empty_description": "Para corregir o anular una factura enviada, ábrala y cree una nota de crédito."
+    "credit_notes_empty_description": "Para corregir o anular una factura enviada, ábrala y cree una nota de crédito.",
+    "payment_processing": "Pago en proceso",
+    "payment_processing_hint": "Se inició un adeudo directo el {{date}}. La factura se marcará como pagada cuando el banco lo confirme, normalmente en 5 días hábiles."
   },
   "customers": {
     "title": "Clientes",
@@ -847,7 +849,7 @@
     "months_ahead": "Meses vista",
     "month": "Mes",
     "tab_accounting_export": "Exportación contable",
-    "ae_intro": "Descargue facturas, pagos y gastos como archivos CSV con formato para importar en QuickBooks Online o Xero — una entrega unidireccional para su contable.",
+    "ae_intro": "Descargue facturas, pagos y gastos como archivos CSV con formato para importar en QuickBooks Online, Xero o DATEV: una entrega unidireccional para su contable.",
     "ae_format": "Formato",
     "ae_invoices": "Facturas",
     "ae_invoices_hint": "Facturas de venta — una fila por concepto.",
@@ -859,7 +861,16 @@
     "ae_expense_account": "Código de cuenta de gastos",
     "ae_account_hint": "Xero exige un código de cuenta por línea. Se muestran los valores predeterminados — ajústelos a su plan contable.",
     "ae_download": "Descargar CSV",
-    "ae_docs_hint": "Consulte la referencia de mapeo de columnas en la documentación antes de importar."
+    "ae_docs_hint": "Consulte la referencia de mapeo de columnas en la documentación antes de importar.",
+    "datev_consultant": "Número de asesor (Beraternummer)",
+    "datev_client": "Número de cliente (Mandantennummer)",
+    "datev_length": "Longitud de cuenta",
+    "datev_debtor": "Cuenta de deudor",
+    "datev_bank": "Cuenta bancaria",
+    "datev_chart": "Plan de cuentas",
+    "datev_hint": "Su asesor fiscal le facilita estos números. Un archivo abarca un ejercicio fiscal y requiere EUR como moneda base. Los ingresos van a las cuentas automáticas de 19 %, 7 %, pequeña empresa, inversión del sujeto pasivo en la UE y exportaciones.",
+    "datev_invoices_hint": "Facturas y notas de crédito como Buchungsstapel, un asiento por tipo impositivo.",
+    "datev_payments_hint": "Pagos como Buchungsstapel, banco contra deudor."
   },
   "settings": {
     "title": "Configuración",
@@ -1084,7 +1095,13 @@
     "language": "Idioma",
     "language_hint": "Seleccione el idioma de la interfaz",
     "default_theme": "Tema",
-    "default_theme_hint": "El aspecto que ven todos los que no han elegido uno propio en el menú de la cuenta. También se aplica a la página de inicio de sesión y a las páginas que abren sus clientes."
+    "default_theme_hint": "El aspecto que ven todos los que no han elegido uno propio en el menú de la cuenta. También se aplica a la página de inicio de sesión y a las páginas que abren sus clientes.",
+    "stripe_sepa_enable": "Ofrecer adeudo directo SEPA en facturas en euros",
+    "stripe_sepa_hint": "Los clientes pagan desde su cuenta bancaria. Un adeudo tarda unos 5 días hábiles en completarse; hasta entonces la factura muestra el pago como en proceso. Activa primero el adeudo directo SEPA en tu panel de Stripe y haz que tu webhook de Stripe envíe checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed; si no, los adeudos se quedan en proceso.",
+    "stripe_sepa_inactive": "El adeudo directo SEPA aún no está activo en tu cuenta de Stripe. Actívalo en tu panel de Stripe, en Configuración, Métodos de pago. Hasta entonces los clientes solo ven tarjetas.",
+    "stripe_sepa_missing_events": "Tu webhook de Stripe no envía {{events}}. Añádelos al endpoint; si no, los pagos SEPA se quedan en proceso y la factura nunca se marca como pagada.",
+    "stripe_sepa_webhooks_unknown": "Puede que tu clave de Stripe no pueda leer los endpoints de webhook, así que no se pudieron comprobar los eventos. Asegúrate de que el endpoint envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed.",
+    "stripe_sepa_check_failed": "No se pudo comprobar tu cuenta de Stripe. Asegúrate de que Stripe está conectado, el adeudo directo SEPA está activo y el webhook envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed."
   },
   "users": {
     "title": "Usuarios",
@@ -1116,7 +1133,9 @@
     "username_max": "El nombre de usuario debe tener como máximo 50 caracteres",
     "email_invalid": "Dirección de correo no válida",
     "password_required": "La contraseña es obligatoria",
-    "password_min": "La contraseña debe tener al menos 6 caracteres"
+    "password_min": "La contraseña debe tener al menos 6 caracteres",
+    "role_external_accountant": "Contable externo (solo ver y exportar)",
+    "role_external_accountant_short": "Contable externo"
   },
   "activity": {
     "title": "Registro de actividad",
@@ -1201,7 +1220,11 @@
     "accept_failed": "No se pudo aceptar el presupuesto. Inténtelo de nuevo.",
     "reject_failed": "No se pudo rechazar el presupuesto. Inténtelo de nuevo.",
     "save_card": "Guardar esta tarjeta para futuras facturas",
-    "save_card_consent": "Autoriza a {{company}} a cobrar en esta tarjeta para futuras facturas. Puede eliminarla en cualquier momento desde su portal de cliente."
+    "save_card_consent": "Autoriza a {{company}} a cobrar en esta tarjeta para futuras facturas. Puede eliminarla en cualquier momento desde su portal de cliente.",
+    "payment_processing": "Tu pago está en proceso",
+    "payment_processing_hint": "Un adeudo directo suele tardar unos 5 días hábiles. La factura aparecerá como pagada cuando tu banco lo confirme.",
+    "save_payment_details": "Guardar mi tarjeta o cuenta bancaria para próximas facturas",
+    "save_payment_consent": "Autorizas a {{company}} a cobrar en esta tarjeta o a adeudar en esta cuenta bancaria las próximas facturas. Puedes eliminarla cuando quieras desde tu portal de cliente."
   },
   "send_dialog": {
     "send_invoice": "Enviar factura {{number}}",
@@ -1253,7 +1276,8 @@
     "amount_error": "El importe debe ser mayor que 0",
     "apply_cash_discount": "Aplicar descuento por pronto pago",
     "cash_discount_detail": "(ahorre {{amount}} si paga antes del {{deadline}})",
-    "cash_discount_expired": "el periodo de descuento ha pasado"
+    "cash_discount_expired": "el periodo de descuento ha pasado",
+    "method_direct_debit": "Adeudo directo"
   },
   "batch": {
     "selected": "{{count}} seleccionado(s)",
@@ -1327,7 +1351,8 @@
     "done": "Hecho",
     "revoked": "Token revocado",
     "confirm_delete_title": "¿Revocar token?",
-    "confirm_delete_body": "Cualquier integración que use este token dejará de funcionar de inmediato. Esta acción no se puede deshacer."
+    "confirm_delete_body": "Cualquier integración que use este token dejará de funcionar de inmediato. Esta acción no se puede deshacer.",
+    "mcp_info": "Las herramientas de IA con MCP, como Claude Code o Cursor, también pueden usar un token, en"
   },
   "device_sessions": {
     "title": "Dispositivos con sesión iniciada",
@@ -1362,12 +1387,18 @@
     "days_before_due": "{{days}} días antes del vencimiento",
     "days_after_due": "{{days}} días después del vencimiento",
     "default_subject": "Recordatorio amistoso: factura {{invoice_number}}",
-    "variables_hint": "Variables disponibles: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}",
+    "variables_hint": "Variables disponibles: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (cuándo la abrió el cliente por primera vez)",
     "confirm_delete_title": "¿Eliminar regla de recordatorio?",
     "confirm_delete_body": "Esta regla dejará de aplicarse a las facturas coincidentes. Los recordatorios ya enviados no se ven afectados.",
     "created": "Regla de recordatorio creada",
     "updated": "Regla de recordatorio actualizada",
-    "deleted": "Regla de recordatorio eliminada"
+    "deleted": "Regla de recordatorio eliminada",
+    "field_audience": "Qué facturas",
+    "audience_any": "Todas las facturas pendientes",
+    "audience_not_viewed": "Solo si el cliente no ha abierto la factura",
+    "audience_viewed": "Solo si el cliente ha abierto la factura",
+    "audience_not_viewed_short": "no abierta",
+    "audience_viewed_short": "abierta"
   },
   "notifications": {
     "title": "Notificaciones",
@@ -1396,7 +1427,6 @@
     "sample": "Valor de ejemplo",
     "maps_to": "Se asigna a",
     "skip_column": "— omitir —",
-    "name_required": "Al menos una columna debe asignarse a 'name'.",
     "preview_button": "Previsualizar importación",
     "preview_failed": "No se pudo previsualizar la importación. Compruebe el archivo CSV.",
     "dry_run_summary": "{{count}} fila(s) lista(s) para importar.",
@@ -1406,7 +1436,12 @@
     "confirm_button": "Importar {{count}} fila(s)",
     "success_summary": "{{count}} fila(s) importada(s).",
     "import_failed": "Error al importar",
-    "import_button": "Importar CSV"
+    "import_button": "Importar CSV",
+    "title_invoices": "Importar facturas",
+    "required_fields": "Asigna una columna a cada uno de: {{fields}}.",
+    "invoices_hint": "Usa una exportación CSV de Harvest, FreshBooks, Invoice Ninja u otra aplicación de facturación y revisa la correspondencia de columnas en el siguiente paso. Las facturas conservan su número y estado, no se envía ningún correo y los números que ya existen se omiten.",
+    "invoices_new_customers": "Clientes nuevos que se crearán: {{count}}",
+    "invoices_skipped": "Facturas que ya existen, omitidas: {{count}}"
   },
   "saved_filters": {
     "button": "Filtros guardados",
@@ -1480,7 +1515,8 @@
     "remove_card": "Quitar",
     "remove_card_confirm": "¿Quitar esta tarjeta? Las próximas facturas no se cobrarán automáticamente.",
     "remove_card_failed": "No se pudo quitar la tarjeta. Inténtelo de nuevo.",
-    "card_line": "{{brand}} terminada en {{last4}}, vence {{month}}/{{year}}"
+    "card_line": "{{brand}} terminada en {{last4}}, vence {{month}}/{{year}}",
+    "sepa_line": "Adeudo directo SEPA, cuenta terminada en {{last4}}"
   },
   "feedback": {
     "button": "Comentarios",

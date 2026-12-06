@@ -156,6 +156,12 @@ export interface ProductCounts {
   total: number;
 }
 
+export interface SepaSetupCheck {
+  sepa_active: boolean | null;
+  webhooks_checked: boolean;
+  missing_events: string[];
+}
+
 export const api = {
   // Auth
   login: (username: string, password: string) =>
@@ -193,6 +199,10 @@ export const api = {
 
   // Whether a newer release exists (admin only; cached server-side)
   getUpdateCheck: () => request<{ success: boolean; data: UpdateCheck }>("/settings/update-check"),
+
+  // What the workspace's Stripe account still lacks for SEPA Direct Debit (admin only)
+  checkSepaSetup: () =>
+    request<{ success: boolean; data: SepaSetupCheck }>("/settings/stripe-sepa-check"),
 
   // Dashboard
   getDashboardStats: () => request<{ success: boolean; data: any }>("/dashboard/stats"),
@@ -903,6 +913,29 @@ export const api = {
     const query = filtered ? `?${new URLSearchParams(filtered).toString()}` : "";
     return `${API_BASE}/reports/accounting-export/csv${query}`;
   },
+  /** DATEV Buchungsstapel download. Fetched rather than opened, so a 400 can show its reason. */
+  downloadDatevExport: async (params: Record<string, string>) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(Object.entries(params).filter(([, v]) => v)),
+    ).toString();
+    const res = await fetch(`${API_BASE}/reports/accounting-export/datev?${query}`, {
+      credentials: "include",
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error || `Export failed: ${res.status}`);
+    }
+    const name =
+      /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ??
+      "EXTF_Buchungsstapel.csv";
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
 
   // Export
   backupUrl: () => `${API_BASE}/export/backup`,
@@ -955,7 +988,7 @@ export const api = {
 
   // CSV Import
   previewCsvImport: async (
-    resource: "customers" | "products" | "expenses",
+    resource: "customers" | "products" | "expenses" | "invoices",
     file: File,
   ): Promise<{
     success: boolean;
@@ -973,7 +1006,7 @@ export const api = {
     return request(`/${resource}/import/preview`, { method: "POST", body: formData });
   },
   runCsvImport: (
-    resource: "customers" | "products" | "expenses",
+    resource: "customers" | "products" | "expenses" | "invoices",
     payload: { csv: string; mapping: Record<string, string>; dry_run: boolean },
   ) =>
     request<{
@@ -982,6 +1015,9 @@ export const api = {
         dry_run?: boolean;
         would_create?: number;
         created?: number;
+        new_customers?: number;
+        customers_created?: number;
+        skipped_existing?: number;
         failed?: number;
         errors: { row: number; reason: string }[];
         first_preview?: Record<string, unknown>[];
