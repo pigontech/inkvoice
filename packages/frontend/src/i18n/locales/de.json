@@ -239,8 +239,6 @@
     "confirm_delete": "Die ausgewählten Rechnungen werden in den Papierkorb verschoben. Sie können sie später wiederherstellen.",
     "confirm_permanent_delete": "Die ausgewählten Rechnungen werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
     "confirm_restore": "Die ausgewählten Rechnungen werden in ihren ursprünglichen Status zurückversetzt.",
-    "confirm_batch": "Dies führt „{{action}}“ für die ausgewählten Rechnungen aus.",
-    "batch_success": "{{count}} Rechnung(en): {{action}}",
     "credit_note_created": "Gutschrift {{number}} erstellt",
     "toast_marked_sent": "{{number}} als versendet markiert",
     "toast_published": "{{number}} veröffentlicht",
@@ -249,7 +247,6 @@
     "toast_marked_paid": "{{number}} als bezahlt markiert",
     "toast_moved_to_trash": "{{number}} in den Papierkorb verschoben",
     "toast_duplicated": "Kopie von {{number}} als Entwurf erstellt",
-    "batch_failed": "{{count}} Rechnung(en) fehlgeschlagen",
     "invoice_created": "Rechnung erstellt",
     "invoice_updated": "Rechnung aktualisiert",
     "invoice_not_editable": "Nur Rechnungsentwürfe können bearbeitet werden. Öffnen Sie die Rechnung, um sie zu duplizieren oder anderweitig anzupassen.",
@@ -352,7 +349,42 @@
     "credit_notes_empty_title": "Noch keine Gutschriften",
     "credit_notes_empty_description": "Um eine versendete Rechnung zu korrigieren oder zu stornieren, öffnen Sie sie und erstellen Sie eine Gutschrift.",
     "payment_processing": "Zahlung in Bearbeitung",
-    "payment_processing_hint": "Am {{date}} wurde eine Lastschrift gestartet. Die Rechnung wird als bezahlt markiert, sobald die Bank sie bestätigt, meist innerhalb von 5 Werktagen."
+    "payment_processing_hint": "Am {{date}} wurde eine Lastschrift gestartet. Die Rechnung wird als bezahlt markiert, sobald die Bank sie bestätigt, meist innerhalb von 5 Werktagen.",
+    "batch_title": {
+      "mark_sent_one": "{{count}} Rechnung als versendet markieren?",
+      "mark_sent_other": "{{count}} Rechnungen als versendet markieren?",
+      "mark_paid_one": "{{count}} Rechnung als bezahlt markieren?",
+      "mark_paid_other": "{{count}} Rechnungen als bezahlt markieren?",
+      "void_one": "{{count}} Rechnung stornieren?",
+      "void_other": "{{count}} Rechnungen stornieren?",
+      "delete_one": "{{count}} Rechnung löschen?",
+      "delete_other": "{{count}} Rechnungen löschen?",
+      "restore_one": "{{count}} Rechnung wiederherstellen?",
+      "restore_other": "{{count}} Rechnungen wiederherstellen?",
+      "permanent_delete_one": "{{count}} Rechnung endgültig löschen?",
+      "permanent_delete_other": "{{count}} Rechnungen endgültig löschen?"
+    },
+    "batch_done": {
+      "mark_sent_one": "{{count}} Rechnung als versendet markiert",
+      "mark_sent_other": "{{count}} Rechnungen als versendet markiert",
+      "mark_paid_one": "{{count}} Rechnung als bezahlt markiert",
+      "mark_paid_other": "{{count}} Rechnungen als bezahlt markiert",
+      "void_one": "{{count}} Rechnung storniert",
+      "void_other": "{{count}} Rechnungen storniert",
+      "delete_one": "{{count}} Rechnung in den Papierkorb verschoben",
+      "delete_other": "{{count}} Rechnungen in den Papierkorb verschoben",
+      "restore_one": "{{count}} Rechnung wiederhergestellt",
+      "restore_other": "{{count}} Rechnungen wiederhergestellt",
+      "permanent_delete_one": "{{count}} Rechnung endgültig gelöscht",
+      "permanent_delete_other": "{{count}} Rechnungen endgültig gelöscht"
+    },
+    "batch_not_changed_one": "{{count}} Rechnung konnte nicht geändert werden",
+    "batch_not_changed_other": "{{count}} Rechnungen konnten nicht geändert werden",
+    "batch_confirm": {
+      "mark_sent": "Jeder ausgewählte Entwurf erhält seine Rechnungsnummer und den Status Versendet. Es wird keine E-Mail verschickt.",
+      "mark_paid": "Für jede ausgewählte Rechnung wird eine Zahlung über den offenen Betrag mit dem heutigen Datum erfasst.",
+      "void": "Stornierte Rechnungen bleiben erhalten, gelten aber nicht mehr als offen."
+    }
   },
   "customers": {
     "title": "Kunden",
@@ -1207,7 +1239,14 @@
     "thumbnail_alt": "Vorschau von {{name}}",
     "builtin": "Integriert",
     "preview_unavailable": "Vorschau nicht verfügbar",
-    "thumbnail_title": "Vorlagenvorschau"
+    "thumbnail_title": "Vorlagenvorschau",
+    "builtin_description": {
+      "inkvoice": "Klare, strukturierte Rechnung mit umrandeten Adressblöcken und erweiterbaren Positionen",
+      "editorial": "Elegante Serifenschrift mit goldenen Akzenten und dekorativen Rahmen",
+      "swiss": "Minimalistisches Monospace-Design mit großen, fetten Zahlen und roten Akzenten",
+      "minimal": "Reduziertes einspaltiges Layout mit viel Weißraum und einem ruhigen, modernen Ton",
+      "din5008": "Rechnungsvorlage im Geschäftsbriefformat nach DIN 5008"
+    }
   },
   "payment": {
     "success_title": "Zahlung erfolgreich",

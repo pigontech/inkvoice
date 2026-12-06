@@ -145,6 +145,28 @@ export function filterPlugins(
   });
 }
 
+/**
+ * The entry's tagline and description in the reader's language. The catalog
+ * sends English; the translation for a plugin id (plugins.catalog_text) is
+ * used while the catalog text still matches the English it was made from, so
+ * a catalog that changes its wording is never covered by a stale translation.
+ * Whitespace is compared loosely: the catalog wraps its lines.
+ */
+export function localizeEntry(
+  entry: CatalogPluginEntry,
+  translate: (key: string) => string,
+  english: (key: string) => string,
+): CatalogPluginEntry {
+  const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+  const pick = (field: "tagline" | "description") => {
+    const key = `plugins.catalog_text.${entry.id}.${field}`;
+    const source = english(key);
+    if (source === key || flat(source) !== flat(entry[field])) return entry[field];
+    return translate(key);
+  };
+  return { ...entry, tagline: pick("tagline"), description: pick("description") };
+}
+
 /** A vote affordance exists only for planned entries while egress is on.
  *  A vote that cannot be sent must not be offered. */
 export function canVote(entry: CatalogPluginEntry, egressEnabled: boolean): boolean {

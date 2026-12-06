@@ -105,6 +105,11 @@ const INVOICE_LIST_SEGMENTS = new Set([
   "trash",
 ]);
 
+/** The translation key part for a batch action, such as mark_sent for "mark-sent". */
+function batchKey(action: string): string {
+  return action.replace(/-/g, "_");
+}
+
 export default function Invoices() {
   const { t } = useTranslation();
   const plural = usePlural();
@@ -288,29 +293,15 @@ export default function Invoices() {
     if (!batchAction) return;
     setBatchLoading(true);
     try {
-      if (isTrash) {
-        const res = await api.batchTrashInvoices(Array.from(selected), batchAction.action);
-        if (res.data.succeeded > 0)
-          toast.success(
-            t("invoices.batch_success", {
-              count: res.data.succeeded,
-              action: batchAction.action === "restore" ? "restored" : "permanently deleted",
-            }),
-          );
-        if (res.data.failed > 0)
-          toast.error(t("invoices.batch_failed", { count: res.data.failed }));
-      } else {
-        const res = await api.batchInvoices(Array.from(selected), batchAction.action);
-        if (res.data.succeeded > 0)
-          toast.success(
-            t("invoices.batch_success", {
-              count: res.data.succeeded,
-              action: batchAction.action === "delete" ? "moved to trash" : "updated",
-            }),
-          );
-        if (res.data.failed > 0)
-          toast.error(t("invoices.batch_failed", { count: res.data.failed }));
-      }
+      const ids = Array.from(selected);
+      const res = isTrash
+        ? await api.batchTrashInvoices(ids, batchAction.action)
+        : await api.batchInvoices(ids, batchAction.action);
+      if (res.data.succeeded > 0)
+        toast.success(
+          plural(`invoices.batch_done.${batchKey(batchAction.action)}`, res.data.succeeded),
+        );
+      if (res.data.failed > 0) toast.error(plural("invoices.batch_not_changed", res.data.failed));
       setSelected(new Set());
       fetchInvoices();
       setCountsVersion((v) => v + 1);
@@ -877,14 +868,20 @@ export default function Invoices() {
         onOpenChange={(open) => {
           if (!open) setBatchAction(null);
         }}
-        title={`${batchAction?.label} ${selected.size} invoice(s)?`}
+        title={
+          batchAction
+            ? plural(`invoices.batch_title.${batchKey(batchAction.action)}`, selected.size)
+            : ""
+        }
         description={
           {
             delete: t("invoices.confirm_delete"),
             "permanent-delete": t("invoices.confirm_permanent_delete"),
             restore: t("invoices.confirm_restore"),
-          }[batchAction?.action ?? ""] ??
-          t("invoices.confirm_batch", { action: batchAction?.label.toLowerCase() ?? "" })
+            "mark-sent": t("invoices.batch_confirm.mark_sent"),
+            "mark-paid": t("invoices.batch_confirm.mark_paid"),
+            void: t("invoices.batch_confirm.void"),
+          }[batchAction?.action ?? ""] ?? ""
         }
         confirmLabel={batchAction?.label || t("common.confirm")}
         variant={

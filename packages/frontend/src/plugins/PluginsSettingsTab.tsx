@@ -38,6 +38,7 @@ import {
 } from "./catalog";
 import { catalogIcon } from "./icon-map";
 import { PluginDetailView } from "./PluginDetailView";
+import { useLocalizedEntries } from "./use-localized-entries";
 import { usePluginsStore } from "./use-plugins.store";
 
 const STATUS_FILTERS: StatusFilter[] = ["all", "enabled", "disabled", "planned"];
@@ -206,7 +207,7 @@ function SyncFooter({ provenance }: { provenance: CatalogProvenance }) {
 
 function PluginsMasterView() {
   const { t } = useTranslation();
-  const entries = usePluginsStore((s) => s.entries);
+  const entries = useLocalizedEntries();
   const provenance = usePluginsStore((s) => s.provenance);
   const loaded = usePluginsStore((s) => s.loaded);
   const error = usePluginsStore((s) => s.error);

@@ -32,12 +32,40 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { usePersistentState } from "@/hooks/use-persistent-state";
-import { useTranslation } from "@/i18n";
+import { createT, type TFunction, useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { cn } from "@/lib/utils";
 
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1122;
+
+// Built-in templates by name (the server's key for them), for translated
+// descriptions.
+const BUILTIN_SLUGS: Record<string, string> = {
+  Inkvoice: "inkvoice",
+  Editorial: "editorial",
+  Swiss: "swiss",
+  Minimal: "minimal",
+  "DIN 5008": "din5008",
+};
+const english = createT("en");
+
+/**
+ * A template's description in the interface language. A built-in template's
+ * stored description is the English one it shipped with; that is translated,
+ * while a description the user wrote shows as written.
+ */
+function templateDescription(
+  tpl: { name: string; type: string; description?: string | null },
+  t: TFunction,
+): string {
+  const slug = tpl.type === "builtin" ? BUILTIN_SLUGS[tpl.name] : undefined;
+  if (slug) {
+    const key = `templates.builtin_description.${slug}`;
+    if (!tpl.description || tpl.description === english(key)) return t(key);
+  }
+  return tpl.description || t("templates.no_description");
+}
 
 /**
  * Shows the top of a template's rendered preview as a sheet of paper on a
@@ -290,7 +318,7 @@ export default function Templates() {
                 </div>
               </div>
               <p className="line-clamp-2 min-h-[2lh] text-xs leading-relaxed text-muted-foreground">
-                {tpl.description || t("templates.no_description")}
+                {templateDescription(tpl, t)}
               </p>
             </div>
           </li>

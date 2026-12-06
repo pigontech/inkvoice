@@ -239,8 +239,6 @@
     "confirm_delete": "Les factures sélectionnées seront déplacées vers la corbeille. Vous pourrez les restaurer plus tard.",
     "confirm_permanent_delete": "Cette action supprimera définitivement les factures sélectionnées. Elle est irréversible.",
     "confirm_restore": "Les factures sélectionnées seront restaurées à leur statut d'origine.",
-    "confirm_batch": "Cette action va {{action}} les factures sélectionnées.",
-    "batch_success": "{{count}} facture(s) {{action}}",
     "credit_note_created": "Avoir {{number}} créé",
     "toast_marked_sent": "{{number}} marquée comme envoyée",
     "toast_published": "{{number}} publiée",
@@ -249,7 +247,6 @@
     "toast_marked_paid": "{{number}} marquée comme payée",
     "toast_moved_to_trash": "{{number}} placée dans la corbeille",
     "toast_duplicated": "Copie de {{number}} créée en brouillon",
-    "batch_failed": "{{count}} facture(s) en échec",
     "invoice_created": "Facture créée",
     "invoice_updated": "Facture mise à jour",
     "invoice_not_editable": "Seuls les brouillons peuvent être modifiés. Ouvrez la facture pour la dupliquer ou l'ajuster autrement.",
@@ -352,7 +349,42 @@
     "credit_notes_empty_title": "Aucun avoir pour l'instant",
     "credit_notes_empty_description": "Pour corriger ou annuler une facture envoyée, ouvrez-la et créez un avoir.",
     "payment_processing": "Paiement en cours",
-    "payment_processing_hint": "Un prélèvement a démarré le {{date}}. La facture sera marquée payée quand la banque le confirmera, en général sous 5 jours ouvrés."
+    "payment_processing_hint": "Un prélèvement a démarré le {{date}}. La facture sera marquée payée quand la banque le confirmera, en général sous 5 jours ouvrés.",
+    "batch_title": {
+      "mark_sent_one": "Marquer {{count}} facture comme envoyée ?",
+      "mark_sent_other": "Marquer {{count}} factures comme envoyées ?",
+      "mark_paid_one": "Marquer {{count}} facture comme payée ?",
+      "mark_paid_other": "Marquer {{count}} factures comme payées ?",
+      "void_one": "Annuler {{count}} facture ?",
+      "void_other": "Annuler {{count}} factures ?",
+      "delete_one": "Supprimer {{count}} facture ?",
+      "delete_other": "Supprimer {{count}} factures ?",
+      "restore_one": "Restaurer {{count}} facture ?",
+      "restore_other": "Restaurer {{count}} factures ?",
+      "permanent_delete_one": "Supprimer définitivement {{count}} facture ?",
+      "permanent_delete_other": "Supprimer définitivement {{count}} factures ?"
+    },
+    "batch_done": {
+      "mark_sent_one": "{{count}} facture marquée comme envoyée",
+      "mark_sent_other": "{{count}} factures marquées comme envoyées",
+      "mark_paid_one": "{{count}} facture marquée comme payée",
+      "mark_paid_other": "{{count}} factures marquées comme payées",
+      "void_one": "{{count}} facture annulée",
+      "void_other": "{{count}} factures annulées",
+      "delete_one": "{{count}} facture placée dans la corbeille",
+      "delete_other": "{{count}} factures placées dans la corbeille",
+      "restore_one": "{{count}} facture restaurée",
+      "restore_other": "{{count}} factures restaurées",
+      "permanent_delete_one": "{{count}} facture supprimée définitivement",
+      "permanent_delete_other": "{{count}} factures supprimées définitivement"
+    },
+    "batch_not_changed_one": "{{count}} facture n'a pas pu être modifiée",
+    "batch_not_changed_other": "{{count}} factures n'ont pas pu être modifiées",
+    "batch_confirm": {
+      "mark_sent": "Chaque brouillon sélectionné reçoit son numéro de facture et le statut Envoyée. Aucun e-mail n'est envoyé.",
+      "mark_paid": "Un paiement du montant restant, daté d'aujourd'hui, est enregistré sur chaque facture sélectionnée.",
+      "void": "Les factures annulées restent enregistrées mais ne sont plus considérées comme dues."
+    }
   },
   "customers": {
     "title": "Clients",
@@ -1207,7 +1239,14 @@
     "thumbnail_alt": "Aperçu de {{name}}",
     "builtin": "Intégré",
     "preview_unavailable": "Aperçu indisponible",
-    "thumbnail_title": "Aperçu du modèle"
+    "thumbnail_title": "Aperçu du modèle",
+    "builtin_description": {
+      "inkvoice": "Facture claire et structurée avec blocs d'adresse encadrés et lignes extensibles",
+      "editorial": "Typographie à empattements élégante, touches dorées et bordures décoratives",
+      "swiss": "Design minimaliste à chasse fixe avec de grands chiffres en gras et des touches rouges",
+      "minimal": "Mise en page épurée sur une colonne, aérée, au ton sobre et moderne",
+      "din5008": "Modèle de facture au format de lettre commerciale allemande selon la norme DIN 5008"
+    }
   },
   "payment": {
     "success_title": "Paiement réussi",

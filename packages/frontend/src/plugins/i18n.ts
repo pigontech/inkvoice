@@ -1,12 +1,39 @@
 // Plugin-framework UI strings (the admin Plugins management tab). Merged into
 // the OSS dictionaries at import time via the registerTranslations hook.
-// Catalog-sourced text (name, tagline, description) is English-only by design
-// in schema v1 and rendered as-is; only these chrome strings are translated.
+// Catalog-sourced text is English-only in schema v1. The tagline and
+// description of the plugins known here are translated under catalog_text
+// and shown while the catalog still sends the English they were made from;
+// other catalog text, and names, render as sent.
 
 import { registerTranslations } from "@/i18n";
 
 registerTranslations("en", {
   plugins: {
+    // Catalog text by plugin id. English is the catalog text these were
+    // translated from: see localizeEntry in catalog.ts.
+    catalog_text: {
+      "accounts-payable": {
+        tagline: "Track vendors, bills and purchase orders alongside what you invoice.",
+        description:
+          "Money going out, in the same place as money coming in: vendor records, bills against them, and purchase orders.\n\nNot built yet. It matters for small agencies and is mostly noise for solo freelancers, so we want to see real demand before building it. If you would use this, say so.",
+      },
+      france: {
+        tagline:
+          "Send French e-invoices through an approved platform, no platform contract needed.",
+        description:
+          "Routes French e-invoices through Qonto, an approved platform (plateforme agréée) connected to Inkvoice Cloud, covering registration status and a monthly send and receive quota.\n\nFactur-X output, SIREN handling and French validation rules are built into the self-hosted app. This plugin only provides the managed delivery path.",
+      },
+      peppol: {
+        tagline: "Send and receive PEPPOL documents without running your own access point.",
+        description:
+          "Routes your PEPPOL e-invoices through Inkvoice Cloud's managed access point, so you do not have to contract with a provider or operate an AS4 endpoint yourself. Includes a monthly send and receive quota.\n\nThe PEPPOL format itself is built into the self-hosted app. This plugin only provides the managed delivery path.",
+      },
+      "time-tracker": {
+        tagline: "Track billable hours and turn them into invoices.",
+        description:
+          "Track time against projects with a live timer or manual entries, set billable rates per project, and generate a draft invoice from everything unbilled in one step.\n\nEnabled by default on new installs. Time entries live alongside your invoices in the same database, so nothing leaves your server.",
+      },
+    },
     tab: "Plugins",
     title: "Plugins",
     description: "Enable or disable optional extensions for your workspace.",
@@ -77,6 +104,30 @@ registerTranslations("en", {
 
 registerTranslations("tr", {
   plugins: {
+    catalog_text: {
+      "accounts-payable": {
+        tagline:
+          "Tedarikçileri, gelen faturaları ve satın alma siparişlerini kestiğiniz faturaların yanında takip edin.",
+        description:
+          "Giden para, gelen parayla aynı yerde: tedarikçi kayıtları, onlara ait faturalar ve satın alma siparişleri.\n\nHenüz geliştirilmedi. Küçük ajanslar için önemli, tek başına çalışan serbest çalışanlar içinse çoğunlukla gereksiz; bu yüzden geliştirmeden önce gerçek bir talep görmek istiyoruz. Kullanacaksanız bize bildirin.",
+      },
+      france: {
+        tagline:
+          "Fransız e-faturalarını onaylı bir platform üzerinden gönderin, platform sözleşmesi gerekmez.",
+        description:
+          "Fransız e-faturalarını, Inkvoice Cloud'a bağlı onaylı bir platform (plateforme agréée) olan Qonto üzerinden iletir; kayıt durumunu ve aylık gönderme ve alma kotasını kapsar.\n\nFactur-X çıktısı, SIREN işlemleri ve Fransız doğrulama kuralları kendi sunucunuzda çalışan uygulamada yerleşik olarak bulunur. Bu eklenti yalnızca yönetilen iletim yolunu sağlar.",
+      },
+      peppol: {
+        tagline: "Kendi erişim noktanızı çalıştırmadan PEPPOL belgeleri gönderin ve alın.",
+        description:
+          "PEPPOL e-faturalarınızı Inkvoice Cloud'un yönetilen erişim noktası üzerinden iletir; böylece bir sağlayıcıyla sözleşme yapmanız ya da kendi AS4 uç noktanızı işletmeniz gerekmez. Aylık gönderme ve alma kotası içerir.\n\nPEPPOL biçiminin kendisi kendi sunucunuzda çalışan uygulamada yerleşik olarak bulunur. Bu eklenti yalnızca yönetilen iletim yolunu sağlar.",
+      },
+      "time-tracker": {
+        tagline: "Faturalanabilir saatleri takip edin ve faturaya dönüştürün.",
+        description:
+          "Projelerde canlı sayaçla ya da elle girerek süre tutun, her proje için saatlik ücret belirleyin ve faturalanmamış tüm süreden tek adımda taslak fatura oluşturun.\n\nYeni kurulumlarda varsayılan olarak açıktır. Süre kayıtları faturalarınızla aynı veritabanında durur, hiçbir şey sunucunuzdan çıkmaz.",
+      },
+    },
     tab: "Eklentiler",
     title: "Eklentiler",
     description: "Çalışma alanınız için isteğe bağlı eklentileri açın veya kapatın.",
@@ -147,6 +198,31 @@ registerTranslations("tr", {
 
 registerTranslations("de", {
   plugins: {
+    catalog_text: {
+      "accounts-payable": {
+        tagline:
+          "Lieferanten, Eingangsrechnungen und Bestellungen neben Ihren Ausgangsrechnungen verwalten.",
+        description:
+          "Ausgehendes Geld am selben Ort wie eingehendes: Lieferantendaten, Rechnungen dazu und Bestellungen.\n\nNoch nicht entwickelt. Für kleine Agenturen wichtig, für Solo-Freelancer meist überflüssig, daher möchten wir vor der Entwicklung echte Nachfrage sehen. Wenn Sie es nutzen würden, sagen Sie es uns.",
+      },
+      france: {
+        tagline:
+          "Französische E-Rechnungen über eine zugelassene Plattform senden, ohne eigenen Plattformvertrag.",
+        description:
+          "Leitet französische E-Rechnungen über Qonto, eine mit Inkvoice Cloud verbundene zugelassene Plattform (plateforme agréée), einschließlich Registrierungsstatus und monatlichem Kontingent für Versand und Empfang.\n\nFactur-X-Ausgabe, SIREN-Verarbeitung und französische Prüfregeln sind in die selbst gehostete App integriert. Dieses Plugin stellt nur den verwalteten Versandweg bereit.",
+      },
+      peppol: {
+        tagline:
+          "PEPPOL-Dokumente senden und empfangen, ohne einen eigenen Access Point zu betreiben.",
+        description:
+          "Leitet Ihre PEPPOL-E-Rechnungen über den verwalteten Access Point von Inkvoice Cloud, sodass Sie weder einen Vertrag mit einem Anbieter schließen noch selbst einen AS4-Endpunkt betreiben müssen. Mit monatlichem Kontingent für Versand und Empfang.\n\nDas PEPPOL-Format selbst ist in die selbst gehostete App integriert. Dieses Plugin stellt nur den verwalteten Versandweg bereit.",
+      },
+      "time-tracker": {
+        tagline: "Abrechenbare Stunden erfassen und in Rechnungen umwandeln.",
+        description:
+          "Erfassen Sie Zeiten für Projekte mit Live-Timer oder manuellen Einträgen, legen Sie Stundensätze pro Projekt fest und erstellen Sie in einem Schritt einen Rechnungsentwurf aus allem, was noch nicht abgerechnet ist.\n\nBei Neuinstallationen standardmäßig aktiviert. Zeiteinträge liegen in derselben Datenbank wie Ihre Rechnungen, nichts verlässt Ihren Server.",
+      },
+    },
     tab: "Plugins",
     title: "Plugins",
     description: "Optionale Erweiterungen für Ihren Arbeitsbereich aktivieren oder deaktivieren.",
@@ -219,6 +295,30 @@ registerTranslations("de", {
 
 registerTranslations("es", {
   plugins: {
+    catalog_text: {
+      "accounts-payable": {
+        tagline:
+          "Gestione proveedores, facturas recibidas y órdenes de compra junto a lo que factura.",
+        description:
+          "El dinero que sale, en el mismo lugar que el que entra: fichas de proveedores, sus facturas y órdenes de compra.\n\nAún no está desarrollado. Es importante para agencias pequeñas y casi irrelevante para quienes trabajan por su cuenta, así que queremos ver una demanda real antes de construirlo. Si lo usaría, díganoslo.",
+      },
+      france: {
+        tagline:
+          "Envíe facturas electrónicas francesas a través de una plataforma autorizada, sin contrato con una plataforma.",
+        description:
+          "Envía las facturas electrónicas francesas a través de Qonto, una plataforma autorizada (plateforme agréée) conectada a Inkvoice Cloud, con el estado de registro y una cuota mensual de envío y recepción.\n\nLa salida Factur-X, la gestión del SIREN y las reglas de validación francesas ya vienen integradas en la aplicación autoalojada. Este plugin solo aporta la vía de entrega gestionada.",
+      },
+      peppol: {
+        tagline: "Envíe y reciba documentos PEPPOL sin gestionar su propio punto de acceso.",
+        description:
+          "Envía sus facturas electrónicas PEPPOL a través del punto de acceso gestionado de Inkvoice Cloud, para que no tenga que contratar a un proveedor ni operar su propio endpoint AS4. Incluye una cuota mensual de envío y recepción.\n\nEl formato PEPPOL ya viene integrado en la aplicación autoalojada. Este plugin solo aporta la vía de entrega gestionada.",
+      },
+      "time-tracker": {
+        tagline: "Registre las horas facturables y conviértalas en facturas.",
+        description:
+          "Registre el tiempo por proyecto con un cronómetro en directo o con entradas manuales, defina tarifas por proyecto y genere en un paso un borrador de factura con todo lo que queda sin facturar.\n\nActivado de forma predeterminada en las instalaciones nuevas. Los registros de tiempo se guardan junto a sus facturas en la misma base de datos, así que nada sale de su servidor.",
+      },
+    },
     tab: "Plugins",
     title: "Plugins",
     description: "Active o desactive extensiones opcionales para su espacio de trabajo.",
@@ -289,6 +389,31 @@ registerTranslations("es", {
 
 registerTranslations("fr", {
   plugins: {
+    catalog_text: {
+      "accounts-payable": {
+        tagline:
+          "Suivez fournisseurs, factures reçues et bons de commande à côté de ce que vous facturez.",
+        description:
+          "L'argent qui sort, au même endroit que l'argent qui entre : fiches fournisseurs, factures associées et bons de commande.\n\nPas encore développé. C'est utile pour les petites agences et surtout superflu pour les freelances solo, donc nous voulons constater une vraie demande avant de le construire. Si vous l'utiliseriez, dites-le-nous.",
+      },
+      france: {
+        tagline:
+          "Envoyez vos factures électroniques françaises via une plateforme agréée, sans contrat avec une plateforme.",
+        description:
+          "Achemine les factures électroniques françaises via Qonto, une plateforme agréée connectée à Inkvoice Cloud, avec le statut d'immatriculation et un quota mensuel d'envoi et de réception.\n\nLa sortie Factur-X, la gestion du SIREN et les règles de validation françaises sont intégrées à l'application auto-hébergée. Ce plugin fournit uniquement la voie d'acheminement gérée.",
+      },
+      peppol: {
+        tagline:
+          "Envoyez et recevez des documents PEPPOL sans exploiter votre propre point d'accès.",
+        description:
+          "Achemine vos factures électroniques PEPPOL via le point d'accès géré d'Inkvoice Cloud, pour que vous n'ayez ni à signer avec un prestataire ni à exploiter vous-même un point de terminaison AS4. Comprend un quota mensuel d'envoi et de réception.\n\nLe format PEPPOL lui-même est intégré à l'application auto-hébergée. Ce plugin fournit uniquement la voie d'acheminement gérée.",
+      },
+      "time-tracker": {
+        tagline: "Suivez les heures facturables et transformez-les en factures.",
+        description:
+          "Suivez le temps passé sur vos projets avec un chronomètre en direct ou des saisies manuelles, fixez des taux horaires par projet et créez en une étape un brouillon de facture à partir de tout ce qui n'est pas encore facturé.\n\nActivé par défaut sur les nouvelles installations. Les saisies de temps sont stockées avec vos factures dans la même base de données, rien ne quitte votre serveur.",
+      },
+    },
     tab: "Plugins",
     title: "Plugins",
     description: "Activez ou désactivez les extensions optionnelles de votre espace de travail.",

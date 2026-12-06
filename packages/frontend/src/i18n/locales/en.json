@@ -239,8 +239,6 @@
     "confirm_delete": "Selected invoices will be moved to trash. You can restore them later.",
     "confirm_permanent_delete": "This will permanently delete the selected invoices. This cannot be undone.",
     "confirm_restore": "Selected invoices will be restored to their original status.",
-    "confirm_batch": "This will {{action}} the selected invoices.",
-    "batch_success": "{{count}} invoice(s) {{action}}",
     "credit_note_created": "Credit note {{number}} created",
     "toast_marked_sent": "{{number}} marked as sent",
     "toast_published": "{{number}} published",
@@ -249,7 +247,6 @@
     "toast_marked_paid": "{{number}} marked as paid",
     "toast_moved_to_trash": "{{number}} moved to the trash",
     "toast_duplicated": "Copy of {{number}} created as a draft",
-    "batch_failed": "{{count}} invoice(s) failed",
     "invoice_created": "Invoice created",
     "invoice_updated": "Invoice updated",
     "invoice_not_editable": "Only draft invoices can be edited. Open the invoice to duplicate it or adjust it another way.",
@@ -352,7 +349,42 @@
     "credit_notes_empty_title": "No credit notes yet",
     "credit_notes_empty_description": "To correct or cancel a sent invoice, open it and create a credit note.",
     "payment_processing": "Payment processing",
-    "payment_processing_hint": "A direct debit started on {{date}}. The invoice is marked paid when the bank confirms it, usually within 5 business days."
+    "payment_processing_hint": "A direct debit started on {{date}}. The invoice is marked paid when the bank confirms it, usually within 5 business days.",
+    "batch_title": {
+      "mark_sent_one": "Mark {{count}} invoice as sent?",
+      "mark_sent_other": "Mark {{count}} invoices as sent?",
+      "mark_paid_one": "Mark {{count}} invoice as paid?",
+      "mark_paid_other": "Mark {{count}} invoices as paid?",
+      "void_one": "Void {{count}} invoice?",
+      "void_other": "Void {{count}} invoices?",
+      "delete_one": "Delete {{count}} invoice?",
+      "delete_other": "Delete {{count}} invoices?",
+      "restore_one": "Restore {{count}} invoice?",
+      "restore_other": "Restore {{count}} invoices?",
+      "permanent_delete_one": "Permanently delete {{count}} invoice?",
+      "permanent_delete_other": "Permanently delete {{count}} invoices?"
+    },
+    "batch_done": {
+      "mark_sent_one": "{{count}} invoice marked as sent",
+      "mark_sent_other": "{{count}} invoices marked as sent",
+      "mark_paid_one": "{{count}} invoice marked as paid",
+      "mark_paid_other": "{{count}} invoices marked as paid",
+      "void_one": "{{count}} invoice voided",
+      "void_other": "{{count}} invoices voided",
+      "delete_one": "{{count}} invoice moved to the trash",
+      "delete_other": "{{count}} invoices moved to the trash",
+      "restore_one": "{{count}} invoice restored",
+      "restore_other": "{{count}} invoices restored",
+      "permanent_delete_one": "{{count}} invoice permanently deleted",
+      "permanent_delete_other": "{{count}} invoices permanently deleted"
+    },
+    "batch_not_changed_one": "{{count}} invoice could not be changed",
+    "batch_not_changed_other": "{{count}} invoices could not be changed",
+    "batch_confirm": {
+      "mark_sent": "Each selected draft gets its invoice number and the status Sent. No email goes out.",
+      "mark_paid": "A payment for the open amount, dated today, is recorded on each selected invoice.",
+      "void": "Voided invoices stay on record but no longer count as owed."
+    }
   },
   "customers": {
     "title": "Customers",
@@ -1207,7 +1239,14 @@
     "thumbnail_alt": "{{name}} preview",
     "builtin": "Built-in",
     "preview_unavailable": "Preview unavailable",
-    "thumbnail_title": "Template preview"
+    "thumbnail_title": "Template preview",
+    "builtin_description": {
+      "inkvoice": "Clean, structured invoice with bordered address blocks and expandable line items",
+      "editorial": "Elegant serif typography with gold accents and decorative borders",
+      "swiss": "Minimalist monospace design with bold number hero and red accents",
+      "minimal": "Stripped-back single-column layout with generous whitespace and a quiet, modern tone",
+      "din5008": "A German-business-letter-compliant invoice template following the DIN 5008 standard"
+    }
   },
   "payment": {
     "success_title": "Payment Successful",

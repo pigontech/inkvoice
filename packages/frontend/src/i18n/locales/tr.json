@@ -239,8 +239,6 @@
     "confirm_delete": "Seçili faturalar çöp kutusuna taşınacak. Daha sonra geri yükleyebilirsiniz.",
     "confirm_permanent_delete": "Seçili faturalar kalıcı olarak silinecek. Bu işlem geri alınamaz.",
     "confirm_restore": "Seçili faturalar orijinal durumlarına geri yüklenecek.",
-    "confirm_batch": "Seçili faturalara {{action}} işlemi uygulanacak.",
-    "batch_success": "{{count}} fatura {{action}}",
     "credit_note_created": "{{number}} numaralı alacak dekontu oluşturuldu",
     "toast_marked_sent": "{{number}} gönderildi olarak işaretlendi",
     "toast_published": "{{number}} yayımlandı",
@@ -249,7 +247,6 @@
     "toast_marked_paid": "{{number}} ödendi olarak işaretlendi",
     "toast_moved_to_trash": "{{number}} çöp kutusuna taşındı",
     "toast_duplicated": "{{number}} kopyalandı, taslak olarak oluşturuldu",
-    "batch_failed": "{{count}} fatura başarısız oldu",
     "invoice_created": "Fatura oluşturuldu",
     "invoice_updated": "Fatura güncellendi",
     "invoice_not_editable": "Yalnızca taslak faturalar düzenlenebilir. Bu faturayı kopyalayarak veya başka bir yöntemle güncelleyin.",
@@ -352,7 +349,42 @@
     "credit_notes_empty_title": "Henüz alacak dekontu yok",
     "credit_notes_empty_description": "Gönderilmiş bir faturayı düzeltmek ya da iptal etmek için faturayı açıp alacak dekontu oluşturun.",
     "payment_processing": "Ödeme işleniyor",
-    "payment_processing_hint": "{{date}} tarihinde bir otomatik tahsilat başladı. Banka onayladığında, genellikle 5 iş günü içinde, fatura ödendi olarak işaretlenir."
+    "payment_processing_hint": "{{date}} tarihinde bir otomatik tahsilat başladı. Banka onayladığında, genellikle 5 iş günü içinde, fatura ödendi olarak işaretlenir.",
+    "batch_title": {
+      "mark_sent_one": "{{count}} fatura gönderildi olarak işaretlensin mi?",
+      "mark_sent_other": "{{count}} fatura gönderildi olarak işaretlensin mi?",
+      "mark_paid_one": "{{count}} fatura ödendi olarak işaretlensin mi?",
+      "mark_paid_other": "{{count}} fatura ödendi olarak işaretlensin mi?",
+      "void_one": "{{count}} fatura iptal edilsin mi?",
+      "void_other": "{{count}} fatura iptal edilsin mi?",
+      "delete_one": "{{count}} fatura silinsin mi?",
+      "delete_other": "{{count}} fatura silinsin mi?",
+      "restore_one": "{{count}} fatura geri yüklensin mi?",
+      "restore_other": "{{count}} fatura geri yüklensin mi?",
+      "permanent_delete_one": "{{count}} fatura kalıcı olarak silinsin mi?",
+      "permanent_delete_other": "{{count}} fatura kalıcı olarak silinsin mi?"
+    },
+    "batch_done": {
+      "mark_sent_one": "{{count}} fatura gönderildi olarak işaretlendi",
+      "mark_sent_other": "{{count}} fatura gönderildi olarak işaretlendi",
+      "mark_paid_one": "{{count}} fatura ödendi olarak işaretlendi",
+      "mark_paid_other": "{{count}} fatura ödendi olarak işaretlendi",
+      "void_one": "{{count}} fatura iptal edildi",
+      "void_other": "{{count}} fatura iptal edildi",
+      "delete_one": "{{count}} fatura çöp kutusuna taşındı",
+      "delete_other": "{{count}} fatura çöp kutusuna taşındı",
+      "restore_one": "{{count}} fatura geri yüklendi",
+      "restore_other": "{{count}} fatura geri yüklendi",
+      "permanent_delete_one": "{{count}} fatura kalıcı olarak silindi",
+      "permanent_delete_other": "{{count}} fatura kalıcı olarak silindi"
+    },
+    "batch_not_changed_one": "{{count}} fatura değiştirilemedi",
+    "batch_not_changed_other": "{{count}} fatura değiştirilemedi",
+    "batch_confirm": {
+      "mark_sent": "Seçilen her taslak fatura numarasını ve Gönderildi durumunu alır. E-posta gönderilmez.",
+      "mark_paid": "Seçilen her faturaya, açık tutar için bugün tarihli bir ödeme kaydedilir.",
+      "void": "İptal edilen faturalar kayıtlarda kalır ancak artık borç olarak sayılmaz."
+    }
   },
   "customers": {
     "title": "Müşteriler",
@@ -1207,7 +1239,14 @@
     "thumbnail_alt": "{{name}} önizleme",
     "builtin": "Yerleşik",
     "preview_unavailable": "Önizleme kullanılamıyor",
-    "thumbnail_title": "Şablon önizlemesi"
+    "thumbnail_title": "Şablon önizlemesi",
+    "builtin_description": {
+      "inkvoice": "Çerçeveli adres blokları ve genişletilebilir kalemlerle sade, düzenli fatura",
+      "editorial": "Altın vurgular ve dekoratif çerçevelerle zarif, tırnaklı yazı tipi",
+      "swiss": "Öne çıkan kalın rakamlar ve kırmızı vurgularla sade, eş aralıklı tasarım",
+      "minimal": "Bol boşluklu, sakin ve modern tek sütunlu yalın düzen",
+      "din5008": "DIN 5008 standardına uygun, Alman iş mektubu düzeninde fatura şablonu"
+    }
   },
   "payment": {
     "success_title": "Ödeme Başarılı",

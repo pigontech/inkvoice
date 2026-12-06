@@ -26,6 +26,7 @@ import {
 } from "./catalog";
 import { catalogIcon } from "./icon-map";
 import { getPlugins } from "./registry";
+import { useLocalizedEntries } from "./use-localized-entries";
 import { usePluginsStore } from "./use-plugins.store";
 
 /** A catalog link, only when it is https: the catalog is fetched from a URL an
@@ -41,7 +42,7 @@ function httpsOnly(url: string | undefined | null): string | null {
 
 export function PluginDetailView({ pluginId }: { pluginId: string }) {
   const { t } = useTranslation();
-  const entries = usePluginsStore((s) => s.entries);
+  const entries = useLocalizedEntries();
   const provenance = usePluginsStore((s) => s.provenance);
   const loaded = usePluginsStore((s) => s.loaded);
   const ensureFetched = usePluginsStore((s) => s.ensureFetched);

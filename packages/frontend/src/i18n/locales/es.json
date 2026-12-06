@@ -239,8 +239,6 @@
     "confirm_delete": "Las facturas seleccionadas se moverán a la papelera. Podrá restaurarlas más tarde.",
     "confirm_permanent_delete": "Esto eliminará definitivamente las facturas seleccionadas. Esta acción no se puede deshacer.",
     "confirm_restore": "Las facturas seleccionadas se restaurarán a su estado original.",
-    "confirm_batch": "Esto aplicará {{action}} a las facturas seleccionadas.",
-    "batch_success": "{{count}} factura(s) {{action}}",
     "credit_note_created": "Nota de crédito {{number}} creada",
     "toast_marked_sent": "{{number}} marcada como enviada",
     "toast_published": "{{number}} publicada",
@@ -249,7 +247,6 @@
     "toast_marked_paid": "{{number}} marcada como pagada",
     "toast_moved_to_trash": "{{number}} movida a la papelera",
     "toast_duplicated": "Copia de {{number}} creada como borrador",
-    "batch_failed": "{{count}} factura(s) con error",
     "invoice_created": "Factura creada",
     "invoice_updated": "Factura actualizada",
     "invoice_not_editable": "Solo se pueden editar las facturas en borrador. Abra la factura para duplicarla o ajustarla de otra forma.",
@@ -352,7 +349,42 @@
     "credit_notes_empty_title": "Aún no hay notas de crédito",
     "credit_notes_empty_description": "Para corregir o anular una factura enviada, ábrala y cree una nota de crédito.",
     "payment_processing": "Pago en proceso",
-    "payment_processing_hint": "Se inició un adeudo directo el {{date}}. La factura se marcará como pagada cuando el banco lo confirme, normalmente en 5 días hábiles."
+    "payment_processing_hint": "Se inició un adeudo directo el {{date}}. La factura se marcará como pagada cuando el banco lo confirme, normalmente en 5 días hábiles.",
+    "batch_title": {
+      "mark_sent_one": "¿Marcar {{count}} factura como enviada?",
+      "mark_sent_other": "¿Marcar {{count}} facturas como enviadas?",
+      "mark_paid_one": "¿Marcar {{count}} factura como pagada?",
+      "mark_paid_other": "¿Marcar {{count}} facturas como pagadas?",
+      "void_one": "¿Anular {{count}} factura?",
+      "void_other": "¿Anular {{count}} facturas?",
+      "delete_one": "¿Eliminar {{count}} factura?",
+      "delete_other": "¿Eliminar {{count}} facturas?",
+      "restore_one": "¿Restaurar {{count}} factura?",
+      "restore_other": "¿Restaurar {{count}} facturas?",
+      "permanent_delete_one": "¿Eliminar definitivamente {{count}} factura?",
+      "permanent_delete_other": "¿Eliminar definitivamente {{count}} facturas?"
+    },
+    "batch_done": {
+      "mark_sent_one": "{{count}} factura marcada como enviada",
+      "mark_sent_other": "{{count}} facturas marcadas como enviadas",
+      "mark_paid_one": "{{count}} factura marcada como pagada",
+      "mark_paid_other": "{{count}} facturas marcadas como pagadas",
+      "void_one": "{{count}} factura anulada",
+      "void_other": "{{count}} facturas anuladas",
+      "delete_one": "{{count}} factura movida a la papelera",
+      "delete_other": "{{count}} facturas movidas a la papelera",
+      "restore_one": "{{count}} factura restaurada",
+      "restore_other": "{{count}} facturas restauradas",
+      "permanent_delete_one": "{{count}} factura eliminada definitivamente",
+      "permanent_delete_other": "{{count}} facturas eliminadas definitivamente"
+    },
+    "batch_not_changed_one": "No se pudo cambiar {{count}} factura",
+    "batch_not_changed_other": "No se pudieron cambiar {{count}} facturas",
+    "batch_confirm": {
+      "mark_sent": "Cada borrador seleccionado recibe su número de factura y el estado Enviada. No se envía ningún correo.",
+      "mark_paid": "Se registra en cada factura seleccionada un pago por el importe pendiente con la fecha de hoy.",
+      "void": "Las facturas anuladas se conservan en el registro, pero dejan de contar como pendientes de pago."
+    }
   },
   "customers": {
     "title": "Clientes",
@@ -1207,7 +1239,14 @@
     "thumbnail_alt": "Vista previa de {{name}}",
     "builtin": "Integrada",
     "preview_unavailable": "Vista previa no disponible",
-    "thumbnail_title": "Vista previa de la plantilla"
+    "thumbnail_title": "Vista previa de la plantilla",
+    "builtin_description": {
+      "inkvoice": "Factura limpia y estructurada con bloques de dirección enmarcados y líneas ampliables",
+      "editorial": "Tipografía con serifas elegante, detalles dorados y bordes decorativos",
+      "swiss": "Diseño minimalista monoespaciado con cifras grandes en negrita y detalles en rojo",
+      "minimal": "Diseño sobrio de una columna con mucho espacio en blanco y un tono sereno y moderno",
+      "din5008": "Plantilla de factura con formato de carta comercial alemana según la norma DIN 5008"
+    }
   },
   "payment": {
     "success_title": "Pago realizado",
