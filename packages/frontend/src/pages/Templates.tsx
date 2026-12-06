@@ -20,7 +20,6 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -35,14 +34,20 @@ import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 
+const A4_WIDTH = 794;
+const A4_HEIGHT = 1122;
+
 /**
- * Renders a downscaled preview of a template by fetching the rendered HTML
- * from the preview endpoint and embedding it in a sandboxed iframe at A4
- * width, scaled down to fit a 4:3 thumbnail. The iframe is non-interactive.
+ * Shows the top of a template's rendered preview as a sheet of paper on a
+ * muted stage: the page fills the sheet's width at any card size and is cut
+ * off at the card's edge. The iframe is sandboxed and non-interactive.
  */
 function TemplateThumbnail({ templateId }: { templateId: string }) {
+  const { t } = useTranslation();
   const [html, setHtml] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [sheetWidth, setSheetWidth] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,39 +74,43 @@ function TemplateThumbnail({ templateId }: { templateId: string }) {
     };
   }, [templateId]);
 
-  if (failed) {
-    return (
-      <div className="h-40 flex items-center justify-center text-xs text-muted-foreground bg-muted/40">
-        Preview unavailable
-      </div>
-    );
-  }
+  useLayoutEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setSheetWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
-  // A4 is 794x1122px at 96dpi. We render the iframe at full A4 size and scale
-  // it down with a CSS transform so the thumbnail shows the page-top portion
-  // legibly. The container clips the overflow.
-  const SCALE = 0.32;
   return (
-    <div className="h-40 relative overflow-hidden bg-white border-b">
-      {html ? (
-        <iframe
-          srcDoc={html}
-          title="Template thumbnail"
-          aria-hidden="true"
-          tabIndex={-1}
-          sandbox="allow-same-origin"
-          className="absolute top-0 left-0 pointer-events-none"
-          style={{
-            width: "794px",
-            height: "1122px",
-            transform: `scale(${SCALE})`,
-            transformOrigin: "top left",
-            border: "0",
-          }}
-        />
-      ) : (
-        <div className="absolute inset-0 animate-pulse bg-muted" />
-      )}
+    <div className="relative aspect-[4/3] overflow-hidden border-b bg-muted/60 px-[12%] pt-5">
+      <div
+        ref={sheetRef}
+        className="relative h-full overflow-hidden rounded-t-sm bg-white shadow-sm ring-1 ring-black/5 transition-transform duration-200 group-hover:-translate-y-1"
+      >
+        {failed ? (
+          <div className="flex h-full items-center justify-center px-3 text-center text-xs text-neutral-500">
+            {t("templates.preview_unavailable")}
+          </div>
+        ) : html && sheetWidth > 0 ? (
+          <iframe
+            srcDoc={html}
+            title={t("templates.thumbnail_title")}
+            aria-hidden="true"
+            tabIndex={-1}
+            sandbox="allow-same-origin"
+            className="pointer-events-none absolute top-0 left-0 border-0"
+            style={{
+              width: `${A4_WIDTH}px`,
+              height: `${A4_HEIGHT}px`,
+              transform: `scale(${sheetWidth / A4_WIDTH})`,
+              transformOrigin: "top left",
+            }}
+          />
+        ) : (
+          <div className="absolute inset-0 animate-pulse bg-neutral-100" />
+        )}
+      </div>
     </div>
   );
 }
@@ -217,69 +226,74 @@ export default function Templates() {
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {templates.map((tpl: any) => (
-          <Card key={tpl.id} className="group hover:shadow-md transition-shadow overflow-hidden">
+          <li
+            key={tpl.id}
+            className="group relative overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-md"
+          >
             <button
               type="button"
               onClick={() => navigate(`/settings/templates/${tpl.id}/edit`)}
-              className="block w-full bg-muted/40 cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring rounded-t-lg"
+              className="block w-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               aria-label={t("templates.thumbnail_alt", { name: tpl.name })}
             >
               <TemplateThumbnail templateId={tpl.id} />
             </button>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{tpl.name}</CardTitle>
-              <div className="flex gap-1">
+            <div className="space-y-1 px-3.5 pt-3 pb-3.5">
+              <div className="flex min-h-6 items-center gap-1.5">
+                <h2 className="truncate text-sm font-medium">{tpl.name}</h2>
                 {tpl.is_default ? (
-                  <Badge className="border-brand-tint bg-brand-soft text-foreground">
+                  <Badge className="shrink-0 border-brand-tint bg-brand-soft text-foreground">
                     {t("templates.default")}
                   </Badge>
-                ) : (
+                ) : null}
+                {tpl.type === "builtin" && (
+                  <Badge variant="secondary" className="shrink-0">
+                    {t("templates.builtin")}
+                  </Badge>
+                )}
+                <div className="ml-auto flex shrink-0 items-center">
+                  {!tpl.is_default && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => handleSetDefault(tpl.id)}
+                      title={t("templates.set_as_default")}
+                      aria-label={t("a11y.set_default")}
+                    >
+                      <Star className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    onClick={() => handleSetDefault(tpl.id)}
-                    title={t("templates.set_as_default")}
-                    aria-label={t("a11y.set_default")}
+                    title={t("common.edit")}
+                    aria-label={t("common.edit")}
+                    onClick={() => navigate(`/settings/templates/${tpl.id}/edit`)}
                   >
-                    <Star className="h-3.5 w-3.5" />
+                    <Pencil className="h-3.5 w-3.5" />
                   </Button>
-                )}
+                  {tpl.type !== "builtin" && !tpl.is_default && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      title={t("common.delete")}
+                      aria-label={t("common.delete")}
+                      onClick={() => setDeleteConfirm({ open: true, id: tpl.id })}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
               </div>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-3">
+              <p className="line-clamp-2 min-h-[2lh] text-xs leading-relaxed text-muted-foreground">
                 {tpl.description || t("templates.no_description")}
               </p>
-              <div className="flex gap-1 items-center">
-                <Badge variant="secondary" className="capitalize">
-                  {tpl.type}
-                </Badge>
-                <div className="flex-1" />
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t("common.edit")}
-                  onClick={() => navigate(`/settings/templates/${tpl.id}/edit`)}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                {tpl.type !== "builtin" && !tpl.is_default && (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t("common.delete")}
-                    onClick={() => setDeleteConfirm({ open: true, id: tpl.id })}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+          </li>
         ))}
-      </div>
+      </ul>
 
       <ConfirmDialog
         open={deleteConfirm.open}

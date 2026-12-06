@@ -1172,7 +1172,10 @@
     "test_pdf": "Test PDF",
     "test_pdf_loading": "Generating test PDF...",
     "test_pdf_failed": "Failed to generate test PDF",
-    "thumbnail_alt": "{{name}} preview"
+    "thumbnail_alt": "{{name}} preview",
+    "builtin": "Built-in",
+    "preview_unavailable": "Preview unavailable",
+    "thumbnail_title": "Template preview"
   },
   "payment": {
     "success_title": "Payment Successful",

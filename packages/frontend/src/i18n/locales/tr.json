@@ -1172,7 +1172,10 @@
     "test_pdf": "Test PDF",
     "test_pdf_loading": "Test PDF oluşturuluyor...",
     "test_pdf_failed": "Test PDF oluşturulamadı",
-    "thumbnail_alt": "{{name}} önizleme"
+    "thumbnail_alt": "{{name}} önizleme",
+    "builtin": "Yerleşik",
+    "preview_unavailable": "Önizleme kullanılamıyor",
+    "thumbnail_title": "Şablon önizlemesi"
   },
   "payment": {
     "success_title": "Ödeme Başarılı",

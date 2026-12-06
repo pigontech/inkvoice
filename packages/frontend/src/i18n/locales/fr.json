@@ -1172,7 +1172,10 @@
     "test_pdf": "PDF de test",
     "test_pdf_loading": "Génération du PDF de test...",
     "test_pdf_failed": "Échec de la génération du PDF de test",
-    "thumbnail_alt": "Aperçu de {{name}}"
+    "thumbnail_alt": "Aperçu de {{name}}",
+    "builtin": "Intégré",
+    "preview_unavailable": "Aperçu indisponible",
+    "thumbnail_title": "Aperçu du modèle"
   },
   "payment": {
     "success_title": "Paiement réussi",

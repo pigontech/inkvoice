@@ -1172,7 +1172,10 @@
     "test_pdf": "PDF de prueba",
     "test_pdf_loading": "Generando PDF de prueba...",
     "test_pdf_failed": "No se pudo generar el PDF de prueba",
-    "thumbnail_alt": "Vista previa de {{name}}"
+    "thumbnail_alt": "Vista previa de {{name}}",
+    "builtin": "Integrada",
+    "preview_unavailable": "Vista previa no disponible",
+    "thumbnail_title": "Vista previa de la plantilla"
   },
   "payment": {
     "success_title": "Pago realizado",

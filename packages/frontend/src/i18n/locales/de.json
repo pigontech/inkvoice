@@ -1172,7 +1172,10 @@
     "test_pdf": "Test-PDF",
     "test_pdf_loading": "Test-PDF wird erstellt...",
     "test_pdf_failed": "Test-PDF konnte nicht erstellt werden",
-    "thumbnail_alt": "Vorschau von {{name}}"
+    "thumbnail_alt": "Vorschau von {{name}}",
+    "builtin": "Integriert",
+    "preview_unavailable": "Vorschau nicht verfügbar",
+    "thumbnail_title": "Vorlagenvorschau"
   },
   "payment": {
     "success_title": "Zahlung erfolgreich",
