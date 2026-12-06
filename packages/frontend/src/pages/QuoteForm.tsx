@@ -31,6 +31,7 @@ import { FormField } from "@/components/shared/FormField";
 import type { SaveStatus } from "@/components/shared/SaveStatusIndicator";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { addDaysIso, serverTime, todayIso } from "@/lib/date";
@@ -733,10 +734,9 @@ export default function QuoteForm() {
               />
             </FormField>
             <FormField label={t("quote_form.language")}>
-              <select
+              <NativeSelect
                 value={form.locale}
                 onChange={(e) => setForm((f) => ({ ...f, locale: e.target.value }))}
-                className="form-select"
               >
                 <option value="">
                   {customer?.language
@@ -750,13 +750,12 @@ export default function QuoteForm() {
                     {localeName(code)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </FormField>
             <FormField label={t("invoice_form.template")}>
-              <select
+              <NativeSelect
                 value={form.template_id}
                 onChange={(e) => setForm((f) => ({ ...f, template_id: e.target.value }))}
-                className="form-select"
               >
                 <option value="">
                   {customerTemplate
@@ -768,7 +767,7 @@ export default function QuoteForm() {
                     {tp.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </FormField>
           </MoreOptionsSection>
         </div>

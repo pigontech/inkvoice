@@ -13,8 +13,10 @@ import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
@@ -281,10 +283,9 @@ export default function ExpenseForm({ onSave }: Props) {
                 />
               </FormField>
               <FormField label={t("expenses.tax")}>
-                <select
+                <NativeSelect
                   value={form.tax_id || noTaxDef?.id || ""}
                   onChange={(e) => setField("tax_id", e.target.value)}
-                  className="form-select"
                 >
                   {!noTaxDef && <option value="">{t("expenses.no_tax")}</option>}
                   {taxDefs.map((td: any) => (
@@ -292,7 +293,7 @@ export default function ExpenseForm({ onSave }: Props) {
                       {taxLabel(td)}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </FormField>
               <FormField label={t("invoices.currency")}>
                 <CurrencyCombobox value={form.currency} onChange={handleCurrencyChange} />
@@ -335,12 +336,10 @@ export default function ExpenseForm({ onSave }: Props) {
           </FormField>
 
           <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
+            <Checkbox
               id="is_billable"
               checked={!!form.is_billable}
-              onChange={(e) => setField("is_billable", e.target.checked ? 1 : 0)}
-              className="rounded"
+              onCheckedChange={(checked) => setField("is_billable", checked ? 1 : 0)}
               disabled={readOnly}
             />
             <Label htmlFor="is_billable" className="text-sm font-normal">

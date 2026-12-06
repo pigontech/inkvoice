@@ -324,10 +324,11 @@
     @apply font-sans;
   }
 
-  /* Native checkboxes and radios take the ink color, not the browser's blue. */
+  /* Native checkboxes and radios take the brand color, like the Checkbox and
+     Switch, not the browser's own blue. */
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: var(--foreground);
+    accent-color: var(--brand);
   }
 
   /* Selected text is marked in the palette's own tint, not the system blue. */
@@ -336,7 +337,8 @@
     color: var(--foreground);
   }
 
-  /* Custom select styling */
+  /* The field of every dropdown: native selects (NativeSelect) and the
+     search pickers (SearchSelect) alike. */
   .form-select {
     /* 16px on phones like text fields, so iOS doesn't zoom in on focus. */
     @apply flex h-8 w-full rounded-md border border-input bg-transparent px-2.5 py-1 text-base outline-none transition-colors md:text-sm dark:bg-input/30;
@@ -344,11 +346,17 @@
     @apply disabled:pointer-events-none disabled:opacity-50;
     @apply aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+    /* The chevron the other dropdowns show (lucide chevron-down), in the
+       muted text color of each mode. */
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24'%3e%3cpath stroke='%2351555e' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m6 9 6 6 6-6'/%3e%3c/svg%3e");
     background-position: right 0.5rem center;
     background-repeat: no-repeat;
-    background-size: 1.25em 1.25em;
+    background-size: 1rem 1rem;
     padding-right: 2rem;
+  }
+
+  .dark .form-select {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24'%3e%3cpath stroke='%23828690' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m6 9 6 6 6-6'/%3e%3c/svg%3e");
   }
 
   .transition-field {

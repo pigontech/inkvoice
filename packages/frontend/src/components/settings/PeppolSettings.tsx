@@ -15,7 +15,9 @@ import { FormField } from "@/components/shared/FormField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -210,11 +212,9 @@ export function PeppolSettings() {
         <CardContent>
           <FormField label={t("peppol.master_toggle")} hint={t("peppol.master_toggle_hint")} group>
             <label className="flex items-center gap-2 h-9">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={peppolEnabled}
-                onChange={(e) => toggle("peppol_enabled", e.target.checked)}
-                className="rounded"
+                onCheckedChange={(checked) => toggle("peppol_enabled", checked)}
               />
               <span className="text-sm text-muted-foreground">
                 {t("peppol.master_toggle_label")}
@@ -232,10 +232,9 @@ export function PeppolSettings() {
             </CardHeader>
             <CardContent className="space-y-4">
               <FormField label={t("peppol.transport_label")} hint={t("peppol.transport_hint")}>
-                <select
+                <NativeSelect
                   value={settings.peppol_transport || "peppol-sh"}
                   onChange={(e) => save({ peppol_transport: e.target.value })}
-                  className="form-select"
                   disabled={transports.length === 0}
                 >
                   {transports.map((tr) => (
@@ -243,7 +242,7 @@ export function PeppolSettings() {
                       {tr.label} {tr.networks.join(", ")}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </FormField>
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">{t("peppol.credentials_status")}</span>
@@ -260,14 +259,13 @@ export function PeppolSettings() {
                 )}
               </div>
               <FormField label={t("peppol.environment_label")} hint={t("peppol.environment_hint")}>
-                <select
+                <NativeSelect
                   value={environment}
                   onChange={(e) => save({ peppol_environment: e.target.value })}
-                  className="form-select"
                 >
                   <option value="test">{t("peppol.environment_test")}</option>
                   <option value="live">{t("peppol.environment_live")}</option>
-                </select>
+                </NativeSelect>
               </FormField>
             </CardContent>
           </Card>
@@ -286,10 +284,9 @@ export function PeppolSettings() {
                       : t("peppol.sender_scheme_hint")
                   }
                 >
-                  <select
+                  <NativeSelect
                     value={settings.peppol_sender_scheme || suggestedScheme}
                     onChange={(e) => save({ peppol_sender_scheme: e.target.value })}
-                    className="form-select"
                   >
                     <option value="">{t("common.none")}</option>
                     {SCHEME_OPTIONS.map((o) => (
@@ -297,7 +294,7 @@ export function PeppolSettings() {
                         {o.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </FormField>
                 <FormField label={t("peppol.sender_id")} hint={t("peppol.sender_id_hint")}>
                   <Input
@@ -309,11 +306,9 @@ export function PeppolSettings() {
               </div>
               <FormField label={t("peppol.auto_send")} group>
                 <label className="flex items-center gap-2 h-9">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={settings.peppol_auto_send === "true"}
-                    onChange={(e) => toggle("peppol_auto_send", e.target.checked)}
-                    className="rounded"
+                    onCheckedChange={(checked) => toggle("peppol_auto_send", checked)}
                   />
                   <span className="text-sm text-muted-foreground">
                     {t("peppol.auto_send_hint")}
@@ -393,10 +388,9 @@ export function PeppolSettings() {
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <FormField label={t("peppol.receiver_scheme")}>
-                    <select
+                    <NativeSelect
                       value={wizard.scheme}
                       onChange={(e) => setWizard({ ...wizard, scheme: e.target.value })}
-                      className="form-select"
                     >
                       <option value="">{t("common.none")}</option>
                       {SCHEME_OPTIONS.map((o) => (
@@ -404,7 +398,7 @@ export function PeppolSettings() {
                           {o.label}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </FormField>
                   <FormField label={t("peppol.receiver_identifier")}>
                     <Input

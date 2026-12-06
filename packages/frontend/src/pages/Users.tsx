@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
@@ -424,13 +425,12 @@ function UserFormDialog({
             />
           </FormField>
           <FormField label={t("users.role")}>
-            <select
+            <NativeSelect
               value={form.role}
               onChange={(e) => {
                 const role = e.target.value;
                 setForm({ ...form, role, is_admin: role === "Owner" ? 1 : 0 });
               }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               disabled={form.role === "Owner" && user?.role === "Owner"}
             >
               <option value="Owner">Owner</option>
@@ -438,15 +438,13 @@ function UserFormDialog({
               <option value="Accountant">Accountant</option>
               <option value="Viewer">Viewer</option>
               <option value="ExternalAccountant">{t("users.role_external_accountant")}</option>
-            </select>
+            </NativeSelect>
           </FormField>
           <div className="flex gap-4">
             <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={!!form.is_active}
-                onChange={(e) => setForm({ ...form, is_active: e.target.checked ? 1 : 0 })}
-                className="rounded"
+                onCheckedChange={(checked) => setForm({ ...form, is_active: checked ? 1 : 0 })}
               />
               <span className="text-sm">{t("users.active_label")}</span>
             </label>

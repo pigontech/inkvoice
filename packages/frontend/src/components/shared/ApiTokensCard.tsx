@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -238,12 +239,7 @@ function CreateTokenDialog({
 
           <FormField label={t("api_tokens.scopes")} group>
             <label className="flex items-center gap-2 text-sm mb-2">
-              <input
-                type="checkbox"
-                className="rounded"
-                checked={fullAccess}
-                onChange={(e) => setFullAccess(e.target.checked)}
-              />
+              <Checkbox checked={fullAccess} onCheckedChange={setFullAccess} />
               <span>
                 {t("api_tokens.full_access")}
                 <span className="text-muted-foreground"> — {t("api_tokens.full_access_hint")}</span>
@@ -261,11 +257,10 @@ function CreateTokenDialog({
                           key={a}
                           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
                         >
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             className="h-3 w-3"
                             checked={scopes.has(`${r}:${a}`)}
-                            onChange={() => toggleScope(`${r}:${a}`)}
+                            onCheckedChange={() => toggleScope(`${r}:${a}`)}
                           />
                           {a === "read" ? t("api_tokens.scope_read") : t("api_tokens.scope_write")}
                         </label>

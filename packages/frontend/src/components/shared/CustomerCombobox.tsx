@@ -1,8 +1,7 @@
-import { ChevronsUpDown, Loader2, Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { NewCustomerDialog } from "@/components/shared/NewCustomerDialog";
-import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -202,11 +201,11 @@ export function CustomerCombobox({
           id={id}
           disabled={disabled}
           render={
-            <Button
+            // Drawn like the other dropdowns (form-select), chevron included.
+            <button
               type="button"
-              variant="outline"
               aria-invalid={error || undefined}
-              className={cn("w-full justify-between font-normal", className)}
+              className={cn("form-select items-center text-left", className)}
               {...aria}
             />
           }
@@ -214,7 +213,6 @@ export function CustomerCombobox({
           <span className={cn("truncate", !selected && "text-muted-foreground")}>
             {selected ? selected.name : value ? "…" : (noneLabel ?? t("invoices.select_customer"))}
           </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </PopoverTrigger>
         <PopoverContent className="w-(--anchor-width) min-w-72 p-0" initialFocus={inputRef}>
           <Command shouldFilter={false}>

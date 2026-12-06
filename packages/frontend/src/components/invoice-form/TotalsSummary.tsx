@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import type { InvoiceTotals } from "@/components/invoice-form/totals";
 import { type TaxDef, taxLabel } from "@/components/invoice-form/types";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { useTranslation } from "@/i18n";
 import { formatCurrency } from "@/lib/utils";
@@ -49,15 +50,15 @@ export function TotalsSummary({
       {discountType ? (
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground">{t("invoices.discount")}</span>
-          <select
+          <NativeSelect
             value={discountType}
             onChange={(e) => onDiscountChange(e.target.value, discountValue)}
             aria-label={t("invoice_form.discount_type")}
-            className="form-select ml-auto w-auto pr-7"
+            className="ml-auto w-auto pr-7"
           >
             <option value="percentage">%</option>
             <option value="amount">{t("common.fixed")}</option>
-          </select>
+          </NativeSelect>
           <NumberInput
             value={discountValue}
             min={0}

@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
@@ -964,10 +965,9 @@ export default function InvoiceForm({ onSave }: Props) {
               amount={totals.total}
             />
             <FormField label={t("invoice_form.language")}>
-              <select
+              <NativeSelect
                 value={form.locale}
                 onChange={(e) => setForm((f) => ({ ...f, locale: e.target.value }))}
-                className="form-select"
               >
                 <option value="">
                   {customer?.language
@@ -981,13 +981,12 @@ export default function InvoiceForm({ onSave }: Props) {
                     {localeName(code)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </FormField>
             <FormField label={t("invoice_form.template")}>
-              <select
+              <NativeSelect
                 value={form.template_id}
                 onChange={(e) => setForm((f) => ({ ...f, template_id: e.target.value }))}
-                className="form-select"
               >
                 <option value="">
                   {customerTemplate
@@ -1001,7 +1000,7 @@ export default function InvoiceForm({ onSave }: Props) {
                     {tp.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </FormField>
             <FormField label={t("tags.title")} hint={t("tags.hint")} className="md:col-span-2">
               <TagInput
@@ -1022,16 +1021,15 @@ export default function InvoiceForm({ onSave }: Props) {
                   >
                     {t("invoices.cash_discount_type")}
                   </Label>
-                  <select
+                  <NativeSelect
                     id={`${cashDiscountId}-type`}
                     value={form.cash_discount_type}
                     onChange={(e) => setForm((f) => ({ ...f, cash_discount_type: e.target.value }))}
-                    className="form-select"
                   >
                     <option value="">{t("common.none")}</option>
                     <option value="percentage">%</option>
                     <option value="amount">{t("common.fixed")}</option>
-                  </select>
+                  </NativeSelect>
                 </div>
                 {form.cash_discount_type && (
                   <>

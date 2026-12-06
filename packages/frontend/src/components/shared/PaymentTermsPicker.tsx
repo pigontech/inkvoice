@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { type TFunction, useTranslation } from "@/i18n";
 
 // Stored as this English text whatever the UI language: the backend prints a
@@ -57,7 +58,7 @@ export function PaymentTermsPicker({ value, onChange, id, ...aria }: Props) {
 
   return (
     <div className="flex gap-2">
-      <select
+      <NativeSelect
         id={id}
         {...aria}
         value={mode}
@@ -67,7 +68,7 @@ export function PaymentTermsPicker({ value, onChange, id, ...aria }: Props) {
           else if (next === CUSTOM_SENTINEL) onChange(value && !isPreset ? value : " ");
           else onChange(next);
         }}
-        className="form-select flex-1"
+        className="flex-1"
       >
         <option value="">{t("settings.payment_terms_none")}</option>
         {PRESET_VALUES.map((preset) => (
@@ -76,7 +77,7 @@ export function PaymentTermsPicker({ value, onChange, id, ...aria }: Props) {
           </option>
         ))}
         <option value={CUSTOM_SENTINEL}>{t("settings.payment_terms_custom")}</option>
-      </select>
+      </NativeSelect>
       {mode === CUSTOM_SENTINEL && (
         <Input
           className="flex-1"

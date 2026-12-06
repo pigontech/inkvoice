@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
 
 async function readPreviewErrorMessage(
@@ -157,12 +158,7 @@ export default function PublicInvoice() {
           <div className="flex flex-col items-center gap-3 py-6">
             {paymentMethods.some((m) => m.id === "stripe") && (
               <label className="flex items-start gap-2 max-w-md text-left text-sm text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={saveCard}
-                  onChange={(e) => setSaveCard(e.target.checked)}
-                  className="mt-1"
-                />
+                <Checkbox checked={saveCard} onCheckedChange={setSaveCard} className="mt-1" />
                 <span>
                   <span className="block font-medium text-foreground">
                     {t(sepaOffered ? "public.save_payment_details" : "public.save_card")}

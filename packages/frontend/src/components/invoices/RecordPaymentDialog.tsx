@@ -6,8 +6,10 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDirty } from "@/hooks/use-unsaved-changes";
@@ -169,12 +171,10 @@ export function RecordPaymentDialog({
           </FormField>
           {discountInfo.available && discountInfo.deadline && (
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={applyDiscount}
                 disabled={!discountEligible}
-                onChange={(e) => handleToggleDiscount(e.target.checked)}
-                className="rounded"
+                onCheckedChange={handleToggleDiscount}
               />
               <span>
                 <span className="font-medium">{t("record_payment.apply_cash_discount")}</span>{" "}
@@ -189,18 +189,14 @@ export function RecordPaymentDialog({
             </label>
           )}
           <FormField label={t("record_payment.method")}>
-            <select
-              value={method}
-              onChange={(e) => setMethod(e.target.value)}
-              className="form-select"
-            >
+            <NativeSelect value={method} onChange={(e) => setMethod(e.target.value)}>
               <option value="bank_transfer">{t("record_payment.method_bank")}</option>
               <option value="cash">{t("record_payment.method_cash")}</option>
               <option value="card">{t("record_payment.method_card")}</option>
               <option value="check">{t("record_payment.method_check")}</option>
               <option value="credit">{t("record_payment.method_credit")}</option>
               <option value="other">{t("record_payment.method_other")}</option>
-            </select>
+            </NativeSelect>
           </FormField>
           <FormField label={t("record_payment.reference")}>
             <Input

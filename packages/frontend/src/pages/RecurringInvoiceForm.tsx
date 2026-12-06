@@ -7,6 +7,8 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
@@ -161,10 +163,9 @@ export default function RecurringInvoiceForm() {
             label={t("recurring.template_invoice")}
             hint={t("recurring.template_invoice_hint")}
           >
-            <select
+            <NativeSelect
               value={templateInvoiceId}
               onChange={(e) => setTemplateInvoiceId(e.target.value)}
-              className="form-select"
             >
               <option value="">{t("recurring.select_invoice")}</option>
               {invoices.map((inv: any) => (
@@ -172,21 +173,17 @@ export default function RecurringInvoiceForm() {
                   {inv.invoice_number} — {inv.customer_name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </FormField>
 
           <div className="grid grid-cols-2 gap-4">
             <FormField label={t("recurring.frequency")}>
-              <select
-                value={frequency}
-                onChange={(e) => setFrequency(e.target.value)}
-                className="form-select"
-              >
+              <NativeSelect value={frequency} onChange={(e) => setFrequency(e.target.value)}>
                 <option value="daily">{t("recurring.freq_daily")}</option>
                 <option value="weekly">{t("recurring.freq_weekly")}</option>
                 <option value="monthly">{t("recurring.freq_monthly")}</option>
                 <option value="yearly">{t("recurring.freq_yearly")}</option>
-              </select>
+              </NativeSelect>
             </FormField>
             <FormField label={t("recurring.every_n_periods")}>
               <NumberInput value={intervalValue} min={1} integer onValueChange={setIntervalValue} />
@@ -212,23 +209,16 @@ export default function RecurringInvoiceForm() {
           </div>
 
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={autoSend}
-              onChange={(e) => setAutoSend(e.target.checked)}
-              className="rounded"
-            />
+            <Checkbox checked={autoSend} onCheckedChange={setAutoSend} />
             {t("recurring.auto_send")}
           </label>
 
           <div>
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={autoBill}
                 disabled={!hasSavedMethod}
-                onChange={(e) => setAutoBill(e.target.checked)}
-                className="rounded"
+                onCheckedChange={setAutoBill}
               />
               {t("recurring.auto_bill")}
             </label>

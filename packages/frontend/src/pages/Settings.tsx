@@ -6,6 +6,8 @@ import { api } from "@/api/client";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { ApiTokensCard } from "@/components/shared/ApiTokensCard";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CountryCombobox } from "@/components/shared/CountryCombobox";
+import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { DeviceSessionsCard } from "@/components/shared/DeviceSessionsCard";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
@@ -18,6 +20,7 @@ import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -26,13 +29,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/hooks/use-palette";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { type Language, languages, useTranslation } from "@/i18n";
-import { COUNTRIES } from "@/lib/countries";
 import { formatApiError } from "@/lib/format-api-error";
 import { safeLocale } from "@/lib/utils";
 import ProductSettings from "@/pages/ProductSettings";
@@ -427,50 +430,38 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="space-y-4">
               <FormField label={t("settings.language")} hint={t("settings.language_hint")}>
-                <select
+                <NativeSelect
                   value={pendingLanguage}
                   onChange={(e) => setPendingLanguage(e.target.value as Language)}
-                  className="form-select"
                 >
                   {(Object.entries(languages) as [Language, string][]).map(([code, name]) => (
                     <option key={code} value={code}>
                       {name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </FormField>
               <FormField
                 label={t("settings.default_theme")}
                 hint={t("settings.default_theme_hint")}
               >
-                <select
+                <NativeSelect
                   value={parsePalette(settings.default_palette) ?? BUILT_IN_PALETTE}
                   onChange={(e) => setSettings({ ...settings, default_palette: e.target.value })}
-                  className="form-select"
                 >
                   {PALETTES.map((p) => (
                     <option key={p.id} value={p.id}>
                       {t(p.labelKey)}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </FormField>
               <div className="grid grid-cols-2 gap-4">
                 <FormField label={t("settings.currency")}>
-                  <select
+                  <CurrencyCombobox
                     value={settings.currency || "USD"}
-                    onChange={(e) => setSettings({ ...settings, currency: e.target.value })}
-                    className="form-select"
-                  >
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
-                    <option value="GBP">GBP</option>
-                    <option value="TRY">TRY</option>
-                    <option value="JPY">JPY</option>
-                    <option value="CAD">CAD</option>
-                    <option value="AUD">AUD</option>
-                    <option value="CHF">CHF</option>
-                  </select>
+                    onChange={(code) => setSettings({ ...settings, currency: code })}
+                  />
                 </FormField>
                 <FormField label={t("settings.locale")} hint={t("settings.locale_hint")}>
                   <Input
@@ -485,17 +476,10 @@ export default function Settings() {
                   label={t("settings.base_currency")}
                   hint={t("settings.base_currency_hint")}
                 >
-                  <select
+                  <CurrencyCombobox
                     value={settings.base_currency || settings.currency || "USD"}
-                    onChange={(e) => setSettings({ ...settings, base_currency: e.target.value })}
-                    className="form-select"
-                  >
-                    {["USD", "EUR", "GBP", "TRY", "JPY", "CAD", "AUD", "CHF"].map((code) => (
-                      <option key={code} value={code}>
-                        {code}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(code) => setSettings({ ...settings, base_currency: code })}
+                  />
                 </FormField>
                 <FormField
                   label={t("settings.auto_fetch_rates")}
@@ -503,16 +487,14 @@ export default function Settings() {
                   group
                 >
                   <label className="flex items-center gap-2 h-9">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={settings.exchange_rate_auto_fetch === "true"}
-                      onChange={(e) =>
+                      onCheckedChange={(checked) =>
                         setSettings({
                           ...settings,
-                          exchange_rate_auto_fetch: e.target.checked ? "true" : "false",
+                          exchange_rate_auto_fetch: checked ? "true" : "false",
                         })
                       }
-                      className="rounded"
                     />
                     <span className="text-sm text-muted-foreground">
                       {t("settings.auto_fetch_rates_label")}
@@ -522,39 +504,36 @@ export default function Settings() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <FormField label={t("settings.date_format")}>
-                  <select
+                  <NativeSelect
                     value={settings.date_format || "YYYY-MM-DD"}
                     onChange={(e) => setSettings({ ...settings, date_format: e.target.value })}
-                    className="form-select"
                   >
                     <option value="YYYY-MM-DD">YYYY-MM-DD (2026-12-31)</option>
                     <option value="DD.MM.YYYY">DD.MM.YYYY (31.12.2026)</option>
                     <option value="DD/MM/YYYY">DD/MM/YYYY (31/12/2026)</option>
                     <option value="MM/DD/YYYY">MM/DD/YYYY (12/31/2026)</option>
-                  </select>
+                  </NativeSelect>
                 </FormField>
                 <FormField label={t("settings.number_format")}>
-                  <select
+                  <NativeSelect
                     value={settings.number_format || "1,000.00"}
                     onChange={(e) => setSettings({ ...settings, number_format: e.target.value })}
-                    className="form-select"
                   >
                     <option value="1,000.00">1,000.00 (US/UK)</option>
                     <option value="1.000,00">1.000,00 (EU)</option>
                     <option value="1 000,00">1 000,00 (FR)</option>
-                  </select>
+                  </NativeSelect>
                 </FormField>
               </div>
               <FormField
                 label={t("settings.fiscal_year_start")}
                 hint={t("settings.fiscal_year_start_hint")}
               >
-                <select
+                <NativeSelect
                   value={settings.fiscal_year_start_month || "1"}
                   onChange={(e) =>
                     setSettings({ ...settings, fiscal_year_start_month: e.target.value })
                   }
-                  className="form-select"
                 >
                   {Array.from({ length: 12 }, (_, i) => {
                     const monthName = new Intl.DateTimeFormat(safeLocale(settings.locale), {
@@ -566,7 +545,7 @@ export default function Settings() {
                       </option>
                     );
                   })}
-                </select>
+                </NativeSelect>
               </FormField>
             </CardContent>
           </Card>
@@ -582,16 +561,14 @@ export default function Settings() {
                 group
               >
                 <label className="flex items-center gap-2 h-9">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={settings.einvoice_enabled === "true"}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       setSettings({
                         ...settings,
-                        einvoice_enabled: e.target.checked ? "true" : "false",
+                        einvoice_enabled: checked ? "true" : "false",
                       })
                     }
-                    className="rounded"
                   />
                   <span className="text-sm text-muted-foreground">
                     {t("settings.einvoice_enabled_checkbox")}
@@ -620,20 +597,11 @@ export default function Settings() {
                     </div>
                   </div>
                   <FormField label={t("settings.einvoice_country")}>
-                    <select
+                    <CountryCombobox
                       value={settings.company_country || ""}
-                      onChange={(e) =>
-                        setSettings({ ...settings, company_country: e.target.value })
-                      }
-                      className="form-select"
-                    >
-                      <option value="">{t("settings.einvoice_select_country")}</option>
-                      {COUNTRIES.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {language === "tr" ? c.tr : c.en}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(code) => setSettings({ ...settings, company_country: code })}
+                      placeholder={t("settings.einvoice_select_country")}
+                    />
                   </FormField>
                   <FormField
                     label={t("settings.einvoice_tax_number")}
@@ -649,29 +617,26 @@ export default function Settings() {
                     label={t("settings.einvoice_format_label")}
                     hint={t("settings.einvoice_format_hint")}
                   >
-                    <select
+                    <NativeSelect
                       value={settings.einvoice_format || "zugferd"}
                       onChange={(e) =>
                         setSettings({ ...settings, einvoice_format: e.target.value })
                       }
-                      className="form-select"
                     >
                       <option value="zugferd">{t("settings.einvoice_format_zugferd")}</option>
                       <option value="xrechnung">{t("settings.einvoice_format_xrechnung")}</option>
-                    </select>
+                    </NativeSelect>
                   </FormField>
                   <FormField label={t("settings.einvoice_kleinunternehmer_label")} group>
                     <label className="flex items-center gap-2 h-9">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={settings.einvoice_kleinunternehmer === "true"}
-                        onChange={(e) =>
+                        onCheckedChange={(checked) =>
                           setSettings({
                             ...settings,
-                            einvoice_kleinunternehmer: e.target.checked ? "true" : "false",
+                            einvoice_kleinunternehmer: checked ? "true" : "false",
                           })
                         }
-                        className="rounded"
                       />
                       <span className="text-sm text-muted-foreground">
                         {t("settings.einvoice_kleinunternehmer_checkbox")}
@@ -1038,13 +1003,12 @@ export default function Settings() {
                 </div>
                 {settings.watermark_image && (
                   <label className="mt-3 inline-flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={settings.watermark_enabled === "true"}
-                      onChange={(e) =>
+                      onCheckedChange={(checked) =>
                         setSettings({
                           ...settings,
-                          watermark_enabled: e.target.checked ? "true" : "false",
+                          watermark_enabled: checked ? "true" : "false",
                         })
                       }
                     />
@@ -1064,13 +1028,12 @@ export default function Settings() {
 
               <FormField label={t("settings.pdf_qr_code")} group>
                 <label className="inline-flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={settings.pdf_qr_code_enabled === "true"}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       setSettings({
                         ...settings,
-                        pdf_qr_code_enabled: e.target.checked ? "true" : "false",
+                        pdf_qr_code_enabled: checked ? "true" : "false",
                       })
                     }
                     disabled={!settings.public_url}
@@ -1084,13 +1047,12 @@ export default function Settings() {
 
               <FormField label={t("settings.epc_qr_code")} group>
                 <label className="inline-flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={settings.pdf_epc_qr_enabled === "true"}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       setSettings({
                         ...settings,
-                        pdf_epc_qr_enabled: e.target.checked ? "true" : "false",
+                        pdf_epc_qr_enabled: checked ? "true" : "false",
                       })
                     }
                     disabled={!settings.company_iban}
@@ -1206,27 +1168,25 @@ export default function Settings() {
                   />
                 </FormField>
                 <FormField label={t("settings.prices_include_tax")}>
-                  <select
+                  <NativeSelect
                     value={settings.prices_include_tax || "false"}
                     onChange={(e) =>
                       setSettings({ ...settings, prices_include_tax: e.target.value })
                     }
-                    className="form-select"
                   >
                     <option value="false">{t("common.no")}</option>
                     <option value="true">{t("common.yes")}</option>
-                  </select>
+                  </NativeSelect>
                 </FormField>
               </div>
               <FormField label={t("settings.tax_rounding_mode")}>
-                <select
+                <NativeSelect
                   value={settings.tax_rounding_mode || "line"}
                   onChange={(e) => setSettings({ ...settings, tax_rounding_mode: e.target.value })}
-                  className="form-select"
                 >
                   <option value="line">{t("settings.rounding_per_line")}</option>
                   <option value="total">{t("settings.rounding_on_total")}</option>
-                </select>
+                </NativeSelect>
               </FormField>
             </CardContent>
           </Card>
@@ -1336,17 +1296,16 @@ export default function Settings() {
                     label={t("settings.tax_category")}
                     hint={t("settings.tax_category_hint")}
                   >
-                    <select
+                    <NativeSelect
                       value={taxForm.category_code}
                       onChange={(e) => setTaxForm({ ...taxForm, category_code: e.target.value })}
-                      className="form-select"
                     >
                       {(["S", "Z", "E", "AE", "K", "G", "O"] as const).map((code) => (
                         <option key={code} value={code}>
                           {t(`settings.tax_category_${code.toLowerCase()}` as never)}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </FormField>
                 )}
               </div>
@@ -1491,16 +1450,14 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="space-y-4">
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={settings.notify_on_invoice_view === "true"}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setSettings({
                       ...settings,
-                      notify_on_invoice_view: e.target.checked ? "true" : "false",
+                      notify_on_invoice_view: checked ? "true" : "false",
                     })
                   }
-                  className="rounded"
                 />
                 {t("settings.notify_on_invoice_view")}
               </label>
@@ -1522,30 +1479,27 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">{t("settings.stripe_info")}</p>
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={settings.stripe_enabled === "true"}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setSettings({
                       ...settings,
-                      stripe_enabled: e.target.checked ? "true" : "false",
+                      stripe_enabled: checked ? "true" : "false",
                     })
                   }
-                  className="rounded"
                 />
                 {t("settings.stripe_enable")}
               </label>
               <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={settings.stripe_sepa_enabled === "true"}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setSettings({
                       ...settings,
-                      stripe_sepa_enabled: e.target.checked ? "true" : "false",
+                      stripe_sepa_enabled: checked ? "true" : "false",
                     })
                   }
-                  className="rounded mt-0.5"
+                  className="mt-0.5"
                 />
                 <span>
                   <span className="block">{t("settings.stripe_sepa_enable")}</span>
@@ -1564,16 +1518,14 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">{t("settings.paypal_info")}</p>
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={settings.paypal_enabled === "true"}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setSettings({
                       ...settings,
-                      paypal_enabled: e.target.checked ? "true" : "false",
+                      paypal_enabled: checked ? "true" : "false",
                     })
                   }
-                  className="rounded"
                 />
                 {t("settings.paypal_enable")}
               </label>
@@ -1605,16 +1557,14 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="space-y-4">
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={settings.late_fee_enabled === "true"}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setSettings({
                       ...settings,
-                      late_fee_enabled: e.target.checked ? "true" : "false",
+                      late_fee_enabled: checked ? "true" : "false",
                     })
                   }
-                  className="rounded"
                 />
                 {t("settings.enable_late_fees")}
               </label>
@@ -1622,16 +1572,15 @@ export default function Settings() {
                 <>
                   <div className="grid grid-cols-2 gap-4">
                     <FormField label={t("settings.fee_type")}>
-                      <select
+                      <NativeSelect
                         value={settings.late_fee_type || "percentage"}
                         onChange={(e) =>
                           setSettings({ ...settings, late_fee_type: e.target.value })
                         }
-                        className="form-select"
                       >
                         <option value="percentage">{t("settings.fee_type_percentage")}</option>
                         <option value="fixed">{t("settings.fee_type_fixed")}</option>
-                      </select>
+                      </NativeSelect>
                     </FormField>
                     <FormField label={t("settings.fee_value")}>
                       <NumberInput
@@ -1656,16 +1605,15 @@ export default function Settings() {
                       />
                     </FormField>
                     <FormField label={t("settings.fee_frequency")}>
-                      <select
+                      <NativeSelect
                         value={settings.late_fee_frequency || "once"}
                         onChange={(e) =>
                           setSettings({ ...settings, late_fee_frequency: e.target.value })
                         }
-                        className="form-select"
                       >
                         <option value="once">{t("settings.fee_once")}</option>
                         <option value="monthly">{t("settings.fee_monthly")}</option>
-                      </select>
+                      </NativeSelect>
                     </FormField>
                   </div>
                 </>

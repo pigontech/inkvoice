@@ -7,8 +7,10 @@ import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDirty } from "@/hooks/use-unsaved-changes";
@@ -304,15 +306,11 @@ function ReminderRuleDialog({
           </FormField>
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t("reminder_rules.field_when")}>
-              <select
-                className="form-select"
-                value={type}
-                onChange={(e) => changeType(e.target.value as RuleType)}
-              >
+              <NativeSelect value={type} onChange={(e) => changeType(e.target.value as RuleType)}>
                 <option value="before_due">{t("reminder_rules.before_due")}</option>
                 <option value="on_due">{t("reminder_rules.on_due")}</option>
                 <option value="after_due">{t("reminder_rules.after_due")}</option>
-              </select>
+              </NativeSelect>
             </FormField>
             {type !== "on_due" && (
               <FormField label={t("reminder_rules.field_days")}>
@@ -321,15 +319,14 @@ function ReminderRuleDialog({
             )}
           </div>
           <FormField label={t("reminder_rules.field_audience")}>
-            <select
-              className="form-select"
+            <NativeSelect
               value={viewCondition}
               onChange={(e) => setViewCondition(e.target.value as ViewCondition)}
             >
               <option value="any">{t("reminder_rules.audience_any")}</option>
               <option value="not_viewed">{t("reminder_rules.audience_not_viewed")}</option>
               <option value="viewed">{t("reminder_rules.audience_viewed")}</option>
-            </select>
+            </NativeSelect>
           </FormField>
           <FormField label={t("reminder_rules.field_subject")}>
             <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
@@ -352,12 +349,7 @@ function ReminderRuleDialog({
             <p className="mt-2 text-sm whitespace-pre-line break-words">{fill(body)}</p>
           </section>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="rounded"
-              checked={active}
-              onChange={(e) => setActive(e.target.checked)}
-            />
+            <Checkbox checked={active} onCheckedChange={setActive} />
             {t("reminder_rules.field_active")}
           </label>
         </div>

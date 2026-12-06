@@ -7,8 +7,10 @@ import { usePageTrail } from "@/components/layout/page-trail";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
@@ -213,11 +215,7 @@ export default function ProductForm({ onSave }: Props) {
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <FormField label={t("products.unit")}>
-                <select
-                  value={form.unit}
-                  onChange={(e) => setField("unit", e.target.value)}
-                  className="form-select"
-                >
+                <NativeSelect value={form.unit} onChange={(e) => setField("unit", e.target.value)}>
                   {builtinUnitsFirst(units.map((u) => u.name)).map((name) => {
                     const unit = units.find((u) => u.name === name);
                     // A built-in unit shows its translated name alone; a unit someone
@@ -232,26 +230,24 @@ export default function ProductForm({ onSave }: Props) {
                       </option>
                     );
                   })}
-                </select>
+                </NativeSelect>
               </FormField>
               <FormField label={t("products.category")}>
-                <select
+                <NativeSelect
                   value={form.category}
                   onChange={(e) => setField("category", e.target.value)}
-                  className="form-select"
                 >
                   {categoryNames.map((name) => (
                     <option key={name} value={name}>
                       {categoryLabel(name)}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </FormField>
               <FormField label={t("products.default_tax")}>
-                <select
+                <NativeSelect
                   value={form.tax_id}
                   onChange={(e) => setField("tax_id", e.target.value)}
-                  className="form-select"
                 >
                   <option value="">{t("products.no_default_tax")}</option>
                   {taxDefs.map((td: any) => (
@@ -259,17 +255,15 @@ export default function ProductForm({ onSave }: Props) {
                       {taxLabel(td)}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </FormField>
             </div>
 
             <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
+              <Checkbox
                 id="is_active"
                 checked={!!form.is_active}
-                onChange={(e) => setForm({ ...form, is_active: e.target.checked ? 1 : 0 })}
-                className="rounded"
+                onCheckedChange={(checked) => setForm({ ...form, is_active: checked ? 1 : 0 })}
               />
               <Label htmlFor="is_active" className="text-sm font-normal">
                 {t("common.active")}

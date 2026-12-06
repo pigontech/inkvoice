@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 
@@ -225,8 +226,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                         {preview.sample_rows[0]?.[i] ?? ""}
                       </td>
                       <td className="p-2">
-                        <select
-                          className="bg-background border border-input rounded px-2 py-1 text-sm w-full"
+                        <NativeSelect
                           value={mapping[String(i)] ?? ""}
                           onChange={(e) => {
                             const v = e.target.value;
@@ -244,7 +244,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                               {f}
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </td>
                     </tr>
                   ))}

@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { usePageTrail } from "@/components/layout/page-trail";
+import { CountryCombobox } from "@/components/shared/CountryCombobox";
+import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -12,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   Table,
   TableBody,
@@ -24,7 +27,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { isEmail, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { COUNTRIES } from "@/lib/countries";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { sumOutstanding } from "@/lib/outstanding";
@@ -37,7 +39,7 @@ interface Props {
 }
 
 export default function CustomerForm({ onSave }: Props) {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
   const franceEnabled = useSettingsStore((s) => s.settings.france_enabled === "true");
@@ -304,23 +306,15 @@ export default function CustomerForm({ onSave }: Props) {
 
               <div className="grid grid-cols-2 gap-4">
                 <FormField label={t("customers.country")} error={getError("country")}>
-                  <select
+                  <CountryCombobox
                     value={form.country}
-                    onChange={(e) => {
-                      const newForm = { ...form, country: e.target.value };
+                    onChange={(code) => {
+                      const newForm = { ...form, country: code };
                       setForm(newForm);
                       onChange("country" as any, newForm as any);
                     }}
-                    className="form-select"
-                  >
-                    <option value="">{t("customers.select_country")}</option>
-                    {COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {/* Curated names exist for en/tr; other UI languages fall back to English. */}
-                        {language === "tr" ? c.tr : c.en}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder={t("customers.select_country")}
+                  />
                 </FormField>
                 <FormField label={t("customers.tax_id")}>
                   <Input value={form.tax_id} onChange={set("tax_id")} />
@@ -328,10 +322,9 @@ export default function CustomerForm({ onSave }: Props) {
               </div>
 
               <FormField label={t("customers.language")} hint={t("customers.language_hint")}>
-                <select
+                <NativeSelect
                   value={form.language}
                   onChange={(e) => setForm({ ...form, language: e.target.value })}
-                  className="form-select"
                 >
                   <option value="">{t("customers.language_default")}</option>
                   <option value="en-US">English (US)</option>
@@ -343,35 +336,27 @@ export default function CustomerForm({ onSave }: Props) {
                   <option value="it-IT">Italiano</option>
                   <option value="pt-PT">Português</option>
                   <option value="nl-NL">Nederlands</option>
-                </select>
+                </NativeSelect>
               </FormField>
 
               <FormField
                 label={t("customers.default_currency")}
                 hint={t("customers.default_currency_hint")}
               >
-                <select
+                <CurrencyCombobox
                   value={form.currency}
-                  onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                  className="form-select"
-                >
-                  <option value="">{t("customers.default_currency_inherit")}</option>
-                  {["USD", "EUR", "GBP", "TRY", "JPY", "CAD", "AUD", "CHF"].map((code) => (
-                    <option key={code} value={code}>
-                      {code}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(code) => setForm({ ...form, currency: code })}
+                  noneLabel={t("customers.default_currency_inherit")}
+                />
               </FormField>
 
               <FormField
                 label={t("customers.default_template")}
                 hint={t("customers.default_template_hint")}
               >
-                <select
+                <NativeSelect
                   value={form.default_template_id}
                   onChange={(e) => setForm({ ...form, default_template_id: e.target.value })}
-                  className="form-select"
                 >
                   <option value="">{t("customers.default_template_inherit")}</option>
                   {templates.map((tpl) => (
@@ -379,7 +364,7 @@ export default function CustomerForm({ onSave }: Props) {
                       {tpl.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </FormField>
             </CardContent>
           </Card>
@@ -394,16 +379,15 @@ export default function CustomerForm({ onSave }: Props) {
                   label={t("customers.einvoice_format")}
                   hint={t("customers.einvoice_format_hint")}
                 >
-                  <select
+                  <NativeSelect
                     value={form.einvoice_format}
                     onChange={(e) => setForm({ ...form, einvoice_format: e.target.value })}
-                    className="form-select"
                   >
                     <option value="">{t("customers.einvoice_format_inherit")}</option>
                     <option value="zugferd">ZUGFeRD 2.2</option>
                     <option value="xrechnung">XRechnung (UBL)</option>
                     <option value="peppol">PEPPOL BIS 3.0</option>
-                  </select>
+                  </NativeSelect>
                 </FormField>
                 <FormField label={t("customers.tax_number")} hint={t("customers.tax_number_hint")}>
                   <Input

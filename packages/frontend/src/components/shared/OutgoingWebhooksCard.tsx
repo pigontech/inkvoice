@@ -16,8 +16,10 @@ import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
@@ -379,8 +381,7 @@ function WebhookDialog({
             />
           </FormField>
           <FormField label={t("webhooks.field_preset")}>
-            <select
-              className="form-select"
+            <NativeSelect
               value={preset}
               onChange={(e) => {
                 setPreset(e.target.value);
@@ -389,7 +390,7 @@ function WebhookDialog({
             >
               <option value="generic">{t("webhooks.preset_generic")}</option>
               <option value="slack">{t("webhooks.preset_slack")}</option>
-            </select>
+            </NativeSelect>
           </FormField>
           <FormField
             label={t("webhooks.field_url")}
@@ -413,11 +414,10 @@ function WebhookDialog({
                       : "border-border bg-background text-muted-foreground"
                   }`}
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     className="h-3 w-3"
                     checked={events.includes(e)}
-                    onChange={() => toggleEvent(e)}
+                    onCheckedChange={() => toggleEvent(e)}
                   />
                   {e}
                 </label>
@@ -425,12 +425,7 @@ function WebhookDialog({
             </div>
           </FormField>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="rounded"
-              checked={active}
-              onChange={(e) => setActive(e.target.checked)}
-            />
+            <Checkbox checked={active} onCheckedChange={setActive} />
             {t("webhooks.field_active")}
           </label>
         </div>

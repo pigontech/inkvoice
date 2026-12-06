@@ -11,6 +11,7 @@ import {
   taxLabel,
 } from "@/components/invoice-form/types";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { useTranslation } from "@/i18n";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -148,18 +149,18 @@ export function LineItemRow({
               aria-invalid={!!errors[`item_${index}_quantity`]}
               className="min-w-0 rounded-r-none text-right"
             />
-            <select
+            <NativeSelect
               value={item.unit}
               onChange={(e) => onUpdate(index, "unit", e.target.value)}
               aria-label={t("invoices.unit")}
-              className="form-select w-auto max-w-[5.5rem] shrink-0 rounded-l-none border-l-0 pr-6 pl-2 text-xs text-muted-foreground"
+              className="w-auto max-w-[5.5rem] shrink-0 rounded-l-none border-l-0 pr-6 pl-2 text-xs text-muted-foreground"
             >
               {LINE_UNITS.map((unit) => (
                 <option key={unit} value={unit}>
                   {t(`invoices.unit_${unit}`)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </div>
 
@@ -188,12 +189,12 @@ export function LineItemRow({
           >
             {t("invoices.tax")}
           </label>
-          <select
+          <NativeSelect
             id={fieldId("tax")}
             value={item.tax_id || noTaxDef?.id || ""}
             onChange={(e) => onUpdate(index, "tax_id", e.target.value)}
             title={taxTitle}
-            className="form-select truncate pr-6"
+            className="truncate pr-6"
           >
             {!noTaxDef && <option value="">{t("invoices.no_tax")}</option>}
             {item.tax_id && !taxDefs.some((td) => td.id === item.tax_id) && (
@@ -205,7 +206,7 @@ export function LineItemRow({
                 {taxLabel(td)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
 
         <div className="flex h-8 items-center justify-end gap-2 self-end text-sm font-semibold tabular-nums [grid-area:amount] @min-[600px]/items:self-auto">

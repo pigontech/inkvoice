@@ -3,10 +3,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n";
 import { detectDefaultCountry, findPresetByCountry, REGION_PRESETS } from "@/i18n/region-presets";
 import { formatApiError } from "@/lib/format-api-error";
@@ -138,7 +140,7 @@ export default function OnboardingWizard() {
                   {t("settings.onboarding_region_hint")}
                 </p>
                 <FormField label={t("settings.onboarding_country")}>
-                  <select
+                  <NativeSelect
                     value={country}
                     onChange={(e) => {
                       const next = e.target.value;
@@ -150,7 +152,6 @@ export default function OnboardingWizard() {
                         setDateFormat(preset.date_format);
                       }
                     }}
-                    className="form-select"
                     // biome-ignore lint/a11y/noAutofocus: intentional focus on wizard step entry
                     autoFocus
                   >
@@ -159,11 +160,11 @@ export default function OnboardingWizard() {
                         {p.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </FormField>
                 <div className="grid grid-cols-2 gap-4">
                   <FormField label={t("settings.currency")}>
-                    <Input value={currency} onChange={(e) => setCurrency(e.target.value)} />
+                    <CurrencyCombobox value={currency} onChange={setCurrency} />
                   </FormField>
                   <FormField label={t("settings.locale")}>
                     <Input
