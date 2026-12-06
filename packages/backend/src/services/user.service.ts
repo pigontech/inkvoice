@@ -178,8 +178,19 @@ export function deleteUser(
     return { success: false, error: "Cannot delete the last admin user" };
   }
 
-  db.run("DELETE FROM user_permissions WHERE user_id = ?", [id]);
-  db.run("DELETE FROM users WHERE id = ?", [id]);
+  db.transaction(() => {
+    // The activity log keeps what the user did, under their name; its link
+    // to the account would otherwise block the delete.
+    const user = db.query("SELECT username FROM users WHERE id = ?").get(id) as {
+      username: string;
+    } | null;
+    db.run(
+      "UPDATE activity_log SET user_name = COALESCE(NULLIF(user_name, ''), ?), user_id = NULL WHERE user_id = ?",
+      [user?.username ?? null, id],
+    );
+    db.run("DELETE FROM user_permissions WHERE user_id = ?", [id]);
+    db.run("DELETE FROM users WHERE id = ?", [id]);
+  })();
   return { success: true };
 }
 
