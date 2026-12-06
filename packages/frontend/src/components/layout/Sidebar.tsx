@@ -49,6 +49,7 @@ import { useCan } from "@/hooks/use-can";
 import { PALETTES, parsePalette, usePalette } from "@/hooks/use-palette";
 import { type Theme, useTheme } from "@/hooks/use-theme";
 import { useTranslation } from "@/i18n";
+import { roleName, userRole } from "@/lib/roles";
 import { type UpdateCheck, updateIndicator } from "@/lib/update-check";
 import { cn } from "@/lib/utils";
 import { APP_VERSION } from "@/lib/version";
@@ -353,10 +354,8 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
                       {user?.display_name || user?.username}
                     </div>
                     <div className="truncate text-[11px] leading-[14px] text-muted-foreground">
-                      {/* Match the Users table: show the RBAC role when present. */}
-                      {user?.role === "ExternalAccountant"
-                        ? t("users.role_external_accountant_short")
-                        : user?.role || (user?.is_admin ? "Admin" : "User")}
+                      {/* Named as in the Users table. */}
+                      {roleName(userRole(user), t)}
                     </div>
                   </div>
                   <ChevronsUpDown className="mr-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />

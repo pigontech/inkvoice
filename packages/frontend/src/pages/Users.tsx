@@ -1,5 +1,5 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
@@ -16,11 +16,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { ROLES, type Role, roleDescription, roleName, userRole } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 
 export default function Users() {
@@ -207,20 +208,12 @@ export default function Users() {
                 <TableCell>{u.display_name || "-"}</TableCell>
                 <TableCell>{u.email || "-"}</TableCell>
                 <TableCell>
-                  {u.role ? (
-                    <Badge
-                      variant={u.role === "Owner" ? "default" : "secondary"}
-                      title={t("users.role")}
-                    >
-                      {u.role === "ExternalAccountant"
-                        ? t("users.role_external_accountant")
-                        : u.role}
-                    </Badge>
-                  ) : (
-                    <Badge variant={u.is_admin ? "default" : "secondary"}>
-                      {u.is_admin ? t("common.admin") : t("common.user")}
-                    </Badge>
-                  )}
+                  <Badge
+                    variant={userRole(u) === "Owner" ? "default" : "secondary"}
+                    title={t("users.role")}
+                  >
+                    {roleName(userRole(u), t)}
+                  </Badge>
                 </TableCell>
                 <TableCell>
                   <Badge
@@ -327,7 +320,7 @@ function UserFormDialog({
     password: "",
     is_admin: user?.is_admin ? 1 : 0,
     is_active: user?.is_active ?? 1,
-    role: user?.role || (user?.is_admin ? "Owner" : "Viewer"),
+    role: userRole(user),
   });
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -424,22 +417,11 @@ function UserFormDialog({
               aria-invalid={!!errors.password}
             />
           </FormField>
-          <FormField label={t("users.role")}>
-            <NativeSelect
-              value={form.role}
-              onChange={(e) => {
-                const role = e.target.value;
-                setForm({ ...form, role, is_admin: role === "Owner" ? 1 : 0 });
-              }}
-              disabled={form.role === "Owner" && user?.role === "Owner"}
-            >
-              <option value="Owner">Owner</option>
-              <option value="Admin">Admin</option>
-              <option value="Accountant">Accountant</option>
-              <option value="Viewer">Viewer</option>
-              <option value="ExternalAccountant">{t("users.role_external_accountant")}</option>
-            </NativeSelect>
-          </FormField>
+          <RolePicker
+            value={form.role}
+            onChange={(role) => setForm({ ...form, role, is_admin: role === "Owner" ? 1 : 0 })}
+            locked={form.role === "Owner" && user?.role === "Owner"}
+          />
           <div className="flex gap-4">
             <label className="flex items-center gap-2">
               <Checkbox
@@ -460,5 +442,57 @@ function UserFormDialog({
         </form>
       </DialogContent>
     </FormDialog>
+  );
+}
+
+/** The roles as cards, each saying what the role may do. */
+function RolePicker({
+  value,
+  onChange,
+  locked,
+}: {
+  value: string;
+  onChange: (role: Role) => void;
+  /** An owner's role can't be changed here. */
+  locked: boolean;
+}) {
+  const { t } = useTranslation();
+  const name = useId();
+  return (
+    <FormField
+      label={t("users.role")}
+      hint={locked ? t("users.owner_role_locked") : undefined}
+      group
+    >
+      <div className="grid gap-1.5">
+        {ROLES.map((role) => (
+          <label
+            key={role}
+            className={cn(
+              "flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors hover:bg-accent/50",
+              "has-[:checked]:border-primary has-[:checked]:bg-primary/5",
+              "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
+              "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:disabled]:hover:bg-transparent",
+            )}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={role}
+              checked={value === role}
+              onChange={() => onChange(role)}
+              disabled={locked}
+              className="mt-0.5 size-4 shrink-0 accent-primary"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium leading-5">{roleName(role, t)}</span>
+              <span className="block text-xs text-muted-foreground">
+                {roleDescription(role, t)}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </FormField>
   );
 }
