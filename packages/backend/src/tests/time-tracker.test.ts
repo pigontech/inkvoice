@@ -105,6 +105,40 @@ describe("time-tracker entries and timer", () => {
     expect(e.user_id).toBe(alice.userId);
   });
 
+  test("moving or resizing an entry keeps its end in step", () => {
+    const e = createEntry(alice.userId, {
+      project_id: projectId,
+      started_at: "2026-01-05T09:00:00.000Z",
+      duration_seconds: 3600,
+    });
+    expect(e.ended_at).toBe("2026-01-05T10:00:00.000Z");
+    // A new length moves the end.
+    expect(updateEntry(alice, e.id, { duration_seconds: 5400 })?.ended_at).toBe(
+      "2026-01-05T10:30:00.000Z",
+    );
+    // A moved start keeps the length.
+    const moved = updateEntry(alice, e.id, { started_at: "2026-01-05T13:00:00.000Z" });
+    expect(moved?.duration_seconds).toBe(5400);
+    expect(moved?.ended_at).toBe("2026-01-05T14:30:00.000Z");
+    // Both at once, as the entry dialog sends them.
+    const both = updateEntry(alice, e.id, {
+      started_at: "2026-01-04T22:30:00.000Z",
+      duration_seconds: 2700,
+    });
+    expect(both?.ended_at).toBe("2026-01-04T23:15:00.000Z");
+    // A given end sets the length.
+    expect(
+      updateEntry(alice, e.id, { ended_at: "2026-01-05T00:30:00.000Z" })?.duration_seconds,
+    ).toBe(7200);
+    // Saving what is there changes nothing.
+    const same = updateEntry(alice, e.id, {
+      started_at: "2026-01-04T22:30:00.000Z",
+      duration_seconds: 7200,
+    });
+    expect(same?.ended_at).toBe("2026-01-05T00:30:00.000Z");
+    deleteEntry(alice, e.id);
+  });
+
   test("timer start/stop rounds are per user", () => {
     const t = startTimer(alice.userId, { project_id: projectId });
     expect(t.ended_at).toBeNull();

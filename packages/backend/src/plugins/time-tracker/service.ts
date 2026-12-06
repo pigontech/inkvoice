@@ -269,14 +269,30 @@ export function updateEntry(actor: Actor, id: string, input: EntryUpdateInput): 
   if (blocked) throw new Error(blocked);
   const db = getDb();
   const startedAt = input.started_at ?? existing.started_at;
-  const { ended_at, duration_seconds } =
-    input.ended_at !== undefined || input.duration_seconds !== undefined || input.started_at
-      ? normalizeDuration(
-          startedAt,
-          input.ended_at !== undefined ? input.ended_at : existing.ended_at,
-          input.duration_seconds !== undefined ? input.duration_seconds : existing.duration_seconds,
-        )
-      : { ended_at: existing.ended_at, duration_seconds: existing.duration_seconds };
+  let { ended_at, duration_seconds } = existing;
+  if (input.ended_at !== undefined) {
+    // An end that is given wins; the length follows it unless one is given too.
+    ({ ended_at, duration_seconds } = normalizeDuration(
+      startedAt,
+      input.ended_at,
+      input.duration_seconds,
+    ));
+  } else if (input.duration_seconds === null) {
+    ({ ended_at, duration_seconds } = normalizeDuration(startedAt, existing.ended_at, null));
+  } else if (
+    input.duration_seconds !== undefined &&
+    input.duration_seconds !== existing.duration_seconds
+  ) {
+    // A new length moves the end.
+    ({ ended_at, duration_seconds } = normalizeDuration(startedAt, null, input.duration_seconds));
+  } else if (startedAt !== existing.started_at && existing.duration_seconds != null) {
+    // A moved start keeps the length and takes the end along.
+    ({ ended_at, duration_seconds } = normalizeDuration(
+      startedAt,
+      null,
+      existing.duration_seconds,
+    ));
+  }
   db.run(
     `UPDATE tt_time_entries
        SET project_id = ?, description = ?, started_at = ?, ended_at = ?,
