@@ -1691,5 +1691,10 @@
     "discard_title": "Discard this draft?",
     "discard_description": "The quote is deleted and can't be restored.",
     "draft_discarded": "Draft discarded"
+  },
+  "customer_picker": {
+    "searching": "Searching…",
+    "list_cut": "Showing the latest {{shown}}. Type to find any customer.",
+    "none": "No customer"
   }
 }

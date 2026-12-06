@@ -1,4 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "@/api/client";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/i18n";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -11,6 +14,9 @@ export interface CatalogProduct {
   unit?: string | null;
   tax_id?: string | null;
 }
+
+/** The most products one list request returns; the API caps pages at this size. */
+export const CATALOG_PAGE = 100;
 
 function matchesQuery(product: CatalogProduct, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -52,10 +58,39 @@ export function ItemField({
   ...aria
 }: ItemFieldProps) {
   const { t } = useTranslation();
+  // A full first page may hide more products: then typing also asks the server.
+  const catalogCut = products.length >= CATALOG_PAGE;
+  const query = useDebouncedValue(value.trim(), 250);
+  const [found, setFound] = useState<CatalogProduct[]>([]);
+
+  useEffect(() => {
+    if (!catalogCut || query.length < 2) {
+      setFound([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .listProducts({ search: query, active: "true", limit: "20" })
+      .then((r) => {
+        if (!cancelled) setFound(r.data.items ?? []);
+      })
+      .catch(() => {
+        // The loaded products still match.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogCut, query]);
+
+  const items = useMemo(() => {
+    if (found.length === 0) return products;
+    const ids = new Set(products.map((p) => p.id));
+    return [...products, ...found.filter((p) => !ids.has(p.id))];
+  }, [products, found]);
 
   return (
     <Autocomplete.Root
-      items={products}
+      items={items}
       value={value}
       onValueChange={(next, details) => {
         // Picking an entry is handled by onPick, which writes the full description.

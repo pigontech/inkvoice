@@ -1691,5 +1691,10 @@
     "discard_title": "Abandonner ce brouillon ?",
     "discard_description": "Le devis est supprimé et ne peut pas être restauré.",
     "draft_discarded": "Brouillon abandonné"
+  },
+  "customer_picker": {
+    "searching": "Recherche…",
+    "list_cut": "Les {{shown}} plus récents sont affichés. Tapez pour trouver n'importe quel client.",
+    "none": "Aucun client"
   }
 }

@@ -1691,5 +1691,10 @@
     "discard_title": "Bu taslaktan vazgeçilsin mi?",
     "discard_description": "Teklif silinir ve geri getirilemez.",
     "draft_discarded": "Taslak silindi"
+  },
+  "customer_picker": {
+    "searching": "Aranıyor…",
+    "list_cut": "Son {{shown}} müşteri gösteriliyor. Herhangi bir müşteriyi bulmak için yazın.",
+    "none": "Müşteri yok"
   }
 }

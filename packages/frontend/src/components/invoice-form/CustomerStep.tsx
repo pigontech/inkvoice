@@ -1,26 +1,23 @@
 import { type ReactNode, useId } from "react";
 import { StepCard } from "@/components/invoice-form/StepCard";
 import type { CustomerDetails } from "@/components/invoice-form/types";
-import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
+import { CustomerCombobox, type CustomerOption } from "@/components/shared/CustomerCombobox";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
-
-interface CustomerOption {
-  id: string;
-  name: string;
-  email?: string | null;
-}
 
 interface CustomerStepProps {
   step: number;
   customers: CustomerOption[];
+  /** How many customers exist in all, when `customers` is only the first page. */
+  customersTotal?: number;
   customerId: string;
   /** Full details of the chosen customer, once loaded. */
   customer: CustomerDetails | null;
   /** True while a chosen customer is being swapped for another. */
   changing: boolean;
   onChangingChange: (changing: boolean) => void;
-  onSelect: (customerId: string) => void;
+  /** Receives the picked customer too, which may be past the loaded list. */
+  onSelect: (customerId: string, customer: CustomerOption | null) => void;
   /** Omit when the user may not create customers. */
   onAddNew?: (search: string) => void;
   /** Refreshes the customer list when it opens. */
@@ -42,6 +39,7 @@ function initials(name: string): string {
 export function CustomerStep({
   step,
   customers,
+  customersTotal,
   customerId,
   customer,
   changing,
@@ -121,6 +119,7 @@ export function CustomerStep({
             <div className="min-w-0 flex-1">
               <CustomerCombobox
                 customers={customers}
+                total={customersTotal}
                 value={customerId}
                 onChange={onSelect}
                 onAddNew={onAddNew}

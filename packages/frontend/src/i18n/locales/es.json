@@ -1691,5 +1691,10 @@
     "discard_title": "¿Descartar este borrador?",
     "discard_description": "El presupuesto se elimina y no se puede recuperar.",
     "draft_discarded": "Borrador descartado"
+  },
+  "customer_picker": {
+    "searching": "Buscando…",
+    "list_cut": "Se muestran los {{shown}} más recientes. Escribe para encontrar cualquier cliente.",
+    "none": "Sin cliente"
   }
 }

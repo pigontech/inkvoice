@@ -9,7 +9,7 @@ import { MoreOptionsSection, NoteSection } from "@/components/invoice-form/FormS
 import { FormToolbar, PhoneActionBar } from "@/components/invoice-form/FormToolbar";
 import { useFormShortcuts, useLineItems, usePreviousLines } from "@/components/invoice-form/hooks";
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
-import type { CatalogProduct } from "@/components/invoice-form/ItemField";
+import { CATALOG_PAGE, type CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LineItemsEditor } from "@/components/invoice-form/LineItemsEditor";
 import { StepCard } from "@/components/invoice-form/StepCard";
 import { TotalsSummary } from "@/components/invoice-form/TotalsSummary";
@@ -24,6 +24,7 @@ import {
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
+import { CUSTOMER_PAGE, type CustomerOption } from "@/components/shared/CustomerCombobox";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
 import { isPresetTerms, paymentTermsToDays } from "@/components/shared/PaymentTermsPicker";
@@ -75,6 +76,7 @@ export default function InvoiceForm({ onSave }: Props) {
 
   const [loading, setLoading] = useState(false);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [customersTotal, setCustomersTotal] = useState(0);
   const [customer, setCustomer] = useState<CustomerDetails | null>(null);
   const [changingCustomer, setChangingCustomer] = useState(false);
   const [editLoaded, setEditLoaded] = useState(false);
@@ -196,8 +198,9 @@ export default function InvoiceForm({ onSave }: Props) {
 
   const fetchCustomers = useCallback(async () => {
     try {
-      const r = await api.listCustomers({ limit: "1000" });
+      const r = await api.listCustomers({ limit: String(CUSTOMER_PAGE) });
       setCustomers(r.data.items);
+      setCustomersTotal(r.data.total ?? 0);
     } catch {
       // Keep the list we have; the combobox still works with it.
     }
@@ -206,7 +209,9 @@ export default function InvoiceForm({ onSave }: Props) {
   // Lists the form picks from, loaded once.
   useEffect(() => {
     fetchCustomers();
-    api.listProducts({ limit: "1000", active: "true" }).then((r) => setProducts(r.data.items));
+    api
+      .listProducts({ limit: String(CATALOG_PAGE), active: "true" })
+      .then((r) => setProducts(r.data.items));
     api.listTaxDefinitions().then((r) => setTaxDefs(r.data as TaxDef[]));
     api.listTags().then((r) => setTagSuggestions(r.data.map((tag: { name: string }) => tag.name)));
     api
@@ -462,9 +467,9 @@ export default function InvoiceForm({ onSave }: Props) {
     }
   };
 
-  const handleCustomerChange = (customerId: string) => {
+  const handleCustomerChange = (customerId: string, picked?: CustomerOption | null) => {
     markTouched("customer_id");
-    const cust = customers.find((c: any) => c.id === customerId);
+    const cust = picked ?? customers.find((c: any) => c.id === customerId);
     setForm((f) => ({ ...f, customer_id: customerId }));
     if (cust?.currency) handleCurrencyChange(cust.currency);
     setChangingCustomer(false);
@@ -698,6 +703,7 @@ export default function InvoiceForm({ onSave }: Props) {
           <CustomerStep
             step={1}
             customers={customers}
+            customersTotal={customersTotal}
             customerId={form.customer_id}
             customer={customer}
             changing={changingCustomer}
