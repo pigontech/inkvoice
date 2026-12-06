@@ -96,7 +96,11 @@ export function InvoicePreviewPanel({
     <div className={cn("space-y-2", className)}>
       <div
         ref={wrapRef}
-        className="relative overflow-hidden rounded-md border border-border bg-white shadow-xs"
+        // White only for the paper itself; the empty state follows the theme.
+        className={cn(
+          "relative overflow-hidden rounded-md border border-border shadow-xs",
+          frames.length > 0 ? "bg-white" : "bg-card",
+        )}
         style={{ height: frames.length > 0 ? docHeight * scale : undefined }}
       >
         {frames.length === 0 ? (
