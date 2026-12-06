@@ -10,7 +10,7 @@ import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -66,18 +66,24 @@ function EnableSwitch({ entry }: { entry: CatalogPluginEntry }) {
   const [saving, setSaving] = useState(false);
   if (entry.blockedReason !== null) return null;
   return (
-    <Switch
-      checked={entry.enabled}
-      disabled={!loaded || saving}
-      aria-label={entry.name}
-      onCheckedChange={(next) => {
-        setSaving(true);
-        setEnabled(entry.id, next)
-          .then(() => toast.success(t(next ? "plugins.enabled_toast" : "plugins.disabled_toast")))
-          .catch((e: Error) => toast.error(e.message))
-          .finally(() => setSaving(false));
-      }}
-    />
+    // The switch is named after the plugin; the word beside it says what it is set to.
+    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <span aria-hidden="true">
+        {t(entry.enabled ? "plugins.switch_on" : "plugins.switch_off")}
+      </span>
+      <Switch
+        checked={entry.enabled}
+        disabled={!loaded || saving}
+        aria-label={t("plugins.switch_named", { name: entry.name })}
+        onCheckedChange={(next) => {
+          setSaving(true);
+          setEnabled(entry.id, next)
+            .then(() => toast.success(t(next ? "plugins.enabled_toast" : "plugins.disabled_toast")))
+            .catch((e: Error) => toast.error(e.message))
+            .finally(() => setSaving(false));
+        }}
+      />
+    </div>
   );
 }
 
@@ -234,9 +240,10 @@ function PluginsMasterView() {
   };
 
   return (
-    <Card>
+    <Card className="mt-4">
+      {/* The tab is already called Plugins, so the card opens with what they are. */}
       <CardHeader>
-        <CardTitle>{t("plugins.title")}</CardTitle>
+        <CardDescription>{t("plugins.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -363,6 +370,10 @@ function PluginsMasterView() {
 
 export function PluginsSettingsTab() {
   const { pluginId } = useParams<{ pluginId?: string }>();
-  if (pluginId) return <PluginDetailView pluginId={pluginId} />;
-  return <PluginsMasterView />;
+  // As wide as the other settings tabs.
+  return (
+    <div className="max-w-3xl">
+      {pluginId ? <PluginDetailView pluginId={pluginId} /> : <PluginsMasterView />}
+    </div>
+  );
 }

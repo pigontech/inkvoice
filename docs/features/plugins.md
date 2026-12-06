@@ -25,9 +25,11 @@ Inkvoice Cloud.
   one URL and demand votes from another.
 - A snapshot of the catalog ships with the app, so the Plugins tab works even
   with no internet at all. The remote catalog only ever improves on it.
-- **Turning it off**: set the `plugin_catalog_url` setting to an empty string.
+- **Turning it off**: click **Turn off catalog sync** at the foot of the
+  Plugins tab (it sets the `plugin_catalog_url` setting to an empty string).
   This stops all catalog egress, including demand votes for planned plugins.
-  The tab then shows the bundled snapshot only.
+  The tab then shows the bundled snapshot only, and **Turn on catalog sync**
+  brings the default catalog back.
 - When a plugin shows an update, it means a newer version of that plugin
   exists in a newer release of Inkvoice: upgrade Inkvoice to get it. Plugins
   are never updated in place.
