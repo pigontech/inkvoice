@@ -23,7 +23,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -737,7 +737,7 @@ export default function QuoteView() {
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t pt-4">
+          <DialogFooter>
             <Button variant="outline" onClick={() => setConvertOpen(false)}>
               {t("common.cancel")}
             </Button>
@@ -748,7 +748,7 @@ export default function QuoteView() {
               {converting && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
               {t("quotes.convert_to_invoice")}
             </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

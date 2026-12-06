@@ -293,7 +293,7 @@ function CreateTokenDialog({
           </FormField>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
           <Button onClick={submit}>{t("api_tokens.generate")}</Button>

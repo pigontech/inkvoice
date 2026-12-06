@@ -22,7 +22,13 @@ import { FormHeader } from "@/components/shared/FormPage";
 import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -935,6 +941,7 @@ function TemplateEditor({
                     </div>
                   </div>
                 </div>
+                <DialogFooter showCloseButton />
               </DialogContent>
             </Dialog>
           </div>

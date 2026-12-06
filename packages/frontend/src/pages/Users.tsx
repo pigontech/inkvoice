@@ -14,7 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -449,14 +449,14 @@ function UserFormDialog({
               <span className="text-sm">{t("users.active_label")}</span>
             </label>
           </div>
-          <div className="flex gap-2 justify-end">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={loading}>
               {loading ? t("common.saving") : t("common.save")}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </FormDialog>

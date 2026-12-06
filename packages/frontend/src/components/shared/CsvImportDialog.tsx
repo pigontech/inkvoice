@@ -328,13 +328,13 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
 
         <DialogFooter>
           {step === "upload" && (
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
             </Button>
           )}
           {step === "map" && (
             <>
-              <Button variant="ghost" onClick={() => setStep("upload")}>
+              <Button variant="outline" onClick={() => setStep("upload")}>
                 {t("common.back")}
               </Button>
               <Button disabled={!isMappingValid || busy} onClick={handleDryRun}>
@@ -345,7 +345,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           )}
           {step === "preview" && dryRun && (
             <>
-              <Button variant="ghost" onClick={() => setStep("map")}>
+              <Button variant="outline" onClick={() => setStep("map")}>
                 {t("common.back")}
               </Button>
               <Button disabled={dryRun.would_create === 0 || busy} onClick={handleConfirmImport}>

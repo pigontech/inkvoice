@@ -268,7 +268,7 @@ export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Prop
             />
           </FormField>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setSaveDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>
               {t("common.cancel")}
             </Button>
             <Button onClick={handleSave}>{t("common.save")}</Button>

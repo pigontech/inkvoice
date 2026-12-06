@@ -288,6 +288,14 @@ export default function ProductSettings() {
               </FormField>
             )}
             <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditDialog({ open: false, type: "category", item: null })}
+                disabled={saving}
+              >
+                {t("common.cancel")}
+              </Button>
               <Button type="submit" disabled={saving}>
                 {saving ? t("common.saving") : t("common.save")}
               </Button>

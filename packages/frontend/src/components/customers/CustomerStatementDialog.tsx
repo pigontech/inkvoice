@@ -5,7 +5,13 @@ import { api } from "@/api/client";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
@@ -115,25 +121,25 @@ export function CustomerStatementDialog({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">
-            {canEmail &&
-              (customerEmail
-                ? t("statements.email_to", { email: customerEmail })
-                : t("statements.no_email"))}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={handlePrint}>
-              <Printer className="h-4 w-4 mr-1.5" /> {t("statements.print")}
+        {canEmail && (
+          <p className="text-xs text-muted-foreground">
+            {customerEmail
+              ? t("statements.email_to", { email: customerEmail })
+              : t("statements.no_email")}
+          </p>
+        )}
+
+        <DialogFooter showCloseButton>
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="h-4 w-4" /> {t("statements.print")}
+          </Button>
+          {canEmail && (
+            <Button onClick={handleEmail} disabled={sending || !customerEmail}>
+              <Mail className="h-4 w-4" />
+              {sending ? t("common.loading") : t("statements.email")}
             </Button>
-            {canEmail && (
-              <Button onClick={handleEmail} disabled={sending || !customerEmail}>
-                <Mail className="h-4 w-4 mr-1.5" />
-                {sending ? t("common.loading") : t("statements.email")}
-              </Button>
-            )}
-          </div>
-        </div>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

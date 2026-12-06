@@ -1,4 +1,4 @@
-import { Check, Download, Mail, Pencil, Plus, Save, Trash2, Upload, X } from "lucide-react";
+import { Check, Download, Mail, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -824,7 +824,7 @@ export default function Settings() {
                 />
               </FormField>
               <DialogFooter>
-                <Button variant="ghost" onClick={() => setWipeConfirmOpen(false)}>
+                <Button variant="outline" onClick={() => setWipeConfirmOpen(false)}>
                   {t("common.cancel")}
                 </Button>
                 <Button
@@ -1333,8 +1333,14 @@ export default function Settings() {
                 )}
               </div>
               <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={() => setTaxDialogOpen(false)}
+                  disabled={taxLoading}
+                >
+                  {t("common.cancel")}
+                </Button>
                 <Button onClick={handleSaveTax} disabled={taxLoading}>
-                  <Save className="h-4 w-4 mr-1" />
                   {taxLoading ? t("common.saving") : t("common.save")}
                 </Button>
               </DialogFooter>
