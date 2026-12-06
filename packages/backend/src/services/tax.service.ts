@@ -33,23 +33,42 @@ export function getTaxDefinition(id: string): TaxDefinition | null {
   return db.query("SELECT * FROM tax_definitions WHERE id = ?").get(id) as TaxDefinition | null;
 }
 
+/** The tax definition new document lines start with: the one marked as the default. */
+export function getDefaultTaxDefinition(): TaxDefinition | null {
+  return getDb()
+    .query("SELECT * FROM tax_definitions WHERE is_default = 1 ORDER BY name LIMIT 1")
+    .get() as TaxDefinition | null;
+}
+
+/** Marks one tax definition as the default, or none (null). False for an unknown id. */
+export function setDefaultTaxDefinition(id: string | null): boolean {
+  const db = getDb();
+  if (id && !db.query("SELECT id FROM tax_definitions WHERE id = ?").get(id)) return false;
+  db.run("UPDATE tax_definitions SET is_default = CASE WHEN id = ? THEN 1 ELSE 0 END", [id ?? ""]);
+  return true;
+}
+
 export function createTaxDefinition(data: Partial<TaxDefinition>): TaxDefinition {
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
 
-  db.run(
-    "INSERT INTO tax_definitions (id, name, rate, description, category_code, vendor_tax_id, is_default, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    [
-      id,
-      data.name!,
-      data.rate!,
-      data.description || null,
-      data.category_code || "S",
-      data.vendor_tax_id || null,
-      data.is_default ?? 0,
-      data.is_active ?? 1,
-    ],
-  );
+  db.transaction(() => {
+    db.run(
+      "INSERT INTO tax_definitions (id, name, rate, description, category_code, vendor_tax_id, is_default, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [
+        id,
+        data.name!,
+        data.rate!,
+        data.description || null,
+        data.category_code || "S",
+        data.vendor_tax_id || null,
+        data.is_default ?? 0,
+        data.is_active ?? 1,
+      ],
+    );
+    // There is one default: a new one takes over.
+    if (data.is_default) setDefaultTaxDefinition(id);
+  })();
 
   return db.query("SELECT * FROM tax_definitions WHERE id = ?").get(id) as TaxDefinition;
 }
@@ -59,22 +78,30 @@ export function updateTaxDefinition(
   data: Partial<TaxDefinition>,
 ): TaxDefinition | null {
   const db = getDb();
-  const existing = db.query("SELECT id FROM tax_definitions WHERE id = ?").get(id);
+  const existing = db
+    .query("SELECT is_default, is_active FROM tax_definitions WHERE id = ?")
+    .get(id) as { is_default: number; is_active: number } | null;
   if (!existing) return null;
 
-  db.run(
-    "UPDATE tax_definitions SET name = ?, rate = ?, description = ?, category_code = ?, vendor_tax_id = ?, is_default = ?, is_active = ? WHERE id = ?",
-    [
-      data.name!,
-      data.rate!,
-      data.description || null,
-      data.category_code || "S",
-      data.vendor_tax_id || null,
-      data.is_default ?? 0,
-      data.is_active ?? 1,
-      id,
-    ],
-  );
+  // Left out, the default mark and the active flag stay as they are: an edit
+  // of the default rate's name keeps it the default.
+  const isDefault = data.is_default ?? existing.is_default;
+  db.transaction(() => {
+    db.run(
+      "UPDATE tax_definitions SET name = ?, rate = ?, description = ?, category_code = ?, vendor_tax_id = ?, is_default = ?, is_active = ? WHERE id = ?",
+      [
+        data.name!,
+        data.rate!,
+        data.description || null,
+        data.category_code || "S",
+        data.vendor_tax_id || null,
+        isDefault,
+        data.is_active ?? existing.is_active,
+        id,
+      ],
+    );
+    if (isDefault) setDefaultTaxDefinition(id);
+  })();
 
   return db.query("SELECT * FROM tax_definitions WHERE id = ?").get(id) as TaxDefinition;
 }

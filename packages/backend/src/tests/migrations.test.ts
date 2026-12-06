@@ -301,8 +301,34 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 40", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(40);
+  test("migrations reach version 41", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(41);
+  });
+
+  test("version 41 marks the tax definition with the typed default rate", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      INSERT INTO tax_definitions (id, name, rate, is_default, is_active) VALUES
+        ('t-off', 'A old 19', 19, 0, 0), ('t-19', 'VAT 19', 19, 0, 1), ('t-7', 'VAT 7', 7, 0, 1);
+      INSERT OR REPLACE INTO settings (key, value) VALUES ('default_tax_rate', '19');
+      DELETE FROM schema_migrations WHERE version >= 41;
+    `);
+    runWith(db, () => runMigrations());
+    const marked = db.query("SELECT id FROM tax_definitions WHERE is_default = 1").all();
+    expect(marked).toEqual([{ id: "t-19" }]);
+  });
+
+  test("version 41 leaves a marked default alone", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      INSERT INTO tax_definitions (id, name, rate, is_default, is_active) VALUES
+        ('t-19', 'VAT 19', 19, 0, 1), ('t-7', 'VAT 7', 7, 1, 1);
+      INSERT OR REPLACE INTO settings (key, value) VALUES ('default_tax_rate', '19');
+      DELETE FROM schema_migrations WHERE version >= 41;
+    `);
+    runWith(db, () => runMigrations());
+    const marked = db.query("SELECT id FROM tax_definitions WHERE is_default = 1").all();
+    expect(marked).toEqual([{ id: "t-7" }]);
   });
 
   test("version 40 keeps the tags it copies and lets quotes have tags", () => {

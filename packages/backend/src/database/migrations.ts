@@ -1265,6 +1265,30 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 41,
+    name: "default_tax_from_rate",
+    up: (db) => {
+      // The default tax was two things: a typed rate in settings
+      // (default_tax_rate, read only by the mobile app) and the tax definition
+      // marked is_default (used by the web forms). The marked definition is
+      // now the only one, and the settings API repeats its rate. Where none
+      // is marked, mark the first active one with the typed rate, so neither
+      // app loses its default.
+      if (db.query("SELECT 1 FROM tax_definitions WHERE is_default = 1").get()) return;
+      const row = db.query("SELECT value FROM settings WHERE key = 'default_tax_rate'").get() as {
+        value: string;
+      } | null;
+      const rate = Number(row?.value);
+      if (!row || !Number.isFinite(rate) || rate <= 0) return;
+      db.run(
+        `UPDATE tax_definitions SET is_default = 1 WHERE id = (
+           SELECT id FROM tax_definitions WHERE rate = ? AND is_active = 1 ORDER BY name LIMIT 1
+         )`,
+        [rate],
+      );
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

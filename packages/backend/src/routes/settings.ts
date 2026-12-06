@@ -11,12 +11,27 @@ import {
   updateSettings,
 } from "../services/settings.service";
 import { checkSepaSetup, isStripeConfigured } from "../services/stripe.service";
+import {
+  getDefaultTaxDefinition,
+  getTaxDefinition,
+  setDefaultTaxDefinition,
+} from "../services/tax.service";
 import { getUpdateCheck } from "../services/update-check.service";
 import { getEnv } from "../utils/env";
 import { isSepaIban, isValidBic, normalizeBic, normalizeIban } from "../utils/epc-qr";
 import { isDestructiveDbOpsEnabled } from "./export";
 
 const settings = new Hono();
+
+/**
+ * The default tax is the tax definition marked as the default. Settings show
+ * it as default_tax_id, and default_tax_rate repeats its rate for clients that
+ * read only settings (the mobile app). Neither is stored here.
+ */
+function taxDefaults(): { default_tax_id: string; default_tax_rate: string } {
+  const def = getDefaultTaxDefinition();
+  return { default_tax_id: def?.id ?? "", default_tax_rate: def ? String(def.rate) : "0" };
+}
 
 settings.get("/", async (c) => {
   const data = stripInternalSettings(getAllSettings());
@@ -25,6 +40,7 @@ settings.get("/", async (c) => {
     success: true,
     data: {
       ...data,
+      ...taxDefaults(),
       email_configured: emailConfigured ? "true" : "false",
       destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
       demo_mode: getEnv().DEMO_MODE ? "true" : "false",
@@ -83,7 +99,6 @@ const ALLOWED_SETTINGS = new Set([
   "date_format",
   "number_format",
   "tax_rounding_mode",
-  "default_tax_rate",
   "prices_include_tax",
   "peppol_endpoint_id",
   "peppol_scheme_id",
@@ -139,6 +154,17 @@ settings.put("/", async (c) => {
       return c.json({ success: false, error: `Setting "${k}" must be a string` }, 400);
     }
     filtered[k] = v;
+  }
+
+  // Not stored: it marks a tax definition as the default ("" for none).
+  const defaultTaxId = parsed.data.default_tax_id;
+  if (defaultTaxId !== undefined) {
+    if (typeof defaultTaxId !== "string") {
+      return c.json({ success: false, error: 'Setting "default_tax_id" must be a string' }, 400);
+    }
+    if (defaultTaxId !== "" && !getTaxDefinition(defaultTaxId)) {
+      return c.json({ success: false, error: "The default tax no longer exists" }, 400);
+    }
   }
 
   // Only reject values that actually change, so an install that already stored
@@ -253,12 +279,14 @@ settings.put("/", async (c) => {
   }
 
   updateSettings(filtered);
+  if (typeof defaultTaxId === "string") setDefaultTaxDefinition(defaultTaxId || null);
   const data = stripInternalSettings(getAllSettings());
   const emailConfigured = await isEmailConfigured();
   return c.json({
     success: true,
     data: {
       ...data,
+      ...taxDefaults(),
       email_configured: emailConfigured ? "true" : "false",
       destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
     },

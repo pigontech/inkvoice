@@ -125,6 +125,45 @@ describe("Tax Definitions CRUD", () => {
     expect(data.data.rate).toBe(21);
   });
 
+  test("settings pick the default tax, and an edit keeps it", async () => {
+    const before = (await (await authed("/api/v1/settings")).json()) as any;
+    const previous = before.data.default_tax_id;
+
+    const res = await authed("/api/v1/settings", {
+      method: "PUT",
+      body: JSON.stringify({ default_tax_id: taxId }),
+    });
+    expect(res.status).toBe(200);
+    const saved = (await res.json()) as any;
+    expect(saved.data.default_tax_id).toBe(taxId);
+    expect(saved.data.default_tax_rate).toBe("21");
+
+    // One default: the one marked before is not any more.
+    const list = (await (await authed("/api/v1/tax-definitions")).json()) as any;
+    expect(list.data.filter((d: any) => d.is_default).map((d: any) => d.id)).toEqual([taxId]);
+
+    // Editing the rate without is_default keeps it the default.
+    await authed(`/api/v1/tax-definitions/${taxId}`, {
+      method: "PUT",
+      body: JSON.stringify({ name: "VAT 22%", rate: 22 }),
+    });
+    const after = (await (await authed("/api/v1/settings")).json()) as any;
+    expect(after.data.default_tax_id).toBe(taxId);
+    expect(after.data.default_tax_rate).toBe("22");
+
+    const unknown = await authed("/api/v1/settings", {
+      method: "PUT",
+      body: JSON.stringify({ default_tax_id: "missing" }),
+    });
+    expect(unknown.status).toBe(400);
+
+    // Back to the earlier default, so the rate can be deleted below.
+    await authed("/api/v1/settings", {
+      method: "PUT",
+      body: JSON.stringify({ default_tax_id: previous }),
+    });
+  });
+
   test("delete tax definition", async () => {
     const res = await authed(`/api/v1/tax-definitions/${taxId}`, { method: "DELETE" });
     expect(res.status).toBe(200);

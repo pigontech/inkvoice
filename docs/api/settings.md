@@ -54,6 +54,26 @@ without authentication, as `default_palette` in `GET /api/v1/public/config`, so
 the sign-in page, the customer portal and shared invoice and quote pages use it
 too.
 
+### Default tax and prices
+
+New invoice and quote lines start with the default tax: the tax definition
+marked `is_default`. Settings report its id as `default_tax_id` (empty when none
+is marked) and repeat its rate as `default_tax_rate`. Neither is stored as a
+setting. To change the default, send the id of a tax definition, or an empty
+string for none:
+
+```json
+{ "default_tax_id": "6ef54d200f4a47a52a6c26ba83f21794" }
+```
+
+An unknown id is rejected with `400`, and a `default_tax_rate` sent here is
+ignored. Creating or updating a tax definition with `is_default: 1` also makes
+it the only default; an update that leaves `is_default` out keeps the mark as it
+is.
+
+`prices_include_tax` (`"true"` or `"false"`) sets how the **Prices include tax**
+switch of a new invoice or quote starts.
+
 ## Update Check
 
 ```

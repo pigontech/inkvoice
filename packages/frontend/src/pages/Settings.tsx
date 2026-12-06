@@ -1,8 +1,9 @@
 import { Check, Download, Mail, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { taxLabel } from "@/components/invoice-form/types";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
 import { PrintedTextField } from "@/components/settings/PrintedTextField";
@@ -20,6 +21,7 @@ import { ReminderRulesCard } from "@/components/shared/ReminderRulesCard";
 import { SepaSetupNotice } from "@/components/shared/SepaSetupNotice";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,8 +33,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
@@ -110,6 +114,7 @@ export default function Settings() {
       : isSettingsTab(tabParam, extraTabs)
         ? (tabParam as SettingsTab)
         : "general";
+  const pricesTaxId = useId();
   const [settings, setSettings] = useState<Record<string, string>>({});
   // The settings as last loaded or saved: the save bar shows when they differ.
   const [saved, setSaved] = useState<Record<string, string>>({});
@@ -186,6 +191,10 @@ export default function Settings() {
       const res = await api.updateSettings(settings);
       setSettings(res.data);
       setSaved(res.data);
+      // The default tax is a mark on the rates, which the table shows.
+      if ((res.data.default_tax_id ?? "") !== (saved.default_tax_id ?? "")) {
+        api.listTaxDefinitions().then((r) => setTaxDefs(r.data));
+      }
       // Show a new install-wide theme right away instead of on the next load.
       setInstallPalette(res.data.default_palette);
       await useSettingsStore.getState().fetchSettings();
@@ -412,6 +421,11 @@ export default function Settings() {
     try {
       await api.deleteTaxDefinition(deletingTaxId);
       toast.success(t("settings.tax_deleted"));
+      // A deleted default leaves none, also when it was only picked.
+      const gone = (s: Record<string, string>) =>
+        s.default_tax_id === deletingTaxId ? { ...s, default_tax_id: "" } : s;
+      setSettings(gone);
+      setSaved(gone);
       const r = await api.listTaxDefinitions();
       setTaxDefs(r.data);
     } catch (err: unknown) {
@@ -1273,7 +1287,7 @@ export default function Settings() {
               <CardTitle className="text-sm">{t("settings.tax_settings")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label={t("settings.tax_label")}>
                   <Input
                     value={settings.tax_label || ""}
@@ -1281,26 +1295,36 @@ export default function Settings() {
                     placeholder={t("settings.tax_label_placeholder")}
                   />
                 </FormField>
-                <FormField label={t("settings.default_tax_rate")}>
-                  <NumberInput
-                    value={settings.default_tax_rate || "0"}
-                    min={0}
-                    max={100}
-                    decimals={2}
-                    onValueChange={(v) => setSettings({ ...settings, default_tax_rate: String(v) })}
-                  />
-                </FormField>
-                <FormField label={t("settings.prices_include_tax")}>
+                <FormField label={t("settings.default_tax")} hint={t("settings.default_tax_hint")}>
                   <NativeSelect
-                    value={settings.prices_include_tax || "false"}
-                    onChange={(e) =>
-                      setSettings({ ...settings, prices_include_tax: e.target.value })
-                    }
+                    value={settings.default_tax_id || ""}
+                    onChange={(e) => setSettings({ ...settings, default_tax_id: e.target.value })}
                   >
-                    <option value="false">{t("common.no")}</option>
-                    <option value="true">{t("common.yes")}</option>
+                    <option value="">{t("common.none")}</option>
+                    {taxDefs.map((td) => (
+                      <option key={td.id} value={td.id}>
+                        {taxLabel(td)}
+                      </option>
+                    ))}
                   </NativeSelect>
                 </FormField>
+              </div>
+              <div className="flex items-start gap-3">
+                <Switch
+                  id={pricesTaxId}
+                  checked={settings.prices_include_tax === "true"}
+                  onCheckedChange={(checked) =>
+                    setSettings({ ...settings, prices_include_tax: checked ? "true" : "false" })
+                  }
+                  aria-describedby={`${pricesTaxId}-hint`}
+                  className="mt-0.5"
+                />
+                <div className="space-y-0.5">
+                  <Label htmlFor={pricesTaxId}>{t("settings.prices_include_tax")}</Label>
+                  <p id={`${pricesTaxId}-hint`} className="text-xs text-muted-foreground">
+                    {t("settings.prices_include_tax_hint")}
+                  </p>
+                </div>
               </div>
               <FormField label={t("settings.tax_rounding_mode")}>
                 <NativeSelect
@@ -1348,7 +1372,16 @@ export default function Settings() {
                     <tbody>
                       {taxDefs.map((td) => (
                         <tr key={td.id} className="border-b last:border-b-0">
-                          <td className="px-4 py-2">{td.name}</td>
+                          <td className="px-4 py-2">
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                              {td.name}
+                              {!!td.is_default && (
+                                <Badge className="border-brand-tint bg-brand-soft text-foreground">
+                                  {t("settings.tax_default_badge")}
+                                </Badge>
+                              )}
+                            </span>
+                          </td>
                           <td className="px-4 py-2">{td.rate}%</td>
                           <td className="px-4 py-2 text-muted-foreground">
                             {td.description || "—"}
