@@ -5,14 +5,16 @@ Automate invoice generation for subscription billing, retainers, or any regular 
 ## Creating a Recurring Invoice
 
 1. Navigate to **Recurring Invoices** and click **New**
-2. Select a customer and add line items (same as a regular invoice)
+2. Select a customer, then pick one of their invoices as the template. Each new invoice copies its lines, currency, discount, notes and payment terms. A customer without invoices needs one first.
 3. Set the schedule:
-   - **Frequency** — How often to generate (weekly, monthly, quarterly, yearly)
-   - **Start Date** — When the first invoice should be created
-   - **End Date** — Optional end date to stop generation
+   - **Repeat every**: a number and a unit, such as 1 month, 2 weeks, or 3 months for a quarterly invoice
+   - **Start date**: when the first invoice should be created
+   - **End date**: optional; the last invoice is the one on or before this date
+
+   Under the dates the form lists the next three invoice dates, and says when the schedule ends after them.
 4. Optionally turn on:
    - **Auto-send**: email the generated invoice to the customer as soon as it is created, instead of leaving it a draft for you to review first.
-   - **Auto-bill**: charge the customer's saved card automatically when the invoice is generated. This is disabled in the form until the customer has a saved card (a card is saved from a "save this card" checkbox they see at checkout, see Online Payments). If the charge fails, or cannot even be attempted (for example the customer later removed their saved card, or the gateway is turned off in Settings), the customer is emailed a payment link instead of being invoiced silently.
+   - **Auto-bill**: charge the customer's saved card automatically when the invoice is generated. The option shows once a customer is chosen, and stays disabled until that customer has a saved card (a card is saved from a "save this card" checkbox they see at checkout, see Online Payments). If the charge fails, or cannot even be attempted (for example the customer later removed their saved card, or the gateway is turned off in Settings), the customer is emailed a payment link instead of being invoiced silently.
 5. Save
 
 ## How It Works
@@ -35,5 +37,5 @@ Turning on either toggle finalises the generated invoice right away (it is numbe
 | **Pause** | Temporarily stop generating invoices |
 | **Resume** | Resume a paused recurring invoice |
 | **Generate Now** | Immediately create the next invoice regardless of schedule |
-| **Edit** | Update line items, customer, or schedule for future invoices |
+| **Edit** | Change the customer, the template invoice, the next invoice date or the rest of the schedule for future invoices. To change the lines, edit the template invoice. |
 | **Delete** | Remove the recurring template (existing generated invoices are not affected) |

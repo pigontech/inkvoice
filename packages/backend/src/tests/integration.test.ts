@@ -485,6 +485,19 @@ describe("Full Invoice Workflow", () => {
     recurringId = data.data.id;
   });
 
+  test("a schedule's dates must be calendar dates", async () => {
+    const res = await authed("/api/v1/recurring-invoices", {
+      method: "POST",
+      body: JSON.stringify({
+        customer_id: customerId,
+        template_invoice_id: invoiceId,
+        frequency: "monthly",
+        next_run_date: "04/01/2026",
+      }),
+    });
+    expect(res.status).toBe(400);
+  });
+
   test("generate invoice from recurring", async () => {
     const res = await authed(`/api/v1/recurring-invoices/${recurringId}/generate-now`, {
       method: "POST",

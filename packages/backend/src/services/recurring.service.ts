@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import { todayIso, toIsoDate } from "../utils/date";
+import { HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
 import { createInvoice, finaliseForSending, getInvoice } from "./invoice.service";
 import { sendInvoiceEmail } from "./invoice-send.service";
@@ -65,9 +66,40 @@ export function getRecurring(id: string): (RecurringInvoice & { customer_name: s
     .get(id) as (RecurringInvoice & { customer_name: string }) | null;
 }
 
+function invalid(field: string, message: string): HttpError {
+  return new HttpError(400, message, { [field]: [message] }, "VALIDATION_FAILED");
+}
+
+/**
+ * What a schedule points at must exist: the customer, and a regular invoice
+ * that is not in the trash to copy from. Checked here so a bad id is a 400
+ * instead of a foreign key failure.
+ */
+function checkReferences(data: Partial<CreateRecurringData>): void {
+  const db = getDb();
+  if (data.customer_id !== undefined) {
+    const customer = db.query("SELECT 1 FROM customers WHERE id = ?").get(data.customer_id);
+    if (!customer) throw invalid("customer_id", "Customer not found");
+  }
+  if (data.template_invoice_id !== undefined) {
+    const template = db
+      .query("SELECT 1 FROM invoices WHERE id = ? AND deleted_at IS NULL AND type = 'invoice'")
+      .get(data.template_invoice_id);
+    if (!template) throw invalid("template_invoice_id", "Template invoice not found");
+  }
+}
+
+function checkEndDate(nextRunDate: string, endDate: string | null | undefined): void {
+  if (endDate && endDate < nextRunDate) {
+    throw invalid("end_date", "The end date is before the start date");
+  }
+}
+
 export function createRecurring(
   data: CreateRecurringData,
 ): RecurringInvoice & { customer_name: string } {
+  checkReferences(data);
+  checkEndDate(data.next_run_date, data.end_date);
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
 
@@ -96,28 +128,33 @@ export function updateRecurring(
 ): (RecurringInvoice & { customer_name: string }) | null {
   const existing = getRecurring(id);
   if (!existing) return null;
-
-  const db = getDb();
-  db.run(
-    `UPDATE recurring_invoices SET
-       frequency = COALESCE(?, frequency),
-       interval_value = COALESCE(?, interval_value),
-       next_run_date = COALESCE(?, next_run_date),
-       end_date = COALESCE(?, end_date),
-       auto_send = COALESCE(?, auto_send),
-       auto_bill = COALESCE(?, auto_bill),
-       updated_at = datetime('now')
-     WHERE id = ?`,
-    [
-      data.frequency || null,
-      data.interval_value || null,
-      data.next_run_date || null,
-      data.end_date !== undefined ? data.end_date || null : null,
-      data.auto_send !== undefined ? (data.auto_send ? 1 : 0) : null,
-      data.auto_bill !== undefined ? (data.auto_bill ? 1 : 0) : null,
-      id,
-    ],
+  checkReferences(data);
+  checkEndDate(
+    data.next_run_date ?? existing.next_run_date,
+    data.end_date !== undefined ? data.end_date : existing.end_date,
   );
+
+  // Only what the request names changes; an end date sent as null clears it.
+  const sets: string[] = [];
+  const values: (string | number | null)[] = [];
+  const set = (column: string, value: string | number | null) => {
+    sets.push(`${column} = ?`);
+    values.push(value);
+  };
+  if (data.customer_id !== undefined) set("customer_id", data.customer_id);
+  if (data.template_invoice_id !== undefined) set("template_invoice_id", data.template_invoice_id);
+  if (data.frequency !== undefined) set("frequency", data.frequency);
+  if (data.interval_value !== undefined) set("interval_value", data.interval_value);
+  if (data.next_run_date !== undefined) set("next_run_date", data.next_run_date);
+  if (data.end_date !== undefined) set("end_date", data.end_date || null);
+  if (data.auto_send !== undefined) set("auto_send", data.auto_send ? 1 : 0);
+  if (data.auto_bill !== undefined) set("auto_bill", data.auto_bill ? 1 : 0);
+  if (sets.length > 0) {
+    getDb().run(
+      `UPDATE recurring_invoices SET ${sets.join(", ")}, updated_at = datetime('now') WHERE id = ?`,
+      [...values, id],
+    );
+  }
 
   return getRecurring(id);
 }

@@ -6,7 +6,12 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { saveMethod } from "../services/customer-payment-method.service";
 import { createInvoice, getInvoice } from "../services/invoice.service";
-import { createRecurring, generateInvoice, processAllDue } from "../services/recurring.service";
+import {
+  createRecurring,
+  generateInvoice,
+  processAllDue,
+  updateRecurring,
+} from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
 import { setStripeClientResolver, setStripeConfiguredChecker } from "../services/stripe.service";
 import { resetEnvCache } from "../utils/env";
@@ -157,14 +162,14 @@ describe("recurring invoice scheduler", () => {
 
   test("schedule transitions to completed when next_run_date passes end_date", async () => {
     const templateId = makeTemplateInvoice();
-    // Set end_date in the past so any advance will mark it completed
+    // The end date is this run's date, so the next run falls after it.
     const schedule = createRecurring({
       customer_id: customerId,
       template_invoice_id: templateId,
       frequency: "monthly",
       interval_value: 1,
       next_run_date: todayMinus(1),
-      end_date: todayMinus(5),
+      end_date: todayMinus(1),
     });
 
     await generateInvoice(schedule.id);
@@ -498,5 +503,76 @@ describe("auto_bill and auto_send together", () => {
         }
       },
     );
+  });
+});
+
+describe("editing a schedule", () => {
+  test("saves a new customer and template, and a cleared end date", () => {
+    const schedule = createRecurring({
+      customer_id: customerId,
+      template_invoice_id: makeTemplateInvoice(),
+      frequency: "monthly",
+      next_run_date: "2027-01-01",
+      end_date: "2027-12-31",
+    });
+    const otherCustomer = makeCustomer("Edit Co");
+    const otherTemplate = createInvoice({
+      customer_id: otherCustomer,
+      issue_date: "2026-12-01",
+      items: [{ description: "Retainer", quantity: 1, unit_price: 50, tax_rate: 0 }],
+    }).id;
+
+    const updated = updateRecurring(schedule.id, {
+      customer_id: otherCustomer,
+      template_invoice_id: otherTemplate,
+      end_date: null,
+    });
+    expect(updated?.customer_id).toBe(otherCustomer);
+    expect(updated?.template_invoice_id).toBe(otherTemplate);
+    expect(updated?.end_date).toBeNull();
+    // What the request leaves out stays.
+    expect(updated?.frequency).toBe("monthly");
+    expect(updated?.next_run_date).toBe("2027-01-01");
+  });
+
+  test("an end date before the start is refused, also against the saved start", () => {
+    expect(() =>
+      createRecurring({
+        customer_id: customerId,
+        template_invoice_id: makeTemplateInvoice(),
+        frequency: "monthly",
+        next_run_date: "2027-02-01",
+        end_date: "2027-01-31",
+      }),
+    ).toThrow("The end date is before the start date");
+
+    const schedule = createRecurring({
+      customer_id: customerId,
+      template_invoice_id: makeTemplateInvoice(),
+      frequency: "monthly",
+      next_run_date: "2027-02-01",
+    });
+    expect(() => updateRecurring(schedule.id, { end_date: "2027-01-01" })).toThrow(
+      "The end date is before the start date",
+    );
+  });
+
+  test("a missing customer, a trashed template or a credit note is refused", () => {
+    const base = { frequency: "monthly", next_run_date: "2027-01-01" };
+    expect(() =>
+      createRecurring({ ...base, customer_id: "nope", template_invoice_id: makeTemplateInvoice() }),
+    ).toThrow("Customer not found");
+
+    const trashed = makeTemplateInvoice();
+    getDb().run("UPDATE invoices SET deleted_at = datetime('now') WHERE id = ?", [trashed]);
+    expect(() =>
+      createRecurring({ ...base, customer_id: customerId, template_invoice_id: trashed }),
+    ).toThrow("Template invoice not found");
+
+    const creditNote = makeTemplateInvoice();
+    getDb().run("UPDATE invoices SET type = 'credit_note' WHERE id = ?", [creditNote]);
+    expect(() =>
+      createRecurring({ ...base, customer_id: customerId, template_invoice_id: creditNote }),
+    ).toThrow("Template invoice not found");
   });
 });

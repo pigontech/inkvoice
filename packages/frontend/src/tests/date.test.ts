@@ -3,7 +3,7 @@
 // UTC is still on the day before.
 
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
-import { addDaysIso, todayIso, toLocalIsoDate } from "@/lib/date";
+import { addDaysIso, advanceRunDate, todayIso, toLocalIsoDate, upcomingRuns } from "@/lib/date";
 
 const originalTz = process.env.TZ;
 
@@ -39,5 +39,42 @@ describe("toLocalIsoDate and addDaysIso", () => {
     expect(toLocalIsoDate(new Date(2026, 1, 28))).toBe("2026-02-28");
     expect(addDaysIso("2026-02-28", 1)).toBe("2026-03-01");
     expect(addDaysIso("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("advanceRunDate", () => {
+  test("matches the server's schedule arithmetic", () => {
+    expect(advanceRunDate("2026-12-30", "daily", 3)).toBe("2027-01-02");
+    expect(advanceRunDate("2026-12-28", "weekly", 2)).toBe("2027-01-11");
+    expect(advanceRunDate("2026-01-31", "monthly", 1)).toBe("2026-02-28");
+    expect(advanceRunDate("2028-01-31", "monthly", 1)).toBe("2028-02-29");
+    expect(advanceRunDate("2026-11-30", "monthly", 3)).toBe("2027-02-28");
+    expect(advanceRunDate("2026-12-31", "monthly", 1)).toBe("2027-01-31");
+    expect(advanceRunDate("2028-02-29", "yearly", 1)).toBe("2029-02-28");
+  });
+});
+
+describe("upcomingRuns", () => {
+  test("lists the next three runs", () => {
+    expect(upcomingRuns("2026-01-31", "monthly", 1, "")).toEqual({
+      dates: ["2026-01-31", "2026-02-28", "2026-03-28"],
+      ends: false,
+    });
+  });
+
+  test("stops at the end date, which the last run may fall on", () => {
+    expect(upcomingRuns("2026-12-07", "weekly", 1, "2026-12-14")).toEqual({
+      dates: ["2026-12-07", "2026-12-14"],
+      ends: true,
+    });
+    expect(upcomingRuns("2026-12-07", "yearly", 1, "2026-12-07")).toEqual({
+      dates: ["2026-12-07"],
+      ends: true,
+    });
+  });
+
+  test("ends only when the last listed run is the schedule's last", () => {
+    expect(upcomingRuns("2026-12-07", "daily", 2, "2026-12-14").ends).toBe(false);
+    expect(upcomingRuns("2026-12-07", "daily", 2, "2026-12-12").ends).toBe(true);
   });
 });

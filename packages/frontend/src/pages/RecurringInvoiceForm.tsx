@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -10,17 +10,41 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
+import { usePlural } from "@/hooks/use-plural";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { todayIso } from "@/lib/date";
+import { type RunFrequency, todayIso, upcomingRuns } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
+import { formatCurrency, formatDate } from "@/lib/utils";
+
+/** An invoice a schedule can copy, as the invoice list gives it. */
+interface TemplateOption {
+  id: string;
+  invoice_number: string;
+  total: number;
+  currency: string;
+  issue_date: string;
+}
+
+const UNITS: Record<RunFrequency, string> = {
+  daily: "day",
+  weekly: "week",
+  monthly: "month",
+  yearly: "year",
+};
 
 export default function RecurringInvoiceForm() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const plural = usePlural();
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
-  const [invoices, setInvoices] = useState<any[]>([]);
+  // The chosen customer's invoices, and whose they are once loaded.
+  const [invoices, setInvoices] = useState<TemplateOption[]>([]);
+  const [invoicesFor, setInvoicesFor] = useState("");
+  // A saved schedule's template, kept as an option when it belongs to
+  // another customer (schedules made before the list was filtered).
+  const [savedTemplate, setSavedTemplate] = useState<TemplateOption | null>(null);
   const [customerId, setCustomerId] = useState("");
   const [templateInvoiceId, setTemplateInvoiceId] = useState("");
   const [frequency, setFrequency] = useState("monthly");
@@ -44,9 +68,31 @@ export default function RecurringInvoiceForm() {
     autoBill,
   });
 
+  // Only the customer's own invoices: the copy goes to this customer, so a
+  // template from someone else would bring their lines and terms.
   useEffect(() => {
-    api.listInvoices({ limit: "200" }).then((r) => setInvoices(r.data.items));
-  }, []);
+    if (!customerId) {
+      setInvoices([]);
+      setInvoicesFor("");
+      return;
+    }
+    let cancelled = false;
+    api
+      .listInvoices({ customer_id: customerId, limit: "100" })
+      .then((r) => {
+        if (cancelled) return;
+        setInvoices(r.data.items);
+        setInvoicesFor(customerId);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setInvoices([]);
+        setInvoicesFor(customerId);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [customerId]);
 
   // Auto-bill needs a saved card on the selected customer. Re-check whenever
   // the customer changes, and drop the toggle back off if the new customer
@@ -98,12 +144,29 @@ export default function RecurringInvoiceForm() {
         setAutoSend(loaded.autoSend);
         setAutoBill(loaded.autoBill);
         markSaved(loaded);
+        api
+          .getInvoice(loaded.templateInvoiceId)
+          .then((inv) => setSavedTemplate(inv.data))
+          .catch(() => {});
       })
       .catch((err: unknown) => {
         toast.error(formatApiError(err, t));
         navigate("/recurring/all", { replace: true });
       });
   }, [id, navigate, t, markSaved]);
+
+  const upcoming = useMemo(
+    () => upcomingRuns(nextRunDate, frequency, intervalValue, endDate),
+    [nextRunDate, frequency, intervalValue, endDate],
+  );
+  // The saved template stays an option while it is the one chosen.
+  const templates =
+    savedTemplate &&
+    savedTemplate.id === templateInvoiceId &&
+    !invoices.some((inv) => inv.id === savedTemplate.id)
+      ? [savedTemplate, ...invoices]
+      : invoices;
+  const noInvoices = !!customerId && invoicesFor === customerId && templates.length === 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,8 +221,9 @@ export default function RecurringInvoiceForm() {
           <FormField label={t("recurring.customer")} error={errors.customer} required>
             <CustomerCombobox
               value={customerId}
-              onChange={(id) => {
-                setCustomerId(id);
+              onChange={(next) => {
+                if (next !== customerId) setTemplateInvoiceId("");
+                setCustomerId(next);
                 setErrors((prev) => ({ ...prev, customer: undefined }));
               }}
               quickAdd
@@ -168,42 +232,64 @@ export default function RecurringInvoiceForm() {
 
           <FormField
             label={t("recurring.template_invoice")}
-            hint={t("recurring.template_invoice_hint")}
+            hint={
+              noInvoices
+                ? t("recurring.no_invoices_for_customer")
+                : t("recurring.template_invoice_hint")
+            }
             error={errors.template}
             required
           >
             <NativeSelect
               value={templateInvoiceId}
+              disabled={!customerId || noInvoices}
               onChange={(e) => {
                 setTemplateInvoiceId(e.target.value);
                 setErrors((prev) => ({ ...prev, template: undefined }));
               }}
             >
-              <option value="">{t("recurring.select_invoice")}</option>
-              {invoices.map((inv: any) => (
+              <option value="">
+                {customerId ? t("recurring.select_invoice") : t("recurring.choose_customer_first")}
+              </option>
+              {templates.map((inv) => (
                 <option key={inv.id} value={inv.id}>
-                  {inv.invoice_number} — {inv.customer_name}
+                  {[
+                    inv.invoice_number,
+                    formatCurrency(inv.total, inv.currency),
+                    formatDate(inv.issue_date),
+                  ].join(" · ")}
                 </option>
               ))}
             </NativeSelect>
           </FormField>
 
-          <div className="grid grid-cols-2 gap-4">
-            <FormField label={t("recurring.frequency")}>
-              <NativeSelect value={frequency} onChange={(e) => setFrequency(e.target.value)}>
-                <option value="daily">{t("recurring.freq_daily")}</option>
-                <option value="weekly">{t("recurring.freq_weekly")}</option>
-                <option value="monthly">{t("recurring.freq_monthly")}</option>
-                <option value="yearly">{t("recurring.freq_yearly")}</option>
+          <FormField label={t("recurring.repeat_every")} group>
+            <div className="flex gap-2">
+              <NumberInput
+                aria-label={t("recurring.interval")}
+                className="w-20"
+                value={intervalValue}
+                min={1}
+                integer
+                onValueChange={setIntervalValue}
+              />
+              <NativeSelect
+                aria-label={t("recurring.frequency")}
+                className="w-40"
+                value={frequency}
+                onChange={(e) => setFrequency(e.target.value)}
+              >
+                {(Object.keys(UNITS) as RunFrequency[]).map((f) => (
+                  <option key={f} value={f}>
+                    {plural(`recurring.unit_${UNITS[f]}`, intervalValue)}
+                  </option>
+                ))}
               </NativeSelect>
-            </FormField>
-            <FormField label={t("recurring.every_n_periods")}>
-              <NumberInput value={intervalValue} min={1} integer onValueChange={setIntervalValue} />
-            </FormField>
-          </div>
+            </div>
+          </FormField>
 
           <div className="grid grid-cols-2 gap-4">
-            <FormField label={t("recurring.start_date")}>
+            <FormField label={isEdit ? t("recurring.next_run") : t("recurring.start_date")}>
               <DatePicker
                 value={nextRunDate}
                 presets={["today", "start_of_next_month"]}
@@ -220,24 +306,39 @@ export default function RecurringInvoiceForm() {
             </FormField>
           </div>
 
+          {upcoming.dates.length > 0 && (
+            <p
+              className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground"
+              aria-live="polite"
+            >
+              {plural("recurring.next_invoices", upcoming.dates.length, {
+                dates: upcoming.dates.map((day) => formatDate(day)).join(", "),
+              })}
+              {upcoming.ends && ` ${t("recurring.then_ends")}`}
+            </p>
+          )}
+
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={autoSend} onCheckedChange={setAutoSend} />
             {t("recurring.auto_send")}
           </label>
 
-          <div>
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={autoBill}
-                disabled={!hasSavedMethod}
-                onCheckedChange={setAutoBill}
-              />
-              {t("recurring.auto_bill")}
-            </label>
-            <p className="text-xs text-muted-foreground mt-1 pl-6">
-              {hasSavedMethod ? t("recurring.auto_bill_help") : t("recurring.auto_bill_no_card")}
-            </p>
-          </div>
+          {/* A saved card belongs to a customer, so the option waits for one. */}
+          {customerId && (
+            <div>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={autoBill}
+                  disabled={!hasSavedMethod}
+                  onCheckedChange={setAutoBill}
+                />
+                {t("recurring.auto_bill")}
+              </label>
+              <p className="text-xs text-muted-foreground mt-1 pl-6">
+                {hasSavedMethod ? t("recurring.auto_bill_help") : t("recurring.auto_bill_no_card")}
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
     </FormPage>

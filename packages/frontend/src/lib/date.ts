@@ -34,6 +34,51 @@ export function addDaysIso(iso: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().split("T")[0];
 }
 
+/** How often a recurring schedule runs, as the server stores it. */
+export type RunFrequency = "daily" | "weekly" | "monthly" | "yearly";
+
+/**
+ * The run after `iso` for a recurring schedule, as the server counts it:
+ * months and years keep the day of the month, or take the last day of a
+ * shorter month (31 January, then 28 February).
+ */
+export function advanceRunDate(iso: string, frequency: string, interval: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (frequency === "daily") return addDaysIso(iso, interval);
+  if (frequency === "weekly") return addDaysIso(iso, 7 * interval);
+  const months = frequency === "yearly" ? 12 * interval : interval;
+  const first = new Date(Date.UTC(y, m - 1 + months, 1));
+  const lastDay = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  first.setUTCDate(Math.min(d, lastDay));
+  return first.toISOString().split("T")[0];
+}
+
+/**
+ * The next `count` runs of a schedule from `start`, as the scheduler makes
+ * them: the first always runs, and the schedule ends once the next date is
+ * after `end`, which `ends` reports.
+ */
+export function upcomingRuns(
+  start: string,
+  frequency: string,
+  interval: number,
+  end: string,
+  count = 3,
+): { dates: string[]; ends: boolean } {
+  const dates: string[] = [];
+  if (!start || interval < 1) return { dates, ends: false };
+  let day = start;
+  while (dates.length < count) {
+    dates.push(day);
+    const next = advanceRunDate(day, frequency, interval);
+    if (end && next > end) return { dates, ends: true };
+    day = next;
+  }
+  return { dates, ends: false };
+}
+
 /**
  * Milliseconds for a timestamp the server sends. SQLite's `datetime('now')`
  * is UTC written without a zone ("2026-12-06 16:03:45"), which `Date` would

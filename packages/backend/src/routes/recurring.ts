@@ -22,8 +22,9 @@ const createSchema = z.object({
   template_invoice_id: z.string().min(1),
   frequency: z.enum(["daily", "weekly", "monthly", "yearly"]),
   interval_value: z.number().int().min(1).optional(),
-  next_run_date: z.string().min(1),
-  end_date: z.string().optional().nullable(),
+  next_run_date: z.iso.date(),
+  // An empty end date is no end date.
+  end_date: z.preprocess((v) => (v === "" ? null : v), z.iso.date().nullable()).optional(),
   auto_send: z.boolean().optional(),
   auto_bill: z.boolean().optional(),
 });
