@@ -157,6 +157,17 @@ export interface ProductCounts {
 }
 
 /** The email a send starts from, as it would go out now. */
+/** The documents that number themselves from a pattern. */
+export type NumberKind = "invoice" | "quote" | "credit_note";
+
+export interface NumberPreview {
+  number: string;
+  /** The sequence in the number; null when the pattern has no {SEQ} token. */
+  next: number | null;
+  /** The lowest the next sequence can be set to. */
+  min: number | null;
+}
+
 export interface EmailDraft {
   /** The number the email shows: for a draft invoice, the number sending gives it. */
   number: string;
@@ -635,6 +646,12 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(data),
     }),
+  /** The number a numbering pattern gives next, at `next` or where its sequence stands. */
+  previewNumber: (kind: NumberKind, pattern: string, next?: string) => {
+    const params = new URLSearchParams({ kind, pattern });
+    if (next) params.set("next", next);
+    return request<{ success: boolean; data: NumberPreview }>(`/settings/number-preview?${params}`);
+  },
   uploadLogo: (file: File) => {
     const formData = new FormData();
     formData.append("logo", file);

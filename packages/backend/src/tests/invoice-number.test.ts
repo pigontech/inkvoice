@@ -12,6 +12,9 @@ import {
   generateInvoiceNumber,
   generateQuoteNumber,
   isDraftNumber,
+  nextSequenceError,
+  numberSequence,
+  setNextSequence,
 } from "../utils/invoice-number";
 
 const TEST_DB = "./data/test-invoice-number.db";
@@ -312,5 +315,70 @@ describe("credit note number pattern", () => {
 
     db.run("DELETE FROM invoices WHERE id IN (?, ?)", ids);
     db.run("DELETE FROM customers WHERE id = ?", [custId]);
+  });
+});
+
+describe("next number", () => {
+  const yyyy = String(new Date().getFullYear());
+
+  afterEach(() => {
+    getDb().run("DELETE FROM settings WHERE key LIKE '%_number_start'");
+  });
+
+  test("continues from the sequence someone set, then counts on", () => {
+    const db = getDb();
+    const custId = crypto.randomBytes(16).toString("hex");
+    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [custId, "NextNumberTest"]);
+    updateSettings({ invoice_number_pattern: "NX-{YYYY}-{SEQ4}" });
+
+    expect(nextSequenceError("invoice", 457)).toBeNull();
+    setNextSequence("invoice", 457);
+    expect(numberSequence("invoice")).toEqual({ number: `NX-${yyyy}-0457`, next: 457, min: 1 });
+    const first = generateInvoiceNumber();
+    expect(first).toBe(`NX-${yyyy}-0457`);
+
+    const invId = crypto.randomBytes(16).toString("hex");
+    db.run(
+      "INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date) VALUES (?, ?, ?, 'sent', ?)",
+      [invId, first, custId, `${yyyy}-01-01`],
+    );
+    expect(generateInvoiceNumber()).toBe(`NX-${yyyy}-0458`);
+    // Numbers in use can't be handed out again.
+    expect(nextSequenceError("invoice", 400)).toBe(
+      "must be at least 458, lower numbers are already in use",
+    );
+
+    db.run("DELETE FROM invoices WHERE id = ?", [invId]);
+    db.run("DELETE FROM customers WHERE id = ?", [custId]);
+  });
+
+  test("only counts under the prefix it was set for", () => {
+    updateSettings({ invoice_number_pattern: "OLD-{SEQ4}" });
+    setNextSequence("invoice", 90);
+    expect(generateInvoiceNumber()).toBe("OLD-0090");
+    updateSettings({ invoice_number_pattern: "NEW-{SEQ4}" });
+    expect(generateInvoiceNumber()).toBe("NEW-0001");
+  });
+
+  test("is set per document type", () => {
+    updateSettings({ quote_number_pattern: "QX-{SEQ}", credit_note_number_pattern: "CX-{SEQ}" });
+    setNextSequence("quote", 12);
+    expect(generateQuoteNumber()).toBe("QX-12");
+    expect(generateCreditNoteNumber()).toBe("CX-1");
+  });
+
+  test("previews a pattern before it is saved, at a given sequence", () => {
+    expect(numberSequence("invoice", "P-{YYYY}-{SEQ5}", 3)).toEqual({
+      number: `P-${yyyy}-00003`,
+      next: 3,
+      min: 1,
+    });
+    // An empty pattern means the default one.
+    expect(numberSequence("quote", "").number).toBe(`QT-${yyyy}-0001`);
+  });
+
+  test("a pattern without {SEQ} has no sequence to set", () => {
+    expect(numberSequence("invoice", "R-{RAND4}")).toMatchObject({ next: null, min: null });
+    expect(nextSequenceError("invoice", 5, "R-{RAND4}")).toContain("no {SEQ} token");
   });
 });

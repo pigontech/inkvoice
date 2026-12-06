@@ -19,6 +19,13 @@ import {
 import { getUpdateCheck } from "../services/update-check.service";
 import { getEnv } from "../utils/env";
 import { isSepaIban, isValidBic, normalizeBic, normalizeIban } from "../utils/epc-qr";
+import {
+  NUMBER_KINDS,
+  type NumberKind,
+  nextSequenceError,
+  numberSequence,
+  setNextSequence,
+} from "../utils/invoice-number";
 import { isDestructiveDbOpsEnabled } from "./export";
 
 const settings = new Hono();
@@ -33,6 +40,22 @@ function taxDefaults(): { default_tax_id: string; default_tax_rate: string } {
   return { default_tax_id: def?.id ?? "", default_tax_rate: def ? String(def.rate) : "0" };
 }
 
+/**
+ * Where each numbering sequence stands, as invoice_number_next (the sequence
+ * the next invoice gets) and invoice_number_next_min (the lowest it can be set
+ * to), and the same for quotes and credit notes. Empty for a pattern without
+ * {SEQ}. Not stored: setting invoice_number_next stores invoice_number_start.
+ */
+function numberSequences(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const kind of NUMBER_KINDS) {
+    const { next, min } = numberSequence(kind);
+    out[`${kind}_number_next`] = next === null ? "" : String(next);
+    out[`${kind}_number_next_min`] = min === null ? "" : String(min);
+  }
+  return out;
+}
+
 settings.get("/", async (c) => {
   const data = stripInternalSettings(getAllSettings());
   const emailConfigured = await isEmailConfigured();
@@ -41,6 +64,7 @@ settings.get("/", async (c) => {
     data: {
       ...data,
       ...taxDefaults(),
+      ...numberSequences(),
       email_configured: emailConfigured ? "true" : "false",
       destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
       demo_mode: getEnv().DEMO_MODE ? "true" : "false",
@@ -300,8 +324,33 @@ settings.put("/", async (c) => {
     }
   }
 
+  // Not stored as sent: "Next number" for each sequence, checked against the
+  // pattern this request saves. A value equal to the sequence it is already at
+  // changes nothing.
+  const nextSequences: { kind: NumberKind; next: number; pattern?: string }[] = [];
+  for (const kind of NUMBER_KINDS) {
+    const key = `${kind}_number_next`;
+    const value = parsed.data[key];
+    if (value === undefined) continue;
+    if (typeof value !== "string") {
+      return c.json({ success: false, error: `Setting "${key}" must be a string` }, 400);
+    }
+    const pattern = filtered[`${kind}_number_pattern`];
+    if (value === String(numberSequence(kind, pattern).next ?? "")) continue;
+    if (!/^\d{1,9}$/.test(value) || Number(value) < 1) {
+      return c.json(
+        { success: false, error: `Setting "${key}" must be a whole number from 1` },
+        400,
+      );
+    }
+    const error = nextSequenceError(kind, Number(value), pattern);
+    if (error) return c.json({ success: false, error: `Setting "${key}" ${error}` }, 400);
+    nextSequences.push({ kind, next: Number(value), pattern });
+  }
+
   updateSettings(filtered);
   if (typeof defaultTaxId === "string") setDefaultTaxDefinition(defaultTaxId || null);
+  for (const { kind, next, pattern } of nextSequences) setNextSequence(kind, next, pattern);
   const data = stripInternalSettings(getAllSettings());
   const emailConfigured = await isEmailConfigured();
   return c.json({
@@ -309,6 +358,7 @@ settings.put("/", async (c) => {
     data: {
       ...data,
       ...taxDefaults(),
+      ...numberSequences(),
       email_configured: emailConfigured ? "true" : "false",
       destructive_db_ops: isDestructiveDbOpsEnabled() ? "true" : "false",
     },
@@ -417,6 +467,30 @@ settings.post("/test-email", async (c) => {
 
 // Whether this install runs the latest open-source release. Admin-only like the
 // rest of /settings; cached server-side, so calling it on every page load is fine.
+// The number a pattern gives next, for the live preview while it is edited:
+// ?kind=invoice|quote|credit_note&pattern=...&next=457 (next is optional).
+settings.get("/number-preview", (c) => {
+  const kind = c.req.query("kind") as NumberKind;
+  if (!NUMBER_KINDS.includes(kind)) {
+    return c.json(
+      { success: false, error: `kind must be one of: ${NUMBER_KINDS.join(", ")}` },
+      400,
+    );
+  }
+  const pattern = c.req.query("pattern");
+  if (pattern !== undefined && pattern.length > 100) {
+    return c.json({ success: false, error: "pattern is too long" }, 400);
+  }
+  const next = c.req.query("next");
+  if (next !== undefined && (!/^\d{1,9}$/.test(next) || Number(next) < 1)) {
+    return c.json({ success: false, error: "next must be a whole number from 1" }, 400);
+  }
+  return c.json({
+    success: true,
+    data: numberSequence(kind, pattern, next === undefined ? undefined : Number(next)),
+  });
+});
+
 settings.get("/update-check", async (c) => {
   return c.json({ success: true, data: await getUpdateCheck() });
 });

@@ -74,6 +74,24 @@ is.
 `prices_include_tax` (`"true"` or `"false"`) sets how the **Prices include tax**
 switch of a new invoice or quote starts.
 
+### Next number
+
+`invoice_number_next`, `quote_number_next` and `credit_note_number_next` report
+the sequence the next document gets, and `invoice_number_next_min` (and so on)
+the lowest it can be set to: one above the highest number in use that starts
+the same way. Both are empty for a pattern without `{SEQ}`, and neither is
+stored. Send one to continue the sequence from there, for example after moving
+from another app:
+
+```json
+{ "invoice_number_next": "457" }
+```
+
+It applies to the pattern saved in the same request, and only while the text
+before the sequence stays the same, so a pattern with `{YYYY}` starts over at 1
+in the next year. A value below the minimum, or for a pattern without `{SEQ}`,
+is rejected with `400`. Sending the current value changes nothing.
+
 ### Quote defaults
 
 A new quote in the app starts with these. The API does not apply them to quotes
@@ -83,6 +101,22 @@ it creates.
 |---------|-------|
 | `default_quote_validity_days` | Days the quote is valid from its issue date, `1` to `365`. Empty for no end date. Anything else is rejected with `400`. |
 | `default_quote_notes` | The note the quote starts with. |
+
+## Number Preview
+
+```
+GET /api/v1/settings/number-preview?kind=invoice&pattern=RE-{YYYY}-{SEQ5}&next=12
+```
+
+Returns the number a pattern gives next, without saving anything:
+
+```json
+{ "success": true, "data": { "number": "RE-2026-00012", "next": 12, "min": 1 } }
+```
+
+`kind` is `invoice`, `quote` or `credit_note`. `pattern` defaults to the stored
+one, and `next` to where the sequence stands. `next` and `min` are `null` for a
+pattern without `{SEQ}`.
 
 ## Update Check
 

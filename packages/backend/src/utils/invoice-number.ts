@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
-import { getSetting } from "../services/settings.service";
+import { getSetting, updateSettings } from "../services/settings.service";
 
 export function generateDraftNumber(): string {
   return `DRAFT-${crypto.randomBytes(3).toString("hex")}`;
@@ -14,52 +14,136 @@ const DEFAULT_INVOICE_NUMBER_PATTERN = "INV-{YYYY}-{SEQ4}";
 const DEFAULT_QUOTE_NUMBER_PATTERN = "QT-{YYYY}-{SEQ4}";
 const DEFAULT_CREDIT_NOTE_NUMBER_PATTERN = "CN-{YYYY}-{SEQ4}";
 
-function renderPattern(pattern: string, nextSequence: (prefix: string) => number): string {
+/** The documents that number themselves from a pattern. */
+export const NUMBER_KINDS = ["invoice", "quote", "credit_note"] as const;
+export type NumberKind = (typeof NUMBER_KINDS)[number];
+
+const KINDS: Record<NumberKind, { fallback: string; nextSequence: (prefix: string) => number }> = {
+  invoice: { fallback: DEFAULT_INVOICE_NUMBER_PATTERN, nextSequence: getNextSequenceNumber },
+  quote: { fallback: DEFAULT_QUOTE_NUMBER_PATTERN, nextSequence: getNextQuoteSequenceNumber },
+  credit_note: {
+    fallback: DEFAULT_CREDIT_NOTE_NUMBER_PATTERN,
+    nextSequence: getNextSequenceNumber,
+  },
+};
+
+/**
+ * The pattern of a kind: `pattern` when given (empty for the default), else
+ * the stored one, else the default.
+ */
+export function numberPattern(kind: NumberKind, pattern?: string): string {
+  if (pattern !== undefined) return pattern || KINDS[kind].fallback;
+  return getSetting(`${kind}_number_pattern`) || KINDS[kind].fallback;
+}
+
+/**
+ * The pattern with every token but the sequence filled in, and where the
+ * sequence goes. The prefix (the text left of {SEQ}) is what the sequence is
+ * counted under, so it comes from the rendered text, not the raw pattern: a
+ * pattern like "AN-{RAND4}-{SEQ4}" looks its sequence up against the number it
+ * is actually about to produce instead of the literal "AN-{RAND4}-".
+ */
+function renderTokens(pattern: string): {
+  text: string;
+  seq: { token: string; prefix: string; pad: number } | null;
+} {
   const now = new Date();
 
-  let result = pattern;
-  result = result.replace("{YYYY}", String(now.getFullYear()));
-  result = result.replace("{YY}", String(now.getFullYear()).slice(-2));
-  result = result.replace("{MM}", String(now.getMonth() + 1).padStart(2, "0"));
-  result = result.replace("{DD}", String(now.getDate()).padStart(2, "0"));
+  let text = pattern;
+  text = text.replace("{YYYY}", String(now.getFullYear()));
+  text = text.replace("{YY}", String(now.getFullYear()).slice(-2));
+  text = text.replace("{MM}", String(now.getMonth() + 1).padStart(2, "0"));
+  text = text.replace("{DD}", String(now.getDate()).padStart(2, "0"));
+  text = text.replace("{RAND4}", String(Math.floor(Math.random() * 10000)).padStart(4, "0"));
 
-  // Random tokens
-  result = result.replace("{RAND4}", String(Math.floor(Math.random() * 10000)).padStart(4, "0"));
+  const match = text.match(/\{SEQ(\d*)\}/);
+  if (!match) return { text, seq: null };
+  return {
+    text,
+    seq: {
+      token: match[0],
+      prefix: text.slice(0, match.index),
+      pad: match[1] ? parseInt(match[1], 10) : 0,
+    },
+  };
+}
 
-  // Sequence tokens. The lookup prefix comes from the rendered text, not the
-  // raw pattern: every token left of {SEQ} is already substituted here, so a
-  // pattern like "AN-{RAND4}-{SEQ4}" looks its sequence up against the number
-  // it is actually about to produce instead of the literal "AN-{RAND4}-".
-  const seqMatch = result.match(/\{SEQ(\d*)\}/);
-  if (seqMatch) {
-    const padLen = seqMatch[1] ? parseInt(seqMatch[1], 10) : 0;
-    const nextSeq = nextSequence(result.slice(0, seqMatch.index));
-    const seqStr = padLen > 0 ? String(nextSeq).padStart(padLen, "0") : String(nextSeq);
-    result = result.replace(seqMatch[0], seqStr);
-  }
+function padSequence(sequence: number, pad: number): string {
+  return pad > 0 ? String(sequence).padStart(pad, "0") : String(sequence);
+}
 
-  return result;
+/**
+ * The sequence someone set the next number to ("Next number" in Settings),
+ * stored as the number it makes, such as "INV-2026-0457". It only counts while
+ * the prefix is the same, so a new year or pattern starts over as usual.
+ */
+function startFor(kind: NumberKind, prefix: string): number {
+  const start = getSetting(`${kind}_number_start`);
+  if (!start?.startsWith(prefix)) return 0;
+  const digits = start.slice(prefix.length).match(/^\d+/);
+  return digits ? parseInt(digits[0], 10) : 0;
+}
+
+function renderPattern(kind: NumberKind, pattern: string): string {
+  const { text, seq } = renderTokens(pattern);
+  if (!seq) return text;
+  const next = Math.max(KINDS[kind].nextSequence(seq.prefix), startFor(kind, seq.prefix));
+  return text.replace(seq.token, padSequence(next, seq.pad));
 }
 
 export function generateInvoiceNumber(): string {
-  return renderPattern(
-    getSetting("invoice_number_pattern") || DEFAULT_INVOICE_NUMBER_PATTERN,
-    getNextSequenceNumber,
-  );
+  return renderPattern("invoice", numberPattern("invoice"));
 }
 
 export function generateCreditNoteNumber(): string {
-  return renderPattern(
-    getSetting("credit_note_number_pattern") || DEFAULT_CREDIT_NOTE_NUMBER_PATTERN,
-    getNextSequenceNumber,
-  );
+  return renderPattern("credit_note", numberPattern("credit_note"));
 }
 
 export function generateQuoteNumber(): string {
-  return renderPattern(
-    getSetting("quote_number_pattern") || DEFAULT_QUOTE_NUMBER_PATTERN,
-    getNextQuoteSequenceNumber,
-  );
+  return renderPattern("quote", numberPattern("quote"));
+}
+
+export interface NumberSequence {
+  /** The number the next document gets (or would get, at `next`). */
+  number: string;
+  /** Its sequence; null when the pattern has no {SEQ} token. */
+  next: number | null;
+  /** The lowest the next sequence can be set to: one above the highest in use. */
+  min: number | null;
+}
+
+/**
+ * Where the sequence of a kind stands under `pattern` (see numberPattern), and
+ * the number it gives at `next`, or at the sequence it is due for.
+ */
+export function numberSequence(kind: NumberKind, pattern?: string, next?: number): NumberSequence {
+  const { text, seq } = renderTokens(numberPattern(kind, pattern));
+  if (!seq) return { number: text, next: null, min: null };
+  const min = KINDS[kind].nextSequence(seq.prefix);
+  const sequence = next ?? Math.max(min, startFor(kind, seq.prefix));
+  return { number: text.replace(seq.token, padSequence(sequence, seq.pad)), next: sequence, min };
+}
+
+/**
+ * Why the next document of a kind can't take sequence `next` under `pattern`
+ * (see numberPattern), or null when it can.
+ */
+export function nextSequenceError(kind: NumberKind, next: number, pattern?: string): string | null {
+  const { seq } = renderTokens(numberPattern(kind, pattern));
+  if (!seq) return "can't be set: the pattern has no {SEQ} token";
+  const min = KINDS[kind].nextSequence(seq.prefix);
+  return next < min ? `must be at least ${min}, lower numbers are already in use` : null;
+}
+
+/**
+ * Makes the next document of a kind take sequence `next` under `pattern` (see
+ * numberPattern), for continuing from another tool. Check nextSequenceError
+ * first.
+ */
+export function setNextSequence(kind: NumberKind, next: number, pattern?: string): void {
+  const { seq } = renderTokens(numberPattern(kind, pattern));
+  if (!seq) return;
+  updateSettings({ [`${kind}_number_start`]: `${seq.prefix}${padSequence(next, seq.pad)}` });
 }
 
 // Both lookups take the already-rendered prefix (everything left of {SEQ}) and

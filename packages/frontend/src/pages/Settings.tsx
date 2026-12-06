@@ -6,6 +6,7 @@ import { api } from "@/api/client";
 import { taxLabel } from "@/components/invoice-form/types";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
+import { NumberPatternField } from "@/components/settings/NumberPatternField";
 import { PrintedTextField } from "@/components/settings/PrintedTextField";
 import { ApiTokensCard } from "@/components/shared/ApiTokensCard";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -24,7 +25,7 @@ import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -60,21 +61,6 @@ function isLightColor(hex: string): boolean {
   const g = parseInt(c.substring(2, 4), 16);
   const b = parseInt(c.substring(4, 6), 16);
   return r * 0.299 + g * 0.587 + b * 0.114 > 160;
-}
-
-function previewNumberPattern(pattern: string): string {
-  if (!pattern) return "";
-  const now = new Date();
-  let result = pattern;
-  result = result.replace("{YYYY}", String(now.getFullYear()));
-  result = result.replace("{YY}", String(now.getFullYear()).slice(-2));
-  result = result.replace("{MM}", String(now.getMonth() + 1).padStart(2, "0"));
-  result = result.replace("{DD}", String(now.getDate()).padStart(2, "0"));
-  result = result.replace(/\{SEQ(\d*)\}/, (_, pad: string) =>
-    pad ? "1".padStart(parseInt(pad, 10), "0") : "1",
-  );
-  result = result.replace("{RAND4}", String(Math.floor(Math.random() * 10000)).padStart(4, "0"));
-  return result;
 }
 
 const BASE_SETTINGS_TABS = [
@@ -190,7 +176,13 @@ export default function Settings() {
     setEmailError("");
     setLoading(true);
     try {
-      const res = await api.updateSettings(settings);
+      // "Next number" goes along only when changed here: sent back as loaded,
+      // it could hold a sequence another document has taken since.
+      const payload = { ...settings };
+      for (const key of ["invoice_number_next", "quote_number_next", "credit_note_number_next"]) {
+        if ((payload[key] ?? "") === (saved[key] ?? "")) delete payload[key];
+      }
+      const res = await api.updateSettings(payload);
       setSettings(res.data);
       setSaved(res.data);
       // The default tax is a mark on the rates, which the table shows.
@@ -1237,56 +1229,43 @@ export default function Settings() {
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-sm">{t("settings.number_patterns")}</CardTitle>
+              <CardDescription>{t("settings.next_number_description")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FormField label={t("settings.invoice_number_pattern")}>
-                <Input
-                  ref={invoicePatternRef}
-                  value={settings.invoice_number_pattern || ""}
-                  onChange={set("invoice_number_pattern")}
-                  placeholder="INV-{YYYY}-{SEQ4}"
+              {(
+                [
+                  [
+                    "invoice",
+                    "settings.invoice_number_pattern",
+                    "INV-{YYYY}-{SEQ4}",
+                    invoicePatternRef,
+                  ],
+                  ["quote", "settings.quote_number_pattern", "QT-{YYYY}-{SEQ4}", quotePatternRef],
+                  [
+                    "credit_note",
+                    "settings.credit_note_number_pattern",
+                    "CN-{YYYY}-{SEQ4}",
+                    creditPatternRef,
+                  ],
+                ] as const
+              ).map(([kind, labelKey, placeholder, ref]) => (
+                <NumberPatternField
+                  key={kind}
+                  kind={kind}
+                  label={t(labelKey)}
+                  placeholder={placeholder}
+                  pattern={settings[`${kind}_number_pattern`] || ""}
+                  onPatternChange={(value) =>
+                    setSettings((s) => ({ ...s, [`${kind}_number_pattern`]: value }))
+                  }
+                  patternRef={ref}
+                  next={settings[`${kind}_number_next`] ?? ""}
+                  savedNext={saved[`${kind}_number_next`] ?? ""}
+                  onNextChange={(value) =>
+                    setSettings((s) => ({ ...s, [`${kind}_number_next`]: value }))
+                  }
                 />
-                {settings.invoice_number_pattern && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("settings.preview")}{" "}
-                    <span className="font-medium text-foreground">
-                      {previewNumberPattern(settings.invoice_number_pattern)}
-                    </span>
-                  </p>
-                )}
-              </FormField>
-              <FormField label={t("settings.quote_number_pattern")}>
-                <Input
-                  ref={quotePatternRef}
-                  value={settings.quote_number_pattern || ""}
-                  onChange={set("quote_number_pattern")}
-                  placeholder="QT-{YYYY}-{SEQ4}"
-                />
-                {settings.quote_number_pattern && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("settings.preview")}{" "}
-                    <span className="font-medium text-foreground">
-                      {previewNumberPattern(settings.quote_number_pattern)}
-                    </span>
-                  </p>
-                )}
-              </FormField>
-              <FormField label={t("settings.credit_note_number_pattern")}>
-                <Input
-                  ref={creditPatternRef}
-                  value={settings.credit_note_number_pattern || ""}
-                  onChange={set("credit_note_number_pattern")}
-                  placeholder="CN-{YYYY}-{SEQ4}"
-                />
-                {settings.credit_note_number_pattern && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("settings.preview")}{" "}
-                    <span className="font-medium text-foreground">
-                      {previewNumberPattern(settings.credit_note_number_pattern)}
-                    </span>
-                  </p>
-                )}
-              </FormField>
+              ))}
               <FormField label={t("settings.pattern_tokens")} hint={t("common.tokens_hint")} group>
                 <TokenChips
                   tokens={patternTokens}
