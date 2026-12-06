@@ -1,12 +1,20 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
+import { TokenChips } from "@/components/shared/TokenChips";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -112,11 +120,14 @@ export function ReminderRulesCard({ formats = {} }: { formats?: ReminderFormats 
   return (
     <>
       <Card className="mt-4">
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader>
           <CardTitle className="text-sm">{t("reminder_rules.title")}</CardTitle>
-          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1.5" /> {t("reminder_rules.add")}
-          </Button>
+          <CardDescription>{t("reminder_rules.description")}</CardDescription>
+          <CardAction>
+            <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+              <Plus className="h-3.5 w-3.5 mr-1.5" /> {t("reminder_rules.add")}
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent>
           {rules.length === 0 ? (
@@ -229,6 +240,8 @@ function ReminderRuleDialog({
   const [viewCondition, setViewCondition] = useState<ViewCondition>(rule?.view_condition ?? "any");
   const [subject, setSubject] = useState(rule?.email_subject ?? defaults("before_due").subject);
   const [body, setBody] = useState(rule?.email_body ?? defaults("before_due").body);
+  const subjectRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [active, setActive] = useState<boolean>(rule ? !!rule.is_active : true);
   const [saving, setSaving] = useState(false);
   const { dirty } = useDirty({ name, type, days, viewCondition, subject, body, active });
@@ -349,6 +362,7 @@ function ReminderRuleDialog({
             required
           >
             <Input
+              ref={subjectRef}
               value={subject}
               onChange={(e) => {
                 setSubject(e.target.value);
@@ -358,6 +372,7 @@ function ReminderRuleDialog({
           </FormField>
           <FormField label={t("reminder_rules.field_body")} error={check.getError("body")} required>
             <Textarea
+              ref={bodyRef}
               rows={6}
               value={body}
               onChange={(e) => {
@@ -367,7 +382,36 @@ function ReminderRuleDialog({
               className="font-mono text-xs"
             />
           </FormField>
-          <p className="text-[11px] text-muted-foreground">{t("reminder_rules.variables_hint")}</p>
+          <FormField label={t("common.variables")} hint={t("common.tokens_hint")} group>
+            <TokenChips
+              tokens={[
+                { token: "{{customer_name}}" },
+                { token: "{{invoice_number}}" },
+                { token: "{{amount_due}}" },
+                { token: "{{due_date}}" },
+                { token: "{{total}}" },
+                { token: "{{viewed_date}}", description: t("reminder_rules.viewed_date_token") },
+              ]}
+              targets={[
+                {
+                  ref: bodyRef,
+                  value: body,
+                  onChange: (value) => {
+                    setBody(value);
+                    check.onChange("body", texts({ body: value }));
+                  },
+                },
+                {
+                  ref: subjectRef,
+                  value: subject,
+                  onChange: (value) => {
+                    setSubject(value);
+                    check.onChange("subject", texts({ subject: value }));
+                  },
+                },
+              ]}
+            />
+          </FormField>
           <section
             aria-label={t("reminder_rules.preview")}
             className="rounded-md border border-border bg-muted/30 p-3"

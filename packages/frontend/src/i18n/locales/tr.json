@@ -75,7 +75,9 @@
     "shown_of": "{{total}} içinden {{shown}}",
     "select_all_rows": "Tüm satırları seç",
     "select_row": "{{name}} öğesini seç",
-    "refresh": "Yenile"
+    "refresh": "Yenile",
+    "variables": "Değişkenler",
+    "tokens_hint": "İmlecin olduğu yere eklemek için birine tıklayın."
   },
   "nav": {
     "main": "Ana Menü",
@@ -1029,7 +1031,6 @@
     "email_template_body": "İçerik",
     "email_template_subject_default": "{{company_name}} tarafından fatura {{invoice_number}}",
     "email_template_body_default": "Merhaba {{customer_name}},\n\nFaturanız {{invoice_number}} ({{total}} {{currency}}) ektedir. Çevrimiçi görüntüleme: {{public_url}}.",
-    "email_template_variables": "Değişkenler: {{customer_name}}, {{company_name}}, {{invoice_number}}, {{total}}, {{currency}}, {{due_date}}, {{public_url}}, {{custom_message}}",
     "data_backup": "Yedekleme",
     "einvoice_section": "E-fatura ayarları",
     "einvoice_enabled_label": "E-fatura modülü",
@@ -1125,7 +1126,6 @@
     "invoice_number_pattern": "Fatura Numara Deseni",
     "quote_number_pattern": "Teklif Numara Deseni",
     "credit_note_number_pattern": "Alacak Dekontu Numara Deseni",
-    "pattern_variables": "{YYYY} yıl, {YY} kısa yıl, {MM} ay, {DD} gün, {SEQ} sıra, {SEQ4} dolgulu sıra, {RAND4} rastgele 4 hane",
     "preview": "Önizleme:",
     "default_payment_terms": "Varsayılan Ödeme Koşulları",
     "fiscal_year_start": "Mali Yıl Başlangıcı",
@@ -1164,9 +1164,6 @@
     "paypal_title": "PayPal Çevrimiçi Ödemeler",
     "paypal_info": "PayPal kimlik bilgileri ortam değişkenleri ile yapılandırılır (PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV).",
     "paypal_enable": "Genel fatura sayfalarında PayPal ödemelerini etkinleştir",
-    "payment_reminders": "Ödeme Hatırlatmaları",
-    "reminders_info": "Gecikmiş faturalar için otomatik e-posta hatırlatmalarını yapılandırın. Hatırlatmalar zamanlayıcı tarafından fatura vade tarihlerine göre gönderilir.",
-    "reminders_variables": "Konu/gövdede değişkenler kullanın: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}.",
     "reminders_api": "Hatırlatma kurallarını API üzerinden yönetin: POST/PUT/DELETE /api/v1/reminder-rules",
     "late_fees": "Gecikme Ücretleri",
     "enable_late_fees": "Gecikme ücretlerini etkinleştir",
@@ -1211,7 +1208,15 @@
     "stripe_sepa_webhooks_unknown": "Stripe anahtarınız webhook uç noktalarını okuyamıyor olabilir, bu yüzden olaylar denetlenemedi. Uç noktanın checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun.",
     "stripe_sepa_check_failed": "Stripe hesabınız denetlenemedi. Stripe'ın bağlı olduğundan, SEPA Direct Debit'in açık olduğundan ve webhook'un checkout.session.async_payment_succeeded, payment_intent.succeeded ve payment_intent.payment_failed gönderdiğinden emin olun.",
     "tax_rate_required": "Bir oran girin, vergi yoksa 0 yazın",
-    "delete_tax_title": "Bu vergi tanımı silinsin mi?"
+    "delete_tax_title": "Bu vergi tanımı silinsin mi?",
+    "pattern_tokens": "Değişkenler",
+    "token_year": "yıl",
+    "token_short_year": "kısa yıl",
+    "token_month": "ay",
+    "token_day": "gün",
+    "token_seq4": "sıra no, 4 hane",
+    "token_seq": "sıra no",
+    "token_rand4": "4 rastgele rakam"
   },
   "users": {
     "title": "Kullanıcılar",
@@ -1528,7 +1533,6 @@
     "default_body": "Merhaba {{customer_name}},\n\n{{amount_due}} tutarındaki {{invoice_number}} numaralı faturanın son ödeme tarihi {{due_date}}. Kısa bir hatırlatma yapmak istedik.\n\nTeşekkürler!",
     "default_subject_overdue": "Vadesi geçti: {{invoice_number}} numaralı fatura",
     "default_body_overdue": "Merhaba {{customer_name}},\n\n{{amount_due}} tutarındaki {{invoice_number}} numaralı faturanın son ödeme tarihi {{due_date}} idi ve fatura hâlâ açık. Ödemeyi yaptıysanız bu e-postayı dikkate almayın.\n\nTeşekkürler!",
-    "variables_hint": "Kullanılabilir değişkenler: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (müşterinin faturayı ilk açtığı tarih)",
     "preview": "Örnek değerlerle önizleme",
     "sample_customer": "Acme Ltd. Şti.",
     "confirm_delete_title": "Hatırlatma kuralı silinsin mi?",
@@ -1541,7 +1545,9 @@
     "audience_not_viewed": "Yalnızca müşteri faturayı açmadıysa",
     "audience_viewed": "Yalnızca müşteri faturayı açtıysa",
     "audience_not_viewed_short": "açılmadı",
-    "audience_viewed_short": "açıldı"
+    "audience_viewed_short": "açıldı",
+    "description": "Bir faturanın vadesinden önce veya sonra kendiliğinden gönderilen e-postalar.",
+    "viewed_date_token": "ilk açılış"
   },
   "notifications": {
     "title": "Bildirimler",

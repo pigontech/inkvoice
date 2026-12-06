@@ -75,7 +75,9 @@
     "shown_of": "{{shown}} von {{total}}",
     "select_all_rows": "Alle Zeilen auswählen",
     "select_row": "{{name}} auswählen",
-    "refresh": "Aktualisieren"
+    "refresh": "Aktualisieren",
+    "variables": "Variablen",
+    "tokens_hint": "Klicken Sie auf einen Platzhalter, um ihn an der Cursorposition einzufügen."
   },
   "nav": {
     "main": "Hauptmenü",
@@ -1029,7 +1031,6 @@
     "email_template_body": "Text",
     "email_template_subject_default": "Rechnung {{invoice_number}} von {{company_name}}",
     "email_template_body_default": "Hallo {{customer_name}},\n\nIhre Rechnung {{invoice_number}} über {{total}} {{currency}} ist beigefügt. Online ansehen unter {{public_url}}.",
-    "email_template_variables": "Variablen: {{customer_name}}, {{company_name}}, {{invoice_number}}, {{total}}, {{currency}}, {{due_date}}, {{public_url}}, {{custom_message}}",
     "data_backup": "Sicherung",
     "einvoice_section": "E-Rechnungs-Einstellungen",
     "einvoice_enabled_label": "E-Rechnungsmodul",
@@ -1125,7 +1126,6 @@
     "invoice_number_pattern": "Rechnungsnummern-Muster",
     "quote_number_pattern": "Angebotsnummern-Muster",
     "credit_note_number_pattern": "Gutschriftsnummern-Muster",
-    "pattern_variables": "{YYYY} Jahr, {YY} kurzes Jahr, {MM} Monat, {DD} Tag, {SEQ} laufende Nummer, {SEQ4} aufgefüllte Nummer, {RAND4} 4 Zufallsziffern",
     "preview": "Vorschau:",
     "default_payment_terms": "Standard-Zahlungsbedingungen",
     "fiscal_year_start": "Beginn des Geschäftsjahres",
@@ -1164,9 +1164,6 @@
     "paypal_title": "PayPal-Onlinezahlungen",
     "paypal_info": "PayPal-Zugangsdaten werden über Umgebungsvariablen konfiguriert (PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV).",
     "paypal_enable": "PayPal-Zahlungen auf öffentlichen Rechnungsseiten aktivieren",
-    "payment_reminders": "Zahlungserinnerungen",
-    "reminders_info": "Konfigurieren Sie automatische E-Mail-Erinnerungen für überfällige Rechnungen. Erinnerungen werden vom Planer anhand der Fälligkeitsdaten der Rechnungen versendet.",
-    "reminders_variables": "Verwenden Sie Variablen in Betreff/Text: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}.",
     "reminders_api": "Erinnerungsregeln über die API verwalten: POST/PUT/DELETE /api/v1/reminder-rules",
     "late_fees": "Verzugsgebühren",
     "enable_late_fees": "Verzugsgebühren aktivieren",
@@ -1211,7 +1208,15 @@
     "stripe_sepa_webhooks_unknown": "Ihr Stripe-Schlüssel darf Webhook-Endpunkte womöglich nicht lesen, daher konnten die Ereignisse nicht geprüft werden. Stellen Sie sicher, dass der Endpunkt checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet.",
     "stripe_sepa_check_failed": "Ihr Stripe-Konto konnte nicht geprüft werden. Stellen Sie sicher, dass Stripe verbunden ist, SEPA-Lastschrift aktiv ist und der Webhook checkout.session.async_payment_succeeded, payment_intent.succeeded und payment_intent.payment_failed sendet.",
     "tax_rate_required": "Geben Sie einen Satz ein, oder 0 für steuerfrei",
-    "delete_tax_title": "Diese Steuerdefinition löschen?"
+    "delete_tax_title": "Diese Steuerdefinition löschen?",
+    "pattern_tokens": "Platzhalter",
+    "token_year": "Jahr",
+    "token_short_year": "kurzes Jahr",
+    "token_month": "Monat",
+    "token_day": "Tag",
+    "token_seq4": "laufende Nummer, 4-stellig",
+    "token_seq": "laufende Nummer",
+    "token_rand4": "4 Zufallsziffern"
   },
   "users": {
     "title": "Benutzer",
@@ -1528,7 +1533,6 @@
     "default_body": "Hallo {{customer_name}},\n\nnur eine kurze Erinnerung: Die Rechnung {{invoice_number}} über {{amount_due}} ist am {{due_date}} fällig.\n\nVielen Dank!",
     "default_subject_overdue": "Überfällig: Rechnung {{invoice_number}}",
     "default_body_overdue": "Hallo {{customer_name}},\n\ndie Rechnung {{invoice_number}} über {{amount_due}} war am {{due_date}} fällig und ist noch offen. Falls Sie bereits bezahlt haben, betrachten Sie diese E-Mail bitte als gegenstandslos.\n\nVielen Dank!",
-    "variables_hint": "Verfügbare Variablen: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (wann der Kunde sie zuerst geöffnet hat)",
     "preview": "Vorschau mit Beispielwerten",
     "sample_customer": "Acme GmbH",
     "confirm_delete_title": "Erinnerungsregel löschen?",
@@ -1541,7 +1545,9 @@
     "audience_not_viewed": "Nur wenn der Kunde die Rechnung noch nicht geöffnet hat",
     "audience_viewed": "Nur wenn der Kunde die Rechnung geöffnet hat",
     "audience_not_viewed_short": "nicht geöffnet",
-    "audience_viewed_short": "geöffnet"
+    "audience_viewed_short": "geöffnet",
+    "description": "E-Mails, die automatisch vor oder nach der Fälligkeit einer Rechnung verschickt werden.",
+    "viewed_date_token": "erstmals geöffnet"
   },
   "notifications": {
     "title": "Benachrichtigungen",

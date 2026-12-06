@@ -1,5 +1,5 @@
 import { Check, Download, Mail, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -19,6 +19,7 @@ import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { PaymentTermsPicker } from "@/components/shared/PaymentTermsPicker";
 import { ReminderRulesCard } from "@/components/shared/ReminderRulesCard";
 import { SepaSetupNotice } from "@/components/shared/SepaSetupNotice";
+import { TokenChips, type TokenTarget } from "@/components/shared/TokenChips";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { UnsavedChangesPrompt } from "@/components/shared/UnsavedChangesPrompt";
 import { Badge } from "@/components/ui/badge";
@@ -254,6 +255,27 @@ export default function Settings() {
 
   const set = (key: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setSettings({ ...settings, [key]: e.target.value });
+
+  // Fields that take tokens from a chip row: number patterns and the email template.
+  const invoicePatternRef = useRef<HTMLInputElement>(null);
+  const quotePatternRef = useRef<HTMLInputElement>(null);
+  const creditPatternRef = useRef<HTMLInputElement>(null);
+  const emailSubjectRef = useRef<HTMLInputElement>(null);
+  const emailBodyRef = useRef<HTMLTextAreaElement>(null);
+  const tokenTarget = (key: string, ref: TokenTarget["ref"]): TokenTarget => ({
+    ref,
+    value: settings[key] || "",
+    onChange: (value) => setSettings((s) => ({ ...s, [key]: value })),
+  });
+  const patternTokens = [
+    { token: "{YYYY}", description: t("settings.token_year") },
+    { token: "{YY}", description: t("settings.token_short_year") },
+    { token: "{MM}", description: t("settings.token_month") },
+    { token: "{DD}", description: t("settings.token_day") },
+    { token: "{SEQ4}", description: t("settings.token_seq4") },
+    { token: "{SEQ}", description: t("settings.token_seq") },
+    { token: "{RAND4}", description: t("settings.token_rand4") },
+  ];
 
   const regions = useMemo(
     () => regionOptions(language, settings.locale),
@@ -1212,6 +1234,7 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <FormField label={t("settings.invoice_number_pattern")}>
                 <Input
+                  ref={invoicePatternRef}
                   value={settings.invoice_number_pattern || ""}
                   onChange={set("invoice_number_pattern")}
                   placeholder="INV-{YYYY}-{SEQ4}"
@@ -1227,6 +1250,7 @@ export default function Settings() {
               </FormField>
               <FormField label={t("settings.quote_number_pattern")}>
                 <Input
+                  ref={quotePatternRef}
                   value={settings.quote_number_pattern || ""}
                   onChange={set("quote_number_pattern")}
                   placeholder="QT-{YYYY}-{SEQ4}"
@@ -1242,6 +1266,7 @@ export default function Settings() {
               </FormField>
               <FormField label={t("settings.credit_note_number_pattern")}>
                 <Input
+                  ref={creditPatternRef}
                   value={settings.credit_note_number_pattern || ""}
                   onChange={set("credit_note_number_pattern")}
                   placeholder="CN-{YYYY}-{SEQ4}"
@@ -1255,7 +1280,16 @@ export default function Settings() {
                   </p>
                 )}
               </FormField>
-              <p className="text-xs text-muted-foreground">{t("settings.pattern_variables")}</p>
+              <FormField label={t("settings.pattern_tokens")} hint={t("common.tokens_hint")} group>
+                <TokenChips
+                  tokens={patternTokens}
+                  targets={[
+                    tokenTarget("invoice_number_pattern", invoicePatternRef),
+                    tokenTarget("quote_number_pattern", quotePatternRef),
+                    tokenTarget("credit_note_number_pattern", creditPatternRef),
+                  ]}
+                />
+              </FormField>
             </CardContent>
           </Card>
 
@@ -1566,6 +1600,7 @@ export default function Settings() {
                 </div>
                 <FormField label={t("settings.email_template_subject")}>
                   <Input
+                    ref={emailSubjectRef}
                     value={settings.invoice_email_subject || ""}
                     onChange={set("invoice_email_subject")}
                     placeholder={t("settings.email_template_subject_default")}
@@ -1573,6 +1608,7 @@ export default function Settings() {
                 </FormField>
                 <FormField label={t("settings.email_template_body")}>
                   <Textarea
+                    ref={emailBodyRef}
                     value={settings.invoice_email_body || ""}
                     onChange={set("invoice_email_body")}
                     rows={8}
@@ -1580,9 +1616,24 @@ export default function Settings() {
                     placeholder={t("settings.email_template_body_default")}
                   />
                 </FormField>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("settings.email_template_variables")}
-                </p>
+                <FormField label={t("common.variables")} hint={t("common.tokens_hint")} group>
+                  <TokenChips
+                    tokens={[
+                      "customer_name",
+                      "company_name",
+                      "invoice_number",
+                      "total",
+                      "currency",
+                      "due_date",
+                      "public_url",
+                      "custom_message",
+                    ].map((name) => ({ token: `{{${name}}}` }))}
+                    targets={[
+                      tokenTarget("invoice_email_body", emailBodyRef),
+                      tokenTarget("invoice_email_subject", emailSubjectRef),
+                    ]}
+                  />
+                </FormField>
               </div>
               {settings.email_configured === "true" && !hasSlot("settings-email") && (
                 <div className="pt-2 border-t">
@@ -1706,16 +1757,6 @@ export default function Settings() {
           </Card>
         </TabsContent>
         <TabsContent value="reminders" className="max-w-3xl">
-          <Card className="mt-4">
-            <CardHeader>
-              <CardTitle className="text-sm">{t("settings.payment_reminders")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">{t("settings.reminders_info")}</p>
-              <p className="text-sm text-muted-foreground">{t("settings.reminders_variables")}</p>
-            </CardContent>
-          </Card>
-
           <ReminderRulesCard
             formats={{
               currency: settings.currency,

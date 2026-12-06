@@ -75,7 +75,9 @@
     "shown_of": "{{shown}} de {{total}}",
     "select_all_rows": "Seleccionar todas las filas",
     "select_row": "Seleccionar {{name}}",
-    "refresh": "Actualizar"
+    "refresh": "Actualizar",
+    "variables": "Variables",
+    "tokens_hint": "Al hacer clic, se inserta donde está el cursor."
   },
   "nav": {
     "main": "Principal",
@@ -1029,7 +1031,6 @@
     "email_template_body": "Cuerpo",
     "email_template_subject_default": "Factura {{invoice_number}} de {{company_name}}",
     "email_template_body_default": "Hola {{customer_name}}:\n\nSe adjunta su factura {{invoice_number}} por {{total}} {{currency}}. Puede verla en línea en {{public_url}}.",
-    "email_template_variables": "Variables: {{customer_name}}, {{company_name}}, {{invoice_number}}, {{total}}, {{currency}}, {{due_date}}, {{public_url}}, {{custom_message}}",
     "data_backup": "Copia de seguridad",
     "einvoice_section": "Ajustes de factura electrónica",
     "einvoice_enabled_label": "Módulo de factura electrónica",
@@ -1125,7 +1126,6 @@
     "invoice_number_pattern": "Patrón de numeración de facturas",
     "quote_number_pattern": "Patrón de numeración de presupuestos",
     "credit_note_number_pattern": "Patrón de numeración de notas de crédito",
-    "pattern_variables": "{YYYY} año, {YY} año corto, {MM} mes, {DD} día, {SEQ} secuencia, {SEQ4} secuencia con ceros, {RAND4} 4 dígitos aleatorios",
     "preview": "Vista previa:",
     "default_payment_terms": "Condiciones de pago predeterminadas",
     "fiscal_year_start": "Inicio del ejercicio fiscal",
@@ -1164,9 +1164,6 @@
     "paypal_title": "Pagos en línea con PayPal",
     "paypal_info": "Las credenciales de PayPal se configuran mediante variables de entorno (PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV).",
     "paypal_enable": "Activar pagos con PayPal en las páginas públicas de facturas",
-    "payment_reminders": "Recordatorios de pago",
-    "reminders_info": "Configure recordatorios automáticos por correo para facturas vencidas. El planificador los envía según las fechas de vencimiento de las facturas.",
-    "reminders_variables": "Use variables en el asunto/cuerpo: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}.",
     "reminders_api": "Gestione las reglas de recordatorio mediante la API: POST/PUT/DELETE /api/v1/reminder-rules",
     "late_fees": "Recargos por demora",
     "enable_late_fees": "Activar recargos por demora",
@@ -1211,7 +1208,15 @@
     "stripe_sepa_webhooks_unknown": "Puede que tu clave de Stripe no pueda leer los endpoints de webhook, así que no se pudieron comprobar los eventos. Asegúrate de que el endpoint envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed.",
     "stripe_sepa_check_failed": "No se pudo comprobar tu cuenta de Stripe. Asegúrate de que Stripe está conectado, el adeudo directo SEPA está activo y el webhook envía checkout.session.async_payment_succeeded, payment_intent.succeeded y payment_intent.payment_failed.",
     "tax_rate_required": "Introduzca un tipo, o 0 si no hay impuesto",
-    "delete_tax_title": "¿Eliminar esta definición de impuesto?"
+    "delete_tax_title": "¿Eliminar esta definición de impuesto?",
+    "pattern_tokens": "Marcadores",
+    "token_year": "año",
+    "token_short_year": "año corto",
+    "token_month": "mes",
+    "token_day": "día",
+    "token_seq4": "número de 4 dígitos",
+    "token_seq": "número",
+    "token_rand4": "4 dígitos aleatorios"
   },
   "users": {
     "title": "Usuarios",
@@ -1528,7 +1533,6 @@
     "default_body": "Hola, {{customer_name}}:\n\nSolo un breve recordatorio de que la factura {{invoice_number}} por {{amount_due}} vence el {{due_date}}.\n\n¡Gracias!",
     "default_subject_overdue": "Vencida: factura {{invoice_number}}",
     "default_body_overdue": "Hola, {{customer_name}}:\n\nLa factura {{invoice_number}} por {{amount_due}} venció el {{due_date}} y sigue pendiente. Si ya la ha pagado, ignore este correo.\n\n¡Gracias!",
-    "variables_hint": "Variables disponibles: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (cuándo la abrió el cliente por primera vez)",
     "preview": "Vista previa con valores de ejemplo",
     "sample_customer": "Acme S.L.",
     "confirm_delete_title": "¿Eliminar regla de recordatorio?",
@@ -1541,7 +1545,9 @@
     "audience_not_viewed": "Solo si el cliente no ha abierto la factura",
     "audience_viewed": "Solo si el cliente ha abierto la factura",
     "audience_not_viewed_short": "no abierta",
-    "audience_viewed_short": "abierta"
+    "audience_viewed_short": "abierta",
+    "description": "Correos que se envían solos antes o después del vencimiento de una factura.",
+    "viewed_date_token": "primera apertura"
   },
   "notifications": {
     "title": "Notificaciones",

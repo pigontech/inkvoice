@@ -75,7 +75,9 @@
     "shown_of": "{{shown}} sur {{total}}",
     "select_all_rows": "Sélectionner toutes les lignes",
     "select_row": "Sélectionner {{name}}",
-    "refresh": "Actualiser"
+    "refresh": "Actualiser",
+    "variables": "Variables",
+    "tokens_hint": "Cliquez sur l’un d’eux pour l’insérer à l’emplacement du curseur."
   },
   "nav": {
     "main": "Principal",
@@ -1029,7 +1031,6 @@
     "email_template_body": "Corps",
     "email_template_subject_default": "Facture {{invoice_number}} de {{company_name}}",
     "email_template_body_default": "Bonjour {{customer_name}},\n\nVotre facture {{invoice_number}} d'un montant de {{total}} {{currency}} est jointe. Consultez-la en ligne sur {{public_url}}.",
-    "email_template_variables": "Variables : {{customer_name}}, {{company_name}}, {{invoice_number}}, {{total}}, {{currency}}, {{due_date}}, {{public_url}}, {{custom_message}}",
     "data_backup": "Sauvegarde",
     "einvoice_section": "Paramètres de facture électronique",
     "einvoice_enabled_label": "Module facture électronique",
@@ -1125,7 +1126,6 @@
     "invoice_number_pattern": "Modèle de numérotation des factures",
     "quote_number_pattern": "Modèle de numérotation des devis",
     "credit_note_number_pattern": "Modèle de numérotation des avoirs",
-    "pattern_variables": "{YYYY} année, {YY} année courte, {MM} mois, {DD} jour, {SEQ} séquence, {SEQ4} séquence complétée, {RAND4} 4 chiffres aléatoires",
     "preview": "Aperçu :",
     "default_payment_terms": "Conditions de paiement par défaut",
     "fiscal_year_start": "Début de l'exercice fiscal",
@@ -1164,9 +1164,6 @@
     "paypal_title": "Paiements en ligne PayPal",
     "paypal_info": "Les identifiants PayPal se configurent via des variables d'environnement (PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV).",
     "paypal_enable": "Activer les paiements PayPal sur les pages publiques des factures",
-    "payment_reminders": "Rappels de paiement",
-    "reminders_info": "Configurez des rappels automatiques par e-mail pour les factures en retard. Les rappels sont envoyés par le planificateur selon les dates d'échéance des factures.",
-    "reminders_variables": "Utilisez des variables dans l'objet/le corps : {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}.",
     "reminders_api": "Gérez les règles de rappel via l'API : POST/PUT/DELETE /api/v1/reminder-rules",
     "late_fees": "Pénalités de retard",
     "enable_late_fees": "Activer les pénalités de retard",
@@ -1211,7 +1208,15 @@
     "stripe_sepa_webhooks_unknown": "Votre clé Stripe ne peut peut-être pas lire les endpoints de webhook, les événements n'ont donc pas pu être vérifiés. Assurez-vous que le endpoint envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed.",
     "stripe_sepa_check_failed": "Impossible de vérifier votre compte Stripe. Assurez-vous que Stripe est connecté, que le prélèvement SEPA est actif et que le webhook envoie checkout.session.async_payment_succeeded, payment_intent.succeeded et payment_intent.payment_failed.",
     "tax_rate_required": "Saisissez un taux, ou 0 s'il n'y a pas de taxe",
-    "delete_tax_title": "Supprimer cette définition de taxe ?"
+    "delete_tax_title": "Supprimer cette définition de taxe ?",
+    "pattern_tokens": "Balises",
+    "token_year": "année",
+    "token_short_year": "année courte",
+    "token_month": "mois",
+    "token_day": "jour",
+    "token_seq4": "numéro sur 4 chiffres",
+    "token_seq": "numéro",
+    "token_rand4": "4 chiffres aléatoires"
   },
   "users": {
     "title": "Utilisateurs",
@@ -1528,7 +1533,6 @@
     "default_body": "Bonjour {{customer_name}},\n\nPetit rappel : la facture {{invoice_number}} d'un montant de {{amount_due}} arrive à échéance le {{due_date}}.\n\nMerci !",
     "default_subject_overdue": "En retard : facture {{invoice_number}}",
     "default_body_overdue": "Bonjour {{customer_name}},\n\nLa facture {{invoice_number}} d'un montant de {{amount_due}} était due le {{due_date}} et reste impayée. Si vous l'avez déjà réglée, vous pouvez ignorer cet e-mail.\n\nMerci !",
-    "variables_hint": "Variables disponibles : {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (date de première ouverture par le client)",
     "preview": "Aperçu avec des valeurs d'exemple",
     "sample_customer": "Acme SARL",
     "confirm_delete_title": "Supprimer la règle de rappel ?",
@@ -1541,7 +1545,9 @@
     "audience_not_viewed": "Seulement si le client n'a pas ouvert la facture",
     "audience_viewed": "Seulement si le client a ouvert la facture",
     "audience_not_viewed_short": "non ouverte",
-    "audience_viewed_short": "ouverte"
+    "audience_viewed_short": "ouverte",
+    "description": "E-mails envoyés automatiquement avant ou après l’échéance d’une facture.",
+    "viewed_date_token": "première ouverture"
   },
   "notifications": {
     "title": "Notifications",

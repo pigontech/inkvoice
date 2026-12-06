@@ -75,7 +75,9 @@
     "shown_of": "{{shown}} of {{total}}",
     "select_all_rows": "Select all rows",
     "select_row": "Select {{name}}",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "variables": "Variables",
+    "tokens_hint": "Click one to put it where the cursor is."
   },
   "nav": {
     "main": "Main",
@@ -1029,7 +1031,6 @@
     "email_template_body": "Body",
     "email_template_subject_default": "Invoice {{invoice_number}} from {{company_name}}",
     "email_template_body_default": "Hi {{customer_name}},\n\nYour invoice {{invoice_number}} for {{total}} {{currency}} is attached. View it online at {{public_url}}.",
-    "email_template_variables": "Variables: {{customer_name}}, {{company_name}}, {{invoice_number}}, {{total}}, {{currency}}, {{due_date}}, {{public_url}}, {{custom_message}}",
     "data_backup": "Backup",
     "einvoice_section": "E-invoice settings",
     "einvoice_enabled_label": "E-invoice module",
@@ -1125,7 +1126,6 @@
     "invoice_number_pattern": "Invoice Number Pattern",
     "quote_number_pattern": "Quote Number Pattern",
     "credit_note_number_pattern": "Credit Note Number Pattern",
-    "pattern_variables": "{YYYY} year, {YY} short year, {MM} month, {DD} day, {SEQ} sequence, {SEQ4} padded sequence, {RAND4} random 4 digits",
     "preview": "Preview:",
     "default_payment_terms": "Default Payment Terms",
     "fiscal_year_start": "Fiscal Year Start",
@@ -1164,9 +1164,6 @@
     "paypal_title": "PayPal Online Payments",
     "paypal_info": "PayPal credentials are configured via environment variables (PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV).",
     "paypal_enable": "Enable PayPal payments on public invoice pages",
-    "payment_reminders": "Payment Reminders",
-    "reminders_info": "Configure automatic email reminders for overdue invoices. Reminders are sent by the scheduler based on invoice due dates.",
-    "reminders_variables": "Use variables in subject/body: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}.",
     "reminders_api": "Manage reminder rules via the API: POST/PUT/DELETE /api/v1/reminder-rules",
     "late_fees": "Late Fees",
     "enable_late_fees": "Enable late fees",
@@ -1211,7 +1208,15 @@
     "stripe_sepa_webhooks_unknown": "Your Stripe key may not read webhook endpoints, so the events could not be checked. Make sure the endpoint sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed.",
     "stripe_sepa_check_failed": "Could not check your Stripe account. Make sure Stripe is connected, SEPA Direct Debit is on, and the webhook sends checkout.session.async_payment_succeeded, payment_intent.succeeded and payment_intent.payment_failed.",
     "tax_rate_required": "Enter a rate, or 0 for no tax",
-    "delete_tax_title": "Delete this tax definition?"
+    "delete_tax_title": "Delete this tax definition?",
+    "pattern_tokens": "Tokens",
+    "token_year": "year",
+    "token_short_year": "short year",
+    "token_month": "month",
+    "token_day": "day",
+    "token_seq4": "number, 4 digits",
+    "token_seq": "number",
+    "token_rand4": "4 random digits"
   },
   "users": {
     "title": "Users",
@@ -1528,7 +1533,6 @@
     "default_body": "Hi {{customer_name}},\n\nJust a quick reminder that invoice {{invoice_number}} for {{amount_due}} is due on {{due_date}}.\n\nThanks!",
     "default_subject_overdue": "Overdue: invoice {{invoice_number}}",
     "default_body_overdue": "Hi {{customer_name}},\n\nInvoice {{invoice_number}} for {{amount_due}} was due on {{due_date}} and is still open. If you have already paid, please ignore this email.\n\nThanks!",
-    "variables_hint": "Available variables: {{customer_name}}, {{invoice_number}}, {{amount_due}}, {{due_date}}, {{total}}, {{viewed_date}} (when the client first opened it)",
     "preview": "Preview with sample values",
     "sample_customer": "Acme Inc.",
     "confirm_delete_title": "Delete reminder rule?",
@@ -1541,7 +1545,9 @@
     "audience_not_viewed": "Only if the client hasn't opened the invoice",
     "audience_viewed": "Only if the client has opened the invoice",
     "audience_not_viewed_short": "not opened",
-    "audience_viewed_short": "opened"
+    "audience_viewed_short": "opened",
+    "description": "Emails that go out on their own before or after an invoice falls due.",
+    "viewed_date_token": "first opened"
   },
   "notifications": {
     "title": "Notifications",
