@@ -1,4 +1,3 @@
-import { Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -6,7 +5,7 @@ import { api } from "@/api/client";
 import { taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { FormField } from "@/components/shared/FormField";
-import { Button } from "@/components/ui/button";
+import { FormPage } from "@/components/shared/FormPage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -142,30 +141,13 @@ export default function ProductForm({ onSave }: Props) {
     ...(categories.some((c) => c.name === form.category) ? [] : [form.category]),
   ]);
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl space-y-6" noValidate>
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
-        <div>
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-            {readOnly ? form.name : isEdit ? t("products.edit_product") : t("products.new_product")}
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(navState?.returnTo || "/products/all")}
-          >
-            {readOnly ? t("common.back") : t("common.cancel")}
-          </Button>
-          {!readOnly && (
-            <Button type="submit" size="sm" disabled={loading}>
-              <Save className="h-4 w-4" />
-              {loading ? t("common.saving") : t("common.save")}
-            </Button>
-          )}
-        </div>
-      </div>
+    <FormPage
+      title={readOnly ? form.name : isEdit ? t("products.edit_product") : t("products.new_product")}
+      onSubmit={handleSubmit}
+      onCancel={() => navigate(navState?.returnTo || "/products/all")}
+      submitLabel={readOnly ? undefined : t("common.save")}
+      submitting={loading}
+    >
       <fieldset disabled={readOnly} className="min-w-0 space-y-6">
         <Card>
           <CardHeader>
@@ -290,6 +272,6 @@ export default function ProductForm({ onSave }: Props) {
           </CardContent>
         </Card>
       </fieldset>
-    </form>
+    </FormPage>
   );
 }

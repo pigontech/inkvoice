@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   BookOpen,
   ChevronDown,
   Eye,
@@ -18,6 +17,7 @@ import { api, getAuthToken } from "@/api/client";
 import { CodeEditor, type CodeEditorHandle } from "@/components/shared/CodeEditor";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormField } from "@/components/shared/FormField";
+import { FormHeader } from "@/components/shared/FormPage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -729,53 +729,44 @@ function TemplateEditor({
 
   return (
     <div className="space-y-4 h-[calc(100vh-7rem)] flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" aria-label={t("common.back")} onClick={onCancel}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-            {template ? t("templates.edit_template") : t("templates.new_template")}
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          {isBuiltin && (
+      <FormHeader
+        sticky={false}
+        className="mb-0 shrink-0"
+        title={template ? t("templates.edit_template") : t("templates.new_template")}
+        actions={
+          <>
+            {isBuiltin && (
+              <Button variant="outline" onClick={() => setResetConfirmOpen(true)}>
+                <RotateCcw className="h-4 w-4" /> {t("templates.reset_to_default")}
+              </Button>
+            )}
             <Button
               variant="outline"
-              onClick={() => setResetConfirmOpen(true)}
-              title={t("templates.reset_to_default")}
+              onClick={handleTestPdf}
+              disabled={testPdfLoading || !htmlContent.trim()}
             >
-              <RotateCcw className="h-4 w-4 mr-1" /> {t("templates.reset_to_default")}
+              <FileText className="h-4 w-4" />
+              {testPdfLoading ? t("templates.test_pdf_loading") : t("templates.test_pdf")}
             </Button>
-          )}
-          <Button
-            variant="outline"
-            onClick={handleTestPdf}
-            disabled={testPdfLoading || !htmlContent.trim()}
-            title={t("templates.test_pdf")}
-          >
-            <FileText className="h-4 w-4 mr-1" />
-            {testPdfLoading ? t("templates.test_pdf_loading") : t("templates.test_pdf")}
-          </Button>
-          <Button
-            onClick={() =>
-              onSave({
-                id: template?.id,
-                name,
-                description,
-                html_content: htmlContent,
-                css_content: cssContent,
-              })
-            }
-          >
-            <Save className="h-4 w-4 mr-1" /> {t("common.save")}
-          </Button>
-          <Button variant="outline" onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-        </div>
-      </div>
+            <Button variant="outline" onClick={onCancel}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              onClick={() =>
+                onSave({
+                  id: template?.id,
+                  name,
+                  description,
+                  html_content: htmlContent,
+                  css_content: cssContent,
+                })
+              }
+            >
+              <Save className="h-4 w-4" /> {t("common.save")}
+            </Button>
+          </>
+        }
+      />
 
       <ConfirmDialog
         open={resetConfirmOpen}

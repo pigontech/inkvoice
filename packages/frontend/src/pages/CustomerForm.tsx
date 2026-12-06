@@ -1,10 +1,11 @@
-import { Clock, Copy, DollarSign, FileText, Loader2, Save, SearchCheck } from "lucide-react";
+import { Clock, Copy, DollarSign, FileText, Loader2, SearchCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { FormField } from "@/components/shared/FormField";
+import { FormPage } from "@/components/shared/FormPage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TagInput } from "@/components/shared/TagInput";
 import { Badge } from "@/components/ui/badge";
@@ -220,29 +221,14 @@ export default function CustomerForm({ onSave }: Props) {
   ]);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
-        <div>
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-            {isEdit ? t("customers.edit_customer") : t("customers.new_customer")}
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(navState?.returnTo || "/customers")}
-          >
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" size="sm" disabled={loading}>
-            <Save className="h-4 w-4" />
-            {loading ? t("common.saving") : t("common.save")}
-          </Button>
-        </div>
-      </div>
-
+    <FormPage
+      title={isEdit ? t("customers.edit_customer") : t("customers.new_customer")}
+      onSubmit={handleSubmit}
+      onCancel={() => navigate(navState?.returnTo || "/customers")}
+      submitLabel={t("common.save")}
+      submitting={loading}
+      width="full"
+    >
       <div
         className={
           isEdit ? "grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-6 items-start" : "max-w-2xl"
@@ -746,6 +732,6 @@ export default function CustomerForm({ onSave }: Props) {
           </div>
         )}
       </div>
-    </form>
+    </FormPage>
   );
 }

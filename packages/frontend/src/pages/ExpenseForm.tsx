@@ -1,4 +1,4 @@
-import { ExternalLink, Save } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
+import { FormPage } from "@/components/shared/FormPage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -190,30 +191,19 @@ export default function ExpenseForm({ onSave }: Props) {
   ]);
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl space-y-6" noValidate>
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
-        <div>
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-            {readOnly
-              ? form.vendor || t("expenses.expense_info")
-              : isEdit
-                ? t("expenses.edit_expense")
-                : t("expenses.new_expense")}
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => navigate("/expenses")}>
-            {readOnly ? t("common.back") : t("common.cancel")}
-          </Button>
-          {!readOnly && (
-            <Button type="submit" size="sm" disabled={loading}>
-              <Save className="h-4 w-4" />
-              {loading ? t("common.saving") : t("common.save")}
-            </Button>
-          )}
-        </div>
-      </div>
-
+    <FormPage
+      title={
+        readOnly
+          ? form.vendor || t("expenses.expense_info")
+          : isEdit
+            ? t("expenses.edit_expense")
+            : t("expenses.new_expense")
+      }
+      onSubmit={handleSubmit}
+      onCancel={() => navigate("/expenses")}
+      submitLabel={readOnly ? undefined : t("common.save")}
+      submitting={loading}
+    >
       <fieldset disabled={readOnly} className="min-w-0 space-y-6">
         <Card>
           <CardHeader>
@@ -384,6 +374,6 @@ export default function ExpenseForm({ onSave }: Props) {
           </FormField>
         </CardContent>
       </Card>
-    </form>
+    </FormPage>
   );
 }

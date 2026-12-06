@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -6,7 +5,7 @@ import { api } from "@/api/client";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
-import { Button } from "@/components/ui/button";
+import { FormPage } from "@/components/shared/FormPage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NumberInput } from "@/components/ui/number-input";
 import { useTranslation } from "@/i18n";
@@ -118,43 +117,14 @@ export default function RecurringInvoiceForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            type="button"
-            aria-label={t("common.back")}
-            onClick={() => navigate("/recurring/all")}
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-            {isEdit ? t("recurring.edit_schedule") : t("recurring.new_schedule")}
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={() => navigate("/recurring/all")}
-          >
-            {t("common.cancel")}
-          </Button>
-          <Button size="sm" type="submit" disabled={loading}>
-            {loading
-              ? isEdit
-                ? t("common.saving")
-                : t("recurring.creating")
-              : isEdit
-                ? t("common.save")
-                : t("recurring.create_schedule")}
-          </Button>
-        </div>
-      </div>
-
+    <FormPage
+      title={isEdit ? t("recurring.edit_schedule") : t("recurring.new_schedule")}
+      onSubmit={handleSubmit}
+      onCancel={() => navigate("/recurring/all")}
+      submitLabel={isEdit ? t("common.save") : t("recurring.create_schedule")}
+      submitting={loading}
+      submittingLabel={isEdit ? undefined : t("recurring.creating")}
+    >
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">{t("recurring.schedule_details")}</CardTitle>
@@ -245,6 +215,6 @@ export default function RecurringInvoiceForm() {
           </div>
         </CardContent>
       </Card>
-    </form>
+    </FormPage>
   );
 }
