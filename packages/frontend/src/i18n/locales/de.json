@@ -1522,7 +1522,7 @@
     "last_used": "Zuletzt verwendet {{time}}",
     "never_used": "Nie verwendet",
     "reveal_title": "Kopieren Sie Ihr API-Token",
-    "reveal_warning": "Das Token wird nur dieses eine Mal angezeigt. Bewahren Sie es sicher auf — Sie können es später nicht erneut einsehen.",
+    "reveal_warning": "Das Token wird nur dieses eine Mal angezeigt. Bewahren Sie es sicher auf, Sie können es später nicht erneut einsehen.",
     "copy": "Kopieren",
     "copied": "Kopiert",
     "done": "Fertig",
@@ -1530,6 +1530,7 @@
     "confirm_delete_title": "Token widerrufen?",
     "confirm_delete_body": "Jede Integration, die dieses Token verwendet, funktioniert sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.",
     "mcp_info": "KI-Werkzeuge mit MCP, etwa Claude Code oder Cursor, verbinden sich ebenfalls mit einem Token, unter",
+    "copy_mcp_url": "MCP-Adresse kopieren",
     "scopes_required": "Wählen Sie mindestens eine Berechtigung, oder geben Sie vollen Zugriff"
   },
   "device_sessions": {

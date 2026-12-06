@@ -3,9 +3,17 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CopyButton } from "@/components/shared/CopyButton";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -40,6 +48,7 @@ export function ApiTokensCard() {
   const [creating, setCreating] = useState(false);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const mcpUrl = `${window.location.origin}/api/v1/mcp`;
 
   const fetchTokens = useCallback(async () => {
     try {
@@ -83,18 +92,24 @@ export function ApiTokensCard() {
   return (
     <>
       <Card className="mt-4">
-        <CardHeader className="flex-row items-start justify-between space-y-0">
-          <div>
-            <CardTitle className="text-sm">{t("api_tokens.title")}</CardTitle>
-            <p className="text-xs text-muted-foreground mt-1 max-w-md">{t("api_tokens.info")}</p>
-            <p className="text-xs text-muted-foreground mt-1 max-w-md">
+        <CardHeader>
+          <CardTitle className="text-sm">{t("api_tokens.title")}</CardTitle>
+          {/* Full width under the title and button, so it stays readable on phones. */}
+          <CardDescription className="col-span-2 space-y-1">
+            <p>{t("api_tokens.info")}</p>
+            <p>
               {t("api_tokens.mcp_info")}{" "}
-              <code className="font-mono break-all">{`${window.location.origin}/api/v1/mcp`}</code>
+              <span className="inline-flex max-w-full items-center gap-0.5 align-middle">
+                <code className="font-mono text-xs break-all text-foreground">{mcpUrl}</code>
+                <CopyButton value={mcpUrl} label={t("api_tokens.copy_mcp_url")} />
+              </span>
             </p>
-          </div>
-          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1.5" /> {t("api_tokens.generate")}
-          </Button>
+          </CardDescription>
+          <CardAction className="row-span-1">
+            <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+              <Plus /> {t("api_tokens.generate")}
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent>
           {tokens.length === 0 ? (

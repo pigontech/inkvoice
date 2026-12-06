@@ -1522,7 +1522,7 @@
     "last_used": "Son kullanım {{time}}",
     "never_used": "Hiç kullanılmadı",
     "reveal_title": "API anahtarınızı kopyalayın",
-    "reveal_warning": "Anahtar yalnızca bu seferlik gösterilir. Güvenli bir yere kaydedin — tekrar göremeyeceksiniz.",
+    "reveal_warning": "Anahtar yalnızca bu seferlik gösterilir. Güvenli bir yere kaydedin, tekrar göremeyeceksiniz.",
     "copy": "Kopyala",
     "copied": "Kopyalandı",
     "done": "Tamam",
@@ -1530,6 +1530,7 @@
     "confirm_delete_title": "Anahtar iptal edilsin mi?",
     "confirm_delete_body": "Bu anahtarı kullanan tüm entegrasyonlar anında çalışmayı durdurur. Bu işlem geri alınamaz.",
     "mcp_info": "Claude Code veya Cursor gibi MCP destekleyen yapay zekâ araçları da bir token ile şu adrese bağlanabilir:",
+    "copy_mcp_url": "MCP adresini kopyala",
     "scopes_required": "En az bir kapsam seçin veya tam erişim verin"
   },
   "device_sessions": {

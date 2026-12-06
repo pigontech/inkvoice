@@ -1522,7 +1522,7 @@
     "last_used": "Usado por última vez {{time}}",
     "never_used": "Nunca usado",
     "reveal_title": "Copie su token de API",
-    "reveal_warning": "Esta es la única vez que se muestra el token. Guárdelo en un lugar seguro — no podrá volver a verlo.",
+    "reveal_warning": "Esta es la única vez que se muestra el token. Guárdelo en un lugar seguro, porque no podrá volver a verlo.",
     "copy": "Copiar",
     "copied": "Copiado",
     "done": "Hecho",
@@ -1530,6 +1530,7 @@
     "confirm_delete_title": "¿Revocar token?",
     "confirm_delete_body": "Cualquier integración que use este token dejará de funcionar de inmediato. Esta acción no se puede deshacer.",
     "mcp_info": "Las herramientas de IA con MCP, como Claude Code o Cursor, también pueden usar un token, en",
+    "copy_mcp_url": "Copiar la dirección MCP",
     "scopes_required": "Elija al menos un ámbito, o conceda acceso completo"
   },
   "device_sessions": {

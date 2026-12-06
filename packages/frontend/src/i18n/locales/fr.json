@@ -1522,7 +1522,7 @@
     "last_used": "Dernière utilisation {{time}}",
     "never_used": "Jamais utilisé",
     "reveal_title": "Copiez votre jeton API",
-    "reveal_warning": "C'est la seule fois où le jeton est affiché. Conservez-le en lieu sûr — vous ne pourrez plus le voir.",
+    "reveal_warning": "C'est la seule fois où le jeton est affiché. Conservez-le en lieu sûr : vous ne pourrez plus le voir.",
     "copy": "Copier",
     "copied": "Copié",
     "done": "Terminé",
@@ -1530,6 +1530,7 @@
     "confirm_delete_title": "Révoquer le jeton ?",
     "confirm_delete_body": "Toute intégration utilisant ce jeton cessera immédiatement de fonctionner. Cette action est irréversible.",
     "mcp_info": "Les outils d'IA compatibles MCP, comme Claude Code ou Cursor, peuvent aussi utiliser un jeton, à l'adresse",
+    "copy_mcp_url": "Copier l'adresse MCP",
     "scopes_required": "Choisissez au moins une portée, ou accordez un accès complet"
   },
   "device_sessions": {

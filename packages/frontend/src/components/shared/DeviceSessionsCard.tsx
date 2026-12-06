@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
@@ -54,7 +54,7 @@ export function DeviceSessionsCard() {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="text-sm">{t("device_sessions.title")}</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1 max-w-md">{t("device_sessions.info")}</p>
+          <CardDescription>{t("device_sessions.info")}</CardDescription>
         </CardHeader>
         <CardContent>
           {sessions.length === 0 ? (
