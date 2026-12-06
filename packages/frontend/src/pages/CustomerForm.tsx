@@ -43,6 +43,7 @@ export default function CustomerForm({ onSave }: Props) {
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
   const franceEnabled = useSettingsStore((s) => s.settings.france_enabled === "true");
+  const companyCountry = useSettingsStore((s) => s.settings.company_country || "");
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -119,6 +120,13 @@ export default function CustomerForm({ onSave }: Props) {
   });
 
   const { dirty, markSaved } = useDirty(form);
+
+  // A country's own e-invoice fields show for customers in that country, or
+  // the business's country while the customer has none. A field that holds a
+  // value always shows, so nothing that goes into an e-invoice is hidden.
+  const national = (form.country || companyCountry).toUpperCase();
+  const showGerman = national === "DE" || !!form.tax_number || !!form.leitweg_id;
+  const showFrench = national === "FR" || !!form.siren || !!form.siret;
 
   const { validateAll, onBlur, onChange, getError } = useFormValidation({
     name: [
@@ -389,20 +397,22 @@ export default function CustomerForm({ onSave }: Props) {
                     <option value="peppol">PEPPOL BIS 3.0</option>
                   </NativeSelect>
                 </FormField>
-                <FormField label={t("customers.tax_number")} hint={t("customers.tax_number_hint")}>
-                  <Input
-                    value={form.tax_number}
-                    onChange={set("tax_number")}
-                    placeholder="12/345/67890"
-                  />
-                </FormField>
-                <FormField label={t("customers.leitweg_id")} hint={t("customers.leitweg_id_hint")}>
-                  <Input
-                    value={form.leitweg_id}
-                    onChange={set("leitweg_id")}
-                    placeholder="99040000000012345678"
-                  />
-                </FormField>
+                {showGerman && (
+                  <>
+                    <FormField
+                      label={t("customers.tax_number")}
+                      hint={t("customers.tax_number_hint")}
+                    >
+                      <Input value={form.tax_number} onChange={set("tax_number")} />
+                    </FormField>
+                    <FormField
+                      label={t("customers.leitweg_id")}
+                      hint={t("customers.leitweg_id_hint")}
+                    >
+                      <Input value={form.leitweg_id} onChange={set("leitweg_id")} />
+                    </FormField>
+                  </>
+                )}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <FormField
                     label={t("customers.einvoice_receiver_id")}
@@ -420,52 +430,49 @@ export default function CustomerForm({ onSave }: Props) {
                     <Input
                       value={form.einvoice_receiver_scheme}
                       onChange={set("einvoice_receiver_scheme")}
-                      placeholder="DE:VAT"
                     />
                   </FormField>
                 </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FormField label={t("customers.siren")} hint={t("customers.siren_hint")}>
-                    <Input
-                      value={form.siren ?? ""}
-                      onChange={(e) => {
-                        set("siren")(e);
-                        setFranceReachable(null);
-                        setFranceResult(null);
-                      }}
-                      placeholder="123456789"
-                      maxLength={9}
-                    />
-                  </FormField>
-                  <FormField label={t("customers.siret")} hint={t("customers.siret_hint")}>
-                    <Input
-                      value={form.siret ?? ""}
-                      onChange={set("siret")}
-                      placeholder="12345678900012"
-                      maxLength={14}
-                    />
-                  </FormField>
-                </div>
-                {franceEnabled && (
-                  <div className="flex items-center justify-between gap-4">
-                    <p className="text-sm text-muted-foreground">
-                      {franceResult ||
-                        (franceReachable === null
-                          ? ""
-                          : franceReachable
-                            ? t("customers.france_reachable")
-                            : t("customers.france_unreachable"))}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!form.siren || checkingFrance}
-                      onClick={checkFrance}
-                    >
-                      {t("customers.france_check")}
-                    </Button>
-                  </div>
+                {showFrench && (
+                  <>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <FormField label={t("customers.siren")} hint={t("customers.siren_hint")}>
+                        <Input
+                          value={form.siren ?? ""}
+                          onChange={(e) => {
+                            set("siren")(e);
+                            setFranceReachable(null);
+                            setFranceResult(null);
+                          }}
+                          maxLength={9}
+                        />
+                      </FormField>
+                      <FormField label={t("customers.siret")} hint={t("customers.siret_hint")}>
+                        <Input value={form.siret ?? ""} onChange={set("siret")} maxLength={14} />
+                      </FormField>
+                    </div>
+                    {franceEnabled && (
+                      <div className="flex items-center justify-between gap-4">
+                        <p className="text-sm text-muted-foreground">
+                          {franceResult ||
+                            (franceReachable === null
+                              ? ""
+                              : franceReachable
+                                ? t("customers.france_reachable")
+                                : t("customers.france_unreachable"))}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!form.siren || checkingFrance}
+                          onClick={checkFrance}
+                        >
+                          {t("customers.france_check")}
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 )}
                 {peppolEnabled && (
                   <div className="pt-1">
