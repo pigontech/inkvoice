@@ -141,8 +141,10 @@ Export your invoice list as a CSV file from the Invoices page. The export includ
 **Invoices → Import CSV** brings in your invoice history from another invoicing app, such as Harvest, FreshBooks or Invoice Ninja.
 
 1. Export your invoices from the other app as CSV. In Invoice Ninja v5, use **Reports → Invoice** (or **Invoice Item** for line items) and **Export**. In Harvest, use **Invoices → Report → Export invoices to CSV** (or **Export line items to CSV**). Wave has no invoice CSV export of its own; its Wave Connect add-on can download invoices to a Google Sheet, which you can save as CSV.
-2. Upload the file. Inkvoice suggests which column is which (Invoice Ninja's column names are recognised exactly); check the matches. The invoice number, customer name and issue date are required.
+2. Drop the file on the import dialog, or click to choose it. Inkvoice suggests which column is which (Invoice Ninja's column names are recognised exactly); check the matches. The invoice number, customer name and issue date are required.
 3. Preview the import. It lists any rows it can't use and why, how many customers it will create and how many invoices already exist.
+
+To see the layout Inkvoice reads without any matching, use **Download a sample CSV** in the import dialog. Customers, products and expenses have the same link in their import dialogs.
 
 How the import works:
 

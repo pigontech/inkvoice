@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, FileUp, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileUp, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -12,9 +12,13 @@ import {
 } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n";
+import {
+  downloadSampleCsv,
+  isCsvFile,
+  type CsvImportResource as Resource,
+} from "@/lib/csv-samples";
 import { formatApiError } from "@/lib/format-api-error";
-
-type Resource = "customers" | "products" | "expenses" | "invoices";
+import { cn } from "@/lib/utils";
 
 const TITLE_KEYS: Record<Resource, string> = {
   customers: "import.title_customers",
@@ -69,6 +73,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
   const [dryRun, setDryRun] = useState<DryRunResult | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   // Reset state every time the dialog re-opens
   useEffect(() => {
@@ -81,10 +86,16 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
       setDryRun(null);
       setResult(null);
       setBusy(false);
+      setDragging(false);
     }
   }, [open]);
 
   const handleFileSelect = async (selectedFile: File) => {
+    if (busy) return;
+    if (!isCsvFile(selectedFile)) {
+      toast.error(t("import.not_csv", { file: selectedFile.name }));
+      return;
+    }
     setFile(selectedFile);
     setBusy(true);
     try {
@@ -170,29 +181,68 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
         </DialogHeader>
 
         {step === "upload" && (
-          <div className="space-y-4">
+          // A file dropped anywhere here is taken, not opened by the browser.
+          <div
+            className="space-y-4"
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+              setDragging(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+            }}
+            onDrop={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setDragging(false);
+              const dropped = e.dataTransfer.files[0];
+              if (dropped) handleFileSelect(dropped);
+            }}
+          >
             <p className="text-sm text-muted-foreground">{t("import.upload_description")}</p>
             {resource === "invoices" && (
               <p className="text-sm text-muted-foreground">{t("import.invoices_hint")}</p>
             )}
             <label
               htmlFor={`csv-file-${resource}`}
-              className="flex flex-col items-center justify-center border-2 border-dashed border-border rounded-md p-8 cursor-pointer hover:bg-accent/50 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+              className={cn(
+                "flex flex-col items-center justify-center border-2 border-dashed border-border rounded-md p-8 cursor-pointer hover:bg-accent/50 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                dragging && "border-primary bg-primary/5",
+                busy && "pointer-events-none opacity-60",
+              )}
             >
-              <FileUp className="h-8 w-8 text-muted-foreground mb-2" />
-              <span className="text-sm text-muted-foreground">{t("import.choose_file")}</span>
+              <FileUp
+                className={cn("h-8 w-8 mb-2", dragging ? "text-primary" : "text-muted-foreground")}
+              />
+              <span className="text-sm text-muted-foreground">
+                {dragging ? t("import.drop_now") : t("import.choose_file")}
+              </span>
               <span className="text-xs text-muted-foreground mt-1">{t("import.csv_only")}</span>
               <input
                 id={`csv-file-${resource}`}
                 type="file"
                 accept=".csv,text/csv"
                 className="sr-only"
+                disabled={busy}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
+                  // Let the same file be picked again after a failed read.
+                  e.target.value = "";
                   if (f) handleFileSelect(f);
                 }}
               />
             </label>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto px-0"
+              onClick={() => downloadSampleCsv(resource)}
+            >
+              <Download className="h-4 w-4" /> {t("import.download_sample")}
+            </Button>
             {busy && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" /> {t("import.parsing")}
