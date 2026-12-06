@@ -172,6 +172,41 @@ describe("reminders driven by read receipts", () => {
     expect(byTo["opened-d@example.com"]).toEndWith("is overdue");
   });
 
+  test("amounts and dates read as on the invoice, in the customer's language", async () => {
+    const english = createCustomer({ name: "Amy", email: "format-en@example.com" });
+    const german = createCustomer({
+      name: "Jonas",
+      email: "format-de@example.com",
+      language: "de-DE",
+    });
+    for (const cust of [english, german]) {
+      const inv = createInvoice({
+        customer_id: cust.id,
+        issue_date: daysAgo(25),
+        due_date: daysAgo(11),
+        items: [{ description: "Work", quantity: 1, unit_price: 1234.5 }],
+      });
+      markSent(inv.id);
+    }
+    createRule({
+      name: "Formats",
+      days_offset: 11,
+      type: "after_due",
+      email_subject: "Invoice {{invoice_number}}",
+      email_body: "{{amount_due}} of {{total}}, due {{due_date}}",
+      is_active: true,
+    });
+
+    await processAllReminders();
+
+    const byTo = Object.fromEntries(sent.map((m) => [m.to, m.text]));
+    expect(byTo["format-en@example.com"]).toBe(`$1,234.50 of $1,234.50, due ${daysAgo(11)}`);
+    // Intl puts a no-break space before the symbol in German.
+    expect(byTo["format-de@example.com"]).toBe(
+      `1.234,50\u00a0$ of 1.234,50\u00a0$, due ${daysAgo(11)}`,
+    );
+  });
+
   test("a rule that has sent reminders can be deleted", async () => {
     unpaidInvoice("deleted-rule@example.com", 9, null);
     const used = rule("any", 9);

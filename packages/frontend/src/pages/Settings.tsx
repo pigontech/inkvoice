@@ -1577,7 +1577,13 @@ export default function Settings() {
             </CardContent>
           </Card>
 
-          <ReminderRulesCard />
+          <ReminderRulesCard
+            formats={{
+              currency: settings.currency,
+              number_format: settings.number_format,
+              date_format: settings.date_format,
+            }}
+          />
 
           <Card className="mt-4">
             <CardHeader>

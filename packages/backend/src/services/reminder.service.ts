@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
-import { toIsoDate } from "../utils/date";
+import { formatCurrency } from "../utils/currency";
+import { formatDateStr, toIsoDate } from "../utils/date";
 import { escapeMultiline } from "../utils/html";
 import { isEmailConfigured, sendEmail } from "./email.service";
+import { getAllSettings } from "./settings.service";
 
 export interface ReminderRule {
   id: string;
@@ -125,6 +127,12 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
     .all() as ReminderRule[];
   if (rules.length === 0) return { sent: 0, errors: 0 };
 
+  // Amounts and dates read as they do on the invoice PDF: the workspace
+  // formats, in the invoice's or the customer's language when one is set.
+  const settings = getAllSettings();
+  const dateFormat = settings.date_format || undefined;
+  const numberFormat = settings.number_format || undefined;
+
   let sent = 0;
   let errors = 0;
 
@@ -150,13 +158,15 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
       due_date: string | null;
       first_viewed_at: string | null;
       currency: string;
+      locale: string | null;
       customer_name: string | null;
       customer_email: string;
+      customer_language: string | null;
     }
     const invoices = db
       .query(
         `SELECT i.id, i.invoice_number, i.total, i.amount_paid, i.due_date, i.first_viewed_at, i.currency,
-                c.name as customer_name, c.email as customer_email
+                i.locale, c.name as customer_name, c.email as customer_email, c.language as customer_language
          FROM invoices i
          LEFT JOIN customers c ON i.customer_id = c.id
          WHERE i.status IN ('sent', 'partially_paid', 'overdue')
@@ -173,13 +183,17 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
         // Simple template variable replacement
         let subject = rule.email_subject;
         let body = rule.email_body;
+        const locale = inv.locale || inv.customer_language || undefined;
+        const currency = inv.currency || settings.currency || "USD";
+        const money = (n: number) => formatCurrency(n, currency, numberFormat, locale);
+        const date = (d: string) => formatDateStr(d, dateFormat, locale);
         const vars: Record<string, string> = {
           "{{customer_name}}": inv.customer_name || "",
           "{{invoice_number}}": inv.invoice_number,
-          "{{amount_due}}": String(inv.total - (inv.amount_paid || 0)),
-          "{{due_date}}": inv.due_date || "",
-          "{{total}}": String(inv.total),
-          "{{viewed_date}}": inv.first_viewed_at ? inv.first_viewed_at.slice(0, 10) : "",
+          "{{amount_due}}": money(inv.total - (inv.amount_paid || 0)),
+          "{{due_date}}": inv.due_date ? date(inv.due_date) : "",
+          "{{total}}": money(inv.total),
+          "{{viewed_date}}": inv.first_viewed_at ? date(inv.first_viewed_at.slice(0, 10)) : "",
         };
         for (const [key, val] of Object.entries(vars)) {
           subject = subject.replaceAll(key, val);

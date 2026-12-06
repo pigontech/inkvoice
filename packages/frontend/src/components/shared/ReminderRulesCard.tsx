@@ -17,7 +17,9 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
+import { addDaysIso, todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface ReminderRule {
   id: string;
@@ -36,13 +38,16 @@ interface ReminderRule {
 // client has or hasn't opened, so the wording can fit.
 type ViewCondition = "any" | "not_viewed" | "viewed";
 
-const DEFAULT_BODY = `Hi {{customer_name}},
+type RuleType = ReminderRule["type"];
 
-Just a quick reminder that invoice {{invoice_number}} for {{amount_due}} is due on {{due_date}}.
+/** The workspace formats, so the preview shows amounts and dates as emails do. */
+export interface ReminderFormats {
+  currency?: string;
+  number_format?: string;
+  date_format?: string;
+}
 
-Thanks!`;
-
-export function ReminderRulesCard() {
+export function ReminderRulesCard({ formats = {} }: { formats?: ReminderFormats }) {
   const { t } = useTranslation();
   const [rules, setRules] = useState<ReminderRule[]>([]);
   const [editing, setEditing] = useState<ReminderRule | null>(null);
@@ -167,6 +172,7 @@ export function ReminderRulesCard() {
       {(creating || editing) && (
         <ReminderRuleDialog
           rule={editing}
+          formats={formats}
           open={creating || editing !== null}
           onOpenChange={(o) => {
             if (!o) {
@@ -197,37 +203,72 @@ export function ReminderRulesCard() {
 
 function ReminderRuleDialog({
   rule,
+  formats,
   open,
   onOpenChange,
   onSave,
 }: {
   rule: ReminderRule | null;
+  formats: ReminderFormats;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onSave: (data: Omit<ReminderRule, "id" | "created_at" | "updated_at">) => void | Promise<void>;
 }) {
   const { t } = useTranslation();
+  // The default wording, in the interface language: a reminder before or on
+  // the due date, or a notice once the invoice is overdue.
+  const defaults = (kind: RuleType) =>
+    kind === "after_due"
+      ? {
+          subject: t("reminder_rules.default_subject_overdue"),
+          body: t("reminder_rules.default_body_overdue"),
+        }
+      : { subject: t("reminder_rules.default_subject"), body: t("reminder_rules.default_body") };
   const [name, setName] = useState(rule?.name ?? "");
-  const [type, setType] = useState<"before_due" | "on_due" | "after_due">(
-    rule?.type ?? "before_due",
-  );
+  const [type, setType] = useState<RuleType>(rule?.type ?? "before_due");
   const [days, setDays] = useState<number>(rule?.days_offset ?? 7);
   const [viewCondition, setViewCondition] = useState<ViewCondition>(rule?.view_condition ?? "any");
-  const [subject, setSubject] = useState(
-    rule?.email_subject ?? t("reminder_rules.default_subject"),
-  );
-  const [body, setBody] = useState(rule?.email_body ?? DEFAULT_BODY);
+  const [subject, setSubject] = useState(rule?.email_subject ?? defaults("before_due").subject);
+  const [body, setBody] = useState(rule?.email_body ?? defaults("before_due").body);
   const [active, setActive] = useState<boolean>(rule ? !!rule.is_active : true);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: defaults only reads t
   useEffect(() => {
+    const kind = rule?.type ?? "before_due";
     setName(rule?.name ?? "");
-    setType(rule?.type ?? "before_due");
+    setType(kind);
     setDays(rule?.days_offset ?? 7);
     setViewCondition(rule?.view_condition ?? "any");
-    setSubject(rule?.email_subject ?? t("reminder_rules.default_subject"));
-    setBody(rule?.email_body ?? DEFAULT_BODY);
+    setSubject(rule?.email_subject ?? defaults(kind).subject);
+    setBody(rule?.email_body ?? defaults(kind).body);
     setActive(rule ? !!rule.is_active : true);
   }, [rule, t]);
+
+  // Default wording that was not edited follows the timing, so an overdue
+  // rule does not say "is due on".
+  const changeType = (next: RuleType) => {
+    const was = defaults(type);
+    const now = defaults(next);
+    if (subject === was.subject) setSubject(now.subject);
+    if (body === was.body) setBody(now.body);
+    setType(next);
+  };
+
+  // Sample values for the preview, dated as if the reminder went out today.
+  const today = todayIso();
+  const offset = type === "on_due" ? 0 : Math.max(1, Math.floor(days || 1));
+  const dueDate = addDaysIso(today, type === "before_due" ? offset : -offset);
+  const currency = formats.currency || "USD";
+  const sample: Record<string, string> = {
+    customer_name: t("reminder_rules.sample_customer"),
+    invoice_number: "INV-2026-0042",
+    amount_due: formatCurrency(750, currency, formats.number_format),
+    total: formatCurrency(1250, currency, formats.number_format),
+    due_date: formatDate(dueDate, formats.date_format),
+    viewed_date: formatDate(addDaysIso(today, -2), formats.date_format),
+  };
+  const fill = (text: string) =>
+    text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => sample[key] ?? match);
 
   const submit = () => {
     if (!name.trim() || !subject.trim() || !body.trim()) return;
@@ -244,7 +285,7 @@ function ReminderRuleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {rule ? t("reminder_rules.edit_title") : t("reminder_rules.add_title")}
@@ -263,7 +304,7 @@ function ReminderRuleDialog({
               <select
                 className="form-select"
                 value={type}
-                onChange={(e) => setType(e.target.value as typeof type)}
+                onChange={(e) => changeType(e.target.value as RuleType)}
               >
                 <option value="before_due">{t("reminder_rules.before_due")}</option>
                 <option value="on_due">{t("reminder_rules.on_due")}</option>
@@ -299,6 +340,14 @@ function ReminderRuleDialog({
             />
           </FormField>
           <p className="text-[11px] text-muted-foreground">{t("reminder_rules.variables_hint")}</p>
+          <section
+            aria-label={t("reminder_rules.preview")}
+            className="rounded-md border border-border bg-muted/30 p-3"
+          >
+            <p className="text-xs text-muted-foreground">{t("reminder_rules.preview")}</p>
+            <p className="mt-1.5 text-sm font-medium break-words">{fill(subject)}</p>
+            <p className="mt-2 text-sm whitespace-pre-line break-words">{fill(body)}</p>
+          </section>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
