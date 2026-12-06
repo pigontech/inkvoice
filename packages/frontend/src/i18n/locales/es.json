@@ -71,7 +71,9 @@
     "toggle_columns": "Mostrar u ocultar columnas",
     "clear_all": "Borrar todo",
     "remove_filter": "Quitar filtro: {{filter}}",
-    "shown_of": "{{shown}} de {{total}}"
+    "shown_of": "{{shown}} de {{total}}",
+    "select_all_rows": "Seleccionar todas las filas",
+    "select_row": "Seleccionar {{name}}"
   },
   "nav": {
     "main": "Principal",
@@ -1084,6 +1086,7 @@
     "payment_terms_net_30": "Neto 30",
     "payment_terms_net_60": "Neto 60",
     "payment_terms_custom": "Personalizado…",
+    "payment_terms_custom_text": "Condiciones de pago personalizadas",
     "payment_terms_none": "Ninguna",
     "default_notes": "Notas predeterminadas",
     "locale": "Configuración regional",
@@ -1592,6 +1595,7 @@
     "title": "Enviar comentarios",
     "description": "Cuéntenos qué funciona, qué falla o qué le gustaría que existiera.",
     "placeholder": "Sus comentarios…",
+    "message_label": "Sus comentarios",
     "submit": "Enviar",
     "submitting": "Enviando…",
     "success": "¡Gracias por sus comentarios!",

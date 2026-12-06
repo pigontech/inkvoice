@@ -15,6 +15,9 @@ interface TagInputProps {
   max?: number;
   className?: string;
   ariaLabel?: string;
+  /** For a label's htmlFor; FormField passes it. */
+  id?: string;
+  "aria-describedby"?: string;
 }
 
 /**
@@ -31,6 +34,8 @@ export function TagInput({
   max = 30,
   className,
   ariaLabel,
+  id,
+  "aria-describedby": describedBy,
 }: TagInputProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
@@ -89,9 +94,11 @@ export function TagInput({
         ))}
         <Input
           ref={inputRef}
+          id={id}
           value={draft}
           disabled={disabled}
           aria-label={ariaLabel}
+          aria-describedby={describedBy}
           placeholder={value.length === 0 ? placeholder : ""}
           className="h-6 min-w-[8rem] flex-1 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
           onFocus={() => setFocused(true)}

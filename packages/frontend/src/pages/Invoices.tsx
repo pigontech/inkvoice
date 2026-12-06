@@ -630,6 +630,7 @@ export default function Invoices() {
                 <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     checked={allSelected}
+                    aria-label={t("common.select_all_rows")}
                     indeterminate={someSelected && !allSelected}
                     onCheckedChange={toggleAll}
                   />
@@ -756,6 +757,7 @@ export default function Invoices() {
                     <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
                         checked={selected.has(inv.id)}
+                        aria-label={t("common.select_row", { name: inv.invoice_number })}
                         onCheckedChange={() => toggleSelect(inv.id)}
                       />
                     </TableCell>

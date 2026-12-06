@@ -145,6 +145,7 @@ export default function Users() {
               <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
                 <Checkbox
                   checked={allSelected}
+                  aria-label={t("common.select_all_rows")}
                   indeterminate={someSelected && !allSelected}
                   onCheckedChange={toggleAll}
                 />
@@ -196,6 +197,7 @@ export default function Users() {
                   {u.id !== currentUser?.id && (
                     <Checkbox
                       checked={selected.has(u.id)}
+                      aria-label={t("common.select_row", { name: u.display_name || u.username })}
                       onCheckedChange={() => toggleSelect(u.id)}
                     />
                   )}

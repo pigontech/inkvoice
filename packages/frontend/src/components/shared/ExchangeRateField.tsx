@@ -48,10 +48,17 @@ export function ExchangeRateField({ fromCurrency, baseCurrency, rate, onChange, 
     <FormField
       label={t("invoices.exchange_rate")}
       hint={t("invoices.exchange_rate_hint", { from: fromCurrency, base: baseCurrency })}
+      group
     >
       <div className="flex items-center gap-2">
         <div className="flex-1">
-          <NumberInput value={rate} min={0} decimals={6} onValueChange={onChange} />
+          <NumberInput
+            value={rate}
+            min={0}
+            decimals={6}
+            onValueChange={onChange}
+            aria-label={t("invoices.exchange_rate")}
+          />
         </div>
         <Button type="button" variant="outline" size="sm" disabled={fetching} onClick={handleFetch}>
           <RefreshCw className={`h-4 w-4 ${fetching ? "animate-spin" : ""}`} />

@@ -3,7 +3,7 @@
 // route registration, so it only renders when the plugin is enabled.
 
 import { Clock, Pencil, Play, Plus, RotateCcw, Square, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -11,13 +11,13 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormDialog } from "@/components/shared/FormDialog";
+import { FormField } from "@/components/shared/FormField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -415,8 +415,7 @@ function TimerWidget({
           <p className="text-sm text-muted-foreground">{t("time_tracker.no_project_hint")}</p>
         ) : (
           <div className="flex items-end gap-3 flex-wrap">
-            <div className="flex flex-col gap-1">
-              <Label>{t("time_tracker.project")}</Label>
+            <FormField label={t("time_tracker.project")}>
               <Select value={projectId} onValueChange={(v) => setProjectId(v ?? "")}>
                 <SelectTrigger className="w-52">
                   <SelectValue placeholder={t("time_tracker.project")}>
@@ -431,15 +430,14 @@ function TimerWidget({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="flex min-w-48 flex-1 flex-col gap-1">
-              <Label>{t("time_tracker.description_label")}</Label>
+            </FormField>
+            <FormField label={t("time_tracker.description_label")} className="min-w-48 flex-1">
               <Input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={t("time_tracker.description_label")}
               />
-            </div>
+            </FormField>
             <Button onClick={start} disabled={!projectId}>
               <Play className="h-4 w-4 mr-2" />
               {t("time_tracker.start")}
@@ -616,7 +614,6 @@ function ProjectDialog({
   const { t } = useTranslation();
   const isEdit = !!project;
   const [name, setName] = useState("");
-  const customerFieldId = useId();
   const [customerId, setCustomerId] = useState("");
   const [rate, setRate] = useState("");
   const [billable, setBillable] = useState(true);
@@ -672,24 +669,20 @@ function ProjectDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="space-y-1">
-            <Label>{t("time_tracker.project_name")}</Label>
+          <FormField label={t("time_tracker.project_name")}>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={customerFieldId}>{t("time_tracker.customer")}</Label>
+          </FormField>
+          <FormField label={t("time_tracker.customer")}>
             <CustomerCombobox
-              id={customerFieldId}
               value={customerId}
               onChange={(id) => setCustomerId(id)}
               noneLabel={t("time_tracker.no_customer")}
               quickAdd
             />
-          </div>
-          <div className="space-y-1">
-            <Label>{t("time_tracker.rate")}</Label>
+          </FormField>
+          <FormField label={t("time_tracker.rate")}>
             <Input type="number" value={rate} onChange={(e) => setRate(e.target.value)} />
-          </div>
+          </FormField>
           <label className="flex items-center gap-2 text-sm" htmlFor="tt-billable">
             <Checkbox id="tt-billable" checked={billable} onCheckedChange={setBillable} />
             {t("time_tracker.billable")}
@@ -790,8 +783,7 @@ function EntryDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="flex flex-col gap-1">
-            <Label>{t("time_tracker.project")}</Label>
+          <FormField label={t("time_tracker.project")}>
             <Select value={projectId} onValueChange={(v) => setProjectId(v ?? "")}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder={t("time_tracker.project")}>
@@ -806,18 +798,15 @@ function EntryDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-1">
-            <Label>{t("time_tracker.description_label")}</Label>
+          </FormField>
+          <FormField label={t("time_tracker.description_label")}>
             <Input value={description} onChange={(e) => setDescription(e.target.value)} />
-          </div>
+          </FormField>
           <div className="flex gap-3">
-            <div className="min-w-0 flex-1 space-y-1">
-              <Label>{t("time_tracker.started")}</Label>
+            <FormField label={t("time_tracker.started")} className="min-w-0 flex-1">
               <DatePicker value={date} presets={["today", "yesterday"]} onChange={setDate} />
-            </div>
-            <div className="space-y-1 w-32">
-              <Label>{t("time_tracker.duration")} (h)</Label>
+            </FormField>
+            <FormField label={`${t("time_tracker.duration")} (h)`} className="w-32">
               <Input
                 type="number"
                 step="0.25"
@@ -825,7 +814,7 @@ function EntryDialog({
                 value={hours}
                 onChange={(e) => setHours(e.target.value)}
               />
-            </div>
+            </FormField>
           </div>
         </div>
         <DialogFooter>
@@ -929,8 +918,7 @@ function EntriesTable({
             </Button>
           </div>
           <div className="flex items-end gap-2 flex-wrap">
-            <div className="flex flex-col gap-1">
-              <Label>{t("time_tracker.project")}</Label>
+            <FormField label={t("time_tracker.project")}>
               <Select value={filterProject} onValueChange={(v) => onFilterProject(v ?? "all")}>
                 <SelectTrigger className="w-44">
                   <SelectValue>
@@ -948,10 +936,9 @@ function EntriesTable({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
             {isAdmin && (
-              <div className="flex flex-col gap-1">
-                <Label>{t("time_tracker.user")}</Label>
+              <FormField label={t("time_tracker.user")}>
                 <Select
                   value={userIdFilter}
                   onValueChange={(v) => onUserFilter(v ?? "all")}
@@ -973,10 +960,9 @@ function EntriesTable({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </FormField>
             )}
-            <div className="flex flex-col gap-1">
-              <Label>{t("time_tracker.from")}</Label>
+            <FormField label={t("time_tracker.from")}>
               <DatePicker
                 value={from}
                 max={to || undefined}
@@ -984,9 +970,8 @@ function EntriesTable({
                 onChange={onFrom}
                 className="w-40"
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label>{t("time_tracker.to")}</Label>
+            </FormField>
+            <FormField label={t("time_tracker.to")}>
               <DatePicker
                 value={to}
                 min={from || undefined}
@@ -994,7 +979,7 @@ function EntriesTable({
                 onChange={onTo}
                 className="w-40"
               />
-            </div>
+            </FormField>
           </div>
         </div>
       </CardHeader>
@@ -1137,7 +1122,6 @@ function InvoiceFromUnbilled({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const customerFieldId = useId();
   const [customerId, setCustomerId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -1180,14 +1164,9 @@ function InvoiceFromUnbilled({
         <CardTitle className="text-base">{t("time_tracker.invoice_unbilled")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={customerFieldId}>{t("time_tracker.customer")}</Label>
-          <CustomerCombobox
-            id={customerFieldId}
-            value={customerId}
-            onChange={(id) => setCustomerId(id)}
-          />
-        </div>
+        <FormField label={t("time_tracker.customer")}>
+          <CustomerCombobox value={customerId} onChange={(id) => setCustomerId(id)} />
+        </FormField>
         {customerId && (
           <p className="text-xs text-muted-foreground">
             {preview.unbilled > 0
@@ -1199,14 +1178,12 @@ function InvoiceFromUnbilled({
           </p>
         )}
         <div className="flex gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <Label>{t("time_tracker.from")}</Label>
+          <FormField label={t("time_tracker.from")} className="min-w-0 flex-1">
             <DatePicker value={from} max={to || undefined} clearable onChange={setFrom} />
-          </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <Label>{t("time_tracker.to")}</Label>
+          </FormField>
+          <FormField label={t("time_tracker.to")} className="min-w-0 flex-1">
             <DatePicker value={to} min={from || undefined} clearable onChange={setTo} />
-          </div>
+          </FormField>
         </div>
         <Button
           onClick={create}

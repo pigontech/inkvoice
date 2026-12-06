@@ -16,9 +16,20 @@ import { CURRENCIES } from "@/lib/constants";
 interface CurrencyComboboxProps {
   value: string;
   onChange: (code: string) => void;
+  /** For a label's htmlFor; FormField passes it. */
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
+  disabled?: boolean;
 }
 
-export function CurrencyCombobox({ value, onChange }: CurrencyComboboxProps) {
+export function CurrencyCombobox({
+  value,
+  onChange,
+  id,
+  disabled,
+  ...aria
+}: CurrencyComboboxProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const selected = CURRENCIES.find((c) => c.code === value);
@@ -26,6 +37,9 @@ export function CurrencyCombobox({ value, onChange }: CurrencyComboboxProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        id={id}
+        disabled={disabled}
+        {...aria}
         render={<Button variant="outline" className="w-full justify-between font-normal" />}
       >
         {selected ? `${selected.code} — ${selected.name}` : value || t("common.select_currency")}

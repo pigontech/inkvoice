@@ -69,7 +69,7 @@ function EnableSwitch({ entry }: { entry: CatalogPluginEntry }) {
     <Switch
       checked={entry.enabled}
       disabled={!loaded || saving}
-      aria-label={`${t(entry.enabled ? "plugins.disable" : "plugins.enable")}: ${entry.name}`}
+      aria-label={entry.name}
       onCheckedChange={(next) => {
         setSaving(true);
         setEnabled(entry.id, next)
@@ -244,6 +244,8 @@ function PluginsMasterView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("plugins.search_placeholder")}
+            aria-label={t("plugins.search_placeholder")}
+            type="search"
             className="h-8 w-56"
           />
           <Select
@@ -255,7 +257,7 @@ function PluginsMasterView() {
               ...Object.fromEntries(CATEGORIES.map((c) => [c, t(`plugins.filter_${c}`)])),
             }}
           >
-            <SelectTrigger className="gap-1.5 w-44">
+            <SelectTrigger className="gap-1.5 w-44" aria-label={t("plugins.filter_category")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -267,10 +269,14 @@ function PluginsMasterView() {
               ))}
             </SelectContent>
           </Select>
-          <div className="flex items-center gap-1">
+          <fieldset
+            aria-label={t("plugins.status_label")}
+            className="flex min-w-0 items-center gap-1"
+          >
             {STATUS_FILTERS.map((s) => (
               <Button
                 key={s}
+                aria-pressed={status === s}
                 variant={status === s ? "default" : "outline"}
                 size="sm"
                 className="h-8 px-3"
@@ -279,9 +285,13 @@ function PluginsMasterView() {
                 {t(`plugins.status_${s}`)}
               </Button>
             ))}
-          </div>
-          <div className="ml-auto flex items-center gap-1">
+          </fieldset>
+          <fieldset
+            aria-label={t("plugins.view_label")}
+            className="ml-auto flex min-w-0 items-center gap-1"
+          >
             <Button
+              aria-pressed={view === "grid"}
               variant={view === "grid" ? "default" : "outline"}
               size="sm"
               className="h-8 px-2"
@@ -291,6 +301,7 @@ function PluginsMasterView() {
               <LayoutGrid className="h-4 w-4" />
             </Button>
             <Button
+              aria-pressed={view === "list"}
               variant={view === "list" ? "default" : "outline"}
               size="sm"
               className="h-8 px-2"
@@ -299,7 +310,7 @@ function PluginsMasterView() {
             >
               <List className="h-4 w-4" />
             </Button>
-          </div>
+          </fieldset>
         </div>
 
         {loaded && entries.length === 0 && !error && (

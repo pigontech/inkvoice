@@ -251,12 +251,12 @@ export default function ExpenseForm({ onSave }: Props) {
                 onChange={(e) => setField("category", e.target.value)}
                 placeholder={t("expenses.category_placeholder")}
               />
-              <datalist id="expense-category-options">
-                {DEFAULT_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat} />
-                ))}
-              </datalist>
             </FormField>
+            <datalist id="expense-category-options">
+              {DEFAULT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat} />
+              ))}
+            </datalist>
           </CardContent>
         </Card>
 

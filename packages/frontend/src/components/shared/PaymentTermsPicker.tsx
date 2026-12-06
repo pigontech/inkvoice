@@ -45,9 +45,12 @@ export function paymentTermsToDays(terms: string): number | null {
 interface Props {
   value: string;
   onChange: (value: string) => void;
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
-export function PaymentTermsPicker({ value, onChange }: Props) {
+export function PaymentTermsPicker({ value, onChange, id, ...aria }: Props) {
   const { t } = useTranslation();
   const isPreset = (PRESET_VALUES as readonly string[]).includes(value);
   const mode = !value ? "" : isPreset ? value : CUSTOM_SENTINEL;
@@ -55,6 +58,8 @@ export function PaymentTermsPicker({ value, onChange }: Props) {
   return (
     <div className="flex gap-2">
       <select
+        id={id}
+        {...aria}
         value={mode}
         onChange={(e) => {
           const next = e.target.value;
@@ -77,6 +82,7 @@ export function PaymentTermsPicker({ value, onChange }: Props) {
           className="flex-1"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          aria-label={t("settings.payment_terms_custom_text")}
           autoFocus
         />
       )}

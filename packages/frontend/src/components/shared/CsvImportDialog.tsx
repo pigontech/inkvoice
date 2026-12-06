@@ -176,7 +176,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
             )}
             <label
               htmlFor={`csv-file-${resource}`}
-              className="flex flex-col items-center justify-center border-2 border-dashed border-border rounded-md p-8 cursor-pointer hover:bg-accent/50 transition-colors"
+              className="flex flex-col items-center justify-center border-2 border-dashed border-border rounded-md p-8 cursor-pointer hover:bg-accent/50 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
             >
               <FileUp className="h-8 w-8 text-muted-foreground mb-2" />
               <span className="text-sm text-muted-foreground">{t("import.choose_file")}</span>
@@ -185,7 +185,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                 id={`csv-file-${resource}`}
                 type="file"
                 accept=".csv,text/csv"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) handleFileSelect(f);

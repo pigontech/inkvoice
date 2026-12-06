@@ -71,7 +71,9 @@
     "toggle_columns": "Afficher/masquer les colonnes",
     "clear_all": "Tout effacer",
     "remove_filter": "Retirer le filtre : {{filter}}",
-    "shown_of": "{{shown}} sur {{total}}"
+    "shown_of": "{{shown}} sur {{total}}",
+    "select_all_rows": "Sélectionner toutes les lignes",
+    "select_row": "Sélectionner {{name}}"
   },
   "nav": {
     "main": "Principal",
@@ -1084,6 +1086,7 @@
     "payment_terms_net_30": "Net 30",
     "payment_terms_net_60": "Net 60",
     "payment_terms_custom": "Personnalisé…",
+    "payment_terms_custom_text": "Conditions de paiement personnalisées",
     "payment_terms_none": "Aucune",
     "default_notes": "Notes par défaut",
     "locale": "Paramètres régionaux",
@@ -1592,6 +1595,7 @@
     "title": "Envoyer un commentaire",
     "description": "Dites-nous ce qui fonctionne, ce qui ne va pas ou ce que vous aimeriez voir.",
     "placeholder": "Votre commentaire…",
+    "message_label": "Votre commentaire",
     "submit": "Envoyer",
     "submitting": "Envoi…",
     "success": "Merci pour votre retour !",

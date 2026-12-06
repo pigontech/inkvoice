@@ -71,7 +71,9 @@
     "toggle_columns": "Toggle columns",
     "clear_all": "Clear all",
     "remove_filter": "Remove filter: {{filter}}",
-    "shown_of": "{{shown}} of {{total}}"
+    "shown_of": "{{shown}} of {{total}}",
+    "select_all_rows": "Select all rows",
+    "select_row": "Select {{name}}"
   },
   "nav": {
     "main": "Main",
@@ -1084,6 +1086,7 @@
     "payment_terms_net_30": "Net 30",
     "payment_terms_net_60": "Net 60",
     "payment_terms_custom": "Custom…",
+    "payment_terms_custom_text": "Custom payment terms",
     "payment_terms_none": "None",
     "default_notes": "Default Notes",
     "locale": "Locale",
@@ -1592,6 +1595,7 @@
     "title": "Send feedback",
     "description": "Tell us what's working, what's broken, or what you wish existed.",
     "placeholder": "Your feedback…",
+    "message_label": "Your feedback",
     "submit": "Send",
     "submitting": "Sending…",
     "success": "Thanks for your feedback!",

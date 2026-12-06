@@ -91,6 +91,7 @@ export function FeedbackButton() {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={t("feedback.placeholder")}
+              aria-label={t("feedback.message_label")}
               rows={5}
               maxLength={5000}
               autoFocus

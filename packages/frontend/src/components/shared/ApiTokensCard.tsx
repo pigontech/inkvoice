@@ -236,7 +236,7 @@ function CreateTokenDialog({
             />
           </FormField>
 
-          <FormField label={t("api_tokens.scopes")}>
+          <FormField label={t("api_tokens.scopes")} group>
             <label className="flex items-center gap-2 text-sm mb-2">
               <input
                 type="checkbox"

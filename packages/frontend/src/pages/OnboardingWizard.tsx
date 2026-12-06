@@ -212,10 +212,10 @@ export default function OnboardingWizard() {
                     <input
                       type="file"
                       accept="image/*"
-                      className="hidden"
+                      className="peer sr-only"
                       onChange={handleLogoUpload}
                     />
-                    <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors">
+                    <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
                       <Upload className="h-4 w-4" /> {t("settings.upload_logo")}
                     </div>
                   </label>

@@ -71,7 +71,9 @@
     "toggle_columns": "Spalten ein-/ausblenden",
     "clear_all": "Alle entfernen",
     "remove_filter": "Filter entfernen: {{filter}}",
-    "shown_of": "{{shown}} von {{total}}"
+    "shown_of": "{{shown}} von {{total}}",
+    "select_all_rows": "Alle Zeilen auswählen",
+    "select_row": "{{name}} auswählen"
   },
   "nav": {
     "main": "Hauptmenü",
@@ -1084,6 +1086,7 @@
     "payment_terms_net_30": "Netto 30",
     "payment_terms_net_60": "Netto 60",
     "payment_terms_custom": "Benutzerdefiniert…",
+    "payment_terms_custom_text": "Eigene Zahlungsbedingungen",
     "payment_terms_none": "Keine",
     "default_notes": "Standard-Anmerkungen",
     "locale": "Gebietsschema",
@@ -1592,6 +1595,7 @@
     "title": "Feedback senden",
     "description": "Sagen Sie uns, was funktioniert, was kaputt ist oder was Sie sich wünschen würden.",
     "placeholder": "Ihr Feedback…",
+    "message_label": "Ihr Feedback",
     "submit": "Senden",
     "submitting": "Wird gesendet…",
     "success": "Danke für Ihr Feedback!",

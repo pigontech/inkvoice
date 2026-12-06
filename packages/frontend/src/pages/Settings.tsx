@@ -500,6 +500,7 @@ export default function Settings() {
                 <FormField
                   label={t("settings.auto_fetch_rates")}
                   hint={t("settings.auto_fetch_rates_hint")}
+                  group
                 >
                   <label className="flex items-center gap-2 h-9">
                     <input
@@ -578,6 +579,7 @@ export default function Settings() {
               <FormField
                 label={t("settings.einvoice_enabled_label")}
                 hint={t("settings.einvoice_enabled_hint")}
+                group
               >
                 <label className="flex items-center gap-2 h-9">
                   <input
@@ -658,7 +660,7 @@ export default function Settings() {
                       <option value="xrechnung">{t("settings.einvoice_format_xrechnung")}</option>
                     </select>
                   </FormField>
-                  <FormField label={t("settings.einvoice_kleinunternehmer_label")}>
+                  <FormField label={t("settings.einvoice_kleinunternehmer_label")} group>
                     <label className="flex items-center gap-2 h-9">
                       <input
                         type="checkbox"
@@ -933,7 +935,7 @@ export default function Settings() {
                   placeholder={settings.company_name || ""}
                 />
               </FormField>
-              <FormField label={t("settings.logo")}>
+              <FormField label={t("settings.logo")} group>
                 <div className="flex items-center gap-4 mt-1">
                   {settings.company_logo && (
                     <div className="relative">
@@ -958,10 +960,10 @@ export default function Settings() {
                     <input
                       type="file"
                       accept="image/*"
-                      className="hidden"
+                      className="peer sr-only"
                       onChange={handleLogoUpload}
                     />
-                    <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors">
+                    <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
                       <Upload className="h-4 w-4" /> {t("settings.upload_logo")}
                     </div>
                   </label>
@@ -1001,7 +1003,7 @@ export default function Settings() {
                   </div>
                 )}
               </FormField>
-              <FormField label={t("settings.watermark")} hint={t("settings.watermark_hint")}>
+              <FormField label={t("settings.watermark")} hint={t("settings.watermark_hint")} group>
                 <div className="flex items-center gap-4 mt-1">
                   {settings.watermark_image && (
                     <div className="relative">
@@ -1026,10 +1028,10 @@ export default function Settings() {
                     <input
                       type="file"
                       accept="image/*"
-                      className="hidden"
+                      className="peer sr-only"
                       onChange={handleWatermarkUpload}
                     />
-                    <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors">
+                    <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
                       <Upload className="h-4 w-4" /> {t("settings.upload_watermark")}
                     </div>
                   </label>
@@ -1060,7 +1062,7 @@ export default function Settings() {
                 />
               </FormField>
 
-              <FormField label={t("settings.pdf_qr_code")}>
+              <FormField label={t("settings.pdf_qr_code")} group>
                 <label className="inline-flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
@@ -1080,7 +1082,7 @@ export default function Settings() {
                 </p>
               </FormField>
 
-              <FormField label={t("settings.epc_qr_code")}>
+              <FormField label={t("settings.epc_qr_code")} group>
                 <label className="inline-flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"

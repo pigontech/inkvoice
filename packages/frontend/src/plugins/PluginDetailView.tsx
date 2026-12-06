@@ -7,7 +7,7 @@
 // and no settings; a vote that cannot be sent (egress off) is not offered.
 
 import { ArrowLeft, BookOpen, ExternalLink, ThumbsUp } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +50,7 @@ export function PluginDetailView({ pluginId }: { pluginId: string }) {
   const vote = usePluginsStore((s) => s.vote);
   const [voting, setVoting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const switchLabelId = useId();
 
   useEffect(() => {
     ensureFetched();
@@ -161,13 +162,13 @@ export function PluginDetailView({ pluginId }: { pluginId: string }) {
 
         {entry.status !== "planned" && entry.blockedReason === null && (
           <div className="flex items-center justify-between border rounded-lg p-3">
-            <span className="text-sm">
-              {t(entry.enabled ? "plugins.disable" : "plugins.enable")}
+            <span id={switchLabelId} className="text-sm">
+              {t("plugins.switch_label")}
             </span>
             <Switch
               checked={entry.enabled}
               disabled={!loaded || saving}
-              aria-label={`${t(entry.enabled ? "plugins.disable" : "plugins.enable")}: ${entry.name}`}
+              aria-labelledby={switchLabelId}
               onCheckedChange={(next) => void toggle(next)}
             />
           </div>

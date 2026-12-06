@@ -71,7 +71,9 @@
     "toggle_columns": "Sütunları aç/kapa",
     "clear_all": "Tümünü temizle",
     "remove_filter": "Filtreyi kaldır: {{filter}}",
-    "shown_of": "{{total}} içinden {{shown}}"
+    "shown_of": "{{total}} içinden {{shown}}",
+    "select_all_rows": "Tüm satırları seç",
+    "select_row": "{{name}} öğesini seç"
   },
   "nav": {
     "main": "Ana Menü",
@@ -1084,6 +1086,7 @@
     "payment_terms_net_30": "Net 30",
     "payment_terms_net_60": "Net 60",
     "payment_terms_custom": "Özel…",
+    "payment_terms_custom_text": "Özel ödeme koşulları",
     "payment_terms_none": "Yok",
     "default_notes": "Varsayılan Notlar",
     "locale": "Yerel Ayar",
@@ -1592,6 +1595,7 @@
     "title": "Geri bildirim gönder",
     "description": "Neyin iyi çalıştığını, neyin bozuk olduğunu veya ne eklenmesini istediğinizi yazın.",
     "placeholder": "Geri bildiriminiz…",
+    "message_label": "Geri bildiriminiz",
     "submit": "Gönder",
     "submitting": "Gönderiliyor…",
     "success": "Geri bildiriminiz için teşekkürler!",

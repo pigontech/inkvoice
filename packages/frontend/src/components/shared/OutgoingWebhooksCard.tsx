@@ -402,7 +402,7 @@ function WebhookDialog({
               placeholder={preset === "slack" ? SLACK_HINT : "https://example.com/webhook"}
             />
           </FormField>
-          <FormField label={t("webhooks.field_events")}>
+          <FormField label={t("webhooks.field_events")} group>
             <div className="flex flex-wrap gap-2">
               {availableEvents.map((e) => (
                 <label

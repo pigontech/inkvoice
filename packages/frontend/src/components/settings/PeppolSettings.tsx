@@ -208,7 +208,7 @@ export function PeppolSettings() {
           <CardTitle className="text-sm">{t("peppol.master_toggle_title")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <FormField label={t("peppol.master_toggle")} hint={t("peppol.master_toggle_hint")}>
+          <FormField label={t("peppol.master_toggle")} hint={t("peppol.master_toggle_hint")} group>
             <label className="flex items-center gap-2 h-9">
               <input
                 type="checkbox"
@@ -307,7 +307,7 @@ export function PeppolSettings() {
                   />
                 </FormField>
               </div>
-              <FormField label={t("peppol.auto_send")}>
+              <FormField label={t("peppol.auto_send")} group>
                 <label className="flex items-center gap-2 h-9">
                   <input
                     type="checkbox"

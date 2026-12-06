@@ -107,6 +107,7 @@ export default function InvoiceForm({ onSave }: Props) {
   const dueLabelId = useId();
   const pricesTaxId = useId();
   const servicePeriodId = useId();
+  const cashDiscountId = useId();
 
   const [form, setForm] = useState({
     customer_id: "",
@@ -902,6 +903,7 @@ export default function InvoiceForm({ onSave }: Props) {
               label={servicePeriod ? t("invoices.service_period") : t("invoices.service_date")}
               error={errors.service_date}
               hint={t("invoices.service_date_hint")}
+              group
             >
               <div className="space-y-1.5">
                 {servicePeriod ? (
@@ -1014,10 +1016,14 @@ export default function InvoiceForm({ onSave }: Props) {
               <span className="block text-sm font-medium">{t("invoices.cash_discount")}</span>
               <div className="flex flex-wrap items-end gap-2">
                 <div className="w-36">
-                  <Label className="text-xs text-muted-foreground">
+                  <Label
+                    htmlFor={`${cashDiscountId}-type`}
+                    className="text-xs text-muted-foreground"
+                  >
                     {t("invoices.cash_discount_type")}
                   </Label>
                   <select
+                    id={`${cashDiscountId}-type`}
                     value={form.cash_discount_type}
                     onChange={(e) => setForm((f) => ({ ...f, cash_discount_type: e.target.value }))}
                     className="form-select"
@@ -1030,10 +1036,14 @@ export default function InvoiceForm({ onSave }: Props) {
                 {form.cash_discount_type && (
                   <>
                     <div className="w-32">
-                      <Label className="text-xs text-muted-foreground">
+                      <Label
+                        htmlFor={`${cashDiscountId}-value`}
+                        className="text-xs text-muted-foreground"
+                      >
                         {t("invoices.cash_discount_value")}
                       </Label>
                       <NumberInput
+                        id={`${cashDiscountId}-value`}
                         value={form.cash_discount_value}
                         min={0}
                         decimals={2}
@@ -1041,10 +1051,14 @@ export default function InvoiceForm({ onSave }: Props) {
                       />
                     </div>
                     <div className="w-32">
-                      <Label className="text-xs text-muted-foreground">
+                      <Label
+                        htmlFor={`${cashDiscountId}-days`}
+                        className="text-xs text-muted-foreground"
+                      >
                         {t("invoices.cash_discount_days")}
                       </Label>
                       <NumberInput
+                        id={`${cashDiscountId}-days`}
                         value={form.cash_discount_days}
                         min={0}
                         integer

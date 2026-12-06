@@ -1,13 +1,11 @@
-import { useRef, useEffect } from "react"
+import { useRef, useEffect, type ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 
-interface CheckboxProps {
-  id?: string
+interface CheckboxProps
+  extends Omit<ComponentProps<"input">, "type" | "checked" | "onChange" | "ref"> {
   checked?: boolean
   indeterminate?: boolean
   onCheckedChange?: (checked: boolean) => void
-  disabled?: boolean
-  className?: string
 }
 
 function Checkbox({
@@ -17,6 +15,7 @@ function Checkbox({
   onCheckedChange,
   disabled,
   className,
+  ...props
 }: CheckboxProps) {
   const ref = useRef<HTMLInputElement>(null)
 
@@ -28,6 +27,7 @@ function Checkbox({
 
   return (
     <input
+      {...props}
       ref={ref}
       id={id}
       type="checkbox"
