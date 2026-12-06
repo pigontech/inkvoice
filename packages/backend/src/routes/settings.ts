@@ -78,6 +78,8 @@ const ALLOWED_SETTINGS = new Set([
   "credit_note_number_pattern",
   "default_payment_terms",
   "default_notes",
+  "default_quote_validity_days",
+  "default_quote_notes",
   "locale",
   "email_from_name",
   "email_reply_to",
@@ -276,6 +278,26 @@ settings.put("/", async (c) => {
       },
       400,
     );
+  }
+
+  // How long a new quote is valid: whole days, or empty for no end date.
+  const validity = filtered.default_quote_validity_days;
+  if (
+    validity !== undefined &&
+    validity !== "" &&
+    validity !== current.default_quote_validity_days
+  ) {
+    const days = /^\d{1,3}$/.test(validity) ? Number(validity) : 0;
+    if (days < 1 || days > 365) {
+      return c.json(
+        {
+          success: false,
+          error:
+            'Setting "default_quote_validity_days" must be a number of days from 1 to 365, or empty for no end date',
+        },
+        400,
+      );
+    }
   }
 
   updateSettings(filtered);

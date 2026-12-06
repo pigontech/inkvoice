@@ -48,6 +48,7 @@ import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { consumeInvoiceDraft, saveInvoiceDraft } from "@/lib/invoice-draft";
 import { INVOICE_LOCALES, localeName } from "@/lib/locale-names";
+import { defaultQuoteValidityDays, QUOTE_VALIDITY_DAYS } from "@/lib/quote-validity";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -56,15 +57,13 @@ interface SavedQuote {
   quote_number: string;
 }
 
-/** One-click validity periods, in days from the issue date. */
-const VALIDITY_DAYS = [14, 30, 60, 90] as const;
 const NO_END = "none";
 const CUSTOM = "custom";
 
 /** The preset a validity date matches, if any. */
 function validityPreset(issueDate: string, validUntil: string): number | undefined {
   if (!issueDate || !validUntil) return undefined;
-  return VALIDITY_DAYS.find((days) => addDaysIso(issueDate, days) === validUntil);
+  return QUOTE_VALIDITY_DAYS.find((days) => addDaysIso(issueDate, days) === validUntil);
 }
 
 export default function QuoteForm() {
@@ -116,6 +115,8 @@ export default function QuoteForm() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sendTarget, setSendTarget] = useState<SavedQuote | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // The note a new quote started with, from Settings.
+  const [defaultNotes, setDefaultNotes] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
 
   const itemsTitleId = useId();
@@ -250,11 +251,20 @@ export default function QuoteForm() {
       } else {
         api.getSettings().then((r) => {
           const pricesIncludeTax = r.data.prices_include_tax === "true";
-          // A customer picked meanwhile has set the currency already.
+          const notes = r.data.default_quote_notes || "";
+          const days = defaultQuoteValidityDays(r.data.default_quote_validity_days);
+          setDefaultNotes(notes);
+          // A customer picked meanwhile has set the currency already, and
+          // anything typed meanwhile stays.
           setForm((f) => ({
             ...f,
             currency: f.customer_id ? f.currency : r.data.currency || "USD",
             prices_include_tax: pricesIncludeTax,
+            notes: f.notes || notes,
+            valid_until:
+              f.valid_until || days === null
+                ? f.valid_until
+                : addDaysIso(f.issue_date || todayIso(), days),
           }));
         });
       }
@@ -488,7 +498,7 @@ export default function QuoteForm() {
       : NO_END;
   const validityChoices = [
     { value: NO_END, label: t("quote_form.no_end_date") },
-    ...VALIDITY_DAYS.map((days) => ({
+    ...QUOTE_VALIDITY_DAYS.map((days) => ({
       value: String(days),
       label: t("quote_form.valid_days", { days }),
     })),
@@ -842,7 +852,15 @@ export default function QuoteForm() {
             </div>
           </StepCard>
 
-          <NoteSection value={form.notes} onChange={(notes) => setForm((f) => ({ ...f, notes }))} />
+          <NoteSection
+            value={form.notes}
+            onChange={(notes) => setForm((f) => ({ ...f, notes }))}
+            hint={
+              defaultNotes && form.notes === defaultNotes
+                ? t("quote_form.note_default_hint")
+                : undefined
+            }
+          />
 
           <MoreOptionsSection open={moreOpen} onOpenChange={setMoreOpen} summary={moreSummary}>
             <FormField

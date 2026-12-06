@@ -37,6 +37,10 @@ export interface Settings {
   credit_note_number_pattern: string;
   default_payment_terms: string;
   default_notes: string;
+  /** Days a new quote is valid from its issue date; empty for no end date. */
+  default_quote_validity_days?: string;
+  /** The note a new quote starts with. */
+  default_quote_notes?: string;
   locale: string;
   /** Month (1-12) the fiscal year starts; defaults to "1" (January). */
   fiscal_year_start_month?: string;

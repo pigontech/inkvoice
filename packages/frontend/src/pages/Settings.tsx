@@ -46,6 +46,7 @@ import { useDirty } from "@/hooks/use-unsaved-changes";
 import { type Language, languages, useTranslation } from "@/i18n";
 import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/company-details";
 import { formatApiError } from "@/lib/format-api-error";
+import { defaultQuoteValidityDays, QUOTE_VALIDITY_DAYS } from "@/lib/quote-validity";
 import { REGION_PRESETS, regionOptions } from "@/lib/region-presets";
 import ProductSettings from "@/pages/ProductSettings";
 import { getSettingsTabs } from "@/pages/settings-tab-registry";
@@ -276,6 +277,12 @@ export default function Settings() {
     { token: "{SEQ}", description: t("settings.token_seq") },
     { token: "{RAND4}", description: t("settings.token_rand4") },
   ];
+  // The one-click periods, plus a stored period they don't include.
+  const storedValidity = defaultQuoteValidityDays(settings.default_quote_validity_days);
+  const quoteValidityChoices: number[] =
+    storedValidity === null || (QUOTE_VALIDITY_DAYS as readonly number[]).includes(storedValidity)
+      ? [...QUOTE_VALIDITY_DAYS]
+      : [...QUOTE_VALIDITY_DAYS, storedValidity].sort((a, b) => a - b);
 
   const regions = useMemo(
     () => regionOptions(language, settings.locale),
@@ -1293,26 +1300,58 @@ export default function Settings() {
             </CardContent>
           </Card>
 
-          <Card className="mt-4">
-            <CardHeader>
-              <CardTitle className="text-sm">{t("settings.invoice_defaults")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <FormField label={t("settings.default_payment_terms")}>
-                <PaymentTermsPicker
-                  value={settings.default_payment_terms || ""}
-                  onChange={(value) => setSettings({ ...settings, default_payment_terms: value })}
-                />
-              </FormField>
-              <FormField label={t("settings.default_notes")}>
-                <Textarea
-                  value={settings.default_notes || ""}
-                  onChange={set("default_notes")}
-                  rows={3}
-                />
-              </FormField>
-            </CardContent>
-          </Card>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">{t("settings.invoice_defaults")}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormField label={t("settings.default_payment_terms")}>
+                  <PaymentTermsPicker
+                    value={settings.default_payment_terms || ""}
+                    onChange={(value) => setSettings({ ...settings, default_payment_terms: value })}
+                  />
+                </FormField>
+                <FormField label={t("settings.default_notes")}>
+                  <Textarea
+                    value={settings.default_notes || ""}
+                    onChange={set("default_notes")}
+                    rows={3}
+                  />
+                </FormField>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">{t("settings.quote_defaults")}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormField label={t("quote_form.valid_for")}>
+                  <NativeSelect
+                    value={settings.default_quote_validity_days || ""}
+                    onChange={(e) =>
+                      setSettings({ ...settings, default_quote_validity_days: e.target.value })
+                    }
+                  >
+                    <option value="">{t("quote_form.no_end_date")}</option>
+                    {quoteValidityChoices.map((days) => (
+                      <option key={days} value={String(days)}>
+                        {t("quote_form.valid_days", { days })}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </FormField>
+                <FormField label={t("settings.default_notes")}>
+                  <Textarea
+                    value={settings.default_quote_notes || ""}
+                    onChange={set("default_quote_notes")}
+                    rows={3}
+                  />
+                </FormField>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="tax" className="max-w-3xl">

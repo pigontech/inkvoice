@@ -74,6 +74,16 @@ is.
 `prices_include_tax` (`"true"` or `"false"`) sets how the **Prices include tax**
 switch of a new invoice or quote starts.
 
+### Quote defaults
+
+A new quote in the app starts with these. The API does not apply them to quotes
+it creates.
+
+| Setting | Value |
+|---------|-------|
+| `default_quote_validity_days` | Days the quote is valid from its issue date, `1` to `365`. Empty for no end date. Anything else is rejected with `400`. |
+| `default_quote_notes` | The note the quote starts with. |
+
 ## Update Check
 
 ```
