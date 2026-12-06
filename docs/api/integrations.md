@@ -7,7 +7,7 @@ automation platform such as [Zapier](https://zapier.com) or
 
 ## 1. Generate an API token
 
-In the app, go to **Settings → API → Generate token**. Give it a name (e.g.
+In the app, go to **Settings → API and webhooks → Generate token**. Give it a name (e.g.
 `Zapier`) and either:
 
 - leave **Full access** checked — the token can do anything your account can; or
@@ -83,11 +83,31 @@ Typical polling loop:
 
 ## 5. Revoking a token
 
-In **Settings → API**, use the trash icon next to a token to revoke it. Any
+In **Settings → API and webhooks**, use the trash icon next to a token to revoke it. Any
 integration using that token stops working immediately. Revocation is permanent.
 
 ## Webhooks (push instead of poll)
 
-If you'd rather be notified than poll, Inkvoice can also **push** events
-(`invoice.paid`, `invoice.sent`, …) to an outgoing webhook URL. Configure these
-under **Settings → Email → Outgoing webhooks**.
+If you'd rather be notified than poll, Inkvoice can also **push** events to an
+outgoing webhook URL. Configure these under **Settings → API and webhooks →
+Outgoing webhooks**. Each webhook picks the events it wants:
+
+| Event | Fires when |
+| --- | --- |
+| `invoice.created` | An invoice is created or duplicated |
+| `invoice.sent` | An invoice is sent or marked as sent |
+| `invoice.viewed` | The customer opens the invoice link |
+| `invoice.paid` | An invoice is marked as paid |
+| `invoice.overdue` | A sent invoice passes its due date (checked hourly and whenever invoices are listed) |
+| `invoice.voided` | An invoice is voided |
+| `invoice.auto_bill_failed` | An automatic card or SEPA charge fails |
+| `einvoice.transmitted` | An e-invoice is handed to the e-invoicing network |
+| `einvoice.delivered` | The network confirms delivery |
+| `einvoice.rejected` | The recipient or the network rejects the e-invoice |
+| `einvoice.failed` | Sending an e-invoice failed for good |
+| `einvoice.received` | An e-invoice arrives in the inbox |
+
+The **Generic JSON** preset posts `{ "event", "data", "timestamp" }`; the
+**Slack** preset posts a readable `{ "text" }` message for a Slack incoming
+webhook. **Send test** posts a `webhook.test` event to the URL, even while the
+webhook is off, and the result shows under the webhook's recent deliveries.

@@ -1235,6 +1235,17 @@ export const api = {
         created_at: string;
       }>;
     }>(`/outgoing-webhooks/${id}/deliveries?limit=${limit}`),
+  /** Sends one webhook.test event to the webhook and returns the logged delivery. */
+  testOutgoingWebhook: (id: string) =>
+    request<{
+      success: boolean;
+      data: {
+        id: string;
+        event_type: string;
+        status_code: number | null;
+        error_message: string | null;
+      };
+    }>(`/outgoing-webhooks/${id}/test`, { method: "POST" }),
   retryWebhookDelivery: (id: string) =>
     request<{ success: boolean; data: any }>(`/outgoing-webhooks/deliveries/${id}/retry`, {
       method: "POST",

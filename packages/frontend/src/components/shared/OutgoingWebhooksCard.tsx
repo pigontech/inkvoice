@@ -5,6 +5,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Send,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -15,14 +16,21 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
-import { useTranslation } from "@/i18n";
+import { type TFunction, useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatRelativeTime } from "@/lib/format-relative";
@@ -62,6 +70,35 @@ function isWebAddress(text: string): boolean {
   }
 }
 
+const EVENT_LABELS: Record<string, string> = {
+  "invoice.created": "webhooks.event_invoice_created",
+  "invoice.sent": "webhooks.event_invoice_sent",
+  "invoice.viewed": "webhooks.event_invoice_viewed",
+  "invoice.paid": "webhooks.event_invoice_paid",
+  "invoice.overdue": "webhooks.event_invoice_overdue",
+  "invoice.voided": "webhooks.event_invoice_voided",
+  "invoice.auto_bill_failed": "webhooks.event_invoice_auto_bill_failed",
+  "einvoice.transmitted": "webhooks.event_einvoice_transmitted",
+  "einvoice.delivered": "webhooks.event_einvoice_delivered",
+  "einvoice.rejected": "webhooks.event_einvoice_rejected",
+  "einvoice.failed": "webhooks.event_einvoice_failed",
+  "einvoice.received": "webhooks.event_einvoice_received",
+  "webhook.test": "webhooks.event_webhook_test",
+};
+
+/** Events in the order of an invoice's life; ones this list doesn't know go last. */
+function byLifecycle(a: string, b: string): number {
+  const order = Object.keys(EVENT_LABELS);
+  const rank = (e: string) => (order.includes(e) ? order.indexOf(e) : order.length);
+  return rank(a) - rank(b);
+}
+
+/** An event's name for people; its id (invoice.paid) for one this list doesn't know. */
+function eventLabel(event: string, t: TFunction): string {
+  const key = EVENT_LABELS[event];
+  return key ? t(key) : event;
+}
+
 function parseEvents(s: string): string[] {
   try {
     return JSON.parse(s) as string[];
@@ -78,6 +115,9 @@ export function OutgoingWebhooksCard() {
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [testingId, setTestingId] = useState<string | null>(null);
+  // Bumped after a test send, so the open delivery list loads it.
+  const [deliveriesVersion, setDeliveriesVersion] = useState(0);
 
   const fetchWebhooks = useCallback(async () => {
     try {
@@ -86,7 +126,7 @@ export function OutgoingWebhooksCard() {
         api.listOutgoingWebhookEvents(),
       ]);
       setWebhooks(list.data ?? []);
-      setAvailableEvents(ev.data?.events ?? []);
+      setAvailableEvents([...(ev.data?.events ?? [])].sort(byLifecycle));
     } catch (err) {
       toast.error(formatApiError(err, t));
     }
@@ -119,6 +159,29 @@ export function OutgoingWebhooksCard() {
     }
   };
 
+  const sendTest = async (id: string) => {
+    setTestingId(id);
+    try {
+      const { data } = await api.testOutgoingWebhook(id);
+      const status = data.status_code;
+      if (status !== null && status >= 200 && status < 300) {
+        toast.success(t("webhooks.test_delivered", { status }));
+      } else {
+        toast.error(
+          t("webhooks.test_failed", {
+            reason: data.error_message || (status === null ? "" : `HTTP ${status}`),
+          }),
+        );
+      }
+      setExpandedId(id);
+      setDeliveriesVersion((v) => v + 1);
+    } catch (err) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setTestingId(null);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     try {
       await api.deleteOutgoingWebhook(id);
@@ -134,11 +197,15 @@ export function OutgoingWebhooksCard() {
   return (
     <>
       <Card className="mt-4">
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader>
           <CardTitle className="text-sm">{t("webhooks.title")}</CardTitle>
-          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1.5" /> {t("webhooks.add")}
-          </Button>
+          {/* Full width under the title and button, so it stays readable on phones. */}
+          <CardDescription className="col-span-2">{t("webhooks.info")}</CardDescription>
+          <CardAction className="row-span-1">
+            <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+              <Plus /> {t("webhooks.add")}
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent>
           {webhooks.length === 0 ? (
@@ -180,11 +247,23 @@ export function OutgoingWebhooksCard() {
                           {w.url}
                         </div>
                         <div className="text-[11px] text-muted-foreground mt-0.5">
-                          {parseEvents(w.events).join(", ") || t("webhooks.no_events")}
+                          {parseEvents(w.events)
+                            .sort(byLifecycle)
+                            .map((e) => eventLabel(e, t))
+                            .join(", ") || t("webhooks.no_events")}
                         </div>
                       </div>
                     </button>
                     <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={testingId === w.id}
+                        onClick={() => sendTest(w.id)}
+                        title={t("webhooks.send_test_hint")}
+                      >
+                        <Send /> <span className="max-sm:sr-only">{t("webhooks.send_test")}</span>
+                      </Button>
                       <Button
                         size="icon-sm"
                         variant="ghost"
@@ -203,7 +282,9 @@ export function OutgoingWebhooksCard() {
                       </Button>
                     </div>
                   </div>
-                  {expandedId === w.id && <DeliveryList webhookId={w.id} />}
+                  {expandedId === w.id && (
+                    <DeliveryList webhookId={w.id} version={deliveriesVersion} />
+                  )}
                 </li>
               ))}
             </ul>
@@ -243,7 +324,7 @@ export function OutgoingWebhooksCard() {
   );
 }
 
-function DeliveryList({ webhookId }: { webhookId: string }) {
+function DeliveryList({ webhookId, version }: { webhookId: string; version: number }) {
   const { t } = useTranslation();
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [loading, setLoading] = useState(true);
@@ -258,9 +339,10 @@ function DeliveryList({ webhookId }: { webhookId: string }) {
     }
   }, [webhookId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version asks for a reload after a test send
   useEffect(() => {
     fetch();
-  }, [fetch]);
+  }, [fetch, version]);
 
   const retry = async (id: string) => {
     setRetrying(id);
@@ -299,7 +381,9 @@ function DeliveryList({ webhookId }: { webhookId: string }) {
                   <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
                 )}
                 <span className="font-mono tabular-nums w-12 shrink-0">{d.status_code ?? "—"}</span>
-                <span className="font-medium w-32 truncate">{d.event_type}</span>
+                <span className="font-medium w-40 truncate" title={d.event_type}>
+                  {eventLabel(d.event_type, t)}
+                </span>
                 <span className="text-muted-foreground flex-1 truncate">
                   {d.error_message || d.response_body?.slice(0, 80) || "OK"}
                 </span>
@@ -399,7 +483,7 @@ function WebhookDialog({
 
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !saving}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{webhook ? t("webhooks.edit_title") : t("webhooks.add_title")}</DialogTitle>
         </DialogHeader>
@@ -445,22 +529,23 @@ function WebhookDialog({
             required
             group
           >
-            <div className="flex flex-wrap gap-2">
+            <div className="grid gap-1.5 sm:grid-cols-2">
               {availableEvents.map((e) => (
                 <label
                   key={e}
-                  className={`inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded border cursor-pointer ${
+                  className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm cursor-pointer ${
                     events.includes(e)
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border bg-background text-muted-foreground"
+                      ? "border-primary bg-primary/5"
+                      : "border-border bg-background"
                   }`}
                 >
-                  <Checkbox
-                    className="h-3 w-3"
-                    checked={events.includes(e)}
-                    onCheckedChange={() => toggleEvent(e)}
-                  />
-                  {e}
+                  <Checkbox checked={events.includes(e)} onCheckedChange={() => toggleEvent(e)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{eventLabel(e, t)}</span>
+                    <code className="block truncate font-mono text-[11px] text-muted-foreground">
+                      {e}
+                    </code>
+                  </span>
                 </label>
               ))}
             </div>

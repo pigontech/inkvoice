@@ -82,6 +82,13 @@ outgoingWebhooks.get("/:id/deliveries", (c) => {
   return c.json({ success: true, data: deliveries });
 });
 
+// "Send test": one webhook.test event, whatever events the webhook is set up for.
+outgoingWebhooks.post("/:id/test", async (c) => {
+  const delivery = await webhookService.sendTestEvent(c.req.param("id"));
+  if (!delivery) return c.json({ success: false, error: "Webhook not found" }, 404);
+  return c.json({ success: true, data: delivery });
+});
+
 outgoingWebhooks.post("/deliveries/:id/retry", async (c) => {
   const result = await webhookService.retryDelivery(c.req.param("id"));
   if (!result) return c.json({ success: false, error: "Delivery not found" }, 404);

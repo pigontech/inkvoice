@@ -248,6 +248,51 @@ describe("dispatchEvent", () => {
   });
 });
 
+describe("send test", () => {
+  test("delivers one webhook.test event, even to a hook that is off, and logs it", async () => {
+    let capturedBody = "";
+    const realFetch = global.fetch;
+    global.fetch = mock(async (_url: unknown, init?: RequestInit) => {
+      capturedBody = (init?.body as string) ?? "";
+      return new Response("ok", { status: 200 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const wh = createWebhook({
+        name: "Test me",
+        url: "https://example.test/test-me",
+        events: ["invoice.paid"],
+        preset: "generic",
+      });
+      getDb().run("UPDATE outgoing_webhooks SET is_active = 0 WHERE id = ?", [wh.id]);
+
+      const res = await app.request(`/api/v1/outgoing-webhooks/${wh.id}/test`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      expect(res.status).toBe(200);
+      const { data } = (await res.json()) as {
+        data: { webhook_id: string; event_type: string; status_code: number };
+      };
+      expect(data.webhook_id).toBe(wh.id);
+      expect(data.event_type).toBe("webhook.test");
+      expect(data.status_code).toBe(200);
+      expect(JSON.parse(capturedBody).event).toBe("webhook.test");
+      expect(listDeliveries(wh.id).map((d) => d.event_type)).toEqual(["webhook.test"]);
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
+
+  test("answers 404 for an unknown webhook", async () => {
+    const res = await app.request("/api/v1/outgoing-webhooks/no-such-hook/test", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("invoice.overdue", () => {
   test("fires once when a sent invoice passes its due date", async () => {
     const realFetch = global.fetch;

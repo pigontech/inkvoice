@@ -161,6 +161,8 @@ function formatPayload(
       if (ev.invoice_number) message += ` for invoice *${ev.invoice_number}*`;
       if (ev.sender_id) message += ` from *${ev.sender_id}*`;
       if (ev.detail && event_type !== "einvoice.delivered") message += `: ${ev.detail}`;
+    } else if (event_type === TEST_EVENT) {
+      message = ":wave: Test from Inkvoice: this webhook works.";
     }
     return JSON.stringify({ text: message });
   }
@@ -191,6 +193,50 @@ async function deliver(
   }
 }
 
+/** The event "Send test" fires, whatever events the webhook is set up for. */
+export const TEST_EVENT = "webhook.test";
+
+/** Logs one delivery attempt so the UI can show it and offer a retry. */
+function logDelivery(
+  webhook: OutgoingWebhook,
+  event_type: string,
+  data: Record<string, unknown>,
+  result: Awaited<ReturnType<typeof deliver>>,
+): string {
+  const id = crypto.randomBytes(16).toString("hex");
+  getDb().run(
+    `INSERT INTO webhook_deliveries
+     (id, webhook_id, event_type, payload, status_code, response_body, error_message)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      webhook.id,
+      event_type,
+      formatPayload(webhook.preset as WebhookPreset, event_type, data),
+      result.status_code,
+      result.response_body,
+      result.error,
+    ],
+  );
+  return id;
+}
+
+/**
+ * Sends one test event to a webhook, active or not, and logs it with its
+ * deliveries. Returns the delivery, or null when the webhook doesn't exist.
+ */
+export async function sendTestEvent(webhookId: string): Promise<WebhookDelivery | null> {
+  const webhook = getWebhook(webhookId);
+  if (!webhook) return null;
+  const data = {
+    message: "Test event from Inkvoice",
+    webhook_id: webhook.id,
+    webhook_name: webhook.name,
+  };
+  const result = await deliver(webhook, TEST_EVENT, data);
+  return getDelivery(logDelivery(webhook, TEST_EVENT, data, result));
+}
+
 /**
  * Fire a webhook event to all matching subscribers. Each delivery is logged
  * to webhook_deliveries (success or failure) so the UI can show recent
@@ -215,21 +261,7 @@ export async function dispatchEvent(
     if (!events.includes(event_type)) continue;
 
     const result = await deliver(webhook, event_type, data);
-    const id = crypto.randomBytes(16).toString("hex");
-    db.run(
-      `INSERT INTO webhook_deliveries
-       (id, webhook_id, event_type, payload, status_code, response_body, error_message)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        webhook.id,
-        event_type,
-        formatPayload(webhook.preset as WebhookPreset, event_type, data),
-        result.status_code,
-        result.response_body,
-        result.error,
-      ],
-    );
+    logDelivery(webhook, event_type, data, result);
   }
 }
 

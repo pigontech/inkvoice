@@ -97,7 +97,7 @@ the same user object.
 
 For scripts and automation tools (Zapier, Make, cron jobs) that can't run an
 interactive login, use a long-lived **API token** instead of a session JWT.
-Generate one under **Settings → API**, then send it as a bearer token:
+Generate one under **Settings → API and webhooks**, then send it as a bearer token:
 
 ```
 Authorization: Bearer ink_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

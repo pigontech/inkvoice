@@ -1720,8 +1720,6 @@ export default function Settings() {
               </p>
             </CardContent>
           </Card>
-
-          <OutgoingWebhooksCard />
         </TabsContent>
         <TabsContent value="payments" className="max-w-3xl">
           {/* Overlay-provided payment integrations (e.g. platform Connect). */}
@@ -1907,6 +1905,7 @@ export default function Settings() {
         </TabsContent>
         <TabsContent value="api" className="max-w-3xl">
           <ApiTokensCard />
+          <OutgoingWebhooksCard />
           <DeviceSessionsCard />
         </TabsContent>
 
