@@ -34,6 +34,7 @@ import { todayIso } from "../utils/date";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
 import { publicOrigin } from "../utils/public-origin";
+import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile, listProfiles } from "../xml/profile-registry";
 
@@ -365,19 +366,11 @@ const itemSchema = z.object({
 });
 
 // An ISO date (YYYY-MM-DD); "" clears it like null.
-const optionalIsoDate = z
-  .preprocess((v) => (v === "" ? null : v), z.iso.date().nullable())
-  .optional();
-
 const invoiceFields = z.object({
   customer_id: z.string().min(1),
   issue_date: z.string().min(1),
   due_date: z.string().optional().nullable(),
-  // Date of supply (Leistungsdatum): one date, a period, or both. On update,
-  // a body without any of the three keeps the stored values.
-  service_date: optionalIsoDate,
-  service_period_start: optionalIsoDate,
-  service_period_end: optionalIsoDate,
+  ...serviceDateFields,
   invoice_number: z.string().optional(),
   notes: z.string().max(2000).optional().nullable(),
   payment_terms: z.string().max(500).optional().nullable(),
@@ -397,24 +390,7 @@ const invoiceFields = z.object({
   items: z.array(itemSchema).min(1),
 });
 
-// A service period needs both dates, and may not end before it starts.
-const invoiceSchema = invoiceFields.superRefine((v, ctx) => {
-  const start = v.service_period_start;
-  const end = v.service_period_end;
-  if (!start !== !end) {
-    ctx.addIssue({
-      code: "custom",
-      path: [start ? "service_period_end" : "service_period_start"],
-      message: "A service period needs a start and an end date",
-    });
-  } else if (start && end && end < start) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["service_period_end"],
-      message: "The service period must not end before it starts",
-    });
-  }
-});
+const invoiceSchema = invoiceFields.superRefine(checkServicePeriod);
 
 const tagListSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(50)).max(30).default([]),

@@ -15,6 +15,7 @@ GET /api/v1/quotes
 | `from` | string | Issued on or after this date (ISO 8601) |
 | `to` | string | Issued on or before this date (ISO 8601) |
 | `search` | string | Search in quote number and customer name |
+| `tags` | string | Comma-separated tag names; matches quotes with any of them |
 | `page` | number | Page number |
 | `limit` | number | Items per page |
 
@@ -27,7 +28,7 @@ before the list is read.
 GET /api/v1/quotes/counts
 ```
 
-Takes the list's `customer_id`, `from`, `to` and `search` filters and returns
+Takes the list's `customer_id`, `from`, `to`, `search` and `tags` filters and returns
 how many quotes match them in each status, plus the size of the whole list. A
 `status` in the query is ignored. The trash is not counted.
 
@@ -61,8 +62,11 @@ POST /api/v1/quotes
   "customer_id": "customer-uuid",
   "issue_date": "2026-01-15",
   "valid_until": "2026-02-15",
+  "service_date": "2026-03-01",
   "currency": "USD",
   "notes": "This quote is valid for 30 days",
+  "prices_include_tax": false,
+  "tags": ["Website"],
   "items": [
     {
       "description": "Website Redesign",
@@ -73,6 +77,18 @@ POST /api/v1/quotes
   ]
 }
 ```
+
+`quote_number` is optional: without it the quote takes the next number of the
+quote number pattern. A number another quote already has (one in the trash
+included) is refused with `409` and `code: "CONFLICT"`, with the error under
+`errors.quote_number`.
+
+Unit prices are net unless the body sets `prices_include_tax: true`; the lines
+are stored net either way, as on invoices.
+
+The service date (date of supply) is `service_date`, or a period from
+`service_period_start` to `service_period_end`, with the same rules as on
+invoices.
 
 ## Get Quote
 
@@ -85,6 +101,20 @@ GET /api/v1/quotes/:id
 ```
 PUT /api/v1/quotes/:id
 ```
+
+Same body as create. Only draft quotes can be edited. A body without
+`quote_number` keeps the stored number, and one without any of the service date
+fields keeps the stored dates. A body built from `GET` (which returns net
+prices) can be sent back as it is; to keep a quote tax-inclusive, send the gross
+unit prices with `prices_include_tax: true`.
+
+## Set Tags
+
+```
+PUT /api/v1/quotes/:id/tags
+```
+
+Replaces the quote's tags (`{"tags": ["Website"]}`) in any status.
 
 ## Delete Quote
 
@@ -128,7 +158,8 @@ POST /api/v1/quotes/:id/duplicate
 POST /api/v1/quotes/:id/convert
 ```
 
-Creates a new draft invoice from the accepted quote.
+Creates a new draft invoice from the accepted quote. The invoice keeps the
+quote's tax-inclusive pricing, service date and tags.
 
 ## Next Quote Number
 

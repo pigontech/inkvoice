@@ -1,14 +1,17 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
+import { getDb } from "../database/connection";
 import { requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import * as quoteService from "../services/quote.service";
 import { getAllSettings } from "../services/settings.service";
+import { getTagsForItem, setItemTags } from "../services/tag.service";
 import { formatCurrency } from "../utils/currency";
 import { escapeHtml, escapeMultiline, RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { publicOrigin } from "../utils/public-origin";
+import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
 
 const quotes = new Hono();
 
@@ -38,6 +41,7 @@ quotes.get("/", requirePermission("invoices", "read"), (c) => {
   const from = c.req.query("from");
   const to = c.req.query("to");
   const search = c.req.query("search");
+  const tags = c.req.query("tags");
   const updated_since = c.req.query("updated_since");
   const page = Math.max(1, parseInt(c.req.query("page") || "1", 10) || 1);
   const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "20", 10) || 20), 100);
@@ -48,6 +52,7 @@ quotes.get("/", requirePermission("invoices", "read"), (c) => {
     from,
     to,
     search,
+    tags,
     updated_since,
     page,
     limit,
@@ -61,6 +66,7 @@ quotes.get("/counts", requirePermission("invoices", "read"), (c) => {
     from: c.req.query("from"),
     to: c.req.query("to"),
     search: c.req.query("search"),
+    tags: c.req.query("tags"),
   });
   return c.json({ success: true, data });
 });
@@ -82,18 +88,28 @@ const itemSchema = z.object({
   sort_order: z.number().optional(),
 });
 
-const quoteSchema = z.object({
-  customer_id: z.string().min(1),
-  issue_date: z.string().min(1),
-  valid_until: z.string().optional().nullable(),
-  quote_number: z.string().optional(),
-  notes: z.string().max(2000).optional().nullable(),
-  currency: z.string().max(3).optional(),
-  discount_type: z.enum(["percentage", "amount"]).optional().nullable(),
-  discount_value: z.number().min(0).optional(),
-  locale: z.string().max(10).optional().nullable(),
-  template_id: z.string().optional().nullable(),
-  items: z.array(itemSchema).min(1),
+const quoteSchema = z
+  .object({
+    customer_id: z.string().min(1),
+    issue_date: z.string().min(1),
+    valid_until: z.string().optional().nullable(),
+    ...serviceDateFields,
+    // Left out or empty: a new quote takes the next number, an edit keeps its own.
+    quote_number: z.string().trim().max(50).optional(),
+    notes: z.string().max(2000).optional().nullable(),
+    currency: z.string().max(3).optional(),
+    discount_type: z.enum(["percentage", "amount"]).optional().nullable(),
+    discount_value: z.number().min(0).optional(),
+    prices_include_tax: z.boolean().optional(),
+    locale: z.string().max(10).optional().nullable(),
+    template_id: z.string().optional().nullable(),
+    tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
+    items: z.array(itemSchema).min(1),
+  })
+  .superRefine(checkServicePeriod);
+
+const tagListSchema = z.object({
+  tags: z.array(z.string().trim().min(1).max(50)).max(30).default([]),
 });
 
 quotes.post("/", requirePermission("invoices", "create"), async (c) => {
@@ -121,6 +137,17 @@ quotes.put("/:id", requirePermission("invoices", "update"), async (c) => {
   }
   logQuoteActivity(c, "updated", quote);
   return c.json({ success: true, data: quote });
+});
+
+// Tags are labels, not content, so they can change in any status.
+quotes.put("/:id/tags", requirePermission("invoices", "update"), async (c) => {
+  const body = await c.req.json();
+  const parsed = tagListSchema.parse(body);
+  const id = c.req.param("id");
+  const exists = getDb().query("SELECT id FROM quotes WHERE id = ? AND deleted_at IS NULL").get(id);
+  if (!exists) return c.json({ success: false, error: "Quote not found" }, 404);
+  setItemTags(id, "quote", parsed.tags);
+  return c.json({ success: true, data: { tags: getTagsForItem(id, "quote") } });
 });
 
 quotes.delete("/:id", requirePermission("invoices", "delete"), (c) => {

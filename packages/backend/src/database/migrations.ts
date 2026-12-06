@@ -1237,6 +1237,34 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 40,
+    name: "quote_service_date_and_tags",
+    up: (db) => {
+      // Quotes take the options invoices have, so converting one carries them
+      // over: the date of supply (see v35) and tags. prices_include_tax is
+      // there since v4.
+      addColumnIfMissing(db, "quotes", "service_date", "TEXT");
+      addColumnIfMissing(db, "quotes", "service_period_start", "TEXT");
+      addColumnIfMissing(db, "quotes", "service_period_end", "TEXT");
+      // Tags may sit on quotes too. SQLite cannot change a CHECK constraint,
+      // so item_tags is rebuilt with the wider one.
+      db.exec(`
+        CREATE TABLE item_tags_new (
+          tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+          item_id TEXT NOT NULL,
+          item_type TEXT NOT NULL CHECK(item_type IN ('invoice', 'customer', 'quote')),
+          PRIMARY KEY (tag_id, item_id, item_type)
+        );
+        INSERT INTO item_tags_new (tag_id, item_id, item_type)
+          SELECT tag_id, item_id, item_type FROM item_tags;
+        DROP TABLE item_tags;
+        ALTER TABLE item_tags_new RENAME TO item_tags;
+        CREATE INDEX IF NOT EXISTS idx_item_tags_item ON item_tags(item_id, item_type);
+        CREATE INDEX IF NOT EXISTS idx_item_tags_tag ON item_tags(tag_id);
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

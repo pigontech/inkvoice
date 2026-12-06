@@ -20,6 +20,7 @@ import { api } from "@/api/client";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { RecordTags } from "@/components/shared/RecordTags";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -94,6 +95,8 @@ export default function QuoteView() {
   ]);
   const [converting, setConverting] = useState(false);
   const [instalments, setInstalments] = useState<any[]>([]);
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const printIframeRef = useRef<HTMLIFrameElement>(null);
 
   const fetchInstalments = useCallback(() => {
@@ -105,6 +108,7 @@ export default function QuoteView() {
   const fetchQuote = useCallback(() => {
     api.getQuote(id!).then((r) => {
       setQuote(r.data);
+      setTags(r.data?.tags || []);
       if (r.data?.quote_number) {
         pushRecentlyViewed({
           type: "quote",
@@ -119,6 +123,19 @@ export default function QuoteView() {
   useEffect(() => {
     fetchQuote();
   }, [fetchQuote]);
+
+  useEffect(() => {
+    api.listTags().then((r) => setTagSuggestions(r.data.map((tag) => tag.name)));
+  }, []);
+
+  const handleTagsChange = (next: string[]) => {
+    setTags(next);
+    api.updateQuoteTags(id!, next).catch((err) => {
+      toast.error(formatApiError(err, t));
+      // Revert to the server's tags so the UI can't drift from what's saved.
+      api.getQuote(id!).then((r) => setTags(r.data?.tags || []));
+    });
+  };
 
   useEffect(() => {
     fetchInstalments();
@@ -296,121 +313,131 @@ export default function QuoteView() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
-            {quote.quote_number}
-          </h1>
-          <StatusBadge status={quote.status}>
-            {t(`quotes.status_${quote.status}` as any)}
-          </StatusBadge>
-          <span className="text-sm text-muted-foreground truncate">{quote.customer?.name}</span>
-        </div>
+      {/* Header, with the quote's tags under the title */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
+              {quote.quote_number}
+            </h1>
+            <StatusBadge status={quote.status}>
+              {t(`quotes.status_${quote.status}` as any)}
+            </StatusBadge>
+            <span className="text-sm text-muted-foreground truncate">{quote.customer?.name}</span>
+          </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-          {quote.status === "draft" && can("invoices", "update") && (
-            <Button variant="outline" size="sm" onClick={() => navigate(`/quotes/${id}/edit`)}>
-              <Pencil className="h-4 w-4 mr-1" /> {t("common.edit")}
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={handlePreview}>
-            <Eye className="h-4 w-4 mr-1" /> {t("invoices.preview")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={handlePrint}>
-            {t("public.print_save_pdf")}
-          </Button>
-
-          {["draft", "sent"].includes(quote.status) && can("invoices", "publish") && (
-            <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
-              <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
-            </Button>
-          )}
-
-          {(["sent", "accepted"].includes(quote.status) ||
-            (!!quote.is_published && quote.status === "draft")) &&
-            can("invoices", "create") && (
-              <Button size="sm" onClick={() => setConvertOpen(true)}>
-                <FileText className="h-4 w-4 mr-1" /> {t("quotes.convert_to_invoice")}
+          <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+            {quote.status === "draft" && can("invoices", "update") && (
+              <Button variant="outline" size="sm" onClick={() => navigate(`/quotes/${id}/edit`)}>
+                <Pencil className="h-4 w-4 mr-1" /> {t("common.edit")}
               </Button>
             )}
-          {(quote.status === "sent" || (!!quote.is_published && quote.status === "draft")) &&
-            can("invoices", "update") && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setConfirmAction({
-                      type: "accept",
-                      title: t("quotes.accept_title"),
-                      description: t("quotes.confirm_accept"),
-                    })
-                  }
-                >
-                  <CheckCircle className="h-4 w-4 mr-1" /> {t("quotes.accept")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setConfirmAction({
-                      type: "reject",
-                      title: t("quotes.reject_title"),
-                      description: t("quotes.confirm_reject"),
-                    })
-                  }
-                >
-                  <Ban className="h-4 w-4 mr-1" /> {t("quotes.reject")}
-                </Button>
-              </>
+            <Button variant="outline" size="sm" onClick={handlePreview}>
+              <Eye className="h-4 w-4 mr-1" /> {t("invoices.preview")}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handlePrint}>
+              {t("public.print_save_pdf")}
+            </Button>
+
+            {["draft", "sent"].includes(quote.status) && can("invoices", "publish") && (
+              <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
+                <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
+              </Button>
             )}
 
-          {hasMenu && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button variant="outline" size="icon-sm" aria-label={t("a11y.more_actions")} />
-                }
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-auto">
-                {can("invoices", "create") && (
-                  <DropdownMenuItem onClick={handleDuplicate}>
-                    <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}
-                  </DropdownMenuItem>
-                )}
-                {canPublishMenu && (
-                  <DropdownMenuItem onClick={handlePublish}>
-                    <Globe className="h-4 w-4 mr-2" /> {t("invoices.publish")}
-                  </DropdownMenuItem>
-                )}
-                {!!quote.is_published && (
-                  <DropdownMenuItem onClick={copyShareLink}>
-                    <Share2 className="h-4 w-4 mr-2" /> {t("invoices.copy_link")}
-                  </DropdownMenuItem>
-                )}
-                {can("invoices", "delete") && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-destructive"
-                      onClick={() =>
-                        setConfirmAction({
-                          type: "delete",
-                          title: t("quotes.delete_title"),
-                          description: t("quotes.confirm_delete"),
-                        })
-                      }
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" /> {t("common.delete")}
+            {(["sent", "accepted"].includes(quote.status) ||
+              (!!quote.is_published && quote.status === "draft")) &&
+              can("invoices", "create") && (
+                <Button size="sm" onClick={() => setConvertOpen(true)}>
+                  <FileText className="h-4 w-4 mr-1" /> {t("quotes.convert_to_invoice")}
+                </Button>
+              )}
+            {(quote.status === "sent" || (!!quote.is_published && quote.status === "draft")) &&
+              can("invoices", "update") && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setConfirmAction({
+                        type: "accept",
+                        title: t("quotes.accept_title"),
+                        description: t("quotes.confirm_accept"),
+                      })
+                    }
+                  >
+                    <CheckCircle className="h-4 w-4 mr-1" /> {t("quotes.accept")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setConfirmAction({
+                        type: "reject",
+                        title: t("quotes.reject_title"),
+                        description: t("quotes.confirm_reject"),
+                      })
+                    }
+                  >
+                    <Ban className="h-4 w-4 mr-1" /> {t("quotes.reject")}
+                  </Button>
+                </>
+              )}
+
+            {hasMenu && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button variant="outline" size="icon-sm" aria-label={t("a11y.more_actions")} />
+                  }
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto">
+                  {can("invoices", "create") && (
+                    <DropdownMenuItem onClick={handleDuplicate}>
+                      <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}
                     </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+                  )}
+                  {canPublishMenu && (
+                    <DropdownMenuItem onClick={handlePublish}>
+                      <Globe className="h-4 w-4 mr-2" /> {t("invoices.publish")}
+                    </DropdownMenuItem>
+                  )}
+                  {!!quote.is_published && (
+                    <DropdownMenuItem onClick={copyShareLink}>
+                      <Share2 className="h-4 w-4 mr-2" /> {t("invoices.copy_link")}
+                    </DropdownMenuItem>
+                  )}
+                  {can("invoices", "delete") && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive"
+                        onClick={() =>
+                          setConfirmAction({
+                            type: "delete",
+                            title: t("quotes.delete_title"),
+                            description: t("quotes.confirm_delete"),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" /> {t("common.delete")}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </div>
+
+        {/* Tags (editable on any status, read-only without update rights) */}
+        <RecordTags
+          value={tags}
+          onChange={can("invoices", "update") ? handleTagsChange : undefined}
+          suggestions={tagSuggestions}
+        />
       </div>
 
       {!!quote.is_published && quote.share_token && (
@@ -495,10 +522,33 @@ export default function QuoteView() {
                 <span>{formatDate(quote.valid_until)}</span>
               </div>
             )}
+            {quote.service_date && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t("invoices.service_date")}</span>
+                <span>{formatDate(quote.service_date)}</span>
+              </div>
+            )}
+            {quote.service_period_start && quote.service_period_end && (
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">{t("invoices.service_period")}</span>
+                <span className="text-right">
+                  {t("invoices.service_period_range", {
+                    start: formatDate(quote.service_period_start),
+                    end: formatDate(quote.service_period_end),
+                  })}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("invoices.currency")}</span>
               <span>{quote.currency}</span>
             </div>
+            {!!quote.prices_include_tax && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t("invoices.prices_include_tax")}</span>
+                <span>{t("common.yes")}</span>
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>

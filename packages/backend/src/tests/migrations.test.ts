@@ -301,8 +301,33 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 39", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(39);
+  test("migrations reach version 40", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(40);
+  });
+
+  test("version 40 keeps the tags it copies and lets quotes have tags", () => {
+    runWith(db, () => runMigrations());
+    db.query("INSERT INTO tags (id, name) VALUES ('t40', 'Kept')").run();
+    db.query(
+      "INSERT INTO item_tags (tag_id, item_id, item_type) VALUES ('t40', 'inv-40', 'invoice')",
+    ).run();
+    db.exec("DELETE FROM schema_migrations WHERE version >= 40");
+    runWith(db, () => runMigrations());
+
+    const kept = db.query("SELECT item_type FROM item_tags WHERE item_id = 'inv-40'").get() as {
+      item_type: string;
+    } | null;
+    expect(kept?.item_type).toBe("invoice");
+    db.query(
+      "INSERT INTO item_tags (tag_id, item_id, item_type) VALUES ('t40', 'q-40', 'quote')",
+    ).run();
+    expect(() =>
+      db
+        .query(
+          "INSERT INTO item_tags (tag_id, item_id, item_type) VALUES ('t40', 'x-40', 'expense')",
+        )
+        .run(),
+    ).toThrow();
   });
 
   test("version 36 gives every user a session version of 0", () => {

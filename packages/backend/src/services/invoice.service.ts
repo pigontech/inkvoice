@@ -382,7 +382,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
  * prices the tax is taken out of each gross line (so the total is what was
  * entered) and the line is stored with its net unit price.
  */
-function priceLines(
+export function priceLines(
   items: CreateInvoiceData["items"],
   rates: number[],
   data: Pick<CreateInvoiceData, "discount_type" | "discount_value" | "prices_include_tax">,
@@ -407,10 +407,25 @@ function priceLines(
   return { totals, lines, inclusive };
 }
 
-/** A stored invoice's lines as createInvoice takes them, for a copy of the invoice. */
-function copyLines(invoice: InvoiceWithItems) {
-  const inclusive = !!invoice.prices_include_tax;
-  return invoice.items.map((item) => ({
+/**
+ * Stored lines as createInvoice and createQuote take them, for a copy of the
+ * document: lines are stored net, so a tax-inclusive one gets its gross prices
+ * back.
+ */
+export function entryLines(
+  items: {
+    product_id: string | null;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    unit: string;
+    tax_id: string | null;
+    tax_rate: number;
+    sort_order: number;
+  }[],
+  inclusive: boolean,
+) {
+  return items.map((item) => ({
     product_id: item.product_id,
     description: item.description,
     quantity: item.quantity,
@@ -420,6 +435,11 @@ function copyLines(invoice: InvoiceWithItems) {
     tax_rate: item.tax_rate,
     sort_order: item.sort_order,
   }));
+}
+
+/** A stored invoice's lines as createInvoice takes them, for a copy of the invoice. */
+function copyLines(invoice: InvoiceWithItems) {
+  return entryLines(invoice.items, !!invoice.prices_include_tax);
 }
 
 export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {

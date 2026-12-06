@@ -411,6 +411,16 @@ export function buildQuoteContext(quoteId: string) {
     due_date: quote.valid_until
       ? formatDateStr(quote.valid_until, dateFormat, localeOverride)
       : null,
+    service_date: quote.service_date
+      ? formatDateStr(quote.service_date, dateFormat, localeOverride)
+      : null,
+    service_period:
+      quote.service_period_start && quote.service_period_end
+        ? {
+            start: formatDateStr(quote.service_period_start, dateFormat, localeOverride),
+            end: formatDateStr(quote.service_period_end, dateFormat, localeOverride),
+          }
+        : null,
     status: quote.status,
     is_quote: true,
     document_title: "Quote",

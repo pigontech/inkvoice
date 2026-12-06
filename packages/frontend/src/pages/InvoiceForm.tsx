@@ -11,6 +11,11 @@ import { useFormShortcuts, useLineItems, usePreviousLines } from "@/components/i
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
 import { CATALOG_PAGE, type CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LineItemsEditor } from "@/components/invoice-form/LineItemsEditor";
+import {
+  ServiceDateField,
+  serviceDatesError,
+  serviceDatesSummary,
+} from "@/components/invoice-form/ServiceDateField";
 import { StepCard } from "@/components/invoice-form/StepCard";
 import { TotalsSummary } from "@/components/invoice-form/TotalsSummary";
 import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
@@ -107,7 +112,6 @@ export default function InvoiceForm({ onSave }: Props) {
   const paymentTitleId = useId();
   const dueLabelId = useId();
   const pricesTaxId = useId();
-  const servicePeriodId = useId();
   const cashDiscountId = useId();
 
   const [form, setForm] = useState({
@@ -168,10 +172,8 @@ export default function InvoiceForm({ onSave }: Props) {
       if (!f.issue_date) newErrors.issue_date = t("validation.issue_date_required");
       if (f.due_date && f.due_date < f.issue_date)
         newErrors.due_date = t("validation.due_date_after_issue");
-      if (!f.service_period_start !== !f.service_period_end)
-        newErrors.service_date = t("validation.service_period_incomplete");
-      else if (f.service_period_end < f.service_period_start)
-        newErrors.service_date = t("validation.service_period_order");
+      const serviceError = serviceDatesError(f, t);
+      if (serviceError) newErrors.service_date = serviceError;
       itms.forEach((item, i) => {
         if (!item.description.trim())
           newErrors[`item_${i}_description`] = t("validation.description_required");
@@ -425,22 +427,6 @@ export default function InvoiceForm({ onSave }: Props) {
 
   const [previous, setPrevious] = usePreviousLines("invoice", form.customer_id, savedIdRef);
 
-  // Switching between one service date and a period carries the date over.
-  const toggleServicePeriod = () => {
-    const toPeriod = !servicePeriod;
-    setServicePeriod(toPeriod);
-    setForm((f) =>
-      toPeriod
-        ? { ...f, service_date: "", service_period_start: f.service_date, service_period_end: "" }
-        : {
-            ...f,
-            service_date: f.service_period_start || f.service_period_end,
-            service_period_start: "",
-            service_period_end: "",
-          },
-    );
-  };
-
   const totals = computeTotals(
     items,
     form.prices_include_tax,
@@ -635,16 +621,8 @@ export default function InvoiceForm({ onSave }: Props) {
   const moreSummary = (() => {
     const parts: string[] = [];
     if (!isDraftNumber) parts.push(form.invoice_number);
-    if (form.service_period_start && form.service_period_end) {
-      parts.push(
-        t("invoices.service_period_range", {
-          start: formatDate(form.service_period_start),
-          end: formatDate(form.service_period_end),
-        }),
-      );
-    } else if (form.service_date) {
-      parts.push(`${t("invoices.service_date")} ${formatDate(form.service_date)}`);
-    }
+    const serviceDates = serviceDatesSummary(form, t);
+    if (serviceDates) parts.push(serviceDates);
     if (form.currency.toUpperCase() !== baseCurrency.toUpperCase()) parts.push(form.currency);
     if (form.locale) parts.push(localeName(form.locale));
     const template = templates.find((tp) => tp.id === form.template_id);
@@ -900,60 +878,14 @@ export default function InvoiceForm({ onSave }: Props) {
                 className={cn(isDraftNumber && "text-muted-foreground")}
               />
             </FormField>
-            <FormField
-              label={servicePeriod ? t("invoices.service_period") : t("invoices.service_date")}
+            <ServiceDateField
+              value={form}
+              onChange={(dates) => setForm((f) => ({ ...f, ...dates }))}
+              period={servicePeriod}
+              onPeriodChange={setServicePeriod}
               error={errors.service_date}
-              hint={t("invoices.service_date_hint")}
-              group
-            >
-              <div className="space-y-1.5">
-                {servicePeriod ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["service_period_start", "service_period_end"] as const).map((key) => (
-                      <div key={key} className="space-y-1">
-                        <Label
-                          htmlFor={`${servicePeriodId}-${key}`}
-                          className="text-xs text-muted-foreground"
-                        >
-                          {t(`invoices.${key}`)}
-                        </Label>
-                        <DatePicker
-                          id={`${servicePeriodId}-${key}`}
-                          value={form[key]}
-                          min={
-                            key === "service_period_end"
-                              ? form.service_period_start || undefined
-                              : undefined
-                          }
-                          clearable
-                          onChange={(day) => {
-                            markTouched("service_date");
-                            setForm((f) => ({ ...f, [key]: day }));
-                          }}
-                          aria-invalid={!!errors.service_date}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <DatePicker
-                    aria-label={t("invoices.service_date")}
-                    value={form.service_date}
-                    clearable
-                    onChange={(day) => setForm((f) => ({ ...f, service_date: day }))}
-                  />
-                )}
-                <button
-                  type="button"
-                  className="text-xs text-primary hover:underline"
-                  onClick={toggleServicePeriod}
-                >
-                  {servicePeriod
-                    ? t("invoices.service_use_date")
-                    : t("invoices.service_use_period")}
-                </button>
-              </div>
-            </FormField>
+              onTouch={() => markTouched("service_date")}
+            />
             <FormField label={t("invoices.currency")}>
               <CurrencyCombobox value={form.currency} onChange={handleCurrencyChange} />
             </FormField>

@@ -21,7 +21,7 @@ interface CalculatedMultiTaxLineItem {
   total_tax: number;
 }
 
-interface InvoiceTotals {
+export interface InvoiceTotals {
   subtotal: number;
   tax_total: number;
   discount_amount: number;

@@ -3,9 +3,16 @@ import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Quote, QuoteItem, QuoteStatus, QuoteWithItems } from "../types/quote";
 import { todayIso } from "../utils/date";
+import { HttpError } from "../utils/http-error";
 import { generateQuoteNumber } from "../utils/invoice-number";
-import { calculateInvoiceTotals, calculateLineItem } from "../utils/tax-calculator";
-import { createInvoice, getInvoice, updateInvoice } from "./invoice.service";
+import {
+  createInvoice,
+  entryLines,
+  getInvoice,
+  priceLines,
+  updateInvoice,
+} from "./invoice.service";
+import { getTagsForItem, getTagsForItems, setItemTags } from "./tag.service";
 import { lineTaxRate } from "./tax.service";
 
 interface QuoteFilterParams {
@@ -14,6 +21,8 @@ interface QuoteFilterParams {
   from?: string;
   to?: string;
   search?: string;
+  /** Comma-separated tag names; matches quotes with any of them. */
+  tags?: string;
   /** ISO timestamp; returns only rows changed at/after it (integration polling). */
   updated_since?: string;
 }
@@ -27,6 +36,10 @@ interface CreateQuoteData {
   customer_id: string;
   issue_date: string;
   valid_until?: string | null;
+  /** Date of supply: one date, a period, or both, as on invoices. */
+  service_date?: string | null;
+  service_period_start?: string | null;
+  service_period_end?: string | null;
   quote_number?: string;
   notes?: string | null;
   currency?: string;
@@ -34,6 +47,9 @@ interface CreateQuoteData {
   discount_value?: number;
   locale?: string | null;
   template_id?: string | null;
+  /** Unit prices are gross: the tax is taken out of them. Lines are stored net. */
+  prices_include_tax?: boolean;
+  tags?: string[];
   items: {
     product_id?: string | null;
     description: string;
@@ -88,8 +104,43 @@ function buildQuoteFilters(params: QuoteFilterParams): {
     conditions.push("q.updated_at >= ?");
     queryParams.push(params.updated_since);
   }
+  if (params.tags) {
+    const names = params.tags
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (names.length > 0) {
+      conditions.push(
+        `EXISTS (
+           SELECT 1 FROM item_tags it
+           JOIN tags tg ON tg.id = it.tag_id
+           WHERE it.item_type = 'quote' AND it.item_id = q.id
+             AND LOWER(tg.name) IN (${names.map(() => "?").join(",")})
+         )`,
+      );
+      queryParams.push(...names.map((n) => n.toLowerCase()));
+    }
+  }
 
   return { where: `WHERE ${conditions.join(" AND ")}`, queryParams };
+}
+
+/**
+ * Refuses a quote number another quote has. The column is unique over every
+ * quote, the trash included, so a clash would otherwise fail as a server error.
+ */
+function assertQuoteNumberFree(quoteNumber: string, exceptId = ""): void {
+  const taken = getDb()
+    .query("SELECT 1 FROM quotes WHERE quote_number = ? AND id != ?")
+    .get(quoteNumber, exceptId);
+  if (taken) {
+    throw new HttpError(
+      409,
+      "Quote number already in use",
+      { quote_number: ["Quote number already in use"] },
+      "CONFLICT",
+    );
+  }
 }
 
 const QUOTE_STATUSES: QuoteStatus[] = [
@@ -123,6 +174,7 @@ export function countQuotes(
     from: params.from,
     to: params.to,
     search: params.search,
+    tags: params.tags,
   });
   const rows = db
     .query(
@@ -146,7 +198,7 @@ export function countQuotes(
 
 export function listQuotes(
   params: QuoteListParams,
-): PaginatedResponse<Quote & { customer_name: string }> {
+): PaginatedResponse<Quote & { customer_name: string; tags: string[] }> {
   const db = getDb();
 
   // Auto-expire quotes past their valid_until date
@@ -171,8 +223,13 @@ export function listQuotes(
     )
     .all(...queryParams, limit, offset) as (Quote & { customer_name: string })[];
 
+  const tags = getTagsForItems(
+    items.map((q) => q.id),
+    "quote",
+  );
+
   return {
-    items,
+    items: items.map((item) => ({ ...item, tags: tags.get(item.id) ?? [] })),
     total: countRow.count,
     page,
     limit,
@@ -200,6 +257,7 @@ export function getQuote(id: string): QuoteWithItems | null {
   return {
     ...quote,
     items,
+    tags: getTagsForItem(id, "quote"),
     customer: {
       id: quote.cust_id,
       name: quote.customer_name,
@@ -208,33 +266,65 @@ export function getQuote(id: string): QuoteWithItems | null {
   };
 }
 
+/** Stores a quote's lines, priced by priceLines. */
+function insertQuoteItems(
+  quoteId: string,
+  items: CreateQuoteData["items"],
+  rates: number[],
+  lines: ReturnType<typeof priceLines>["lines"],
+): void {
+  const itemStmt = getDb().prepare(
+    `INSERT INTO quote_items (id, quote_id, product_id, description, quantity, unit_price,
+     unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  for (const [i, item] of items.entries()) {
+    itemStmt.run(
+      crypto.randomBytes(16).toString("hex"),
+      quoteId,
+      item.product_id || null,
+      item.description,
+      item.quantity,
+      lines[i].unit_price,
+      item.unit || "piece",
+      item.tax_id || null,
+      rates[i],
+      lines[i].tax_amount,
+      lines[i].line_total,
+      item.sort_order ?? 0,
+    );
+  }
+}
+
 export function createQuote(data: CreateQuoteData): QuoteWithItems {
   const db = getDb();
+  const ownNumber = data.quote_number?.trim();
 
   const id = db.transaction(() => {
+    if (ownNumber) assertQuoteNumberFree(ownNumber);
     const quoteId = crypto.randomBytes(16).toString("hex");
-    const quoteNumber = data.quote_number || generateQuoteNumber();
+    const quoteNumber = ownNumber || generateQuoteNumber();
 
-    // Totals use the same rate each line is stored with.
+    // Totals use the same rate each line is stored with. Tax-inclusive lines
+    // are stored net, as on invoices.
     const rates = data.items.map((item) => lineTaxRate(item, "definition"));
-    const itemInputs = data.items.map((item, i) => ({
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      tax_rate: rates[i],
-    }));
-    const totals = calculateInvoiceTotals(itemInputs, data.discount_type, data.discount_value);
+    const { totals, lines, inclusive } = priceLines(data.items, rates, data);
 
     db.run(
       `INSERT INTO quotes (id, quote_number, customer_id, status,
-       issue_date, valid_until, subtotal, tax_total, discount_type, discount_value, discount_amount,
-       total, notes, currency, locale, template_id)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       issue_date, valid_until, service_date, service_period_start, service_period_end,
+       subtotal, tax_total, discount_type, discount_value, discount_amount,
+       total, notes, currency, locale, template_id, prices_include_tax)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         quoteId,
         quoteNumber,
         data.customer_id,
         data.issue_date,
         data.valid_until || null,
+        data.service_date || null,
+        data.service_period_start || null,
+        data.service_period_end || null,
         totals.subtotal,
         totals.tax_total,
         data.discount_type || null,
@@ -245,42 +335,15 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
         data.currency || "USD",
         data.locale || null,
         data.template_id || null,
+        inclusive ? 1 : 0,
       ],
     );
-
-    // Insert items
-    const itemStmt = db.prepare(
-      `INSERT INTO quote_items (id, quote_id, product_id, description, quantity, unit_price,
-       unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-
-    for (const [i, item] of data.items.entries()) {
-      const itemId = crypto.randomBytes(16).toString("hex");
-      const taxRate = rates[i];
-      const calc = calculateLineItem({
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tax_rate: taxRate,
-      });
-      itemStmt.run(
-        itemId,
-        quoteId,
-        item.product_id || null,
-        item.description,
-        item.quantity,
-        item.unit_price,
-        item.unit || "piece",
-        item.tax_id || null,
-        taxRate,
-        calc.tax_amount,
-        calc.line_total,
-        item.sort_order ?? 0,
-      );
-    }
+    insertQuoteItems(quoteId, data.items, rates, lines);
 
     return quoteId;
   })();
+
+  if (data.tags) setItemTags(id, "quote", data.tags);
 
   return getQuote(id)!;
 }
@@ -288,32 +351,56 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
 export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems | null {
   const db = getDb();
   const existing = db
-    .query("SELECT id, status FROM quotes WHERE id = ? AND deleted_at IS NULL")
+    .query(
+      `SELECT id, status, quote_number, service_date, service_period_start, service_period_end
+       FROM quotes WHERE id = ? AND deleted_at IS NULL`,
+    )
     .get(id) as {
     id: string;
     status: string;
+    quote_number: string;
+    service_date: string | null;
+    service_period_start: string | null;
+    service_period_end: string | null;
   } | null;
   if (!existing || existing.status !== "draft") return null;
 
+  // A body without a number keeps the stored one.
+  const quoteNumber = data.quote_number?.trim() || existing.quote_number;
+
+  // The service date fields are replaced together, as on invoices: a body
+  // without any of them keeps the stored ones (older clients do not send
+  // them), a body with any of them sets all three.
+  const service =
+    data.service_date === undefined &&
+    data.service_period_start === undefined &&
+    data.service_period_end === undefined
+      ? existing
+      : data;
+
   db.transaction(() => {
-    // Totals use the same rate each line is stored with.
+    if (quoteNumber !== existing.quote_number) assertQuoteNumberFree(quoteNumber, id);
+
+    // Totals use the same rate each line is stored with. A body without
+    // prices_include_tax holds net prices (as GET returns them).
     const rates = data.items.map((item) => lineTaxRate(item, "definition"));
-    const itemInputs = data.items.map((item, i) => ({
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      tax_rate: rates[i],
-    }));
-    const totals = calculateInvoiceTotals(itemInputs, data.discount_type, data.discount_value);
+    const { totals, lines, inclusive } = priceLines(data.items, rates, data);
 
     db.run(
-      `UPDATE quotes SET customer_id = ?, issue_date = ?, valid_until = ?,
+      `UPDATE quotes SET quote_number = ?, customer_id = ?, issue_date = ?, valid_until = ?,
+       service_date = ?, service_period_start = ?, service_period_end = ?,
        subtotal = ?, tax_total = ?, discount_type = ?, discount_value = ?,
        discount_amount = ?, total = ?, notes = ?,
-       currency = ?, locale = ?, template_id = ?, updated_at = datetime('now') WHERE id = ?`,
+       currency = ?, locale = ?, template_id = ?, prices_include_tax = ?,
+       updated_at = datetime('now') WHERE id = ?`,
       [
+        quoteNumber,
         data.customer_id,
         data.issue_date,
         data.valid_until || null,
+        service.service_date || null,
+        service.service_period_start || null,
+        service.service_period_end || null,
         totals.subtotal,
         totals.tax_total,
         data.discount_type || null,
@@ -324,42 +411,17 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
         data.currency || "USD",
         data.locale || null,
         data.template_id || null,
+        inclusive ? 1 : 0,
         id,
       ],
     );
 
     // Replace items
     db.run("DELETE FROM quote_items WHERE quote_id = ?", [id]);
-    const itemStmt = db.prepare(
-      `INSERT INTO quote_items (id, quote_id, product_id, description, quantity, unit_price,
-       unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-
-    for (const [i, item] of data.items.entries()) {
-      const itemId = crypto.randomBytes(16).toString("hex");
-      const taxRate = rates[i];
-      const calc = calculateLineItem({
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tax_rate: taxRate,
-      });
-      itemStmt.run(
-        itemId,
-        id,
-        item.product_id || null,
-        item.description,
-        item.quantity,
-        item.unit_price,
-        item.unit || "piece",
-        item.tax_id || null,
-        taxRate,
-        calc.tax_amount,
-        calc.line_total,
-        item.sort_order ?? 0,
-      );
-    }
+    insertQuoteItems(id, data.items, rates, lines);
   })();
+
+  if (data.tags) setItemTags(id, "quote", data.tags);
 
   return getQuote(id)!;
 }
@@ -430,6 +492,8 @@ export function duplicateQuote(id: string): QuoteWithItems | null {
   const existing = getQuote(id);
   if (!existing) return null;
 
+  // The service date is not copied: a duplicate offers a new supply.
+  const inclusive = !!existing.prices_include_tax;
   return createQuote({
     customer_id: existing.customer_id,
     issue_date: todayIso(),
@@ -440,16 +504,9 @@ export function duplicateQuote(id: string): QuoteWithItems | null {
     discount_type: existing.discount_type,
     discount_value: existing.discount_value,
     template_id: existing.template_id,
-    items: existing.items.map((item) => ({
-      product_id: item.product_id,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      unit: item.unit,
-      tax_id: item.tax_id,
-      tax_rate: item.tax_rate,
-      sort_order: item.sort_order,
-    })),
+    prices_include_tax: inclusive,
+    tags: existing.tags,
+    items: entryLines(existing.items, inclusive),
   });
 }
 
@@ -473,26 +530,23 @@ export function convertToInvoice(
   // Create the invoice and mark the quote in one transaction. The update only
   // matches a quote still open for conversion, so converting it twice at
   // once yields one invoice; the other attempt rolls back.
+  const inclusive = !!existing.prices_include_tax;
   const convert = db.transaction(() => {
     const invoice = createInvoice({
       customer_id: existing.customer_id,
       issue_date: todayIso(),
+      service_date: existing.service_date,
+      service_period_start: existing.service_period_start,
+      service_period_end: existing.service_period_end,
       notes: existing.notes,
       currency: existing.currency,
       locale: existing.locale,
       discount_type: existing.discount_type,
       discount_value: existing.discount_value,
       template_id: existing.template_id,
-      items: existing.items.map((item) => ({
-        product_id: item.product_id,
-        description: item.description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        unit: item.unit,
-        tax_id: item.tax_id,
-        tax_rate: item.tax_rate,
-        sort_order: item.sort_order,
-      })),
+      prices_include_tax: inclusive,
+      tags: existing.tags,
+      items: entryLines(existing.items, inclusive),
     });
 
     const claim = db.run(
@@ -599,6 +653,10 @@ export function convertQuoteToInvoices(
     return { success: false, error: "Each instalment must be greater than 0" };
 
   const today = todayIso();
+  // Tax-inclusive quotes split their gross prices, so each invoice stays
+  // tax-inclusive like the quote.
+  const inclusive = !!existing.prices_include_tax;
+  const quoteLines = entryLines(existing.items, inclusive);
 
   const invoices: {
     id: string;
@@ -627,27 +685,26 @@ export function convertQuoteToInvoices(
           ? round2(existing.discount_value * scale)
           : existing.discount_value;
 
-      const items = existing.items.map((item) => ({
-        product_id: item.product_id,
-        description: item.description,
-        quantity: item.quantity,
+      const items = quoteLines.map((item) => ({
+        ...item,
         unit_price: round2(item.unit_price * scale),
-        unit: item.unit,
-        tax_id: item.tax_id,
-        tax_rate: item.tax_rate,
-        sort_order: item.sort_order,
       }));
 
       const invoice = createInvoice({
         customer_id: existing.customer_id,
         issue_date: today,
         due_date: dueDate,
+        service_date: existing.service_date,
+        service_period_start: existing.service_period_start,
+        service_period_end: existing.service_period_end,
         notes: existing.notes,
         currency: existing.currency,
         locale: existing.locale,
         discount_type: existing.discount_type,
         discount_value: scaledDiscountValue,
         template_id: existing.template_id,
+        prices_include_tax: inclusive,
+        tags: existing.tags,
         items,
       });
 
@@ -667,16 +724,7 @@ export function convertQuoteToInvoices(
       const last = invoices[invoices.length - 1];
       const lastInvoice = getInvoice(last.id)!;
       const adjustedItems = [
-        ...lastInvoice.items.map((item) => ({
-          product_id: item.product_id,
-          description: item.description,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          unit: item.unit,
-          tax_id: item.tax_id,
-          tax_rate: item.tax_rate,
-          sort_order: item.sort_order,
-        })),
+        ...entryLines(lastInvoice.items, inclusive),
         {
           product_id: null,
           description: "Rounding adjustment",
@@ -698,6 +746,7 @@ export function convertQuoteToInvoices(
         discount_type: lastInvoice.discount_type,
         discount_value: lastInvoice.discount_value,
         template_id: existing.template_id,
+        prices_include_tax: inclusive,
         items: adjustedItems,
       });
     }
@@ -750,6 +799,8 @@ export function createQuoteFromInvoice(
   if (source.type === "credit_note") {
     return { success: false, error: "Credit notes cannot be duplicated as quotes" };
   }
+  // As a duplicate, the quote offers a new supply: no service date.
+  const inclusive = !!source.prices_include_tax;
   const quote = createQuote({
     customer_id: source.customer_id,
     issue_date: todayIso(),
@@ -760,16 +811,9 @@ export function createQuoteFromInvoice(
     discount_type: source.discount_type,
     discount_value: source.discount_value,
     template_id: source.template_id,
-    items: source.items.map((item) => ({
-      product_id: item.product_id,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      unit: item.unit,
-      tax_id: item.tax_id,
-      tax_rate: item.tax_rate,
-      sort_order: item.sort_order,
-    })),
+    prices_include_tax: inclusive,
+    tags: source.tags,
+    items: entryLines(source.items, inclusive),
   });
   return { success: true, data: quote };
 }

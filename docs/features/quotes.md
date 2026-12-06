@@ -25,7 +25,11 @@ Click **New Quote** on the Quotes page. The form works like the invoice form: pi
 add items, and choose how long the quote is valid (no end date, 14 to 90 days, or a date you
 pick). The quote saves itself as a draft once it has a customer and an item, with a live preview
 beside the form. **Send quote** emails it to the customer, and **Discard** deletes a new draft.
-**More options** holds the currency, language and template.
+**Prices include tax** above the items works as on invoices. **More options** holds the quote
+number (leave it empty for the next number in your sequence), the service date or period, the
+currency, language, template and tags.
+
+Converting a quote to an invoice carries its tax-inclusive pricing, service date and tags over.
 
 ## Converting to Invoice
 

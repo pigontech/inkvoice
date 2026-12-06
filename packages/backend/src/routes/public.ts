@@ -264,11 +264,13 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
   }
 
   const settings = getAllSettings();
+  // Tags are the business's own labels, not for the customer.
+  const { tags: _tags, ...publicQuote } = quote;
 
   return c.json({
     success: true,
     data: {
-      quote,
+      quote: publicQuote,
       settings: {
         company_name: settings.company_name,
         company_email: settings.company_email,

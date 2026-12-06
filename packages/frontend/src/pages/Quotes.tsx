@@ -14,6 +14,7 @@ import {
 } from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { TagsFilter } from "@/components/shared/TagsFilter";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
@@ -38,11 +39,12 @@ const STATUS_TABS: { value: QuoteStatus | "all"; labelKey: string; priority: num
 const QUOTE_TAB_SEGMENTS = new Set<string>(STATUS_TABS.map((tab) => tab.value));
 
 /** The list filters other than status, as query parameters. */
-function filterParams(search: string, dateRange: { from?: string; to?: string }) {
+function filterParams(search: string, dateRange: { from?: string; to?: string }, tags: string[]) {
   const params: Record<string, string> = {};
   if (search) params.search = search;
   if (dateRange.from) params.from = dateRange.from;
   if (dateRange.to) params.to = dateRange.to;
+  if (tags.length > 0) params.tags = tags.join(",");
   return params;
 }
 
@@ -58,6 +60,8 @@ export default function Quotes() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const statusFilter = id && QUOTE_TAB_SEGMENTS.has(id) ? id : "all";
@@ -69,7 +73,7 @@ export default function Quotes() {
     const params: Record<string, string> = {
       page: String(page),
       limit: "20",
-      ...filterParams(search, dateRange),
+      ...filterParams(search, dateRange, tags),
     };
     if (statusFilter !== "all") params.status = statusFilter;
     const res = await api.listQuotes(params);
@@ -77,7 +81,7 @@ export default function Quotes() {
     setQuotes(res.data.items);
     setTotal(res.data.total);
     setLoadedView(statusFilter);
-  }, [page, search, statusFilter, dateRange]);
+  }, [page, search, statusFilter, dateRange, tags]);
 
   useEffect(() => {
     fetchQuotes();
@@ -87,7 +91,7 @@ export default function Quotes() {
   useEffect(() => {
     let cancelled = false;
     api
-      .getQuoteCounts(filterParams(search, dateRange))
+      .getQuoteCounts(filterParams(search, dateRange, tags))
       .then((res) => {
         if (!cancelled) setCounts(res.data);
       })
@@ -97,7 +101,11 @@ export default function Quotes() {
     return () => {
       cancelled = true;
     };
-  }, [search, dateRange]);
+  }, [search, dateRange, tags]);
+
+  useEffect(() => {
+    api.listTags().then((r) => setTagSuggestions(r.data.map((tag) => tag.name)));
+  }, []);
 
   // Reset to page 1 whenever the route segment changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: id triggers the effect intentionally
@@ -129,12 +137,13 @@ export default function Quotes() {
   const canCreate = useCan()("invoices", "create");
   useNewEntityShortcut(() => navigate("/quotes/new"), canCreate);
 
-  const hasFilters = dateActive || !!search;
+  const hasFilters = dateActive || tags.length > 0 || !!search;
   // Until this tab's rows arrive, the total on screen is the last tab's.
   const loaded = loadedView === statusFilter;
   const clearFilters = () => {
     setSearch("");
     setDateRange({});
+    setTags([]);
     setPage(1);
   };
   const statusTabs = STATUS_TABS.map((tab) => ({
@@ -190,6 +199,14 @@ export default function Quotes() {
             }}
             clearInChips
           />
+          <TagsFilter
+            value={tags}
+            onChange={(next) => {
+              setTags(next);
+              setPage(1);
+            }}
+            options={tagSuggestions}
+          />
         </ListToolbar>
 
         {hasFilters && (
@@ -211,6 +228,17 @@ export default function Quotes() {
                 removeLabel={t("common.remove_filter", { filter: t("quotes.issue_date") })}
                 onRemove={() => {
                   setDateRange({});
+                  setPage(1);
+                }}
+              />
+            )}
+            {tags.length > 0 && (
+              <FilterChip
+                label={t("tags.title")}
+                value={tags.join(", ")}
+                removeLabel={t("common.remove_filter", { filter: t("tags.title") })}
+                onRemove={() => {
+                  setTags([]);
                   setPage(1);
                 }}
               />

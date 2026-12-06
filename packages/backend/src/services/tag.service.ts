@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 
-export type TagItemType = "invoice" | "customer";
+export type TagItemType = "invoice" | "customer" | "quote";
 
 /**
  * Trim and collapse whitespace, drop empties, and dedupe case-insensitively

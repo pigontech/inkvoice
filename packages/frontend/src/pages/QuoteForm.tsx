@@ -2,7 +2,7 @@ import { Send } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { CustomerStep } from "@/components/invoice-form/CustomerStep";
 import { MoreOptionsSection, NoteSection } from "@/components/invoice-form/FormSections";
@@ -11,9 +11,14 @@ import { useFormShortcuts, useLineItems, usePreviousLines } from "@/components/i
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
 import { CATALOG_PAGE, type CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LineItemsEditor } from "@/components/invoice-form/LineItemsEditor";
+import {
+  ServiceDateField,
+  serviceDatesError,
+  serviceDatesSummary,
+} from "@/components/invoice-form/ServiceDateField";
 import { StepCard } from "@/components/invoice-form/StepCard";
 import { TotalsSummary } from "@/components/invoice-form/TotalsSummary";
-import { computeTotals } from "@/components/invoice-form/totals";
+import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
 import {
   type CustomerDetails,
   genKey,
@@ -29,9 +34,13 @@ import { CUSTOMER_PAGE, type CustomerOption } from "@/components/shared/Customer
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import type { SaveStatus } from "@/components/shared/SaveStatusIndicator";
+import { TagInput } from "@/components/shared/TagInput";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { addDaysIso, serverTime, todayIso } from "@/lib/date";
@@ -90,6 +99,13 @@ export default function QuoteForm() {
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [taxDefs, setTaxDefs] = useState<TaxDef[]>([]);
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
+  // The number the quote has on the server, or the one a new quote will get.
+  const [savedNumber, setSavedNumber] = useState("");
+  const [nextNumber, setNextNumber] = useState("");
+  // A number the server refused because another quote has it.
+  const [numberTaken, setNumberTaken] = useState<string | null>(null);
+  const [servicePeriod, setServicePeriod] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -105,17 +121,25 @@ export default function QuoteForm() {
   const itemsTitleId = useId();
   const validityTitleId = useId();
   const validForId = useId();
+  const pricesTaxId = useId();
 
   const [form, setForm] = useState({
     customer_id: "",
     issue_date: todayIso(),
     valid_until: "",
+    // Empty: a new quote takes the next number, a saved one keeps its own.
+    quote_number: "",
+    service_date: "",
+    service_period_start: "",
+    service_period_end: "",
     notes: "",
     currency: "USD",
     locale: "",
     template_id: "",
     discount_type: "" as string,
     discount_value: 0,
+    prices_include_tax: false,
+    tags: [] as string[],
   });
 
   const baseCurrency = useSettingsStore(
@@ -149,6 +173,10 @@ export default function QuoteForm() {
       if (!f.issue_date) newErrors.issue_date = t("validation.issue_date_required");
       if (f.valid_until && f.issue_date && f.valid_until < f.issue_date)
         newErrors.valid_until = t("quote_form.valid_until_before_issue");
+      const serviceError = serviceDatesError(f, t);
+      if (serviceError) newErrors.service_date = serviceError;
+      if (numberTaken && f.quote_number.trim() === numberTaken)
+        newErrors.quote_number = t("quote_form.number_taken");
       itms.forEach((item, i) => {
         if (!item.description.trim())
           newErrors[`item_${i}_description`] = t("validation.description_required");
@@ -158,7 +186,7 @@ export default function QuoteForm() {
       });
       return newErrors;
     },
-    [t],
+    [t, numberTaken],
   );
 
   // Errors show for fields already touched, and for all of them after a save attempt.
@@ -192,6 +220,7 @@ export default function QuoteForm() {
       .listProducts({ limit: String(CATALOG_PAGE), active: "true" })
       .then((r) => setProducts(r.data.items));
     api.listTaxDefinitions().then((r) => setTaxDefs(r.data as TaxDef[]));
+    api.listTags().then((r) => setTagSuggestions(r.data.map((tag: { name: string }) => tag.name)));
     api
       .listTemplates()
       .then((r) => setTemplates(r.data))
@@ -205,14 +234,28 @@ export default function QuoteForm() {
     if (!isEdit) {
       // Coming back from "Add customer" restores what was typed; otherwise the
       // new quote starts in the account currency.
+      api
+        .getNextQuoteNumber()
+        .then((r) => setNextNumber(r.data.number))
+        .catch(() => {
+          // The field just has no example number.
+        });
       const draft = consumeInvoiceDraft("quote");
       if (draft) {
-        setForm((f) => ({ ...f, ...(draft.form as typeof form) }));
+        // Defaults first: a draft saved by an older version lacks newer fields.
+        const draftForm = draft.form as typeof form;
+        setForm((f) => ({ ...f, ...draftForm }));
+        setServicePeriod(!!(draftForm.service_period_start || draftForm.service_period_end));
         setItems((draft.items as LineItem[]).map((it) => ({ ...it, _key: genKey() })));
       } else {
         api.getSettings().then((r) => {
+          const pricesIncludeTax = r.data.prices_include_tax === "true";
           // A customer picked meanwhile has set the currency already.
-          setForm((f) => (f.customer_id ? f : { ...f, currency: r.data.currency || "USD" }));
+          setForm((f) => ({
+            ...f,
+            currency: f.customer_id ? f.currency : r.data.currency || "USD",
+            prices_include_tax: pricesIncludeTax,
+          }));
         });
       }
       return;
@@ -239,14 +282,23 @@ export default function QuoteForm() {
           customer_id: q.customer_id,
           issue_date: q.issue_date,
           valid_until: q.valid_until || "",
+          quote_number: q.quote_number,
+          service_date: q.service_date || "",
+          service_period_start: q.service_period_start || "",
+          service_period_end: q.service_period_end || "",
           notes: q.notes || "",
           currency: q.currency,
           locale: q.locale || "",
           template_id: q.template_id || "",
           discount_type: q.discount_type || "",
           discount_value: q.discount_value || 0,
+          prices_include_tax: !!q.prices_include_tax,
+          tags: q.tags || [],
         });
-        loadItems(q.items);
+        setSavedNumber(q.quote_number);
+        setServicePeriod(!!(q.service_period_start || q.service_period_end));
+        // Lines are stored net; a tax-inclusive quote shows its gross prices.
+        loadItems(editablePrices(q.items, !!q.prices_include_tax));
         if (q.updated_at) {
           setLastSavedAt(serverTime(q.updated_at));
           setSaveStatus("saved");
@@ -289,12 +341,18 @@ export default function QuoteForm() {
       customer_id: form.customer_id,
       issue_date: form.issue_date,
       valid_until: form.valid_until || null,
+      quote_number: form.quote_number.trim() || undefined,
+      service_date: form.service_date || null,
+      service_period_start: form.service_period_start || null,
+      service_period_end: form.service_period_end || null,
       notes: form.notes || null,
       currency: form.currency,
       locale: form.locale || null,
       template_id: form.template_id || null,
       discount_type: form.discount_type || null,
       discount_value: form.discount_value,
+      prices_include_tax: form.prices_include_tax,
+      tags: form.tags,
       items: items.map(({ _key, ...item }, i) => ({
         ...item,
         sort_order: i,
@@ -321,13 +379,23 @@ export default function QuoteForm() {
     async (switchUrl: boolean): Promise<SavedQuote> => {
       const payload = buildPayload();
       if (!savedIdRef.current && createRef.current) await createRef.current.catch(() => null);
+      // A number another quote has is shown on its field, not as a toast.
+      const refused = (err: unknown) => {
+        if (err instanceof ApiError && err.status === 409 && err.errors?.quote_number) {
+          setNumberTaken(payload.quote_number ?? null);
+          setMoreOpen(true);
+        }
+        throw err;
+      };
       if (savedIdRef.current) {
         const savedId = savedIdRef.current;
-        const r = await api.updateQuote(savedId, payload);
+        const r = await api.updateQuote(savedId, payload).catch(refused);
+        setSavedNumber(r.data.quote_number);
         return { id: savedId, quote_number: r.data?.quote_number ?? "" };
       }
       const pending = api.createQuote(payload).then((r) => {
         const created: SavedQuote = { id: r.data.id, quote_number: r.data.quote_number };
+        setSavedNumber(created.quote_number);
         savedIdRef.current = created.id;
         createdIdRef.current = created.id;
         setCreatedId(created.id);
@@ -337,7 +405,7 @@ export default function QuoteForm() {
       });
       createRef.current = pending;
       try {
-        return await pending;
+        return await pending.catch(refused);
       } finally {
         createRef.current = null;
       }
@@ -453,6 +521,15 @@ export default function QuoteForm() {
     });
   };
 
+  /** Moves focus to the first field with an error, once it has rendered. */
+  const focusFirstInvalid = () => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      }),
+    );
+  };
+
   /** Validates everything and points at the first problem. */
   const checkValid = (): boolean => {
     setHasSubmitted(true);
@@ -460,10 +537,18 @@ export default function QuoteForm() {
     setErrors(errs);
     if (Object.keys(errs).length === 0) return true;
     if (errs.issue_date) setIssueDateOpen(true);
-    requestAnimationFrame(() => {
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-    });
+    if (errs.quote_number || errs.service_date) setMoreOpen(true);
+    focusFirstInvalid();
     return false;
+  };
+
+  /** A failed save: a taken number is shown on its field, anything else as a toast. */
+  const saveFailed = (err: unknown) => {
+    if (err instanceof ApiError && err.status === 409 && err.errors?.quote_number) {
+      focusFirstInvalid();
+      return;
+    }
+    toast.error(formatApiError(err, t));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -475,7 +560,7 @@ export default function QuoteForm() {
       toast.success(startedNew ? t("quotes.quote_created") : t("quotes.quote_updated"));
       navigate(`/quotes/${saved.id}`);
     } catch (err: unknown) {
-      toast.error(formatApiError(err, t));
+      saveFailed(err);
     } finally {
       setLoading(false);
     }
@@ -490,7 +575,7 @@ export default function QuoteForm() {
       setSaveStatus("saved");
       setSendTarget(saved);
     } catch (err: unknown) {
-      toast.error(formatApiError(err, t));
+      saveFailed(err);
     } finally {
       setLoading(false);
     }
@@ -519,7 +604,12 @@ export default function QuoteForm() {
     }
   };
 
-  const totals = computeTotals(items, false, form.discount_type, form.discount_value);
+  const totals = computeTotals(
+    items,
+    form.prices_include_tax,
+    form.discount_type,
+    form.discount_value,
+  );
   const money = (amount: number) => formatCurrency(amount, form.currency);
 
   const customerTemplate = templates.find((tp) => tp.id === customer?.default_template_id);
@@ -537,12 +627,24 @@ export default function QuoteForm() {
 
   const moreSummary = (() => {
     const parts: string[] = [];
+    if (form.quote_number.trim()) parts.push(form.quote_number.trim());
+    const serviceDates = serviceDatesSummary(form, t);
+    if (serviceDates) parts.push(serviceDates);
     if (form.currency.toUpperCase() !== baseCurrency.toUpperCase()) parts.push(form.currency);
     if (form.locale) parts.push(localeName(form.locale));
     const template = templates.find((tp) => tp.id === form.template_id);
     if (template) parts.push(template.name);
+    if (form.tags.length > 0) parts.push(form.tags.join(", "));
     return parts.length > 0 ? parts.join(" · ") : t("quote_form.more_options_hint");
   })();
+
+  // Empty, the field shows the number the quote has or will get.
+  const shownNumber = savedNumber || nextNumber;
+  const numberHint = form.quote_number.trim()
+    ? undefined
+    : savedNumber
+      ? t("quote_form.number_hint_keep", { number: savedNumber })
+      : t("quote_form.number_hint_next");
 
   const issueLabel =
     form.issue_date === todayIso()
@@ -615,6 +717,20 @@ export default function QuoteForm() {
             done={itemsDone}
             title={t("invoice_form.step_items")}
             titleId={itemsTitleId}
+            aside={
+              <>
+                <Switch
+                  id={pricesTaxId}
+                  checked={form.prices_include_tax}
+                  onCheckedChange={(checked) =>
+                    setForm((f) => ({ ...f, prices_include_tax: checked }))
+                  }
+                />
+                <Label htmlFor={pricesTaxId} className="text-xs font-normal text-muted-foreground">
+                  {t("invoices.prices_include_tax")}
+                </Label>
+              </>
+            }
           >
             <LineItemsEditor
               kind="quote"
@@ -625,7 +741,9 @@ export default function QuoteForm() {
               errors={errors}
               previous={previous}
               onApplyPrevious={() => {
-                if (previous) lines.appendLines(previous.items);
+                if (previous) {
+                  lines.appendLines(editablePrices(previous.items, form.prices_include_tax));
+                }
                 setPrevious(null);
               }}
             />
@@ -727,6 +845,30 @@ export default function QuoteForm() {
           <NoteSection value={form.notes} onChange={(notes) => setForm((f) => ({ ...f, notes }))} />
 
           <MoreOptionsSection open={moreOpen} onOpenChange={setMoreOpen} summary={moreSummary}>
+            <FormField
+              label={t("quotes.quote_number")}
+              error={errors.quote_number}
+              hint={numberHint}
+            >
+              <Input
+                value={form.quote_number}
+                placeholder={shownNumber || undefined}
+                maxLength={50}
+                autoComplete="off"
+                onChange={(e) => {
+                  markTouched("quote_number");
+                  setForm((f) => ({ ...f, quote_number: e.target.value }));
+                }}
+              />
+            </FormField>
+            <ServiceDateField
+              value={form}
+              onChange={(dates) => setForm((f) => ({ ...f, ...dates }))}
+              period={servicePeriod}
+              onPeriodChange={setServicePeriod}
+              error={errors.service_date}
+              onTouch={() => markTouched("service_date")}
+            />
             <FormField label={t("invoices.currency")}>
               <CurrencyCombobox
                 value={form.currency}
@@ -768,6 +910,15 @@ export default function QuoteForm() {
                   </option>
                 ))}
               </NativeSelect>
+            </FormField>
+            <FormField label={t("tags.title")} hint={t("tags.hint")} className="md:col-span-2">
+              <TagInput
+                value={form.tags}
+                onChange={(tags) => setForm((f) => ({ ...f, tags }))}
+                suggestions={tagSuggestions}
+                placeholder={t("tags.placeholder")}
+                ariaLabel={t("tags.title")}
+              />
             </FormField>
           </MoreOptionsSection>
         </div>

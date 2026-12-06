@@ -20,6 +20,12 @@ export interface Quote {
   converted_invoice_id: string | null;
   locale: string | null;
   template_id: string | null;
+  /** Entered prices include tax; lines are stored net (as on invoices). */
+  prices_include_tax: number;
+  /** Date of supply: one date and/or a period, carried to the invoice. */
+  service_date: string | null;
+  service_period_start: string | null;
+  service_period_end: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -43,6 +49,7 @@ export interface QuoteItem {
 
 export interface QuoteWithItems extends Quote {
   items: QuoteItem[];
+  tags: string[];
   customer?: {
     id: string;
     name: string;

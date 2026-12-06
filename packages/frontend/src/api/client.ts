@@ -989,6 +989,11 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ tags }),
     }),
+  updateQuoteTags: (id: string, tags: string[]) =>
+    request<{ success: boolean; data: { tags: string[] } }>(`/quotes/${id}/tags`, {
+      method: "PUT",
+      body: JSON.stringify({ tags }),
+    }),
   updateCustomerTags: (id: string, tags: string[]) =>
     request<{ success: boolean; data: { tags: string[] } }>(`/customers/${id}/tags`, {
       method: "PUT",
