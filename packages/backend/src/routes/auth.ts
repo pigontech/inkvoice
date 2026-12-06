@@ -124,6 +124,26 @@ function hashResetToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+/** How long an invitation link works: a week, where a reset link lasts an hour. */
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * A link that lets a user choose a password, working for `ttlMs`: the reset
+ * link, and the link in an invitation. Only the token's hash is stored.
+ */
+export function setPasswordLink(c: Context, userId: string, ttlMs: number): string {
+  const token = crypto.randomBytes(32).toString("hex");
+  getDb().run("INSERT INTO password_reset_tokens (token, user_id, expires_at) VALUES (?, ?, ?)", [
+    hashResetToken(token),
+    userId,
+    new Date(Date.now() + ttlMs).toISOString(),
+  ]);
+  // Deliberately no request-origin fallback: deriving the link base from
+  // the Host header would enable reset-link poisoning.
+  const base = (process.env.PUBLIC_BASE_URL || "").replace(/\/+$/, "");
+  return resetUrlBuilder?.(c, token) ?? `${base}/reset-password?token=${token}`;
+}
+
 // Forgot-password: ALWAYS returns 202 to avoid leaking whether an email is
 // registered. Rate-limited per IP. The token is opaque (32 bytes hex) and
 // is stored only in the tenant DB; no copy in logs or response.
@@ -142,18 +162,7 @@ auth.post("/forgot-password", bucketRateLimiter("forgot-password", 3, 3600), asy
     .get(parsed.data.email) as { id: string; email: string; username: string } | null;
 
   if (user?.email) {
-    const token = crypto.randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    db.run("INSERT INTO password_reset_tokens (token, user_id, expires_at) VALUES (?, ?, ?)", [
-      hashResetToken(token),
-      user.id,
-      expiresAt,
-    ]);
-
-    // Deliberately no request-origin fallback: deriving the link base from
-    // the Host header would enable reset-link poisoning.
-    const base = (process.env.PUBLIC_BASE_URL || "").replace(/\/+$/, "");
-    const resetUrl = resetUrlBuilder?.(c, token) ?? `${base}/reset-password?token=${token}`;
+    const resetUrl = setPasswordLink(c, user.id, 60 * 60 * 1000);
 
     const sendMail = getSystemMailSender();
     if (sendMail) {

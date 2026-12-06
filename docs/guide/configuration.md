@@ -47,7 +47,7 @@ The database is created automatically on first run. Back it up by copying this f
 | `RATE_LIMIT_MAX_ATTEMPTS` | `5` | Max failed login attempts before lockout |
 | `RATE_LIMIT_WINDOW` | `900` | Rate limit window in seconds (15 min) |
 | `TRUST_PROXY` | `private` | Which forwarding header decides a client's address for rate limits. `private`: `X-Forwarded-For`, only when the connection comes from a loopback or private-network address (a reverse proxy on the same host or Docker network), and only the hop that proxy appended. `true`: the same from any peer (a proxy on another public host). `false`: the socket address only. `cloudflare`: `CF-Connecting-IP`, for an origin that only Cloudflare can reach |
-| `PUBLIC_BASE_URL` | — | The public https address. E-mailed invoice, quote, portal and password-reset links, payment return URLs and the SSO redirect use it; **Settings → Public URL** is the fallback. Without either, links follow the browser only when its address names the host the request was sent to |
+| `PUBLIC_BASE_URL` | — | The public https address. E-mailed invoice, quote, portal, password-reset and invite links, payment return URLs and the SSO redirect use it; **Settings → Public URL** is the fallback. Without either, links follow the browser only when its address names the host the request was sent to |
 
 ## CORS
 
@@ -59,7 +59,11 @@ Only needed if running the frontend dev server separately from the backend.
 
 ## Email (SMTP)
 
-Optional. Enables sending invoices and quotes by email.
+Optional. Enables sending invoices and quotes by email. With `PUBLIC_BASE_URL`
+set as well, it also enables "Forgot password?" on the sign-in page and invites
+under **Users**: a new user gets an email with a link to choose their own
+password, which works for 7 days. The list shows who has not chosen one yet, and
+the invite can be sent again from there.
 
 | Variable | Default | Description |
 |----------|---------|-------------|

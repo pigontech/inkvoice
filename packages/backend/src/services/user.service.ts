@@ -5,6 +5,15 @@ import { HttpError } from "../utils/http-error";
 import { hashPassword } from "../utils/password";
 import { revokeAllDeviceSessions } from "./device-session.service";
 
+/**
+ * The password hash of an invited user who has not chosen a password yet.
+ * It is not a bcrypt hash, so no password matches it.
+ */
+export const INVITED_HASH_PREFIX = "!invited-";
+
+// Whether the user still has to accept an invitation. Never the hash itself.
+const INVITED_COLUMN = `, (password_hash LIKE '${INVITED_HASH_PREFIX}%') AS invited`;
+
 function hasRoleColumn(): boolean {
   const db = getDb();
   const cols = db.query("PRAGMA table_info(users)").all() as Array<{ name: string }>;
@@ -16,7 +25,7 @@ export function listUsers() {
   const roleCol = hasRoleColumn() ? ", role" : "";
   return db
     .query(
-      `SELECT id, username, email, display_name, is_admin, is_active, created_at, updated_at${roleCol} FROM users ORDER BY created_at`,
+      `SELECT id, username, email, display_name, is_admin, is_active, created_at, updated_at${roleCol}${INVITED_COLUMN} FROM users ORDER BY created_at`,
     )
     .all();
 }
@@ -26,7 +35,7 @@ export function getUser(id: string) {
   const roleCol = hasRoleColumn() ? ", role" : "";
   const user = db
     .query(
-      `SELECT id, username, email, display_name, is_admin, is_active, created_at, updated_at${roleCol} FROM users WHERE id = ?`,
+      `SELECT id, username, email, display_name, is_admin, is_active, created_at, updated_at${roleCol}${INVITED_COLUMN} FROM users WHERE id = ?`,
     )
     .get(id);
   if (!user) return null;
@@ -42,13 +51,22 @@ export async function createUser(data: {
   username: string;
   email?: string;
   display_name?: string;
-  password: string;
+  /** Required unless the user is invited to choose one. */
+  password?: string;
+  invite?: boolean;
   is_admin?: number;
   role?: string;
 }) {
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
-  const passwordHash = await hashPassword(data.password);
+  let passwordHash: string;
+  if (data.invite) {
+    passwordHash = `${INVITED_HASH_PREFIX}${crypto.randomBytes(24).toString("hex")}`;
+  } else if (data.password) {
+    passwordHash = await hashPassword(data.password);
+  } else {
+    throw new HttpError(400, "Password is required");
+  }
 
   if (hasRoleColumn()) {
     const role = data.role ?? (data.is_admin ? "Owner" : "Viewer");

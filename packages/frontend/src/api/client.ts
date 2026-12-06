@@ -713,6 +713,11 @@ export const api = {
       body: JSON.stringify(data),
     }),
   deleteUser: (id: string) => request(`/users/${id}`, { method: "DELETE" }),
+  /** Email an invited user a new link to choose a password. */
+  inviteUser: (id: string) =>
+    request<{ success: boolean; data: { email: string } }>(`/users/${id}/invite`, {
+      method: "POST",
+    }),
   updateUserPermissions: (id: string, permissions: { resource: string; action: string }[]) =>
     request(`/users/${id}/permissions`, { method: "PUT", body: JSON.stringify({ permissions }) }),
 

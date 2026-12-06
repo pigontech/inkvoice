@@ -48,7 +48,9 @@ export default function Login() {
     "misconfigured",
   ]);
   const search = new URLSearchParams(window.location.search);
-  const resetDone = search.get("reset") === "success";
+  // After a reset, or after an invited user chose a first password.
+  const resetParam = search.get("reset");
+  const resetDone = resetParam === "success" || resetParam === "welcome" ? resetParam : null;
   const oidcErrorParam = search.get("oidc_error");
   const oidcError = oidcErrorParam
     ? OIDC_ERROR_CODES.has(oidcErrorParam)
@@ -126,7 +128,7 @@ export default function Login() {
           role="status"
           className="mb-4 rounded-lg border border-success/25 bg-success-soft p-3 text-sm text-success"
         >
-          {t("auth.reset_success")}
+          {resetDone === "welcome" ? t("auth.invite_done") : t("auth.reset_success")}
         </p>
       )}
       {sso?.enabled && (

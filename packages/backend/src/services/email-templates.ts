@@ -286,6 +286,48 @@ interface PasswordResetEmailContext {
   reset_url: string;
 }
 
+interface UserInviteEmailContext {
+  /** Who sent the invitation. */
+  inviter: string;
+  /** The business the invitation is to. */
+  company: string;
+  /** The name to sign in with. */
+  username: string;
+  url: string;
+}
+
+/**
+ * Built-in invitation for standalone installs: a link to choose a password,
+ * good for a week. A hosting deployment's registered sender replaces it.
+ */
+export function userInviteEmail(ctx: UserInviteEmailContext): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const subject = `${ctx.inviter} invited you to ${ctx.company} on Inkvoice`;
+
+  const html = `
+<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#1a1a1a;">
+  <h2>You're invited to ${h(ctx.company)}</h2>
+  <p>${h(ctx.inviter)} added you to <strong>${h(ctx.company)}</strong> on Inkvoice. Choose a password to sign in.</p>
+  <p><a href="${href(ctx.url)}" style="display:inline-block;padding:10px 20px;background:#2571ec;color:#fff;text-decoration:none;border-radius:6px;">Choose a password</a></p>
+  <p>Your username is <strong>${h(ctx.username)}</strong>.</p>
+  <p style="color:#666;">This link works for 7 days. If you weren't expecting this invitation, you can ignore this email.</p>
+</div>`.trim();
+
+  const text = `You're invited to ${ctx.company}
+
+${ctx.inviter} added you to ${ctx.company} on Inkvoice. Choose a password to sign in:
+${ctx.url}
+
+Your username is ${ctx.username}.
+
+This link works for 7 days. If you weren't expecting this invitation, you can ignore this email.`;
+
+  return { subject, html, text };
+}
+
 /**
  * Built-in password-reset email for standalone installs, delivered through
  * the configured SMTP server. A hosting deployment typically bypasses this by

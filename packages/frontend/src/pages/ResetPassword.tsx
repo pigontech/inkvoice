@@ -11,6 +11,8 @@ export default function ResetPassword() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get("token") || "";
+  // An invitation uses the same link, to choose a first password.
+  const invite = params.get("invite") === "1";
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -42,11 +44,11 @@ export default function ResetPassword() {
         body: JSON.stringify({ token, password }),
       });
       if (res.status === 200) {
-        navigate("/login?reset=success");
+        navigate(invite ? "/login?reset=welcome" : "/login?reset=success");
         return;
       }
       if (res.status === 410) {
-        setError(t("auth.reset_token_expired"));
+        setError(invite ? t("auth.invite_expired") : t("auth.reset_token_expired"));
         setLinkDead(true);
       } else {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -60,7 +62,10 @@ export default function ResetPassword() {
   };
 
   return (
-    <AuthCard title={t("auth.reset_title")} description={t("auth.reset_description")}>
+    <AuthCard
+      title={invite ? t("auth.invite_title") : t("auth.reset_title")}
+      description={invite ? t("auth.invite_description") : t("auth.reset_description")}
+    >
       <form onSubmit={onSubmit} className="space-y-4">
         {error && (
           <div className="animate-slide-down rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
@@ -92,7 +97,11 @@ export default function ResetPassword() {
           />
         </FormField>
         <Button type="submit" className="w-full" disabled={loading || !token}>
-          {loading ? t("common.loading") : t("auth.reset_button")}
+          {loading
+            ? t("common.loading")
+            : invite
+              ? t("auth.invite_button")
+              : t("auth.reset_button")}
         </Button>
         <Link
           to="/login"

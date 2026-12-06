@@ -1,13 +1,19 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { setCookie } from "hono/cookie";
 import { z } from "zod";
 import { currentSessionVersion } from "../middleware/auth";
+import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { logActivity } from "../services/activity.service";
 import { revokeAllDeviceSessions } from "../services/device-session.service";
+import { sendEmail } from "../services/email.service";
+import { userInviteEmail } from "../services/email-templates";
+import { getSetting } from "../services/settings.service";
+import { getSystemMailSender } from "../services/system-mail";
 import * as userService from "../services/user.service";
 import { getEnv } from "../utils/env";
 import { HttpError } from "../utils/http-error";
 import { signToken } from "../utils/jwt";
+import { INVITE_TTL_MS, passwordResetAvailable, setPasswordLink } from "./auth";
 
 const users = new Hono();
 
@@ -62,20 +68,116 @@ users.get("/:id", (c) => {
 
 const ROLE_ENUM = z.enum(["Owner", "Admin", "Accountant", "Viewer", "ExternalAccountant"]);
 
-const createUserSchema = z.object({
-  username: z.string().min(1).max(50),
-  email: z.string().email().optional().or(z.literal("")),
-  display_name: z.string().max(100).optional().or(z.literal("")),
-  password: z.string().min(12, "Password must be at least 12 characters"),
-  is_admin: z.number().min(0).max(1).optional(),
-  role: ROLE_ENUM.optional(),
-});
+const createUserSchema = z
+  .object({
+    username: z.string().min(1).max(50),
+    email: z.string().email().optional().or(z.literal("")),
+    display_name: z.string().max(100).optional().or(z.literal("")),
+    password: z.string().min(12, "Password must be at least 12 characters").optional(),
+    /** Email the user a link to choose their own password instead. */
+    invite: z.boolean().optional(),
+    is_admin: z.number().min(0).max(1).optional(),
+    role: ROLE_ENUM.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.invite && !data.email) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["email"],
+        message: "An invite needs an email address",
+      });
+    }
+    if (!data.invite && !data.password) {
+      ctx.addIssue({ code: "custom", path: ["password"], message: "Password is required" });
+    }
+  });
+
+const INVITE_UNAVAILABLE = {
+  success: false,
+  error: "Invites need email to be set up, so set a password instead",
+  code: "INVITE_UNAVAILABLE",
+} as const;
+
+// The languages a hosting deployment's invitation mail comes in.
+const MAIL_LOCALES = new Set(["en", "tr", "de", "es", "fr"]);
+
+interface InvitedUser {
+  id: string;
+  username: string;
+  email: string | null;
+  role?: string;
+}
+
+/** Email `user` a link to choose a password. True when it went out. */
+async function sendInvite(c: Context, user: InvitedUser): Promise<boolean> {
+  if (!user.email) return false;
+  const url = `${setPasswordLink(c, user.id, INVITE_TTL_MS)}&invite=1`;
+  const me = userService.getUser(c.get("userId")) as {
+    username?: string;
+    display_name?: string | null;
+  } | null;
+  const inviter = me?.display_name || me?.username || "Inkvoice";
+  const company = getSetting("company_name") || "Inkvoice";
+  const sendMail = getSystemMailSender();
+  if (sendMail) {
+    // A hosting deployment sends its own invitation, in the business's language.
+    const language = (getSetting("locale") || "en").slice(0, 2).toLowerCase();
+    const result = await sendMail({
+      to: user.email,
+      template: "workspace-invite",
+      locale: MAIL_LOCALES.has(language) ? language : "en",
+      vars: {
+        workspace: company,
+        inviter,
+        url,
+        email: user.email,
+        username: user.username,
+        role: user.role ?? "",
+      },
+    });
+    return result.success;
+  }
+  const result = await sendEmail({
+    to: user.email,
+    ...userInviteEmail({ inviter, company, username: user.username, url }),
+  });
+  return result.success;
+}
 
 users.post("/", async (c) => {
   const body = await c.req.json();
-  const parsed = createUserSchema.parse(body);
-  const user = await userService.createUser(parsed);
-  return c.json({ success: true, data: user }, 201);
+  const { invite, ...parsed } = createUserSchema.parse(body);
+  if (invite && !(await passwordResetAvailable())) {
+    return c.json(INVITE_UNAVAILABLE, 400);
+  }
+  const user = (await userService.createUser({ ...parsed, invite })) as InvitedUser | null;
+  if (!invite || !user) return c.json({ success: true, data: user }, 201);
+  // The account stays when the email fails: the invite can be sent again.
+  const inviteSent = await sendInvite(c, user);
+  return c.json({ success: true, data: { ...user, invite_sent: inviteSent } }, 201);
+});
+
+// Send an invitation again, for someone who has not chosen a password yet.
+users.post("/:id/invite", bucketRateLimiter("user-invite", 20, 3600), async (c) => {
+  const user = userService.getUser(c.req.param("id") ?? "") as
+    | (InvitedUser & { invited: number })
+    | null;
+  if (!user) {
+    return c.json({ success: false, error: "User not found" }, 404);
+  }
+  if (!user.invited) {
+    return c.json({ success: false, error: "This user has already chosen a password" }, 409);
+  }
+  if (!user.email) {
+    return c.json({ success: false, error: "Add an email address to send an invite" }, 400);
+  }
+  if (!(await passwordResetAvailable())) {
+    return c.json(INVITE_UNAVAILABLE, 400);
+  }
+  if (!(await sendInvite(c, user))) {
+    return c.json({ success: false, error: "The invite email could not be sent" }, 502);
+  }
+  return c.json({ success: true, data: { email: user.email } });
 });
 
 const updateUserSchema = z.object({

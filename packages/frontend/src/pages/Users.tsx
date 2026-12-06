@@ -1,11 +1,13 @@
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import {
   SortableColumnHeader,
   type SortState,
@@ -17,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
@@ -37,6 +40,9 @@ export default function Users() {
   });
   const [batchAction, setBatchAction] = useState<{ action: string; label: string } | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  // Invites need email sending and a public address, as reset links do.
+  const [canInvite, setCanInvite] = useState(false);
+  const [inviting, setInviting] = useState<string | null>(null);
   const currentUser = useAuthStore((s) => s.user);
 
   const fetchUsers = useCallback(async () => {
@@ -47,6 +53,24 @@ export default function Users() {
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+  useEffect(() => {
+    api
+      .getPublicConfig()
+      .then((res) => setCanInvite(res.data.auth?.password_reset === true))
+      .catch(() => {});
+  }, []);
+
+  const resendInvite = async (user: { id: string }) => {
+    setInviting(user.id);
+    try {
+      const res = await api.inviteUser(user.id);
+      toast.success(t("users.invite_sent", { email: res.data.email }));
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setInviting(null);
+    }
+  };
   useEffect(() => {
     setSelected(new Set());
   }, []);
@@ -182,7 +206,7 @@ export default function Users() {
                 currentSort={sort}
                 onSort={handleSort}
               />
-              <TableCell className="w-[100px] font-medium text-sm text-muted-foreground">
+              <TableCell className="w-[120px] font-medium text-sm text-muted-foreground">
                 {t("common.actions")}
               </TableCell>
             </TableRow>
@@ -216,15 +240,39 @@ export default function Users() {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  <Badge
-                    variant={u.is_active ? "default" : "secondary"}
-                    className={u.is_active ? "border-transparent bg-success-soft text-success" : ""}
-                  >
-                    {u.is_active ? t("common.active") : t("common.inactive")}
-                  </Badge>
+                  {!!u.invited && !!u.is_active ? (
+                    <Badge
+                      variant="secondary"
+                      className="border-transparent bg-warning-soft text-warning"
+                      title={t("users.status_invited_hint")}
+                    >
+                      {t("users.status_invited")}
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant={u.is_active ? "default" : "secondary"}
+                      className={
+                        u.is_active ? "border-transparent bg-success-soft text-success" : ""
+                      }
+                    >
+                      {u.is_active ? t("common.active") : t("common.inactive")}
+                    </Badge>
+                  )}
                 </TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex gap-1">
+                    {!!u.invited && canInvite && u.email && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("users.resend_invite")}
+                        title={t("users.resend_invite")}
+                        disabled={inviting === u.id}
+                        onClick={() => resendInvite(u)}
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
@@ -254,6 +302,7 @@ export default function Users() {
       {(creating || editingUser) && (
         <UserFormDialog
           user={editingUser}
+          canInvite={canInvite}
           onClose={() => {
             setEditingUser(null);
             setCreating(false);
@@ -302,16 +351,24 @@ export default function Users() {
   );
 }
 
+type PasswordMode = "invite" | "password";
+
 function UserFormDialog({
   user,
+  canInvite,
   onClose,
   onSave,
 }: {
   user: any;
+  /** Whether a new user can be emailed an invite instead of given a password. */
+  canInvite: boolean;
   onClose: () => void;
   onSave: () => void;
 }) {
   const { t } = useTranslation();
+  const [mode, setMode] = useState<PasswordMode>(!user && canInvite ? "invite" : "password");
+  const invite = !user && canInvite && mode === "invite";
+  const passwordNoteId = useId();
   const adoptSessionToken = useAuthStore((s) => s.adoptSessionToken);
   const [form, setForm] = useState({
     username: user?.username || "",
@@ -334,11 +391,16 @@ function UserFormDialog({
       if (f.username.length > 50) newErrors.username = t("users.username_max");
       if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))
         newErrors.email = t("users.email_invalid");
-      if (!user && !f.password) newErrors.password = t("users.password_required");
-      if (f.password && f.password.length < 6) newErrors.password = t("users.password_min");
+      if (invite && !f.email.trim()) newErrors.email = t("users.invite_email_required");
+      if (!invite) {
+        // The server takes 12 characters at least.
+        if (!user && !f.password) newErrors.password = t("users.password_required");
+        else if (f.password && f.password.length < 12)
+          newErrors.password = t("auth.password_too_short");
+      }
       return newErrors;
     },
-    [user, t],
+    [user, invite, t],
   );
 
   useEffect(() => {
@@ -363,6 +425,11 @@ function UserFormDialog({
         // browser a replacement so it stays signed in.
         if (res.data?.session_token) adoptSessionToken(res.data.session_token);
         toast.success(t("users.user_updated"));
+      } else if (invite) {
+        const { password: _unused, ...rest } = form;
+        const res = await api.createUser({ ...rest, invite: true });
+        if (res.data?.invite_sent) toast.success(t("users.invite_sent", { email: form.email }));
+        else toast.warning(t("users.invite_not_sent"));
       } else {
         await api.createUser(form);
         toast.success(t("users.user_created"));
@@ -377,7 +444,7 @@ function UserFormDialog({
 
   return (
     <FormDialog open onOpenChange={(o) => !o && onClose()} dirty={dirty && !loading}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{user ? t("users.edit_user") : t("users.new_user")}</DialogTitle>
         </DialogHeader>
@@ -396,7 +463,7 @@ function UserFormDialog({
                 onChange={(e) => setForm({ ...form, display_name: e.target.value })}
               />
             </FormField>
-            <FormField label={t("users.email")} error={errors.email}>
+            <FormField label={t("users.email")} error={errors.email} required={invite}>
               <Input
                 type="email"
                 value={form.email}
@@ -405,18 +472,65 @@ function UserFormDialog({
               />
             </FormField>
           </div>
-          <FormField
-            label={user ? t("users.new_password") : t("users.password")}
-            error={errors.password}
-            required={!user}
-          >
-            <Input
-              type="password"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              aria-invalid={!!errors.password}
-            />
-          </FormField>
+          {!user && canInvite ? (
+            <FormField label={t("users.password")} group>
+              <Tabs value={mode} onValueChange={(value) => setMode(value as PasswordMode)}>
+                <TabsList className="w-full">
+                  <TabsTrigger value="invite" className="flex-1">
+                    {t("users.mode_invite")}
+                  </TabsTrigger>
+                  <TabsTrigger value="password" className="flex-1">
+                    {t("users.mode_password")}
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="invite">
+                  <p className="text-xs text-muted-foreground">{t("users.mode_invite_desc")}</p>
+                </TabsContent>
+                <TabsContent value="password" className="space-y-1.5">
+                  {/* The group's label names this field too. */}
+                  <PasswordInput
+                    value={form.password}
+                    autoComplete="new-password"
+                    aria-label={t("users.password")}
+                    aria-describedby={passwordNoteId}
+                    aria-invalid={!!errors.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  />
+                  <p
+                    id={passwordNoteId}
+                    className={cn(
+                      "text-xs",
+                      errors.password ? "text-destructive" : "text-muted-foreground",
+                    )}
+                  >
+                    {errors.password || t("auth.password_hint")}
+                  </p>
+                </TabsContent>
+              </Tabs>
+            </FormField>
+          ) : (
+            <div className="space-y-1.5">
+              <PasswordField
+                label={user ? t("users.new_password") : t("users.password")}
+                hint={user ? t("users.new_password_hint") : undefined}
+                value={form.password}
+                error={errors.password}
+                required={!user}
+                onChange={(password) => setForm({ ...form, password })}
+              />
+              {!user && (
+                <p className="text-xs text-muted-foreground">
+                  {t("users.invite_needs_email")}{" "}
+                  <Link
+                    to="/settings/email"
+                    className="font-medium text-foreground underline-offset-4 hover:underline"
+                  >
+                    {t("users.invite_needs_email_link")}
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
           <RolePicker
             value={form.role}
             onChange={(role) => setForm({ ...form, role, is_admin: role === "Owner" ? 1 : 0 })}
@@ -442,6 +556,40 @@ function UserFormDialog({
         </form>
       </DialogContent>
     </FormDialog>
+  );
+}
+
+/** A password with show and hide, and the length the server asks for. */
+function PasswordField({
+  label,
+  hint,
+  value,
+  error,
+  required,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  error?: string;
+  required?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <FormField
+      label={label}
+      hint={hint ?? t("auth.password_hint")}
+      error={error}
+      required={required}
+    >
+      <PasswordInput
+        value={value}
+        autoComplete="new-password"
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={!!error}
+      />
+    </FormField>
   );
 }
 
