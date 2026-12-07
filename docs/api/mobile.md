@@ -159,11 +159,12 @@ DELETE /api/v1/auth/device-sessions/:id
 using a device session). `:id` revokes one of the caller's own sessions (`404`
 otherwise). Both return `{ "success": true }`.
 
-## Admin: sign a user out everywhere
+## Sign a user out everywhere
 
 ```
 DELETE /api/v1/users/:id/device-sessions
 ```
 
-Admin only. Revokes every device session of that user and returns
+Owners and Admins only; only an owner signs out an owner. Revokes every
+device session of that user and returns
 `{ "success": true }` (`404` for an unknown user).

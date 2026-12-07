@@ -7,6 +7,7 @@ import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { type Action, type Resource, useCan } from "@/hooks/use-can";
 import { setInstallPalette } from "@/hooks/use-palette";
+import { isOwner, managesWorkspace } from "@/lib/roles";
 // Loaded before the router mounts, so its back-button listener runs first.
 import "@/hooks/use-unsaved-changes";
 import Login from "@/pages/Login";
@@ -93,10 +94,22 @@ function RequireEinvoice({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function AdminRoute({ children }: { children: React.ReactNode }) {
+/** Owners only: the activity log and admin pages an overlay registers. */
+function OwnerRoute({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore();
 
-  if (!user?.is_admin) {
+  if (!isOwner(user)) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+/** Owners and Admins: Settings and Users. */
+function WorkspaceAdminRoute({ children }: { children: React.ReactNode }) {
+  const { user } = useAuthStore();
+
+  if (!managesWorkspace(user)) {
     return <Navigate to="/" replace />;
   }
 
@@ -314,62 +327,62 @@ function App() {
               <Route
                 path="/settings"
                 element={
-                  <AdminRoute>
+                  <WorkspaceAdminRoute>
                     <Navigate to="/settings/general" replace />
-                  </AdminRoute>
+                  </WorkspaceAdminRoute>
                 }
               />
               <Route
                 path="/settings/:tab"
                 element={
-                  <AdminRoute>
+                  <WorkspaceAdminRoute>
                     <Settings />
-                  </AdminRoute>
+                  </WorkspaceAdminRoute>
                 }
               />
               <Route
                 path="/settings/templates/new"
                 element={
-                  <AdminRoute>
+                  <WorkspaceAdminRoute>
                     <Settings />
-                  </AdminRoute>
+                  </WorkspaceAdminRoute>
                 }
               />
               <Route
                 path="/settings/templates/:id/edit"
                 element={
-                  <AdminRoute>
+                  <WorkspaceAdminRoute>
                     <Settings />
-                  </AdminRoute>
+                  </WorkspaceAdminRoute>
                 }
               />
               <Route
                 path="/settings/plugins/:pluginId"
                 element={
-                  <AdminRoute>
+                  <WorkspaceAdminRoute>
                     <Settings />
-                  </AdminRoute>
+                  </WorkspaceAdminRoute>
                 }
               />
               <Route
                 path="/activity"
                 element={
-                  <AdminRoute>
+                  <OwnerRoute>
                     <ActivityLog />
-                  </AdminRoute>
+                  </OwnerRoute>
                 }
               />
               <Route
                 path="/users"
                 element={
-                  <AdminRoute>
+                  <WorkspaceAdminRoute>
                     <Users />
-                  </AdminRoute>
+                  </WorkspaceAdminRoute>
                 }
               />
               {/* Overlay/plugin protected routes — rendered inside MainLayout
               so they share the authenticated chrome. Admin-scoped ones are
-              wrapped in AdminRoute. */}
+              wrapped in OwnerRoute. */}
               {getRoutes("protected").map((r) => (
                 <Route key={`prot:${r.path}`} path={r.path} element={r.element} />
               ))}
@@ -377,7 +390,7 @@ function App() {
                 <Route
                   key={`adm:${r.path}`}
                   path={r.path}
-                  element={<AdminRoute>{r.element}</AdminRoute>}
+                  element={<OwnerRoute>{r.element}</OwnerRoute>}
                 />
               ))}
               <Route path="*" element={<NotFound />} />

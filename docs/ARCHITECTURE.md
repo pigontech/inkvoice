@@ -67,7 +67,8 @@ Browser ──> Hono (port 3000) ──> match against /api/v1/*
               ├── /api/v1/webhooks/*   (Stripe, PayPal)          — verified by signature
               │
               ├── authMiddleware                                 — JWT → c.get("user")
-              ├── adminOnly  (only for /users, /settings, /export)
+              ├── workspaceAdminOnly (owners and Admins: /users, /settings, /outgoing-webhooks)
+              ├── ownerOnly  (owners alone: /export, for backups, restore and wipe)
               └── route handler ──> service ──> bun:sqlite ──> { success, data }
 ```
 

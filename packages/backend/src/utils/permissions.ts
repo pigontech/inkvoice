@@ -61,9 +61,9 @@ const ROLE_SPECS: Record<Role, RoleSpec> = {
       tax_definitions: "*",
       templates: "*",
       settings: ["read", "update"],
-      // Admin can manage users but cannot delete the Owner — enforced at
-      // service level, not here.
-      users: ["read", "create", "update"],
+      // Admins manage everyone but owners: making, changing or removing an
+      // owner is refused in routes/users.ts.
+      users: ["read", "create", "update", "delete"],
     },
   },
   Accountant: {

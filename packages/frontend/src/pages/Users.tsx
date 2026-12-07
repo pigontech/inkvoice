@@ -23,7 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
-import { ROLES, type Role, roleDescription, roleName, userRole } from "@/lib/roles";
+import { isOwner, ROLES, type Role, roleDescription, roleName, userRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -44,6 +44,10 @@ export default function Users() {
   const [canInvite, setCanInvite] = useState(false);
   const [inviting, setInviting] = useState<string | null>(null);
   const currentUser = useAuthStore((s) => s.user);
+  // Owners' accounts are the owners' business: an Admin sees them, but can't
+  // change, sign out or remove them (the server refuses it too).
+  const actorIsOwner = isOwner(currentUser);
+  const canChange = (u: any) => actorIsOwner || !(u.is_admin || u.role === "Owner");
 
   const fetchUsers = useCallback(async () => {
     const res = await api.listUsers();
@@ -76,7 +80,9 @@ export default function Users() {
   }, []);
 
   const sorted = sortData(users, sort);
-  const selectableIds = sorted.filter((u: any) => u.id !== currentUser?.id).map((u: any) => u.id);
+  const selectableIds = sorted
+    .filter((u: any) => u.id !== currentUser?.id && canChange(u))
+    .map((u: any) => u.id);
   const allSelected =
     selectableIds.length > 0 && selectableIds.every((id: string) => selected.has(id));
   const someSelected = selectableIds.some((id: string) => selected.has(id));
@@ -153,39 +159,55 @@ export default function Users() {
       </Badge>
     );
 
-  const rowActions = (u: any) => (
-    <div className="flex shrink-0 gap-1">
-      {!!u.invited && canInvite && u.email && (
+  const rowActions = (u: any) =>
+    canChange(u) && (
+      <div className="flex shrink-0 gap-1">
+        {!!u.invited && canInvite && u.email && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("users.resend_invite")}
+            title={t("users.resend_invite")}
+            disabled={inviting === u.id}
+            onClick={() => resendInvite(u)}
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon"
-          aria-label={t("users.resend_invite")}
-          title={t("users.resend_invite")}
-          disabled={inviting === u.id}
-          onClick={() => resendInvite(u)}
+          aria-label={t("common.edit")}
+          onClick={() => setEditingUser(u)}
         >
-          <Send className="h-4 w-4" />
+          <Pencil className="h-4 w-4" />
         </Button>
+        {u.id !== currentUser?.id && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("common.delete")}
+            onClick={() => setDeleteConfirm({ open: true, id: u.id })}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+    );
+
+  const userSummary = (u: any) => (
+    <>
+      <span className="block truncate font-medium leading-6">{u.display_name || u.username}</span>
+      {(u.display_name || u.email) && (
+        <span className="block truncate text-sm text-muted-foreground">
+          {[u.display_name ? u.username : null, u.email].filter(Boolean).join(" · ")}
+        </span>
       )}
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t("common.edit")}
-        onClick={() => setEditingUser(u)}
-      >
-        <Pencil className="h-4 w-4" />
-      </Button>
-      {u.id !== currentUser?.id && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("common.delete")}
-          onClick={() => setDeleteConfirm({ open: true, id: u.id })}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      )}
-    </div>
+      <span className="flex flex-wrap gap-1.5 pt-0.5">
+        {roleBadge(u)}
+        {statusBadge(u)}
+      </span>
+    </>
   );
 
   return (
@@ -275,11 +297,14 @@ export default function Users() {
               <TableRow
                 key={u.id}
                 data-state={selected.has(u.id) ? "selected" : undefined}
-                className="cursor-pointer hover:bg-accent/50 transition-colors"
-                onClick={() => setEditingUser(u)}
+                className={cn(
+                  canChange(u) && "cursor-pointer hover:bg-accent/50 transition-colors",
+                )}
+                title={canChange(u) ? undefined : t("users.owner_only")}
+                onClick={canChange(u) ? () => setEditingUser(u) : undefined}
               >
                 <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
-                  {u.id !== currentUser?.id && (
+                  {u.id !== currentUser?.id && canChange(u) && (
                     <Checkbox
                       checked={selected.has(u.id)}
                       aria-label={t("common.select_row", { name: u.display_name || u.username })}
@@ -309,7 +334,7 @@ export default function Users() {
             {/* No column when nobody can be picked, such as the owner alone. */}
             {selectableIds.length > 0 && (
               <div className="flex h-6 w-4 shrink-0 items-center">
-                {u.id !== currentUser?.id && (
+                {u.id !== currentUser?.id && canChange(u) && (
                   <Checkbox
                     checked={selected.has(u.id)}
                     aria-label={t("common.select_row", { name: u.display_name || u.username })}
@@ -318,24 +343,20 @@ export default function Users() {
                 )}
               </div>
             )}
-            <button
-              type="button"
-              className="min-w-0 flex-1 space-y-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              onClick={() => setEditingUser(u)}
-            >
-              <span className="block truncate font-medium leading-6">
-                {u.display_name || u.username}
-              </span>
-              {(u.display_name || u.email) && (
-                <span className="block truncate text-sm text-muted-foreground">
-                  {[u.display_name ? u.username : null, u.email].filter(Boolean).join(" · ")}
-                </span>
-              )}
-              <span className="flex flex-wrap gap-1.5 pt-0.5">
-                {roleBadge(u)}
-                {statusBadge(u)}
-              </span>
-            </button>
+            {canChange(u) ? (
+              <button
+                type="button"
+                className="min-w-0 flex-1 space-y-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                onClick={() => setEditingUser(u)}
+              >
+                {userSummary(u)}
+              </button>
+            ) : (
+              <div className="min-w-0 flex-1 space-y-1">
+                {userSummary(u)}
+                <span className="block text-xs text-muted-foreground">{t("users.owner_only")}</span>
+              </div>
+            )}
             {rowActions(u)}
           </li>
         ))}
@@ -412,6 +433,8 @@ function UserFormDialog({
   const invite = !user && canInvite && mode === "invite";
   const passwordNoteId = useId();
   const adoptSessionToken = useAuthStore((s) => s.adoptSessionToken);
+  // Only an owner makes someone an owner.
+  const actorIsOwner = useAuthStore((s) => isOwner(s.user));
   const [form, setForm] = useState({
     username: user?.username || "",
     email: user?.email || "",
@@ -577,6 +600,7 @@ function UserFormDialog({
             value={form.role}
             onChange={(role) => setForm({ ...form, role, is_admin: role === "Owner" ? 1 : 0 })}
             locked={form.role === "Owner" && user?.role === "Owner"}
+            offerOwner={actorIsOwner}
           />
           <div className="flex gap-4">
             <label className="flex items-center gap-2">
@@ -640,11 +664,14 @@ function RolePicker({
   value,
   onChange,
   locked,
+  offerOwner,
 }: {
   value: string;
   onChange: (role: Role) => void;
   /** An owner's role can't be changed here. */
   locked: boolean;
+  /** Whether Owner is on offer: only an owner makes someone an owner. */
+  offerOwner: boolean;
 }) {
   const { t } = useTranslation();
   const name = useId();
@@ -655,7 +682,7 @@ function RolePicker({
       group
     >
       <div className="grid gap-1.5">
-        {ROLES.map((role) => (
+        {ROLES.filter((role) => offerOwner || role !== "Owner").map((role) => (
           <label
             key={role}
             className={cn(

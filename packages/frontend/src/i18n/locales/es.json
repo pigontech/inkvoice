@@ -1249,9 +1249,9 @@
     "email": "Correo electrónico",
     "role": "Rol",
     "role_owner": "Propietario",
-    "role_owner_desc": "Acceso completo, incluidos los ajustes, los usuarios y el registro de actividad.",
+    "role_owner_desc": "Acceso completo, incluidos el registro de actividad, las copias de seguridad y los demás propietarios.",
     "role_admin": "Administrador",
-    "role_admin_desc": "Como un contable, y además puede cambiar tipos impositivos y plantillas mediante la API.",
+    "role_admin_desc": "Gestiona la facturación, los ajustes y los usuarios, pero no el registro de actividad, las copias de seguridad ni los propietarios.",
     "role_accountant": "Contable",
     "role_accountant_desc": "Crea, edita, envía y elimina facturas, presupuestos, clientes, productos y gastos.",
     "role_viewer": "Lector",
@@ -1293,7 +1293,8 @@
     "password_required": "La contraseña es obligatoria",
     "role_external_accountant": "Contable externo",
     "role_external_accountant_desc": "Para el gestor o asesor fiscal: ve y exporta la contabilidad sin cambiar nada.",
-    "owner_role_locked": "El rol del propietario no se puede cambiar."
+    "owner_role_locked": "El rol del propietario no se puede cambiar.",
+    "owner_only": "Solo un propietario puede cambiar a un propietario."
   },
   "activity": {
     "title": "Registro de actividad",

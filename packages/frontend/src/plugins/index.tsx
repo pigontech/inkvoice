@@ -21,4 +21,5 @@ registerSettingsTab({
   label: "plugins.tab",
   content: <PluginsSettingsTab />,
   hideSave: true,
+  forAdmins: true,
 });

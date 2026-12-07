@@ -49,7 +49,7 @@ import { useCan } from "@/hooks/use-can";
 import { PALETTES, parsePalette, usePalette } from "@/hooks/use-palette";
 import { type Theme, useTheme } from "@/hooks/use-theme";
 import { useTranslation } from "@/i18n";
-import { roleName, userRole } from "@/lib/roles";
+import { isOwner, managesWorkspace, roleName, userRole } from "@/lib/roles";
 import { type UpdateCheck, updateIndicator } from "@/lib/update-check";
 import { cn } from "@/lib/utils";
 import { APP_VERSION } from "@/lib/version";
@@ -237,10 +237,15 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
     },
   ];
 
+  // Owners and Admins run Settings and Users; the activity log is the owners'.
   const adminItems = [
-    { to: "/settings", icon: Settings, label: t("nav.settings") },
-    { to: "/users", icon: UserCog, label: t("nav.users") },
-    { to: "/activity", icon: History, label: t("nav.activity") },
+    ...(managesWorkspace(user)
+      ? [
+          { to: "/settings", icon: Settings, label: t("nav.settings") },
+          { to: "/users", icon: UserCog, label: t("nav.users") },
+        ]
+      : []),
+    ...(isOwner(user) ? [{ to: "/activity", icon: History, label: t("nav.activity") }] : []),
   ];
 
   // Plugin/extension nav items registered via the nav registry. Admin-only and
@@ -281,7 +286,7 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
   const sections: SidebarSection[] = [
     ...navSections,
     ...extensionSections,
-    ...(user?.is_admin ? [{ label: t("nav.admin"), items: adminItems }] : []),
+    ...(adminItems.length > 0 ? [{ label: t("nav.admin"), items: adminItems }] : []),
   ];
 
   return (

@@ -53,6 +53,33 @@ const DEMO_LOCKED_ERROR = {
   code: "DEMO_ACCOUNT_LOCKED",
 } as const;
 
+/**
+ * Owners' accounts are the owners' business. An Admin runs Settings and Users
+ * alongside them, but can't make someone an owner, or change, sign out or
+ * remove one: either would hand over the workspace.
+ */
+const OWNER_ONLY_ERROR = {
+  success: false,
+  error: "Only an owner can add, change or remove an owner",
+  code: "OWNER_ONLY",
+} as const;
+
+function actsAsOwner(c: Context): boolean {
+  return !!c.get("user")?.is_admin;
+}
+
+function isOwnerAccount(id: string | undefined): boolean {
+  const user = id
+    ? (userService.getUser(id) as { is_admin?: number; role?: string | null } | null)
+    : null;
+  return !!user && (user.is_admin === 1 || user.role === "Owner");
+}
+
+/** Whether these fields would make the account an owner's. */
+function makesOwner(data: { is_admin?: number; role?: string }): boolean {
+  return data.is_admin === 1 || data.role === "Owner";
+}
+
 users.get("/", (c) => {
   const data = userService.listUsers();
   return c.json({ success: true, data });
@@ -147,6 +174,9 @@ async function sendInvite(c: Context, user: InvitedUser): Promise<boolean> {
 users.post("/", async (c) => {
   const body = await c.req.json();
   const { invite, ...parsed } = createUserSchema.parse(body);
+  if (!actsAsOwner(c) && makesOwner(parsed)) {
+    return c.json(OWNER_ONLY_ERROR, 403);
+  }
   if (invite && !(await passwordResetAvailable())) {
     return c.json(INVITE_UNAVAILABLE, 400);
   }
@@ -159,6 +189,9 @@ users.post("/", async (c) => {
 
 // Send an invitation again, for someone who has not chosen a password yet.
 users.post("/:id/invite", bucketRateLimiter("user-invite", 20, 3600), async (c) => {
+  if (!actsAsOwner(c) && isOwnerAccount(c.req.param("id"))) {
+    return c.json(OWNER_ONLY_ERROR, 403);
+  }
   const user = userService.getUser(c.req.param("id") ?? "") as
     | (InvitedUser & { invited: number })
     | null;
@@ -194,6 +227,9 @@ users.put("/:id", async (c) => {
   const body = await c.req.json();
   const parsed = updateUserSchema.parse(body);
   const id = c.req.param("id");
+  if (!actsAsOwner(c) && (isOwnerAccount(id) || makesOwner(parsed))) {
+    return c.json(OWNER_ONLY_ERROR, 403);
+  }
 
   // Only the sign-in fields are locked on a demo account; everything else stays
   // editable so the demo still shows off user management. Compared against the
@@ -241,6 +277,9 @@ users.put("/:id", async (c) => {
 
 users.delete("/:id", (c) => {
   const userId = c.get("userId");
+  if (!actsAsOwner(c) && isOwnerAccount(c.req.param("id"))) {
+    return c.json(OWNER_ONLY_ERROR, 403);
+  }
   if (getDemoAccount(c.req.param("id"))) {
     return c.json(DEMO_LOCKED_ERROR, 403);
   }
@@ -251,9 +290,13 @@ users.delete("/:id", (c) => {
   return c.json({ success: true });
 });
 
-// Signs a user out of every mobile device. Admin-only via the /users guard.
+// Signs a user out of every mobile device. Owners and Admins, via the /users
+// guard; only an owner signs out an owner.
 users.delete("/:id/device-sessions", (c) => {
   const id = c.req.param("id");
+  if (!actsAsOwner(c) && isOwnerAccount(id)) {
+    return c.json(OWNER_ONLY_ERROR, 403);
+  }
   if (!userService.getUser(id)) {
     return c.json({ success: false, error: "User not found" }, 404);
   }
@@ -284,6 +327,10 @@ users.post("/batch", async (c) => {
   for (const id of parsed.ids) {
     if (id === userId) {
       errors.push({ id, reason: "Cannot modify own account" });
+      continue;
+    }
+    if (!actsAsOwner(c) && isOwnerAccount(id)) {
+      errors.push({ id, reason: OWNER_ONLY_ERROR.error });
       continue;
     }
     // Same lockout as the single-user routes, reachable here by an admin the
@@ -332,7 +379,11 @@ const permissionsSchema = z.object({
   ),
 });
 
+// Legacy per-user grants widen a role, so they stay with owners.
 users.put("/:id/permissions", async (c) => {
+  if (!actsAsOwner(c)) {
+    return c.json(OWNER_ONLY_ERROR, 403);
+  }
   const body = await c.req.json();
   const parsed = permissionsSchema.parse(body);
   const targetId = c.req.param("id");

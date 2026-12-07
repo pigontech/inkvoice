@@ -19,6 +19,20 @@ export function userRole(
   return user?.role || (user?.is_admin ? "Owner" : "Viewer");
 }
 
+/** Whether the user owns the workspace. Owners alone see the activity log,
+ *  handle backups and manage other owners. */
+export function isOwner(user: { is_admin?: unknown } | null | undefined): boolean {
+  return !!user?.is_admin;
+}
+
+/** Whether the user runs the workspace: an owner, or someone with the Admin
+ *  role. Both open Settings and Users. */
+export function managesWorkspace(
+  user: { role?: string | null; is_admin?: unknown } | null | undefined,
+): boolean {
+  return isOwner(user) || user?.role === "Admin";
+}
+
 /** The role's name in the UI language; a role this app doesn't know shows as stored. */
 export function roleName(role: string, t: Translate): string {
   const key = KEY[role as Role];

@@ -1249,9 +1249,9 @@
     "email": "E-Mail",
     "role": "Rolle",
     "role_owner": "Inhaber",
-    "role_owner_desc": "Voller Zugriff, auch auf Einstellungen, Benutzer und das Aktivitätsprotokoll.",
+    "role_owner_desc": "Voller Zugriff, auch auf das Aktivitätsprotokoll, Sicherungen und andere Inhaber.",
     "role_admin": "Administrator",
-    "role_admin_desc": "Wie die Buchhaltung, ändert zusätzlich Steuersätze und Vorlagen über die API.",
+    "role_admin_desc": "Verwaltet Rechnungen, Einstellungen und Benutzer, aber nicht das Aktivitätsprotokoll, Sicherungen oder Inhaber.",
     "role_accountant": "Buchhaltung",
     "role_accountant_desc": "Erstellt, bearbeitet, versendet und löscht Rechnungen, Angebote, Kunden, Produkte und Ausgaben.",
     "role_viewer": "Betrachter",
@@ -1293,7 +1293,8 @@
     "password_required": "Passwort ist erforderlich",
     "role_external_accountant": "Externer Steuerberater",
     "role_external_accountant_desc": "Für Steuerberatung von außen: sieht und exportiert die Bücher und ändert nichts.",
-    "owner_role_locked": "Die Rolle des Inhabers lässt sich nicht ändern."
+    "owner_role_locked": "Die Rolle des Inhabers lässt sich nicht ändern.",
+    "owner_only": "Nur ein Inhaber kann einen Inhaber ändern."
   },
   "activity": {
     "title": "Aktivitätsprotokoll",

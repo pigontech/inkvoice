@@ -219,6 +219,21 @@ export function requirePermission(resource: Resource, action: Action): Middlewar
   };
 }
 
+/**
+ * Whether the user runs the workspace: an owner (is_admin), or someone with
+ * the Admin role. Both open Settings and Users; backups, the activity log and
+ * owners' accounts stay with owners. The role is read fresh on every request,
+ * so a demotion applies at once.
+ */
+export function managesWorkspace(user: JWTPayload | undefined): boolean {
+  if (!user) return false;
+  if (user.is_admin) return true;
+  const row = getDb().query("SELECT role FROM users WHERE id = ?").get(user.sub) as {
+    role: string | null;
+  } | null;
+  return row?.role === "Admin";
+}
+
 // Writes a read-only role still makes: previewing a template renders without
 // saving, and a person manages their own API tokens and sends feedback.
 const READ_ONLY_ALLOWED_WRITES: RegExp[] = [

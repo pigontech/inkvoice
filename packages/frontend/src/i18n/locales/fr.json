@@ -1249,9 +1249,9 @@
     "email": "E-mail",
     "role": "Rôle",
     "role_owner": "Propriétaire",
-    "role_owner_desc": "Accès complet, y compris aux paramètres, aux utilisateurs et au journal d'activité.",
+    "role_owner_desc": "Accès complet, y compris au journal d'activité, aux sauvegardes et aux autres propriétaires.",
     "role_admin": "Administrateur",
-    "role_admin_desc": "Comme un comptable, et peut aussi modifier les taux de taxe et les modèles via l'API.",
+    "role_admin_desc": "Gère la facturation, les paramètres et les utilisateurs, mais pas le journal d'activité, les sauvegardes ni les propriétaires.",
     "role_accountant": "Comptable",
     "role_accountant_desc": "Crée, modifie, envoie et supprime factures, devis, clients, produits et dépenses.",
     "role_viewer": "Lecteur",
@@ -1293,7 +1293,8 @@
     "password_required": "Le mot de passe est requis",
     "role_external_accountant": "Comptable externe",
     "role_external_accountant_desc": "Pour votre comptable ou conseiller fiscal : consulte et exporte les comptes sans rien modifier.",
-    "owner_role_locked": "Le rôle du propriétaire ne peut pas être modifié."
+    "owner_role_locked": "Le rôle du propriétaire ne peut pas être modifié.",
+    "owner_only": "Seul un propriétaire peut modifier un propriétaire."
   },
   "activity": {
     "title": "Journal d'activité",

@@ -7,7 +7,7 @@ const activity = new Hono();
 
 // The log records what happened to a record, so reading an entry needs read
 // access to that kind of record. Anything not listed here (user accounts,
-// logins, permission changes, Peppol registration) is for admins only, and so
+// logins, permission changes, Peppol registration) is for owners only, and so
 // is any type added later until it is listed.
 const RESOURCE_FOR_TYPE: Record<string, Resource> = {
   invoice: "invoices",
@@ -24,8 +24,9 @@ activity.get("/", (c) => {
   const page = Math.max(1, parseInt(c.req.query("page") || "1", 10) || 1);
   const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "50", 10) || 50), 200);
 
-  // An admin sees the whole log. Everyone else sees the entries about records
-  // they may read, and gets an empty list rather than a 403 when that is none.
+  // An owner sees the whole log. Everyone else, Admins included, sees the
+  // entries about records they may read, and gets an empty list rather than a
+  // 403 when that is none.
   const resourceTypes = user.is_admin
     ? undefined
     : Object.keys(RESOURCE_FOR_TYPE).filter((type) =>

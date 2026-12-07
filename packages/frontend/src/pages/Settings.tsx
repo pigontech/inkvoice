@@ -58,9 +58,11 @@ import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/compan
 import { formatApiError } from "@/lib/format-api-error";
 import { defaultQuoteValidityDays, QUOTE_VALIDITY_DAYS } from "@/lib/quote-validity";
 import { REGION_PRESETS, regionOptions } from "@/lib/region-presets";
+import { isOwner } from "@/lib/roles";
 import ProductSettings from "@/pages/ProductSettings";
 import { getSettingsTabs } from "@/pages/settings-tab-registry";
 import Templates from "@/pages/Templates";
+import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
 import { extractColors } from "@/utils/color-extractor";
 
@@ -88,9 +90,23 @@ const BASE_SETTINGS_TABS = [
 ] as const;
 type SettingsTab = string; // Validated dynamically via the tab registry + base set.
 
-function isSettingsTab(value: string | undefined, extraTabs: string[] = []): value is SettingsTab {
+/** Backups, restore and wipe: the owners' tab. Admins see the rest. */
+const OWNER_TABS = ["data"];
+
+function isSettingsTab(
+  value: string | undefined,
+  extraTabs: string[] = [],
+  owner = true,
+): value is SettingsTab {
   if (!value) return false;
+  if (!owner && OWNER_TABS.includes(value)) return false;
   return (BASE_SETTINGS_TABS as readonly string[]).includes(value) || extraTabs.includes(value);
+}
+
+/** The registered tabs this user sees: owners all of them, Admins those
+ *  registered for Admins too. */
+function registeredTabs(owner: boolean) {
+  return getSettingsTabs().filter((spec) => owner || spec.forAdmins);
 }
 
 export default function Settings() {
@@ -102,13 +118,14 @@ export default function Settings() {
   const isTemplateSubRoute = location.pathname.startsWith("/settings/templates/");
   // Detect /settings/plugins/:pluginId so the tab resolves to plugins.
   const isPluginSubRoute = location.pathname.startsWith("/settings/plugins/");
+  const owner = useAuthStore((s) => isOwner(s.user));
   // Registered at bootstrap (before first render), so reading once is safe.
-  const extraTabs = useMemo(() => getSettingsTabs().map((t) => t.id), []);
+  const extraTabs = useMemo(() => registeredTabs(owner).map((t) => t.id), [owner]);
   const tab: SettingsTab = isTemplateSubRoute
     ? "templates"
     : isPluginSubRoute
       ? "plugins"
-      : isSettingsTab(tabParam, extraTabs)
+      : isSettingsTab(tabParam, extraTabs, owner)
         ? (tabParam as SettingsTab)
         : "general";
   const pricesTaxId = useId();
@@ -168,13 +185,13 @@ export default function Settings() {
   useEffect(() => {
     if (
       tabParam &&
-      !isSettingsTab(tabParam, extraTabs) &&
+      !isSettingsTab(tabParam, extraTabs, owner) &&
       !isTemplateSubRoute &&
       !isPluginSubRoute
     ) {
       navigate("/settings/general", { replace: true });
     }
-  }, [tabParam, navigate, isTemplateSubRoute, isPluginSubRoute, extraTabs]);
+  }, [tabParam, navigate, isTemplateSubRoute, isPluginSubRoute, extraTabs, owner]);
 
   const handleSave = async () => {
     const email = settings.company_email || "";
@@ -492,8 +509,8 @@ export default function Settings() {
             { value: "products", label: t("settings.tab_products") },
             { value: "templates", label: t("settings.tab_templates") },
             { value: "api", label: t("settings.tab_api") },
-            { value: "data", label: t("settings.tab_data") },
-            ...getSettingsTabs()
+            ...(owner ? [{ value: "data", label: t("settings.tab_data") }] : []),
+            ...registeredTabs(owner)
               .filter((tab) => !(tab.hidden?.() ?? false))
               .map((tab) => ({ value: tab.id, label: t(tab.label) })),
           ]}
@@ -722,183 +739,186 @@ export default function Settings() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="data" className="max-w-3xl">
-          <Card className="mt-4">
-            <CardHeader>
-              <CardTitle className="text-sm">{t("settings.data_backup")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                {t("settings.backup_description")}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => window.open(api.backupUrl(), "_blank")}>
-                  <Download className="h-4 w-4 mr-2" /> {t("settings.download_backup_json")}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => window.open(api.sqliteBackupUrl(), "_blank")}
-                >
-                  <Download className="h-4 w-4 mr-2" /> {t("settings.download_backup_sqlite")}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground mt-3">
-                {t("settings.backup_format_hint")}
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* A deployment can disable restore and wipe; the backend then refuses them. */}
-          {settings.destructive_db_ops !== "false" && (
+        {/* Backups, restore and wipe stay with owners. */}
+        {owner && (
+          <TabsContent value="data" className="max-w-3xl">
             <Card className="mt-4">
               <CardHeader>
-                <CardTitle className="text-sm">{t("settings.restore_section")}</CardTitle>
+                <CardTitle className="text-sm">{t("settings.data_backup")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  {t("settings.restore_description")}
+                  {t("settings.backup_description")}
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    id="restore-file-input"
-                    type="file"
-                    accept=".db,application/octet-stream"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0] ?? null;
-                      setRestoreFile(f);
-                      if (f) setRestoreConfirmOpen(true);
-                      e.target.value = "";
-                    }}
-                  />
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => window.open(api.backupUrl(), "_blank")}>
+                    <Download className="h-4 w-4 mr-2" /> {t("settings.download_backup_json")}
+                  </Button>
                   <Button
                     variant="outline"
-                    disabled={restoreBusy}
-                    onClick={() => document.getElementById("restore-file-input")?.click()}
+                    onClick={() => window.open(api.sqliteBackupUrl(), "_blank")}
                   >
-                    <Upload className="h-4 w-4 mr-2" /> {t("settings.restore_button")}
+                    <Download className="h-4 w-4 mr-2" /> {t("settings.download_backup_sqlite")}
                   </Button>
                 </div>
+                <p className="text-xs text-muted-foreground mt-3">
+                  {t("settings.backup_format_hint")}
+                </p>
               </CardContent>
             </Card>
-          )}
 
-          <Card className="mt-4">
-            <CardHeader>
-              <CardTitle className="text-sm">{t("settings.demo_section")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <p className="text-sm text-muted-foreground mb-2">
-                  {t("settings.sample_data_description")}
-                </p>
-                <Button
-                  variant="outline"
-                  onClick={handleSeedSampleData}
-                  disabled={demoBusy !== null}
-                >
-                  {demoBusy === "sample"
-                    ? t("settings.sample_data_loading")
-                    : t("settings.load_sample_data")}
-                </Button>
-              </div>
-              {settings.demo_mode === "true" && (
-                <div className="pt-4 border-t">
+            {/* A deployment can disable restore and wipe; the backend then refuses them. */}
+            {settings.destructive_db_ops !== "false" && (
+              <Card className="mt-4">
+                <CardHeader>
+                  <CardTitle className="text-sm">{t("settings.restore_section")}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    {t("settings.restore_description")}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      id="restore-file-input"
+                      type="file"
+                      accept=".db,application/octet-stream"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0] ?? null;
+                        setRestoreFile(f);
+                        if (f) setRestoreConfirmOpen(true);
+                        e.target.value = "";
+                      }}
+                    />
+                    <Button
+                      variant="outline"
+                      disabled={restoreBusy}
+                      onClick={() => document.getElementById("restore-file-input")?.click()}
+                    >
+                      <Upload className="h-4 w-4 mr-2" /> {t("settings.restore_button")}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <Card className="mt-4">
+              <CardHeader>
+                <CardTitle className="text-sm">{t("settings.demo_section")}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
                   <p className="text-sm text-muted-foreground mb-2">
-                    {t("settings.demo_reset_description")}
+                    {t("settings.sample_data_description")}
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={handleSeedSampleData}
+                    disabled={demoBusy !== null}
+                  >
+                    {demoBusy === "sample"
+                      ? t("settings.sample_data_loading")
+                      : t("settings.load_sample_data")}
+                  </Button>
+                </div>
+                {settings.demo_mode === "true" && (
+                  <div className="pt-4 border-t">
+                    <p className="text-sm text-muted-foreground mb-2">
+                      {t("settings.demo_reset_description")}
+                    </p>
+                    <Button
+                      variant="destructive"
+                      onClick={() => setDemoResetConfirmOpen(true)}
+                      disabled={demoBusy !== null}
+                    >
+                      {t("settings.reset_demo")}
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {settings.destructive_db_ops !== "false" && (
+              <Card className="mt-4 border-destructive/50">
+                <CardHeader>
+                  <CardTitle className="text-sm">{t("settings.wipe_section")}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    {t("settings.wipe_description")}
                   </p>
                   <Button
                     variant="destructive"
-                    onClick={() => setDemoResetConfirmOpen(true)}
-                    disabled={demoBusy !== null}
+                    disabled={wipeBusy}
+                    onClick={() => setWipeConfirmOpen(true)}
                   >
-                    {t("settings.reset_demo")}
+                    <Trash2 className="h-4 w-4 mr-2" /> {t("settings.wipe_button")}
                   </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                </CardContent>
+              </Card>
+            )}
 
-          {settings.destructive_db_ops !== "false" && (
-            <Card className="mt-4 border-destructive/50">
-              <CardHeader>
-                <CardTitle className="text-sm">{t("settings.wipe_section")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground mb-4">
-                  {t("settings.wipe_description")}
-                </p>
-                <Button
-                  variant="destructive"
-                  disabled={wipeBusy}
-                  onClick={() => setWipeConfirmOpen(true)}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" /> {t("settings.wipe_button")}
-                </Button>
-              </CardContent>
-            </Card>
-          )}
+            <ConfirmDialog
+              open={demoResetConfirmOpen}
+              onOpenChange={setDemoResetConfirmOpen}
+              title={t("settings.demo_reset_confirm_title")}
+              description={t("settings.demo_reset_confirm_body")}
+              variant="destructive"
+              confirmLabel={t("settings.reset_demo")}
+              onConfirm={handleResetDemo}
+              loading={demoBusy === "reset"}
+            />
 
-          <ConfirmDialog
-            open={demoResetConfirmOpen}
-            onOpenChange={setDemoResetConfirmOpen}
-            title={t("settings.demo_reset_confirm_title")}
-            description={t("settings.demo_reset_confirm_body")}
-            variant="destructive"
-            confirmLabel={t("settings.reset_demo")}
-            onConfirm={handleResetDemo}
-            loading={demoBusy === "reset"}
-          />
+            <ConfirmDialog
+              open={restoreConfirmOpen}
+              onOpenChange={(o) => {
+                setRestoreConfirmOpen(o);
+                if (!o) setRestoreFile(null);
+              }}
+              title={t("settings.restore_confirm_title")}
+              description={t("settings.restore_confirm_body")}
+              variant="destructive"
+              confirmLabel={t("settings.restore_cta")}
+              onConfirm={handleRestore}
+              loading={restoreBusy}
+            />
 
-          <ConfirmDialog
-            open={restoreConfirmOpen}
-            onOpenChange={(o) => {
-              setRestoreConfirmOpen(o);
-              if (!o) setRestoreFile(null);
-            }}
-            title={t("settings.restore_confirm_title")}
-            description={t("settings.restore_confirm_body")}
-            variant="destructive"
-            confirmLabel={t("settings.restore_cta")}
-            onConfirm={handleRestore}
-            loading={restoreBusy}
-          />
-
-          <Dialog
-            open={wipeConfirmOpen}
-            onOpenChange={(o) => {
-              setWipeConfirmOpen(o);
-              if (!o) setWipeConfirmText("");
-            }}
-          >
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>{t("settings.wipe_confirm_title")}</DialogTitle>
-              </DialogHeader>
-              <p className="text-sm text-muted-foreground">{t("settings.wipe_confirm_body")}</p>
-              <FormField label={t("settings.wipe_confirm_text")}>
-                <Input
-                  autoFocus
-                  value={wipeConfirmText}
-                  onChange={(e) => setWipeConfirmText(e.target.value)}
-                  placeholder="DELETE"
-                />
-              </FormField>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setWipeConfirmOpen(false)}>
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  variant="destructive"
-                  disabled={wipeConfirmText !== "DELETE" || wipeBusy}
-                  onClick={handleWipe}
-                >
-                  {t("settings.wipe_cta")}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </TabsContent>
+            <Dialog
+              open={wipeConfirmOpen}
+              onOpenChange={(o) => {
+                setWipeConfirmOpen(o);
+                if (!o) setWipeConfirmText("");
+              }}
+            >
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>{t("settings.wipe_confirm_title")}</DialogTitle>
+                </DialogHeader>
+                <p className="text-sm text-muted-foreground">{t("settings.wipe_confirm_body")}</p>
+                <FormField label={t("settings.wipe_confirm_text")}>
+                  <Input
+                    autoFocus
+                    value={wipeConfirmText}
+                    onChange={(e) => setWipeConfirmText(e.target.value)}
+                    placeholder="DELETE"
+                  />
+                </FormField>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setWipeConfirmOpen(false)}>
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    disabled={wipeConfirmText !== "DELETE" || wipeBusy}
+                    onClick={handleWipe}
+                  >
+                    {t("settings.wipe_cta")}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </TabsContent>
+        )}
 
         <TabsContent value="business" className="max-w-3xl">
           <Card className="mt-4">
@@ -1870,7 +1890,7 @@ export default function Settings() {
           <DeviceSessionsCard />
         </TabsContent>
 
-        {getSettingsTabs()
+        {registeredTabs(owner)
           .filter((spec) => !(spec.hidden?.() ?? false))
           .map((spec) => (
             <TabsContent key={spec.id} value={spec.id} className="space-y-4">

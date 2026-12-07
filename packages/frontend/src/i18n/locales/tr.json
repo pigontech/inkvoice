@@ -1249,9 +1249,9 @@
     "email": "E-posta",
     "role": "Rol",
     "role_owner": "Sahip",
-    "role_owner_desc": "Ayarlar, kullanıcılar ve etkinlik günlüğü dahil tam erişim.",
+    "role_owner_desc": "Etkinlik günlüğü, yedekler ve diğer sahipler dahil tam erişim.",
     "role_admin": "Yönetici",
-    "role_admin_desc": "Muhasebeci gibi, ayrıca vergi oranlarını ve şablonları API üzerinden değiştirebilir.",
+    "role_admin_desc": "Faturaları, ayarları ve kullanıcıları yönetir; etkinlik günlüğü, yedekler ve sahipler hariç.",
     "role_accountant": "Muhasebeci",
     "role_accountant_desc": "Fatura, teklif, müşteri, ürün ve giderleri oluşturur, düzenler, gönderir ve siler.",
     "role_viewer": "Görüntüleyen",
@@ -1293,7 +1293,8 @@
     "password_required": "Şifre gerekli",
     "role_external_accountant": "Dış muhasebeci",
     "role_external_accountant_desc": "Mali müşaviriniz için: kayıtları görüntüler ve dışa aktarır, hiçbir şeyi değiştirmez.",
-    "owner_role_locked": "Sahibin rolü değiştirilemez."
+    "owner_role_locked": "Sahibin rolü değiştirilemez.",
+    "owner_only": "Bir sahibi yalnızca bir sahip değiştirebilir."
   },
   "activity": {
     "title": "Aktivite Günlüğü",

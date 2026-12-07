@@ -1,7 +1,8 @@
 // Settings tab registry. Core tabs stay hardcoded in Settings.tsx; a
 // downstream overlay or plugin can register additional tabs here without
 // forking Settings.tsx. Registration happens at bootstrap (before first
-// render); a registered tab is always shown.
+// render). A registered tab shows to owners, and to Admins too when it sets
+// forAdmins.
 
 import type { ReactNode } from "react";
 
@@ -15,6 +16,9 @@ export interface SettingsTabSpec {
   hideSave?: boolean;
   /** Evaluated at render time; when true the tab trigger is not shown. */
   hidden?: () => boolean;
+  /** When true, users with the Admin role see this tab too. Without it only
+   *  owners do, as before Admins could open Settings. */
+  forAdmins?: boolean;
 }
 
 const tabs: SettingsTabSpec[] = [];

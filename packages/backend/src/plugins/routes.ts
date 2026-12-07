@@ -10,6 +10,7 @@
 
 import { Hono } from "hono";
 import { z } from "zod";
+import { managesWorkspace } from "../middleware/auth";
 import { APP_VERSION } from "../utils/version";
 import {
   catalogEgressEnabled,
@@ -89,8 +90,7 @@ pluginsAdminRoutes.get("/catalog", async (c) => {
 
 // POST /api/v1/plugins/catalog/refresh: force a re-sync, ignoring the TTL.
 pluginsAdminRoutes.post("/catalog/refresh", async (c) => {
-  const user = c.get("user") as { is_admin?: boolean } | undefined;
-  if (!user?.is_admin) return c.json({ success: false, error: "Forbidden" }, 403);
+  if (!managesWorkspace(c.get("user"))) return c.json({ success: false, error: "Forbidden" }, 403);
 
   const result = await getCatalog({ force: true });
   return c.json({
@@ -146,10 +146,9 @@ pluginsAdminRoutes.post("/catalog/vote", async (c) => {
   return c.json({ success: true, data: outcome });
 });
 
-// PUT /api/v1/plugins/:id: enable/disable a plugin (admin only).
+// PUT /api/v1/plugins/:id: enable/disable a plugin (owners and Admins).
 pluginsAdminRoutes.put("/:id", async (c) => {
-  const user = c.get("user") as { is_admin?: boolean } | undefined;
-  if (!user?.is_admin) return c.json({ success: false, error: "Forbidden" }, 403);
+  if (!managesWorkspace(c.get("user"))) return c.json({ success: false, error: "Forbidden" }, 403);
 
   const id = c.req.param("id");
   if (!getBackendPlugin(id)) {

@@ -1,5 +1,8 @@
 # Settings API
 
+Owners and users with the Admin role can use these routes; anyone else gets
+`403`.
+
 ## Get All Settings
 
 ```
@@ -128,7 +131,7 @@ pattern without `{SEQ}`.
 GET /api/v1/settings/update-check
 ```
 
-Admin only. Reports whether a newer Inkvoice release exists. The server caches
+Owners and Admins only. Reports whether a newer Inkvoice release exists. The server caches
 the lookup for 6 hours, so this never waits on GitHub more than once per period.
 
 ```json

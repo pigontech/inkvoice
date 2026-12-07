@@ -93,6 +93,11 @@ server checks every request regardless and answers `403 Forbidden` otherwise.
 Quotes and recurring invoices count as `invoices`. The login response carries
 the same user object.
 
+Owners (`is_admin: true`) and users with the `Admin` role use the settings,
+users and outgoing webhook routes. Backups, restore and wipe (`/export`) stay
+with owners, and only an owner can create, change, sign out or remove an
+owner's account; an Admin gets `403` with `"code": "OWNER_ONLY"`.
+
 ## API Tokens (for integrations)
 
 For scripts and automation tools (Zapier, Make, cron jobs) that can't run an

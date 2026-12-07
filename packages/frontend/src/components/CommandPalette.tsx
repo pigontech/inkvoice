@@ -33,6 +33,7 @@ import {
   type RecentEntity,
   subscribeRecentlyViewed,
 } from "@/lib/recently-viewed";
+import { isOwner, managesWorkspace } from "@/lib/roles";
 import { useAuthStore } from "@/stores/auth.store";
 
 interface CommandPaletteState {
@@ -60,7 +61,9 @@ export function CommandPalette() {
   const setOpen = useCommandPalette((s) => s.setOpen);
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const isAdmin = useAuthStore((s) => s.user?.is_admin ?? false);
+  const user = useAuthStore((s) => s.user);
+  const runsWorkspace = managesWorkspace(user);
+  const owner = isOwner(user);
   const can = useCan();
   // Every report is built from invoices, expenses or both.
   const canSeeReports = can("invoices", "read") || can("expenses", "read");
@@ -143,15 +146,15 @@ export function CommandPalette() {
       { icon: Users, label: t("nav.customers"), to: "/customers" },
       { icon: Package, label: t("nav.products"), to: "/products" },
       ...(canSeeReports ? [{ icon: BarChart3, label: t("nav.reports"), to: "/reports" }] : []),
-      ...(isAdmin
+      ...(runsWorkspace
         ? [
             { icon: Settings, label: t("nav.settings"), to: "/settings" },
             { icon: UserCog, label: t("nav.users"), to: "/users" },
-            { icon: History, label: t("nav.activity"), to: "/activity" },
           ]
         : []),
+      ...(owner ? [{ icon: History, label: t("nav.activity"), to: "/activity" }] : []),
     ],
-    [t, isAdmin, canSeeReports],
+    [t, runsWorkspace, owner, canSeeReports],
   );
 
   const createItems = useMemo(

@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { apiTokenScopeMiddleware } from "./middleware/api-token-scope";
-import { authMiddleware, readOnlyRoleGuard } from "./middleware/auth";
+import { authMiddleware, managesWorkspace, readOnlyRoleGuard } from "./middleware/auth";
 import { errorHandler } from "./middleware/error-handler";
 import { metricsMiddleware, metricsRoute } from "./middleware/metrics";
 import { requestContextMiddleware } from "./middleware/request-context";
@@ -148,21 +148,29 @@ export function createApp(options?: CreateAppOptions): Hono {
   // A read-only role (the outside accountant) changes nothing anywhere.
   app.use("/api/v1/*", readOnlyRoleGuard);
 
-  // Admin-only routes
-  const adminOnly = async (c: Context, next: Next) => {
+  // Owners only (is_admin): backups, restore and wipe.
+  const ownerOnly = async (c: Context, next: Next) => {
     const user = c.get("user");
     if (!user?.is_admin) return c.json({ success: false, error: "Forbidden" }, 403);
     await next();
   };
-  app.use("/api/v1/users/*", adminOnly);
-  app.use("/api/v1/users", adminOnly);
-  app.use("/api/v1/settings/*", adminOnly);
-  app.use("/api/v1/settings", adminOnly);
-  app.use("/api/v1/export/*", adminOnly);
-  app.use("/api/v1/export", adminOnly);
+  // Owners and the Admin role: Settings and Users. Owners' own accounts stay
+  // with owners (routes/users.ts).
+  const workspaceAdminOnly = async (c: Context, next: Next) => {
+    if (!managesWorkspace(c.get("user"))) {
+      return c.json({ success: false, error: "Forbidden" }, 403);
+    }
+    await next();
+  };
+  app.use("/api/v1/users/*", workspaceAdminOnly);
+  app.use("/api/v1/users", workspaceAdminOnly);
+  app.use("/api/v1/settings/*", workspaceAdminOnly);
+  app.use("/api/v1/settings", workspaceAdminOnly);
+  app.use("/api/v1/export/*", ownerOnly);
+  app.use("/api/v1/export", ownerOnly);
   // Webhooks decide where invoice events go, and a Slack URL is a credential.
-  app.use("/api/v1/outgoing-webhooks/*", adminOnly);
-  app.use("/api/v1/outgoing-webhooks", adminOnly);
+  app.use("/api/v1/outgoing-webhooks/*", workspaceAdminOnly);
+  app.use("/api/v1/outgoing-webhooks", workspaceAdminOnly);
 
   app.route("/api/v1/invoices", invoices);
   app.route("/api/v1/einvoices", einvoices);

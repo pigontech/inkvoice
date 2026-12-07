@@ -20,5 +20,6 @@ registerSettingsTab({
   label: "settings.tab_peppol",
   content: <PeppolSettings />,
   hideSave: true,
+  forAdmins: true,
   hidden: () => useSettingsStore.getState().settings.peppol_enabled !== "true",
 });

@@ -1249,9 +1249,9 @@
     "email": "Email",
     "role": "Role",
     "role_owner": "Owner",
-    "role_owner_desc": "Full access, including settings, users and the activity log.",
+    "role_owner_desc": "Full access, including the activity log, backups and other owners.",
     "role_admin": "Admin",
-    "role_admin_desc": "Like an accountant, and can also change tax rates and templates through the API.",
+    "role_admin_desc": "Runs invoicing, settings and users, but not the activity log, backups or owners.",
     "role_accountant": "Accountant",
     "role_accountant_desc": "Creates, edits, sends and deletes invoices, quotes, customers, products and expenses.",
     "role_viewer": "Viewer",
@@ -1293,7 +1293,8 @@
     "password_required": "Password is required",
     "role_external_accountant": "External accountant",
     "role_external_accountant_desc": "For your accountant or tax advisor: views and exports the books and changes nothing.",
-    "owner_role_locked": "The owner's role can't be changed."
+    "owner_role_locked": "The owner's role can't be changed.",
+    "owner_only": "Only an owner can change an owner."
   },
   "activity": {
     "title": "Activity log",
