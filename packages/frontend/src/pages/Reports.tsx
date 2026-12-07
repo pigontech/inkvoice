@@ -148,8 +148,9 @@ export default function Reports() {
   const fiscalStartMonth = useSettingsStore((s) =>
     parseFiscalYearStartMonth(s.settings.fiscal_year_start_month),
   );
-  // Revenue/product/cash-flow totals are consolidated into the base currency by
-  // the backend, so they're formatted with the base currency symbol.
+  // Report totals are consolidated into the base currency by the backend, so
+  // they're formatted with the base currency symbol. Aging rows list each
+  // invoice in its own currency.
   const baseCurrency = useSettingsStore(
     (s) => s.settings.base_currency || s.settings.currency || "USD",
   );
@@ -539,10 +540,10 @@ export default function Reports() {
                     <TableCell>{r.tax_name}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.tax_rate}%</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatCurrency(r.taxable_amount)}
+                      {formatCurrency(r.taxable_amount, baseCurrency)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatCurrency(r.tax_collected)}
+                      {formatCurrency(r.tax_collected, baseCurrency)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -551,10 +552,10 @@ export default function Reports() {
                     <TableRow className="font-semibold">
                       <TableCell colSpan={2}>{t("common.total")}</TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatCurrency(data.totals.taxable_amount)}
+                        {formatCurrency(data.totals.taxable_amount, baseCurrency)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatCurrency(data.totals.tax_collected)}
+                        {formatCurrency(data.totals.tax_collected, baseCurrency)}
                       </TableCell>
                     </TableRow>
                   )}
@@ -573,7 +574,9 @@ export default function Reports() {
                   <CardTitle className="text-xs text-muted-foreground">{bucket.label}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-xl font-bold tabular-nums">{formatCurrency(bucket.total)}</p>
+                  <p className="text-xl font-bold tabular-nums">
+                    {formatCurrency(bucket.total, baseCurrency)}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {t("reports.invoices_count", { count: bucket.count })}
                   </p>
@@ -611,7 +614,7 @@ export default function Reports() {
                               {inv.due_date ? formatDate(inv.due_date) : "-"}
                             </TableCell>
                             <TableCell className="text-right tabular-nums font-medium">
-                              {formatCurrency(inv.total - (inv.amount_paid || 0))}
+                              {formatCurrency(inv.total - (inv.amount_paid || 0), inv.currency)}
                             </TableCell>
                           </TableRow>
                         ))}
@@ -826,7 +829,7 @@ export default function Reports() {
                     <TableCell>{t("common.total")}</TableCell>
                     <TableCell />
                     <TableCell className="text-right tabular-nums">
-                      {formatCurrency(data.total ?? 0)}
+                      {formatCurrency(data.total ?? 0, baseCurrency)}
                     </TableCell>
                   </TableRow>
                 )}

@@ -30,8 +30,8 @@ export function getTaxSummary(params: DateRangeParams) {
       `SELECT
         COALESCE(t.name, 'No Tax') as tax_name,
         ii.tax_rate,
-        SUM(ii.line_total) as taxable_amount,
-        SUM(ii.tax_amount) as tax_collected
+        SUM(ii.line_total * COALESCE(i.exchange_rate, 1)) as taxable_amount,
+        SUM(ii.tax_amount * COALESCE(i.exchange_rate, 1)) as tax_collected
        FROM invoice_items ii
        JOIN invoices i ON ii.invoice_id = i.id
        LEFT JOIN tax_definitions t ON ii.tax_id = t.id
@@ -64,7 +64,7 @@ export function getAgingReport() {
   const invoices = db
     .query(
       `SELECT i.id, i.invoice_number, i.due_date, i.total, i.amount_paid, i.currency,
-              c.name as customer_name
+              i.exchange_rate, c.name as customer_name
        FROM invoices i
        LEFT JOIN customers c ON i.customer_id = c.id
        WHERE i.status IN ('sent', 'partially_paid', 'overdue')
@@ -79,9 +79,11 @@ export function getAgingReport() {
     total: number;
     amount_paid: number;
     currency: string;
+    exchange_rate: number | null;
     customer_name: string;
   }[];
 
+  // Invoice rows keep their own currency; bucket totals are in the base currency.
   type Bucket = { label: string; invoices: typeof invoices; count: number; total: number };
   const buckets: Record<string, Bucket> = {
     current: { label: "Current (Not Yet Due)", invoices: [], count: 0, total: 0 },
@@ -108,7 +110,7 @@ export function getAgingReport() {
 
     buckets[key].invoices.push(inv);
     buckets[key].count++;
-    buckets[key].total += balance;
+    buckets[key].total += balance * (inv.exchange_rate || 1);
   }
 
   return Object.values(buckets);
@@ -268,7 +270,7 @@ export function getExpensesByCategory(params: DateRangeParams): {
   const rows = db
     .query(
       `SELECT COALESCE(NULLIF(category, ''), 'Uncategorized') as category,
-              COUNT(*) as count, COALESCE(SUM(total), 0) as total
+              COUNT(*) as count, COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as total
        FROM expenses ${where}
        GROUP BY COALESCE(NULLIF(category, ''), 'Uncategorized')
        ORDER BY total DESC`,

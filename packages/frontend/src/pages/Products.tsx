@@ -41,11 +41,14 @@ import { consumeRowHighlight } from "@/lib/highlight-row";
 import { isRecordId } from "@/lib/record-id";
 import { cn, formatCurrency } from "@/lib/utils";
 import ProductForm from "@/pages/ProductForm";
+import { useSettingsStore } from "@/stores/settings.store";
 
 export default function Products() {
   const { t } = useTranslation();
   const plural = usePlural();
   const formatCount = useFormatCount();
+  // Prices are entered in the default currency, which new invoices use.
+  const currency = useSettingsStore((s) => s.settings.currency) || "USD";
   const unitLabel = useUnitLabel();
   const categoryLabel = useCategoryLabel();
   const [products, setProducts] = useState<any[]>([]);
@@ -499,7 +502,7 @@ export default function Products() {
                 )}
                 {isColVisible("unit_price") && (
                   <TableCell className="text-right tabular-nums font-medium">
-                    {formatCurrency(p.unit_price)}
+                    {formatCurrency(p.unit_price, currency)}
                   </TableCell>
                 )}
                 {isColVisible("unit") && (

@@ -66,6 +66,7 @@ reports.get("/aging/csv", invoicesExport, (c) => {
     invoice_number: string;
     customer_name: string;
     due_date: string | null;
+    currency: string;
     total: number;
     amount_paid: number;
     balance: number;
@@ -78,6 +79,7 @@ reports.get("/aging/csv", invoicesExport, (c) => {
         invoice_number: inv.invoice_number,
         customer_name: inv.customer_name,
         due_date: inv.due_date,
+        currency: inv.currency,
         total: inv.total,
         amount_paid: inv.amount_paid,
         balance: inv.total - (inv.amount_paid || 0),
@@ -89,6 +91,7 @@ reports.get("/aging/csv", invoicesExport, (c) => {
     { header: "Invoice #", key: "invoice_number" },
     { header: "Customer", key: "customer_name" },
     { header: "Due Date", key: "due_date" },
+    { header: "Currency", key: "currency" },
     { header: "Total", key: "total" },
     { header: "Paid", key: "amount_paid" },
     { header: "Balance", key: "balance" },

@@ -1,4 +1,4 @@
-import { DollarSign, FileText, Pencil, Receipt } from "lucide-react";
+import { Banknote, Clock, FileText, Pencil, Receipt } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -24,6 +24,7 @@ import { formatApiError } from "@/lib/format-api-error";
 import { sumOutstanding } from "@/lib/outstanding";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settings.store";
 
 /**
  * Read-only customer detail page. Opening a customer from the list or search
@@ -40,6 +41,10 @@ export default function CustomerView() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[]>([]);
   const [removingMethodId, setRemovingMethodId] = useState<string | null>(null);
   const [removingMethod, setRemovingMethod] = useState(false);
+  // Revenue and outstanding are summed across currencies in the base currency.
+  const baseCurrency = useSettingsStore(
+    (s) => s.settings.base_currency || s.settings.currency || "USD",
+  );
 
   useEffect(() => {
     if (!id) return;
@@ -184,21 +189,23 @@ export default function CustomerView() {
             <Card>
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                  <DollarSign className="h-3.5 w-3.5" />
+                  <Banknote className="h-3.5 w-3.5" />
                   <span className="text-xs font-medium">{t("customers.total_revenue")}</span>
                 </div>
                 <p className="text-lg font-semibold tabular-nums">
-                  {formatCurrency(customer.total_revenue || 0)}
+                  {formatCurrency(customer.total_revenue || 0, baseCurrency)}
                 </p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                  <DollarSign className="h-3.5 w-3.5" />
+                  <Clock className="h-3.5 w-3.5" />
                   <span className="text-xs font-medium">{t("dashboard.outstanding")}</span>
                 </div>
-                <p className="text-lg font-semibold tabular-nums">{formatCurrency(outstanding)}</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {formatCurrency(outstanding, baseCurrency)}
+                </p>
               </CardContent>
             </Card>
             <Card>

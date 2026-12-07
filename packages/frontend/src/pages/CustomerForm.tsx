@@ -1,4 +1,4 @@
-import { Clock, Copy, DollarSign, FileText, Loader2, SearchCheck } from "lucide-react";
+import { Banknote, Clock, Copy, FileText, Loader2, SearchCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -44,6 +44,10 @@ export default function CustomerForm({ onSave }: Props) {
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
   const franceEnabled = useSettingsStore((s) => s.settings.france_enabled === "true");
   const companyCountry = useSettingsStore((s) => s.settings.company_country || "");
+  // Revenue and outstanding are summed across currencies in the base currency.
+  const baseCurrency = useSettingsStore(
+    (s) => s.settings.base_currency || s.settings.currency || "USD",
+  );
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -659,11 +663,11 @@ export default function CustomerForm({ onSave }: Props) {
               <Card>
                 <CardContent className="pt-4 pb-3">
                   <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                    <DollarSign className="h-3.5 w-3.5" />
+                    <Banknote className="h-3.5 w-3.5" />
                     <span className="text-xs font-medium">{t("dashboard.revenue")}</span>
                   </div>
                   <p className="text-lg font-semibold tabular-nums">
-                    {formatCurrency(stats.total_revenue)}
+                    {formatCurrency(stats.total_revenue, baseCurrency)}
                   </p>
                 </CardContent>
               </Card>
@@ -674,7 +678,7 @@ export default function CustomerForm({ onSave }: Props) {
                     <span className="text-xs font-medium">{t("dashboard.outstanding")}</span>
                   </div>
                   <p className="text-lg font-semibold tabular-nums">
-                    {formatCurrency(outstanding)}
+                    {formatCurrency(outstanding, baseCurrency)}
                   </p>
                 </CardContent>
               </Card>

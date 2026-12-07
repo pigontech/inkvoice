@@ -139,11 +139,16 @@ export function getCustomer(id: string):
   const customer = db.query("SELECT * FROM customers WHERE id = ?").get(id) as Customer | null;
   if (!customer) return null;
 
+  // Trashed invoices don't count. Revenue is what the customer paid, in the
+  // base currency, as in the Revenue by customer report.
   const stats = db
     .query(`
-    SELECT COUNT(*) as invoice_count, COALESCE(SUM(total), 0) as total_revenue,
+    SELECT COUNT(*) as invoice_count,
+           COALESCE(SUM(CASE WHEN status IN ('paid', 'partially_paid')
+                              AND (type = 'invoice' OR type IS NULL)
+                             THEN amount_paid * COALESCE(exchange_rate, 1) END), 0) as total_revenue,
            MAX(issue_date) as last_invoice_date
-    FROM invoices WHERE customer_id = ?
+    FROM invoices WHERE customer_id = ? AND deleted_at IS NULL
   `)
     .get(id) as { invoice_count: number; total_revenue: number; last_invoice_date: string | null };
 

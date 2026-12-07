@@ -29,4 +29,13 @@ describe("sumOutstanding", () => {
     ];
     expect(sumOutstanding(invoices)).toBe(200);
   });
+
+  test("adds invoices in other currencies at their exchange rate", () => {
+    const invoices = [
+      { status: "sent", total: 100, amount_paid: 0, exchange_rate: 1 },
+      { status: "partially_paid", total: 200, amount_paid: 50, exchange_rate: 1.1 },
+      { status: "overdue", total: 1000, amount_paid: 0, exchange_rate: null },
+    ];
+    expect(sumOutstanding(invoices)).toBeCloseTo(100 + 150 * 1.1 + 1000, 2);
+  });
 });

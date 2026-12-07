@@ -94,6 +94,23 @@ describe("Multi-currency consolidation (base = USD)", () => {
     return inv;
   }
 
+  async function createSentInvoice(currency: string, unitPrice: number, exchangeRate?: number) {
+    const res = await authed("/api/v1/invoices", {
+      method: "POST",
+      body: JSON.stringify({
+        customer_id: customerId,
+        issue_date: "2026-05-01",
+        due_date: "2099-12-31",
+        currency,
+        ...(exchangeRate ? { exchange_rate: exchangeRate } : {}),
+        items: [{ description: "Service", quantity: 1, unit_price: unitPrice }],
+      }),
+    });
+    const inv = ((await res.json()) as any).data;
+    await authed(`/api/v1/invoices/${inv.id}/mark-sent`, { method: "POST" });
+    return inv;
+  }
+
   test("setup customer", async () => {
     const res = await authed("/api/v1/customers", {
       method: "POST",
@@ -146,6 +163,55 @@ describe("Multi-currency consolidation (base = USD)", () => {
     const data = ((await res.json()) as any).data;
     const row = data.find((r: any) => r.customer_name === "Global Corp");
     expect(row.total_revenue).toBeCloseTo(320, 2);
+  });
+
+  test("tax summary is consolidated", async () => {
+    const res = await authed("/api/v1/reports/tax-summary");
+    const data = ((await res.json()) as any).data;
+    // 100 (USD @1) + 200 (EUR @1.1)
+    expect(data.totals.taxable_amount).toBeCloseTo(320, 2);
+  });
+
+  test("aging bucket totals are consolidated; rows keep their own currency", async () => {
+    await createSentInvoice("USD", 50);
+    await createSentInvoice("EUR", 100, 1.1);
+    const res = await authed("/api/v1/reports/aging");
+    const buckets = ((await res.json()) as any).data;
+    const current = buckets.find((b: any) => b.label === "Current (Not Yet Due)");
+    // 50 (USD @1) + 100 (EUR @1.1) = 160
+    expect(current.total).toBeCloseTo(160, 2);
+    const eur = current.invoices.find((i: any) => i.currency === "EUR");
+    expect(eur.total).toBeCloseTo(100, 2);
+  });
+
+  test("expenses by category are consolidated", async () => {
+    for (const body of [
+      { amount: 10, currency: "USD" },
+      { amount: 20, currency: "EUR", exchange_rate: 1.1 },
+    ]) {
+      const res = await authed("/api/v1/expenses", {
+        method: "POST",
+        body: JSON.stringify({ ...body, category: "Travel", expense_date: "2026-05-02" }),
+      });
+      expect(res.status).toBe(201);
+    }
+    const res = await authed("/api/v1/reports/expenses-by-category");
+    const data = ((await res.json()) as any).data;
+    const travel = data.rows.find((r: any) => r.category === "Travel");
+    // 10 (USD @1) + 20 (EUR @1.1) = 32
+    expect(travel.total).toBeCloseTo(32, 2);
+    expect(data.total).toBeCloseTo(32, 2);
+  });
+
+  test("customer stats skip trashed invoices and count paid revenue in base currency", async () => {
+    const trashed = await createPaidInvoice("USD", 500);
+    await authed(`/api/v1/invoices/${trashed.id}`, { method: "DELETE" });
+    const res = await authed(`/api/v1/customers/${customerId}`);
+    const data = ((await res.json()) as any).data;
+    // Two paid and two sent invoices; the trashed one is left out.
+    expect(data.invoice_count).toBe(4);
+    // Paid amounts only: 100 (USD @1) + 200 (EUR @1.1). The sent ones are still due.
+    expect(data.total_revenue).toBeCloseTo(320, 2);
   });
 
   test("exchange-rate endpoint short-circuits same currency without network", async () => {
