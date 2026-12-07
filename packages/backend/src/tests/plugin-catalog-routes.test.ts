@@ -26,6 +26,7 @@ beforeAll(async () => {
   process.env.ADMIN_USER = "admin";
   process.env.ADMIN_PASS = "admin-password-1";
   process.env.JWT_SECRET = "test-secret-that-is-at-least-32-chars";
+  process.env.RATE_LIMIT_ENABLED = "false";
   resetEnvCache();
   // See plugin-catalog-service.test.ts: the catalog fetch resolves the host
   // before opening a socket, so a stubbed fetch alone is not enough.

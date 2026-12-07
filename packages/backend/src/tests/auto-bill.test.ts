@@ -20,6 +20,7 @@ beforeAll(async () => {
   process.env.ADMIN_USER = "admin";
   process.env.ADMIN_PASS = "autobilltestpass";
   process.env.JWT_SECRET = "test-secret-key-that-is-at-least-32-chars-long";
+  process.env.RATE_LIMIT_ENABLED = "false";
   resetEnvCache();
 
   initDatabase();
