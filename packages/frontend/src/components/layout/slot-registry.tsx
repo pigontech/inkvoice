@@ -6,6 +6,8 @@
 //   - header-right      (right-side header items — locale switcher addons)
 //   - footer-links      (cross-link block in the public/portal footer)
 //   - nav-extra         (extra sidebar items below the OSS nav)
+//   - sidebar-footer    (sidebar footer, above the account menu; read
+//                        useSidebarCompact() to follow the collapsed rail)
 //   - login-oauth       (above the login form — alternative sign-in methods)
 //   - login-footer      (below the login form — e.g. a sign-up link)
 //   - settings-payments (top of the Settings → Payments tab)
@@ -13,13 +15,14 @@
 //                        the SMTP status and test email, replacing the
 //                        environment-variable hint)
 
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 
 export type SlotName =
   | "top-banners"
   | "header-right"
   | "footer-links"
   | "nav-extra"
+  | "sidebar-footer"
   | "login-oauth"
   | "login-footer"
   | "settings-payments"
@@ -30,6 +33,7 @@ const slots: Record<SlotName, ReactNode[]> = {
   "header-right": [],
   "footer-links": [],
   "nav-extra": [],
+  "sidebar-footer": [],
   "login-oauth": [],
   "login-footer": [],
   "settings-payments": [],
@@ -54,4 +58,14 @@ export function Slot({ name }: { name: SlotName }) {
       ))}
     </>
   );
+}
+
+const SidebarCompactContext = createContext(false);
+
+/** Wraps the sidebar's slots so their entries know when it shows icons only. */
+export const SidebarCompactProvider = SidebarCompactContext.Provider;
+
+/** True while the sidebar is the collapsed icon rail. */
+export function useSidebarCompact(): boolean {
+  return useContext(SidebarCompactContext);
 }

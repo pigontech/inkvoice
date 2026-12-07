@@ -34,6 +34,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { openFeedback } from "@/components/FeedbackButton";
 import { InkvoiceIcon, InkvoiceLogo } from "@/components/InkvoiceLogo";
+import { SidebarCompactProvider, Slot } from "@/components/layout/slot-registry";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -341,6 +342,9 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
 
         {/* Footer: account, color scheme, version */}
         <div className="flex shrink-0 flex-col gap-2 border-t border-sidebar-border p-2">
+          <SidebarCompactProvider value={compact}>
+            <Slot name="sidebar-footer" />
+          </SidebarCompactProvider>
           <DropdownMenu onOpenChange={onMenuOpenChange}>
             <DropdownMenuTrigger
               aria-label={user?.display_name || user?.username || ""}
