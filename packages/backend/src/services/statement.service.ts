@@ -58,6 +58,8 @@ export interface StatementData {
   aging_total: string;
   aging_total_raw: number;
   i18n: Record<string, string>;
+  /** The language the labels are in, such as "de". */
+  lang: string;
 }
 
 interface DocRow {
@@ -106,6 +108,9 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     current: "Current",
     footer_note:
       "This statement reflects activity for the selected period. Please contact us with any questions.",
+    // The email's subject, and its period in words.
+    email_subject: "{statement} from {company}, {from} to {to}",
+    period_range: "{from} to {to}",
   },
   tr: {
     statement: "Hesap Özeti",
@@ -130,6 +135,9 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     current: "Güncel",
     footer_note:
       "Bu özet seçilen dönemdeki hareketleri gösterir. Sorularınız için bizimle iletişime geçin.",
+    // The email's subject, and its period in words.
+    email_subject: "{company} hesap özeti, {from} ile {to} arası",
+    period_range: "{from} ile {to} arası",
   },
   es: {
     statement: "Extracto de cuenta",
@@ -154,6 +162,9 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     current: "No vencido",
     footer_note:
       "Este extracto refleja los movimientos del período seleccionado. Contáctenos si tiene alguna pregunta.",
+    // The email's subject, and its period in words.
+    email_subject: "Extracto de cuenta de {company}, del {from} al {to}",
+    period_range: "del {from} al {to}",
   },
   de: {
     statement: "Kontoauszug",
@@ -178,6 +189,9 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     current: "Nicht fällig",
     footer_note:
       "Dieser Auszug zeigt die Bewegungen im ausgewählten Zeitraum. Bei Fragen kontaktieren Sie uns bitte.",
+    // The email's subject, and its period in words.
+    email_subject: "Kontoauszug von {company}, {from} bis {to}",
+    period_range: "{from} bis {to}",
   },
   fr: {
     statement: "Relevé de compte",
@@ -202,6 +216,9 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     current: "Non échu",
     footer_note:
       "Ce relevé reflète l'activité de la période sélectionnée. N'hésitez pas à nous contacter pour toute question.",
+    // The email's subject, and its period in words.
+    email_subject: "Relevé de compte de {company}, du {from} au {to}",
+    period_range: "du {from} au {to}",
   },
 };
 
@@ -393,6 +410,7 @@ export function buildStatementData(
     aging_total: fmt(agingTotalRaw),
     aging_total_raw: agingTotalRaw,
     i18n: labels,
+    lang,
   };
 }
 

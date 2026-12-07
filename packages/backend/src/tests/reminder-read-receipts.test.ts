@@ -125,7 +125,7 @@ describe("reminders driven by read receipts", () => {
     await processAllReminders();
 
     expect(sent.map((m) => m.to)).toEqual(["opened-b@example.com"]);
-    expect(sent[0].text).toBe("Opened on 2026-01-10.");
+    expect(sent[0].text).toStartWith("Opened on 2026-01-10.\n\n");
   });
 
   test("a rule without a condition reminds about every unpaid invoice, as before", async () => {
@@ -199,12 +199,19 @@ describe("reminders driven by read receipts", () => {
 
     await processAllReminders();
 
-    const byTo = Object.fromEntries(sent.map((m) => [m.to, m.text]));
-    expect(byTo["format-en@example.com"]).toBe(`$1,234.50 of $1,234.50, due ${daysAgo(11)}`);
-    // Intl puts a no-break space before the symbol in German.
-    expect(byTo["format-de@example.com"]).toBe(
-      `1.234,50\u00a0$ of 1.234,50\u00a0$, due ${daysAgo(11)}`,
+    const byTo = Object.fromEntries(sent.map((m) => [m.to, m]));
+    expect(byTo["format-en@example.com"].text).toStartWith(
+      `$1,234.50 of $1,234.50, due ${daysAgo(11)}\n\n`,
     );
+    // Intl puts a no-break space before the symbol in German.
+    expect(byTo["format-de@example.com"].text).toStartWith(
+      `1.234,50\u00a0$ of 1.234,50\u00a0$, due ${daysAgo(11)}\n\n`,
+    );
+    // Under the rule's own words, the open amount is labelled in the same language.
+    expect(byTo["format-en@example.com"].text).toContain("Amount due: $1,234.50");
+    expect(byTo["format-de@example.com"].text).toContain("Offener Betrag: 1.234,50\u00a0$");
+    expect(byTo["format-de@example.com"].html).toContain('<html lang="de"');
+    expect(byTo["format-de@example.com"].html).toContain("Offener Betrag");
   });
 
   test("a rule that has sent reminders can be deleted", async () => {

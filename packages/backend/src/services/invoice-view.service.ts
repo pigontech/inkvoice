@@ -38,10 +38,13 @@ export async function notifyInvoiceViewed(invoice: InvoiceWithItems): Promise<vo
     const to = settings.company_email;
     if (!to) return;
     const { invoiceViewedEmail } = await import("./email-templates");
+    const { configuredPublicOrigin } = await import("../utils/public-origin");
+    const origin = configuredPublicOrigin();
     const tpl = invoiceViewedEmail({
       company_name: settings.company_name || "Inkvoice",
       invoice_number: invoice.invoice_number,
       customer_name: customerName || "your customer",
+      invoice_url: origin ? `${origin}/invoices/${invoice.id}` : null,
     });
     await sendEmail({ to, subject: tpl.subject, html: tpl.html, text: tpl.text });
   } catch {

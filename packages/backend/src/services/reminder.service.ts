@@ -2,8 +2,9 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr, toIsoDate } from "../utils/date";
-import { escapeMultiline } from "../utils/html";
+import { configuredPublicOrigin } from "../utils/public-origin";
 import { isEmailConfigured, sendEmail } from "./email.service";
+import { reminderEmail } from "./email-templates";
 import { getAllSettings } from "./settings.service";
 
 export interface ReminderRule {
@@ -157,6 +158,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
       amount_paid: number | null;
       due_date: string | null;
       first_viewed_at: string | null;
+      share_token: string | null;
       currency: string;
       locale: string | null;
       customer_name: string | null;
@@ -165,7 +167,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
     }
     const invoices = db
       .query(
-        `SELECT i.id, i.invoice_number, i.total, i.amount_paid, i.due_date, i.first_viewed_at, i.currency,
+        `SELECT i.id, i.invoice_number, i.total, i.amount_paid, i.due_date, i.first_viewed_at, i.share_token, i.currency,
                 i.locale, c.name as customer_name, c.email as customer_email, c.language as customer_language
          FROM invoices i
          LEFT JOIN customers c ON i.customer_id = c.id
@@ -200,13 +202,25 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
           body = body.replaceAll(key, val);
         }
 
+        // The rule body is plain text, and the customer name inside it is
+        // customer data: the email escapes it all and keeps the line breaks.
+        const origin = configuredPublicOrigin();
+        const email = reminderEmail({
+          company_name: settings.company_name || "Inkvoice",
+          invoice_number: inv.invoice_number,
+          subject,
+          body,
+          amount_due: vars["{{amount_due}}"],
+          due_date: vars["{{due_date}}"] || null,
+          public_url:
+            inv.share_token && origin ? `${origin}/public/invoice/${inv.share_token}` : null,
+          locale,
+        });
         const result = await sendEmail({
           to: inv.customer_email,
-          subject,
-          // The rule body is plain text, and the customer name inside it is
-          // customer data: escape it all, keep the line breaks.
-          html: `<p>${escapeMultiline(body)}</p>`,
-          text: body,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
         });
 
         const logId = crypto.randomBytes(16).toString("hex");

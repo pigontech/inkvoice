@@ -63,7 +63,7 @@ describe("invoiceDeliveryEmail", () => {
       public_url: null,
     });
 
-    expect(result.html).not.toContain("View Invoice");
+    expect(result.html).not.toContain("View invoice");
     expect(result.text).not.toContain("View invoice:");
   });
 
@@ -153,7 +153,7 @@ describe("saved templates", () => {
       const email = quoteDeliveryEmail(quote);
       expect(email.subject).toBe("Angebot QT-7");
       expect(email.text).toContain("Dear Ann,");
-      expect(email.html).toContain("View Quote");
+      expect(email.html).toContain("View quote");
     } finally {
       updateSettings({ quote_email_subject: "" });
     }

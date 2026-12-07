@@ -214,7 +214,7 @@ describe("sending edited text", () => {
     sent.length = 0;
     expect((await post(`/api/v1/invoices/${inv.id}/send`, {})).status).toBe(200);
     expect(sent[0].cc).toEqual([]);
-    expect(sent[0].html).toContain("View Invoice");
+    expect(sent[0].html).toContain("View invoice");
   });
 
   test("bad CC addresses send nothing and leave the draft alone", async () => {
@@ -256,7 +256,7 @@ describe("quote email", () => {
     expect(email.text).toContain("Thanks for asking\n\nDear Ann,");
     expect(email.text).toContain("- Valid Until: 2026-10-04");
     expect(email.text).toContain("View quote: https://x.test/public/quote/t");
-    expect(email.html).toContain("View Quote");
+    expect(email.html).toContain("View quote");
   });
 
   test("the draft carries the link, and the first send does too", async () => {

@@ -125,6 +125,7 @@ customers.post("/:id/statement/send", requirePermission("customers", "publish"),
     currency: data.currency,
     lines: data.lines,
     labels: data.i18n,
+    lang: data.lang,
     custom_message: parsed.message,
   });
 
