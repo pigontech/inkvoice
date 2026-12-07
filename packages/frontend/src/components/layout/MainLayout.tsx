@@ -6,7 +6,9 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
+import { useReleaseNotesStore } from "@/stores/release-notes.store";
 import { Header } from "./Header";
+import { ReleaseNotesPanel } from "./ReleaseNotes";
 import { Sidebar } from "./Sidebar";
 import { Slot } from "./slot-registry";
 
@@ -18,6 +20,7 @@ export function MainLayout() {
   );
   const [mobileOpen, setMobileOpen] = useState(false);
   const isMobile = useMediaQuery("(max-width: 768px)");
+  const releaseNotesOpen = useReleaseNotesStore((s) => s.open);
 
   // Feedback opened from the account menu: the phone sidebar steps aside.
   useEffect(() => {
@@ -25,6 +28,10 @@ export function MainLayout() {
     window.addEventListener(FEEDBACK_OPEN_EVENT, close);
     return () => window.removeEventListener(FEEDBACK_OPEN_EVENT, close);
   }, []);
+  // So does it for What's new.
+  useEffect(() => {
+    if (releaseNotesOpen) setMobileOpen(false);
+  }, [releaseNotesOpen]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -66,6 +73,7 @@ export function MainLayout() {
       </div>
       <FeedbackButton />
       <CommandPalette />
+      <ReleaseNotesPanel />
     </div>
   );
 }

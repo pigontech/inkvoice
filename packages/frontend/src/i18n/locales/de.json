@@ -118,6 +118,21 @@
     "latest": "Aktuell",
     "up_to_date": "Auf dem neuesten Stand"
   },
+  "release_notes": {
+    "title": "Neuigkeiten",
+    "title_unread": "Neuigkeiten, {{count}} neu",
+    "installed": "Installiert: Inkvoice {{version}}",
+    "release_title": "Inkvoice {{version}}",
+    "new": "Neu",
+    "read_more": "Weiterlesen",
+    "earlier": "Früher",
+    "view_on_github": "Auf GitHub ansehen",
+    "all_releases": "Alle Versionen auf GitHub",
+    "newer": "Neuer",
+    "older": "Älter",
+    "more_releases": "Weitere Versionen",
+    "empty": "Noch keine Versionshinweise."
+  },
   "command": {
     "title": "Befehlspalette",
     "description": "Rechnungen, Kunden und Produkte durchsuchen und häufige Aktionen ausführen.",

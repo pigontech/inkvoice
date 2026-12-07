@@ -141,7 +141,7 @@ at. The `CHROME_PATH` variable used by older versions is gone and is ignored if 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `UPDATE_CHECK` | `true` | Show admins in the sidebar whether a newer Inkvoice release exists |
+| `UPDATE_CHECK` | `true` | Show admins in the sidebar whether a newer Inkvoice release exists, and show everyone the release notes under What's new |
 
 When enabled, the server asks the GitHub API for the latest release of
 `pigontech/inkvoice` at most once every 6 hours (once an hour after a failed
@@ -149,8 +149,17 @@ attempt) and caches the answer. Browsers never contact GitHub, and the request
 carries nothing about your install except the Inkvoice version in the
 `User-Agent` header. Owners and admins then see either "Latest" next to the
 version in the sidebar or an "Update available" link to the release on GitHub.
-Prereleases are ignored. Set `UPDATE_CHECK=false` to switch the request off;
-the sidebar then shows only the installed version.
+Prereleases are ignored.
+
+The same switch feeds **What's new** at the bottom of the sidebar. On the same
+schedule, and again right after an upgrade, the server reads the release list
+of `pigontech/inkvoice` and shows every signed-in user the notes of the
+installed release and the ones before it. Notes of newer releases wait until
+you upgrade. A badge counts the releases a user has not opened yet in that
+browser; on first use only the installed release counts.
+
+Set `UPDATE_CHECK=false` to switch both requests off; the sidebar then shows
+only the installed version and no What's new.
 
 ## Demo Mode
 

@@ -118,6 +118,21 @@
     "latest": "Al día",
     "up_to_date": "Estás al día"
   },
+  "release_notes": {
+    "title": "Novedades",
+    "title_unread": "Novedades, {{count}} nuevas",
+    "installed": "Versión instalada: Inkvoice {{version}}",
+    "release_title": "Inkvoice {{version}}",
+    "new": "Nuevo",
+    "read_more": "Leer más",
+    "earlier": "Anteriores",
+    "view_on_github": "Ver en GitHub",
+    "all_releases": "Todas las versiones en GitHub",
+    "newer": "Más reciente",
+    "older": "Más antigua",
+    "more_releases": "Más versiones",
+    "empty": "Aún no hay notas de versión."
+  },
   "command": {
     "title": "Paleta de comandos",
     "description": "Busque facturas, clientes y productos, y ejecute acciones comunes.",

@@ -118,6 +118,21 @@
     "latest": "Latest",
     "up_to_date": "Up to date"
   },
+  "release_notes": {
+    "title": "What's new",
+    "title_unread": "What's new, {{count}} new",
+    "installed": "You're running Inkvoice {{version}}",
+    "release_title": "Inkvoice {{version}}",
+    "new": "New",
+    "read_more": "Read more",
+    "earlier": "Earlier",
+    "view_on_github": "View on GitHub",
+    "all_releases": "All releases on GitHub",
+    "newer": "Newer",
+    "older": "Older",
+    "more_releases": "More releases",
+    "empty": "No release notes to show yet."
+  },
   "command": {
     "title": "Command palette",
     "description": "Search invoices, customers, products, and run common actions.",

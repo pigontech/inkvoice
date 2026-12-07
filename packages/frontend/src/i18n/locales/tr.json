@@ -118,6 +118,21 @@
     "latest": "Güncel",
     "up_to_date": "Güncel"
   },
+  "release_notes": {
+    "title": "Yenilikler",
+    "title_unread": "Yenilikler, {{count}} yeni",
+    "installed": "Kurulu sürüm: Inkvoice {{version}}",
+    "release_title": "Inkvoice {{version}}",
+    "new": "Yeni",
+    "read_more": "Devamını oku",
+    "earlier": "Daha önce",
+    "view_on_github": "GitHub'da görüntüle",
+    "all_releases": "GitHub'daki tüm sürümler",
+    "newer": "Daha yeni",
+    "older": "Daha eski",
+    "more_releases": "Diğer sürümler",
+    "empty": "Henüz gösterilecek sürüm notu yok."
+  },
   "command": {
     "title": "Komut Paleti",
     "description": "Faturaları, müşterileri, ürünleri arayın ve yaygın işlemleri çalıştırın.",

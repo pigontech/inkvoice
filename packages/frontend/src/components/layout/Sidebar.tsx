@@ -34,6 +34,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { openFeedback } from "@/components/FeedbackButton";
 import { InkvoiceIcon, InkvoiceLogo } from "@/components/InkvoiceLogo";
+import { ReleaseNotesSidebarItem } from "@/components/layout/ReleaseNotes";
 import { SidebarCompactProvider, Slot } from "@/components/layout/slot-registry";
 import {
   DropdownMenu,
@@ -342,6 +343,7 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
 
         {/* Footer: account, color scheme, version */}
         <div className="flex shrink-0 flex-col gap-2 border-t border-sidebar-border p-2">
+          <ReleaseNotesSidebarItem compact={compact} />
           <SidebarCompactProvider value={compact}>
             <Slot name="sidebar-footer" />
           </SidebarCompactProvider>

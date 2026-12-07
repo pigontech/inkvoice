@@ -1,4 +1,5 @@
 import type { EinvoiceIssue } from "@/lib/einvoice-issues";
+import type { ReleaseNotes } from "@/lib/release-notes";
 import type { UpdateCheck } from "@/lib/update-check";
 
 const API_BASE = "/api/v1";
@@ -221,6 +222,9 @@ export const api = {
 
   // Whether a newer release exists (admin only; cached server-side)
   getUpdateCheck: () => request<{ success: boolean; data: UpdateCheck }>("/settings/update-check"),
+
+  // Release notes for What's new (any signed-in user; read from GitHub and cached server-side)
+  getReleaseNotes: () => request<{ success: boolean; data: ReleaseNotes }>("/release-notes"),
 
   // What the workspace's Stripe account still lacks for SEPA Direct Debit (admin only)
   checkSepaSetup: () =>

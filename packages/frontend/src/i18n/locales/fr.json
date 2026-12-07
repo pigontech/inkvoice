@@ -118,6 +118,21 @@
     "latest": "À jour",
     "up_to_date": "À jour"
   },
+  "release_notes": {
+    "title": "Nouveautés",
+    "title_unread": "Nouveautés, {{count}} nouvelles",
+    "installed": "Version installée : Inkvoice {{version}}",
+    "release_title": "Inkvoice {{version}}",
+    "new": "Nouveau",
+    "read_more": "Lire la suite",
+    "earlier": "Plus anciennes",
+    "view_on_github": "Voir sur GitHub",
+    "all_releases": "Toutes les versions sur GitHub",
+    "newer": "Plus récente",
+    "older": "Plus ancienne",
+    "more_releases": "Autres versions",
+    "empty": "Aucune note de version pour le moment."
+  },
   "command": {
     "title": "Palette de commandes",
     "description": "Recherchez des factures, clients, produits et lancez des actions courantes.",
