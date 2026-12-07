@@ -399,17 +399,17 @@ CREATE INDEX idx_tax_definitions_active ON tax_definitions(is_active);
 - `PUT    /api/v1/templates/:id/default` — Set as default
 - `POST   /api/v1/templates/:id/preview` — Preview template with sample data
 
-### Settings
+### Settings (owners and the Admin role)
 - `GET    /api/v1/settings` — Get all settings
 - `PUT    /api/v1/settings` — Update settings (batch)
 - `POST   /api/v1/settings/logo` — Upload company logo
 
-### Users (Admin only)
+### Users (owners and the Admin role; only an owner adds, changes or removes an owner, `403 OWNER_ONLY` otherwise)
 - `GET    /api/v1/users` — List users
 - `POST   /api/v1/users` — Create user
 - `PUT    /api/v1/users/:id` — Update user
 - `DELETE /api/v1/users/:id` — Delete user
-- `PUT    /api/v1/users/:id/permissions` — Update user permissions
+- `PUT    /api/v1/users/:id/permissions` — Update legacy per-user permissions (owners only)
 
 ### Dashboard
 - `GET    /api/v1/dashboard/stats` — Overview stats (total revenue, invoice counts by status, etc.)
