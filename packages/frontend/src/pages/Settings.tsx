@@ -1534,7 +1534,7 @@ export default function Settings() {
                     value={taxForm.rate}
                     min={0}
                     max={100}
-                    decimals={2}
+                    maxDecimals={3}
                     onValueChange={(v) => setTaxField("rate", String(v))}
                     onEmpty={() => setTaxField("rate", "")}
                   />

@@ -11,7 +11,10 @@ interface NumberInputProps
   onEmpty?: () => void
   min?: number
   max?: number
+  /** Rounds to exactly this many decimals and shows them all (2 shows 19.00). */
   decimals?: number
+  /** Rounds to at most this many decimals and shows no trailing zeros (3 shows 9.975 and 19). */
+  maxDecimals?: number
   allowNegative?: boolean
   integer?: boolean
 }
@@ -36,11 +39,16 @@ function sanitize(input: string, opts: { allowNegative: boolean; integer: boolea
   return result
 }
 
-function formatForDisplay(value: number | string | undefined | null, decimals?: number): string {
+function formatForDisplay(
+  value: number | string | undefined | null,
+  decimals?: number,
+  maxDecimals?: number,
+): string {
   if (value === undefined || value === null || value === "") return ""
   const num = typeof value === "string" ? parseFloat(value) : value
   if (Number.isNaN(num)) return ""
   if (decimals !== undefined) return num.toFixed(decimals)
+  if (maxDecimals !== undefined) return String(parseFloat(num.toFixed(maxDecimals)))
   return String(num)
 }
 
@@ -51,6 +59,7 @@ function NumberInput({
   min = 0,
   max,
   decimals,
+  maxDecimals,
   allowNegative = false,
   integer = false,
   className,
@@ -59,13 +68,15 @@ function NumberInput({
   ...props
 }: NumberInputProps) {
   const isFocused = useRef(false)
-  const [displayValue, setDisplayValue] = useState(() => formatForDisplay(value, decimals))
+  const [displayValue, setDisplayValue] = useState(() =>
+    formatForDisplay(value, decimals, maxDecimals),
+  )
 
   useEffect(() => {
     if (!isFocused.current) {
-      setDisplayValue(formatForDisplay(value, decimals))
+      setDisplayValue(formatForDisplay(value, decimals, maxDecimals))
     }
-  }, [value, decimals])
+  }, [value, decimals, maxDecimals])
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     isFocused.current = true
@@ -89,8 +100,9 @@ function NumberInput({
     let final = Number.isNaN(parsed) ? min : parsed
     if (min !== undefined && final < min) final = min
     if (max !== undefined && final > max) final = max
-    if (decimals !== undefined) final = parseFloat(final.toFixed(decimals))
-    setDisplayValue(formatForDisplay(final, decimals))
+    const places = decimals ?? maxDecimals
+    if (places !== undefined) final = parseFloat(final.toFixed(places))
+    setDisplayValue(formatForDisplay(final, decimals, maxDecimals))
     onValueChange(final)
     onBlurProp?.(e)
   }
@@ -109,4 +121,4 @@ function NumberInput({
   )
 }
 
-export { NumberInput }
+export { NumberInput, formatForDisplay }

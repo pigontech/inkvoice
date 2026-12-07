@@ -21,6 +21,7 @@ import {
 } from "pdf-lib";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
+import { percent } from "../xml/en16931";
 import type { XmlInvoiceData } from "../xml/types";
 
 // Lightweight A4 renderer for the ZUGFeRD hybrid PDF. It embeds the Factur-X
@@ -551,8 +552,8 @@ function taxLabel(tax: XmlInvoiceData["tax_breakdown"][number]): string {
     };
     return zero[(tax.category_code || "").toUpperCase()] || "Umsatzsteuer 0 %";
   }
-  const rate = tax.tax_rate % 1 === 0 ? tax.tax_rate.toFixed(0) : tax.tax_rate.toFixed(2);
-  return `Umsatzsteuer ${rate} %`;
+  // Written the German way, without trailing zeros: 19 %, 5,5 %, 9,975 %.
+  return `Umsatzsteuer ${percent(tax.tax_rate).replace(".", ",")} %`;
 }
 
 function normalizeEinvoiceLocale(locale: string | null | undefined): string | undefined {
