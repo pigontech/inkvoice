@@ -162,9 +162,9 @@ function hashColor(name: string): string {
   return COLOR_PALETTE[Math.abs(h) % COLOR_PALETTE.length];
 }
 
-/** Amounts here are summed across customers, so they are shown in the base currency. */
+/** Rates are entered in the default currency, which invoices made from time also use. */
 function useTtCurrency(): string {
-  return useSettingsStore((s) => s.settings.base_currency || s.settings.currency) || "USD";
+  return useSettingsStore((s) => s.settings.currency) || "USD";
 }
 
 function ProjectDot({ color, name }: { color: string | null; name: string }) {

@@ -6,8 +6,12 @@
 
 import { getDb } from "../../database/connection";
 import { createInvoice } from "../../services/invoice.service";
+import { getAllSettings } from "../../services/settings.service";
+import { getDefaultTaxDefinition } from "../../services/tax.service";
 import type { InvoiceWithItems } from "../../types/invoice";
+import { addDays } from "../../utils/cash-discount";
 import { HttpError } from "../../utils/http-error";
+import { paymentTermsToDays } from "../../utils/payment-terms";
 
 export interface Actor {
   userId: string;
@@ -524,14 +528,21 @@ export function createInvoiceFromUnbilled(
     groups.set(key, g);
   }
 
+  // The draft starts from the same account defaults as a new invoice in the
+  // form, in the currency the rates are entered in (the default currency).
+  const settings = getAllSettings();
+  const defaultTax = getDefaultTaxDefinition();
   const items = [...groups.values()].map((g) => ({
     description: g.project_name,
     quantity: Math.round((g.seconds / 3600) * 100) / 100,
     unit_price: g.rate,
     unit: "hour",
+    tax_id: defaultTax?.id ?? null,
   }));
 
   const issueDate = input.issue_date ?? nowIso().slice(0, 10);
+  const terms = settings.default_payment_terms || null;
+  const dueDays = paymentTermsToDays(terms);
   const entryIds = rows.map((r) => r.id);
   const placeholders = entryIds.map(() => "?").join(", ");
   // The invoice and the billed flags land together or not at all, and the
@@ -541,6 +552,11 @@ export function createInvoiceFromUnbilled(
     const created = createInvoice({
       customer_id: input.customer_id,
       issue_date: issueDate,
+      due_date: dueDays !== null ? addDays(issueDate, dueDays) : null,
+      payment_terms: terms,
+      notes: settings.default_notes || null,
+      currency: settings.currency || "USD",
+      prices_include_tax: settings.prices_include_tax === "true",
       items,
     });
     const claim = db.run(

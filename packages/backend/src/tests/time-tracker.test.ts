@@ -30,6 +30,12 @@ import {
   permanentlyDeleteInvoice,
   restoreInvoice,
 } from "../services/invoice.service";
+import { getAllSettings, updateSettings } from "../services/settings.service";
+import {
+  createTaxDefinition,
+  getDefaultTaxDefinition,
+  setDefaultTaxDefinition,
+} from "../services/tax.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-time-tracker.db";
@@ -222,6 +228,45 @@ describe("time-tracker summary scoping", () => {
     const adminRows = getSummary(admin).filter((r) => r.project_id === projectId);
     expect(adminRows).toHaveLength(1);
     expect(adminRows[0].total_seconds).toBe(2700);
+  });
+});
+
+describe("time-tracker invoice defaults", () => {
+  test("a draft from time gets the default currency, terms, due date, notes and tax", () => {
+    const db = getDb();
+    const before = getAllSettings();
+    const previousTax = getDefaultTaxDefinition();
+    const tax = createTaxDefinition({ name: "USt", rate: 19 });
+    setDefaultTaxDefinition(tax.id);
+    updateSettings({ currency: "EUR", default_payment_terms: "Net 14", default_notes: "Thanks!" });
+    try {
+      const customerId = crypto.randomBytes(16).toString("hex");
+      db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Euro Co"]);
+      const project = createProject({ name: "Euro", customer_id: customerId, default_rate: 90 });
+      createEntry(admin.userId, {
+        project_id: project.id,
+        started_at: secondsAgo(7200),
+        duration_seconds: 3600,
+      });
+
+      const invoice = createInvoiceFromUnbilled(
+        { customer_id: customerId, issue_date: "2026-12-01" },
+        admin,
+      )?.invoice;
+      expect(invoice?.currency).toBe("EUR");
+      expect(invoice?.payment_terms).toBe("Net 14");
+      expect(invoice?.due_date).toBe("2026-12-15");
+      expect(invoice?.notes).toBe("Thanks!");
+      expect(invoice?.items[0].tax_id).toBe(tax.id);
+      expect(invoice?.total).toBe(107.1);
+    } finally {
+      updateSettings({
+        currency: before.currency,
+        default_payment_terms: before.default_payment_terms ?? "",
+        default_notes: before.default_notes ?? "",
+      });
+      setDefaultTaxDefinition(previousTax?.id ?? null);
+    }
   });
 });
 

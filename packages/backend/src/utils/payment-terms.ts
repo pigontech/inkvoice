@@ -26,6 +26,18 @@ const PRESET_TEXT: Record<string, { onReceipt: string; net: (days: number) => st
 };
 
 /**
+ * Days until payment is due for preset terms, as the frontend's
+ * `paymentTermsToDays` reads them: 0 for "Due on receipt", N for "Net N", and
+ * null for custom terms.
+ */
+export function paymentTermsToDays(terms: string | null | undefined): number | null {
+  const trimmed = (terms ?? "").trim();
+  if (/^due on receipt$/i.test(trimmed)) return 0;
+  const net = trimmed.match(/^net\s+(\d+)$/i);
+  return net ? Number.parseInt(net[1], 10) : null;
+}
+
+/**
  * Payment terms as a document in `locale` (a BCP 47 tag such as "de-DE")
  * prints them. The same strings count as presets as in the frontend's
  * `paymentTermsToDays`: "Due on receipt" and "Net <days>", in any case.
