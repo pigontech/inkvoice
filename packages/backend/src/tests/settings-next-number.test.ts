@@ -7,6 +7,7 @@ import { createApp } from "../app";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { setStripeConfiguredChecker } from "../services/stripe.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-settings-next-number.db";
@@ -140,10 +141,37 @@ describe("next number", () => {
 });
 
 describe("payment keys", () => {
+  // Other test files set gateway keys in the same process, so this test sets
+  // its own and puts the old values back.
+  const KEYS = [
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "PAYPAL_CLIENT_ID",
+    "PAYPAL_SECRET",
+    "PAYPAL_WEBHOOK_ID",
+  ] as const;
+
   test("settings say whether each gateway has its keys", async () => {
-    const data = await storedSettings();
-    // The test environment sets no Stripe or PayPal keys.
-    expect(data.stripe_configured).toBe("false");
-    expect(data.paypal_configured).toBe("false");
+    const saved = KEYS.map((key) => [key, process.env[key]] as const);
+    setStripeConfiguredChecker(null);
+    try {
+      for (const key of KEYS) delete process.env[key];
+      resetEnvCache();
+      const without = await storedSettings();
+      expect(without.stripe_configured).toBe("false");
+      expect(without.paypal_configured).toBe("false");
+
+      for (const key of KEYS) process.env[key] = `test-${key.toLowerCase()}`;
+      resetEnvCache();
+      const withKeys = await storedSettings();
+      expect(withKeys.stripe_configured).toBe("true");
+      expect(withKeys.paypal_configured).toBe("true");
+    } finally {
+      for (const [key, value] of saved) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      resetEnvCache();
+    }
   });
 });
