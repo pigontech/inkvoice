@@ -117,6 +117,14 @@ export const REGION_PRESETS: RegionPreset[] = [
     date_format: "dd.MM.yyyy",
     default_tax: { name: "MVA", rate: 25 },
   },
+  {
+    country: "IN",
+    label: "India",
+    currency: "INR",
+    locale: "en-IN",
+    date_format: "dd/MM/yyyy",
+    default_tax: { name: "GST", rate: 18 },
+  },
 ];
 
 export function findPresetByCountry(country: string): RegionPreset | undefined {
