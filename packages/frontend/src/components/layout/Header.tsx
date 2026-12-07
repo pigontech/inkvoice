@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCommandPalette } from "@/components/CommandPalette";
 import { NotificationsDropdown } from "@/components/layout/NotificationsDropdown";
 import { usePageTrailStore } from "@/components/layout/page-trail";
+import { Slot } from "@/components/layout/slot-registry";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -203,6 +204,7 @@ export function Header({ onToggleSidebar }: HeaderProps) {
               </DropdownMenuContent>
             </DropdownMenu>
 
+            <Slot name="header-right" />
             <NotificationsDropdown />
           </div>
         </div>
