@@ -6,10 +6,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import {
   isEmailConfigured,
+  type MailDelivery,
   type OutgoingEmail,
   type SendEmailResult,
   sendEmail,
   setFallbackMailSender,
+  setMailDeliveryListener,
   setTenantSmtpResolver,
 } from "../services/email.service";
 import { resetEnvCache } from "../utils/env";
@@ -30,6 +32,7 @@ afterAll(() => {
 afterEach(() => {
   setFallbackMailSender(null);
   setTenantSmtpResolver(null);
+  setMailDeliveryListener(null);
 });
 
 function fallback(available: boolean, answer: SendEmailResult | null) {
@@ -90,5 +93,50 @@ describe("fallback mail sender", () => {
     const result = await sendEmail(message);
     expect(result.success).toBe(false);
     expect(received).toEqual([]);
+  });
+});
+
+describe("delivery listener", () => {
+  function listen(): MailDelivery[] {
+    const heard: MailDelivery[] = [];
+    setMailDeliveryListener((delivery) => heard.push(delivery));
+    return heard;
+  }
+
+  test("hears each email the fallback took, sent or refused", async () => {
+    const heard = listen();
+    fallback(true, { success: true });
+    await sendEmail(message);
+    fallback(true, { success: false, error: "Monthly limit reached" });
+    await sendEmail(message);
+    expect(heard.map((d) => [d.via, d.result])).toEqual([
+      ["fallback", { success: true }],
+      ["fallback", { success: false, error: "Monthly limit reached" }],
+    ]);
+    expect(heard[0].message).toEqual(message);
+  });
+
+  test("hears nothing when no sender could take the email", async () => {
+    const heard = listen();
+    fallback(true, null);
+    await sendEmail(message);
+    expect(heard).toEqual([]);
+  });
+
+  test("hears a mail server's failure", async () => {
+    const heard = listen();
+    setTenantSmtpResolver(async () => ({ host: "127.0.0.1", port: 1, secure: false }));
+    await sendEmail(message);
+    expect(heard).toHaveLength(1);
+    expect(heard[0].via).toBe("smtp");
+    expect(heard[0].result.success).toBe(false);
+  });
+
+  test("a listener that throws never fails the send", async () => {
+    setMailDeliveryListener(() => {
+      throw new Error("log is down");
+    });
+    fallback(true, { success: true });
+    expect(await sendEmail(message)).toEqual({ success: true });
   });
 });

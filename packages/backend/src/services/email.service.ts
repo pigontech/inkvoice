@@ -14,6 +14,10 @@ import { getEnv } from "../utils/env";
 // SMTP server of its own (for example through the host's mail service). It is
 // consulted only when no SMTP configuration resolves. A standalone install has
 // none registered. Mirrors setTenantSmtpResolver and setSystemMailSender.
+//
+// Extension point: `setMailDeliveryListener` hears what became of every email
+// a mail server or the fallback sender took, so a host can keep a delivery log
+// and send a failed one again. A standalone install has none registered.
 
 export interface ResolvedSmtp {
   host: string;
@@ -75,6 +79,30 @@ let fallbackMailSender: FallbackMailSender | null = null;
 /** A hosting deployment registers this to send for workspaces without SMTP. */
 export function setFallbackMailSender(sender: FallbackMailSender | null): void {
   fallbackMailSender = sender;
+}
+
+/** One email a mail server ("smtp") or the fallback sender took, and how it went. */
+export interface MailDelivery {
+  via: "smtp" | "fallback";
+  message: OutgoingEmail;
+  result: SendEmailResult;
+}
+
+export type MailDeliveryListener = (delivery: MailDelivery) => void;
+
+let mailDeliveryListener: MailDeliveryListener | null = null;
+
+/** A hosting deployment registers this to log deliveries. It runs in the send's context. */
+export function setMailDeliveryListener(listener: MailDeliveryListener | null): void {
+  mailDeliveryListener = listener;
+}
+
+function reportDelivery(delivery: MailDelivery): void {
+  try {
+    mailDeliveryListener?.(delivery);
+  } catch {
+    // A log that fails must never fail the send it describes.
+  }
 }
 
 // Process-wide cache for the env-based (self-hosted) transporter.
@@ -148,6 +176,7 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
   const result = await getTransporterForActiveContext();
   if (!result) {
     const sent = fallbackMailSender ? await fallbackMailSender.send(opts) : null;
+    if (sent) reportDelivery({ via: "fallback", message: opts, result: sent });
     return sent ?? { success: false, error: "SMTP is not configured" };
   }
 
@@ -157,6 +186,7 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
     (cfg.fromName ? `"${cfg.fromName}" <${cfg.fromAddress}>` : cfg.fromAddress) ||
     cfg.user;
 
+  let sent: SendEmailResult;
   try {
     await transporter.sendMail({
       from,
@@ -172,10 +202,12 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
         contentType: a.contentType,
       })),
     });
-    return { success: true };
+    sent = { success: true };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Failed to send email" };
+    sent = { success: false, error: err instanceof Error ? err.message : "Failed to send email" };
   }
+  reportDelivery({ via: "smtp", message: opts, result: sent });
+  return sent;
 }
 
 export async function testConnection(): Promise<
