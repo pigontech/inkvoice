@@ -10,7 +10,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n";
-import { detectDefaultCountry, findPresetByCountry, REGION_PRESETS } from "@/i18n/region-presets";
+import {
+  detectDefaultCountry,
+  findPresetByCountry,
+  onboardingNumberFormat,
+  onboardingRegion,
+  REGION_PRESETS,
+  reportingFollowsCurrency,
+} from "@/i18n/region-presets";
 import { formatApiError } from "@/lib/format-api-error";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -30,14 +37,12 @@ export default function OnboardingWizard() {
       : "",
   );
   const [country, setCountry] = useState<string>(() => detectDefaultCountry());
-  const initialPreset = findPresetByCountry(country);
-  const [currency, setCurrency] = useState(
-    initialSettings.currency || initialPreset?.currency || "USD",
+  const [initialRegion] = useState(() =>
+    onboardingRegion(initialSettings, findPresetByCountry(country)),
   );
-  const [locale, setLocale] = useState(initialSettings.locale || initialPreset?.locale || "en-US");
-  const [dateFormat, setDateFormat] = useState(
-    initialSettings.date_format || initialPreset?.date_format || "MM/dd/yyyy",
-  );
+  const [currency, setCurrency] = useState(initialRegion.currency);
+  const [locale, setLocale] = useState(initialRegion.locale);
+  const [dateFormat, setDateFormat] = useState(initialRegion.date_format);
   const [logo, setLogo] = useState<string | null>(initialSettings.company_logo || null);
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -62,8 +67,15 @@ export default function OnboardingWizard() {
       if (companyName) settingsUpdate.company_name = companyName;
       // The business country (e-invoices need it); keep one set earlier.
       if (country && !initialSettings.company_country) settingsUpdate.company_country = country;
-      if (currency) settingsUpdate.currency = currency;
-      if (locale) settingsUpdate.locale = locale;
+      if (currency) {
+        settingsUpdate.currency = currency;
+        if (reportingFollowsCurrency(initialSettings)) settingsUpdate.base_currency = currency;
+      }
+      if (locale) {
+        settingsUpdate.locale = locale;
+        const numberFormat = onboardingNumberFormat(initialSettings, locale);
+        if (numberFormat) settingsUpdate.number_format = numberFormat;
+      }
       if (dateFormat) settingsUpdate.date_format = dateFormat;
       await api.updateSettings(settingsUpdate);
 

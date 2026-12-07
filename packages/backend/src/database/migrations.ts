@@ -1289,6 +1289,20 @@ const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 42,
+    name: "date_format_settings_tokens",
+    up: (db) => {
+      // Onboarding saved date formats with lowercase tokens (dd/MM/yyyy),
+      // which the Settings list doesn't offer, so Settings showed YYYY-MM-DD
+      // while documents printed 31/12/2026. Store them the way Settings does.
+      db.run(
+        `UPDATE settings SET value = REPLACE(REPLACE(value, 'dd', 'DD'), 'yyyy', 'YYYY')
+         WHERE key = 'date_format'
+           AND value IN ('dd.MM.yyyy', 'dd/MM/yyyy', 'dd-MM-yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd')`,
+      );
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

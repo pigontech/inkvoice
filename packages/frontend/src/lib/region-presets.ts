@@ -2,8 +2,7 @@
  * The regions the General settings offer, with the date and number formats
  * each one usually writes. Picking a region presets the two formats, which
  * stay editable. A format the options can't express is left out, so picking
- * that region keeps the current one (Swiss numbers use an apostrophe, Dutch
- * dates a hyphen).
+ * that region keeps the current one (Swiss numbers use an apostrophe).
  */
 export const REGION_PRESETS: Record<string, { date?: string; number?: string }> = {
   "cs-CZ": { date: "DD.MM.YYYY", number: "1 000,00" },
@@ -27,7 +26,7 @@ export const REGION_PRESETS: Record<string, { date?: string; number?: string }> 
   "it-IT": { date: "DD/MM/YYYY", number: "1.000,00" },
   "nb-NO": { date: "DD.MM.YYYY", number: "1 000,00" },
   "nl-BE": { date: "DD/MM/YYYY", number: "1.000,00" },
-  "nl-NL": { number: "1.000,00" },
+  "nl-NL": { date: "DD-MM-YYYY", number: "1.000,00" },
   "pl-PL": { date: "DD.MM.YYYY", number: "1 000,00" },
   "pt-BR": { date: "DD/MM/YYYY", number: "1.000,00" },
   "pt-PT": { date: "DD/MM/YYYY", number: "1 000,00" },

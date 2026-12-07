@@ -13,9 +13,10 @@ export function toIsoDate(d: Date): string {
 }
 
 /**
- * Format an ISO date string using the workspace's `date_format` pattern (both
- * `DD.MM.YYYY` from Settings and `dd.MM.yyyy` from onboarding presets) or a
- * per-document/customer `localeOverride`.
+ * Format an ISO date string using the workspace's `date_format` pattern
+ * (`DD.MM.YYYY` as Settings stores it; lowercase `dd.MM.yyyy`, which older
+ * versions of onboarding saved, reads the same) or a per-document/customer
+ * `localeOverride`.
  *
  * When `dateFormat` is configured, it wins over `localeOverride` so e.g.
  * `DD.MM.YYYY` renders `26.11.2026` instead of `26. Nov. 2026`.

@@ -201,7 +201,8 @@ export async function seed(): Promise<void> {
       ["company_tax_id", ""],
       ["company_logo", ""],
       ["currency", "USD"],
-      ["base_currency", "USD"],
+      // Empty: reports use the default currency until one is chosen.
+      ["base_currency", ""],
       ["exchange_rate_auto_fetch", "false"],
       ["tax_label", "Tax"],
       ["invoice_number_pattern", "INV-{YYYY}-{SEQ4}"],

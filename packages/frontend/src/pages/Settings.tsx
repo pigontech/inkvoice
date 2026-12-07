@@ -589,6 +589,7 @@ export default function Settings() {
                     <option value="YYYY-MM-DD">YYYY-MM-DD (2026-12-31)</option>
                     <option value="DD.MM.YYYY">DD.MM.YYYY (31.12.2026)</option>
                     <option value="DD/MM/YYYY">DD/MM/YYYY (31/12/2026)</option>
+                    <option value="DD-MM-YYYY">DD-MM-YYYY (31-12-2026)</option>
                     <option value="MM/DD/YYYY">MM/DD/YYYY (12/31/2026)</option>
                   </NativeSelect>
                 </FormField>

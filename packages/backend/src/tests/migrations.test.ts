@@ -301,8 +301,26 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 41", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(41);
+  test("migrations reach version 42", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(42);
+  });
+
+  test("version 42 stores onboarding's date formats the way Settings lists them", () => {
+    runWith(db, () => runMigrations());
+    for (const [saved, expected] of [
+      ["dd.MM.yyyy", "DD.MM.YYYY"],
+      ["dd/MM/yyyy", "DD/MM/YYYY"],
+      ["dd-MM-yyyy", "DD-MM-YYYY"],
+      ["MM/dd/yyyy", "MM/DD/YYYY"],
+      ["yyyy-MM-dd", "YYYY-MM-DD"],
+      ["DD.MM.YYYY", "DD.MM.YYYY"],
+    ]) {
+      db.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('date_format', ?)", [saved]);
+      db.run("DELETE FROM schema_migrations WHERE version >= 42");
+      runWith(db, () => runMigrations());
+      const row = db.query("SELECT value FROM settings WHERE key = 'date_format'").get();
+      expect(row).toEqual({ value: expected });
+    }
   });
 
   test("version 41 marks the tax definition with the typed default rate", () => {

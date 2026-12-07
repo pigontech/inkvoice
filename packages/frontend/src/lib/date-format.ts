@@ -2,7 +2,8 @@ import { addDaysIso, todayIso } from "@/lib/date";
 
 /**
  * Date fields show and read dates in the business date format from Settings.
- * Settings stores "DD.MM.YYYY" and onboarding "dd.MM.yyyy"; both read the same.
+ * Settings stores "DD.MM.YYYY"; "dd.MM.yyyy", which older onboarding saved, reads
+ * the same.
  */
 export const DEFAULT_DATE_FORMAT = "YYYY-MM-DD";
 
