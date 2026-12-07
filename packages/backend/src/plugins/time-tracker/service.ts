@@ -6,6 +6,7 @@
 
 import { getDb } from "../../database/connection";
 import { createInvoice } from "../../services/invoice.service";
+import { getSetting } from "../../services/settings.service";
 import type { InvoiceWithItems } from "../../types/invoice";
 import { HttpError } from "../../utils/http-error";
 
@@ -532,6 +533,12 @@ export function createInvoiceFromUnbilled(
   }));
 
   const issueDate = input.issue_date ?? nowIso().slice(0, 10);
+  // Same default as a new invoice in the form: the customer's currency, else
+  // the default invoice currency setting.
+  const customer = db
+    .query("SELECT currency FROM customers WHERE id = ?")
+    .get(input.customer_id) as { currency: string | null } | null;
+  const currency = customer?.currency || getSetting("currency") || "USD";
   const entryIds = rows.map((r) => r.id);
   const placeholders = entryIds.map(() => "?").join(", ");
   // The invoice and the billed flags land together or not at all, and the
@@ -541,6 +548,7 @@ export function createInvoiceFromUnbilled(
     const created = createInvoice({
       customer_id: input.customer_id,
       issue_date: issueDate,
+      currency,
       items,
     });
     const claim = db.run(

@@ -30,6 +30,7 @@ import {
   permanentlyDeleteInvoice,
   restoreInvoice,
 } from "../services/invoice.service";
+import { getSetting, updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-time-tracker.db";
@@ -278,6 +279,46 @@ describe("time-tracker billing follows the invoice", () => {
       .query("SELECT is_billed, invoice_id FROM tt_time_entries WHERE id = ?")
       .get(entry.id) as { is_billed: number; invoice_id: string };
     expect(row).toEqual({ is_billed: 1, invoice_id: second?.invoice.id as string });
+  });
+});
+
+describe("time-tracker invoice currency", () => {
+  function billableCustomer(name: string, currency: string | null): string {
+    const customerId = crypto.randomBytes(16).toString("hex");
+    getDb().run("INSERT INTO customers (id, name, currency) VALUES (?, ?, ?)", [
+      customerId,
+      name,
+      currency,
+    ]);
+    const project = createProject({ name, customer_id: customerId, default_rate: 80 });
+    createEntry(admin.userId, {
+      project_id: project.id,
+      started_at: secondsAgo(7200),
+      duration_seconds: 3600,
+    });
+    return customerId;
+  }
+
+  test("uses the default invoice currency, not USD", () => {
+    const previous = getSetting("currency") ?? "USD";
+    updateSettings({ currency: "EUR" });
+    try {
+      const result = createInvoiceFromUnbilled(
+        { customer_id: billableCustomer("Euro Co", null) },
+        admin,
+      );
+      expect(result?.invoice.currency).toBe("EUR");
+    } finally {
+      updateSettings({ currency: previous });
+    }
+  });
+
+  test("a customer's own currency wins over the default", () => {
+    const result = createInvoiceFromUnbilled(
+      { customer_id: billableCustomer("Pound Co", "GBP") },
+      admin,
+    );
+    expect(result?.invoice.currency).toBe("GBP");
   });
 });
 
