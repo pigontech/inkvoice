@@ -38,10 +38,12 @@ function CopyRow({ value }: { value: string }) {
 interface SetupBlockProps {
   /** Starts open, as when the keys are missing. */
   open: boolean;
-  envVars: string[];
-  webhookUrl: string;
+  /** Left out where an overlay holds the keys instead of the environment. */
+  envVars?: string[];
+  /** Left out where an overlay shows its own webhook URL. */
+  webhookUrl?: string;
   events: string[];
-  docsHref: string;
+  docsHref?: string;
 }
 
 /** How to set a payment provider up: its variables, webhook URL and events, each to copy. */
@@ -57,20 +59,24 @@ export function SetupBlock({ open, envVars, webhookUrl, events, docsHref }: Setu
         {t("settings.payment_setup")}
       </summary>
       <div className="space-y-3 border-t border-border px-3 py-3">
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold">{t("settings.payment_setup_env")}</p>
-          <ul className="grid gap-1.5 sm:grid-cols-2">
-            {envVars.map((name) => (
-              <CopyRow key={name} value={name} />
-            ))}
-          </ul>
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold">{t("settings.payment_setup_webhook_url")}</p>
-          <ul>
-            <CopyRow value={webhookUrl} />
-          </ul>
-        </div>
+        {envVars && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold">{t("settings.payment_setup_env")}</p>
+            <ul className="grid gap-1.5 sm:grid-cols-2">
+              {envVars.map((name) => (
+                <CopyRow key={name} value={name} />
+              ))}
+            </ul>
+          </div>
+        )}
+        {webhookUrl && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold">{t("settings.payment_setup_webhook_url")}</p>
+            <ul>
+              <CopyRow value={webhookUrl} />
+            </ul>
+          </div>
+        )}
         <div className="space-y-1.5">
           <p className="text-xs font-semibold">{t("settings.payment_setup_events")}</p>
           <ul className="grid gap-1.5 sm:grid-cols-2">
@@ -79,15 +85,17 @@ export function SetupBlock({ open, envVars, webhookUrl, events, docsHref }: Setu
             ))}
           </ul>
         </div>
-        <a
-          href={docsHref}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-        >
-          {t("settings.payment_setup_guide")}
-          <ExternalLink aria-hidden="true" className="size-3" />
-        </a>
+        {docsHref && (
+          <a
+            href={docsHref}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            {t("settings.payment_setup_guide")}
+            <ExternalLink aria-hidden="true" className="size-3" />
+          </a>
+        )}
       </div>
     </details>
   );

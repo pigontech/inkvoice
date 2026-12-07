@@ -10,7 +10,10 @@
 //                        useSidebarCompact() to follow the collapsed rail)
 //   - login-oauth       (above the login form — alternative sign-in methods)
 //   - login-footer      (below the login form — e.g. a sign-up link)
-//   - settings-payments (top of the Settings → Payments tab)
+//   - settings-payments (top of the Settings → Payments tab; when filled, the
+//                        overlay holds the gateway keys, so the notes about
+//                        environment variables go, and so does PayPal unless
+//                        its keys are set)
 //   - settings-email    (top of the Settings → Email tab; when filled, it owns
 //                        the SMTP status and test email, replacing the
 //                        environment-variable hint)

@@ -295,6 +295,9 @@ export default function Settings() {
   ];
   const stripeConfigured = settings.stripe_configured === "true";
   const paypalConfigured = settings.paypal_configured === "true";
+  // An overlay that fills the settings-payments slot holds the gateway keys
+  // itself, so the notes about environment variables don't apply there.
+  const overlayPayments = hasSlot("settings-payments");
   // Where payment providers send their webhooks: the public address if set.
   const webhookBase = (settings.public_url || window.location.origin).replace(/\/+$/, "");
   // The one-click periods, plus a stored period they don't include.
@@ -1708,12 +1711,16 @@ export default function Settings() {
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-sm">{t("settings.stripe_title")}</CardTitle>
-              <CardAction>
-                <KeysBadge configured={stripeConfigured} />
-              </CardAction>
+              {!overlayPayments && (
+                <CardAction>
+                  <KeysBadge configured={stripeConfigured} />
+                </CardAction>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">{t("settings.stripe_info")}</p>
+              {!overlayPayments && (
+                <p className="text-sm text-muted-foreground">{t("settings.stripe_info")}</p>
+              )}
               <label className="flex items-center gap-2 text-sm has-disabled:opacity-60">
                 <Checkbox
                   checked={settings.stripe_enabled === "true"}
@@ -1750,8 +1757,12 @@ export default function Settings() {
               <SepaSetupNotice enabled={settings.stripe_sepa_enabled === "true"} />
               <SetupBlock
                 open={!stripeConfigured}
-                envVars={["STRIPE_SECRET_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET"]}
-                webhookUrl={`${webhookBase}/api/v1/webhooks/stripe`}
+                envVars={
+                  overlayPayments
+                    ? undefined
+                    : ["STRIPE_SECRET_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET"]
+                }
+                webhookUrl={overlayPayments ? undefined : `${webhookBase}/api/v1/webhooks/stripe`}
                 events={[
                   "checkout.session.completed",
                   "checkout.session.async_payment_succeeded",
@@ -1759,41 +1770,46 @@ export default function Settings() {
                   "payment_intent.succeeded",
                   "payment_intent.payment_failed",
                 ]}
-                docsHref="https://docs.inkvoice.app/features/payments#stripe"
+                docsHref={
+                  overlayPayments ? undefined : "https://docs.inkvoice.app/features/payments#stripe"
+                }
               />
             </CardContent>
           </Card>
-          <Card className="mt-4">
-            <CardHeader>
-              <CardTitle className="text-sm">{t("settings.paypal_title")}</CardTitle>
-              <CardAction>
-                <KeysBadge configured={paypalConfigured} />
-              </CardAction>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">{t("settings.paypal_info")}</p>
-              <label className="flex items-center gap-2 text-sm has-disabled:opacity-60">
-                <Checkbox
-                  checked={settings.paypal_enabled === "true"}
-                  disabled={!paypalConfigured && settings.paypal_enabled !== "true"}
-                  onCheckedChange={(checked) =>
-                    setSettings({
-                      ...settings,
-                      paypal_enabled: checked ? "true" : "false",
-                    })
-                  }
+          {/* Without its own keys an overlay can't take PayPal, so the card would be a dead switch. */}
+          {(!overlayPayments || paypalConfigured) && (
+            <Card className="mt-4">
+              <CardHeader>
+                <CardTitle className="text-sm">{t("settings.paypal_title")}</CardTitle>
+                <CardAction>
+                  <KeysBadge configured={paypalConfigured} />
+                </CardAction>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">{t("settings.paypal_info")}</p>
+                <label className="flex items-center gap-2 text-sm has-disabled:opacity-60">
+                  <Checkbox
+                    checked={settings.paypal_enabled === "true"}
+                    disabled={!paypalConfigured && settings.paypal_enabled !== "true"}
+                    onCheckedChange={(checked) =>
+                      setSettings({
+                        ...settings,
+                        paypal_enabled: checked ? "true" : "false",
+                      })
+                    }
+                  />
+                  {t("settings.paypal_enable")}
+                </label>
+                <SetupBlock
+                  open={!paypalConfigured}
+                  envVars={["PAYPAL_CLIENT_ID", "PAYPAL_SECRET", "PAYPAL_WEBHOOK_ID", "PAYPAL_ENV"]}
+                  webhookUrl={`${webhookBase}/api/v1/webhooks/paypal`}
+                  events={["CHECKOUT.ORDER.APPROVED"]}
+                  docsHref="https://docs.inkvoice.app/features/payments#paypal"
                 />
-                {t("settings.paypal_enable")}
-              </label>
-              <SetupBlock
-                open={!paypalConfigured}
-                envVars={["PAYPAL_CLIENT_ID", "PAYPAL_SECRET", "PAYPAL_WEBHOOK_ID", "PAYPAL_ENV"]}
-                webhookUrl={`${webhookBase}/api/v1/webhooks/paypal`}
-                events={["CHECKOUT.ORDER.APPROVED"]}
-                docsHref="https://docs.inkvoice.app/features/payments#paypal"
-              />
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
         <TabsContent value="reminders" className="max-w-3xl">
           <ReminderRulesCard
