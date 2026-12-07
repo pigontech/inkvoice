@@ -19,10 +19,11 @@ import { cn, formatCurrency } from "@/lib/utils";
 /**
  * Line layout, driven by the width of the items card (container `items`):
  * narrow puts the item on its own line, then quantity and price, then tax and
- * amount; from 600px it is one spreadsheet-like row.
+ * amount; from 640px it is one spreadsheet-like row. The quantity column
+ * holds the number and its unit, so it is wide enough for both.
  */
 export const LINE_GRID =
-  "grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_1.75rem] gap-x-2 gap-y-2 [grid-template-areas:'drag_item_item_remove'_'._qty_price_.'_'._tax_amount_.'] @min-[600px]/items:grid-cols-[1rem_minmax(0,1fr)_7.25rem_6rem_7rem_5.75rem_1.75rem] @min-[600px]/items:[grid-template-areas:'drag_item_qty_price_tax_amount_remove']";
+  "grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_1.75rem] gap-x-2 gap-y-2 [grid-template-areas:'drag_item_item_remove'_'._qty_price_.'_'._tax_amount_.'] @min-[640px]/items:grid-cols-[1rem_minmax(0,1fr)_9.25rem_6rem_7rem_5.75rem_1.75rem] @min-[640px]/items:[grid-template-areas:'drag_item_qty_price_tax_amount_remove']";
 
 export type LineField = "description" | "quantity" | "unit" | "unit_price" | "tax_id";
 
@@ -101,7 +102,7 @@ export function LineItemRow({
         position: isDragging ? "relative" : undefined,
       }}
       className={cn(
-        "border-b border-border py-2.5 last:border-b-0 @min-[600px]/items:border-b-0 @min-[600px]/items:py-1",
+        "border-b border-border py-2.5 last:border-b-0 @min-[640px]/items:border-b-0 @min-[640px]/items:py-1",
         isDragging && "opacity-50",
       )}
       onKeyDown={handleKeyDown}
@@ -136,7 +137,7 @@ export function LineItemRow({
         <div className="min-w-0 [grid-area:qty]">
           <label
             htmlFor={fieldId("qty")}
-            className="mb-1 block text-xs text-muted-foreground @min-[600px]/items:sr-only"
+            className="mb-1 block text-xs text-muted-foreground @min-[640px]/items:sr-only"
           >
             {t("invoices.qty")}
           </label>
@@ -147,13 +148,13 @@ export function LineItemRow({
               min={0}
               onValueChange={(v) => onUpdate(index, "quantity", v)}
               aria-invalid={!!errors[`item_${index}_quantity`]}
-              className="min-w-0 rounded-r-none text-right"
+              className="min-w-14 flex-1 rounded-r-none text-right"
             />
             <NativeSelect
               value={item.unit}
               onChange={(e) => onUpdate(index, "unit", e.target.value)}
               aria-label={t("invoices.unit")}
-              className="w-auto max-w-[5.5rem] shrink-0 rounded-l-none border-l-0 pr-6 pl-2 text-xs text-muted-foreground"
+              className="field-sizing-content w-auto max-w-[5.5rem] min-w-0 rounded-l-none border-l-0 pr-6 pl-2 text-xs text-muted-foreground"
             >
               {LINE_UNITS.map((unit) => (
                 <option key={unit} value={unit}>
@@ -167,7 +168,7 @@ export function LineItemRow({
         <div className="min-w-0 [grid-area:price]">
           <label
             htmlFor={fieldId("price")}
-            className="mb-1 block text-xs text-muted-foreground @min-[600px]/items:sr-only"
+            className="mb-1 block text-xs text-muted-foreground @min-[640px]/items:sr-only"
           >
             {t("invoice_form.col_price")}
           </label>
@@ -185,7 +186,7 @@ export function LineItemRow({
         <div className="min-w-0 [grid-area:tax]">
           <label
             htmlFor={fieldId("tax")}
-            className="mb-1 block text-xs text-muted-foreground @min-[600px]/items:sr-only"
+            className="mb-1 block text-xs text-muted-foreground @min-[640px]/items:sr-only"
           >
             {t("invoices.tax")}
           </label>
@@ -209,8 +210,8 @@ export function LineItemRow({
           </NativeSelect>
         </div>
 
-        <div className="flex h-8 items-center justify-end gap-2 self-end text-sm font-semibold tabular-nums [grid-area:amount] @min-[600px]/items:self-auto">
-          <span className="font-normal text-muted-foreground @min-[600px]/items:sr-only">
+        <div className="flex h-8 items-center justify-end gap-2 self-end text-sm font-semibold tabular-nums [grid-area:amount] @min-[640px]/items:self-auto">
+          <span className="font-normal text-muted-foreground @min-[640px]/items:sr-only">
             {t("invoice_form.col_amount")}
           </span>
           {formatCurrency(item.quantity * item.unit_price, currency)}

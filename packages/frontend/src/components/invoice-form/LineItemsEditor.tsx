@@ -67,7 +67,7 @@ export function LineItemsEditor({
           aria-hidden="true"
           className={cn(
             LINE_GRID,
-            "hidden border-b border-border pb-2 text-xs font-medium text-muted-foreground @min-[600px]/items:grid",
+            "hidden border-b border-border pb-2 text-xs font-medium text-muted-foreground @min-[640px]/items:grid",
           )}
         >
           <span className="[grid-area:item]">{t("invoice_form.col_item")}</span>
@@ -85,7 +85,7 @@ export function LineItemsEditor({
             items={items.map((item) => item._key)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="@min-[600px]/items:pt-1.5">
+            <div className="@min-[640px]/items:pt-1.5">
               {items.map((item, i) => (
                 <LineItemRow
                   key={item._key}
