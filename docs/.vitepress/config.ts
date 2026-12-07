@@ -32,6 +32,7 @@ export default defineConfig({
           { text: "Getting Started", link: "/guide/getting-started" },
           { text: "Configuration", link: "/guide/configuration" },
           { text: "Deployment", link: "/guide/deployment" },
+          { text: "Moving from Cloud", link: "/guide/move-from-cloud" },
         ],
       },
       {
