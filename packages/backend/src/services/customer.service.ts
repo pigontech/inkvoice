@@ -143,7 +143,7 @@ export function getCustomer(id: string):
     .query(`
     SELECT COUNT(*) as invoice_count, COALESCE(SUM(total), 0) as total_revenue,
            MAX(issue_date) as last_invoice_date
-    FROM invoices WHERE customer_id = ?
+    FROM invoices WHERE customer_id = ? AND deleted_at IS NULL
   `)
     .get(id) as { invoice_count: number; total_revenue: number; last_invoice_date: string | null };
 
