@@ -32,6 +32,7 @@ import { products } from "./routes/products";
 import { publicRoutes } from "./routes/public";
 import { quotes } from "./routes/quotes";
 import { recurring } from "./routes/recurring";
+import { releaseNotes } from "./routes/release-notes";
 import { reminders } from "./routes/reminders";
 import { reports } from "./routes/reports";
 import { searchRoutes } from "./routes/search";
@@ -194,6 +195,7 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.route("/api/v1/outgoing-webhooks", outgoingWebhooks);
   app.route("/api/v1/api-tokens", apiTokens);
   app.route("/api/v1/tags", tags);
+  app.route("/api/v1/release-notes", releaseNotes);
   // MCP server for AI assistants; its tools call the routes above through the app.
   app.route(
     "/api/v1/mcp",

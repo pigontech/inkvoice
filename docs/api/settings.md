@@ -151,6 +151,41 @@ the lookup for 6 hours, so this never waits on GitHub more than once per period.
 `latest` is `null` when the release could not be read, and `enabled` is `false`
 (with `latest: null`) when `UPDATE_CHECK=false`.
 
+## Release Notes
+
+```
+GET /api/v1/release-notes
+```
+
+Any signed-in user. Lists the GitHub release notes of the installed Inkvoice
+version and the ones before it, newest first, for the **What's new** panel.
+Newer releases, prereleases and drafts are left out. The server caches the
+list for 6 hours and reads it again right after an upgrade.
+
+```json
+{
+  "success": true,
+  "data": {
+    "enabled": true,
+    "current": "0.6.0",
+    "releases": [
+      {
+        "version": "0.6.0",
+        "name": "v0.6.0",
+        "date": "2026-12-05T21:23:26Z",
+        "body": "82 commits since v0.5.0: every list and form in the dashboard reworked...",
+        "url": "https://github.com/pigontech/inkvoice/releases/tag/v0.6.0"
+      }
+    ],
+    "releases_url": "https://github.com/pigontech/inkvoice/releases"
+  }
+}
+```
+
+`body` is the release's Markdown as written on GitHub, and `date` is the date
+of the commit the release was cut from. `releases` is empty when the list could
+not be read, and `enabled` is `false` (with no releases) when `UPDATE_CHECK=false`.
+
 ## Upload Logo
 
 ```

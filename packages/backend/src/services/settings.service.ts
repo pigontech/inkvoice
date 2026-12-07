@@ -15,6 +15,8 @@ const INTERNAL_SETTINGS = new Set([
   "plugin_vote_secret",
   // Update-check bookkeeping (see update-check.service.ts).
   "update_check_cache",
+  // Release notes for the What's new panel (see release-notes.service.ts).
+  "release_notes_cache",
 ]);
 
 export function isInternalSetting(key: string): boolean {
