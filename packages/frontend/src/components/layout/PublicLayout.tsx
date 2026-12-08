@@ -1,6 +1,9 @@
-import { FileText, Printer } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Download, FileText, Printer } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import { ApiError, api } from "@/api/client";
+import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useTranslation } from "@/i18n";
 
 export function PublicLayout() {
@@ -21,6 +24,23 @@ export function PublicLayout() {
       document.title = previous;
     };
   }, [docLabel]);
+
+  const pdfDownload = usePdfDownload();
+  const [downloading, setDownloading] = useState(false);
+
+  // With a PDF renderer the server prints the PDF; without one, print the page here.
+  async function handleDownload() {
+    setDownloading(true);
+    try {
+      await api.downloadPdf(`/public/${isQuote ? "quotes" : "invoices"}/${shareToken}/pdf`);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "PDF_RENDERER_NOT_CONFIGURED")
+        await handlePrint();
+      else toast.error(t("common.pdf_failed"));
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   async function handlePrint() {
     try {
@@ -58,11 +78,12 @@ export function PublicLayout() {
         {shareToken && (
           <button
             type="button"
-            onClick={handlePrint}
+            onClick={pdfDownload ? handleDownload : handlePrint}
+            disabled={downloading}
             className="inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground cursor-pointer"
           >
-            <Printer className="h-4 w-4" />
-            {t("public.print_save_pdf")}
+            {pdfDownload ? <Download className="h-4 w-4" /> : <Printer className="h-4 w-4" />}
+            {pdfDownload ? t("public.download_pdf") : t("public.print_save_pdf")}
           </button>
         )}
       </header>

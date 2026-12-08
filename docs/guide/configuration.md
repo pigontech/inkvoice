@@ -139,7 +139,8 @@ at. The `CHROME_PATH` variable used by older versions is gone and is ignored if 
 
 ### PDF attachments
 
-Optional. To attach the invoice or quote as a PDF to the emails Inkvoice sends, point it at an
+Optional. To attach the invoice or quote as a PDF to the emails Inkvoice sends, and to download
+ready PDFs instead of printing, point it at an
 HTML-to-PDF service you run, such as [Gotenberg](https://gotenberg.dev) or
 [Browserless](https://www.browserless.io). Without one, emails link to the document online.
 
@@ -158,6 +159,8 @@ With a renderer set:
 - Recurring invoices and auto-bill emails attach it too. If the renderer fails, they go out
   without it and the server log says why. A send from the dialog shows an error instead, so you
   can try again or remove the PDF.
+- **Download PDF** on invoices, quotes, statements and the customer's shared page saves the
+  same PDF, instead of opening the browser's print dialog.
 
 The renderer gets the page with a policy that allows no scripts and no requests to other
 addresses, and any `<meta http-equiv>` tag a template adds is removed. Gotenberg can enforce

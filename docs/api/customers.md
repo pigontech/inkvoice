@@ -99,6 +99,10 @@ GET /api/v1/customers/:id/statement?from=YYYY-MM-DD&to=YYYY-MM-DD
 `from`/`to` are optional and default to year-to-date (`to` = today, `from` =
 Jan 1 of that year). Returns `text/html`.
 
+With a PDF renderer (`features.pdf_download`), the same statement comes as a PDF from
+`GET /api/v1/customers/:id/statement/pdf` with the same `from`/`to`; without one it answers
+`501`, as [an invoice's PDF](./invoices.md#download-pdf) does.
+
 Email the statement to the customer (inline HTML, no attachment):
 
 ```

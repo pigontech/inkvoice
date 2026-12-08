@@ -712,6 +712,16 @@ invoices.get("/:id/preview", requirePermission("invoices", "read"), async (c) =>
   return c.html(html);
 });
 
+// The invoice as a PDF, printed by the PDF renderer (501 without one: print the preview instead).
+invoices.get("/:id/pdf", requirePermission("invoices", "read"), async (c) => {
+  const { renderInvoiceHtml } = await import("../services/pdf.service");
+  const { documentPdfFileName, documentPdfResponse } = await import("../services/html-pdf.service");
+  const invoice = invoiceService.getInvoice(c.req.param("id"));
+  const html = invoice ? renderInvoiceHtml(invoice.id) : null;
+  if (!invoice || !html) return c.json({ success: false, error: "Invoice not found" }, 404);
+  return documentPdfResponse(html, documentPdfFileName(invoice.invoice_number));
+});
+
 // XML export endpoints
 invoices.get("/xml-profiles", requirePermission("invoices", "read"), (c) => {
   return c.json({ success: true, data: listProfiles() });

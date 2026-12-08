@@ -175,6 +175,7 @@ describe("GET /api/v1/public/config server info", () => {
       receipt_upload: true,
       partial_share_links: true,
       pdf_attachments: false,
+      pdf_download: false,
     });
     expect(data.mobile).toEqual({ min_app_version: null });
     // The fields the web login page already reads are still there.

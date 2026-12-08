@@ -79,7 +79,8 @@
     "variables": "Variables",
     "tokens_hint": "Click one to put it where the cursor is.",
     "copy": "Copy",
-    "copy_failed": "Couldn't copy. Select the text and copy it by hand."
+    "copy_failed": "Couldn't copy. Select the text and copy it by hand.",
+    "pdf_failed": "The PDF could not be made. Try again in a moment."
   },
   "nav": {
     "main": "Main",
@@ -1413,7 +1414,8 @@
     "payment_processing": "Your payment is processing",
     "payment_processing_hint": "A direct debit usually takes about 5 business days. This invoice will show as paid once your bank confirms it.",
     "save_payment_details": "Save my card or bank account for future invoices",
-    "save_payment_consent": "You authorise {{company}} to charge this card or debit this bank account for future invoices. You can remove it at any time from your customer portal."
+    "save_payment_consent": "You authorise {{company}} to charge this card or debit this bank account for future invoices. You can remove it at any time from your customer portal.",
+    "download_pdf": "Download PDF"
   },
   "send_dialog": {
     "send_invoice": "Send invoice {{number}}",

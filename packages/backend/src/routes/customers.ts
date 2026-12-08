@@ -88,6 +88,16 @@ customers.get("/:id/statement", requirePermission("customers", "read"), (c) => {
   return c.html(html);
 });
 
+// The same statement as a PDF, printed by the PDF renderer (501 without one).
+customers.get("/:id/statement/pdf", requirePermission("customers", "read"), async (c) => {
+  const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
+  const customer = customerService.getCustomer(c.req.param("id"));
+  const html = customer ? renderStatementHtml(customer.id, from, to) : null;
+  if (!customer || !html) return c.json({ success: false, error: "Customer not found" }, 404);
+  const { documentPdfFileName, documentPdfResponse } = await import("../services/html-pdf.service");
+  return documentPdfResponse(html, documentPdfFileName(`Statement ${customer.name} ${from} ${to}`));
+});
+
 const statementSendSchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),

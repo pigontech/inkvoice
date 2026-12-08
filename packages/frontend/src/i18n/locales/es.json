@@ -79,7 +79,8 @@
     "variables": "Variables",
     "tokens_hint": "Al hacer clic, se inserta donde está el cursor.",
     "copy": "Copiar",
-    "copy_failed": "No se pudo copiar. Se puede seleccionar el texto y copiarlo a mano."
+    "copy_failed": "No se pudo copiar. Se puede seleccionar el texto y copiarlo a mano.",
+    "pdf_failed": "No se pudo crear el PDF. Inténtelo de nuevo en un momento."
   },
   "nav": {
     "main": "Principal",
@@ -1413,7 +1414,8 @@
     "payment_processing": "Tu pago está en proceso",
     "payment_processing_hint": "Un adeudo directo suele tardar unos 5 días hábiles. La factura aparecerá como pagada cuando tu banco lo confirme.",
     "save_payment_details": "Guardar mi tarjeta o cuenta bancaria para próximas facturas",
-    "save_payment_consent": "Autorizas a {{company}} a cobrar en esta tarjeta o a adeudar en esta cuenta bancaria las próximas facturas. Puedes eliminarla cuando quieras desde tu portal de cliente."
+    "save_payment_consent": "Autorizas a {{company}} a cobrar en esta tarjeta o a adeudar en esta cuenta bancaria las próximas facturas. Puedes eliminarla cuando quieras desde tu portal de cliente.",
+    "download_pdf": "Descargar PDF"
   },
   "send_dialog": {
     "send_invoice": "Enviar factura {{number}}",

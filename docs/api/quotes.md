@@ -139,6 +139,15 @@ Publishes the quote, marks it sent and emails it to the customer. Takes the same
 `attach_einvoice`. With `attach_pdf` left out, the quote PDF goes along when the server has a
 PDF renderer.
 
+## Download PDF
+
+```
+GET /api/v1/quotes/:id/pdf
+GET /api/v1/public/quotes/:shareToken/pdf   (no sign-in)
+```
+
+Like [an invoice's PDF](./invoices.md#download-pdf).
+
 ## Email Draft
 
 ```

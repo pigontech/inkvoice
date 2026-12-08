@@ -1,7 +1,12 @@
 import { Hono } from "hono";
 import { getDb } from "../database/connection";
+import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
-import { isPdfRendererConfigured } from "../services/html-pdf.service";
+import {
+  documentPdfFileName,
+  documentPdfResponse,
+  isPdfRendererConfigured,
+} from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import {
@@ -109,6 +114,8 @@ publicRoutes.get("/config", async (c) => {
       partial_share_links: true,
       // Invoice and quote emails can attach a PDF (attach_pdf on the send routes).
       pdf_attachments: isPdfRendererConfigured(),
+      // GET .../pdf on invoices, quotes, statements and share links returns a PDF.
+      pdf_download: isPdfRendererConfigured(),
     },
     mobile: { min_app_version: null },
   };
@@ -300,6 +307,27 @@ publicRoutes.post("/quotes/:shareToken/accept", (c) => {
   if (!updated)
     return c.json({ success: false, error: "This quote can no longer be accepted" }, 400);
   return c.json({ success: true, data: { status: updated.status } });
+});
+
+// Each download prints a page in the renderer's browser, so a share link gets a few a minute.
+const publicPdfLimit = bucketRateLimiter("public-pdf", 20, 60);
+
+publicRoutes.get("/invoices/:shareToken/pdf", publicPdfLimit, async (c) => {
+  const invoice = invoiceService.getInvoiceByShareToken(c.req.param("shareToken") ?? "");
+  if (!invoice) return c.json({ success: false, error: "Invoice not found" }, 404);
+  const { renderInvoiceHtml } = await import("../services/pdf.service");
+  const html = renderInvoiceHtml(invoice.id);
+  if (!html) return c.json({ success: false, error: "This invoice could not be rendered" }, 503);
+  return documentPdfResponse(html, documentPdfFileName(invoice.invoice_number));
+});
+
+publicRoutes.get("/quotes/:shareToken/pdf", publicPdfLimit, async (c) => {
+  const quote = quoteService.getQuoteByShareToken(c.req.param("shareToken") ?? "");
+  if (!quote) return c.json({ success: false, error: "Quote not found" }, 404);
+  const { renderQuoteHtml } = await import("../services/pdf.service");
+  const html = renderQuoteHtml(quote.id);
+  if (!html) return c.json({ success: false, error: "This quote could not be rendered" }, 503);
+  return documentPdfResponse(html, documentPdfFileName(quote.quote_number));
 });
 
 publicRoutes.post("/quotes/:shareToken/reject", (c) => {

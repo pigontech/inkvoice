@@ -2,6 +2,7 @@ import {
   Ban,
   CheckCircle,
   Copy,
+  Download,
   Eye,
   FileText,
   Globe,
@@ -16,7 +17,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -44,6 +45,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
@@ -144,6 +146,9 @@ export default function QuoteView() {
   usePageTrail(
     quote ? [{ label: t("nav.quotes"), href: "/quotes/all" }, { label: quote.quote_number }] : null,
   );
+
+  const pdfDownload = usePdfDownload();
+  const [downloading, setDownloading] = useState(false);
 
   if (!quote) {
     return (
@@ -295,6 +300,19 @@ export default function QuoteView() {
       toast.error(t("quotes.failed_print"));
     }
   };
+  // With a PDF renderer the server prints the PDF; without one, print the preview.
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      await api.downloadPdf(`/quotes/${id}/pdf`);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "PDF_RENDERER_NOT_CONFIGURED")
+        await handlePrint();
+      else toast.error(t("common.pdf_failed"));
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const copyShareLink = () => {
     if (quote.share_token) {
@@ -335,9 +353,15 @@ export default function QuoteView() {
             <Button variant="outline" size="sm" onClick={handlePreview}>
               <Eye className="h-4 w-4 mr-1" /> {t("invoices.preview")}
             </Button>
-            <Button variant="outline" size="sm" onClick={handlePrint}>
-              {t("public.print_save_pdf")}
-            </Button>
+            {pdfDownload ? (
+              <Button variant="outline" size="sm" onClick={handleDownload} disabled={downloading}>
+                <Download className="h-4 w-4 mr-1" /> {t("invoices.download_pdf")}
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" onClick={handlePrint}>
+                {t("public.print_save_pdf")}
+              </Button>
+            )}
 
             {["draft", "sent"].includes(quote.status) && can("invoices", "publish") && (
               <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>

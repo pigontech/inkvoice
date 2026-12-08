@@ -79,7 +79,8 @@
     "variables": "Variables",
     "tokens_hint": "Cliquez sur l’un d’eux pour l’insérer à l’emplacement du curseur.",
     "copy": "Copier",
-    "copy_failed": "Copie impossible. Sélectionnez le texte et copiez-le à la main."
+    "copy_failed": "Copie impossible. Sélectionnez le texte et copiez-le à la main.",
+    "pdf_failed": "Le PDF n'a pas pu être créé. Réessayez dans un instant."
   },
   "nav": {
     "main": "Principal",
@@ -1413,7 +1414,8 @@
     "payment_processing": "Votre paiement est en cours",
     "payment_processing_hint": "Un prélèvement prend en général environ 5 jours ouvrés. Cette facture apparaîtra comme payée dès que votre banque l'aura confirmé.",
     "save_payment_details": "Enregistrer ma carte ou mon compte bancaire pour les prochaines factures",
-    "save_payment_consent": "Vous autorisez {{company}} à débiter cette carte ou à prélever ce compte bancaire pour les prochaines factures. Vous pouvez les supprimer à tout moment depuis votre portail client."
+    "save_payment_consent": "Vous autorisez {{company}} à débiter cette carte ou à prélever ce compte bancaire pour les prochaines factures. Vous pouvez les supprimer à tout moment depuis votre portail client.",
+    "download_pdf": "Télécharger le PDF"
   },
   "send_dialog": {
     "send_invoice": "Envoyer la facture {{number}}",

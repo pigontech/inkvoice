@@ -79,7 +79,8 @@
     "variables": "Değişkenler",
     "tokens_hint": "İmlecin olduğu yere eklemek için birine tıklayın.",
     "copy": "Kopyala",
-    "copy_failed": "Kopyalanamadı. Metni seçip elle kopyalayın."
+    "copy_failed": "Kopyalanamadı. Metni seçip elle kopyalayın.",
+    "pdf_failed": "PDF oluşturulamadı. Birazdan tekrar deneyin."
   },
   "nav": {
     "main": "Ana Menü",
@@ -1413,7 +1414,8 @@
     "payment_processing": "Ödemeniz işleniyor",
     "payment_processing_hint": "Otomatik tahsilat genellikle yaklaşık 5 iş günü sürer. Bankanız onayladığında bu fatura ödendi olarak görünecek.",
     "save_payment_details": "Kartımı veya banka hesabımı sonraki faturalar için kaydet",
-    "save_payment_consent": "{{company}} şirketine sonraki faturalar için bu karttan çekim yapma veya bu banka hesabından tahsilat yapma yetkisi verirsiniz. Müşteri portalınızdan istediğiniz zaman kaldırabilirsiniz."
+    "save_payment_consent": "{{company}} şirketine sonraki faturalar için bu karttan çekim yapma veya bu banka hesabından tahsilat yapma yetkisi verirsiniz. Müşteri portalınızdan istediğiniz zaman kaldırabilirsiniz.",
+    "download_pdf": "PDF İndir"
   },
   "send_dialog": {
     "send_invoice": "Fatura Gönder {{number}}",

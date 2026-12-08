@@ -299,6 +299,16 @@ quotes.get("/:id/preview", requirePermission("invoices", "read"), async (c) => {
   return c.html(html);
 });
 
+// The quote as a PDF, printed by the PDF renderer (501 without one: print the preview instead).
+quotes.get("/:id/pdf", requirePermission("invoices", "read"), async (c) => {
+  const { renderQuoteHtml } = await import("../services/pdf.service");
+  const { documentPdfFileName, documentPdfResponse } = await import("../services/html-pdf.service");
+  const quote = quoteService.getQuote(c.req.param("id"));
+  const html = quote ? renderQuoteHtml(quote.id) : null;
+  if (!quote || !html) return c.json({ success: false, error: "Quote not found" }, 404);
+  return documentPdfResponse(html, documentPdfFileName(quote.quote_number));
+});
+
 quotes.post("/:id/convert", requirePermission("invoices", "create"), (c) => {
   const id = c.req.param("id");
   const result = quoteService.convertToInvoice(id);

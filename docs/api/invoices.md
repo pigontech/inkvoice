@@ -226,6 +226,19 @@ email attaches, or `null`) and `pdf_file` (`{ "name" }` of the invoice PDF, or `
 server has no PDF renderer). Nothing is sent or published, but an invoice without a share token
 gets one, so the text carries the link the email will have.
 
+## Download PDF
+
+```
+GET /api/v1/invoices/:id/pdf
+GET /api/v1/public/invoices/:shareToken/pdf   (no sign-in; 20 a minute per address)
+```
+
+The invoice as a PDF, printed with its template by the server's PDF renderer
+(`features.pdf_download` in the [public config](./mobile.md)), as a download named after the
+number. Without a renderer it answers `501` with code `PDF_RENDERER_NOT_CONFIGURED`: print the
+HTML from `GET /api/v1/invoices/:id/preview` instead. A renderer failure is `502`
+`PDF_RENDER_FAILED`.
+
 ## Duplicate
 
 ```

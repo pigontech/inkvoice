@@ -15,6 +15,8 @@ export type ErrorCode =
   | "RATE_LIMITED"
   | "PAYLOAD_TOO_LARGE"
   | "PLAN_LIMIT"
+  | "PDF_RENDERER_NOT_CONFIGURED"
+  | "PDF_RENDER_FAILED"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {

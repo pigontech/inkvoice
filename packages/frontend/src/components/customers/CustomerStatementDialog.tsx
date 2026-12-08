@@ -1,7 +1,7 @@
-import { Loader2, Mail, Printer } from "lucide-react";
+import { Download, Loader2, Mail, Printer } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useCan } from "@/hooks/use-can";
+import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useTranslation } from "@/i18n";
 import { parseFiscalYearStartMonth } from "@/lib/fiscal-year";
 import { formatApiError } from "@/lib/format-api-error";
@@ -56,6 +57,8 @@ export function CustomerStatementDialog({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);
+  const pdfDownload = usePdfDownload();
+  const [downloading, setDownloading] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   // Only the answer to the latest request is shown.
   const latest = useRef(0);
@@ -104,6 +107,20 @@ export function CustomerStatementDialog({
     doc.write(content);
     doc.close();
     setTimeout(() => iframe.contentWindow?.print(), 300);
+  };
+
+  // With a PDF renderer the server prints the statement; without one, print it here.
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      await api.downloadPdf(`/customers/${customerId}/statement/pdf?from=${from}&to=${to}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "PDF_RENDERER_NOT_CONFIGURED")
+        await handlePrint();
+      else toast.error(t("common.pdf_failed"));
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const handleEmail = async () => {
@@ -210,9 +227,15 @@ export function CustomerStatementDialog({
         )}
 
         <DialogFooter showCloseButton>
-          <Button variant="outline" onClick={handlePrint} disabled={!valid}>
-            <Printer className="h-4 w-4" /> {t("statements.print")}
-          </Button>
+          {pdfDownload ? (
+            <Button variant="outline" onClick={handleDownload} disabled={!valid || downloading}>
+              <Download className="h-4 w-4" /> {t("invoices.download_pdf")}
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={handlePrint} disabled={!valid}>
+              <Printer className="h-4 w-4" /> {t("statements.print")}
+            </Button>
+          )}
           {canEmail && (
             <Button onClick={handleEmail} disabled={sending || !customerEmail || !valid}>
               <Mail className="h-4 w-4" />

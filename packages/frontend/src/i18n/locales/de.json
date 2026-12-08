@@ -79,7 +79,8 @@
     "variables": "Variablen",
     "tokens_hint": "Klicken Sie auf einen Platzhalter, um ihn an der Cursorposition einzufügen.",
     "copy": "Kopieren",
-    "copy_failed": "Kopieren fehlgeschlagen. Markieren und kopieren Sie den Text von Hand."
+    "copy_failed": "Kopieren fehlgeschlagen. Markieren und kopieren Sie den Text von Hand.",
+    "pdf_failed": "Das PDF konnte nicht erstellt werden. Versuchen Sie es gleich noch einmal."
   },
   "nav": {
     "main": "Hauptmenü",
@@ -1413,7 +1414,8 @@
     "payment_processing": "Ihre Zahlung wird bearbeitet",
     "payment_processing_hint": "Eine Lastschrift dauert meist etwa 5 Werktage. Die Rechnung wird als bezahlt angezeigt, sobald Ihre Bank sie bestätigt.",
     "save_payment_details": "Karte oder Bankkonto für künftige Rechnungen speichern",
-    "save_payment_consent": "Sie ermächtigen {{company}}, künftige Rechnungen von dieser Karte abzubuchen oder per Lastschrift von diesem Konto einzuziehen. Sie können die Angaben jederzeit in Ihrem Kundenportal entfernen."
+    "save_payment_consent": "Sie ermächtigen {{company}}, künftige Rechnungen von dieser Karte abzubuchen oder per Lastschrift von diesem Konto einzuziehen. Sie können die Angaben jederzeit in Ihrem Kundenportal entfernen.",
+    "download_pdf": "PDF herunterladen"
   },
   "send_dialog": {
     "send_invoice": "Rechnung {{number}} senden",

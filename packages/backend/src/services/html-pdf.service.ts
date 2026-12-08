@@ -5,6 +5,8 @@
 
 import { getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { HttpError } from "../utils/http-error";
+import { logger } from "../utils/logger";
 
 /** How long the renderer gets for one document. */
 const RENDER_TIMEOUT_MS = 30_000;
@@ -12,7 +14,7 @@ const RENDER_TIMEOUT_MS = 30_000;
 /** The largest PDF taken back from the renderer. */
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 
-/** Whether invoice and quote emails can carry a PDF: PDF_RENDERER_URL is set. */
+/** Whether the server can make PDFs (email attachments, downloads): PDF_RENDERER_URL is set. */
 export function isPdfRendererConfigured(): boolean {
   return getEnv().PDF_RENDERER_URL !== "";
 }
@@ -129,4 +131,41 @@ export async function htmlToPdf(html: string): Promise<Uint8Array> {
     throw new Error("The PDF renderer sent something other than a PDF");
   }
   return pdf;
+}
+
+/** A Content-Disposition value that keeps a non-ASCII file name for browsers that read it. */
+function attachmentDisposition(fileName: string): string {
+  const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
+/**
+ * A rendered document as a PDF download, for the /pdf routes. 501 when no
+ * renderer is set (clients then print the HTML view themselves), 502 when the
+ * renderer fails.
+ */
+export async function documentPdfResponse(html: string, fileName: string): Promise<Response> {
+  if (!isPdfRendererConfigured()) {
+    throw new HttpError(
+      501,
+      "PDF downloads need a PDF renderer (PDF_RENDERER_URL)",
+      undefined,
+      "PDF_RENDERER_NOT_CONFIGURED",
+    );
+  }
+  let pdf: Uint8Array;
+  try {
+    pdf = await htmlToPdf(html);
+  } catch (err) {
+    logger.warn({ err, fileName }, "A PDF download could not be made");
+    throw new HttpError(502, "The PDF could not be made", undefined, "PDF_RENDER_FAILED");
+  }
+  return new Response(new Uint8Array(pdf), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": attachmentDisposition(fileName),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

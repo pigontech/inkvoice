@@ -741,6 +741,8 @@ export const api = {
         default_palette?: string;
         /** Sign-in options; password_reset is absent on older servers. */
         auth?: { password_reset?: boolean };
+        /** Optional server features; pdf_download means GET .../pdf routes print PDFs. */
+        features?: { pdf_download?: boolean };
       };
     }>("/public/config"),
   getPublicInvoice: (shareToken: string) =>
@@ -1098,6 +1100,37 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  /**
+   * Downloads a PDF the server prints (GET .../pdf, such as `/invoices/<id>/pdf`) and saves it.
+   * Throws ApiError: code PDF_RENDERER_NOT_CONFIGURED (501) means print the preview instead.
+   */
+  downloadPdf: async (path: string): Promise<void> => {
+    const res = await fetch(`${API_BASE}${path}`, {
+      credentials: "include",
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
+      throw new ApiError(
+        body?.error || `Download failed: ${res.status}`,
+        res.status,
+        undefined,
+        body?.code,
+      );
+    }
+    const disposition = res.headers.get("Content-Disposition") ?? "";
+    const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+    const name =
+      (encoded ? decodeURIComponent(encoded) : /filename="([^"]+)"/.exec(disposition)?.[1]) ??
+      "document.pdf";
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
 
   // Invoice preview & PDF
   previewInvoice: async (id: string): Promise<string> => {

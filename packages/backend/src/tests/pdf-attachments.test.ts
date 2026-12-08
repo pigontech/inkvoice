@@ -13,7 +13,7 @@ import { seed } from "../database/seed";
 import { type OutgoingEmail, setFallbackMailSender } from "../services/email.service";
 import { documentPdfFileName, rendererHtml } from "../services/html-pdf.service";
 import { createInvoice, getInvoice } from "../services/invoice.service";
-import { createQuote } from "../services/quote.service";
+import { createQuote, getQuote } from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
 import { getEnv, resetEnvCache } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
@@ -342,6 +342,80 @@ describe("with Gotenberg", () => {
     expect(res.status).toBe(502);
     expect((await json(res)).code).toBe("PDF_RENDER_FAILED");
     expect(sent.length).toBe(0);
+  });
+});
+
+describe("PDF downloads", () => {
+  const get = (path: string, auth = true) =>
+    app.request(path, auth ? { headers: { Authorization: `Bearer ${token}` } } : {});
+
+  test("without a renderer the routes answer 501, so clients print the preview", async () => {
+    const inv = newInvoice();
+    const res = await get(`/api/v1/invoices/${inv.id}/pdf`);
+    expect(res.status).toBe(501);
+    expect((await json(res)).code).toBe("PDF_RENDERER_NOT_CONFIGURED");
+    const config = await json(await app.request("/api/v1/public/config"));
+    expect(config.data.features.pdf_download).toBe(false);
+    expect(calls.length).toBe(0);
+  });
+
+  test("invoices, quotes and statements come back as the renderer's PDF", async () => {
+    useRenderer(gotenbergUrl());
+    const config = await json(await app.request("/api/v1/public/config"));
+    expect(config.data.features.pdf_download).toBe(true);
+
+    const inv = newInvoice();
+    const res = await get(`/api/v1/invoices/${inv.id}/pdf`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("content-disposition")).toContain(
+      `filename="${inv.invoice_number}.pdf"`,
+    );
+    expect(Buffer.from(await res.arrayBuffer()).equals(Buffer.from(FAKE_PDF))).toBe(true);
+    expect(calls[0].html).toContain(inv.invoice_number);
+    expect(calls[0].html).toContain(RENDERED_DOCUMENT_CSP);
+
+    const quote = newQuote();
+    const quoteRes = await get(`/api/v1/quotes/${quote.id}/pdf`);
+    expect(quoteRes.status).toBe(200);
+    expect(quoteRes.headers.get("content-disposition")).toContain(`${quote.quote_number}.pdf`);
+    expect(calls[1].html).toContain(quote.quote_number);
+
+    const statement = await get(
+      `/api/v1/customers/${customerId}/statement/pdf?from=2026-01-01&to=2026-12-31`,
+    );
+    expect(statement.status).toBe(200);
+    expect(statement.headers.get("content-disposition")).toContain(
+      'filename="Statement Paper Co 2026-01-01 2026-12-31.pdf"',
+    );
+    expect(calls[2].html).toContain("Paper Co");
+
+    expect((await get("/api/v1/invoices/nope/pdf")).status).toBe(404);
+    expect((await get(`/api/v1/invoices/${inv.id}/pdf`, false)).status).toBe(401);
+  });
+
+  test("share links download the PDF without signing in", async () => {
+    useRenderer(gotenbergUrl());
+    const inv = newInvoice();
+    expect((await post(`/api/v1/invoices/${inv.id}/send`, { attach_pdf: false })).status).toBe(200);
+    const shareToken = getInvoice(inv.id)!.share_token!;
+    const res = await get(`/api/v1/public/invoices/${shareToken}/pdf`, false);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+
+    const quote = newQuote();
+    expect((await post(`/api/v1/quotes/${quote.id}/send`, { attach_pdf: false })).status).toBe(200);
+    const quoteToken = getQuote(quote.id)!.share_token!;
+    expect((await get(`/api/v1/public/quotes/${quoteToken}/pdf`, false)).status).toBe(200);
+    expect((await get("/api/v1/public/invoices/not-a-token/pdf", false)).status).toBe(404);
+  });
+
+  test("a renderer failure answers 502", async () => {
+    useRenderer(gotenbergUrl());
+    rendererReply = "error";
+    const res = await get(`/api/v1/invoices/${newInvoice().id}/pdf`);
+    expect(res.status).toBe(502);
+    expect((await json(res)).code).toBe("PDF_RENDER_FAILED");
   });
 });
 

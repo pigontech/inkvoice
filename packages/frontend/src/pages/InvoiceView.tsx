@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Clock,
   Copy,
+  Download,
   Eye,
   FileText,
   Globe,
@@ -21,7 +22,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
 import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
@@ -55,6 +56,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
@@ -169,6 +171,9 @@ export default function InvoiceView({ onBack }: Props) {
         ]
       : null,
   );
+
+  const pdfDownload = usePdfDownload();
+  const [downloading, setDownloading] = useState(false);
 
   if (!invoice) {
     return (
@@ -324,6 +329,20 @@ export default function InvoiceView({ onBack }: Props) {
     }
   };
 
+  // With a PDF renderer the server prints the PDF; without one, print the preview.
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      await api.downloadPdf(`/invoices/${id}/pdf`);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "PDF_RENDERER_NOT_CONFIGURED")
+        await handlePrint();
+      else toast.error(t("common.pdf_failed"));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <div className="max-w-4xl space-y-6">
       {/* Header, with the invoice's tags under the title */}
@@ -375,9 +394,15 @@ export default function InvoiceView({ onBack }: Props) {
             <Button variant="outline" size="sm" onClick={handlePreview}>
               <Eye className="h-4 w-4 mr-1" /> {t("invoices.preview")}
             </Button>
-            <Button variant="outline" size="sm" onClick={handlePrint}>
-              <Printer className="h-4 w-4 mr-1" /> {t("invoices.print")}
-            </Button>
+            {pdfDownload ? (
+              <Button variant="outline" size="sm" onClick={handleDownload} disabled={downloading}>
+                <Download className="h-4 w-4 mr-1" /> {t("invoices.download_pdf")}
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" onClick={handlePrint}>
+                <Printer className="h-4 w-4 mr-1" /> {t("invoices.print")}
+              </Button>
+            )}
 
             {invoice.status === "draft" && can("invoices", "update") && (
               <Button
