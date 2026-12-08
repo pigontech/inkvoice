@@ -528,9 +528,12 @@ export function createInvoiceFromUnbilled(
     groups.set(key, g);
   }
 
-  // The draft starts from the same account defaults as a new invoice in the
-  // form, in the currency the rates are entered in (the default currency).
+  // The draft starts from the same defaults as a new invoice in the form: the
+  // customer's own currency, else the default currency.
   const settings = getAllSettings();
+  const customer = db
+    .query("SELECT currency FROM customers WHERE id = ?")
+    .get(input.customer_id) as { currency: string | null } | null;
   const defaultTax = getDefaultTaxDefinition();
   const items = [...groups.values()].map((g) => ({
     description: g.project_name,
@@ -555,7 +558,7 @@ export function createInvoiceFromUnbilled(
       due_date: dueDays !== null ? addDays(issueDate, dueDays) : null,
       payment_terms: terms,
       notes: settings.default_notes || null,
-      currency: settings.currency || "USD",
+      currency: customer?.currency || settings.currency || "USD",
       prices_include_tax: settings.prices_include_tax === "true",
       items,
     });

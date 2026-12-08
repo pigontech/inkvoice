@@ -268,6 +268,23 @@ describe("time-tracker invoice defaults", () => {
       setDefaultTaxDefinition(previousTax?.id ?? null);
     }
   });
+  test("a customer's own currency wins over the default", () => {
+    const db = getDb();
+    const customerId = crypto.randomBytes(16).toString("hex");
+    db.run("INSERT INTO customers (id, name, currency) VALUES (?, ?, ?)", [
+      customerId,
+      "Pound Co",
+      "GBP",
+    ]);
+    const project = createProject({ name: "Pound", customer_id: customerId, default_rate: 80 });
+    createEntry(admin.userId, {
+      project_id: project.id,
+      started_at: secondsAgo(7200),
+      duration_seconds: 3600,
+    });
+    const invoice = createInvoiceFromUnbilled({ customer_id: customerId }, admin)?.invoice;
+    expect(invoice?.currency).toBe("GBP");
+  });
 });
 
 describe("time-tracker billing follows the invoice", () => {
