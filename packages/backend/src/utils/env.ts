@@ -53,11 +53,22 @@ export interface Env {
    * CF-Connecting-IP, for an origin that only Cloudflare can reach.
    */
   TRUST_PROXY: TrustProxyMode;
+  /**
+   * A service that turns HTML into PDF, such as Gotenberg or Browserless. Set,
+   * invoice and quote emails can carry the document as a PDF. Empty: no PDFs.
+   */
+  PDF_RENDERER_URL: string;
+  /** Which API PDF_RENDERER_URL speaks: "gotenberg" (default) or "browserless". */
+  PDF_RENDERER: PdfRendererKind;
 }
 
 export type TrustProxyMode = "private" | "true" | "false" | "cloudflare";
 
 const TRUST_PROXY_MODES: TrustProxyMode[] = ["private", "true", "false", "cloudflare"];
+
+export type PdfRendererKind = "gotenberg" | "browserless";
+
+const PDF_RENDERERS: PdfRendererKind[] = ["gotenberg", "browserless"];
 
 /**
  * Whether the built-in fallbacks (a dev JWT key, the admin/changeme login) may
@@ -218,6 +229,27 @@ export function getEnv(): Env {
         throw new Error(`FATAL: TRUST_PROXY must be one of ${TRUST_PROXY_MODES.join(", ")}`);
       }
       return raw as TrustProxyMode;
+    })(),
+    PDF_RENDERER_URL: (() => {
+      const raw = (process.env.PDF_RENDERER_URL || "").trim();
+      if (!raw) return "";
+      let parsed: URL;
+      try {
+        parsed = new URL(raw);
+      } catch {
+        throw new Error("FATAL: PDF_RENDERER_URL must be a valid URL");
+      }
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        throw new Error("FATAL: PDF_RENDERER_URL must use http or https");
+      }
+      return raw;
+    })(),
+    PDF_RENDERER: (() => {
+      const raw = (process.env.PDF_RENDERER || "gotenberg").trim().toLowerCase();
+      if (!PDF_RENDERERS.includes(raw as PdfRendererKind)) {
+        throw new Error(`FATAL: PDF_RENDERER must be one of ${PDF_RENDERERS.join(", ")}`);
+      }
+      return raw as PdfRendererKind;
     })(),
   };
 

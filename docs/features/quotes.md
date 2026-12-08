@@ -27,7 +27,8 @@ pick). A new quote starts with the validity and note set under **Settings › In
 defaults**. The quote saves itself as a draft once it has a customer and an item, with a live preview
 beside the form. **Send quote** emails it to the customer, and **Discard** deletes a new draft.
 The send dialog works as for [invoices](./invoices.md#sending-by-email): it opens with the
-email as it will go out, takes copies under **Cc**, and links to the quote online.
+email as it will go out, takes copies under **Cc**, links to the quote online and, when the
+server has a PDF renderer, attaches the quote as a PDF.
 **Prices include tax** above the items works as on invoices. **More options** holds the quote
 number (leave it empty for the next number in your sequence), the service date or period, the
 currency, language, template and tags.

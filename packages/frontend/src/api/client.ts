@@ -177,6 +177,8 @@ export interface EmailDraft {
   body: string;
   /** Invoices only: the e-invoice file the email attaches unless left out. */
   einvoice_file?: { name: string; type: "pdf" | "xml" } | null;
+  /** The document as a PDF, when the server has a renderer; null when it can't attach one. */
+  pdf_file?: { name: string } | null;
 }
 
 export interface SepaSetupCheck {
@@ -463,6 +465,7 @@ export const api = {
       from?: string;
       reply_to?: string;
       attach_einvoice?: boolean;
+      attach_pdf?: boolean;
     },
   ) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/send`, {
@@ -858,6 +861,7 @@ export const api = {
       body?: string;
       from?: string;
       reply_to?: string;
+      attach_pdf?: boolean;
     },
   ) =>
     request<{ success: boolean; data: any }>(`/quotes/${id}/send`, {

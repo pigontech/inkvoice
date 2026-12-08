@@ -1447,7 +1447,9 @@
     "from_template": "Depuis le modèle d’e-mail",
     "attachments": "Pièces jointes",
     "no_attachments": "Aucun fichier joint.",
-    "remove_attachment": "Retirer {{name}}"
+    "remove_attachment": "Retirer {{name}}",
+    "attach_pdf": "Joindre le PDF",
+    "pdf_failed": "Le PDF n'a pas pu être créé. Réessayez, ou retirez-le et envoyez l'e-mail sans lui."
   },
   "record_payment": {
     "title": "Enregistrer un paiement",

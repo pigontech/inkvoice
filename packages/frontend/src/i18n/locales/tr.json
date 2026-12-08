@@ -1447,7 +1447,9 @@
     "from_template": "E-posta şablonundan",
     "attachments": "Ekler",
     "no_attachments": "Ekli dosya yok.",
-    "remove_attachment": "Kaldır: {{name}}"
+    "remove_attachment": "Kaldır: {{name}}",
+    "attach_pdf": "PDF ekle",
+    "pdf_failed": "PDF oluşturulamadı. Tekrar deneyin ya da PDF'i kaldırıp e-postayı onsuz gönderin."
   },
   "record_payment": {
     "title": "Ödeme Kaydet",

@@ -1,7 +1,7 @@
 import { FileText, Loader2, Paperclip, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api, type EmailDraft } from "@/api/client";
+import { ApiError, api, type EmailDraft } from "@/api/client";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,37 @@ const EINVOICE_FILE_KEYS: Record<string, string> = {
   "peppol:xml": "peppol_xml",
 };
 
+/** A file the email will carry, with a button that takes it off. */
+function AttachmentChip({
+  name,
+  title,
+  onRemove,
+}: {
+  name: string;
+  title: string;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <span
+      className="inline-flex max-w-full items-center gap-1.5 rounded-md border bg-muted/40 py-1 pr-1 pl-2 text-xs"
+      title={title}
+    >
+      <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="truncate font-medium">{name}</span>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        onClick={onRemove}
+        aria-label={t("send_dialog.remove_attachment", { name })}
+        title={t("send_dialog.remove_attachment", { name })}
+      >
+        <X />
+      </Button>
+    </span>
+  );
+}
+
 export function SendInvoiceDialog({
   open,
   onOpenChange,
@@ -53,6 +84,9 @@ export function SendInvoiceDialog({
   const [replyTo, setReplyTo] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [attachEinvoice, setAttachEinvoice] = useState(true);
+  // The document as a PDF, offered when the server has a renderer (the draft
+  // names the file). It starts off when a ZUGFeRD PDF already goes along.
+  const [attachPdf, setAttachPdf] = useState(false);
   const [einvoiceErrors, setEinvoiceErrors] = useState<EinvoiceIssue[]>([]);
   // The file this email would carry (the format follows the customer, e.g. a
   // Leitweg-ID means XRechnung); null hides the option, nothing would attach.
@@ -89,6 +123,7 @@ export function SendInvoiceDialog({
     setToError("");
     setCcError("");
     setAttachEinvoice(true);
+    setAttachPdf(false);
     setDraft(null);
     markSaved(initial);
 
@@ -99,6 +134,7 @@ export function SendInvoiceDialog({
       .then((r) => {
         if (cancelled) return;
         setDraft(r.data);
+        setAttachPdf(!!r.data.pdf_file && r.data.einvoice_file?.type !== "pdf");
         setSubject(r.data.subject);
         setMessage(r.data.body);
         markSaved({ ...initial, subject: r.data.subject, message: r.data.body });
@@ -143,6 +179,7 @@ export function SendInvoiceDialog({
   const formatName = t(`send_dialog.einvoice_file.${einvoiceFile}`);
   const attachLabel = t("send_dialog.attach_einvoice", { format: formatName });
   const fileName = draft?.einvoice_file?.name ?? formatName;
+  const pdfFile = draft?.pdf_file ?? null;
   const number = draft?.number || invoiceNumber;
 
   const handleSubmit = async () => {
@@ -172,6 +209,7 @@ export function SendInvoiceDialog({
         body: editedBody && message.trim() ? message : undefined,
         from: from || undefined,
         reply_to: replyTo || undefined,
+        attach_pdf: attachPdf,
       };
       if (type === "quote") {
         await api.sendQuote(invoiceId, common);
@@ -186,7 +224,11 @@ export function SendInvoiceDialog({
       onOpenChange(false);
       onSuccess();
     } catch (err: unknown) {
-      toast.error(formatApiError(err, t));
+      toast.error(
+        err instanceof ApiError && err.code === "PDF_RENDER_FAILED"
+          ? t("send_dialog.pdf_failed")
+          : formatApiError(err, t),
+      );
     } finally {
       setLoading(false);
     }
@@ -253,27 +295,30 @@ export function SendInvoiceDialog({
           </FormField>
           <FormField label={t("send_dialog.attachments")} group>
             <div className="flex flex-wrap items-center gap-2">
-              {showEinvoice && attachEinvoice ? (
-                <span
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-md border bg-muted/40 py-1 pr-1 pl-2 text-xs"
+              {pdfFile && attachPdf && (
+                <AttachmentChip
+                  name={pdfFile.name}
+                  title={pdfFile.name}
+                  onRemove={() => setAttachPdf(false)}
+                />
+              )}
+              {showEinvoice && attachEinvoice && (
+                <AttachmentChip
+                  name={fileName}
                   title={formatName}
-                >
-                  <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="truncate font-medium">{fileName}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => setAttachEinvoice(false)}
-                    aria-label={t("send_dialog.remove_attachment", { name: fileName })}
-                    title={t("send_dialog.remove_attachment", { name: fileName })}
-                  >
-                    <X />
-                  </Button>
-                </span>
-              ) : (
+                  onRemove={() => setAttachEinvoice(false)}
+                />
+              )}
+              {!(pdfFile && attachPdf) && !(showEinvoice && attachEinvoice) && (
                 <span className="text-xs text-muted-foreground">
                   {t("send_dialog.no_attachments")}
                 </span>
+              )}
+              {pdfFile && !attachPdf && (
+                <Button variant="outline" size="xs" onClick={() => setAttachPdf(true)}>
+                  <Paperclip data-icon="inline-start" />
+                  {t("send_dialog.attach_pdf")}
+                </Button>
               )}
               {showEinvoice && !attachEinvoice && (
                 <Button variant="outline" size="xs" onClick={() => setAttachEinvoice(true)}>

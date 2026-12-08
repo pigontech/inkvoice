@@ -1447,7 +1447,9 @@
     "from_template": "From the email template",
     "attachments": "Attachments",
     "no_attachments": "No files attached.",
-    "remove_attachment": "Remove {{name}}"
+    "remove_attachment": "Remove {{name}}",
+    "attach_pdf": "Attach PDF",
+    "pdf_failed": "The PDF could not be made. Try again, or remove it and send the email without it."
   },
   "record_payment": {
     "title": "Record payment",

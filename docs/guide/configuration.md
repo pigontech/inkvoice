@@ -137,6 +137,42 @@ Nothing to configure. Inkvoice renders invoices and quotes as HTML and the brows
 dialog turns them into PDFs, so there is no Chrome or Chromium to install, bundle or point
 at. The `CHROME_PATH` variable used by older versions is gone and is ignored if still set.
 
+### PDF attachments
+
+Optional. To attach the invoice or quote as a PDF to the emails Inkvoice sends, point it at an
+HTML-to-PDF service you run, such as [Gotenberg](https://gotenberg.dev) or
+[Browserless](https://www.browserless.io). Without one, emails link to the document online.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PDF_RENDERER_URL` | — | The renderer's address, such as `http://gotenberg:3000`. A user and password in the address (`http://user:pass@gotenberg:3000`) are sent as Basic auth. A Browserless token goes in the query: `http://browserless:3000?token=...` |
+| `PDF_RENDERER` | `gotenberg` | Which API that address speaks: `gotenberg` or `browserless` |
+
+With a renderer set:
+
+- The send dialog lists the PDF under **Attachments** (named after the number, such as
+  `INV-2026-0042.pdf`), and it can be removed for one email. It is printed with the
+  document's template, at the page size the template sets (A4 if it sets none).
+- A ZUGFeRD / Factur-X e-invoice is itself a PDF of the invoice, so when it goes along, the
+  template PDF starts off. **Attach PDF** in the send dialog adds it.
+- Recurring invoices and auto-bill emails attach it too. If the renderer fails, they go out
+  without it and the server log says why. A send from the dialog shows an error instead, so you
+  can try again or remove the PDF.
+
+The renderer gets the page with a policy that allows no scripts and no requests to other
+addresses, and any `<meta http-equiv>` tag a template adds is removed. Gotenberg can enforce
+the same itself. The `gotenberg` service in `docker-compose.yml` runs it that way, so it prints
+only the page it is sent:
+
+```bash
+docker compose --profile pdf up -d
+```
+
+Then set `PDF_RENDERER_URL=http://gotenberg:3000` in `.env` and restart Inkvoice. To use a
+Gotenberg you already run, give it the same flags if other people can edit your templates:
+`--chromium-allow-list=^file:///tmp/ --chromium-deny-private-ips --chromium-deny-public-ips
+--chromium-disable-javascript`.
+
 ## Update Check
 
 | Variable | Default | Description |

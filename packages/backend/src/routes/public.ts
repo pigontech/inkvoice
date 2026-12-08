@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { getDb } from "../database/connection";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
+import { isPdfRendererConfigured } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import {
@@ -106,6 +107,8 @@ publicRoutes.get("/config", async (c) => {
       receipt_upload: true,
       // Partly paid invoices can be published and stay reachable by share link.
       partial_share_links: true,
+      // Invoice and quote emails can attach a PDF (attach_pdf on the send routes).
+      pdf_attachments: isPdfRendererConfigured(),
     },
     mobile: { min_app_version: null },
   };

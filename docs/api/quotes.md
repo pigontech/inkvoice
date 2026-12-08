@@ -136,7 +136,8 @@ POST /api/v1/quotes/:id/send
 
 Publishes the quote, marks it sent and emails it to the customer. Takes the same body as
 [sending an invoice](./invoices.md#send-by-email), without `preview_number` and
-`attach_einvoice`.
+`attach_einvoice`. With `attach_pdf` left out, the quote PDF goes along when the server has a
+PDF renderer.
 
 ## Email Draft
 
@@ -144,8 +145,8 @@ Publishes the quote, marks it sent and emails it to the customer. Takes the same
 POST /api/v1/quotes/:id/email-draft
 ```
 
-The email **Send** would send now: `number`, `subject` and the plain-text `body`. Nothing is
-sent or published, but a quote without a share token gets one, so the text carries the link the
+The email **Send** would send now: `number`, `subject`, the plain-text `body` and `pdf_file`
+(`{ "name" }` of the quote PDF, or `null` without a PDF renderer). Nothing is sent or published, but a quote without a share token gets one, so the text carries the link the
 email will have.
 
 ## Accept

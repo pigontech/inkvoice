@@ -34,7 +34,8 @@ No authentication. Besides the fields the web login page uses, it reports:
       "attachments": false,
       "idempotency": false,
       "receipt_upload": true,
-      "partial_share_links": true
+      "partial_share_links": true,
+      "pdf_attachments": false
     },
     "mobile": { "min_app_version": null }
   }
@@ -52,6 +53,7 @@ No authentication. Besides the fields the web login page uses, it reports:
 | `features` | Optional server features the app can turn on |
 | `features.receipt_upload` | Expense receipts can be uploaded, fetched and deleted ([Expenses](/api/expenses#receipt-file)) |
 | `features.partial_share_links` | Partly paid invoices can be published and their share links keep working ([Invoices](/api/invoices#publish)) |
+| `features.pdf_attachments` | The server has a PDF renderer, so invoice and quote emails can attach the document as a PDF (`attach_pdf` when [sending an invoice](/api/invoices#send-by-email)) |
 | `mobile.min_app_version` | Oldest app version the server accepts, or `null` |
 
 A deployment can add fields with `setPublicConfigExtender(fn)` from

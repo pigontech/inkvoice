@@ -6,12 +6,19 @@ import { requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { plainTextEmailHtml } from "../services/email-templates";
+import { isPdfRendererConfigured } from "../services/html-pdf.service";
 import { oneLine } from "../services/invoice-send.service";
 import * as quoteService from "../services/quote.service";
-import { quoteEmail, quoteEmailDraft, quotePublicUrl } from "../services/quote-send.service";
+import {
+  quoteEmail,
+  quoteEmailDraft,
+  quotePdfAttachment,
+  quotePublicUrl,
+} from "../services/quote-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
 import { readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { logger } from "../utils/logger";
 import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
 
@@ -209,6 +216,24 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
     const email = quoteEmail(current, publicUrl, text("message") || undefined);
     const body = text("body");
 
+    // The quote as a PDF, when a renderer is set up. Asked for with
+    // attach_pdf: true, a failure stops the send; otherwise it only drops it.
+    const attachments: Awaited<ReturnType<typeof quotePdfAttachment>>[] = [];
+    const askedForPdf = typeof input.attach_pdf === "boolean" ? input.attach_pdf : undefined;
+    if (askedForPdf !== false && isPdfRendererConfigured()) {
+      try {
+        attachments.push(await quotePdfAttachment(current));
+      } catch (err) {
+        logger.warn({ err, quoteId: current.id }, "The quote PDF could not be made");
+        if (askedForPdf) {
+          return c.json(
+            { success: false, error: "The quote PDF could not be made", code: "PDF_RENDER_FAILED" },
+            502,
+          );
+        }
+      }
+    }
+
     const result = await sendEmail({
       to: customerEmail,
       cc: cc.cc,
@@ -217,6 +242,7 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
       text: body || email.text,
       from: text("from") || undefined,
       replyTo: text("reply_to") || undefined,
+      attachments,
     });
 
     if (!result.success) {

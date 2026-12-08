@@ -196,7 +196,8 @@ number and is published first.
   "message": "Thanks for your order",
   "from": "billing@example.com",
   "reply_to": "support@example.com",
-  "attach_einvoice": true
+  "attach_einvoice": true,
+  "attach_pdf": true
 }
 ```
 
@@ -207,6 +208,11 @@ number and is published first.
 - `preview_number` is the number the text was written with (see Email Draft). If another
   invoice took that number before this one was sent, it is replaced with the real number.
 - `attach_einvoice: false` leaves the e-invoice out when e-invoicing is on.
+- `attach_pdf` attaches the invoice as a PDF printed with its template, when the server has a
+  PDF renderer (`features.pdf_attachments` in the [public config](./mobile.md)). Left out, the
+  PDF goes along unless the ZUGFeRD PDF already does, and the email still goes out if the
+  renderer fails. `true` attaches it in any case, and if it can't be made nothing is sent: the
+  answer is `502` with the code `PDF_RENDER_FAILED`. `false` leaves it out.
 
 ## Email Draft
 
@@ -215,8 +221,9 @@ POST /api/v1/invoices/:id/email-draft
 ```
 
 The email **Send** would send now: `number` (for a draft, the number sending gives it),
-`subject`, the plain-text `body`, and `einvoice_file` (`{ "name", "type" }` of the e-invoice the
-email attaches, or `null`). Nothing is sent or published, but an invoice without a share token
+`subject`, the plain-text `body`, `einvoice_file` (`{ "name", "type" }` of the e-invoice the
+email attaches, or `null`) and `pdf_file` (`{ "name" }` of the invoice PDF, or `null` when the
+server has no PDF renderer). Nothing is sent or published, but an invoice without a share token
 gets one, so the text carries the link the email will have.
 
 ## Duplicate

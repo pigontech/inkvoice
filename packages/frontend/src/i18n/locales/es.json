@@ -1447,7 +1447,9 @@
     "from_template": "De la plantilla de correo",
     "attachments": "Adjuntos",
     "no_attachments": "Sin archivos adjuntos.",
-    "remove_attachment": "Quitar {{name}}"
+    "remove_attachment": "Quitar {{name}}",
+    "attach_pdf": "Adjuntar PDF",
+    "pdf_failed": "No se pudo crear el PDF. Inténtelo de nuevo, o quítelo y envíe el correo sin él."
   },
   "record_payment": {
     "title": "Registrar pago",

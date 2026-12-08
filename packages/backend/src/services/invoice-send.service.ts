@@ -6,8 +6,10 @@ import { configuredPublicOrigin } from "../utils/public-origin";
 import { checkEinvoice, emitEinvoice } from "./einvoice.service";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { invoiceDeliveryEmail, plainTextEmailHtml } from "./email-templates";
+import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
 import * as invoiceService from "./invoice.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
+import { renderInvoiceHtml } from "./pdf.service";
 import { getAllSettings } from "./settings.service";
 
 export interface SendInvoiceOptions {
@@ -35,13 +37,19 @@ export interface SendInvoiceOptions {
    * errors instead of attaching it. Manual sends warn in the send dialog.
    */
   skipInvalidEinvoice?: boolean;
+  /**
+   * Attach the invoice as a PDF, made by the renderer PDF_RENDERER_URL names.
+   * Left out, it goes along unless the ZUGFeRD PDF already does, and a renderer
+   * failure only drops it. Asked for with true, a failure stops the send.
+   */
+  attachPdf?: boolean;
   /** Request origin when there is one. The scheduler has no request. */
   origin?: string;
 }
 
 export type SendInvoiceResult =
   | { success: true }
-  | { success: false; error: string; status: 400 | 404 | 502 };
+  | { success: false; error: string; status: 400 | 404 | 502; code?: "PDF_RENDER_FAILED" };
 
 /**
  * Public origin for share links. A live request's origin wins, otherwise fall
@@ -111,6 +119,8 @@ export interface InvoiceEmailDraft {
   body: string;
   /** The e-invoice file the email attaches unless the sender leaves it out. */
   einvoice_file: { name: string; type: "pdf" | "xml" } | null;
+  /** The invoice as a PDF, when a renderer is set up; null when the email can't carry one. */
+  pdf_file: { name: string } | null;
 }
 
 /**
@@ -152,7 +162,13 @@ export function invoiceEmailDraft(
     }
   }
 
-  return { number, subject: email.subject, body: email.text, einvoice_file: einvoiceFile };
+  return {
+    number,
+    subject: email.subject,
+    body: email.text,
+    einvoice_file: einvoiceFile,
+    pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(number) } : null,
+  };
 }
 
 export async function sendInvoiceEmail(
@@ -236,6 +252,31 @@ export async function sendInvoiceEmail(
       }
     } catch (err: any) {
       logger.warn(`E-invoice emission failed for invoice ${finalised.id}: ${err.message}`);
+    }
+  }
+
+  // The invoice as its template prints it. By default it goes along unless
+  // the ZUGFeRD PDF already does, since that one is a PDF of the invoice too.
+  const wantPdf = opts.attachPdf ?? !attachments.some((a) => a.contentType === "application/pdf");
+  if (wantPdf && isPdfRendererConfigured()) {
+    try {
+      const html = renderInvoiceHtml(finalised.id);
+      if (!html) throw new Error("No template to print the invoice with");
+      attachments.unshift({
+        filename: documentPdfFileName(number),
+        content: await htmlToPdf(html),
+        contentType: "application/pdf",
+      });
+    } catch (err) {
+      logger.warn({ err, invoiceId: finalised.id }, "The invoice PDF could not be made");
+      if (opts.attachPdf) {
+        return {
+          success: false,
+          error: "The invoice PDF could not be made",
+          status: 502,
+          code: "PDF_RENDER_FAILED",
+        };
+      }
     }
   }
 

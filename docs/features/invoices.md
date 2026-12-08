@@ -88,9 +88,12 @@ gets when you send it.
 - **Subject** and **Message** can be changed for this email only. Changed text goes out as plain
   text, with its web addresses as links; text you leave alone keeps the template's layout.
 - **Cc** sends copies to up to 10 more addresses, separated by commas.
-- **Attachments** lists the files the email carries. With e-invoicing on, that is the
-  e-invoice, which you can remove for one email. The invoice itself is not attached: the email
-  links to it online.
+- **Attachments** lists the files the email carries, and each one can be removed for this
+  email. With e-invoicing on, that is the e-invoice. When the server has a PDF renderer (see
+  [PDF attachments](/guide/configuration#pdf-attachments)), it is also the invoice as a PDF,
+  printed with its template, such as `INV-2026-0042.pdf`. A ZUGFeRD e-invoice is itself a PDF of
+  the invoice, so then the PDF starts off and **Attach PDF** adds it. Without a renderer the
+  invoice is not attached: the email links to it online.
 
 ## Early Payment Discount (Skonto)
 

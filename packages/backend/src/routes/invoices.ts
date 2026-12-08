@@ -634,11 +634,15 @@ invoices.post("/:id/send", requirePermission("invoices", "publish"), async (c) =
     from: text("from"),
     replyTo: text("reply_to"),
     attachEinvoice: input.attach_einvoice !== false,
+    attachPdf: typeof input.attach_pdf === "boolean" ? input.attach_pdf : undefined,
     origin: publicOrigin(c) || undefined,
   });
 
   if (!result.success) {
-    return c.json({ success: false, error: result.error }, result.status);
+    return c.json(
+      { success: false, error: result.error, ...(result.code ? { code: result.code } : {}) },
+      result.status,
+    );
   }
   return c.json({ success: true, data: { message: "Invoice sent" } });
 });

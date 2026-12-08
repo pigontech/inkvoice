@@ -1,7 +1,9 @@
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { quoteDeliveryEmail } from "./email-templates";
+import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
 import { resolvePublicOrigin } from "./invoice-send.service";
+import { renderQuoteHtml } from "./pdf.service";
 import * as quoteService from "./quote.service";
 import { getAllSettings } from "./settings.service";
 
@@ -47,12 +49,28 @@ export function quotePublicUrl(shareToken: string | null, requestOrigin?: string
 export function quoteEmailDraft(
   quoteId: string,
   requestOrigin?: string,
-): { number: string; subject: string; body: string } | null {
+): { number: string; subject: string; body: string; pdf_file: { name: string } | null } | null {
   const quote = quoteService.getQuote(quoteId);
   if (!quote) return null;
   const token = PUBLISHES_ON_SEND.includes(quote.status)
     ? quoteService.ensureShareToken(quote.id)
     : quote.share_token;
   const email = quoteEmail(quote, quotePublicUrl(token, requestOrigin));
-  return { number: quote.quote_number, subject: email.subject, body: email.text };
+  return {
+    number: quote.quote_number,
+    subject: email.subject,
+    body: email.text,
+    pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(quote.quote_number) } : null,
+  };
+}
+
+/** The quote as its template prints it, as an email attachment. Throws when it can't be made. */
+export async function quotePdfAttachment(quote: Quote) {
+  const html = renderQuoteHtml(quote.id);
+  if (!html) throw new Error("No template to print the quote with");
+  return {
+    filename: documentPdfFileName(quote.quote_number),
+    content: await htmlToPdf(html),
+    contentType: "application/pdf",
+  };
 }

@@ -50,9 +50,28 @@ services:
       PEPPOL_SH_API_KEY: ${PEPPOL_SH_API_KEY:-}
       PEPPOL_SH_WEBHOOK_SECRET: ${PEPPOL_SH_WEBHOOK_SECRET:-}
       PEPPOL_SH_BASE_URL: ${PEPPOL_SH_BASE_URL:-https://api.peppol.sh}
+      # Attach invoice and quote PDFs to emails: http://gotenberg:3000 with the
+      # gotenberg service below, or the address of a renderer you already run.
+      PDF_RENDERER_URL: ${PDF_RENDERER_URL:-}
+      PDF_RENDERER: ${PDF_RENDERER:-gotenberg}
     restart: unless-stopped
     # Bun sizes its heap to the memory it can see - keep this cap.
     mem_limit: 512m
+
+  # Optional: prints invoice and quote PDFs for email attachments. Start it with
+  # `docker compose --profile pdf up -d` and set PDF_RENDERER_URL in .env. The
+  # flags let it print only the page Inkvoice sends: no scripts, and no
+  # requests to any other address. Its port stays inside this network.
+  gotenberg:
+    image: gotenberg/gotenberg:8-chromium
+    profiles: ["pdf"]
+    command:
+      - gotenberg
+      - --chromium-allow-list=^file:///tmp/
+      - --chromium-deny-private-ips
+      - --chromium-deny-public-ips
+      - --chromium-disable-javascript
+    restart: unless-stopped
 
 volumes:
   invoice-data:

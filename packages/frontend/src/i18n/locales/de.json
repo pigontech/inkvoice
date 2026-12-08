@@ -1447,7 +1447,9 @@
     "from_template": "Aus der E-Mail-Vorlage",
     "attachments": "Anhänge",
     "no_attachments": "Keine Dateien angehängt.",
-    "remove_attachment": "{{name}} entfernen"
+    "remove_attachment": "{{name}} entfernen",
+    "attach_pdf": "PDF anhängen",
+    "pdf_failed": "Das PDF konnte nicht erstellt werden. Versuchen Sie es erneut, oder entfernen Sie es und senden Sie die E-Mail ohne PDF."
   },
   "record_payment": {
     "title": "Zahlung erfassen",
