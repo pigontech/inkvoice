@@ -150,6 +150,7 @@ einvoices.get("/peppol/transports", requirePermission("settings", "read"), (c) =
     label: t.label,
     networks: t.networks,
     configured: t.isConfigured(),
+    can_receive: t.canReceive === true,
   }));
   return c.json({ success: true, data: transports });
 });

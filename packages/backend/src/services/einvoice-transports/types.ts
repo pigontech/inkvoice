@@ -128,6 +128,12 @@ export interface EinvoiceTransport {
   readonly label: string;
   /** Networks this driver reaches, for UI copy. */
   readonly networks: readonly string[];
+  /**
+   * True when the provider can register this business to receive documents.
+   * The receiver registration card shows only for such a driver. Absent means
+   * send only.
+   */
+  readonly canReceive?: boolean;
   /** True when credentials are present in the environment (or the overlay). */
   isConfigured(): boolean;
 

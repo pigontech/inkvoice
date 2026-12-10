@@ -87,6 +87,7 @@ export const fakeTransport: EinvoiceTransport = {
   id: "fake",
   label: "Fake (test)",
   networks: ["test"],
+  canReceive: true,
   isConfigured: () => true,
 
   async send(ctx: SendContext): Promise<SendReceipt> {

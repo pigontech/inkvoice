@@ -1802,7 +1802,7 @@
     "test_environment_banner": "Environnement de TEST : les documents ne sont PAS envoyés sur le réseau PEPPOL réel.",
     "master_toggle_title": "Réseau PEPPOL",
     "master_toggle": "Activer le transport PEPPOL",
-    "master_toggle_hint": "Envoyez des factures électroniques via le réseau PEPPOL et recevez automatiquement les documents entrants.",
+    "master_toggle_hint": "Envoyez des factures électroniques via le réseau PEPPOL.",
     "master_toggle_label": "Activer le module PEPPOL",
     "connection_title": "Connexion",
     "transport_label": "Fournisseur de transport",

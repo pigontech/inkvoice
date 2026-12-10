@@ -20,9 +20,9 @@
     },
     {
       "id": "france",
-      "name": "France Managed PDP",
-      "tagline": "Send French e-invoices through a partner platform, no PDP contract needed.",
-      "description": "Routes French e-invoices through Inkvoice Cloud's partner PDP, covering\nregistration status and a monthly send and receive quota.\n\nFactur-X output, SIREN handling and French validation rules are built into\nthe self-hosted app. This plugin only provides the managed delivery path.\n",
+      "name": "France Managed Delivery",
+      "tagline": "Delivery of French e-invoices through an approved platform (planned).",
+      "description": "Planned: delivery of French e-invoices through an approved platform\n(plateforme agréée) connected to Inkvoice Cloud. It is not available yet, and\nenabling the plugin does not send anything over the French network.\n\nFactur-X output (EN 16931 profile), SIREN and SIRET fields on customers and\nthe franchise en base exemption are built into the self-hosted app today.\nUntil delivery is ready, you can download the Factur-X and upload it to the\napproved platform you use.\n",
       "category": "compliance",
       "status": "available",
       "availability": "cloud",
@@ -35,22 +35,22 @@
         "version": "1.0.0",
         "min_app": "0.2.0",
         "released": "2026-06-08",
-        "changelog": "Managed PDP transport with registration status and monthly quota."
+        "changelog": "France settings page. Delivery through an approved platform is planned."
       },
       "versions": [
         {
           "version": "1.0.0",
           "min_app": "0.2.0",
           "released": "2026-06-08",
-          "changelog": "Managed PDP transport with registration status and monthly quota."
+          "changelog": "France settings page. Delivery through an approved platform is planned."
         }
       ]
     },
     {
       "id": "peppol",
       "name": "PEPPOL Managed Transport",
-      "tagline": "Send and receive PEPPOL documents without running your own access point.",
-      "description": "Routes your PEPPOL e-invoices through Inkvoice Cloud's managed access point,\nso you do not have to contract with a provider or operate an AS4 endpoint\nyourself. Includes a monthly send and receive quota.\n\nThe PEPPOL format itself is built into the self-hosted app. This plugin only\nprovides the managed delivery path.\n",
+      "tagline": "Send PEPPOL e-invoices without contracting your own access point.",
+      "description": "Sends your e-invoices over PEPPOL through Inkvoice Cloud's provider\n(peppol.sh), so you do not have to contract with a provider or operate an\naccess point yourself. Sending only: receiving PEPPOL documents is not\nsupported. Includes a monthly sending quota. The provider does not accept a\nsending company registered in France.\n\nThe PEPPOL format itself is built into the self-hosted app. This plugin only\nprovides the managed sending path.\n",
       "category": "compliance",
       "status": "available",
       "availability": "cloud",
@@ -63,14 +63,14 @@
         "version": "1.0.0",
         "min_app": "0.2.0",
         "released": "2026-06-08",
-        "changelog": "Managed PEPPOL access point with monthly quota and usage reporting."
+        "changelog": "Managed PEPPOL sending through peppol.sh, with a monthly quota and usage reporting."
       },
       "versions": [
         {
           "version": "1.0.0",
           "min_app": "0.2.0",
           "released": "2026-06-08",
-          "changelog": "Managed PEPPOL access point with monthly quota and usage reporting."
+          "changelog": "Managed PEPPOL sending through peppol.sh, with a monthly quota and usage reporting."
         }
       ]
     },

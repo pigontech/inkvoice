@@ -1802,7 +1802,7 @@
     "test_environment_banner": "TEST-Umgebung: Dokumente werden NICHT im Live-PEPPOL-Netz gesendet.",
     "master_toggle_title": "PEPPOL-Netz",
     "master_toggle": "PEPPOL-Transport aktivieren",
-    "master_toggle_hint": "E-Rechnungen über das PEPPOL-Netz senden und eingehende Dokumente automatisch empfangen.",
+    "master_toggle_hint": "E-Rechnungen über das PEPPOL-Netz senden.",
     "master_toggle_label": "PEPPOL-Modul aktivieren",
     "connection_title": "Verbindung",
     "transport_label": "Transportanbieter",

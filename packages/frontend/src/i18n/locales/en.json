@@ -1802,7 +1802,7 @@
     "test_environment_banner": "TEST environment: documents are NOT sent on the live PEPPOL network.",
     "master_toggle_title": "PEPPOL network",
     "master_toggle": "Enable PEPPOL transport",
-    "master_toggle_hint": "Send e-invoices over the PEPPOL network and receive inbound documents automatically.",
+    "master_toggle_hint": "Send e-invoices over the PEPPOL network.",
     "master_toggle_label": "Enable the PEPPOL module",
     "connection_title": "Connection",
     "transport_label": "Transport provider",

@@ -104,6 +104,8 @@ export const peppolShTransport: EinvoiceTransport = {
   id: "peppol-sh",
   label: "peppol.sh",
   networks: ["PEPPOL"],
+  // peppol.sh sends only: its API has no way to register a receiver.
+  canReceive: false,
 
   isConfigured: () => !!getEnv().PEPPOL_SH_API_KEY,
 

@@ -427,7 +427,13 @@ export const api = {
   listPeppolTransports: () =>
     request<{
       success: boolean;
-      data: Array<{ id: string; label: string; networks: string[]; configured: boolean }>;
+      data: Array<{
+        id: string;
+        label: string;
+        networks: string[];
+        configured: boolean;
+        can_receive: boolean;
+      }>;
     }>("/einvoices/peppol/transports"),
   /** A draft credit note: the whole invoice, or the given lines and quantities. */
   createCreditNote: (

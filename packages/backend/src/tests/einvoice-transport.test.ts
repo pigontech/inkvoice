@@ -252,6 +252,14 @@ describe("registry", () => {
     expect(listTransports().map((t) => t.id)).toContain("fake");
   });
 
+  test("the transport list says which drivers can register a receiver (peppol.sh sends only)", async () => {
+    const res = await authed("/api/v1/einvoices/peppol/transports");
+    expect(res.status).toBe(200);
+    const { data } = (await res.json()) as { data: Array<{ id: string; can_receive: boolean }> };
+    expect(data.find((t) => t.id === "peppol-sh")?.can_receive).toBe(false);
+    expect(data.find((t) => t.id === "fake")?.can_receive).toBe(true);
+  });
+
   test("fake transport records sends and returns scripted receipts", async () => {
     resetFakeTransport();
     clearTransmissions();

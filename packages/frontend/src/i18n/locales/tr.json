@@ -1802,7 +1802,7 @@
     "test_environment_banner": "TEST ortamı: belgeler canlı PEPPOL ağına GÖNDERİLMEZ.",
     "master_toggle_title": "PEPPOL ağı",
     "master_toggle": "PEPPOL iletimini etkinleştir",
-    "master_toggle_hint": "E-faturaları PEPPOL ağı üzerinden gönderin ve gelen belgeleri otomatik alın.",
+    "master_toggle_hint": "E-faturaları PEPPOL ağı üzerinden gönderin.",
     "master_toggle_label": "PEPPOL modülünü etkinleştir",
     "connection_title": "Bağlantı",
     "transport_label": "İletim sağlayıcısı",

@@ -68,7 +68,13 @@ export function PeppolSettings() {
   const settings = useSettingsStore((s) => s.settings);
   const fetchSettings = useSettingsStore((s) => s.fetchSettings);
   const [transports, setTransports] = useState<
-    Array<{ id: string; label: string; networks: string[]; configured: boolean }>
+    Array<{
+      id: string;
+      label: string;
+      networks: string[];
+      configured: boolean;
+      can_receive: boolean;
+    }>
   >([]);
   const [participant, setParticipant] = useState<{
     status: string;
@@ -93,6 +99,8 @@ export function PeppolSettings() {
     (t) => t.id === (settings.peppol_transport || "peppol-sh"),
   );
   const configured = selectedTransport?.configured ?? false;
+  // Registering as a receiver needs a provider that can receive.
+  const canReceive = selectedTransport?.can_receive === true;
 
   const refreshAll = useCallback(() => {
     api
@@ -318,137 +326,139 @@ export function PeppolSettings() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">{t("peppol.receiver_title")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">{t("peppol.receiver_hint")}</p>
+          {canReceive && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">{t("peppol.receiver_title")}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">{t("peppol.receiver_hint")}</p>
 
-              {participant ? (
-                <div className="space-y-3 rounded-lg border p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      className={
-                        STATUS_STYLES[participant.status] || "bg-muted text-muted-foreground"
-                      }
-                    >
-                      {t(`peppol.participant_status_${participant.status}`)}
-                    </Badge>
-                    <span className="text-sm tabular-nums">
-                      {participant.scheme}:{participant.identifier}
-                    </span>
-                    <div className="ml-auto flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy !== null}
-                        onClick={refreshParticipant}
+                {participant ? (
+                  <div className="space-y-3 rounded-lg border p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        className={
+                          STATUS_STYLES[participant.status] || "bg-muted text-muted-foreground"
+                        }
                       >
-                        {busy === "refresh" ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <RefreshCw className="h-3.5 w-3.5" />
-                        )}
-                        {t("peppol.refresh_status")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive"
-                        disabled={busy !== null}
-                        onClick={deregister}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        {t("peppol.deregister")}
-                      </Button>
+                        {t(`peppol.participant_status_${participant.status}`)}
+                      </Badge>
+                      <span className="text-sm tabular-nums">
+                        {participant.scheme}:{participant.identifier}
+                      </span>
+                      <div className="ml-auto flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy !== null}
+                          onClick={refreshParticipant}
+                        >
+                          {busy === "refresh" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          )}
+                          {t("peppol.refresh_status")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive"
+                          disabled={busy !== null}
+                          onClick={deregister}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {t("peppol.deregister")}
+                        </Button>
+                      </div>
                     </div>
+                    {participant.action_url && (
+                      <a
+                        href={participant.action_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-sm text-info"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        {t("peppol.kyc_action_url")}
+                      </a>
+                    )}
+                    {participant.status_detail && (
+                      <p className="text-sm text-muted-foreground">{participant.status_detail}</p>
+                    )}
+                    {participant.status === "conflict" && (
+                      <p className="flex items-center gap-2 text-sm text-destructive">
+                        <ShieldAlert className="h-4 w-4 shrink-0" />
+                        {t("peppol.conflict_explainer")}
+                      </p>
+                    )}
                   </div>
-                  {participant.action_url && (
-                    <a
-                      href={participant.action_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-sm text-info"
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField label={t("peppol.receiver_scheme")}>
+                      <NativeSelect
+                        value={wizard.scheme}
+                        onChange={(e) => setWizard({ ...wizard, scheme: e.target.value })}
+                      >
+                        <option value="">{t("common.none")}</option>
+                        {SCHEME_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </FormField>
+                    <FormField label={t("peppol.receiver_identifier")}>
+                      <Input
+                        value={wizard.identifier}
+                        onChange={(e) => setWizard({ ...wizard, identifier: e.target.value })}
+                        placeholder="0123456789"
+                      />
+                    </FormField>
+                    <FormField label={t("peppol.receiver_legal_name")}>
+                      <Input
+                        value={wizard.legal_name}
+                        onChange={(e) => setWizard({ ...wizard, legal_name: e.target.value })}
+                      />
+                    </FormField>
+                    <FormField label={t("peppol.receiver_country")}>
+                      <Input
+                        value={wizard.country_code}
+                        onChange={(e) =>
+                          setWizard({ ...wizard, country_code: e.target.value.toUpperCase() })
+                        }
+                        placeholder="BE"
+                        maxLength={2}
+                      />
+                    </FormField>
+                    <FormField
+                      label={t("peppol.receiver_contact_email")}
+                      hint={t("peppol.receiver_contact_hint")}
                     >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      {t("peppol.kyc_action_url")}
-                    </a>
-                  )}
-                  {participant.status_detail && (
-                    <p className="text-sm text-muted-foreground">{participant.status_detail}</p>
-                  )}
-                  {participant.status === "conflict" && (
-                    <p className="flex items-center gap-2 text-sm text-destructive">
-                      <ShieldAlert className="h-4 w-4 shrink-0" />
-                      {t("peppol.conflict_explainer")}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FormField label={t("peppol.receiver_scheme")}>
-                    <NativeSelect
-                      value={wizard.scheme}
-                      onChange={(e) => setWizard({ ...wizard, scheme: e.target.value })}
-                    >
-                      <option value="">{t("common.none")}</option>
-                      {SCHEME_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  </FormField>
-                  <FormField label={t("peppol.receiver_identifier")}>
-                    <Input
-                      value={wizard.identifier}
-                      onChange={(e) => setWizard({ ...wizard, identifier: e.target.value })}
-                      placeholder="0123456789"
-                    />
-                  </FormField>
-                  <FormField label={t("peppol.receiver_legal_name")}>
-                    <Input
-                      value={wizard.legal_name}
-                      onChange={(e) => setWizard({ ...wizard, legal_name: e.target.value })}
-                    />
-                  </FormField>
-                  <FormField label={t("peppol.receiver_country")}>
-                    <Input
-                      value={wizard.country_code}
-                      onChange={(e) =>
-                        setWizard({ ...wizard, country_code: e.target.value.toUpperCase() })
-                      }
-                      placeholder="BE"
-                      maxLength={2}
-                    />
-                  </FormField>
-                  <FormField
-                    label={t("peppol.receiver_contact_email")}
-                    hint={t("peppol.receiver_contact_hint")}
-                  >
-                    <Input
-                      type="email"
-                      value={wizard.contact_email}
-                      onChange={(e) => setWizard({ ...wizard, contact_email: e.target.value })}
-                      placeholder="billing@example.com"
-                    />
-                  </FormField>
-                </div>
-              )}
+                      <Input
+                        type="email"
+                        value={wizard.contact_email}
+                        onChange={(e) => setWizard({ ...wizard, contact_email: e.target.value })}
+                        placeholder="billing@example.com"
+                      />
+                    </FormField>
+                  </div>
+                )}
 
-              {!participant && (
-                <Button disabled={busy !== null} onClick={startRegistration}>
-                  {busy === "register" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <UserPlus className="h-4 w-4" />
-                  )}
-                  {t("peppol.register_button")}
-                </Button>
-              )}
-            </CardContent>
-          </Card>
+                {!participant && (
+                  <Button disabled={busy !== null} onClick={startRegistration}>
+                    {busy === "register" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <UserPlus className="h-4 w-4" />
+                    )}
+                    {t("peppol.register_button")}
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </>
       )}
     </div>

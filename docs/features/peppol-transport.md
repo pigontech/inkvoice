@@ -1,20 +1,30 @@
 # PEPPOL Transport
 
-Send e-invoices over the PEPPOL network and receive inbound documents
-automatically. Inkvoice is **not** an access point: it is an API client of
-one, so there is no OpenPeppol membership, no Transport Infrastructure
-Agreement and no conformance testing to run.
+Send e-invoices over the PEPPOL network. Inkvoice is **not** an access point:
+it is an API client of one, so there is no OpenPeppol membership, no Transport
+Infrastructure Agreement and no conformance testing to run.
+
+Sending only: the bundled driver, peppol.sh, can't register your business to
+receive PEPPOL documents, so the receiver settings stay hidden while it is
+selected. E-invoices you get another way can still be uploaded to the
+**E-invoices** inbox.
 
 ## What it does
 
 - **Send** invoices and credit notes from the invoice detail view ("Send via
   PEPPOL"), with a delivery state machine: `queued → sending → sent →
   delivered` (or `rejected` / `failed`).
-- **Receive** inbound PEPPOL documents straight into the **E-invoices** inbox
-  (they carry a "PEPPOL" source badge).
-- **Register** your business as a PEPPOL receiver with a three-step wizard
-  (check → register → confirm KYC), including conflict detection: a business
-  already served by another access point is never taken over.
+- **Check** whether a customer is reachable on PEPPOL before you send.
+- **Track** each delivery from the provider's status callbacks.
+
+A driver that can receive (the `canReceive` flag on the transport) also
+unlocks a receiver registration wizard (check, register, confirm KYC) that
+never takes over a business already served by another access point. No
+bundled driver can receive today.
+
+peppol.sh does not accept a sending company registered in France. French
+e-invoicing goes through an approved platform instead (see
+[France e-invoicing](./france-e-invoicing.md)).
 
 ## Opt-in, off by default
 
@@ -26,8 +36,7 @@ invisible until enabled. Enable it under **Settings → PEPPOL**, then:
    the database).
 2. Set your **sender identity** (EAS scheme + identifier). Sending works the
    moment these are set.
-3. Optionally **register as a receiver** so inbound documents arrive.
-4. Optionally enable **auto-send** so every sent invoice is transmitted when
+3. Optionally enable **auto-send** so every sent invoice is transmitted when
    the customer is reachable.
 
 ## Environment variables (OSS, self-hosted)
@@ -35,7 +44,7 @@ invisible until enabled. Enable it under **Settings → PEPPOL**, then:
 | Variable | Purpose |
 |---|---|
 | `PEPPOL_SH_API_KEY` | Provider API key; its presence enables the peppol.sh driver |
-| `PEPPOL_SH_WEBHOOK_SECRET` | HMAC secret verifying inbound callbacks; without it inbound is refused |
+| `PEPPOL_SH_WEBHOOK_SECRET` | HMAC secret verifying the provider's status callbacks; without it they are refused |
 | `PEPPOL_SH_BASE_URL` | Override for sandbox or a self-hosted proxy. Must be https |
 
 ## Customer addressing
@@ -60,9 +69,9 @@ was last checked as unreachable.
 Every attempt is recorded (`einvoice_transmission_attempts`) and shown in the
 invoice detail panel. Terminal transitions also fire outgoing webhook events:
 `einvoice.transmitted`, `einvoice.delivered`, `einvoice.rejected`,
-`einvoice.failed`, `einvoice.received`.
+`einvoice.failed`, and `einvoice.received` with a driver that can receive.
 
-## Inbound webhooks
+## Status webhooks
 
 The provider calls `POST /api/v1/webhooks/peppol` (public, like the payment
 gateway webhooks). Verification uses the provider's `X-Peppol-Signature-V2`
@@ -71,7 +80,7 @@ and must be within 5 minutes; either signature is accepted during a secret
 rotation. The legacy body-only `X-Peppol-Signature` is not accepted, since it
 gives no replay protection. The event id inside the signed body is the replay
 key. A transmission that is already delivered or rejected keeps that status.
-Any verification failure returns 401 with no detail. Documents are capped at 10 MB before
+Any verification failure returns 401 with no detail. Bodies are capped at 10 MB before
 anything touches SQLite.
 
 ## Swapping providers
