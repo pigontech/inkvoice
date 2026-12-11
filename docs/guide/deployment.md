@@ -29,6 +29,10 @@ openssl rand -base64 48
 ```
 :::
 
+## Weeny Cloud
+
+[Deploy Inkvoice on Weeny Cloud](https://weeny.cloud/deploy/inkvoice) to run Inkvoice with private HTTPS and persistent storage. The deployment page shows how to retrieve the generated password for the `admin` account.
+
 ## Coolify
 
 1. Create a new resource from a **Public Repository** and paste this repo's URL
