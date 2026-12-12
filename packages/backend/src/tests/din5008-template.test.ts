@@ -18,8 +18,8 @@ const render = (overrides: Record<string, unknown> = {}) =>
       email: "buchhaltung@beispiel.de",
     },
     items: [
-      { description: "A", tax_rate: 19 },
-      { description: "B", tax_rate: 0 },
+      { description: "A", tax_rate: 19, tax_label: "19%" },
+      { description: "B", tax_rate: 0, tax_label: "0%" },
     ],
     ...overrides,
   });
@@ -41,10 +41,9 @@ describe("DIN 5008 template", () => {
     expect(html).not.toContain("Quote");
   });
 
-  test("prints the tax rate for zero and missing rates without a stray percent sign", () => {
+  test("prints each line's tax label", () => {
     expect(render()).toContain(">19%<");
     expect(render()).toContain(">0%<");
-    expect(render({ items: [{ description: "A", tax_rate: null }] })).toContain(">0%<");
   });
 
   test("shows the sender address on one line in the return line and footer", () => {

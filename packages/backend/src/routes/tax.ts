@@ -21,6 +21,8 @@ const taxSchema = z.object({
   component_ids: z.array(z.string().min(1)).max(10).optional(),
   description: z.string().max(255).optional().or(z.literal("")),
   category_code: z.enum(["S", "Z", "E", "AE", "G", "O", "K", "L", "M"]).optional(),
+  // Your registration number for this tax, such as a GST or QST number:
+  // documents that charge the tax print it. Left out on an edit, it stays.
   vendor_tax_id: z.string().max(100).optional().or(z.literal("")),
   is_default: z.number().min(0).max(1).optional(),
   is_active: z.number().min(0).max(1).optional(),

@@ -1259,6 +1259,8 @@
     "tax_name": "Ad",
     "tax_rate": "Oran (%)",
     "tax_description": "Açıklama",
+    "tax_registration_number": "Kayıt numarası",
+    "tax_registration_number_hint": "Bu vergiyi içeren fatura ve tekliflerde basılır, GST veya QST numaranız gibi.",
     "confirm_delete_tax": "Bu vergi tanımını silmek istediğinizden emin misiniz? Kullanımdaki vergi tanımları silinemez.",
     "tax_created": "Vergi tanımı oluşturuldu",
     "tax_updated": "Vergi tanımı güncellendi",

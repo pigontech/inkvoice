@@ -463,6 +463,10 @@ const TEMPLATE_VARIABLES = [
       { tag: "company.address_inline", desc: "Company address on one line, comma separated" },
       { tag: "company.tax_id", desc: "Company tax/VAT ID" },
       { tag: "company.tax_number", desc: "Tax number from the tax office (Steuernummer)" },
+      {
+        tag: "tax_registrations",
+        desc: "Section: your registration number for each tax charged, e.g. GST and QST. Inside: {{name}}, {{number}}",
+      },
       { tag: "company.bank_details", desc: "Bank details (HTML, <br> separated)" },
     ],
   },
@@ -492,6 +496,7 @@ const TEMPLATE_VARIABLES = [
       { tag: "unit_price", desc: "Raw unit price number" },
       { tag: "formatted_unit_price", desc: "Formatted unit price" },
       { tag: "tax_rate", desc: "Tax rate percentage" },
+      { tag: "tax_label", desc: "Tax as printed, e.g. 20% or GST 5% + QST 9.975%" },
       { tag: "line_total", desc: "Raw line total number" },
       { tag: "formatted_line_total", desc: "Formatted line total" },
     ],
@@ -789,6 +794,8 @@ function TemplateEditor({
         snippet = `{{${tag}}}`;
       } else if (tag === "company.logo") {
         snippet = `{{#company.logo}}<img src="{{company.logo}}" alt="" style="max-height:60px;">{{/company.logo}}`;
+      } else if (tag === "tax_registrations") {
+        snippet = `{{#tax_registrations}}<div>{{name}} No.: {{number}}</div>{{/tax_registrations}}`;
       } else if (tag === "qr") {
         snippet = `{{#qr}}<img src="{{qr.image}}" alt="" style="width:25mm;height:25mm">{{/qr}}`;
       } else if (tag === "epc_qr") {

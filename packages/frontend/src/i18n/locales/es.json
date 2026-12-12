@@ -1259,6 +1259,8 @@
     "tax_name": "Nombre",
     "tax_rate": "Tipo (%)",
     "tax_description": "Descripción",
+    "tax_registration_number": "Número de registro",
+    "tax_registration_number_hint": "Se imprime en las facturas y presupuestos que llevan este impuesto, como tu número de GST o QST.",
     "confirm_delete_tax": "¿Seguro que desea eliminar esta definición de impuesto? Las definiciones de impuestos en uso no se pueden eliminar.",
     "tax_created": "Definición de impuesto creada",
     "tax_updated": "Definición de impuesto actualizada",

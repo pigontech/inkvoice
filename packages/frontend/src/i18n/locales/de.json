@@ -1259,6 +1259,8 @@
     "tax_name": "Bezeichnung",
     "tax_rate": "Satz (%)",
     "tax_description": "Beschreibung",
+    "tax_registration_number": "Registrierungsnummer",
+    "tax_registration_number_hint": "Wird auf Rechnungen und Angeboten mit dieser Steuer gedruckt, etwa Ihre GST- oder QST-Nummer.",
     "confirm_delete_tax": "Möchten Sie diese Steuerdefinition wirklich löschen? Verwendete Steuerdefinitionen können nicht gelöscht werden.",
     "tax_created": "Steuerdefinition erstellt",
     "tax_updated": "Steuerdefinition aktualisiert",

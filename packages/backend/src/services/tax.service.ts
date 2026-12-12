@@ -239,8 +239,13 @@ export function updateTaxDefinition(
 ): TaxDefinitionWithComponents | null {
   const db = getDb();
   const existing = db
-    .query("SELECT is_default, is_active, rate FROM tax_definitions WHERE id = ?")
-    .get(id) as { is_default: number; is_active: number; rate: number } | null;
+    .query("SELECT is_default, is_active, rate, vendor_tax_id FROM tax_definitions WHERE id = ?")
+    .get(id) as {
+    is_default: number;
+    is_active: number;
+    rate: number;
+    vendor_tax_id: string | null;
+  } | null;
   if (!existing) return null;
 
   // Left out, the parts stay as they are, so a client that doesn't know
@@ -269,7 +274,8 @@ export function updateTaxDefinition(
         components ? existing.rate : data.rate!,
         data.description || null,
         data.category_code || "S",
-        data.vendor_tax_id || null,
+        // Left out, the registration number stays, like the parts above.
+        data.vendor_tax_id === undefined ? existing.vendor_tax_id : data.vendor_tax_id || null,
         isDefault,
         data.is_active ?? existing.is_active,
         id,

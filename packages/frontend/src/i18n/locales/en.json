@@ -1259,6 +1259,8 @@
     "tax_name": "Name",
     "tax_rate": "Rate (%)",
     "tax_description": "Description",
+    "tax_registration_number": "Registration number",
+    "tax_registration_number_hint": "Printed on invoices and quotes that charge this tax, such as your GST or QST number.",
     "confirm_delete_tax": "Are you sure you want to delete this tax definition? Tax definitions in use cannot be deleted.",
     "tax_created": "Tax definition created",
     "tax_updated": "Tax definition updated",

@@ -340,6 +340,10 @@
         margin: 0 1.5mm;
         color: #bbb;
       }
+
+      .footer .nowrap {
+        white-space: nowrap;
+      }
     </style>
     </head>
     <body>
@@ -439,7 +443,7 @@
                     {{#items}}
                     <tr>
                         <td class="description">{{description}}</td>
-                        <td class="center">{{#tax_rate}}{{tax_rate}}%{{/tax_rate}}{{^tax_rate}}0%{{/tax_rate}}</td>
+                        <td class="center">{{tax_label}}</td>
                         <td class="num">{{formatted_unit_price}}</td>
                         <td class="num">{{quantity}}</td>
                         <td class="center">{{unit}}</td>
@@ -456,7 +460,7 @@
                     {{#items}}
                     <tr>
                         <td class="description">{{description}}</td>
-                        <td class="center">{{#tax_rate}}{{tax_rate}}%{{/tax_rate}}{{^tax_rate}}0%{{/tax_rate}}</td>
+                        <td class="center">{{tax_label}}</td>
                         <td class="num">{{formatted_unit_price}}</td>
                         <td class="num">{{quantity}}</td>
                         <td class="center">{{unit}}</td>
@@ -621,6 +625,9 @@
                 {{#company.tax_number}}<span
                     class="footer-sep">&middot;</span><span>Steuernr.:
                     {{company.tax_number}}</span>{{/company.tax_number}}
+                {{#tax_registrations}}<span
+                    class="footer-sep">&middot;</span><span class="nowrap">{{name}}-Nr.:
+                    {{number}}</span>{{/tax_registrations}}
             </div>
         </div>
     </body>

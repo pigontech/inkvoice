@@ -331,6 +331,7 @@
         {{#company.phone}}<div>{{company.phone}}</div>{{/company.phone}}
         {{#company.address}}<div>{{{company.address}}}</div>{{/company.address}}
         {{#company.tax_id}}<div class="tax-id">Tax ID: {{company.tax_id}}</div>{{/company.tax_id}}
+        {{#tax_registrations}}<div class="tax-id">{{name}} No.: {{number}}</div>{{/tax_registrations}}
       </div>
     </div>
     <div class="party-block">
@@ -373,7 +374,7 @@
         <td class="desc">{{description}}</td>
         <td class="num">{{quantity}} {{unit}}</td>
         <td class="num">{{formatted_unit_price}}</td>
-        <td class="num">{{tax_rate}}%</td>
+        <td class="num">{{tax_label}}</td>
         <td class="num">{{formatted_line_total}}</td>
       </tr>
       {{/items}}
@@ -392,7 +393,7 @@
         <td class="desc">{{description}}</td>
         <td class="num">{{quantity}} {{unit}}</td>
         <td class="num">{{formatted_unit_price}}</td>
-        <td class="num">{{tax_rate}}%</td>
+        <td class="num">{{tax_label}}</td>
         <td class="num">{{formatted_line_total}}</td>
       </tr>
       {{/items}}

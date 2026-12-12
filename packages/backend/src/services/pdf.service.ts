@@ -1,6 +1,7 @@
 import Mustache from "mustache";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
+import type { LineTax } from "../types/invoice";
 import { cashDiscountDeadline, cashDiscountOn, hasCashDiscount } from "../utils/cash-discount";
 import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
 import { formatCurrency } from "../utils/currency";
@@ -30,6 +31,63 @@ function templateTaxSummary(
     rate: row.rate,
     formatted_amount: format(row.amount),
   }));
+}
+
+/**
+ * A line's tax as its document prints it (`tax_label`). A combined tax names
+ * each of its taxes with its own rate, "GST 5% + QST 9.975%": Revenu Québec
+ * bars the summed rate (14.975%) from the document. On a document with a
+ * combined tax, a line with one tax is named too ("GST 5%"), so every line
+ * says which tax it carries; elsewhere a line shows its rate, as before.
+ *
+ * `tax_rate` stays the line's rate, except on a combined line: a template
+ * written before `tax_label` prints `{{tax_rate}}%`, so there it gets the
+ * label without its last % sign and still never shows the summed rate.
+ */
+function lineTax(
+  item: { tax_rate: number; taxes?: LineTax[] },
+  named: boolean,
+): { tax_rate: number | string; tax_label: string } {
+  const taxes = item.taxes ?? [];
+  const combined = taxes.length > 1;
+  if (!combined && !(named && taxes.length === 1 && taxes[0].tax_name)) {
+    return { tax_rate: item.tax_rate, tax_label: `${item.tax_rate || 0}%` };
+  }
+  const label = taxes
+    .map((tax) => (tax.tax_name ? `${tax.tax_name} ${tax.tax_rate}%` : `${tax.tax_rate}%`))
+    .join(" + ");
+  return { tax_rate: combined ? label.slice(0, -1) : item.tax_rate, tax_label: label };
+}
+
+/** Whether a line has a combined tax, which makes every line of its document name its tax. */
+const hasCombinedTax = (item: { taxes?: LineTax[] }) => (item.taxes?.length ?? 0) > 1;
+
+/**
+ * Your registration number for each tax the document charges that has one,
+ * in the order the document first charges it: a Quebec invoice of $100 or more
+ * must show both the GST and the QST number.
+ */
+function taxRegistrations(items: { taxes?: LineTax[] }[]): { name: string; number: string }[] {
+  const ids = [
+    ...new Set(
+      items
+        .flatMap((item) => item.taxes ?? [])
+        .map((tax) => tax.tax_id)
+        .filter((id): id is string => !!id),
+    ),
+  ];
+  if (ids.length === 0) return [];
+  const rows = getDb()
+    .query(
+      `SELECT id, name, vendor_tax_id FROM tax_definitions WHERE id IN (${ids.map(() => "?").join(",")})`,
+    )
+    .all(...ids) as { id: string; name: string; vendor_tax_id: string | null }[];
+  const numbers = new Map<string, { name: string; number: string }>();
+  for (const row of rows) {
+    const number = row.vendor_tax_id?.trim();
+    if (number) numbers.set(row.id, { name: row.name, number });
+  }
+  return ids.flatMap((id) => numbers.get(id) ?? []);
 }
 
 function buildWatermarkContext(
@@ -115,6 +173,9 @@ function companyContext(settings: Record<string, string>, locale: string) {
 export function buildInvoiceContext(invoiceId: string) {
   const invoice = getInvoice(invoiceId);
   if (!invoice) return null;
+  const namesTaxes =
+    invoice.items.some(hasCombinedTax) ||
+    !!invoice.consolidation?.sources.some((source) => source.items.some(hasCombinedTax));
 
   const settings = getAllSettings();
   const db = getDb();
@@ -190,7 +251,7 @@ export function buildInvoiceContext(invoiceId: string) {
       unit: item.unit,
       unit_price: item.unit_price,
       formatted_unit_price: formatCurrency(item.unit_price, currency, numberFormat, localeOverride),
-      tax_rate: item.tax_rate,
+      ...lineTax(item, namesTaxes),
       line_total: item.line_total,
       formatted_line_total: formatCurrency(item.line_total, currency, numberFormat, localeOverride),
     })),
@@ -211,7 +272,7 @@ export function buildInvoiceContext(invoiceId: string) {
                 numberFormat,
                 localeOverride,
               ),
-              tax_rate: item.tax_rate,
+              ...lineTax(item, namesTaxes),
               line_total: item.line_total,
               formatted_line_total: formatCurrency(
                 item.line_total,
@@ -252,6 +313,10 @@ export function buildInvoiceContext(invoiceId: string) {
     tax_summary: templateTaxSummary(invoice.tax_summary, (amount) =>
       formatCurrency(amount, currency, numberFormat, localeOverride),
     ),
+    tax_registrations: taxRegistrations([
+      ...invoice.items,
+      ...(invoice.consolidation?.sources.flatMap((source) => source.items) ?? []),
+    ]),
     formatted_total: formatCurrency(invoice.total, currency, numberFormat, localeOverride),
     has_payments: amountPaid > 0,
     formatted_amount_paid: formatCurrency(amountPaid, currency, numberFormat, localeOverride),
@@ -399,7 +464,7 @@ export function buildQuoteContext(quoteId: string) {
       unit: item.unit,
       unit_price: item.unit_price,
       formatted_unit_price: formatCurrency(item.unit_price, currency, numberFormat, localeOverride),
-      tax_rate: item.tax_rate,
+      ...lineTax(item, quote.items.some(hasCombinedTax)),
       line_total: item.line_total,
       formatted_line_total: formatCurrency(item.line_total, currency, numberFormat, localeOverride),
     })),
@@ -421,6 +486,7 @@ export function buildQuoteContext(quoteId: string) {
     tax_summary: templateTaxSummary(quote.tax_summary, (amount) =>
       formatCurrency(amount, currency, numberFormat, localeOverride),
     ),
+    tax_registrations: taxRegistrations(quote.items),
     formatted_total: formatCurrency(quote.total, currency, numberFormat, localeOverride),
     notes: quote.notes,
     currency,

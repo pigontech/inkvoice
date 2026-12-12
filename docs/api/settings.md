@@ -120,7 +120,9 @@ DELETE /api/v1/tax-definitions/:id
 
 A tax definition has a `name`, a `rate` (up to three decimals), an optional
 `description`, the EN 16931 `category_code` used in e-invoices, `is_default`
-and `is_active`.
+and `is_active`. `vendor_tax_id` is your registration number for the tax, such
+as a GST or QST number: invoices and quotes that charge the tax print it. On
+update, a body without `vendor_tax_id` keeps it, and `""` clears it.
 
 A combined tax is made of two or more other taxes, such as Quebec's GST and
 QST: send `component_ids` instead of `rate`. Its `rate` is the sum of its taxes'

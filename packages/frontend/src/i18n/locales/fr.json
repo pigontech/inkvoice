@@ -1259,6 +1259,8 @@
     "tax_name": "Nom",
     "tax_rate": "Taux (%)",
     "tax_description": "Description",
+    "tax_registration_number": "Numéro d'inscription",
+    "tax_registration_number_hint": "Imprimé sur les factures et devis qui portent cette taxe, comme votre numéro de TPS ou de TVQ.",
     "confirm_delete_tax": "Voulez-vous vraiment supprimer cette définition de taxe ? Les définitions de taxe utilisées ne peuvent pas être supprimées.",
     "tax_created": "Définition de taxe créée",
     "tax_updated": "Définition de taxe mise à jour",

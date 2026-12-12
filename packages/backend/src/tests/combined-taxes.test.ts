@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import type { Hono } from "hono";
+import Mustache from "mustache";
 import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { applyLateFees } from "../services/late-fee.service";
-import { renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
+import { buildInvoiceContext, renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -271,6 +272,40 @@ describe("invoices with a combined tax", () => {
     expect(html).toContain("$31.03");
   });
 
+  // Revenu Québec doesn't allow the summed rate (14.975%) on an invoice.
+  test("the PDF names each tax of the line with its rate, never the sum", () => {
+    const html = renderInvoiceHtml(invoiceId) ?? "";
+    expect(html).toContain(">GST 5% + QST 9.975%<");
+    expect(html).not.toContain("14.975");
+  });
+
+  test("a template that prints {{tax_rate}}% names the taxes too", () => {
+    const context = buildInvoiceContext(invoiceId);
+    expect(Mustache.render("{{#items}}[{{tax_rate}}%]{{/items}}", context)).toBe(
+      "[GST 5% + QST 9.975%]",
+    );
+  });
+
+  test("next to a combined tax, a line with one tax is named, and one without says 0%", async () => {
+    const invoice = await createInvoice([
+      book(gstQst),
+      book(gst, 10),
+      { description: "Gift card", quantity: 1, unit_price: 20 },
+    ]);
+    const html = renderInvoiceHtml(invoice.id) ?? "";
+    expect(html).toContain(">GST 5% + QST 9.975%<");
+    expect(html).toContain(">GST 5%<");
+    expect(html).toContain(">0%<");
+  });
+
+  test("without a combined tax, lines show their rates as before", async () => {
+    const invoice = await createInvoice([book(gst, 10), book(qst, 10)]);
+    const html = renderInvoiceHtml(invoice.id) ?? "";
+    expect(html).toContain(">5%<");
+    expect(html).toContain(">9.975%<");
+    expect(html).not.toContain(">GST 5%<");
+  });
+
   test("an edit keeps the rates the line was priced with", async () => {
     const before = await getInvoice(invoiceId);
     await send("PUT", `/api/v1/tax-definitions/${qst}`, { name: "QST", rate: 10 });
@@ -395,6 +430,8 @@ describe("quotes with a combined tax", () => {
     const html = renderQuoteHtml(quote.id) ?? "";
     expect(html).toContain("GST (5%)");
     expect(html).toContain("QST (9.975%)");
+    expect(html).toContain(">GST 5% + QST 9.975%<");
+    expect(html).not.toContain("14.975");
 
     const converted = await authed(`/api/v1/quotes/${quote.id}/convert`, { method: "POST" });
     expect(converted.status).toBe(201);
@@ -508,5 +545,52 @@ describe("reports, backups and late fees", () => {
     expect(after.items).toHaveLength(2);
     expect(after.tax_total).toBe(4.04);
     expect(after.total).toBe(41.03);
+  });
+});
+
+// Revenu Québec wants both the GST and the QST number on an invoice from $100.
+describe("registration numbers", () => {
+  const setNumber = (id: string, name: string, rate: number, number: string) =>
+    send("PUT", `/api/v1/tax-definitions/${id}`, { name, rate, vendor_tax_id: number });
+
+  test("each tax the document charges prints its number", async () => {
+    expect((await setNumber(gst, "GST", 5, "123456789 RT0001")).status).toBe(200);
+    expect((await setNumber(qst, "QST", 9.975, "1234567890 TQ0001")).status).toBe(200);
+    const invoice = await createInvoice([book(gstQst)]);
+    const html = renderInvoiceHtml(invoice.id) ?? "";
+    expect(html).toContain("GST No.: 123456789 RT0001");
+    expect(html).toContain("QST No.: 1234567890 TQ0001");
+    expect(buildInvoiceContext(invoice.id)?.tax_registrations).toEqual([
+      { name: "GST", number: "123456789 RT0001" },
+      { name: "QST", number: "1234567890 TQ0001" },
+    ]);
+  });
+
+  test("a tax the document doesn't charge prints no number", async () => {
+    const invoice = await createInvoice([book(gst, 10)]);
+    const html = renderInvoiceHtml(invoice.id) ?? "";
+    expect(html).toContain("GST No.: 123456789 RT0001");
+    expect(html).not.toContain("1234567890 TQ0001");
+  });
+
+  test("quotes print them too", async () => {
+    const res = await send("POST", "/api/v1/quotes", {
+      customer_id: customerId,
+      issue_date: "2026-12-01",
+      items: [book(gstQst)],
+    });
+    const html = renderQuoteHtml(res.body.data.id) ?? "";
+    expect(html).toContain("GST No.: 123456789 RT0001");
+    expect(html).toContain("QST No.: 1234567890 TQ0001");
+  });
+
+  test("an edit that leaves the number out keeps it, and an empty one clears it", async () => {
+    const kept = await send("PUT", `/api/v1/tax-definitions/${gst}`, { name: "GST", rate: 5 });
+    expect(kept.body.data.vendor_tax_id).toBe("123456789 RT0001");
+    const cleared = await setNumber(gst, "GST", 5, "");
+    expect(cleared.body.data.vendor_tax_id).toBeNull();
+    await setNumber(qst, "QST", 9.975, "");
+    const invoice = await createInvoice([book(gstQst)]);
+    expect(renderInvoiceHtml(invoice.id)).not.toContain("No.:");
   });
 });

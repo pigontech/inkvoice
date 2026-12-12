@@ -115,6 +115,8 @@ interface TaxFormState {
   rate: string;
   description: string;
   category_code: string;
+  /** Your registration number for the tax, such as a GST or QST number. */
+  vendor_tax_id: string;
   /** A tax with its own rate, or one that combines others (such as GST + QST). */
   kind: "single" | "combined";
   component_ids: string[];
@@ -127,6 +129,7 @@ const emptyTaxForm: TaxFormState = {
   rate: "",
   description: "",
   category_code: "S",
+  vendor_tax_id: "",
   kind: "single",
   component_ids: [],
 };
@@ -193,7 +196,10 @@ export default function Settings() {
     setTaxForm(next);
     if (field) taxCheck.onChange(field, taxCheckFields(next));
   };
-  const setTaxField = (field: "name" | "rate" | "description" | "category_code", value: string) => {
+  const setTaxField = (
+    field: "name" | "rate" | "description" | "category_code" | "vendor_tax_id",
+    value: string,
+  ) => {
     updateTaxForm(
       { ...taxForm, [field]: value },
       field === "name" || field === "rate" ? field : undefined,
@@ -494,6 +500,7 @@ export default function Settings() {
       description: tax.description || "",
       // "AA" was an old preset value; EN 16931 has no such category.
       category_code: !tax.category_code || tax.category_code === "AA" ? "S" : tax.category_code,
+      vendor_tax_id: tax.vendor_tax_id || "",
       kind: components.length > 1 ? "combined" : "single",
       component_ids: components.map((c) => c.id),
     };
@@ -517,6 +524,8 @@ export default function Settings() {
         description: taxForm.description || undefined,
         // Always sent: the API stores "S" when it is missing.
         category_code: taxForm.category_code,
+        // A combined tax prints the numbers of its taxes, so it keeps none.
+        vendor_tax_id: combined ? "" : taxForm.vendor_tax_id.trim(),
       };
       if (editingTax) {
         await api.updateTaxDefinition(editingTax.id, payload);
@@ -1673,6 +1682,18 @@ export default function Settings() {
                         )}
                       </div>
                     )}
+                  </FormField>
+                )}
+                {taxForm.kind === "single" && (
+                  <FormField
+                    label={t("settings.tax_registration_number")}
+                    hint={t("settings.tax_registration_number_hint")}
+                  >
+                    <Input
+                      value={taxForm.vendor_tax_id}
+                      maxLength={100}
+                      onChange={(e) => setTaxField("vendor_tax_id", e.target.value)}
+                    />
                   </FormField>
                 )}
                 <FormField label={t("settings.tax_description")}>

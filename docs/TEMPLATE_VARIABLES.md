@@ -71,6 +71,7 @@ Pulled from the **Settings** page.
 | `{{company.address_inline}}` | The address on one line, comma separated.     |
 | `{{company.tax_id}}`        | VAT ID (or the business tax ID).               |
 | `{{company.tax_number}}`    | Tax number from the tax office (Steuernummer). |
+| `{{#tax_registrations}}`    | Section: your registration number for each tax the document charges, from **Settings → Tax**, such as the GST and QST numbers on a Quebec invoice. Only taxes with a number, in the order the document first charges them. Inside: `{{name}}` (the tax's name), `{{number}}`. |
 | `{{company.logo}}`          | Data-URI; drop into `<img src="…">` directly. |
 | `{{company.bank_details}}`  | Newlines pre-converted to `<br>`. Built from the bank fields (holder, bank name, IBAN, BIC), or the typed bank text when there is one. |
 
@@ -99,7 +100,7 @@ Pulled from the **Settings** page.
     <td>{{description}}</td>
     <td>{{quantity}} {{unit}}</td>
     <td>{{formatted_unit_price}}</td>
-    <td>{{tax_rate}}%</td>
+    <td>{{tax_label}}</td>
     <td>{{formatted_line_total}}</td>
   </tr>
 {{/items}}
@@ -112,7 +113,8 @@ Pulled from the **Settings** page.
 | `{{unit}}`                     | `piece`, `hour`, `day`, etc.                         |
 | `{{unit_price}}`               | Raw number.                                          |
 | `{{formatted_unit_price}}`     | Pre-formatted with currency.                         |
-| `{{tax_rate}}`                 | Number (e.g. `20` for 20%). For a combined tax, the sum of its taxes' rates. |
+| `{{tax_label}}`                | The line's tax as the document should print it: `20%`, or for a combined tax each tax with its own rate, such as `GST 5% + QST 9.975%`. On a document with a combined tax, a line with one tax is named too (`GST 5%`). Revenu Québec doesn't allow the summed rate (14.975%) on an invoice, so print this rather than `{{tax_rate}}%`. |
+| `{{tax_rate}}`                 | Number (e.g. `20` for 20%). On a line with a combined tax, the label without its last `%` (`GST 5% + QST 9.975`), so an older template that prints `{{tax_rate}}%` still names each tax. |
 | `{{line_total}}`               | Raw number.                                          |
 | `{{formatted_line_total}}`     | Pre-formatted with currency.                         |
 

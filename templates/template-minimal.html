@@ -273,6 +273,7 @@
             {{#company.email}}<p>{{company.email}}</p>{{/company.email}}
             {{#company.phone}}<p>{{company.phone}}</p>{{/company.phone}}
             {{#company.tax_id}}<p>VAT: {{company.tax_id}}</p>{{/company.tax_id}}
+            {{#tax_registrations}}<p>{{name}} No.: {{number}}</p>{{/tax_registrations}}
           </div>
         </div>
         <div class="col">
@@ -329,7 +330,7 @@
             <tr>
               <td class="description">
                 <span class="item-text">{{description}}</span>
-                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_rate}}% tax{{/tax_rate}}</div>{{/unit}}
+                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_label}} tax{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>
               <td class="num">{{formatted_unit_price}}</td>
@@ -347,7 +348,7 @@
             <tr>
               <td class="description">
                 <span class="item-text">{{description}}</span>
-                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_rate}}% tax{{/tax_rate}}</div>{{/unit}}
+                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_label}} tax{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>
               <td class="num">{{formatted_unit_price}}</td>

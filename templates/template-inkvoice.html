@@ -296,7 +296,9 @@
         padding-top: 2mm;
         border-top: 1px solid #999;
         display: flex;
+        flex-wrap: wrap;
         justify-content: center;
+        gap: 0 6mm;
         font-size: 8.5pt;
         color: #333;
       }
@@ -392,7 +394,7 @@
           {{#items}}
           <tr>
             <td class="description">{{description}}</td>
-            <td class="center">{{tax_rate}}%</td>
+            <td class="center">{{tax_label}}</td>
             <td class="num">{{formatted_unit_price}}</td>
             <td class="num">{{quantity}}</td>
             <td class="center">{{unit}}</td>
@@ -409,7 +411,7 @@
           {{#items}}
           <tr>
             <td class="description">{{description}}</td>
-            <td class="center">{{tax_rate}}%</td>
+            <td class="center">{{tax_label}}</td>
             <td class="num">{{formatted_unit_price}}</td>
             <td class="num">{{quantity}}</td>
             <td class="center">{{unit}}</td>
@@ -557,6 +559,7 @@
 
       <div class="footer">
         {{#company.tax_id}}<div>VAT ID: {{company.tax_id}}</div>{{/company.tax_id}}
+        {{#tax_registrations}}<div>{{name}} No.: {{number}}</div>{{/tax_registrations}}
       </div>
     </div>
   </body>

@@ -72,7 +72,11 @@ Where a sale carries two taxes, such as GST and QST in Quebec, add each one unde
 them (for example "GST + QST"). Pick it on a line like any other tax. Each tax is worked out on the
 line amount, side by side, not on top of each other: $26.99 with GST 5 % and QST 9.975 % is $1.35 +
 $2.69 = $4.04 of tax, $31.03 in total. The totals, the PDF and the tax report show each tax on its
-own line. An invoice with a combined tax can't be sent as an e-invoice
+own line. On the PDF the line names its taxes with their rates (GST 5% + QST 9.975%), never the
+summed 14.975%, which Revenu Québec doesn't allow on an invoice. Give GST and QST their
+**Registration number** in the same dialog: a document that charges a tax prints its number under
+your details, as Revenu Québec asks for both on an invoice from $100. An invoice with a combined tax
+can't be sent as an e-invoice
 ([E-invoicing](/features/e-invoicing)).
 
 ## Actions

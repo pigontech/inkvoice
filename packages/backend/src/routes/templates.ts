@@ -197,6 +197,7 @@ function getSampleContext() {
         unit: "piece",
         formatted_unit_price: "$1,500.00",
         tax_rate: 10,
+        tax_label: "10%",
         formatted_line_total: "$1,500.00",
       },
       {
@@ -205,6 +206,7 @@ function getSampleContext() {
         unit: "month",
         formatted_unit_price: "$25.00",
         tax_rate: 10,
+        tax_label: "10%",
         formatted_line_total: "$300.00",
       },
     ],
