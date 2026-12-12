@@ -52,6 +52,8 @@ export interface XmlInvoiceData {
     account_holder?: string | null;
     peppol_endpoint_id: string | null;
     peppol_scheme_id: string | null;
+    /** French SIREN (9 digits), legal registration BT-30, ICD scheme "0002". */
+    siren?: string | null;
   };
 
   customer: {
@@ -71,9 +73,9 @@ export interface XmlInvoiceData {
     leitweg_id: string | null;
     einvoice_receiver_id: string | null;
     einvoice_receiver_scheme: string | null;
-    /** French SIREN (9 digits) — buyer id schemeID "0009". */
+    /** French SIREN (9 digits), legal registration BT-47, ICD scheme "0002". */
     siren: string | null;
-    /** French SIRET (14 digits) — buyer id schemeID "0002". */
+    /** French SIRET (14 digits), buyer identifier BT-46, ICD scheme "0009". */
     siret: string | null;
   };
 

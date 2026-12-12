@@ -273,7 +273,7 @@ einvoices.post("/france/lookup", requirePermission("customers", "update"), async
   }
   try {
     const capability = await transport.lookupParticipant({
-      scheme: "0009",
+      scheme: "0002", // ICD 0002 = SIREN
       value: parsed.data.siren,
     });
     if (parsed.data.customer_id) {

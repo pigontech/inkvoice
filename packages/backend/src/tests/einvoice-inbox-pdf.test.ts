@@ -188,7 +188,9 @@ describe("E-invoice inbox: hybrid PDFs", () => {
       expect(fields(fromPdf.item)).toEqual(fields(fromXml.item));
       expect(fromPdf.item.document_number).toBeTruthy();
       expect(fromPdf.item.issue_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(fromPdf.item.supplier_name).toBe("Anna Beispiel Design");
+      expect(fromPdf.item.supplier_name).toBe(
+        pdfName.includes("france") ? "Atelier Exemple SARL" : "Anna Beispiel Design",
+      );
       expect(typeof fromPdf.item.total).toBe("number");
       expect(fromPdf.item.file_name).toBe(pdfName);
 

@@ -273,6 +273,47 @@ await api("PUT", "/api/v1/settings", { einvoice_kleinunternehmer: "true", compan
 await emit("12-zugferd-kleinunternehmer", await invoice(zugferd, smallBusiness));
 await emit("13-xrechnung-kleinunternehmer", await invoice(xrechnung, smallBusiness));
 
+// France: a French seller and buyer with their business identifiers. The
+// seller SIREN is the legal registration (BT-30), the buyer SIREN its legal
+// registration (BT-47), both ICD 0002; the buyer SIRET is BT-46, ICD 0009.
+await api("PUT", "/api/v1/settings", {
+  einvoice_kleinunternehmer: "false",
+  company_name: "Atelier Exemple SARL",
+  company_street: "12 rue de la Paix",
+  company_city: "Paris",
+  company_postal_code: "75002",
+  company_country: "FR",
+  company_tax_id: "FR40552100554",
+  company_tax_number: "",
+  company_iban: "FR7630006000011234567890189",
+  company_bic: "AGRIFRPP",
+  company_account_holder: "Atelier Exemple SARL",
+  locale: "fr",
+  france_enabled: "true",
+  france_sender_siren: "552100554",
+});
+const frBuyer = await customer({
+  name: "Client Exemple SAS",
+  email: "compta@example.fr",
+  country: "FR",
+  tax_id: "FR83404833048",
+  address_line1: "1 place de la Bourse",
+  city: "Lyon",
+  postal_code: "69002",
+  siren: "404833048",
+  siret: "40483304800022",
+  einvoice_format: "zugferd",
+});
+const TFR = (
+  await json("POST", "/api/v1/tax-definitions", { name: "TVA 20 %", rate: 20, category_code: "S" })
+).id as string;
+await emit(
+  "28-zugferd-france-siren-siret",
+  await invoice(frBuyer, [
+    { description: "Création graphique", quantity: 8, unit_price: 90, unit: "hour", tax_id: TFR, tax_rate: 20 },
+  ]),
+);
+
 closeDatabase();
 for (const f of readdirSync(outDir)) if (f.startsWith("samples.db")) rmSync(join(outDir, f));
 console.log(`Wrote ${readdirSync(outDir).length} files to ${outDir}`);

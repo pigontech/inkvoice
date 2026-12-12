@@ -1366,9 +1366,9 @@ describe("France transport selection", () => {
       )
       .get(data.transmission_id) as Record<string, unknown>;
     expect(row.transport_id).toBe("fake");
-    expect(row.sender_scheme).toBe("0009");
+    expect(row.sender_scheme).toBe("0002");
     expect(row.sender_id).toBe("987654321");
-    expect(row.receiver_scheme).toBe("0009");
+    expect(row.receiver_scheme).toBe("0002");
     expect(row.receiver_id).toBe("123456789");
     // emitted as Factur-X (zugferd profile)
     const doc = getDb()
@@ -1416,7 +1416,7 @@ describe("France transport selection", () => {
     expect(res.status).toBe(200);
     const { data } = (await res.json()) as any;
     expect(data.exists).toBe(true);
-    expect(fakeTransportState.lookups.at(-1)).toEqual({ scheme: "0009", value: "123456789" });
+    expect(fakeTransportState.lookups.at(-1)).toEqual({ scheme: "0002", value: "123456789" });
     const cust = getDb()
       .query("SELECT france_reachable FROM customers WHERE id = ?")
       .get(frCustomerId) as { france_reachable: number };

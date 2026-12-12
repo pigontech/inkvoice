@@ -130,7 +130,7 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
       };
     }
     transport = franceTransport!;
-    receiver = { scheme: "0009", value: invoice.siren! };
+    receiver = { scheme: "0002", value: invoice.siren! }; // ICD 0002 = SIREN
     emitFormat = "zugferd";
   } else {
     if (!invoice.einvoice_receiver_id || !invoice.einvoice_receiver_scheme) {
@@ -155,7 +155,7 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
     emitFormat = "peppol";
   }
 
-  const senderScheme = useFrance ? "0009" : (getSetting("peppol_sender_scheme") ?? "");
+  const senderScheme = useFrance ? "0002" : (getSetting("peppol_sender_scheme") ?? "");
   const senderId = useFrance
     ? (getSetting("france_sender_siren") ?? "")
     : (getSetting("peppol_sender_id") ?? "");

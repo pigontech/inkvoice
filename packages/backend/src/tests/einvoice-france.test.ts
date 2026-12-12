@@ -122,23 +122,48 @@ describe("Factur-X French buyer ID", () => {
     await authed(`/api/v1/invoices/${siretInvoiceId}/mark-sent`, { method: "POST" });
   });
 
-  test("emits buyer SIREN with schemeID 0009", async () => {
+  test("emits buyer SIREN as legal registration BT-47 with ICD 0002 (SIRENE)", async () => {
     const res = await authed(`/api/v1/invoices/${invoiceId}/einvoice/emit`, { method: "POST" });
     expect(res.status).toBe(200);
     const { data } = (await res.json()) as any;
     expect(data.format).toBe("zugferd");
-    expect(data.xml).toContain(`<ram:ID schemeID="0009">123456789</ram:ID>`);
-    expect(data.xml).not.toContain(`schemeID="0002"`);
+    const buyer = data.xml.slice(data.xml.indexOf("<ram:BuyerTradeParty>"));
+    expect(buyer).toContain(
+      `<ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">123456789</ram:ID></ram:SpecifiedLegalOrganization>`,
+    );
+    expect(data.xml).not.toContain(`schemeID="0009"`);
   });
 
-  test("emits buyer SIRET with schemeID 0002 when no SIREN", async () => {
+  test("emits buyer SIRET as buyer identifier BT-46 with ICD 0009 (SIRET)", async () => {
     const res = await authed(`/api/v1/invoices/${siretInvoiceId}/einvoice/emit`, {
       method: "POST",
     });
     expect(res.status).toBe(200);
     const { data } = (await res.json()) as any;
-    expect(data.xml).toContain(`<ram:ID schemeID="0002">98765432100012</ram:ID>`);
-    expect(data.xml).not.toContain(`schemeID="0009"`);
+    expect(data.xml).toContain(`<ram:GlobalID schemeID="0009">98765432100012</ram:GlobalID>`);
+    expect(data.xml).not.toContain(`<ram:ID schemeID="0002">98765432100012`);
+  });
+
+  test("emits the seller SIREN as legal registration BT-30 with ICD 0002", async () => {
+    await authed("/api/v1/settings", {
+      method: "PUT",
+      body: JSON.stringify({ france_sender_siren: "552100554" }),
+    });
+    const res = await authed(`/api/v1/invoices/${invoiceId}/einvoice/emit`, { method: "POST" });
+    expect(res.status).toBe(200);
+    const { data } = (await res.json()) as any;
+    const seller = data.xml.slice(
+      data.xml.indexOf("<ram:SellerTradeParty>"),
+      data.xml.indexOf("</ram:SellerTradeParty>"),
+    );
+    expect(seller).toContain(
+      `<ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">552100554</ram:ID></ram:SpecifiedLegalOrganization>`,
+    );
+    // CII order: the legal organization follows the name, before the contact and address.
+    expect(seller.indexOf("<ram:Name>")).toBeLessThan(seller.indexOf("SpecifiedLegalOrganization"));
+    expect(seller.indexOf("SpecifiedLegalOrganization")).toBeLessThan(
+      seller.indexOf("<ram:PostalTradeAddress>"),
+    );
   });
 
   describe("Franchise en base de TVA", () => {

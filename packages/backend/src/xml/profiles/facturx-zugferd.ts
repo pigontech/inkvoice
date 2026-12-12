@@ -101,6 +101,12 @@ export class FacturxZugferdProfile implements XmlProfile {
     // BR-CO-26: without a VAT ID the tax number identifies the seller (BT-29).
     if (!doc.sellerVatId && s.tax_number) L.push(`        <ram:ID>${esc(s.tax_number)}</ram:ID>`);
     L.push(`        <ram:Name>${esc(s.name)}</ram:Name>`);
+    // BT-30: French SIREN as the legal registration id, ICD 0002 (SIRENE).
+    if (s.siren) {
+      L.push(
+        `        <ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">${esc(s.siren)}</ram:ID></ram:SpecifiedLegalOrganization>`,
+      );
+    }
     if (s.phone || s.email) {
       L.push(`        <ram:DefinedTradeContact>`);
       L.push(`          <ram:PersonName>${esc(s.name)}</ram:PersonName>`);
@@ -146,12 +152,15 @@ export class FacturxZugferdProfile implements XmlProfile {
     L.push(`      </ram:SellerTradeParty>`);
 
     L.push(`      <ram:BuyerTradeParty>`);
-    if (c.siren) {
-      L.push(`        <ram:ID schemeID="0009">${esc(c.siren)}</ram:ID>`);
-    } else if (c.siret) {
-      L.push(`        <ram:ID schemeID="0002">${esc(c.siret)}</ram:ID>`);
-    }
+    // BT-46: the SIRET identifies the buyer's establishment, ICD 0009.
+    if (c.siret) L.push(`        <ram:GlobalID schemeID="0009">${esc(c.siret)}</ram:GlobalID>`);
     L.push(`        <ram:Name>${esc(c.name)}</ram:Name>`);
+    // BT-47: the SIREN is the buyer's legal registration id, ICD 0002 (SIRENE).
+    if (c.siren) {
+      L.push(
+        `        <ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">${esc(c.siren)}</ram:ID></ram:SpecifiedLegalOrganization>`,
+      );
+    }
     L.push(`        <ram:PostalTradeAddress>`);
     L.push(...customerAddress(c, "          "));
     L.push(`        </ram:PostalTradeAddress>`);

@@ -30,13 +30,14 @@ use.
 ## Factur-X output
 
 Factur-X (ZUGFeRD 2.2 / EN 16931) is one of the formats the French mandate accepts, and
-Inkvoice emits it as a hybrid PDF. In the XML, the buyer is
-identified with the French business identifiers:
+Inkvoice emits it as a hybrid PDF. In the XML, the French business identifiers use the
+ICD codes for SIRENE (`0002`) and SIRET (`0009`):
 
-| Buyer ID | Scheme | When |
-|---|---|---|
-| **SIREN** (9 digits) | `0009` | Always, when the customer has one |
-| **SIRET** (14 digits) | `0002` | Only when the customer has no SIREN |
+| Identifier | Factur-X field | Scheme | When |
+|---|---|---|---|
+| Buyer **SIREN** (9 digits) | Buyer legal registration (BT-47) | `0002` | When the customer has one |
+| Buyer **SIRET** (14 digits) | Buyer identifier (BT-46) | `0009` | When the customer has one |
+| Your **SIREN** | Seller legal registration (BT-30) | `0002` | When the `france_sender_siren` setting is set |
 
 ## Customer SIREN and SIRET fields
 

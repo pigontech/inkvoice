@@ -152,6 +152,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       account_holder: settings.company_account_holder || null,
       peppol_endpoint_id: settings.company_peppol_id || null,
       peppol_scheme_id: settings.company_peppol_scheme || null,
+      siren: settings.france_sender_siren || null,
     },
     customer: {
       name: (invoice.customer_name as string) || "",
