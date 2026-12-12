@@ -19,8 +19,8 @@ import { getDb } from "./connection";
  * an early-payment discount, a credit note, quotes in every status (one
  * converted into deposit and balance invoices), recurring invoices, reminder
  * rules that follow read receipts, expenses with receipts, tags, time
- * tracking, customer e-invoice profiles, a portal, comments, extra users and
- * an activity trail.
+ * tracking, customer e-invoice profiles, GST and QST as one combined tax, a
+ * portal, comments, extra users and an activity trail.
  *
  * Every date is relative to today, so the dashboard always shows a live
  * business. Everything is deterministic except ids and tokens. Customer
@@ -63,7 +63,7 @@ function prng(seed: number): () => number {
 }
 
 /** USD per unit of each currency the demo bills in (base currency is USD). */
-const RATES: Record<string, number> = { USD: 1, EUR: 1.08, GBP: 1.27 };
+const RATES: Record<string, number> = { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.73 };
 
 /** A USD list price in `currency`: whole units, or cents for small prices. */
 function localPrice(usd: number, currency: string): number {
@@ -231,6 +231,22 @@ const CUSTOMERS: DemoCustomer[] = [
     country: "US",
     currency: "USD",
     tags: ["local"],
+  },
+  {
+    key: "montroyal",
+    name: "Atelier Mont-Royal inc.",
+    contact_person: "Élodie Tremblay",
+    email: "comptes@ateliermontroyal.example",
+    phone: "+1-514-555-0142",
+    address_line1: "4200 Boulevard Saint-Laurent",
+    city: "Montréal",
+    state: "QC",
+    postal_code: "H2W 1Z3",
+    country: "CA",
+    currency: "CAD",
+    notes:
+      "Montréal client. We are registered for GST and QST, so every line carries both, each worked out on the line amount.",
+    tags: [],
   },
 ];
 
@@ -552,6 +568,18 @@ const RECENT: DemoInvoice[] = [
     payments: [[21, 1, "bank_transfer"]],
     viewed: 3,
   },
+  // Québec: GST and QST on every line, each on its own row in the totals.
+  {
+    customer: "montroyal",
+    issued: -24,
+    lines: [
+      ["design", 18],
+      ["logo", 1],
+    ],
+    status: "paid",
+    payments: [[12, 1, "bank_transfer"]],
+    viewed: 1,
+  },
   // A document discount.
   {
     customer: "nordic",
@@ -595,6 +623,16 @@ const RECENT: DemoInvoice[] = [
     cashDiscount: { value: 3, days: 14 },
     viewed: 1,
     notes: "3% discount if paid within 14 days.",
+  },
+  {
+    customer: "montroyal",
+    issued: -5,
+    lines: [
+      ["photo", 1],
+      ["content", 6],
+    ],
+    status: "sent",
+    viewed: 0,
   },
   {
     customer: "techstart",
@@ -732,6 +770,38 @@ function seedAll(): Record<string, number> {
       description: "VAT reverse charge: the customer accounts for the VAT",
       category_code: "AE",
     }).id;
+  // Québec bills GST and QST side by side on the line amount: one combined
+  // tax made of the two. Matched by rate too, so a workspace's own GST at
+  // another rate is never pulled in.
+  const taxAt = (name: string, rate: number) =>
+    (
+      db.query("SELECT id FROM tax_definitions WHERE name = ? AND rate = ?").get(name, rate) as {
+        id: string;
+      } | null
+    )?.id;
+  const gst =
+    taxAt("GST", 5) ??
+    createTaxDefinition({
+      name: "GST",
+      rate: 5,
+      description: "Canada: goods and services tax",
+      category_code: "S",
+    }).id;
+  const qst =
+    taxAt("QST", 9.975) ??
+    createTaxDefinition({
+      name: "QST",
+      rate: 9.975,
+      description: "Québec sales tax",
+      category_code: "S",
+    }).id;
+  const gstQst =
+    taxByName("GST + QST") ??
+    createTaxDefinition({
+      name: "GST + QST",
+      description: "Québec: GST and QST, each worked out on the line amount",
+      component_ids: [gst, qst],
+    }).id;
 
   // ── Customers ────────────────────────────────────────────────────────────
   const customerIds: Record<string, string> = {};
@@ -765,13 +835,23 @@ function seedAll(): Record<string, number> {
     products[p.key] = { ...p, id };
   }
 
-  /** Invoice lines for a customer: EU business customers get reverse charge, goods sold locally get sales tax. */
+  /**
+   * Invoice lines for a customer: EU business customers get reverse charge,
+   * the Québec customer GST and QST, goods sold locally get sales tax.
+   */
   const toItems = (customer: string, lines: Line[]) => {
     const currency = customerCurrency[customer];
     const eu = ["nordic", "berlin", "lindental", "lumiere"].includes(customer);
     return lines.map(([key, quantity, description], i) => {
       const p = products[key];
-      const taxId = eu ? reverseCharge : p.category === "goods" ? salesTax : null;
+      const taxId =
+        customer === "montroyal"
+          ? gstQst
+          : eu
+            ? reverseCharge
+            : p.category === "goods"
+              ? salesTax
+              : null;
       return {
         product_id: p.id,
         description: description ?? p.name,
@@ -1030,6 +1110,19 @@ function seedAll(): Record<string, number> {
     ]),
     "sent",
     -3,
+  );
+  setQuote(
+    quote(
+      "montroyal",
+      -8,
+      [
+        ["design", 30, "Bilingual website: design"],
+        ["dev", 45, "Bilingual website: development"],
+      ],
+      "GST and QST are charged on each line. Prices valid for 30 days.",
+    ),
+    "sent",
+    -8,
   );
   setQuote(
     quote("brightwater", -1, [

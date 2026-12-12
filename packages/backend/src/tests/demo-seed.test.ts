@@ -137,7 +137,7 @@ describe("seedDemoDataIfEmpty()", () => {
 
     expect(seedDemoDataIfEmpty()).toBe(true);
     const after = counts();
-    expect(after.customers).toBe(9);
+    expect(after.customers).toBe(10);
     expect(after.products).toBe(11);
     // 12 months of history so the revenue chart has something to draw.
     expect(after.invoices).toBeGreaterThanOrEqual(40);
@@ -214,7 +214,7 @@ describe("demo dataset coverage", () => {
     expect(one("SELECT COUNT(*) AS n FROM invoices WHERE type = 'credit_note'")).toBe(1);
     expect(one("SELECT COUNT(*) AS n FROM quote_instalments")).toBe(2);
     expect(one("SELECT COUNT(*) AS n FROM invoices WHERE cash_discount_applied > 0")).toBe(1);
-    expect(one("SELECT COUNT(DISTINCT currency) AS n FROM invoices")).toBe(3);
+    expect(one("SELECT COUNT(DISTINCT currency) AS n FROM invoices")).toBe(4);
     expect(one("SELECT COUNT(*) AS n FROM recurring_invoices")).toBe(4);
     expect(one("SELECT COUNT(DISTINCT view_condition) AS n FROM reminder_rules")).toBe(3);
     expect(one("SELECT COUNT(*) AS n FROM reminder_log")).toBeGreaterThan(0);
@@ -222,6 +222,11 @@ describe("demo dataset coverage", () => {
     expect(one("SELECT COUNT(*) AS n FROM expense_receipts")).toBeGreaterThan(0);
     expect(one("SELECT COUNT(*) AS n FROM item_tags")).toBeGreaterThan(0);
     expect(one("SELECT COUNT(*) AS n FROM invoice_comments")).toBe(2);
+    // The Québec customer is billed GST and QST as one combined tax, each on
+    // its own row.
+    expect(one("SELECT COUNT(*) AS n FROM tax_group_components")).toBe(2);
+    expect(one("SELECT COUNT(*) AS n FROM invoice_item_taxes")).toBeGreaterThan(0);
+    expect(one("SELECT COUNT(*) AS n FROM quote_item_taxes")).toBeGreaterThan(0);
     expect(one("SELECT COUNT(*) AS n FROM customers WHERE leitweg_id IS NOT NULL")).toBe(1);
     expect(one("SELECT COUNT(*) AS n FROM customers WHERE portal_enabled = 1")).toBe(2);
     expect(one("SELECT COUNT(*) AS n FROM users WHERE role = 'ExternalAccountant'")).toBe(1);
