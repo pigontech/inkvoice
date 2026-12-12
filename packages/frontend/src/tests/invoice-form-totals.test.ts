@@ -71,9 +71,8 @@ describe("computeTotals with a combined tax", () => {
   test("each tax gets its own row, worked out on the line amount", () => {
     const totals = computeTotals([book], false, "", 0);
     expect(totals.taxLines.map((l) => l.taxId)).toEqual(["gst", "qst"]);
-    expect(totals.taxLines[0].amount).toBeCloseTo(1.3495, 6);
-    expect(totals.taxLines[1].amount).toBeCloseTo(2.6922525, 6);
-    expect(totals.total).toBeCloseTo(31.03, 2);
+    expect(totals.taxLines.map((l) => l.amount)).toEqual([1.35, 2.69]);
+    expect(totals.total).toBe(31.03);
   });
 
   test("a tax on its own and the same tax in a combined one share a row", () => {
@@ -84,7 +83,7 @@ describe("computeTotals with a combined tax", () => {
       0,
     );
     expect(totals.taxLines.map((l) => l.taxId)).toEqual(["gst", "qst"]);
-    expect(totals.taxLines[0].amount).toBeCloseTo(1.8495, 6);
+    expect(totals.taxLines[0].amount).toBe(1.85);
   });
 
   test("gross prices take the net out at the combined rate", () => {
@@ -92,5 +91,37 @@ describe("computeTotals with a combined tax", () => {
     expect(totals.subtotal).toBeCloseTo(26.99, 2);
     expect(totals.tax).toBeCloseTo(4.04, 2);
     expect(totals.total).toBeCloseTo(31.03, 6);
+  });
+});
+
+describe("computeTotals rounds like the saved invoice", () => {
+  test("each line's tax is rounded to cents, an exact half cent up", () => {
+    // 780 × 9.975 % is 77.805, which plain float math rounds down to 77.80.
+    const totals = computeTotals([line(6, 130, 9.975)], false, "", 0);
+    expect(totals.taxLines[0].amount).toBe(77.81);
+    expect(totals.total).toBe(857.81);
+  });
+
+  test("lines are rounded one by one before they are added up", () => {
+    // Two lines of 0.005 tax each: 0.01 + 0.01 on the saved invoice.
+    const totals = computeTotals([line(1, 0.1, 5), line(1, 0.1, 5)], false, "", 0);
+    expect(totals.tax).toBe(0.02);
+    expect(totals.total).toBe(0.22);
+  });
+
+  test("gross prices: the net and the tax of each line are rounded", () => {
+    // 34.64 gross at 5 %: net 32.99 (32.9905), tax 1.65, as the server stores it.
+    const totals = computeTotals([line(1, 34.64, 5)], true, "", 0);
+    expect(totals.subtotal).toBe(32.99);
+    expect(totals.tax).toBe(1.65);
+    expect(totals.total).toBe(34.64);
+  });
+
+  test("a discount's tax comes off each rate in cents", () => {
+    const totals = computeTotals([line(1, 33.33, 19), line(1, 66.67, 7)], false, "percentage", 10);
+    expect(totals.discount).toBe(10);
+    expect(totals.taxLines.map((l) => l.amount)).toEqual([5.7, 4.2]);
+    expect(totals.tax).toBe(9.9);
+    expect(totals.total).toBe(99.9);
   });
 });

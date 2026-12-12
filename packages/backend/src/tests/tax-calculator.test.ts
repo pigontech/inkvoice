@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { round2 } from "../utils/currency";
 import {
   calculateInvoiceTotals,
   calculateLineItem,
@@ -9,6 +10,50 @@ import {
   taxByRate,
   taxSummary,
 } from "../utils/tax-calculator";
+
+describe("rounding to cents", () => {
+  test("an exact half cent rounds away from zero, whatever the float says", () => {
+    // 780 × 9.975 % is 77.805, which the float math gives as 77.80499999999999.
+    expect(780 * (9.975 / 100)).toBeLessThan(77.805);
+    expect(round2(780 * (9.975 / 100))).toBe(77.81);
+    expect(round2(1.005)).toBe(1.01);
+    expect(round2(2.675)).toBe(2.68);
+    expect(round2(-77.805)).toBe(-77.81);
+    expect(round2(-1.005)).toBe(-1.01);
+  });
+
+  test("anything short of a half cent still rounds down", () => {
+    expect(round2(1.004999)).toBe(1);
+    expect(round2(77.8049)).toBe(77.8);
+    expect(round2(-0.004)).toBe(0);
+  });
+
+  test("float noise around zero is 0, not -0", () => {
+    expect(round2(0.1 + 0.2 - 0.3)).toBe(0);
+    expect(round2(0.3 - 0.1 - 0.2)).toBe(0);
+    expect(round2(-0)).toBe(0);
+  });
+
+  test("large amounts keep their cents", () => {
+    expect(round2(1234567.891)).toBe(1234567.89);
+    expect(round2(98765432.105)).toBe(98765432.11);
+  });
+
+  test("line amounts and taxes round half cents up", () => {
+    expect(calculateLineItem({ quantity: 6, unit_price: 130, tax_rate: 9.975 }).tax_amount).toBe(
+      77.81,
+    );
+    // A credit note mirrors the invoice to the cent.
+    expect(calculateLineItem({ quantity: -6, unit_price: 130, tax_rate: 9.975 }).tax_amount).toBe(
+      -77.81,
+    );
+    expect(calculateLineItem({ quantity: 0.5, unit_price: 2.01, tax_rate: 0 }).line_total).toBe(
+      1.01,
+    );
+    const combined = { quantity: 6, unit_price: 130, tax_rate: 14.975, tax_rates: [5, 9.975] };
+    expect(priceLine(combined, false).tax_amounts).toEqual([39, 77.81]);
+  });
+});
 
 describe("calculateLineItem", () => {
   test("basic calculation", () => {

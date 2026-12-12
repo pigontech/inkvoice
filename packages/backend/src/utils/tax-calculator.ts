@@ -1,3 +1,5 @@
+import { round2 } from "./currency";
+
 interface LineItemInput {
   quantity: number;
   unit_price: number;
@@ -35,10 +37,6 @@ export interface InvoiceTotals {
 }
 
 type RoundingMode = "line" | "total";
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 export function calculateLineItem(item: LineItemInput): CalculatedLineItem {
   const lineTotal = round2(item.quantity * item.unit_price);

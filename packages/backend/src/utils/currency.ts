@@ -71,3 +71,18 @@ export function outstandingBalance(total: number, paid: number, currency: string
   const halfUnit = 0.5 * 10 ** -currencyDecimals(currency);
   return balance <= halfUnit + 1e-9 ? 0 : balance;
 }
+
+/**
+ * Rounds a money amount to cents, half away from zero: 77.805 is 77.81 and
+ * -77.805 is -77.81. Binary floating point keeps many decimal amounts a hair
+ * off (780 × 9.975 % comes out as 77.80499999999999), so Math.round(n * 100) /
+ * 100 would turn some exact half cents into the lower cent. Reading the value
+ * at 15 significant digits first drops that noise, and moving the decimal
+ * point in the exponent instead of multiplying keeps it out.
+ */
+export function round2(n: number): number {
+  if (!Number.isFinite(n)) return n;
+  const [digits, exponent] = Math.abs(n).toExponential(14).split("e");
+  const cents = Math.round(Number(`${digits}e${Number(exponent) + 2}`));
+  return (Math.sign(n) * cents) / 100 || 0;
+}

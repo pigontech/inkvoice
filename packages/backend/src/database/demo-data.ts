@@ -9,6 +9,7 @@ import { convertQuoteToInvoices, convertToInvoice, createQuote } from "../servic
 import { createRecurring } from "../services/recurring.service";
 import { createRule, removeUntouchedDefaultRule } from "../services/reminder.service";
 import { createTaxDefinition } from "../services/tax.service";
+import { round2 } from "../utils/currency";
 import { logger } from "../utils/logger";
 import { getDb } from "./connection";
 
@@ -29,10 +30,6 @@ import { getDb } from "./connection";
  */
 
 const DAY_MS = 86_400_000;
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 /** ISO date `offset` days from today (UTC, like the rest of the app). */
 function day(offset: number): string {

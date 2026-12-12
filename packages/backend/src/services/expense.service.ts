@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Expense } from "../types/expense";
+import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { createInvoice } from "./invoice.service";
@@ -24,10 +25,6 @@ interface ExpenseListParams {
   date_to?: string;
   page: number;
   limit: number;
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 /** Resolve tax rate from a tax definition (if any) and derive tax_amount + total. */

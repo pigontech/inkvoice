@@ -30,7 +30,7 @@ import { toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { receiptFileProblem } from "@/lib/receipt-file";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, round2 } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
@@ -290,7 +290,7 @@ export default function ExpenseForm({ onSave }: Props) {
     taxRate > 0 && form.amount > 0
       ? t("expenses.amount_hint_total", {
           total: formatCurrency(
-            Math.round((form.amount + Math.round(form.amount * taxRate) / 100) * 100) / 100,
+            round2(form.amount + round2((form.amount * taxRate) / 100)),
             form.currency,
           ),
         })

@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, round2 } from "@/lib/utils";
 
 interface InvoiceLine {
   id: string;
@@ -95,7 +95,7 @@ export function CreditNoteDialog({
     const net = (rows: { item: InvoiceLine; quantity: number }[]) =>
       rows.reduce((sum, r) => sum + Math.abs(r.quantity * r.item.unit_price), 0);
     const full = net(invoice.items.map((item) => ({ item, quantity: item.quantity })));
-    discountValue = full > 0 ? discountValue * (net(lines) / full) : 0;
+    discountValue = full > 0 ? round2(discountValue * (net(lines) / full)) : 0;
   }
   // Tax-inclusive lines are priced from their gross prices, as the server does it.
   const inclusive = !!invoice.prices_include_tax;

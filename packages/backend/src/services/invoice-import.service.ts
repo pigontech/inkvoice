@@ -1,4 +1,5 @@
 import { getDb } from "../database/connection";
+import { round2 } from "../utils/currency";
 import * as customerService from "./customer.service";
 import * as invoiceService from "./invoice.service";
 import * as paymentService from "./payment.service";
@@ -246,8 +247,6 @@ export function mapStatus(raw: string | undefined): PlannedInvoice["status"] | n
   if (/^paid|fully paid|^closed$|^complete/.test(s)) return "paid";
   return "sent";
 }
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ---- Planning ------------------------------------------------------------
 

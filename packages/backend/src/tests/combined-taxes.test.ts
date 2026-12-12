@@ -229,6 +229,17 @@ describe("invoices with a combined tax", () => {
     ]);
   });
 
+  test("an exact half cent rounds up: QST on 780.00 is 77.81", async () => {
+    const invoice = await createInvoice([
+      { description: "Photography", quantity: 1, unit_price: 1233, tax_id: gstQst },
+      { description: "Content Writing", quantity: 6, unit_price: 130, tax_id: gstQst },
+    ]);
+    expect(invoice.items[1].taxes.map((t: any) => t.tax_amount)).toEqual([39, 77.81]);
+    expect(invoice.tax_summary.map((r: any) => r.amount)).toEqual([100.65, 200.8]);
+    expect(invoice.tax_total).toBe(301.45);
+    expect(invoice.total).toBe(2314.45);
+  });
+
   test("a line with one tax still has one tax", async () => {
     const invoice = await createInvoice([book(gst, 100)]);
     expect(invoice.items[0].taxes).toEqual([

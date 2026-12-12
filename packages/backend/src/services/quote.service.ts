@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Quote, QuoteItem, QuoteStatus, QuoteWithItems } from "../types/quote";
+import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { generateQuoteNumber } from "../utils/invoice-number";
@@ -630,10 +631,6 @@ export interface QuoteInstalmentRow {
   percent: number;
   label: string;
   due_date: string;
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 function addDays(from: string, days: number): string {

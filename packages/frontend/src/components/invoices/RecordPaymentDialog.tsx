@@ -16,7 +16,7 @@ import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, round2 } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -38,10 +38,6 @@ function addDaysIso(from: string, days: number): string {
   const d = new Date(`${from}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().split("T")[0];
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 export function RecordPaymentDialog({

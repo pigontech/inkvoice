@@ -9,6 +9,7 @@ import type {
   InvoiceStatus,
   InvoiceWithItems,
 } from "../types/invoice";
+import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import {
@@ -1080,10 +1081,6 @@ export interface CreateConsolidatedData {
   discount_value?: number;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
 /**
  * Merge several draft invoices for one customer into a new consolidated draft.
  * The source line items are copied verbatim (reusing their stored line totals
@@ -1317,7 +1314,7 @@ export function createCreditNote(
     const net = (rows: { item: (typeof source.items)[number]; quantity: number }[]) =>
       rows.reduce((sum, r) => sum + Math.abs(r.quantity * r.item.unit_price), 0);
     const full = net(source.items.map((item) => ({ item, quantity: item.quantity })));
-    discountValue = full > 0 ? Math.round(discountValue * (net(lines) / full) * 100) / 100 : 0;
+    discountValue = full > 0 ? round2(discountValue * (net(lines) / full)) : 0;
   }
 
   const reason = options.reason?.trim();

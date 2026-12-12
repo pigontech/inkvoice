@@ -6,7 +6,7 @@ import {
   hasCashDiscount,
   isWithinCashDiscountWindow,
 } from "../utils/cash-discount";
-import { outstandingBalance } from "../utils/currency";
+import { outstandingBalance, round2 } from "../utils/currency";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
 
@@ -19,10 +19,6 @@ export interface Payment {
   reference: string | null;
   notes: string | null;
   created_at: string;
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 export function recalculateInvoicePayments(invoiceId: string): void {

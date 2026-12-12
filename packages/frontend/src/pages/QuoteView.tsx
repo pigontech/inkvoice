@@ -51,7 +51,7 @@ import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 
 interface InstalmentRow {
   unit: "percent" | "amount";
@@ -762,8 +762,8 @@ export default function QuoteView() {
                           unit: row.unit === "percent" ? "amount" : "percent",
                           value:
                             row.unit === "percent"
-                              ? Math.round((row.value / 100) * quote.total * 100) / 100
-                              : Math.round((row.value / quote.total) * 10000) / 100,
+                              ? round2((row.value / 100) * quote.total)
+                              : round2((row.value / quote.total) * 100),
                         })
                       }
                       className="justify-self-start md:justify-self-stretch"

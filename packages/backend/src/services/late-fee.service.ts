@@ -1,14 +1,11 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
+import { round2 } from "../utils/currency";
 import { todayIso, toIsoDate } from "../utils/date";
 import { calculateInvoiceTotals, grossUnitPrice } from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
 import { lineTaxesOf } from "./line-taxes";
 import { getAllSettings } from "./settings.service";
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 interface EligibleInvoice {
   id: string;

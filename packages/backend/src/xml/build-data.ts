@@ -1,6 +1,7 @@
 import { getDb } from "../database/connection";
 import { getAllSettings } from "../services/settings.service";
 import { companyBankText } from "../utils/company-details";
+import { round2 } from "../utils/currency";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { taxByRate } from "../utils/tax-calculator";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "./types";
@@ -86,7 +87,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       tax_name: `Tax ${r.rate}%`,
       tax_rate: r.rate,
       category_code: codeByRate.get(r.rate) || defaultCategoryForRate(r.rate),
-      taxable_amount: Math.round((r.net - r.discount) * 100) / 100,
+      taxable_amount: round2(r.net - r.discount),
       tax_amount: r.tax,
     }));
   }

@@ -1,4 +1,5 @@
 import { getDb } from "../database/connection";
+import { round2 } from "../utils/currency";
 import { HttpError } from "../utils/http-error";
 import { DATEV_BUCHUNGSSTAPEL_COLUMNS } from "./datev-columns";
 import { getBaseCurrency } from "./exchange-rate.service";
@@ -204,8 +205,6 @@ interface Booking {
   serviceDate?: string | null;
   dueDate?: string | null;
 }
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function invoiceBookings(opts: DatevOptions, kleinunternehmer: boolean): Booking[] {
   const db = getDb();

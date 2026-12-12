@@ -177,3 +177,18 @@ export function formatDate(dateString: string, dateFormat?: string): string {
     day: "numeric",
   });
 }
+
+/**
+ * Rounds a money amount to cents, half away from zero, like the server does
+ * (backend utils/currency.ts): 77.805 is 77.81 and -77.805 is -77.81. Binary
+ * floating point keeps many decimal amounts a hair off (780 × 9.975 % comes
+ * out as 77.80499999999999), so Math.round(n * 100) / 100 would turn some
+ * exact half cents into the lower cent. Reading the value at 15 significant
+ * digits first drops that noise.
+ */
+export function round2(n: number): number {
+  if (!Number.isFinite(n)) return n;
+  const [digits, exponent] = Math.abs(n).toExponential(14).split("e");
+  const cents = Math.round(Number(`${digits}e${Number(exponent) + 2}`));
+  return (Math.sign(n) * cents) / 100 || 0;
+}

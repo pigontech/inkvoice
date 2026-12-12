@@ -1,3 +1,4 @@
+import { round2 } from "../utils/currency";
 import { allocateProportionally } from "../utils/tax-calculator";
 import type { XmlInvoiceData } from "./types";
 
@@ -56,10 +57,6 @@ export interface En16931Doc {
   buyerVatId: string | null;
   /** An intra-community supply (category K): the customer's address is the deliver-to address (BG-15). */
   intraCommunity: boolean;
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 /** EN 16931 VAT category for a line (or a stored breakdown entry). */
