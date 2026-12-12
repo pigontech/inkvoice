@@ -38,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { canUser } from "@/hooks/use-can";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
@@ -425,7 +426,9 @@ function TimerWidget({
             <div>
               <div className="text-sm font-medium">{active.project_name}</div>
               {active.description && (
-                <div className="text-xs text-muted-foreground">{active.description}</div>
+                <div className="text-xs text-muted-foreground whitespace-pre-line">
+                  {active.description}
+                </div>
               )}
               <div className="text-xs text-muted-foreground mt-1">
                 {t("time_tracker.today_total")}:{" "}
@@ -443,10 +446,14 @@ function TimerWidget({
         ) : projects.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("time_tracker.no_project_hint")}</p>
         ) : (
-          <div className="flex items-end gap-3 flex-wrap">
+          // Top-aligned so the labels stay level while the description grows; Start
+          // sits at the bottom, next to the description's last line.
+          <div className="flex items-start gap-3 flex-wrap">
             <FormField label={t("time_tracker.project")}>
               <Select value={projectId} onValueChange={(v) => setProjectId(v ?? "")}>
-                <SelectTrigger className="w-52">
+                {/* Select puts a hidden input after the trigger, so FormField's
+                    space-y gives the trigger a bottom margin: mb-0 removes it. */}
+                <SelectTrigger className="w-52 mb-0">
                   <SelectValue placeholder={t("time_tracker.project")}>
                     {projects.find((p) => p.id === projectId)?.name}
                   </SelectValue>
@@ -461,13 +468,16 @@ function TimerWidget({
               </Select>
             </FormField>
             <FormField label={t("time_tracker.description_label")} className="min-w-48 flex-1">
-              <Input
+              {/* Starts one line high, like the controls beside it, and grows. */}
+              <Textarea
+                rows={1}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={t("time_tracker.description_label")}
+                className="min-h-8 max-h-40 py-1.25 leading-5"
               />
             </FormField>
-            <Button onClick={start} disabled={!projectId}>
+            <Button onClick={start} disabled={!projectId} className="self-end">
               <Play className="h-4 w-4 mr-2" />
               {t("time_tracker.start")}
             </Button>
@@ -940,7 +950,12 @@ function EntryDialog({
             </Select>
           </FormField>
           <FormField label={t("time_tracker.description_label")}>
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+              className="max-h-60"
+            />
           </FormField>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_8rem]">
             <FormField label={t("time_tracker.started")} className="min-w-0">
@@ -1226,7 +1241,10 @@ function EntriesTable({
                         {e.project_name}
                       </span>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{e.description || "-"}</TableCell>
+                    {/* Wraps and keeps line breaks, so long text can't widen the table. */}
+                    <TableCell className="min-w-48 text-muted-foreground whitespace-pre-line wrap-anywhere">
+                      {e.description || "-"}
+                    </TableCell>
                     <TableCell>{formatDate(e.started_at)}</TableCell>
                     <TableCell className="text-right tabular-nums">{duration(e)}</TableCell>
                     <TableCell>{status(e) ?? "-"}</TableCell>

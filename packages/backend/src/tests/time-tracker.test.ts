@@ -440,4 +440,43 @@ describe("time-tracker api", () => {
     });
     expect(stop.status).toBe(200);
   });
+
+  test("descriptions keep their line breaks", async () => {
+    type EntryRes = { data: { id: string; description: string | null } };
+    const projects = (await (
+      await authed(adminToken, "/api/v1/plugins/time-tracker/projects")
+    ).json()) as { data: { id: string }[] };
+    const projectId = projects.data[0].id;
+    const text = "Sprint review\n- export changes\n- next steps";
+
+    const created = (await (
+      await authed(adminToken, "/api/v1/plugins/time-tracker/entries", {
+        method: "POST",
+        body: JSON.stringify({
+          project_id: projectId,
+          description: text,
+          started_at: new Date().toISOString(),
+          duration_seconds: 60,
+        }),
+      })
+    ).json()) as EntryRes;
+    expect(created.data.description).toBe(text);
+
+    const edited = (await (
+      await authed(adminToken, `/api/v1/plugins/time-tracker/entries/${created.data.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ description: `${text}\n- edited` }),
+      })
+    ).json()) as EntryRes;
+    expect(edited.data.description).toBe(`${text}\n- edited`);
+
+    await authed(adminToken, "/api/v1/plugins/time-tracker/timer/start", {
+      method: "POST",
+      body: JSON.stringify({ project_id: projectId, description: text }),
+    });
+    const stopped = (await (
+      await authed(adminToken, "/api/v1/plugins/time-tracker/timer/stop", { method: "POST" })
+    ).json()) as EntryRes;
+    expect(stopped.data.description).toBe(text);
+  });
 });

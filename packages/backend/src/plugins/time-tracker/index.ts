@@ -201,7 +201,7 @@ routes.post(
 
 registerBackendPlugin({
   id: "time-tracker",
-  version: "1.0.3",
+  version: "1.0.4",
   routes,
   migrations: timeTrackerMigrations,
   defaultEnabled: true,
