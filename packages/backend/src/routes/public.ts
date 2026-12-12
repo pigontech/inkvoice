@@ -67,6 +67,17 @@ function publicDefaultPalette(): Palette {
   }
 }
 
+// The date and number formats Settings sets, so the app writes dates and
+// amounts the way documents do for every role (Settings itself is admin
+// only). Where no settings table answers, as for the palette, there are none.
+function publicDisplayFormats(): { date_format: string | null; number_format: string | null } {
+  try {
+    return { date_format: getSetting("date_format"), number_format: getSetting("number_format") };
+  } catch {
+    return { date_format: null, number_format: null };
+  }
+}
+
 // What an unauthenticated visitor is allowed to know about this instance.
 // Everything here answers before auth, so it is permanently public — keep the
 // payload minimal.
@@ -90,6 +101,7 @@ publicRoutes.get("/config", async (c) => {
     // The install-wide color theme, so the pages shown before sign-in (login,
     // customer portal, shared invoices and quotes) already wear it.
     default_palette: publicDefaultPalette(),
+    display_formats: publicDisplayFormats(),
     // What a client (the mobile app) needs before it can sign in.
     server: { version: APP_VERSION, api_level: API_LEVEL },
     auth: {

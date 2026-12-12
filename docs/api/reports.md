@@ -64,7 +64,14 @@ GET /api/v1/reports/revenue-by-product/csv
 GET /api/v1/dashboard/stats
 ```
 
-Returns overview metrics: total revenue, outstanding amount, overdue amount, and invoice counts by status.
+Returns overview metrics in the base currency:
+
+- `total_revenue`: paid and completed invoices less paid credit notes, all time. The revenue chart and top customers count revenue the same way.
+- `total_outstanding` and `total_overdue`: what is still due on unpaid invoices, and the part of it past the due date.
+- `net_income` and `total_expenses` (`null` for a user who may not read expenses).
+- `total_invoices`, `invoice_counts` (by status) and `total_customers`.
+- `trends`: twelve monthly values ending with the current month for `total_revenue`, `total_outstanding`, `total_invoices`, `total_customers` and `net_income` (revenue less expenses; `null` without expense access).
+- `deltas`: the change of each trend's last month against the month before, in percent.
 
 ## Revenue Chart
 
@@ -80,4 +87,12 @@ Returns monthly revenue data for chart rendering.
 GET /api/v1/dashboard/recent-invoices
 ```
 
-Returns the most recent invoices.
+Returns the five latest invoices by issue date, with `is_published`, `first_viewed_at`, `last_viewed_at` and the latest `peppol_status`.
+
+## Top Customers
+
+```
+GET /api/v1/dashboard/top-customers?limit=5
+```
+
+Returns the customers with the most revenue (counted as `total_revenue` above), each with `total_revenue` and `invoice_count`, the number of invoices the customer has. `limit` is 1 to 50.

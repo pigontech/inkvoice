@@ -337,8 +337,10 @@ describe("the dashboard and search", () => {
     const limited = await stats(biller);
     expect(limited.total_expenses).toBeNull();
     expect(limited.net_income).toBeNull();
+    expect(limited.trends.net_income).toBeNull();
     expect(typeof limited.total_revenue).toBe("number");
     expect(typeof (await stats(token.viewer)).net_income).toBe("number");
+    expect((await stats(token.viewer)).trends.net_income).toHaveLength(12);
   });
 
   test("search returns only the kinds of record the user may read", async () => {

@@ -1,5 +1,7 @@
 import { getDb } from "../database/connection";
+import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
+import { getLatestPeppolStatuses } from "./invoice.service";
 
 /** YYYY-MM keys for the trailing 12 months ending at the current month. */
 function trailingMonthKeys(): string[] {
@@ -50,6 +52,18 @@ export function getStats() {
       "SELECT COALESCE(SUM((total - COALESCE(amount_paid, 0)) * COALESCE(exchange_rate, 1)), 0) as total FROM invoices WHERE status IN ('sent', 'partially_paid', 'overdue') AND deleted_at IS NULL",
     )
     .get() as { total: number };
+
+  // The part of it past the due date: sent and partially paid invoices turn
+  // overdue on the hourly run, so the date decides, as it does there.
+  const overdue = db
+    .query(
+      `SELECT COALESCE(SUM((total - COALESCE(amount_paid, 0)) * COALESCE(exchange_rate, 1)), 0) as total
+       FROM invoices
+       WHERE status IN ('sent', 'partially_paid', 'overdue') AND deleted_at IS NULL
+         AND (type = 'invoice' OR type IS NULL)
+         AND due_date IS NOT NULL AND due_date < ?`,
+    )
+    .get(todayIso()) as { total: number };
 
   // Status counts for invoices only (exclude credit notes)
   const statusCounts = db
@@ -118,7 +132,17 @@ export function getStats() {
     )
     .all() as { month: string; value: number }[];
 
+  const expensesPerMonth = db
+    .query(
+      `SELECT strftime('%Y-%m', expense_date) as month, COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as value
+       FROM expenses
+       WHERE expense_date >= date('now', '-12 months')
+       GROUP BY month`,
+    )
+    .all() as { month: string; value: number }[];
+
   const revenueSeries = densifyMonthly(revenuePerMonth);
+  const expensesSeries = densifyMonthly(expensesPerMonth);
   const outstandingSeries = densifyMonthly(outstandingPerMonth);
   const invoicesSeries = densifyMonthly(invoicesPerMonth);
   const customersSeries = densifyMonthly(customersPerMonth);
@@ -136,6 +160,7 @@ export function getStats() {
     base_currency: baseCurrency,
     total_revenue: revenue.total,
     total_outstanding: outstanding.total,
+    total_overdue: overdue.total,
     total_expenses: expenses.total,
     net_income: revenue.total - expenses.total,
     invoice_counts: Object.fromEntries(statusCounts.map((row) => [row.status, row.count])),
@@ -149,6 +174,8 @@ export function getStats() {
       total_outstanding: outstandingSeries.values,
       total_invoices: invoicesSeries.values,
       total_customers: customersSeries.values,
+      // Revenue less expenses per month, the way net income is counted.
+      net_income: revenueSeries.values.map((v, idx) => v - (expensesSeries.values[idx] ?? 0)),
     },
     deltas: {
       total_revenue: deltaPct(r.current, r.previous),
@@ -201,18 +228,25 @@ export function getRevenueChart(compareYoy = false) {
   return series;
 }
 
+/**
+ * The customers who brought in the most revenue, counted as the stat strip and
+ * the chart count it: paid and completed invoices, less paid credit notes, in
+ * the base currency. invoice_count is every invoice the customer has, the
+ * list a click on the row opens.
+ */
 export function getTopCustomersByRevenue(limit = 5) {
   const db = getDb();
   return db
     .query(
       `SELECT c.id, c.name,
-              COUNT(i.id) as invoice_count,
-              COALESCE(SUM(i.amount_paid * COALESCE(i.exchange_rate, 1)), 0) as total_revenue
+              (SELECT COUNT(*) FROM invoices x
+                WHERE x.customer_id = c.id AND x.deleted_at IS NULL
+                  AND (x.type = 'invoice' OR x.type IS NULL)) as invoice_count,
+              COALESCE(SUM(i.total * COALESCE(i.exchange_rate, 1)), 0) as total_revenue
        FROM customers c
        JOIN invoices i ON i.customer_id = c.id
        WHERE i.deleted_at IS NULL
-         AND (i.type = 'invoice' OR i.type IS NULL)
-         AND i.status IN ('paid', 'partially_paid')
+         AND i.status IN ('paid', 'complete')
        GROUP BY c.id
        HAVING total_revenue > 0
        ORDER BY total_revenue DESC
@@ -221,15 +255,23 @@ export function getTopCustomersByRevenue(limit = 5) {
     .all(limit) as { id: string; name: string; invoice_count: number; total_revenue: number }[];
 }
 
+/**
+ * The five latest invoices by issue date (the date the table shows), newest
+ * entry first on the same day, with what the invoice list shows beside the
+ * number: published, viewed and the latest PEPPOL state.
+ */
 export function getRecentInvoices() {
   const db = getDb();
-  return db
+  const rows = db
     .query(`
     SELECT i.id, i.invoice_number, i.status, i.total, i.issue_date, i.due_date, i.currency,
+           i.is_published, i.first_viewed_at, i.last_viewed_at,
            c.name as customer_name
     FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id
     WHERE i.deleted_at IS NULL AND (i.type = 'invoice' OR i.type IS NULL)
-    ORDER BY i.created_at DESC LIMIT 5
+    ORDER BY i.issue_date DESC, i.created_at DESC LIMIT 5
   `)
-    .all();
+    .all() as { id: string }[];
+  const peppol = getLatestPeppolStatuses(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, peppol_status: peppol.get(r.id) ?? null }));
 }

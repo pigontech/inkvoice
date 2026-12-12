@@ -9,10 +9,16 @@ dashboard.use("*", requirePermission("invoices", "read"));
 
 dashboard.get("/stats", (c) => {
   const stats = dashboardService.getStats();
-  // Net income gives total expenses away, so both go without expense access.
+  // Net income gives total expenses away, so both go without expense access,
+  // and so does its monthly trend.
   const data = hasPermission(c.get("user"), "expenses", "read")
     ? stats
-    : { ...stats, total_expenses: null, net_income: null };
+    : {
+        ...stats,
+        total_expenses: null,
+        net_income: null,
+        trends: { ...stats.trends, net_income: null },
+      };
   return c.json({ success: true, data });
 });
 

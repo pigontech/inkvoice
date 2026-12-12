@@ -164,6 +164,23 @@ function buildInvoiceFilters(params: InvoiceFilterParams): {
   return { where: `WHERE ${conditions.join(" AND ")}`, queryParams };
 }
 
+/** The latest PEPPOL transmission state of each invoice that has one. */
+export function getLatestPeppolStatuses(invoiceIds: string[]): Map<string, string> {
+  if (invoiceIds.length === 0) return new Map();
+  const placeholders = invoiceIds.map(() => "?").join(",");
+  const rows = getDb()
+    .query(
+      `SELECT t.invoice_id, t.status FROM einvoice_transmissions t
+       JOIN (
+         SELECT invoice_id, MAX(created_at) as m
+         FROM einvoice_transmissions GROUP BY invoice_id
+       ) latest ON latest.invoice_id = t.invoice_id AND latest.m = t.created_at
+       WHERE t.invoice_id IN (${placeholders})`,
+    )
+    .all(...invoiceIds) as { invoice_id: string; status: string }[];
+  return new Map(rows.map((r) => [r.invoice_id, r.status]));
+}
+
 /**
  * Sent and partially paid invoices past their due date become overdue. Each
  * one fires invoice.overdue once, when it turns. Returns how many turned.
@@ -311,18 +328,7 @@ export function listInvoices(
 
   // Latest PEPPOL transmission state per invoice, for the list's network icon.
   if (items.length > 0) {
-    const placeholders = items.map(() => "?").join(",");
-    const txRows = db
-      .query(
-        `SELECT t.invoice_id, t.status FROM einvoice_transmissions t
-         JOIN (
-           SELECT invoice_id, MAX(created_at) as m
-           FROM einvoice_transmissions GROUP BY invoice_id
-         ) latest ON latest.invoice_id = t.invoice_id AND latest.m = t.created_at
-         WHERE t.invoice_id IN (${placeholders})`,
-      )
-      .all(...items.map((i) => i.id)) as { invoice_id: string; status: string }[];
-    const byInvoice = new Map(txRows.map((r) => [r.invoice_id, r.status]));
+    const byInvoice = getLatestPeppolStatuses(items.map((i) => i.id));
     for (const item of taggedItems) {
       (item as Invoice & { peppol_status?: string }).peppol_status = byInvoice.get(item.id);
     }

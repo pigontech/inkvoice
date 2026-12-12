@@ -151,6 +151,7 @@ describe("GET /api/v1/public/config default_palette", () => {
       "default_palette",
       "demo_credentials",
       "demo_mode",
+      "display_formats",
       "features",
       "mobile",
       "oidc_enabled",
@@ -168,6 +169,7 @@ describe("GET /api/v1/public/config default_palette", () => {
       expect(res.status).toBe(200);
       const data = ((await res.json()) as { data: Record<string, unknown> }).data;
       expect(data.default_palette).toBe("classic");
+      expect(data.display_formats).toEqual({ date_format: null, number_format: null });
       expect(data.server).toBeDefined();
     } finally {
       empty.close();
