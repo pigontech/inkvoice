@@ -1,4 +1,4 @@
-import { Download, Pencil, Plus, Receipt, SearchX, Trash2, Upload } from "lucide-react";
+import { Download, Paperclip, Pencil, Plus, Receipt, SearchX, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -511,7 +511,16 @@ export default function Expenses() {
                   </TableCell>
                 )}
                 {isColVisible("vendor") && (
-                  <TableCell className="font-medium">{e.vendor || "-"}</TableCell>
+                  <TableCell className="font-medium">
+                    {e.vendor || "-"}
+                    {!!e.has_receipt && (
+                      <Paperclip
+                        className="ml-1.5 inline h-3.5 w-3.5 text-muted-foreground"
+                        role="img"
+                        aria-label={t("expenses.has_receipt")}
+                      />
+                    )}
+                  </TableCell>
                 )}
                 {isColVisible("category") && (
                   <TableCell>

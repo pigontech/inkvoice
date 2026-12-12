@@ -346,7 +346,14 @@ expenses.get("/:id/receipt", requirePermission("expenses", "read"), (c) => {
     "Content-Disposition",
     `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(receipt.file_name)}`,
   );
-  c.header("Content-Security-Policy", "default-src 'none'; sandbox");
+  // Browsers' PDF viewers do not run in a sandboxed document, so a PDF shown
+  // inline goes without `sandbox`. It still cannot run as a page: the type is
+  // the one read from the file's bytes, and nosniff holds the browser to it.
+  const inlinePdf = disposition === "inline" && receipt.content_type === "application/pdf";
+  c.header(
+    "Content-Security-Policy",
+    inlinePdf ? "default-src 'none'" : "default-src 'none'; sandbox",
+  );
   c.header("Cache-Control", "private, no-store");
   return c.body(receipt.content);
 });

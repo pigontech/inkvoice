@@ -248,6 +248,15 @@ describe("Expense receipts", () => {
     expect(reData.receipt.content_type).toBe("application/pdf");
     expect(reData.receipt_reference).toBe("invoice.pdf");
 
+    // A browser's PDF viewer shows nothing in a sandboxed document, so an
+    // inline PDF is the one response without `sandbox`.
+    const pdf = await authed(`/api/v1/expenses/${id}/receipt`);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+    expect(pdf.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(pdf.headers.get("content-security-policy")).toBe("default-src 'none'");
+    const pdfDl = await authed(`/api/v1/expenses/${id}/receipt?download=1`);
+    expect(pdfDl.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+
     const del = await authed(`/api/v1/expenses/${id}/receipt`, { method: "DELETE" });
     expect(del.status).toBe(200);
     const delData = ((await del.json()) as any).data;

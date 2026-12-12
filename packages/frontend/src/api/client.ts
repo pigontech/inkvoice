@@ -610,6 +610,20 @@ export const api = {
       success: boolean;
       data: { succeeded: number; failed: number; errors: { id: string; reason: string }[] };
     }>("/expenses/batch", { method: "POST", body: JSON.stringify({ ids, action }) }),
+  /** Attaches the receipt file (a photo or a PDF) to an expense, replacing the one it had. */
+  uploadExpenseReceipt: (id: string, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<{ success: boolean; data: any }>(`/expenses/${id}/receipt`, {
+      method: "POST",
+      body: formData,
+    });
+  },
+  deleteExpenseReceipt: (id: string) =>
+    request<{ success: boolean; data: any }>(`/expenses/${id}/receipt`, { method: "DELETE" }),
+  /** The receipt file: shown by the browser, or saved when `download` is set. */
+  expenseReceiptUrl: (id: string, download = false) =>
+    `${API_BASE}/expenses/${id}/receipt${download ? "?download=1" : ""}`,
 
   // Product Categories & Units
   listProductCategories: () => request<{ success: boolean; data: any }>("/products/categories"),

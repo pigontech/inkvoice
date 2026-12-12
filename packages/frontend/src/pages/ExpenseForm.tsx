@@ -1,10 +1,12 @@
 import { ExternalLink } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { ExpenseReceiptField } from "@/components/expenses/ExpenseReceiptField";
 import { plainZeroTax, taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
@@ -27,6 +29,7 @@ import { useTranslation } from "@/i18n";
 import { toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
+import { receiptFileProblem } from "@/lib/receipt-file";
 import { formatCurrency } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -86,6 +89,13 @@ export default function ExpenseForm({ onSave }: Props) {
   });
 
   const { dirty, markSaved } = useDirty(form);
+  // The expense as loaded, so a receipt change can move the saved state with it.
+  const savedForm = useRef(form);
+  // The receipt file the server holds, and one chosen for an expense not saved yet.
+  const [receipt, setReceipt] = useState<{ file_name: string; size: number } | null>(null);
+  const [pendingReceipt, setPendingReceipt] = useState<File | null>(null);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [removeReceiptOpen, setRemoveReceiptOpen] = useState(false);
 
   const { validateAll, onBlur, onChange, getError } = useFormValidation({
     vendor: [
@@ -128,7 +138,9 @@ export default function ExpenseForm({ onSave }: Props) {
           notes: d.notes || "",
         };
         setForm(loaded);
+        savedForm.current = loaded;
         markSaved(loaded);
+        setReceipt(d.receipt ?? null);
       });
     }
     // defaultCurrency intentionally only seeds the initial new-expense form.
@@ -150,7 +162,19 @@ export default function ExpenseForm({ onSave }: Props) {
         toast.success(t("expenses.expense_updated"));
       } else {
         const res = await api.createExpense(data);
-        if (res?.data?.id) markRowHighlight("expense", res.data.id);
+        const newId: string | undefined = res?.data?.id;
+        if (newId) markRowHighlight("expense", newId);
+        if (newId && pendingReceipt) {
+          try {
+            await api.uploadExpenseReceipt(newId, pendingReceipt);
+          } catch (err: unknown) {
+            // The expense is saved: open it, so the file can be attached there.
+            toast.error(t("expenses.receipt_upload_failed", { error: formatApiError(err, t) }));
+            setPendingReceipt(null);
+            navigate(`/expenses/${newId}`, { replace: true });
+            return;
+          }
+        }
         toast.success(t("expenses.expense_created"));
       }
       onSave();
@@ -172,6 +196,56 @@ export default function ExpenseForm({ onSave }: Props) {
       toast.error(formatApiError(err, t));
     } finally {
       setRebilling(false);
+    }
+  };
+
+  // Attaching a file points the reference at it and removing the file clears
+  // that again, both on the server at once, so neither is an unsaved change.
+  // A reference being typed stays as typed.
+  const applyReceipt = (expense: any) => {
+    setReceipt(expense.receipt ?? null);
+    const reference: string = expense.receipt_reference || "";
+    const untouched = form.receipt_reference === savedForm.current.receipt_reference;
+    savedForm.current = { ...savedForm.current, receipt_reference: reference };
+    markSaved(savedForm.current);
+    if (untouched) setForm((f) => ({ ...f, receipt_reference: reference }));
+  };
+
+  const handlePickReceipt = async (file: File) => {
+    const problem = receiptFileProblem(file);
+    if (problem) {
+      toast.error(t(`expenses.receipt_${problem}`));
+      return;
+    }
+    // A new expense has nowhere to keep the file yet: it goes up with the save.
+    if (!isEdit) {
+      setPendingReceipt(file);
+      return;
+    }
+    setReceiptBusy(true);
+    try {
+      const res = await api.uploadExpenseReceipt(id, file);
+      applyReceipt(res.data);
+      toast.success(t("expenses.receipt_uploaded"));
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
+
+  const handleRemoveReceipt = async () => {
+    if (!id) return;
+    setReceiptBusy(true);
+    try {
+      const res = await api.deleteExpenseReceipt(id);
+      applyReceipt(res.data);
+      setRemoveReceiptOpen(false);
+      toast.success(t("expenses.receipt_removed"));
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setReceiptBusy(false);
     }
   };
 
@@ -251,7 +325,7 @@ export default function ExpenseForm({ onSave }: Props) {
       onCancel={() => navigate("/expenses")}
       submitLabel={readOnly ? undefined : t("common.save")}
       submitting={loading}
-      dirty={dirty && !rebilling}
+      dirty={(dirty || !!pendingReceipt) && !rebilling}
     >
       <fieldset disabled={readOnly} className="min-w-0 space-y-6">
         <Card>
@@ -350,19 +424,48 @@ export default function ExpenseForm({ onSave }: Props) {
               onChange={(rate) => setForm((f) => ({ ...f, exchange_rate: rate }))}
               amount={form.amount}
             />
-
-            <FormField label={t("expenses.receipt_reference")}>
-              <Input
-                value={form.receipt_reference}
-                onChange={(e) => setField("receipt_reference", e.target.value)}
-                placeholder={t("expenses.receipt_placeholder")}
-              />
-            </FormField>
           </CardContent>
         </Card>
       </fieldset>
 
-      {/* Not in the fieldset: "View invoice" must stay usable when read-only. */}
+      {/* Not in the fieldset: the receipt and "View invoice" must stay usable when read-only. */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">{t("expenses.receipt")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <FormField
+            label={t("expenses.receipt_file")}
+            hint={pendingReceipt ? t("expenses.receipt_pending") : undefined}
+            group
+          >
+            <ExpenseReceiptField
+              file={
+                receipt
+                  ? { name: receipt.file_name, size: receipt.size }
+                  : pendingReceipt
+                    ? { name: pendingReceipt.name, size: pendingReceipt.size }
+                    : null
+              }
+              viewUrl={receipt && id ? api.expenseReceiptUrl(id) : undefined}
+              downloadUrl={receipt && id ? api.expenseReceiptUrl(id, true) : undefined}
+              canEdit={!readOnly}
+              busy={receiptBusy}
+              onPick={handlePickReceipt}
+              onRemove={() => (receipt ? setRemoveReceiptOpen(true) : setPendingReceipt(null))}
+            />
+          </FormField>
+          <FormField label={t("expenses.receipt_reference")}>
+            <Input
+              value={form.receipt_reference}
+              onChange={(e) => setField("receipt_reference", e.target.value)}
+              placeholder={t("expenses.receipt_placeholder")}
+              disabled={readOnly}
+            />
+          </FormField>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">{t("expenses.billing")}</CardTitle>
@@ -443,6 +546,17 @@ export default function ExpenseForm({ onSave }: Props) {
           </FormField>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={removeReceiptOpen}
+        onOpenChange={setRemoveReceiptOpen}
+        title={t("expenses.receipt_remove_title")}
+        description={t("expenses.receipt_remove_description")}
+        variant="destructive"
+        confirmLabel={t("expenses.receipt_remove")}
+        onConfirm={handleRemoveReceipt}
+        loading={receiptBusy}
+      />
     </FormPage>
   );
 }
