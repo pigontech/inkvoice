@@ -28,7 +28,7 @@ export function Switch({
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "inline-flex h-5 w-9 shrink-0 items-center rounded-[5px] border border-transparent transition-colors",
+        "inline-flex h-5 w-9 shrink-0 items-center rounded-[5px] border border-transparent transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         "disabled:cursor-not-allowed disabled:opacity-50",
         checked ? "bg-brand" : "bg-border-strong",
         className,

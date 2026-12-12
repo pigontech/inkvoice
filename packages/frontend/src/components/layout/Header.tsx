@@ -2,10 +2,10 @@ import { Clock, PanelLeft, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useCommandPalette } from "@/components/CommandPalette";
+import { headerIconButton } from "@/components/layout/header-icon-button";
 import { NotificationsDropdown } from "@/components/layout/NotificationsDropdown";
 import { usePageTrailStore } from "@/components/layout/page-trail";
 import { Slot } from "@/components/layout/slot-registry";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +22,6 @@ import {
 } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
 import { getNavItems } from "@/nav-registry";
-import { useSettingsStore } from "@/stores/settings.store";
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -60,12 +59,10 @@ function entityPath(e: RecentEntity): string {
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPod|iPad/i.test(navigator.platform);
 
 export function Header({ onToggleSidebar }: HeaderProps) {
-  const { settings } = useSettingsStore();
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const openPalette = useCommandPalette((s) => s.setOpen);
-  const isDemoMode = settings.demo_mode === "true";
   const trail = usePageTrailStore((s) => s.trail);
   const [recent, setRecent] = useState<RecentEntity[]>(() => getRecentlyViewed());
 
@@ -75,7 +72,8 @@ export function Header({ onToggleSidebar }: HeaderProps) {
 
   const crumb = useMemo(() => {
     const segments = location.pathname.split("/").filter(Boolean);
-    if (segments.length === 0) return t("nav.dashboard");
+    // The dashboard's own title says "Dashboard" right below.
+    if (segments.length === 0) return null;
     const root = segments[0];
     // Pages added by plugins and overlays are named as in the sidebar.
     const key = PATH_KEY[root] ?? getNavItems().find((n) => n.to === `/${root}`)?.labelKey;
@@ -87,21 +85,16 @@ export function Header({ onToggleSidebar }: HeaderProps) {
 
   return (
     <header className="flex flex-col">
-      {isDemoMode && (
-        <div className="flex items-center justify-center gap-2 h-7 border-b border-border bg-warning-soft text-warning text-xs font-medium">
-          {t("common.demo_mode")} — {t("common.demo_mode_notice")}
-        </div>
-      )}
       <div className="border-b border-border bg-card">
         <div className="flex items-center gap-2 h-[52px] pl-3 pr-4 md:pr-6">
-          <Button
-            variant="ghost"
-            size="icon-sm"
+          <button
+            type="button"
+            className={headerIconButton}
             onClick={onToggleSidebar}
             aria-label={t("header.toggle_sidebar")}
           >
-            <PanelLeft className="h-4 w-4" />
-          </Button>
+            <PanelLeft />
+          </button>
           {trail && trail.length > 0 ? (
             <nav aria-label={t("a11y.breadcrumb")} className="min-w-0">
               <ol className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
@@ -132,18 +125,22 @@ export function Header({ onToggleSidebar }: HeaderProps) {
             </nav>
           ) : (
             <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-              <span>Inkvoice</span>
-              <span aria-hidden="true">/</span>
-              <span className="truncate font-semibold text-foreground">{crumb}</span>
+              <span className={cn(!crumb && "font-semibold text-foreground")}>Inkvoice</span>
+              {crumb && (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <span className="truncate font-semibold text-foreground">{crumb}</span>
+                </>
+              )}
             </div>
           )}
 
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex min-w-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => openPalette(true)}
               aria-label={t("command.open_palette")}
-              className="hidden md:flex items-center gap-2 pl-2 pr-1.5 h-8 w-[280px] rounded-md border border-border-strong bg-card hover:bg-muted transition-colors text-left"
+              className="hidden md:flex items-center gap-2 pl-2 pr-1.5 h-8 w-[280px] min-w-36 shrink rounded-md border border-border-strong bg-card hover:bg-muted transition-colors text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <Search className="h-4 w-4 text-muted-foreground shrink-0" />
               <span className="text-sm flex-1 min-w-0 truncate text-muted-foreground">
@@ -154,23 +151,21 @@ export function Header({ onToggleSidebar }: HeaderProps) {
               </kbd>
             </button>
 
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="md:hidden"
+            <button
+              type="button"
+              className={cn(headerIconButton, "md:hidden")}
               aria-label={t("command.open_palette")}
               onClick={() => openPalette(true)}
             >
-              <Search className="h-3.5 w-3.5" />
-            </Button>
+              <Search />
+            </button>
 
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-border-strong bg-card text-secondary-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className={headerIconButton}
                 aria-label={t("command.recently_viewed")}
-                disabled={recent.length === 0}
               >
-                <Clock className="h-4 w-4" />
+                <Clock />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-72">
                 <div className="px-2 py-1 text-xs font-medium text-muted-foreground">

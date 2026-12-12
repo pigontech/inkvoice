@@ -2,6 +2,7 @@ import { Bell, Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
+import { headerIconButton } from "@/components/layout/header-icon-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,15 +110,13 @@ export function NotificationsDropdown() {
         if (open && unreadCount > 0) markAllRead();
       }}
     >
-      <DropdownMenuTrigger
-        className="inline-flex items-center justify-center gap-1.5 h-8 min-w-8 px-[7px] rounded-md border border-border-strong bg-card text-secondary-foreground hover:text-foreground hover:bg-muted transition-colors"
-        aria-label={t("notifications.aria_label")}
-      >
-        <Bell className="h-4 w-4" />
+      <DropdownMenuTrigger className={headerIconButton} aria-label={t("notifications.aria_label")}>
+        <Bell />
         {unreadCount > 0 && (
+          // A corner badge, so the button keeps the size of the header's other icon buttons.
           <span
             role="status"
-            className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-[3px] bg-brand text-brand-foreground text-[11px] leading-4 font-semibold"
+            className="absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-4 font-semibold text-brand-foreground ring-2 ring-card"
             aria-label={t("notifications.unread_count", { count: String(unreadCount) })}
           >
             {unreadCount > 9 ? "9+" : unreadCount}

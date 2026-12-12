@@ -2,7 +2,7 @@
 // registers components into the OSS shell without forking layout files.
 //
 // Slots currently exposed:
-//   - top-banners       (above the header — status/notice banners)
+//   - top-banners       (full width above the sidebar and the header: status and notice banners)
 //   - header-right      (right-side header items — locale switcher addons)
 //   - footer-links      (cross-link block in the public/portal footer)
 //   - nav-extra         (extra sidebar items below the OSS nav)

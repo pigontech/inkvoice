@@ -1,8 +1,6 @@
 import {
   Download,
-  Eye,
   FileText,
-  Globe,
   Plus,
   ReceiptText,
   RotateCcw,
@@ -14,6 +12,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type InvoiceCounts, type InvoiceStatus } from "@/api/client";
+import { InvoiceNumber } from "@/components/invoices/InvoiceNumber";
+import { InvoiceAmount, InvoiceStatusCell } from "@/components/invoices/InvoiceStatus";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import {
   ColumnVisibilityMenu,
@@ -38,7 +38,6 @@ import {
   type SortState,
   sortData,
 } from "@/components/shared/SortableColumnHeader";
-import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TagsFilter } from "@/components/shared/TagsFilter";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,7 +50,8 @@ import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
 import { isRecordId } from "@/lib/record-id";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settings.store";
 
 const InvoiceForm = lazy(() => import("@/pages/InvoiceForm"));
 const InvoiceView = lazy(() => import("@/pages/InvoiceView"));
@@ -112,6 +112,9 @@ function batchKey(action: string): string {
 
 export default function Invoices() {
   const { t } = useTranslation();
+  // Totals in another currency name it. Only admins read Settings, so for the
+  // other roles the base currency is unknown and no code shows.
+  const baseCurrency = useSettingsStore((s) => s.settings.base_currency || s.settings.currency);
   const plural = usePlural();
   const formatCount = useFormatCount();
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -733,15 +736,6 @@ export default function Invoices() {
               </TableRow>
             )}
             {sorted.map((inv: any) => {
-              const daysOverdue =
-                inv.status === "overdue" && inv.due_date
-                  ? Math.max(
-                      0,
-                      Math.floor(
-                        (Date.now() - new Date(inv.due_date).getTime()) / (1000 * 60 * 60 * 24),
-                      ),
-                    )
-                  : 0;
               const isOverdue = inv.status === "overdue";
               return (
                 <TableRow
@@ -767,44 +761,7 @@ export default function Invoices() {
                   )}
                   {isColVisible("invoice_number") && (
                     <TableCell className="font-medium">
-                      <span className="inline-flex items-center gap-1.5">
-                        {inv.type === "credit_note" && (
-                          <ReceiptText className="h-3.5 w-3.5 text-warning" />
-                        )}
-                        {inv.invoice_number}
-                        {!!inv.is_published && (
-                          <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-                        )}
-                        {inv.first_viewed_at && (
-                          <span
-                            role="img"
-                            title={t("invoices.viewed_on", {
-                              date: formatDate(inv.last_viewed_at || inv.first_viewed_at),
-                            })}
-                            aria-label={t("invoices.viewed")}
-                          >
-                            <Eye className="h-3.5 w-3.5 text-success" />
-                          </span>
-                        )}
-                        {inv.peppol_status && (
-                          <span
-                            role="img"
-                            title={t(`peppol.status_${inv.peppol_status}`)}
-                            aria-label={t(`peppol.status_${inv.peppol_status}`)}
-                          >
-                            {inv.peppol_status === "delivered" ? (
-                              <Globe className="h-3.5 w-3.5 text-success" />
-                            ) : inv.peppol_status === "sent" ? (
-                              <Globe className="h-3.5 w-3.5 text-warning" />
-                            ) : inv.peppol_status === "failed" ||
-                              inv.peppol_status === "rejected" ? (
-                              <Globe className="h-3.5 w-3.5 text-destructive" />
-                            ) : (
-                              <Globe className="h-3.5 w-3.5 text-info" />
-                            )}
-                          </span>
-                        )}
-                      </span>
+                      <InvoiceNumber invoice={inv} />
                     </TableCell>
                   )}
                   {isColVisible("customer_name") && <TableCell>{inv.customer_name}</TableCell>}
@@ -820,21 +777,16 @@ export default function Invoices() {
                   )}
                   {isColVisible("total") && (
                     <TableCell className="text-right tabular-nums font-medium">
-                      {formatCurrency(inv.total, inv.currency)}
+                      <InvoiceAmount
+                        amount={inv.total}
+                        currency={inv.currency}
+                        baseCurrency={baseCurrency}
+                      />
                     </TableCell>
                   )}
                   {isColVisible("status") && (
                     <TableCell>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge status={inv.status}>
-                          {t(`invoices.status_${inv.status}`)}
-                        </StatusBadge>
-                        {isOverdue && daysOverdue > 0 && (
-                          <span className="text-[11px] text-destructive tabular-nums">
-                            {t("invoices.days_overdue", { count: String(daysOverdue) })}
-                          </span>
-                        )}
-                      </div>
+                      <InvoiceStatusCell invoice={inv} />
                     </TableCell>
                   )}
                 </TableRow>

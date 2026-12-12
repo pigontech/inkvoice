@@ -85,7 +85,7 @@ function TableRow({ className, onClick, onKeyDown, ...props }: React.ComponentPr
       className={cn(
         "border-b transition-colors hover:bg-muted has-aria-expanded:bg-muted data-[state=selected]:bg-brand-soft",
         isInteractive &&
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+          "focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50",
         className
       )}
       {...interactiveProps}

@@ -1,0 +1,66 @@
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { useTranslation } from "@/i18n";
+import { cn, formatCurrency } from "@/lib/utils";
+
+/** Whole days an overdue invoice is past its due date; 0 for any other invoice. */
+export function overdueDays(invoice: { status: string; due_date?: string | null }): number {
+  if (invoice.status !== "overdue" || !invoice.due_date) return 0;
+  return Math.max(
+    0,
+    Math.floor((Date.now() - new Date(invoice.due_date).getTime()) / (1000 * 60 * 60 * 24)),
+  );
+}
+
+/** The status badge, and for an overdue invoice how long it is overdue. */
+export function InvoiceStatusCell({
+  invoice,
+  daysClassName,
+}: {
+  invoice: { status: string; due_date?: string | null };
+  /** Classes for the days overdue, such as to leave them out where room is short. */
+  daysClassName?: string;
+}) {
+  const { t } = useTranslation();
+  const days = overdueDays(invoice);
+  return (
+    <div className="flex items-center gap-2">
+      <StatusBadge status={invoice.status}>{t(`invoices.status_${invoice.status}`)}</StatusBadge>
+      {days > 0 && (
+        <span className={cn("text-xs text-destructive tabular-nums", daysClassName)}>
+          {t("invoices.days_overdue", { count: String(days) })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * An invoice total. When it is in another currency than the base currency the
+ * dashboard and reports total in, its code follows in muted type, since a
+ * symbol such as $ can stand for several currencies.
+ */
+export function InvoiceAmount({
+  amount,
+  currency,
+  baseCurrency,
+}: {
+  amount: number;
+  currency: string;
+  baseCurrency?: string | null;
+}) {
+  const foreign = Boolean(baseCurrency && currency && currency !== baseCurrency);
+  // A foreign amount names its currency by code, so its symbol drops the country ("$", not "CA$").
+  return (
+    <>
+      {formatCurrency(
+        amount,
+        currency,
+        undefined,
+        foreign ? { currencyDisplay: "narrowSymbol" } : {},
+      )}
+      {foreign && (
+        <span className="ml-1 text-xs font-normal text-muted-foreground">{currency}</span>
+      )}
+    </>
+  );
+}

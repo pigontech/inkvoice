@@ -27,6 +27,7 @@ import { lineTaxRates, type TaxSummaryRow, taxSummaryLabel } from "@/components/
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
 import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
+import { isDraftNumber, useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
@@ -72,6 +73,7 @@ interface Props {
 
 export default function InvoiceView({ onBack }: Props) {
   const { t } = useTranslation();
+  const numberLabel = useInvoiceNumberLabel();
   const unitLabel = useUnitLabel();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
@@ -165,9 +167,7 @@ export default function InvoiceView({ onBack }: Props) {
       ? [
           { label: t("nav.invoices"), href: "/invoices" },
           {
-            label: invoice.invoice_number.startsWith("DRAFT-")
-              ? `${invoice.invoice_number} (${t("invoices.status_draft")})`
-              : invoice.invoice_number,
+            label: numberLabel(invoice.invoice_number),
           },
         ]
       : null,
@@ -351,8 +351,8 @@ export default function InvoiceView({ onBack }: Props) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
             <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
-              {invoice.invoice_number.startsWith("DRAFT-") ? (
-                <span className="text-muted-foreground">{invoice.invoice_number}</span>
+              {isDraftNumber(invoice.invoice_number) ? (
+                <span className="text-muted-foreground">{numberLabel(invoice.invoice_number)}</span>
               ) : (
                 invoice.invoice_number
               )}

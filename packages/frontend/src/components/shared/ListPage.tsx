@@ -1,6 +1,8 @@
+import type { VariantProps } from "class-variance-authority";
 import { type LucideIcon, Search } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
 
@@ -12,20 +14,23 @@ interface PageHeaderProps {
   title: string;
   /** How many records the whole list holds, such as "25 invoices". */
   count?: string | null;
+  /** A short line about the page beside the title, left out on a phone. */
+  description?: string;
   /** The page's actions, such as Export CSV and New invoice. */
   children?: ReactNode;
 }
 
-/** A list page's title row: the title, the size of the list, and the actions. */
-export function PageHeader({ title, count, children }: PageHeaderProps) {
+/** A page's title row: the title, the size of the list or a description, and the actions. */
+export function PageHeader({ title, count, description, children }: PageHeaderProps) {
   return (
     <div className="flex min-h-8 items-center justify-between gap-3">
       <div className="flex min-w-0 items-baseline gap-2.5">
-        <h1 className="truncate text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
-          {title}
-        </h1>
+        <h1 className="truncate text-title font-semibold">{title}</h1>
         {count && (
           <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
+        )}
+        {description && (
+          <p className="truncate text-sm text-muted-foreground max-sm:hidden">{description}</p>
         )}
       </div>
       {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
@@ -45,6 +50,23 @@ export function PageAction({ icon: Icon, label, title, ...props }: PageActionPro
       <Icon className="h-4 w-4" />
       <span className="max-sm:sr-only">{label}</span>
     </Button>
+  );
+}
+
+type PageLinkActionProps = {
+  to: string;
+  icon: LucideIcon;
+  label: string;
+  variant?: VariantProps<typeof buttonVariants>["variant"];
+};
+
+/** A title row action that opens another page, drawn like PageAction. */
+export function PageLinkAction({ to, icon: Icon, label, variant }: PageLinkActionProps) {
+  return (
+    <Link to={to} title={label} className={buttonVariants({ variant })}>
+      <Icon className="h-4 w-4" />
+      <span className="max-sm:sr-only">{label}</span>
+    </Link>
   );
 }
 
