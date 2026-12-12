@@ -91,6 +91,20 @@ included). The tax is then taken out of each line, so the invoice total is the
 gross amount sent, and the lines are stored and returned with their net unit
 prices (up to six decimals). The invoice keeps `prices_include_tax: 1`.
 
+### Combined taxes
+
+A line whose `tax_id` is a combined tax (a tax definition with `components`,
+see [Tax definitions](/api/settings#tax-definitions)) is taxed with each of its
+taxes, side by side on the line's net amount, each rounded on its own: $26.99
+with GST 5 % and QST 9.975 % is $1.35 + $2.69 = $4.04 of tax. The line keeps the
+combined tax as `tax_id`, the sum of the rates as `tax_rate` and the sum of the
+taxes as `tax_amount`, and lists each tax in `taxes`.
+
+An invoice with such a line can't be an e-invoice, because XRechnung, ZUGFeRD,
+PEPPOL and FatturaPA allow one VAT rate per line: the e-invoice check reports
+the error `multiple_taxes_per_line` (with the line numbers in `params.lines`),
+and emitting an e-invoice or downloading its XML answers `422` with that `code`.
+
 ## Get Invoice
 
 ```
@@ -98,6 +112,19 @@ GET /api/v1/invoices/:id
 ```
 
 Returns the invoice with all line items, customer details, and payment history.
+
+Each line has `taxes`: every tax it carries, as `{ tax_id, tax_name, tax_rate,
+tax_amount }`. That is one entry for a line with one tax, one per tax for a
+combined tax, and none for a line without tax. `tax_summary` lists the
+invoice's taxes as its totals show them, one row per tax after the document
+discount, zero rates left out:
+
+```json
+"tax_summary": [
+  { "tax_id": "gst-uuid", "name": "GST", "rate": 5, "amount": 1.35 },
+  { "tax_id": "qst-uuid", "name": "QST", "rate": 9.975, "amount": 2.69 }
+]
+```
 
 ## Update Invoice
 
@@ -110,6 +137,11 @@ Same body as create. Only draft invoices can be edited.
 Unit prices are net unless the body sets `prices_include_tax: true`, so a body
 built from `GET` (which returns net prices) can be sent back as it is. To keep
 an invoice tax-inclusive, send the gross unit prices with the flag.
+
+A line keeps the `tax_rate` it is sent with. For a combined tax, send the
+line's `taxes` back as `GET` returned them (`tax_id` and `tax_rate` of each) to
+keep each tax's rate; without them the taxes take their definitions' current
+rates.
 
 The cash-discount fields (`cash_discount_type`, `cash_discount_value`,
 `cash_discount_days`) are optional on update: a field left out of the body

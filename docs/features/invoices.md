@@ -62,7 +62,18 @@ Each line item has:
 - **Unit** — The unit type (piece, hour, day, kg, etc.)
 - **Tax** — Tax rate applied to this line
 
-Totals are calculated automatically: `line_total = quantity × unit_price + tax_amount`.
+Totals are calculated automatically: a line's amount is quantity × unit price, and its tax is
+worked out on that amount.
+
+### More than one tax on a line
+
+Where a sale carries two taxes, such as GST and QST in Quebec, add each one under
+**Settings → Tax** with its own rate, then add a tax of the type **Combined taxes** that combines
+them (for example "GST + QST"). Pick it on a line like any other tax. Each tax is worked out on the
+line amount, side by side, not on top of each other: $26.99 with GST 5 % and QST 9.975 % is $1.35 +
+$2.69 = $4.04 of tax, $31.03 in total. The totals, the PDF and the tax report show each tax on its
+own line. An invoice with a combined tax can't be sent as an e-invoice
+([E-invoicing](/features/e-invoicing)).
 
 ## Actions
 

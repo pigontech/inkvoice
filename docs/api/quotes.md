@@ -108,6 +108,10 @@ fields keeps the stored dates. A body built from `GET` (which returns net
 prices) can be sent back as it is; to keep a quote tax-inclusive, send the gross
 unit prices with `prices_include_tax: true`.
 
+Quote lines take [combined taxes](/api/invoices#combined-taxes) as invoice lines
+do: `GET` returns each line's `taxes` and the quote's `tax_summary`, and a quote
+converted to an invoice keeps them.
+
 ## Set Tags
 
 ```

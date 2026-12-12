@@ -45,7 +45,7 @@ All `formatted_*` values are pre-formatted with the active locale, currency, and
 | `{{formatted_discount}}`    | string  | Pre-formatted discount amount.                                         |
 | `{{has_subtotal_after_discount}}` | boolean | True when a document discount is present.                        |
 | `{{formatted_subtotal_after_discount}}` | string | Net after discount (the taxable base).                   |
-| `{{#tax_summary}}`          | section | One entry per distinct tax rate. Inside: `{{name}}`, `{{rate}}`, `{{formatted_amount}}`. |
+| `{{#tax_summary}}`          | section | One entry per tax rate (two taxes at the same rate get one each), after the discount. A combined tax such as GST + QST gives one entry per tax. Inside: `{{name}}`, `{{rate}}`, `{{formatted_amount}}`. |
 | `{{formatted_total}}`       | string  | Grand total.                                                           |
 
 ### Cash discount (early-payment / Skonto)
@@ -112,7 +112,7 @@ Pulled from the **Settings** page.
 | `{{unit}}`                     | `piece`, `hour`, `day`, etc.                         |
 | `{{unit_price}}`               | Raw number.                                          |
 | `{{formatted_unit_price}}`     | Pre-formatted with currency.                         |
-| `{{tax_rate}}`                 | Number (e.g. `20` for 20%).                          |
+| `{{tax_rate}}`                 | Number (e.g. `20` for 20%). For a combined tax, the sum of its taxes' rates. |
 | `{{line_total}}`               | Raw number.                                          |
 | `{{formatted_line_total}}`     | Pre-formatted with currency.                         |
 

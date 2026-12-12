@@ -13,8 +13,13 @@ GET /api/v1/reports/tax-summary/csv
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `from_date` | string | Start date (ISO 8601) |
-| `to_date` | string | End date (ISO 8601) |
+| `date_from` | string | Start date (ISO 8601) |
+| `date_to` | string | End date (ISO 8601) |
+
+One row per tax name and rate, with the taxable amount and the tax collected. A
+line with a [combined tax](/api/invoices#combined-taxes) counts in the row of
+each of its taxes, with its full net amount as the taxable amount; the totals
+count that amount once.
 
 ## Aging Report
 

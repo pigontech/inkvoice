@@ -109,6 +109,44 @@ it creates.
 | `default_quote_validity_days` | Days the quote is valid from its issue date, `1` to `365`. Empty for no end date. Anything else is rejected with `400`. |
 | `default_quote_notes` | The note the quote starts with. |
 
+## Tax Definitions
+
+```
+GET    /api/v1/tax-definitions
+POST   /api/v1/tax-definitions
+PUT    /api/v1/tax-definitions/:id
+DELETE /api/v1/tax-definitions/:id
+```
+
+A tax definition has a `name`, a `rate` (up to three decimals), an optional
+`description`, the EN 16931 `category_code` used in e-invoices, `is_default`
+and `is_active`.
+
+A combined tax is made of two or more other taxes, such as Quebec's GST and
+QST: send `component_ids` instead of `rate`. Its `rate` is the sum of its taxes'
+rates and follows them when one changes. Every definition comes with
+`components`, `[]` for a tax with its own rate:
+
+```json
+{
+  "id": "gst-qst-uuid",
+  "name": "GST + QST",
+  "rate": 14.975,
+  "components": [
+    { "id": "gst-uuid", "name": "GST", "rate": 5, "category_code": "S" },
+    { "id": "qst-uuid", "name": "QST", "rate": 9.975, "category_code": "S" }
+  ]
+}
+```
+
+The taxes keep the order of `component_ids`. A combined tax can't include
+itself, another combined tax or the same tax twice, and a tax that is part of a
+combined tax can't combine others (`400`). On update, a body without
+`component_ids` keeps the taxes as they are, and `component_ids: []` makes it a
+tax with its own `rate` again. A tax can't be deleted while it is part of a
+combined tax or used by a product, an invoice, a quote or an expense (`409`).
+How documents use combined taxes: [Combined taxes](/api/invoices#combined-taxes).
+
 ## Number Preview
 
 ```

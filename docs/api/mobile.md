@@ -36,7 +36,8 @@ No authentication. Besides the fields the web login page uses, it reports:
       "receipt_upload": true,
       "partial_share_links": true,
       "pdf_attachments": false,
-      "pdf_download": false
+      "pdf_download": false,
+      "combined_taxes": true
     },
     "mobile": { "min_app_version": null }
   }
@@ -56,6 +57,7 @@ No authentication. Besides the fields the web login page uses, it reports:
 | `features.partial_share_links` | Partly paid invoices can be published and their share links keep working ([Invoices](/api/invoices#publish)) |
 | `features.pdf_attachments` | The server has a PDF renderer, so invoice and quote emails can attach the document as a PDF (`attach_pdf` when [sending an invoice](/api/invoices#send-by-email)) |
 | `features.pdf_download` | The server prints PDFs: `GET .../pdf` on [invoices](/api/invoices#download-pdf), [quotes](/api/quotes#download-pdf), [statements](/api/customers#account-statement) and share links returns the document as a PDF |
+| `features.combined_taxes` | Tax definitions can combine taxes (`components`), invoice and quote lines list their taxes in `taxes`, and documents list each tax in `tax_summary` ([Combined taxes](/api/invoices#combined-taxes)). A line sent with only `tax_id` and `tax_rate` still works: the server works out the combined tax's taxes |
 | `mobile.min_app_version` | Oldest app version the server accepts, or `null` |
 
 A deployment can add fields with `setPublicConfigExtender(fn)` from

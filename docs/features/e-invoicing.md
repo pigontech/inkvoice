@@ -58,6 +58,11 @@ out the VAT IDs (the Steuernummer identifies the seller) and can't mix `O` with 
 the e-invoice sends the customer's address as the delivery address, so goods shipped to another
 address can't be shown yet.
 
+**One tax per line.** EN 16931 (and FatturaPA) allows one VAT rate per line, so an invoice with a
+combined tax on a line (such as GST + QST) gets no e-invoice: the panel and the send dialog name
+the lines, and the invoice goes out by email without it. Give each of those lines one tax to make
+the e-invoice.
+
 Missing or malformed fields do not block emission (sending over PEPPOL does block on errors);
 they are listed as errors and warnings in the e-invoice panel after **Create**. The send dialog
 lists the errors before an email goes out, so you can fix them or send without the e-invoice.
