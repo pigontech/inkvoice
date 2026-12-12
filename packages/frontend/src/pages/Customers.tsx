@@ -422,7 +422,16 @@ export default function Customers() {
                     />
                   </TableCell>
                 )}
-                {isColVisible("name") && <TableCell className="font-medium">{c.name}</TableCell>}
+                {isColVisible("name") && (
+                  <TableCell className="font-medium">
+                    {c.name}
+                    {c.contact_person && (
+                      <div className="text-xs font-normal text-muted-foreground">
+                        {c.contact_person}
+                      </div>
+                    )}
+                  </TableCell>
+                )}
                 {isColVisible("email") && (
                   <TableCell className="text-muted-foreground">{c.email || "-"}</TableCell>
                 )}

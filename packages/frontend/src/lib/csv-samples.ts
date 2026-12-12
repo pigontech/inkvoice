@@ -8,6 +8,7 @@ const SAMPLES: Record<CsvImportResource, string[][]> = {
   customers: [
     [
       "name",
+      "contact_person",
       "email",
       "phone",
       "address_line1",
@@ -21,6 +22,7 @@ const SAMPLES: Record<CsvImportResource, string[][]> = {
     ],
     [
       "Example Studio LLC",
+      "Jordan Reed",
       "billing@example.com",
       "+1 555 0100",
       "100 Main Street",
@@ -34,6 +36,7 @@ const SAMPLES: Record<CsvImportResource, string[][]> = {
     ],
     [
       "Beispiel GmbH",
+      "",
       "rechnung@example.de",
       "+49 30 1234567",
       "Hauptstraße 5",

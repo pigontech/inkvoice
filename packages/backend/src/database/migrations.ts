@@ -1303,6 +1303,15 @@ const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 43,
+    name: "customer_contact_person",
+    up: (db) => {
+      // Who to address at a customer that is a company. The name stays the
+      // company's; this prints under it on invoices and quotes.
+      addColumnIfMissing(db, "customers", "contact_person", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -279,6 +279,7 @@
           <div class="label">Bill to</div>
           <div class="value">
             <strong>{{customer.name}}</strong>
+            {{#customer.contact_person}}<p>{{customer.contact_person}}</p>{{/customer.contact_person}}
             {{#customer.address_line1}}<p>{{customer.address_line1}}</p>{{/customer.address_line1}}
             {{#customer.address_line2}}<p>{{customer.address_line2}}</p>{{/customer.address_line2}}
             {{#customer.city}}<p>{{customer.city}}{{#customer.state}}, {{customer.state}}{{/customer.state}} {{customer.postal_code}}</p>{{/customer.city}}

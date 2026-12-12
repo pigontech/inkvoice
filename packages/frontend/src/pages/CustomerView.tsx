@@ -101,6 +101,7 @@ export default function CustomerView() {
   ].filter(Boolean);
 
   const contactRows: Array<[string, string]> = [
+    [t("customers.contact_person"), customer.contact_person],
     [t("customers.email"), customer.email],
     [t("customers.phone"), customer.phone],
     [t("customers.tax_id"), customer.tax_id],

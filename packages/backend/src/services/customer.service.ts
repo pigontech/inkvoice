@@ -27,8 +27,8 @@ export function listCustomers(
   const queryParams: (string | number)[] = [];
 
   if (search) {
-    conditions.push("(name LIKE ? OR email LIKE ?)");
-    queryParams.push(`%${search}%`, `%${search}%`);
+    conditions.push("(name LIKE ? OR email LIKE ? OR contact_person LIKE ?)");
+    queryParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
   }
   if (updated_since) {
     conditions.push("updated_at >= ?");
@@ -98,8 +98,8 @@ export function listCustomersForExport(params: { search?: string; tags?: string 
   const queryParams: (string | number)[] = [];
 
   if (params.search) {
-    conditions.push("(name LIKE ? OR email LIKE ?)");
-    queryParams.push(`%${params.search}%`, `%${params.search}%`);
+    conditions.push("(name LIKE ? OR email LIKE ? OR contact_person LIKE ?)");
+    queryParams.push(`%${params.search}%`, `%${params.search}%`, `%${params.search}%`);
   }
   if (params.tags) {
     const names = params.tags
@@ -184,11 +184,12 @@ export function createCustomer(data: CustomerInput): Customer & { tags: string[]
   const id = crypto.randomBytes(16).toString("hex");
 
   db.run(
-    `INSERT INTO customers (id, name, email, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO customers (id, name, contact_person, email, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       data.name!,
+      data.contact_person || null,
       data.email || null,
       data.phone || null,
       data.address_line1 || null,
@@ -225,11 +226,19 @@ export function updateCustomer(
   data: CustomerInput,
 ): (Customer & { tags: string[] }) | null {
   const db = getDb();
-  const existing = db.query("SELECT id FROM customers WHERE id = ?").get(id);
+  const existing = db.query("SELECT id, contact_person FROM customers WHERE id = ?").get(id) as {
+    id: string;
+    contact_person: string | null;
+  } | null;
   if (!existing) return null;
 
+  // A client that does not send contact_person (a mobile app from before the
+  // field) keeps the stored one; an empty string clears it.
+  const contactPerson =
+    data.contact_person === undefined ? existing.contact_person : data.contact_person || null;
+
   db.run(
-    `UPDATE customers SET name = ?, email = ?, phone = ?, address_line1 = ?, address_line2 = ?,
+    `UPDATE customers SET name = ?, contact_person = ?, email = ?, phone = ?, address_line1 = ?, address_line2 = ?,
      city = ?, state = ?, postal_code = ?, country = ?, tax_id = ?, tax_number = ?,
      einvoice_format = ?, leitweg_id = ?, einvoice_receiver_id = ?, einvoice_receiver_scheme = ?,
      siren = ?, siret = ?, notes = ?, language = ?, default_template_id = ?, currency = ?,
@@ -237,6 +246,7 @@ export function updateCustomer(
      WHERE id = ?`,
     [
       data.name!,
+      contactPerson,
       data.email || null,
       data.phone || null,
       data.address_line1 || null,

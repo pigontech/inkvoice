@@ -33,6 +33,7 @@ export interface StatementAgingBucket {
 export interface StatementData {
   customer: {
     name: string;
+    contact_person: string | null;
     email: string | null;
     address: string;
     tax_id: string | null;
@@ -385,6 +386,7 @@ export function buildStatementData(
   return {
     customer: {
       name: customer.name,
+      contact_person: customer.contact_person,
       email: customer.email,
       address: addr,
       tax_id: customer.tax_id,

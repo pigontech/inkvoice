@@ -79,6 +79,7 @@ Pulled from the **Settings** page.
 | Token                            | Notes                                                              |
 | -------------------------------- | ------------------------------------------------------------------ |
 | `{{customer.name}}`              |                                                                    |
+| `{{customer.contact_person}}`    | The person to address at a company. Empty when none is set.        |
 | `{{customer.email}}`             |                                                                    |
 | `{{customer.phone}}`             |                                                                    |
 | `{{customer.address_line1}}`     |                                                                    |

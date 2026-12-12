@@ -57,6 +57,7 @@ export const STATEMENT_TEMPLATE = `<!doctype html>
       <div class="party-label">{{i18n.bill_to}}</div>
       <div><strong>{{customer.name}}</strong></div>
       <div class="muted">
+        {{#customer.contact_person}}{{customer.contact_person}}<br/>{{/customer.contact_person}}
         {{#customer.address}}{{{customer.address}}}<br/>{{/customer.address}}
         {{#customer.email}}{{customer.email}}<br/>{{/customer.email}}
         {{#customer.tax_id}}{{customer.tax_id}}{{/customer.tax_id}}

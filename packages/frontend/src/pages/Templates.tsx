@@ -470,6 +470,7 @@ const TEMPLATE_VARIABLES = [
     group: "Customer",
     vars: [
       { tag: "customer.name", desc: "Customer name" },
+      { tag: "customer.contact_person", desc: "Contact person" },
       { tag: "customer.email", desc: "Customer email" },
       { tag: "customer.phone", desc: "Customer phone" },
       { tag: "customer.address_line1", desc: "Address line 1" },

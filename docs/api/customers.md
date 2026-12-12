@@ -10,7 +10,7 @@ GET /api/v1/customers
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `search` | string | Search by name or email |
+| `search` | string | Search by name, contact person or email |
 | `tags` | string | Comma-separated tag names; matches customers with any of them |
 | `page` | number | Page number |
 | `limit` | number | Items per page |
@@ -38,6 +38,7 @@ POST /api/v1/customers
 ```json
 {
   "name": "Acme Corp",
+  "contact_person": "Jane Miller",
   "email": "billing@acme.com",
   "phone": "+1-555-0123",
   "address_line1": "123 Business Ave",
@@ -64,6 +65,10 @@ Returns customer details with invoice summary (total invoiced, total paid, outst
 ```
 PUT /api/v1/customers/:id
 ```
+
+Takes the same body as create. `contact_person` is the person to address at a
+company and prints under the name on invoices, quotes and statements. Leaving
+it out of the body keeps the stored value; an empty string clears it.
 
 ## Delete Customer
 

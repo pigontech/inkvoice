@@ -99,6 +99,7 @@ export default function CustomerForm({ onSave }: Props) {
   }
   const [form, setForm] = useState({
     name: navState?.prefillName ?? "",
+    contact_person: "",
     email: "",
     phone: "",
     address_line1: "",
@@ -137,6 +138,12 @@ export default function CustomerForm({ onSave }: Props) {
       required(t("validation.required", { field: t("customers.name") })),
       maxLength(t("validation.max_length", { field: t("customers.name"), max: "255" }), 255),
     ],
+    contact_person: [
+      maxLength(
+        t("validation.max_length", { field: t("customers.contact_person"), max: "255" }),
+        255,
+      ),
+    ],
     email: [isEmail(t("validation.invalid_email", { field: t("customers.email") }))],
     phone: [maxLength(t("validation.max_length", { field: t("customers.phone"), max: "50" }), 50)],
     country: [],
@@ -156,6 +163,7 @@ export default function CustomerForm({ onSave }: Props) {
         const d = r.data;
         const loaded = {
           name: d.name || "",
+          contact_person: d.contact_person || "",
           email: d.email || "",
           phone: d.phone || "",
           address_line1: d.address_line1 || "",
@@ -573,6 +581,7 @@ export default function CustomerForm({ onSave }: Props) {
                 <FormField
                   label={t("customers.name")}
                   error={getError("name")}
+                  hint={t("customers.name_hint")}
                   required
                   className="sm:col-span-2"
                 >
@@ -587,6 +596,19 @@ export default function CustomerForm({ onSave }: Props) {
                   <Input value={form.tax_id} onChange={set("tax_id")} />
                 </FormField>
               </div>
+
+              <FormField
+                label={t("customers.contact_person")}
+                error={getError("contact_person")}
+                hint={t("customers.contact_person_hint")}
+              >
+                <Input
+                  value={form.contact_person}
+                  onChange={set("contact_person")}
+                  onBlur={() => onBlur("contact_person", form)}
+                  aria-invalid={!!getError("contact_person")}
+                />
+              </FormField>
 
               <div className="grid grid-cols-2 gap-4">
                 <FormField label={t("customers.email")} error={getError("email")}>

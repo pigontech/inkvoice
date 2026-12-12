@@ -366,6 +366,7 @@
                 <div class="return-line">{{company.name}}{{#company.address_inline}}, {{company.address_inline}}{{/company.address_inline}}</div>
                 <div class="recipient-address">
                     <strong>{{customer.name}}</strong>
+                    {{#customer.contact_person}}<p>{{customer.contact_person}}</p>{{/customer.contact_person}}
                     {{#customer.address_line1}}<p>{{customer.address_line1}}</p>{{/customer.address_line1}}
                     {{#customer.address_line2}}<p>{{customer.address_line2}}</p>{{/customer.address_line2}}
                     {{#customer.city}}

@@ -44,6 +44,7 @@ customers.get("/counts", requirePermission("customers", "read"), (c) => {
 // CSV export — before parameterized routes
 const customerCsvColumns: CsvColumn<Customer>[] = [
   { header: "Name", key: "name" },
+  { header: "Contact Person", key: "contact_person" },
   { header: "Email", key: "email" },
   { header: "Phone", key: "phone" },
   { header: "Address Line 1", key: "address_line1" },
@@ -154,6 +155,7 @@ customers.post("/:id/statement/send", requirePermission("customers", "publish"),
 
 const customerSchema = z.object({
   name: z.string().min(1).max(255),
+  contact_person: z.string().max(255).optional().or(z.literal("")),
   email: z.string().email().optional().or(z.literal("")),
   phone: z.string().max(50).optional().or(z.literal("")),
   address_line1: z.string().max(255).optional().or(z.literal("")),
@@ -262,6 +264,7 @@ const batchSchema = z.object({
  */
 const CUSTOMER_FIELDS = [
   "name",
+  "contact_person",
   "email",
   "phone",
   "address_line1",
@@ -316,6 +319,8 @@ customers.post("/import/preview", requirePermission("customers", "create"), asyn
         suggested[String(i)] = "postal_code";
       } else if (norm === "address" || norm === "street") {
         suggested[String(i)] = "address_line1";
+      } else if (norm === "contact" || norm === "contact_name" || norm === "attention") {
+        suggested[String(i)] = "contact_person";
       }
     }
   });

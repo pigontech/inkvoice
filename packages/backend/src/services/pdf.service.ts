@@ -199,6 +199,7 @@ export function buildInvoiceContext(invoiceId: string) {
     customer: customer
       ? {
           name: customer.name,
+          contact_person: customer.contact_person,
           email: customer.email,
           phone: customer.phone,
           address_line1: customer.address_line1,
@@ -434,6 +435,7 @@ export function buildQuoteContext(quoteId: string) {
     customer: customer
       ? {
           name: customer.name,
+          contact_person: customer.contact_person,
           email: customer.email,
           phone: customer.phone,
           address_line1: customer.address_line1,

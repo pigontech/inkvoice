@@ -75,6 +75,7 @@ function localPrice(usd: number, currency: string): number {
 interface DemoCustomer {
   key: string;
   name: string;
+  contact_person?: string;
   email: string;
   phone: string;
   address_line1: string;
@@ -98,6 +99,7 @@ const CUSTOMERS: DemoCustomer[] = [
   {
     key: "acme",
     name: "Acme Corp",
+    contact_person: "Dana Whitfield",
     email: "billing@acmecorp.example",
     phone: "+1-555-0100",
     address_line1: "350 Hudson Street, Floor 9",
@@ -142,6 +144,7 @@ const CUSTOMERS: DemoCustomer[] = [
   {
     key: "berlin",
     name: "Berlin Consulting GmbH",
+    contact_person: "Katrin Vogel",
     email: "rechnungen@berlinconsulting.example",
     phone: "+49-30-555-5678",
     address_line1: "Friedrichstraße 68",
@@ -176,6 +179,7 @@ const CUSTOMERS: DemoCustomer[] = [
   {
     key: "lumiere",
     name: "Maison Lumière SARL",
+    contact_person: "Camille Durand",
     email: "comptabilite@maisonlumiere.example",
     phone: "+33-4-55-55-12-34",
     address_line1: "14 Rue de la République",
@@ -192,6 +196,7 @@ const CUSTOMERS: DemoCustomer[] = [
   {
     key: "brightwater",
     name: "Brightwater Media Ltd",
+    contact_person: "Oliver Grant",
     email: "accounts@brightwatermedia.example",
     phone: "+44-20-5555-0199",
     address_line1: "21 Shoreditch High Street",

@@ -180,7 +180,8 @@ function getSampleContext() {
       bank_details: "IBAN: CH00 0000 0000 0000 0000 0<br>Bank: Example Bank AG",
     },
     customer: {
-      name: "John Doe",
+      name: "Acme Inc.",
+      contact_person: "John Doe",
       email: "john@example.com",
       address_line1: "456 Oak Ave",
       city: "Springfield",

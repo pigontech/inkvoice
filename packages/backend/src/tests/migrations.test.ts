@@ -301,8 +301,20 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 42", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(42);
+  test("migrations reach version 43", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(43);
+  });
+
+  test("version 43 adds the customer's contact person, empty for existing customers", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      ALTER TABLE customers DROP COLUMN contact_person;
+      INSERT INTO customers (id, name) VALUES ('c-old', 'Old Customer Ltd');
+      DELETE FROM schema_migrations WHERE version >= 43;
+    `);
+    runWith(db, () => runMigrations());
+    const row = db.query("SELECT name, contact_person FROM customers WHERE id = 'c-old'").get();
+    expect(row).toEqual({ name: "Old Customer Ltd", contact_person: null });
   });
 
   test("version 42 stores onboarding's date formats the way Settings lists them", () => {

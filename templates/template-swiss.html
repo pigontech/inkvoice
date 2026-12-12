@@ -337,6 +337,7 @@
       <div class="party-label">Bill To</div>
       <div class="party-name">{{customer.name}}</div>
       <div class="party-detail">
+        {{#customer.contact_person}}<div>{{customer.contact_person}}</div>{{/customer.contact_person}}
         {{#customer.email}}<div>{{customer.email}}</div>{{/customer.email}}
         {{#customer.address_line1}}<div>{{customer.address_line1}}</div>{{/customer.address_line1}}
         {{#customer.address_line2}}<div>{{customer.address_line2}}</div>{{/customer.address_line2}}
