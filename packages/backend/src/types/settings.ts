@@ -49,6 +49,7 @@ export interface Settings {
 export interface TaxDefinition {
   id: string;
   name: string;
+  /** For a combined tax, the sum of its parts' rates. */
   rate: number;
   description: string | null;
   category_code: string;
@@ -56,6 +57,19 @@ export interface TaxDefinition {
   is_default: number;
   is_active: number;
   created_at: string;
+}
+
+/** A tax that is part of a combined tax. */
+export interface TaxComponent {
+  id: string;
+  name: string;
+  rate: number;
+  category_code: string;
+}
+
+/** A tax definition as the API lists it; `components` is empty unless it is a combined tax. */
+export interface TaxDefinitionWithComponents extends TaxDefinition {
+  components: TaxComponent[];
 }
 
 export interface Template {

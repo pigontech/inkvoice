@@ -94,6 +94,18 @@ const itemSchema = z.object({
   unit: z.string().max(20).optional(),
   tax_id: z.string().optional().nullable(),
   tax_rate: z.number().min(0).max(100).optional(),
+  // A combined tax's parts with the rates the line was priced with, as GET
+  // returns them; the server works the parts out from tax_id either way.
+  taxes: z
+    .array(
+      z.object({
+        tax_id: z.string().optional().nullable(),
+        tax_rate: z.number().min(0).max(100).optional().nullable(),
+      }),
+    )
+    .max(10)
+    .optional()
+    .nullable(),
   sort_order: z.number().optional(),
 });
 

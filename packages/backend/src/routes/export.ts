@@ -55,11 +55,14 @@ exportRoutes.get("/backup", (c) => {
   const customers = db.query("SELECT * FROM customers").all();
   const products = db.query("SELECT * FROM products").all();
   const taxDefinitions = db.query("SELECT * FROM tax_definitions").all();
+  const taxGroupComponents = db.query("SELECT * FROM tax_group_components").all();
   // Share tokens open (and pay) the invoice; a backup file has no use for them.
   const invoices = (db.query("SELECT * FROM invoices").all() as Record<string, unknown>[]).map(
     ({ share_token: _shareToken, ...invoice }) => invoice,
   );
   const invoiceItems = db.query("SELECT * FROM invoice_items").all();
+  // The parts of lines with a combined tax.
+  const invoiceItemTaxes = db.query("SELECT * FROM invoice_item_taxes").all();
   const templates = db.query("SELECT * FROM templates").all();
   const users = db
     .query(
@@ -91,8 +94,10 @@ exportRoutes.get("/backup", (c) => {
       customers,
       products,
       tax_definitions: taxDefinitions,
+      tax_group_components: taxGroupComponents,
       invoices,
       invoice_items: invoiceItems,
+      invoice_item_taxes: invoiceItemTaxes,
       templates,
       users,
       user_permissions: userPermissions,

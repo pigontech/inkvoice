@@ -6,8 +6,23 @@ export interface LineItem {
   unit_price: number;
   unit: string;
   tax_id: string;
+  /** The line's rate: for a combined tax, the sum of its taxes' rates. */
   tax_rate: number;
+  /** The taxes of a combined tax (such as GST + QST); empty for a line with one tax. */
+  taxes: LineTaxPart[];
   sort_order: number;
+}
+
+/** One tax of a line with a combined tax, at the rate the line is priced with. */
+export interface LineTaxPart {
+  tax_id: string;
+  tax_rate: number;
+}
+
+export interface TaxComponent {
+  id: string;
+  name: string;
+  rate: number;
 }
 
 export interface TaxDef {
@@ -17,12 +32,49 @@ export interface TaxDef {
   is_default?: number | boolean | null;
   /** VAT category (UNCL 5305); empty, S or Z for an ordinary rate. */
   category_code?: string | null;
+  /** The taxes a combined tax is made of, each worked out on the line amount. */
+  components?: TaxComponent[];
 }
 
-/** "VAT (19%)": a tax rate's name with its rate, unless the name already says it. */
-export function taxLabel(td: { name: string; rate: number }): string {
+/**
+ * "VAT (19%)": a tax rate's name with its rate, unless the name already says
+ * it. A combined tax shows its taxes' rates: "GST + QST (5% + 9.975%)".
+ */
+export function taxLabel(td: { name: string; rate: number; components?: TaxComponent[] }): string {
+  if (td.components && td.components.length > 1) {
+    return `${td.name} (${td.components.map((c) => `${c.rate}%`).join(" + ")})`;
+  }
   const rate = `${td.rate}%`;
   return td.name.replace(/\s/g, "").includes(rate) ? td.name : `${td.name} (${rate})`;
+}
+
+/** A tax row of a saved document's totals (`tax_summary`): one per tax, after the discount. */
+export interface TaxSummaryRow {
+  tax_id: string | null;
+  name: string | null;
+  rate: number;
+  amount: number;
+}
+
+/** "GST (5%)", or "Tax 5%" for a rate without a tax definition. */
+export function taxSummaryLabel(row: TaxSummaryRow, taxWord: string): string {
+  return row.name ? taxLabel({ name: row.name, rate: row.rate }) : `${taxWord} ${row.rate}%`;
+}
+
+/** A saved line's rate as shown: "19%", or "5% + 9.975%" for a combined tax. */
+export function lineTaxRates(item: {
+  tax_rate: number;
+  taxes?: { tax_rate: number }[] | null;
+}): string {
+  const rates =
+    item.taxes && item.taxes.length > 1 ? item.taxes.map((t) => t.tax_rate) : [item.tax_rate];
+  return rates.map((rate) => `${rate}%`).join(" + ");
+}
+
+/** The parts a line takes for this tax: a combined tax's taxes, or none. */
+export function taxParts(td: TaxDef | null | undefined): LineTaxPart[] {
+  if (!td?.components || td.components.length < 2) return [];
+  return td.components.map((c) => ({ tax_id: c.id, tax_rate: c.rate }));
 }
 
 /**
@@ -88,6 +140,7 @@ export function blankItem(sortOrder: number, tax: TaxDef | null): LineItem {
     unit: "piece",
     tax_id: tax?.id ?? "",
     tax_rate: tax?.rate ?? 0,
+    taxes: taxParts(tax),
     sort_order: sortOrder,
   };
 }
@@ -106,6 +159,11 @@ export function fromApiItem(it: any, index: number): Omit<LineItem, "_key"> {
     unit: it.unit || "piece",
     tax_id: it.tax_id || "",
     tax_rate: it.tax_rate ?? 0,
+    // A combined tax's parts keep the rates the line was priced with.
+    taxes:
+      Array.isArray(it.taxes) && it.taxes.length > 1
+        ? it.taxes.map((tax: any) => ({ tax_id: tax.tax_id || "", tax_rate: tax.tax_rate ?? 0 }))
+        : [],
     sort_order: it.sort_order ?? index,
   };
 }

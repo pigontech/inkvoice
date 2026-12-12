@@ -96,6 +96,12 @@ export interface XmlLineItem {
   tax_category_code: string;
   /** Name of the tax definition (used as the VAT exemption reason for "E"). */
   tax_name?: string | null;
+  /**
+   * How many taxes the line carries, when more than one (a combined tax such
+   * as GST + QST). EN 16931 allows one VAT rate per line, so such an invoice
+   * can't be an e-invoice (see combinedTaxIssue).
+   */
+  tax_count?: number;
 }
 
 export interface XmlTaxBreakdown {

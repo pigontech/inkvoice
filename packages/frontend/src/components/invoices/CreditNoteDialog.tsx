@@ -29,6 +29,8 @@ interface InvoiceLine {
   unit_price: number;
   tax_id?: string | null;
   tax_rate: number;
+  /** A combined tax's parts. */
+  taxes?: { tax_id: string | null; tax_rate: number }[];
 }
 
 interface CreditNoteDialogProps {
@@ -104,6 +106,10 @@ export function CreditNoteDialog({
         unit_price: item.unit_price,
         tax_id: item.tax_id ?? "",
         tax_rate: item.tax_rate,
+        taxes: (item.taxes ?? []).map((tax) => ({
+          tax_id: tax.tax_id ?? "",
+          tax_rate: tax.tax_rate,
+        })),
       })),
       inclusive,
     ),

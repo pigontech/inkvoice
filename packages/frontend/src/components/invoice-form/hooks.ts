@@ -18,6 +18,7 @@ import {
   type LineItem,
   type PreviousLines,
   type TaxDef,
+  taxParts,
 } from "@/components/invoice-form/types";
 
 /**
@@ -39,7 +40,12 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
       const next = prev.map((it) => {
         if (!isBlankItem(it) || it.tax_id) return it;
         changed = true;
-        return { ...it, tax_id: defaultTax.id, tax_rate: defaultTax.rate };
+        return {
+          ...it,
+          tax_id: defaultTax.id,
+          tax_rate: defaultTax.rate,
+          taxes: taxParts(defaultTax),
+        };
       });
       return changed ? next : prev;
     });
@@ -73,6 +79,7 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
               unit: product.unit || it.unit,
               tax_id: product.tax_id || "",
               tax_rate: taxDef?.rate || 0,
+              taxes: taxParts(taxDef),
             }
           : it,
       ),
@@ -85,7 +92,11 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
       prev.map((it, i) => {
         if (i !== index) return it;
         const next = { ...it, [field]: value } as LineItem;
-        if (field === "tax_id") next.tax_rate = taxDefs.find((td) => td.id === value)?.rate || 0;
+        if (field === "tax_id") {
+          const taxDef = taxDefs.find((td) => td.id === value);
+          next.tax_rate = taxDef?.rate || 0;
+          next.taxes = taxParts(taxDef);
+        }
         return next;
       }),
     );

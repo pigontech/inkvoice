@@ -10,10 +10,12 @@ import {
   entryLines,
   getInvoice,
   priceLines,
+  storeLineTaxes,
   updateInvoice,
 } from "./invoice.service";
+import { documentTaxSummary, withLineTaxes } from "./line-taxes";
 import { getTagsForItem, getTagsForItems, setItemTags } from "./tag.service";
-import { lineTaxRate } from "./tax.service";
+import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
 interface QuoteFilterParams {
   status?: string;
@@ -56,8 +58,11 @@ interface CreateQuoteData {
     quantity: number;
     unit_price: number;
     unit?: string;
+    /** A tax definition; a combined tax gives the line each of its taxes. */
     tax_id?: string | null;
     tax_rate?: number;
+    /** A combined tax's parts, as GET returns them in `taxes`. */
+    taxes?: { tax_id?: string | null; tax_rate?: number | null }[] | null;
     sort_order?: number;
   }[];
 }
@@ -256,13 +261,17 @@ export function getQuote(id: string): QuoteWithItems | null {
 
   if (!quote) return null;
 
-  const items = db
-    .query("SELECT * FROM quote_items WHERE quote_id = ? ORDER BY sort_order, created_at")
-    .all(id) as QuoteItem[];
+  const items = withLineTaxes(
+    "quote",
+    db
+      .query("SELECT * FROM quote_items WHERE quote_id = ? ORDER BY sort_order, created_at")
+      .all(id) as QuoteItem[],
+  );
 
   return {
     ...quote,
     items,
+    tax_summary: documentTaxSummary(items, quote.discount_amount),
     tags: getTagsForItem(id, "quote"),
     customer: {
       id: quote.cust_id,
@@ -273,11 +282,11 @@ export function getQuote(id: string): QuoteWithItems | null {
   };
 }
 
-/** Stores a quote's lines, priced by priceLines. */
+/** Stores a quote's lines, priced by priceLines, with their combined taxes' parts. */
 function insertQuoteItems(
   quoteId: string,
   items: CreateQuoteData["items"],
-  rates: number[],
+  taxes: ResolvedLineTax[],
   lines: ReturnType<typeof priceLines>["lines"],
 ): void {
   const itemStmt = getDb().prepare(
@@ -285,9 +294,10 @@ function insertQuoteItems(
      unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  for (const [i, item] of items.entries()) {
+  const itemIds = items.map((item, i) => {
+    const itemId = crypto.randomBytes(16).toString("hex");
     itemStmt.run(
-      crypto.randomBytes(16).toString("hex"),
+      itemId,
       quoteId,
       item.product_id || null,
       item.description,
@@ -295,12 +305,14 @@ function insertQuoteItems(
       lines[i].unit_price,
       item.unit || "piece",
       item.tax_id || null,
-      rates[i],
+      taxes[i].rate,
       lines[i].tax_amount,
       lines[i].line_total,
       item.sort_order ?? 0,
     );
-  }
+    return itemId;
+  });
+  storeLineTaxes("quote", itemIds, taxes, lines);
 }
 
 export function createQuote(data: CreateQuoteData): QuoteWithItems {
@@ -314,8 +326,8 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
 
     // Totals use the same rate each line is stored with. Tax-inclusive lines
     // are stored net, as on invoices.
-    const rates = data.items.map((item) => lineTaxRate(item, "definition"));
-    const { totals, lines, inclusive } = priceLines(data.items, rates, data);
+    const taxes = data.items.map((item) => resolveLineTax(item, "definition"));
+    const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
 
     db.run(
       `INSERT INTO quotes (id, quote_number, customer_id, status,
@@ -345,7 +357,7 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
         inclusive ? 1 : 0,
       ],
     );
-    insertQuoteItems(quoteId, data.items, rates, lines);
+    insertQuoteItems(quoteId, data.items, taxes, lines);
 
     return quoteId;
   })();
@@ -390,8 +402,8 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
 
     // Totals use the same rate each line is stored with. A body without
     // prices_include_tax holds net prices (as GET returns them).
-    const rates = data.items.map((item) => lineTaxRate(item, "definition"));
-    const { totals, lines, inclusive } = priceLines(data.items, rates, data);
+    const taxes = data.items.map((item) => resolveLineTax(item, "definition"));
+    const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
 
     db.run(
       `UPDATE quotes SET quote_number = ?, customer_id = ?, issue_date = ?, valid_until = ?,
@@ -423,9 +435,14 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
       ],
     );
 
-    // Replace items
+    // Replace items. The FK cascades to their taxes too; deleting them
+    // explicitly keeps it true on a connection opened without foreign_keys.
+    db.run(
+      "DELETE FROM quote_item_taxes WHERE quote_item_id IN (SELECT id FROM quote_items WHERE quote_id = ?)",
+      [id],
+    );
     db.run("DELETE FROM quote_items WHERE quote_id = ?", [id]);
-    insertQuoteItems(id, data.items, rates, lines);
+    insertQuoteItems(id, data.items, taxes, lines);
   })();
 
   if (data.tags) setItemTags(id, "quote", data.tags);

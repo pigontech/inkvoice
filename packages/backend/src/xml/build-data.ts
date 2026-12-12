@@ -35,6 +35,17 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     ORDER BY ii.sort_order
   `)
     .all(invoiceId) as any[];
+  const taxCounts = new Map(
+    (
+      db
+        .query(
+          `SELECT x.invoice_item_id AS id, COUNT(*) AS n FROM invoice_item_taxes x
+           JOIN invoice_items ii ON ii.id = x.invoice_item_id
+           WHERE ii.invoice_id = ? GROUP BY x.invoice_item_id`,
+        )
+        .all(invoiceId) as { id: string; n: number }[]
+    ).map((row) => [row.id, row.n]),
+  );
 
   const items: XmlLineItem[] = rawItems.map((it: any) => ({
     id: it.id,
@@ -47,6 +58,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     tax_amount: it.tax_amount || 0,
     tax_category_code: it.category_code || defaultCategoryForRate(it.tax_rate || 0),
     tax_name: it.tax_name || null,
+    ...((taxCounts.get(it.id) ?? 0) > 1 ? { tax_count: taxCounts.get(it.id) } : {}),
   }));
 
   // Build tax breakdown from invoice_taxes if available, otherwise aggregate from items.

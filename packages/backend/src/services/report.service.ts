@@ -25,33 +25,64 @@ export function getTaxSummary(params: DateRangeParams) {
   }
 
   const where = `WHERE ${conditions.join(" AND ")}`;
+  // Lines with a combined tax (such as GST + QST) add a row per part, each
+  // on the line's full net amount; every other line adds its one tax.
+  const combined = `SELECT invoice_item_id, COUNT(*) AS parts FROM invoice_item_taxes
+    GROUP BY invoice_item_id HAVING COUNT(*) > 1`;
   const rows = db
     .query(
-      `SELECT
-        COALESCE(t.name, 'No Tax') as tax_name,
-        ii.tax_rate,
-        SUM(ii.line_total * COALESCE(i.exchange_rate, 1)) as taxable_amount,
-        SUM(ii.tax_amount * COALESCE(i.exchange_rate, 1)) as tax_collected
-       FROM invoice_items ii
-       JOIN invoices i ON ii.invoice_id = i.id
-       LEFT JOIN tax_definitions t ON ii.tax_id = t.id
-       ${where}
-       GROUP BY ii.tax_rate, t.name
-       ORDER BY ii.tax_rate`,
+      `SELECT tax_name, tax_rate, SUM(taxable) as taxable_amount, SUM(tax) as tax_collected
+       FROM (
+         SELECT
+           COALESCE(t.name, 'No Tax') as tax_name,
+           ii.tax_rate as tax_rate,
+           ii.line_total * COALESCE(i.exchange_rate, 1) as taxable,
+           ii.tax_amount * COALESCE(i.exchange_rate, 1) as tax
+         FROM invoice_items ii
+         JOIN invoices i ON ii.invoice_id = i.id
+         LEFT JOIN tax_definitions t ON ii.tax_id = t.id
+         ${where} AND ii.id NOT IN (SELECT invoice_item_id FROM (${combined}))
+         UNION ALL
+         SELECT
+           COALESCE(t.name, x.tax_name) as tax_name,
+           x.tax_rate as tax_rate,
+           ii.line_total * COALESCE(i.exchange_rate, 1) as taxable,
+           x.tax_amount * COALESCE(i.exchange_rate, 1) as tax
+         FROM invoice_item_taxes x
+         JOIN (${combined}) c ON c.invoice_item_id = x.invoice_item_id
+         JOIN invoice_items ii ON ii.id = x.invoice_item_id
+         JOIN invoices i ON ii.invoice_id = i.id
+         LEFT JOIN tax_definitions t ON x.tax_definition_id = t.id
+         ${where}
+       )
+       GROUP BY tax_rate, tax_name
+       ORDER BY tax_rate`,
     )
-    .all(...queryParams) as {
+    .all(...queryParams, ...queryParams) as {
     tax_name: string;
     tax_rate: number;
     taxable_amount: number;
     tax_collected: number;
   }[];
 
+  // A combined line's net is in each of its parts' rows, but taxable once.
+  const { repeated } = db
+    .query(
+      `SELECT COALESCE(SUM(ii.line_total * COALESCE(i.exchange_rate, 1) * (c.parts - 1)), 0)
+         as repeated
+       FROM (${combined}) c
+       JOIN invoice_items ii ON ii.id = c.invoice_item_id
+       JOIN invoices i ON ii.invoice_id = i.id
+       ${where}`,
+    )
+    .get(...queryParams) as { repeated: number };
+
   const totals = rows.reduce(
     (acc, r) => ({
       taxable_amount: acc.taxable_amount + r.taxable_amount,
       tax_collected: acc.tax_collected + r.tax_collected,
     }),
-    { taxable_amount: 0, tax_collected: 0 },
+    { taxable_amount: -repeated, tax_collected: 0 },
   );
 
   return { rows, totals };

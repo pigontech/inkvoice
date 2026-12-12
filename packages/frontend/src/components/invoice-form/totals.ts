@@ -1,4 +1,4 @@
-import type { LineItem } from "@/components/invoice-form/types";
+import type { LineItem, LineTaxPart } from "@/components/invoice-form/types";
 
 export interface TaxLine {
   /** The tax definition id; empty for lines without one. */
@@ -12,7 +12,7 @@ export interface InvoiceTotals {
   discount: number;
   tax: number;
   total: number;
-  /** Tax per rate, for rates other than zero. */
+  /** Tax per tax definition (each tax of a combined one), for rates other than zero. */
   taxLines: TaxLine[];
 }
 
@@ -44,7 +44,9 @@ export function editablePrices<T extends { unit_price: number; tax_rate?: number
  * lowers each rate's VAT base in proportion.
  */
 export function computeTotals(
-  items: Pick<LineItem, "quantity" | "unit_price" | "tax_id" | "tax_rate">[],
+  items: (Pick<LineItem, "quantity" | "unit_price" | "tax_id" | "tax_rate"> & {
+    taxes?: LineTaxPart[];
+  })[],
   pricesIncludeTax: boolean,
   discountType: string,
   discountValue: number,
@@ -67,11 +69,18 @@ export function computeTotals(
   items.forEach((item, i) => {
     const net = nets[i];
     const discountShare = subtotal ? (discount * net) / subtotal : 0;
-    const amount = (net - discountShare) * (item.tax_rate / 100);
-    const key = item.tax_id || `rate:${item.tax_rate}`;
-    const line = byTax.get(key) ?? { taxId: item.tax_id, rate: item.tax_rate, amount: 0 };
-    line.amount += amount;
-    byTax.set(key, line);
+    // A combined tax works out each of its taxes on the line amount.
+    const parts =
+      item.taxes && item.taxes.length > 1
+        ? item.taxes
+        : [{ tax_id: item.tax_id, tax_rate: item.tax_rate }];
+    for (const part of parts) {
+      const amount = (net - discountShare) * (part.tax_rate / 100);
+      const key = part.tax_id || `rate:${part.tax_rate}`;
+      const line = byTax.get(key) ?? { taxId: part.tax_id, rate: part.tax_rate, amount: 0 };
+      line.amount += amount;
+      byTax.set(key, line);
+    }
   });
   const taxLines = [...byTax.values()].filter((line) => line.rate !== 0);
   const tax = taxLines.reduce((sum, line) => sum + line.amount, 0);

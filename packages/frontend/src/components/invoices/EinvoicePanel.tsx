@@ -1,7 +1,7 @@
 import { Download, FileCode2, FileText, Loader2, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -79,6 +79,19 @@ function EinvoicePanel({ invoiceId, draft = false }: Props) {
       );
       load();
     } catch (err) {
+      // No e-invoice can be made (a line with more than one tax): the check
+      // names the lines, in the UI language.
+      if (err instanceof ApiError && err.code === "multiple_taxes_per_line") {
+        const refused = await api
+          .checkEinvoice(invoiceId)
+          .then((r) => r.data.issues.filter((issue) => issue.code === err.code))
+          .catch(() => []);
+        if (refused.length > 0) {
+          setIssues(refused);
+          toast.error(einvoiceIssueText(refused[0], t));
+          return;
+        }
+      }
       toast.error(formatApiError(err, t));
     } finally {
       setEmitting(false);

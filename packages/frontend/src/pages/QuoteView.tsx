@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
+import { lineTaxRates, type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -615,7 +616,7 @@ export default function QuoteView() {
                   <TableCell className="text-right tabular-nums">
                     {formatCurrency(item.unit_price, quote.currency)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{item.tax_rate}%</TableCell>
+                  <TableCell className="text-right tabular-nums">{lineTaxRates(item)}</TableCell>
                   <TableCell className="text-right tabular-nums font-medium">
                     {formatCurrency(item.line_total, quote.currency)}
                   </TableCell>
@@ -652,14 +653,25 @@ export default function QuoteView() {
                 </div>
               </>
             )}
-            {quote.tax_total > 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t("quotes.tax")}</span>
-                <span className="tabular-nums">
-                  {formatCurrency(quote.tax_total, quote.currency)}
-                </span>
-              </div>
-            )}
+            {quote.tax_summary?.length > 0
+              ? quote.tax_summary.map((row: TaxSummaryRow) => (
+                  <div key={`${row.tax_id}-${row.rate}`} className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      {taxSummaryLabel(row, t("quotes.tax"))}
+                    </span>
+                    <span className="tabular-nums">
+                      {formatCurrency(row.amount, quote.currency)}
+                    </span>
+                  </div>
+                ))
+              : quote.tax_total > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">{t("quotes.tax")}</span>
+                    <span className="tabular-nums">
+                      {formatCurrency(quote.tax_total, quote.currency)}
+                    </span>
+                  </div>
+                )}
             <Separator />
             <div className="flex justify-between font-semibold text-lg">
               <span>{t("common.total")}</span>

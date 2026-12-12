@@ -1,3 +1,6 @@
+import type { TaxSummaryRow } from "../utils/tax-calculator";
+import type { LineTax } from "./invoice";
+
 export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected" | "expired" | "converted";
 
 export interface Quote {
@@ -45,10 +48,14 @@ export interface QuoteItem {
   line_total: number;
   sort_order: number;
   created_at: string;
+  /** Every tax on the line (set on lines getQuote returns). */
+  taxes?: LineTax[];
 }
 
 export interface QuoteWithItems extends Quote {
-  items: QuoteItem[];
+  items: (QuoteItem & { taxes: LineTax[] })[];
+  /** The tax rows of the totals: one per tax, after the document discount. */
+  tax_summary: TaxSummaryRow[];
   tags: string[];
   customer?: {
     id: string;

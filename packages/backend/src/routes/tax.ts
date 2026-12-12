@@ -12,7 +12,13 @@ tax.get("/", requirePermission("tax_definitions", "read"), (c) => {
 
 const taxSchema = z.object({
   name: z.string().min(1).max(100),
-  rate: z.number().min(0).max(100),
+  // Required unless component_ids makes it a combined tax, whose rate is the
+  // sum of its parts (the service checks that).
+  rate: z.number().min(0).max(100).optional(),
+  // Two or more taxes make a combined tax, such as GST + QST; [] turns a
+  // combined tax back into one with its own rate. Left out on an edit, the
+  // parts stay.
+  component_ids: z.array(z.string().min(1)).max(10).optional(),
   description: z.string().max(255).optional().or(z.literal("")),
   category_code: z.enum(["S", "Z", "E", "AE", "G", "O", "K", "L", "M"]).optional(),
   vendor_tax_id: z.string().max(100).optional().or(z.literal("")),

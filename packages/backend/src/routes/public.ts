@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { getDb } from "../database/connection";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
+import { combinedTaxIssue } from "../services/einvoice-validator.service";
 import {
   documentPdfFileName,
   documentPdfResponse,
@@ -116,6 +117,9 @@ publicRoutes.get("/config", async (c) => {
       pdf_attachments: isPdfRendererConfigured(),
       // GET .../pdf on invoices, quotes, statements and share links returns a PDF.
       pdf_download: isPdfRendererConfigured(),
+      // Tax definitions can combine taxes (components); lines with one carry
+      // every part in `taxes`, and documents list each tax in `tax_summary`.
+      combined_taxes: true,
     },
     mobile: { min_app_version: null },
   };
@@ -377,6 +381,10 @@ publicRoutes.get("/invoices/:shareToken/xml/:profileId", (c) => {
 
   try {
     const data = buildXmlInvoiceData(invoice.id);
+    const refused = combinedTaxIssue(data);
+    if (refused) {
+      return c.json({ success: false, error: refused.message, code: refused.code }, 422);
+    }
     const xml = profile.generateXml(data);
     c.header("Content-Type", profile.getMimeType());
     const fileName = `${data.invoice_number}-${profileId}.xml`.replace(/[^\x20-\x7e]|["\\]/g, "_");

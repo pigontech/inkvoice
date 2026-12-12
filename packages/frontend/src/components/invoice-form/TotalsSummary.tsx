@@ -32,9 +32,10 @@ export function TotalsSummary({
 }: TotalsSummaryProps) {
   const { t } = useTranslation();
   const money = (amount: number) => formatCurrency(amount, currency);
+  // Named after the tax, at the rate the lines carry.
   const taxLineLabel = (taxId: string, rate: number) => {
     const td = taxDefs.find((d) => d.id === taxId);
-    return td ? taxLabel(td) : `${t("invoices.tax")} ${rate}%`;
+    return td ? taxLabel({ name: td.name, rate }) : `${t("invoices.tax")} ${rate}%`;
   };
   const showBase =
     !!baseCurrency &&

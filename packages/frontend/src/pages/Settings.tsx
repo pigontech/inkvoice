@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { taxLabel } from "@/components/invoice-form/types";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
@@ -109,6 +110,32 @@ function registeredTabs(owner: boolean) {
   return getSettingsTabs().filter((spec) => owner || spec.forAdmins);
 }
 
+interface TaxFormState {
+  name: string;
+  rate: string;
+  description: string;
+  category_code: string;
+  /** A tax with its own rate, or one that combines others (such as GST + QST). */
+  kind: "single" | "combined";
+  component_ids: string[];
+}
+
+type TaxCheckFields = Pick<TaxFormState, "name" | "rate" | "kind" | "component_ids">;
+
+const emptyTaxForm: TaxFormState = {
+  name: "",
+  rate: "",
+  description: "",
+  category_code: "S",
+  kind: "single",
+  component_ids: [],
+};
+
+/** A combined tax's rate: the sum of its taxes' rates, as the server works it out. */
+function combinedTaxRate(components: { rate: number }[]): number {
+  return Math.round(components.reduce((sum, c) => sum + c.rate, 0) * 1e6) / 1e6;
+}
+
 export default function Settings() {
   const { language, setLanguage, t } = useTranslation();
   const navigate = useNavigate();
@@ -139,26 +166,60 @@ export default function Settings() {
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
   const [taxDialogOpen, setTaxDialogOpen] = useState(false);
   const [editingTax, setEditingTax] = useState<any | null>(null);
-  const [taxForm, setTaxForm] = useState({
-    name: "",
-    rate: "",
-    description: "",
-    category_code: "S",
-  });
+  const [taxForm, setTaxForm] = useState<TaxFormState>(emptyTaxForm);
   const { dirty: taxDirty, markSaved: markTaxSaved } = useDirty(taxForm);
-  const taxCheck = useFormValidation<{ name: string; rate: string }>({
+  // A combined tax (such as GST + QST) has no rate of its own: it is the sum
+  // of the taxes it combines.
+  const taxCheck = useFormValidation<TaxCheckFields>({
     name: [required(t("validation.required", { field: t("settings.tax_name") }))],
-    rate: [required(t("settings.tax_rate_required"))],
+    rate: [
+      (value, form) =>
+        form.kind === "single" ? required(t("settings.tax_rate_required"))(value) : undefined,
+    ],
+    component_ids: [
+      (value, form) =>
+        form.kind === "combined" && value.length < 2
+          ? t("settings.tax_components_required")
+          : undefined,
+    ],
   });
-  const setTaxField = (field: keyof typeof taxForm, value: string) => {
-    const next = { ...taxForm, [field]: value };
+  const taxCheckFields = (form: TaxFormState): TaxCheckFields => ({
+    name: form.name.trim(),
+    rate: form.rate,
+    kind: form.kind,
+    component_ids: form.component_ids,
+  });
+  const updateTaxForm = (next: TaxFormState, field?: keyof TaxCheckFields) => {
     setTaxForm(next);
-    if (field === "name" || field === "rate") {
-      taxCheck.onChange(field, { name: next.name.trim(), rate: next.rate });
-    }
+    if (field) taxCheck.onChange(field, taxCheckFields(next));
+  };
+  const setTaxField = (field: "name" | "rate" | "description" | "category_code", value: string) => {
+    updateTaxForm(
+      { ...taxForm, [field]: value },
+      field === "name" || field === "rate" ? field : undefined,
+    );
+  };
+  const toggleTaxComponent = (id: string, on: boolean) => {
+    const ids = taxForm.component_ids.filter((c) => c !== id);
+    updateTaxForm({ ...taxForm, component_ids: on ? [...ids, id] : ids }, "component_ids");
   };
   const [deletingTaxId, setDeletingTaxId] = useState<string | null>(null);
   const [taxLoading, setTaxLoading] = useState(false);
+  const taxKindId = useId();
+  // A combined tax is made of taxes with a rate of their own (above 0, which
+  // would add nothing).
+  const componentChoices = taxDefs.filter(
+    (td) =>
+      !(td.components?.length > 1) &&
+      td.id !== editingTax?.id &&
+      (td.rate > 0 || taxForm.component_ids.includes(td.id)),
+  );
+  const chosenComponents = taxForm.component_ids
+    .map((id) => componentChoices.find((td) => td.id === id))
+    .filter((td) => !!td);
+  const taxIsComponent =
+    !!editingTax &&
+    taxDefs.some((td) => td.components?.some((c: { id: string }) => c.id === editingTax.id));
 
   useEffect(() => {
     api.getSettings().then((r) => {
@@ -417,7 +478,7 @@ export default function Settings() {
 
   const openAddTax = () => {
     setEditingTax(null);
-    const initial = { name: "", rate: "", description: "", category_code: "S" };
+    const initial = emptyTaxForm;
     setTaxForm(initial);
     markTaxSaved(initial);
     taxCheck.clearErrors();
@@ -426,12 +487,15 @@ export default function Settings() {
 
   const openEditTax = (tax: any) => {
     setEditingTax(tax);
-    const initial = {
+    const components: { id: string }[] = tax.components ?? [];
+    const initial: TaxFormState = {
       name: tax.name,
       rate: String(tax.rate),
       description: tax.description || "",
       // "AA" was an old preset value; EN 16931 has no such category.
       category_code: !tax.category_code || tax.category_code === "AA" ? "S" : tax.category_code,
+      kind: components.length > 1 ? "combined" : "single",
+      component_ids: components.map((c) => c.id),
     };
     setTaxForm(initial);
     markTaxSaved(initial);
@@ -440,12 +504,16 @@ export default function Settings() {
   };
 
   const handleSaveTax = async () => {
-    if (!taxCheck.validateAll({ name: taxForm.name.trim(), rate: taxForm.rate })) return;
+    if (!taxCheck.validateAll(taxCheckFields(taxForm))) return;
     setTaxLoading(true);
     try {
+      const combined = taxForm.kind === "combined";
       const payload = {
         name: taxForm.name.trim(),
-        rate: parseFloat(taxForm.rate) || 0,
+        // A combined tax's rate is the sum of its taxes, worked out by the server.
+        rate: combined ? undefined : parseFloat(taxForm.rate) || 0,
+        // [] turns a combined tax back into one with its own rate.
+        component_ids: combined ? taxForm.component_ids : [],
         description: taxForm.description || undefined,
         // Always sent: the API stores "S" when it is missing.
         category_code: taxForm.category_code,
@@ -1469,7 +1537,18 @@ export default function Settings() {
                               )}
                             </span>
                           </td>
-                          <td className="px-4 py-2">{td.rate}%</td>
+                          <td className="px-4 py-2">
+                            {td.rate}%
+                            {td.components?.length > 1 && (
+                              <span className="block text-xs text-muted-foreground">
+                                {td.components
+                                  .map(
+                                    (c: { name: string; rate: number }) => `${c.name} ${c.rate}%`,
+                                  )
+                                  .join(" + ")}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-4 py-2 text-muted-foreground">
                             {td.description || "—"}
                           </td>
@@ -1525,27 +1604,90 @@ export default function Settings() {
                     placeholder={t("settings.tax_label_placeholder")}
                   />
                 </FormField>
-                <FormField
-                  label={t("settings.tax_rate")}
-                  error={taxCheck.getError("rate")}
-                  required
-                >
-                  <NumberInput
-                    value={taxForm.rate}
-                    min={0}
-                    max={100}
-                    maxDecimals={3}
-                    onValueChange={(v) => setTaxField("rate", String(v))}
-                    onEmpty={() => setTaxField("rate", "")}
-                  />
-                </FormField>
+                {/* A tax that is part of a combined tax can't combine others. */}
+                {!taxIsComponent && (
+                  <div className="space-y-1.5">
+                    <Label id={taxKindId}>{t("settings.tax_kind")}</Label>
+                    <div>
+                      <ChoiceChips
+                        labelledBy={taxKindId}
+                        value={taxForm.kind}
+                        onChange={(kind) =>
+                          updateTaxForm(
+                            { ...taxForm, kind: kind as TaxFormState["kind"] },
+                            "component_ids",
+                          )
+                        }
+                        choices={[
+                          { value: "single", label: t("settings.tax_kind_single") },
+                          { value: "combined", label: t("settings.tax_kind_combined") },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                )}
+                {taxForm.kind === "single" ? (
+                  <FormField
+                    label={t("settings.tax_rate")}
+                    error={taxCheck.getError("rate")}
+                    required
+                  >
+                    <NumberInput
+                      value={taxForm.rate}
+                      min={0}
+                      max={100}
+                      maxDecimals={3}
+                      onValueChange={(v) => setTaxField("rate", String(v))}
+                      onEmpty={() => setTaxField("rate", "")}
+                    />
+                  </FormField>
+                ) : (
+                  <FormField
+                    label={t("settings.tax_components")}
+                    hint={t("settings.tax_components_hint")}
+                    error={taxCheck.getError("component_ids")}
+                    required
+                    group
+                  >
+                    {componentChoices.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t("settings.tax_no_single_taxes")}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {componentChoices.map((td) => (
+                          <label key={td.id} className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                              checked={taxForm.component_ids.includes(td.id)}
+                              onCheckedChange={(checked) => toggleTaxComponent(td.id, !!checked)}
+                            />
+                            {taxLabel(td)}
+                          </label>
+                        ))}
+                        {chosenComponents.length > 1 && (
+                          <p className="text-sm font-medium">
+                            {t("settings.tax_combined_rate", {
+                              rate: `${combinedTaxRate(chosenComponents)}%`,
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </FormField>
+                )}
                 <FormField label={t("settings.tax_description")}>
                   <Input
                     value={taxForm.description}
                     onChange={(e) => setTaxField("description", e.target.value)}
                   />
                 </FormField>
-                {settings.einvoice_enabled === "true" && (
+                {settings.einvoice_enabled === "true" && taxForm.kind === "combined" && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("settings.tax_combined_einvoice_hint")}
+                  </p>
+                )}
+                {/* Each tax of a combined tax keeps its own category. */}
+                {settings.einvoice_enabled === "true" && taxForm.kind === "single" && (
                   <FormField
                     label={t("settings.tax_category")}
                     hint={t("settings.tax_category_hint")}

@@ -205,9 +205,29 @@ export function validateEinvoice(data: XmlInvoiceData, format?: string): Einvoic
   return issues;
 }
 
+/**
+ * The error for an invoice with lines that carry more than one tax (a
+ * combined tax such as GST + QST), or null. Every e-invoice format allows one
+ * VAT rate per line (EN 16931 BG-30, BR-CO-04; FatturaPA's AliquotaIVA), so
+ * no e-invoice is made for such an invoice.
+ */
+export function combinedTaxIssue(data: XmlInvoiceData): EinvoiceIssue | null {
+  const lines = data.items
+    .map((item, i) => ((item.tax_count ?? 1) > 1 ? i + 1 : 0))
+    .filter((line) => line > 0);
+  if (lines.length === 0) return null;
+  return error(
+    "multiple_taxes_per_line",
+    `Combined tax on line ${lines.join(", ")}: an e-invoice (XRechnung, ZUGFeRD, PEPPOL) allows one VAT rate per line, so it can't be created for this invoice. Give each line one tax, or send the invoice without the e-invoice. [BR-CO-04]`,
+    { lines: lines.join(", ") },
+  );
+}
+
 /** EN 16931 rules every format must meet (XRechnung, ZUGFeRD, PEPPOL). */
 function en16931Checks(data: XmlInvoiceData): EinvoiceIssue[] {
   const issues: EinvoiceIssue[] = [];
+  const combined = combinedTaxIssue(data);
+  if (combined) issues.push(combined);
   const s = data.supplier;
   const c = data.customer;
   if (!s.country) {
@@ -239,7 +259,9 @@ function en16931Checks(data: XmlInvoiceData): EinvoiceIssue[] {
       ),
     );
   }
-  if (data.items.length > 0) {
+  // The VAT breakdown checks assume one rate per line, so they wait until
+  // the combined taxes are gone.
+  if (data.items.length > 0 && !combined) {
     const doc = prepareEn16931(data);
     if (doc.groups.some((g) => g.category === "AE") && (!s.tax_id || !c.tax_id)) {
       issues.push(

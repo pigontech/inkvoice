@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
+import { lineTaxRates, type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
 import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
@@ -726,7 +727,7 @@ export default function InvoiceView({ onBack }: Props) {
                   <TableCell className="text-right tabular-nums">
                     {formatCurrency(item.unit_price, invoice.currency)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{item.tax_rate}%</TableCell>
+                  <TableCell className="text-right tabular-nums">{lineTaxRates(item)}</TableCell>
                   <TableCell className="text-right tabular-nums font-medium">
                     {formatCurrency(item.line_total, invoice.currency)}
                   </TableCell>
@@ -766,14 +767,25 @@ export default function InvoiceView({ onBack }: Props) {
                 </div>
               </>
             )}
-            {invoice.tax_total !== 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t("invoices.tax")}</span>
-                <span className="tabular-nums">
-                  {formatCurrency(invoice.tax_total, invoice.currency)}
-                </span>
-              </div>
-            )}
+            {invoice.tax_summary?.length > 0
+              ? invoice.tax_summary.map((row: TaxSummaryRow) => (
+                  <div key={`${row.tax_id}-${row.rate}`} className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      {taxSummaryLabel(row, t("invoices.tax"))}
+                    </span>
+                    <span className="tabular-nums">
+                      {formatCurrency(row.amount, invoice.currency)}
+                    </span>
+                  </div>
+                ))
+              : invoice.tax_total !== 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">{t("invoices.tax")}</span>
+                    <span className="tabular-nums">
+                      {formatCurrency(invoice.tax_total, invoice.currency)}
+                    </span>
+                  </div>
+                )}
             <Separator />
             <div className="flex justify-between font-semibold text-lg">
               <span>{t("common.total")}</span>

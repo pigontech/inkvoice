@@ -3,7 +3,11 @@ import { getDb } from "../database/connection";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile } from "../xml/profile-registry";
 import { buildEinvoicePdf } from "./einvoice-pdf.service";
-import { type EinvoiceIssue, validateEinvoice } from "./einvoice-validator.service";
+import {
+  combinedTaxIssue,
+  type EinvoiceIssue,
+  validateEinvoice,
+} from "./einvoice-validator.service";
 import { getAllSettings } from "./settings.service";
 
 // E-invoice emission (Germany). Decides the target format per invoice
@@ -31,6 +35,19 @@ export interface EinvoiceEmitResult {
   pdf: Uint8Array | null;
   issues: EinvoiceIssue[];
   created_at: string;
+}
+
+/**
+ * No e-invoice can be made for this invoice, whatever its other issues: it
+ * has lines with more than one tax (combinedTaxIssue).
+ */
+export class EinvoiceRefusedError extends Error {
+  readonly issue: EinvoiceIssue;
+  constructor(issue: EinvoiceIssue) {
+    super(issue.message);
+    this.name = "EinvoiceRefusedError";
+    this.issue = issue;
+  }
 }
 
 export function resolveEinvoiceFormat(opts: {
@@ -62,7 +79,7 @@ export function checkEinvoice(invoiceId: string): {
     leitwegId: data.customer.leitweg_id,
   });
   let file: "pdf" | "xml" | null = null;
-  if (getProfile(formatToProfileId(format))) {
+  if (getProfile(formatToProfileId(format)) && !combinedTaxIssue(data)) {
     file = wantsHybridPdf(format, settings) ? "pdf" : "xml";
   }
   return { format, file, issues: validateEinvoice(data, format) };
@@ -96,6 +113,8 @@ export async function emitEinvoice(
       leitwegId: data.customer.leitweg_id,
     });
   const issues = validateEinvoice(data, format);
+  const refused = combinedTaxIssue(data);
+  if (refused) throw new EinvoiceRefusedError(refused);
 
   const profile = getProfile(formatToProfileId(format));
   if (!profile) {

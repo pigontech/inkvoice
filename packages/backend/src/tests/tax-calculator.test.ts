@@ -5,6 +5,9 @@ import {
   calculateLineItemMultiTax,
   calculateLineItemMultiTaxInclusive,
   calculateLineItemTaxInclusive,
+  priceLine,
+  taxByRate,
+  taxSummary,
 } from "../utils/tax-calculator";
 
 describe("calculateLineItem", () => {
@@ -226,5 +229,150 @@ describe("multi-tax calculations", () => {
     });
     expect(result.line_total).toBe(100);
     expect(result.total_tax).toBeCloseTo(15, 1);
+  });
+});
+
+describe("combined taxes", () => {
+  // Quebec: GST 5 % and QST 9.975 %, each on the line amount, not on each other.
+  const quebec = { quantity: 1, unit_price: 26.99, tax_rate: 14.975, tax_rates: [5, 9.975] };
+
+  test("each tax is worked out on the line amount and rounded on its own", () => {
+    expect(priceLine(quebec, false)).toEqual({
+      line_total: 26.99,
+      tax_amount: 4.04,
+      tax_amounts: [1.35, 2.69],
+    });
+    const totals = calculateInvoiceTotals([quebec], null, 0);
+    expect(totals).toEqual({ subtotal: 26.99, tax_total: 4.04, discount_amount: 0, total: 31.03 });
+  });
+
+  test("a gross price keeps its tax, split over the taxes so they add up", () => {
+    const line = priceLine({ ...quebec, unit_price: 31.03 }, true);
+    expect(line.line_total).toBe(26.99);
+    expect(line.tax_amount).toBe(4.04);
+    expect(line.tax_amounts[0] + line.tax_amounts[1]).toBeCloseTo(4.04, 10);
+    expect(line.tax_amounts).toEqual([1.35, 2.69]);
+  });
+
+  test("a line with one tax is priced as before", () => {
+    const single = { quantity: 3, unit_price: 19.99, tax_rate: 19 };
+    expect(priceLine(single, false)).toEqual({
+      ...calculateLineItem(single),
+      tax_amounts: [11.39],
+    });
+    expect(priceLine({ ...single, tax_rates: [19] }, false).tax_amount).toBe(11.39);
+    expect(priceLine(single, true)).toEqual({
+      ...calculateLineItemTaxInclusive(single),
+      tax_amounts: [calculateLineItemTaxInclusive(single).tax_amount],
+    });
+  });
+
+  test("a document discount lowers each tax of a combined line", () => {
+    // 10 % off 100: net 90, GST 4.50, QST 8.98 (8.9775).
+    const line = { quantity: 1, unit_price: 100, tax_rate: 14.975, tax_rates: [5, 9.975] };
+    const totals = calculateInvoiceTotals([line], "percentage", 10);
+    expect(totals.discount_amount).toBe(10);
+    // 5 + 9.98 = 14.98 tax before the discount; 0.50 + 1.00 (0.9975) off it.
+    expect(totals.tax_total).toBe(13.48);
+    expect(totals.total).toBe(103.48);
+  });
+
+  test("taxByRate counts a combined line at each of its rates", () => {
+    const stored = [
+      {
+        line_total: 100,
+        tax_amount: 14.98,
+        tax_rate: 14.975,
+        taxes: [
+          { tax_id: "gst", tax_name: "GST", tax_rate: 5, tax_amount: 5 },
+          { tax_id: "qst", tax_name: "QST", tax_rate: 9.975, tax_amount: 9.98 },
+        ],
+      },
+      { line_total: 50, tax_amount: 2.5, tax_rate: 5, tax_id: "gst" },
+    ];
+    expect(taxByRate(stored, 0)).toEqual([
+      { rate: 5, net: 150, discount: 0, tax: 7.5 },
+      { rate: 9.975, net: 100, discount: 0, tax: 9.98 },
+    ]);
+    const discounted = taxByRate(stored, 15);
+    // 15 off 150: 10 on the combined line, 5 on the GST-only line.
+    expect(discounted).toEqual([
+      { rate: 5, net: 150, discount: 15, tax: 6.75 },
+      { rate: 9.975, net: 100, discount: 10, tax: 8.98 },
+    ]);
+  });
+});
+
+describe("taxSummary", () => {
+  test("a combined tax shows each of its taxes on its own row", () => {
+    const rows = taxSummary(
+      [
+        {
+          line_total: 26.99,
+          tax_amount: 4.04,
+          tax_rate: 14.975,
+          taxes: [
+            { tax_id: "gst", tax_name: "GST", tax_rate: 5, tax_amount: 1.35 },
+            { tax_id: "qst", tax_name: "QST", tax_rate: 9.975, tax_amount: 2.69 },
+          ],
+        },
+      ],
+      0,
+    );
+    expect(rows).toEqual([
+      { tax_id: "gst", name: "GST", rate: 5, amount: 1.35 },
+      { tax_id: "qst", name: "QST", rate: 9.975, amount: 2.69 },
+    ]);
+  });
+
+  test("lines with one tax keep one row per rate, named after the first line's tax", () => {
+    const rows = taxSummary(
+      [
+        {
+          line_total: 100,
+          tax_amount: 19,
+          tax_rate: 19,
+          taxes: [{ tax_id: "a", tax_name: "MwSt", tax_rate: 19, tax_amount: 19 }],
+        },
+        {
+          line_total: 50,
+          tax_amount: 9.5,
+          tax_rate: 19,
+          taxes: [{ tax_id: null, tax_name: null, tax_rate: 19, tax_amount: 9.5 }],
+        },
+        { line_total: 10, tax_amount: 0.7, tax_rate: 7 },
+        { line_total: 5, tax_amount: 0, tax_rate: 0 },
+      ],
+      0,
+    );
+    expect(rows).toEqual([
+      { tax_id: "a", name: "MwSt", rate: 19, amount: 28.5 },
+      { tax_id: null, name: null, rate: 7, amount: 0.7 },
+    ]);
+  });
+
+  test("two different taxes at one rate get a row each, after the discount", () => {
+    const rows = taxSummary(
+      [
+        {
+          line_total: 100,
+          tax_amount: 1,
+          tax_rate: 1,
+          taxes: [{ tax_id: "x", tax_name: "City tax", tax_rate: 1, tax_amount: 1 }],
+        },
+        {
+          line_total: 100,
+          tax_amount: 1,
+          tax_rate: 1,
+          taxes: [{ tax_id: "y", tax_name: "County tax", tax_rate: 1, tax_amount: 1 }],
+        },
+      ],
+      20,
+    );
+    // 1 % of the 20 discount (0.20) comes off the rate, shared in proportion.
+    expect(rows).toEqual([
+      { tax_id: "x", name: "City tax", rate: 1, amount: 0.9 },
+      { tax_id: "y", name: "County tax", rate: 1, amount: 0.9 },
+    ]);
   });
 });

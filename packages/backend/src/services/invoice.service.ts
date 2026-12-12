@@ -19,18 +19,18 @@ import {
 } from "../utils/invoice-number";
 import {
   calculateInvoiceTotals,
-  calculateLineItem,
-  calculateLineItemTaxInclusive,
   grossUnitPrice,
   netUnitPrice,
+  priceLine,
 } from "../utils/tax-calculator";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { applyLateFees } from "./late-fee.service";
+import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } from "./line-taxes";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import { recordPayment as recordPaymentService } from "./payment.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
-import { lineTaxRate } from "./tax.service";
+import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
 /**
  * Rate to store on an invoice: forced to 1 when it's already in the base
@@ -91,8 +91,14 @@ interface CreateInvoiceData {
     quantity: number;
     unit_price: number;
     unit?: string;
+    /** A tax definition; a combined tax gives the line each of its taxes. */
     tax_id?: string | null;
     tax_rate?: number;
+    /**
+     * The rates of a combined tax's parts, as GET returns them in `taxes`, so
+     * an edit keeps them (as `tax_rate` keeps a single tax's rate).
+     */
+    taxes?: { tax_id?: string | null; tax_rate?: number | null }[] | null;
     sort_order?: number;
   }[];
 }
@@ -365,9 +371,12 @@ function getConsolidation(invoiceId: string): InvoiceConsolidation | null {
     issue_date: m.issue_date,
     subtotal: m.subtotal,
     total: m.total,
-    items: db
-      .query("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at")
-      .all(m.invoice_id) as InvoiceItem[],
+    items: withLineTaxes(
+      "invoice",
+      db
+        .query("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at")
+        .all(m.invoice_id) as InvoiceItem[],
+    ),
   }));
 
   return { group_id: group.id, name: group.name, sources };
@@ -391,15 +400,19 @@ export function getInvoice(id: string): InvoiceWithItems | null {
 
   if (!invoice) return null;
 
-  const items = db
-    .query("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at")
-    .all(id) as InvoiceItem[];
+  const items = withLineTaxes(
+    "invoice",
+    db
+      .query("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at")
+      .all(id) as InvoiceItem[],
+  );
 
   const consolidation = getConsolidation(id) ?? undefined;
 
   return {
     ...invoice,
     items,
+    tax_summary: documentTaxSummary(items, invoice.discount_amount),
     consolidation,
     tags: getTagsForItem(id, "invoice"),
     customer: {
@@ -414,31 +427,47 @@ export function getInvoice(id: string): InvoiceWithItems | null {
 /**
  * Totals and stored amounts for the lines of an invoice. With tax-inclusive
  * prices the tax is taken out of each gross line (so the total is what was
- * entered) and the line is stored with its net unit price.
+ * entered) and the line is stored with its net unit price. A line with a
+ * combined tax is taxed at each of its parts, side by side on the line amount.
  */
 export function priceLines(
   items: CreateInvoiceData["items"],
-  rates: number[],
+  taxes: ResolvedLineTax[],
   data: Pick<CreateInvoiceData, "discount_type" | "discount_value" | "prices_include_tax">,
 ) {
   const inclusive = !!data.prices_include_tax;
   const inputs = items.map((item, i) => ({
     quantity: item.quantity,
     unit_price: item.unit_price,
-    tax_rate: rates[i],
+    tax_rate: taxes[i].rate,
+    tax_rates: taxes[i].parts?.map((part) => part.rate) ?? null,
   }));
   const totals = calculateInvoiceTotals(inputs, data.discount_type, data.discount_value, {
     pricesIncludeTax: inclusive,
   });
   const lines = inputs.map((input) => {
-    const calc = inclusive ? calculateLineItemTaxInclusive(input) : calculateLineItem(input);
+    const calc = priceLine(input, inclusive);
     return {
       unit_price: inclusive ? netUnitPrice(input.unit_price, input.tax_rate) : input.unit_price,
       line_total: calc.line_total,
       tax_amount: calc.tax_amount,
+      tax_amounts: calc.tax_amounts,
     };
   });
   return { totals, lines, inclusive };
+}
+
+/** Stores the parts of each line's combined tax, priced by priceLines. */
+export function storeLineTaxes(
+  kind: "invoice" | "quote",
+  itemIds: string[],
+  taxes: ResolvedLineTax[],
+  lines: ReturnType<typeof priceLines>["lines"],
+): void {
+  itemIds.forEach((itemId, i) => {
+    const parts = taxes[i].parts;
+    if (parts) insertLineTaxes(kind, itemId, parts, lines[i].tax_amounts, lines[i].line_total);
+  });
 }
 
 /**
@@ -455,6 +484,7 @@ export function entryLines(
     unit: string;
     tax_id: string | null;
     tax_rate: number;
+    taxes?: { tax_id: string | null; tax_rate: number }[];
     sort_order: number;
   }[],
   inclusive: boolean,
@@ -467,6 +497,10 @@ export function entryLines(
     unit: item.unit,
     tax_id: item.tax_id,
     tax_rate: item.tax_rate,
+    // A combined tax's parts, with the rates the line has.
+    ...(item.taxes && item.taxes.length > 1
+      ? { taxes: item.taxes.map((t) => ({ tax_id: t.tax_id, tax_rate: t.tax_rate })) }
+      : {}),
     sort_order: item.sort_order,
   }));
 }
@@ -486,8 +520,8 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
     const invoiceNumber = data.invoice_number || generateDraftNumber();
 
     // Totals use the same rate each line is stored with.
-    const rates = data.items.map((item) => lineTaxRate(item, "definition"));
-    const { totals, lines, inclusive } = priceLines(data.items, rates, data);
+    const taxes = data.items.map((item) => resolveLineTax(item, "definition"));
+    const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
 
     db.run(
       `INSERT INTO invoices (id, invoice_number, customer_id, status, type, reference_invoice_id,
@@ -533,7 +567,7 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
-    for (const [i, item] of data.items.entries()) {
+    const itemIds = data.items.map((item, i) => {
       const itemId = crypto.randomBytes(16).toString("hex");
       itemStmt.run(
         itemId,
@@ -544,12 +578,14 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
         lines[i].unit_price,
         item.unit || "piece",
         item.tax_id || null,
-        rates[i],
+        taxes[i].rate,
         lines[i].tax_amount,
         lines[i].line_total,
         item.sort_order ?? 0,
       );
-    }
+      return itemId;
+    });
+    storeLineTaxes("invoice", itemIds, taxes, lines);
 
     return invoiceId;
   })();
@@ -608,8 +644,8 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
   db.transaction(() => {
     // Totals use the same rate each line is stored with. A body without
     // prices_include_tax holds net prices (as GET returns them).
-    const rates = data.items.map((item) => lineTaxRate(item, "line"));
-    const { totals, lines, inclusive } = priceLines(data.items, rates, data);
+    const taxes = data.items.map((item) => resolveLineTax(item, "line"));
+    const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
 
     db.run(
       `UPDATE invoices SET customer_id = ?, issue_date = ?, due_date = ?,
@@ -646,7 +682,12 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
       ],
     );
 
-    // Replace items
+    // Replace items. The FK cascades to their taxes too; deleting them
+    // explicitly keeps it true on a connection opened without foreign_keys.
+    db.run(
+      "DELETE FROM invoice_item_taxes WHERE invoice_item_id IN (SELECT id FROM invoice_items WHERE invoice_id = ?)",
+      [id],
+    );
     db.run("DELETE FROM invoice_items WHERE invoice_id = ?", [id]);
     const itemStmt = db.prepare(
       `INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price,
@@ -654,7 +695,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
-    for (const [i, item] of data.items.entries()) {
+    const itemIds = data.items.map((item, i) => {
       const itemId = crypto.randomBytes(16).toString("hex");
       itemStmt.run(
         itemId,
@@ -665,12 +706,14 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         lines[i].unit_price,
         item.unit || "piece",
         item.tax_id || null,
-        rates[i],
+        taxes[i].rate,
         lines[i].tax_amount,
         lines[i].line_total,
         item.sort_order ?? 0,
       );
-    }
+      return itemId;
+    });
+    storeLineTaxes("invoice", itemIds, taxes, lines);
   })();
 
   if (data.tags) setItemTags(id, "invoice", data.tags);
@@ -1166,8 +1209,9 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const item of itemRows) {
+      const itemId = crypto.randomBytes(16).toString("hex");
       itemStmt.run(
-        crypto.randomBytes(16).toString("hex"),
+        itemId,
         id,
         item.product_id,
         item.description,
@@ -1180,6 +1224,8 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
         item.line_total,
         item.sort_order,
       );
+      // A combined tax's parts come along as they were priced.
+      copyLineTaxes("invoice", item.id, itemId);
     }
 
     const groupId = crypto.randomBytes(16).toString("hex");

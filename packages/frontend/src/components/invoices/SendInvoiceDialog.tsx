@@ -88,6 +88,8 @@ export function SendInvoiceDialog({
   // names the file). It starts off when a ZUGFeRD PDF already goes along.
   const [attachPdf, setAttachPdf] = useState(false);
   const [einvoiceErrors, setEinvoiceErrors] = useState<EinvoiceIssue[]>([]);
+  // Why no e-invoice goes out at all (a line with a combined tax).
+  const [einvoiceRefusal, setEinvoiceRefusal] = useState<EinvoiceIssue | null>(null);
   // The file this email would carry (the format follows the customer, e.g. a
   // Leitweg-ID means XRechnung); null hides the option, nothing would attach.
   const [einvoiceFile, setEinvoiceFile] = useState<string | null>(null);
@@ -155,6 +157,7 @@ export function SendInvoiceDialog({
     if (!open || type !== "invoice" || !einvoiceEnabled) {
       setEinvoiceErrors([]);
       setEinvoiceFile(null);
+      setEinvoiceRefusal(null);
       return;
     }
     let cancelled = false;
@@ -164,11 +167,17 @@ export function SendInvoiceDialog({
         if (cancelled) return;
         setEinvoiceErrors(r.data.issues.filter((i) => i.severity === "error"));
         setEinvoiceFile(EINVOICE_FILE_KEYS[`${r.data.format}:${r.data.file}`] ?? null);
+        setEinvoiceRefusal(
+          r.data.file === null
+            ? (r.data.issues.find((i) => i.code === "multiple_taxes_per_line") ?? null)
+            : null,
+        );
       })
       .catch(() => {
         if (cancelled) return;
         setEinvoiceErrors([]);
         setEinvoiceFile(null);
+        setEinvoiceRefusal(null);
       });
     return () => {
       cancelled = true;
@@ -353,6 +362,14 @@ export function SendInvoiceDialog({
                 </label>
               </div>
             </div>
+          )}
+          {einvoiceRefusal && (
+            <p
+              className="rounded-md border p-3 text-sm text-muted-foreground"
+              data-testid="einvoice-send-refused"
+            >
+              {einvoiceIssueText(einvoiceRefusal, t)}
+            </p>
           )}
           <button
             type="button"

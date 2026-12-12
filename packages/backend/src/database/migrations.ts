@@ -1312,6 +1312,54 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "customers", "contact_person", "TEXT");
     },
   },
+  {
+    version: 44,
+    name: "combined_taxes",
+    up: (db) => {
+      // A tax definition can combine others, such as Quebec's GST and QST: its
+      // rate is their sum, each part is worked out on the line amount and
+      // shown as its own tax row. A line with a combined tax keeps a copy of
+      // its parts, as tax_rate keeps the rate, so a later edit of the tax
+      // doesn't change issued documents. Lines with one tax get no rows here.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS tax_group_components (
+          group_id TEXT NOT NULL REFERENCES tax_definitions(id) ON DELETE CASCADE,
+          component_id TEXT NOT NULL REFERENCES tax_definitions(id),
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (group_id, component_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_tax_group_components_component
+          ON tax_group_components(component_id);
+
+        CREATE TABLE IF NOT EXISTS invoice_item_taxes (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          invoice_item_id TEXT NOT NULL REFERENCES invoice_items(id) ON DELETE CASCADE,
+          tax_definition_id TEXT,
+          tax_name TEXT NOT NULL,
+          tax_rate REAL NOT NULL,
+          category_code TEXT DEFAULT 'S',
+          taxable_amount REAL NOT NULL DEFAULT 0,
+          tax_amount REAL NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_invoice_item_taxes_item ON invoice_item_taxes(invoice_item_id);
+
+        CREATE TABLE IF NOT EXISTS quote_item_taxes (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          quote_item_id TEXT NOT NULL REFERENCES quote_items(id) ON DELETE CASCADE,
+          tax_definition_id TEXT,
+          tax_name TEXT NOT NULL,
+          tax_rate REAL NOT NULL,
+          category_code TEXT DEFAULT 'S',
+          taxable_amount REAL NOT NULL DEFAULT 0,
+          tax_amount REAL NOT NULL DEFAULT 0,
+          sort_order INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_quote_item_taxes_item ON quote_item_taxes(quote_item_id);
+      `);
+      // invoice_item_taxes has existed unused since version 3.
+      addColumnIfMissing(db, "invoice_item_taxes", "sort_order", "INTEGER NOT NULL DEFAULT 0");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

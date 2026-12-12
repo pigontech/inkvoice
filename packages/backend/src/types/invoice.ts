@@ -1,3 +1,5 @@
+import type { TaxSummaryRow } from "../utils/tax-calculator";
+
 export type InvoiceType = "invoice" | "credit_note";
 
 export interface Invoice {
@@ -63,12 +65,30 @@ export interface InvoiceItem {
   quantity: number;
   unit_price: number;
   unit: string;
+  /** The line's tax definition; a combined tax for a line with several taxes. */
   tax_id: string | null;
+  /** The line's rate; for a combined tax, the sum of its parts. */
   tax_rate: number;
+  /** The line's tax; for a combined tax, the sum of its parts. */
   tax_amount: number;
   line_total: number;
   sort_order: number;
   created_at: string;
+  /** Every tax on the line (set on lines getInvoice returns). */
+  taxes?: LineTax[];
+}
+
+/**
+ * One tax on a document line: a part of its combined tax, or its one tax.
+ * A combined tax's parts are stored with the line, as its rate is.
+ */
+export interface LineTax {
+  /** The tax definition; null for a line taxed at a rate without one. */
+  tax_id: string | null;
+  /** The definition's name, or the one the part was stored with. */
+  tax_name: string | null;
+  tax_rate: number;
+  tax_amount: number;
 }
 
 /** One source invoice merged into a consolidated invoice. */
@@ -89,7 +109,9 @@ export interface InvoiceConsolidation {
 }
 
 export interface InvoiceWithItems extends Invoice {
-  items: InvoiceItem[];
+  items: (InvoiceItem & { taxes: LineTax[] })[];
+  /** The tax rows of the totals: one per tax, after the document discount. */
+  tax_summary: TaxSummaryRow[];
   /** Free-form tag names attached to this invoice. */
   tags: string[];
   /** Set when this invoice was produced by consolidating several drafts. */

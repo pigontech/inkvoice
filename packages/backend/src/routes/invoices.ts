@@ -7,11 +7,13 @@ import { logActivity } from "../services/activity.service";
 import {
   checkEinvoice,
   deleteEinvoiceRecord,
+  EinvoiceRefusedError,
   emitEinvoice,
   getEinvoicePdf,
   getEinvoiceXml,
   listEinvoiceRecords,
 } from "../services/einvoice.service";
+import { combinedTaxIssue } from "../services/einvoice-validator.service";
 import * as invoiceService from "../services/invoice.service";
 import {
   INVOICE_IMPORT_FIELDS,
@@ -365,8 +367,19 @@ const itemSchema = z.object({
   unit_price: z.number().min(0),
   unit: z.string().max(20).optional(),
   tax_id: z.string().optional().nullable(),
-  tax_ids: z.array(z.string()).optional(),
   tax_rate: z.number().min(0).max(100).optional(),
+  // A combined tax's parts with the rates the line was priced with, as GET
+  // returns them; the server works the parts out from tax_id either way.
+  taxes: z
+    .array(
+      z.object({
+        tax_id: z.string().optional().nullable(),
+        tax_rate: z.number().min(0).max(100).optional().nullable(),
+      }),
+    )
+    .max(10)
+    .optional()
+    .nullable(),
   sort_order: z.number().optional(),
 });
 
@@ -734,6 +747,10 @@ invoices.get("/:id/xml/:profileId", requirePermission("invoices", "read"), (c) =
 
   try {
     const data = buildXmlInvoiceData(id);
+    const refused = combinedTaxIssue(data);
+    if (refused) {
+      return c.json({ success: false, error: refused.message, code: refused.code }, 422);
+    }
     const xml = profile.generateXml(data);
     c.header("Content-Type", profile.getMimeType());
     c.header(
@@ -790,6 +807,12 @@ invoices.post("/:id/einvoice/emit", requirePermission("invoices", "publish"), as
     });
     return c.json({ success: true, data: result });
   } catch (err: any) {
+    if (err instanceof EinvoiceRefusedError) {
+      return c.json(
+        { success: false, error: err.message, code: err.issue.code, issues: [err.issue] },
+        422,
+      );
+    }
     return c.json({ success: false, error: err.message }, 400);
   }
 });

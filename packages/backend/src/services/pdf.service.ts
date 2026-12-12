@@ -9,7 +9,7 @@ import { buildEpcPayload } from "../utils/epc-qr";
 import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
-import { type StoredTaxLine, taxByRate } from "../utils/tax-calculator";
+import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { getInvoice } from "./invoice.service";
 import { listPayments } from "./payment.service";
 import { getQuote } from "./quote.service";
@@ -17,19 +17,19 @@ import { getAllSettings } from "./settings.service";
 import { getDefaultTemplate, getTemplate } from "./template.service";
 
 /**
- * The line tax amounts are before the document discount; the discount lowers
- * each rate's VAT, so the summary shows the VAT actually charged.
+ * A document's tax rows for its template: one per tax (a combined tax's parts
+ * each on their own), after the document discount, as getInvoice and getQuote
+ * work them out.
  */
-function applyDiscountToTaxSummary(
-  taxMap: Map<string, { amount: number }>,
-  items: StoredTaxLine[],
-  discountAmount: number | null | undefined,
-): void {
-  if (!discountAmount) return;
-  for (const { rate, tax } of taxByRate(items, discountAmount)) {
-    const entry = taxMap.get(`${rate}`);
-    if (entry) entry.amount = tax;
-  }
+function templateTaxSummary(
+  rows: TaxSummaryRow[],
+  format: (amount: number) => string,
+): { name: string; rate: number; formatted_amount: string }[] {
+  return rows.map((row) => ({
+    name: row.name || `Tax ${row.rate}%`,
+    rate: row.rate,
+    formatted_amount: format(row.amount),
+  }));
 }
 
 function buildWatermarkContext(
@@ -130,34 +130,6 @@ export function buildInvoiceContext(invoiceId: string) {
   const localeOverride = invoice.locale || customerLanguage || undefined;
 
   // Batch-fetch all referenced tax definitions upfront (avoids N+1)
-  const taxDefIds = [...new Set(invoice.items.filter((i) => i.tax_id).map((i) => i.tax_id!))];
-  const taxDefNames = new Map<string, string>();
-  for (const taxId of taxDefIds) {
-    const def = db.query("SELECT name FROM tax_definitions WHERE id = ?").get(taxId) as {
-      name: string;
-    } | null;
-    if (def) taxDefNames.set(taxId, def.name);
-  }
-
-  // Build tax summary
-  const taxMap = new Map<string, { name: string; rate: number; amount: number }>();
-  for (const item of invoice.items) {
-    if (item.tax_rate > 0) {
-      const key = `${item.tax_rate}`;
-      const existing = taxMap.get(key);
-      if (existing) {
-        existing.amount += item.tax_amount;
-      } else {
-        taxMap.set(key, {
-          name: (item.tax_id && taxDefNames.get(item.tax_id)) || `Tax ${item.tax_rate}%`,
-          rate: item.tax_rate,
-          amount: item.tax_amount,
-        });
-      }
-    }
-  }
-  applyDiscountToTaxSummary(taxMap, invoice.items, invoice.discount_amount);
-
   const currency = invoice.currency || settings.currency || "USD";
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
@@ -277,11 +249,9 @@ export function buildInvoiceContext(invoiceId: string) {
       numberFormat,
       localeOverride,
     ),
-    tax_summary: Array.from(taxMap.values()).map((t) => ({
-      name: t.name,
-      rate: t.rate,
-      formatted_amount: formatCurrency(t.amount, currency, numberFormat, localeOverride),
-    })),
+    tax_summary: templateTaxSummary(invoice.tax_summary, (amount) =>
+      formatCurrency(amount, currency, numberFormat, localeOverride),
+    ),
     formatted_total: formatCurrency(invoice.total, currency, numberFormat, localeOverride),
     has_payments: amountPaid > 0,
     formatted_amount_paid: formatCurrency(amountPaid, currency, numberFormat, localeOverride),
@@ -375,31 +345,6 @@ export function buildQuoteContext(quoteId: string) {
   const locale = quote.locale || customerLanguage || settings.locale || "en-US";
   const localeOverride = quote.locale || customerLanguage || undefined;
 
-  const taxDefIds = [...new Set(quote.items.filter((i) => i.tax_id).map((i) => i.tax_id!))];
-  const taxDefNames = new Map<string, string>();
-  for (const taxId of taxDefIds) {
-    const def = db.query("SELECT name FROM tax_definitions WHERE id = ?").get(taxId) as {
-      name: string;
-    } | null;
-    if (def) taxDefNames.set(taxId, def.name);
-  }
-
-  const taxMap = new Map<string, { name: string; rate: number; amount: number }>();
-  for (const item of quote.items) {
-    if (item.tax_rate > 0) {
-      const key = `${item.tax_rate}`;
-      const existing = taxMap.get(key);
-      if (existing) existing.amount += item.tax_amount;
-      else
-        taxMap.set(key, {
-          name: (item.tax_id && taxDefNames.get(item.tax_id)) || `Tax ${item.tax_rate}%`,
-          rate: item.tax_rate,
-          amount: item.tax_amount,
-        });
-    }
-  }
-  applyDiscountToTaxSummary(taxMap, quote.items, quote.discount_amount);
-
   const currency = quote.currency || settings.currency || "USD";
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
@@ -473,11 +418,9 @@ export function buildQuoteContext(quoteId: string) {
       numberFormat,
       localeOverride,
     ),
-    tax_summary: Array.from(taxMap.values()).map((t) => ({
-      name: t.name,
-      rate: t.rate,
-      formatted_amount: formatCurrency(t.amount, currency, numberFormat, localeOverride),
-    })),
+    tax_summary: templateTaxSummary(quote.tax_summary, (amount) =>
+      formatCurrency(amount, currency, numberFormat, localeOverride),
+    ),
     formatted_total: formatCurrency(quote.total, currency, numberFormat, localeOverride),
     notes: quote.notes,
     currency,

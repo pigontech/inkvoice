@@ -121,6 +121,8 @@ describe("schema migration runner", () => {
       "feedback",
       "invoice_taxes",
       "invoice_item_taxes",
+      "quote_item_taxes",
+      "tax_group_components",
       "product_categories",
       "product_units",
       "portal_tokens",
@@ -301,8 +303,38 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 43", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(43);
+  test("migrations reach version 44", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(44);
+  });
+
+  test("version 44 adds combined taxes and leaves existing lines alone", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      DROP TABLE tax_group_components;
+      DROP TABLE quote_item_taxes;
+      ALTER TABLE invoice_item_taxes DROP COLUMN sort_order;
+      INSERT INTO tax_definitions (id, name, rate) VALUES ('t-vat', 'VAT 20%', 20);
+      INSERT INTO customers (id, name) VALUES ('c-1', 'Customer');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date, subtotal, tax_total, total)
+        VALUES ('i-1', 'INV-1', 'c-1', '2026-12-01', 100, 20, 120);
+      INSERT INTO invoice_items (id, invoice_id, description, quantity, unit_price, tax_id,
+        tax_rate, tax_amount, line_total) VALUES ('ii-1', 'i-1', 'Work', 1, 100, 't-vat', 20, 20, 100);
+      DELETE FROM schema_migrations WHERE version >= 44;
+    `);
+    runWith(db, () => runMigrations());
+    for (const table of ["tax_group_components", "quote_item_taxes"]) {
+      const row = db
+        .query("SELECT name FROM sqlite_master WHERE type='table' AND name = ?")
+        .get(table) as { name: string } | null;
+      expect(row?.name).toBe(table);
+    }
+    const columns = db.query("PRAGMA table_info(invoice_item_taxes)").all() as { name: string }[];
+    expect(columns.map((c) => c.name)).toContain("sort_order");
+    const item = db
+      .query("SELECT tax_id, tax_rate, tax_amount FROM invoice_items WHERE id = 'ii-1'")
+      .get();
+    expect(item).toEqual({ tax_id: "t-vat", tax_rate: 20, tax_amount: 20 });
+    expect(db.query("SELECT COUNT(*) AS n FROM invoice_item_taxes").get()).toEqual({ n: 0 });
   });
 
   test("version 43 adds the customer's contact person, empty for existing customers", () => {

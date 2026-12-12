@@ -3,6 +3,7 @@ import { getDb } from "../database/connection";
 import { todayIso, toIsoDate } from "../utils/date";
 import { calculateInvoiceTotals, grossUnitPrice } from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
+import { lineTaxesOf } from "./line-taxes";
 import { getAllSettings } from "./settings.service";
 
 function round2(n: number): number {
@@ -87,8 +88,19 @@ export function applyLateFees(): number {
       );
 
       const items = db
-        .query("SELECT quantity, unit_price, tax_rate FROM invoice_items WHERE invoice_id = ?")
-        .all(inv.id) as { quantity: number; unit_price: number; tax_rate: number }[];
+        .query(
+          "SELECT id, quantity, unit_price, tax_id, tax_rate, tax_amount FROM invoice_items WHERE invoice_id = ?",
+        )
+        .all(inv.id) as {
+        id: string;
+        quantity: number;
+        unit_price: number;
+        tax_id: string | null;
+        tax_rate: number;
+        tax_amount: number;
+      }[];
+      // A line with a combined tax is priced with each of its parts.
+      const taxes = lineTaxesOf("invoice", items);
       // Lines are stored net; tax-inclusive ones are priced from their gross
       // price again, so their tax stays what it was.
       const inclusive = inv.prices_include_tax === 1;
@@ -97,6 +109,7 @@ export function applyLateFees(): number {
           quantity: i.quantity,
           unit_price: inclusive ? grossUnitPrice(i.unit_price, i.tax_rate) : i.unit_price,
           tax_rate: i.tax_rate,
+          tax_rates: taxes.get(i.id)?.map((tax) => tax.tax_rate),
         })),
         inv.discount_type,
         inv.discount_value,

@@ -54,3 +54,43 @@ describe("computeTotals", () => {
     expect(totals.total).toBe(50);
   });
 });
+
+describe("computeTotals with a combined tax", () => {
+  // Quebec: GST 5 % and QST 9.975 %, each on the line amount.
+  const book = {
+    quantity: 1,
+    unit_price: 26.99,
+    tax_id: "gst-qst",
+    tax_rate: 14.975,
+    taxes: [
+      { tax_id: "gst", tax_rate: 5 },
+      { tax_id: "qst", tax_rate: 9.975 },
+    ],
+  };
+
+  test("each tax gets its own row, worked out on the line amount", () => {
+    const totals = computeTotals([book], false, "", 0);
+    expect(totals.taxLines.map((l) => l.taxId)).toEqual(["gst", "qst"]);
+    expect(totals.taxLines[0].amount).toBeCloseTo(1.3495, 6);
+    expect(totals.taxLines[1].amount).toBeCloseTo(2.6922525, 6);
+    expect(totals.total).toBeCloseTo(31.03, 2);
+  });
+
+  test("a tax on its own and the same tax in a combined one share a row", () => {
+    const totals = computeTotals(
+      [book, { quantity: 1, unit_price: 10, tax_id: "gst", tax_rate: 5 }],
+      false,
+      "",
+      0,
+    );
+    expect(totals.taxLines.map((l) => l.taxId)).toEqual(["gst", "qst"]);
+    expect(totals.taxLines[0].amount).toBeCloseTo(1.8495, 6);
+  });
+
+  test("gross prices take the net out at the combined rate", () => {
+    const totals = computeTotals([{ ...book, unit_price: 31.03 }], true, "", 0);
+    expect(totals.subtotal).toBeCloseTo(26.99, 2);
+    expect(totals.tax).toBeCloseTo(4.04, 2);
+    expect(totals.total).toBeCloseTo(31.03, 6);
+  });
+});
