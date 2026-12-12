@@ -6,6 +6,7 @@ import { seedDemoData } from "../database/seed";
 import { isEmailConfigured, sendEmail, testConnection } from "../services/email.service";
 import { EMAIL_TEMPLATE_KEYS } from "../services/email-templates";
 import { getGateway } from "../services/payment-gateways/registry";
+import { createDefaultRule } from "../services/reminder.service";
 import { resetDemoData } from "../services/scheduler";
 import {
   getAllSettings,
@@ -379,6 +380,11 @@ settings.put("/", async (c) => {
   }
 
   updateSettings(filtered);
+  // The first-run setup just finished: the workspace gets its first reminder
+  // rule now, when the language it works in is known.
+  if (filtered.onboarding_completed === "true" && current.onboarding_completed !== "true") {
+    createDefaultRule(filtered.locale ?? current.locale);
+  }
   if (typeof defaultTaxId === "string") setDefaultTaxDefinition(defaultTaxId || null);
   for (const { kind, next, pattern } of nextSequences) setNextSequence(kind, next, pattern);
   const data = stripInternalSettings(getAllSettings());

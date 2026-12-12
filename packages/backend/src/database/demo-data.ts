@@ -7,7 +7,7 @@ import { createInvoice, getInvoice } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
 import { convertQuoteToInvoices, convertToInvoice, createQuote } from "../services/quote.service";
 import { createRecurring } from "../services/recurring.service";
-import { createRule } from "../services/reminder.service";
+import { createRule, removeUntouchedDefaultRule } from "../services/reminder.service";
 import { createTaxDefinition } from "../services/tax.service";
 import { logger } from "../utils/logger";
 import { getDb } from "./connection";
@@ -1147,6 +1147,8 @@ function seedAll(): Record<string, number> {
   }
 
   // ── Reminder rules and what they already sent ────────────────────────────
+  // The sample schedule takes the place of the one rule a new workspace has.
+  removeUntouchedDefaultRule();
   const ruleIds: Record<string, string> = {};
   for (const { key, ...rule } of REMINDER_RULES) {
     ruleIds[key] = createRule({ ...rule, is_active: true }).id;

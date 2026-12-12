@@ -108,6 +108,85 @@ export function deleteRule(id: string): boolean {
   })();
 }
 
+/**
+ * The rule a new workspace starts with: one reminder a week after the due
+ * date, late enough for a bank transfer made on the last day to have arrived.
+ * The words match what the rule editor offers for an overdue rule, in the
+ * languages the app speaks.
+ */
+const DEFAULT_RULE = { type: "after_due", days_offset: 7, view_condition: "any" } as const;
+
+const DEFAULT_RULE_TEXT: Record<string, { name: string; subject: string; body: string }> = {
+  en: {
+    name: "Overdue reminder",
+    subject: "Overdue: invoice {{invoice_number}}",
+    body: "Hi {{customer_name}},\n\nInvoice {{invoice_number}} for {{amount_due}} was due on {{due_date}} and is still open. If you have already paid, please ignore this email.\n\nThanks!",
+  },
+  tr: {
+    name: "Vadesi geçen fatura hatırlatması",
+    subject: "Vadesi geçti: {{invoice_number}} numaralı fatura",
+    body: "Merhaba {{customer_name}},\n\n{{amount_due}} tutarındaki {{invoice_number}} numaralı faturanın son ödeme tarihi {{due_date}} idi ve fatura hâlâ açık. Ödemeyi yaptıysanız bu e-postayı dikkate almayın.\n\nTeşekkürler!",
+  },
+  de: {
+    name: "Zahlungserinnerung",
+    subject: "Überfällig: Rechnung {{invoice_number}}",
+    body: "Hallo {{customer_name}},\n\ndie Rechnung {{invoice_number}} über {{amount_due}} war am {{due_date}} fällig und ist noch offen. Falls Sie bereits bezahlt haben, betrachten Sie diese E-Mail bitte als gegenstandslos.\n\nVielen Dank!",
+  },
+  es: {
+    name: "Recordatorio de factura vencida",
+    subject: "Vencida: factura {{invoice_number}}",
+    body: "Hola, {{customer_name}}:\n\nLa factura {{invoice_number}} por {{amount_due}} venció el {{due_date}} y sigue pendiente. Si ya la ha pagado, ignore este correo.\n\n¡Gracias!",
+  },
+  fr: {
+    name: "Rappel de facture en retard",
+    subject: "En retard : facture {{invoice_number}}",
+    body: "Bonjour {{customer_name}},\n\nLa facture {{invoice_number}} d'un montant de {{amount_due}} était due le {{due_date}} et reste impayée. Si vous l'avez déjà réglée, vous pouvez ignorer cet e-mail.\n\nMerci !",
+  },
+};
+
+/**
+ * Gives a workspace its first reminder rule, worded in the language of
+ * `locale` (such as "de-DE"; English for a language the app does not speak).
+ * Does nothing once any rule exists, so it never adds to a schedule somebody
+ * set up. Called when the first-run setup finishes, which is when the
+ * language is known.
+ */
+export function createDefaultRule(locale?: string | null): ReminderRule | null {
+  if (getDb().query("SELECT 1 FROM reminder_rules LIMIT 1").get()) return null;
+  const lang = (locale || "en").slice(0, 2).toLowerCase();
+  const text = DEFAULT_RULE_TEXT[lang] ?? DEFAULT_RULE_TEXT.en;
+  return createRule({
+    ...DEFAULT_RULE,
+    name: text.name,
+    email_subject: text.subject,
+    email_body: text.body,
+    is_active: true,
+  });
+}
+
+/**
+ * Removes the default rule while it is still as created and has sent
+ * nothing. The sample data brings a fuller schedule, and the two together
+ * would remind about the same invoice twice on one day.
+ */
+export function removeUntouchedDefaultRule(): void {
+  const db = getDb();
+  const texts = Object.values(DEFAULT_RULE_TEXT);
+  for (const rule of listRules()) {
+    const untouched =
+      rule.type === DEFAULT_RULE.type &&
+      rule.days_offset === DEFAULT_RULE.days_offset &&
+      rule.view_condition === DEFAULT_RULE.view_condition &&
+      texts.some(
+        (t) =>
+          t.name === rule.name && t.subject === rule.email_subject && t.body === rule.email_body,
+      );
+    if (!untouched) continue;
+    if (db.query("SELECT 1 FROM reminder_log WHERE rule_id = ? LIMIT 1").get(rule.id)) continue;
+    db.run("DELETE FROM reminder_rules WHERE id = ?", [rule.id]);
+  }
+}
+
 export function getReminderLog(invoiceId: string) {
   const db = getDb();
   return db

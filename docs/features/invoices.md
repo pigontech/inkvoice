@@ -95,6 +95,20 @@ gets when you send it.
   the invoice, so then the PDF starts off and **Attach PDF** adds it. Without a renderer the
   invoice is not attached: the email links to it online.
 
+## Payment Reminders
+
+Reminder rules (**Settings > Reminders**) email a customer on their own before, on or after an
+invoice's due date. Each rule has its own subject and text, and can be limited to invoices the
+customer has or has not opened.
+
+A new install starts with one rule, **Overdue reminder**, which goes out seven days after the due
+date and is worded in the language you pick in the first-run setup. Change it, switch it off or
+delete it as you like. An install that was set up before this rule existed keeps the rules it has
+and gets none added.
+
+Reminders only go out when email is set up, to customers that have an email address, and once per
+rule and invoice. Paid, voided and draft invoices are never reminded about.
+
 ## Early Payment Discount (Skonto)
 
 An invoice can offer a discount for paying early:
