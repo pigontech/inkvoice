@@ -13,6 +13,7 @@ import "@/hooks/use-unsaved-changes";
 import Login from "@/pages/Login";
 import { getRoutes } from "@/route-registry";
 import { useAuthStore } from "@/stores/auth.store";
+import { useDisplayFormatsStore } from "@/stores/display-formats.store";
 import { useSettingsStore } from "@/stores/settings.store";
 import { useUpgradeStore } from "@/stores/upgrade.store";
 
@@ -52,9 +53,11 @@ function ProtectedRoute({
   const { user, isLoading } = useAuthStore();
   const settings = useSettingsStore((s) => s.settings);
   const settingsLoading = useSettingsStore((s) => s.isLoading);
+  // Dates and amounts follow the formats from Settings, so pages wait for them.
+  const formatsReady = useDisplayFormatsStore((s) => s.ready);
   const location = useLocation();
 
-  if (isLoading || (user && settingsLoading)) {
+  if (isLoading || (user && (settingsLoading || !formatsReady))) {
     return (
       <div className="min-h-screen flex items-center justify-center" role="status">
         <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
@@ -157,6 +160,7 @@ function App() {
   const checkAuth = useAuthStore((s) => s.checkAuth);
   const user = useAuthStore((s) => s.user);
   const fetchSettings = useSettingsStore((s) => s.fetchSettings);
+  const applyDisplayFormats = useDisplayFormatsStore((s) => s.apply);
 
   useEffect(() => {
     checkAuth();
@@ -168,9 +172,15 @@ function App() {
   useEffect(() => {
     api
       .getPublicConfig()
-      .then((res) => setInstallPalette(res.data.default_palette))
-      .catch(() => {});
-  }, []);
+      .then((res) => {
+        setInstallPalette(res.data.default_palette);
+        applyDisplayFormats(res.data.display_formats);
+      })
+      .catch(() => applyDisplayFormats(null));
+    // A config that never answers must not hold the app back.
+    const fallback = setTimeout(() => useDisplayFormatsStore.getState().giveUp(), 4000);
+    return () => clearTimeout(fallback);
+  }, [applyDisplayFormats]);
 
   // Settings drive the onboarding redirect, so refresh whenever the user changes.
   useEffect(() => {

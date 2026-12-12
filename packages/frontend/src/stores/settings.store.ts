@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api } from "@/api/client";
+import { useDisplayFormatsStore } from "@/stores/display-formats.store";
 
 interface SettingsState {
   settings: Record<string, string>;
@@ -15,6 +16,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     try {
       const res = await api.getSettings();
       set({ settings: res.data, isLoading: false });
+      // Saving Settings refetches them, so screens pick up a new format at once.
+      useDisplayFormatsStore.getState().apply(res.data);
     } catch {
       set({ isLoading: false });
     }

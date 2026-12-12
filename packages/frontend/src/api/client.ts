@@ -759,6 +759,8 @@ export const api = {
         oidc_provider_name: string | null;
         /** The install-wide color theme. Absent on servers older than the setting. */
         default_palette?: string;
+        /** The date and number formats from Settings. Absent on older servers. */
+        display_formats?: { date_format: string | null; number_format: string | null };
         /** Sign-in options; password_reset is absent on older servers. */
         auth?: { password_reset?: boolean };
         /** Optional server features; pdf_download means GET .../pdf routes print PDFs. */
