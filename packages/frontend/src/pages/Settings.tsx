@@ -359,6 +359,7 @@ export default function Settings() {
     { token: "{SEQ4}", description: t("settings.token_seq4") },
     { token: "{SEQ}", description: t("settings.token_seq") },
     { token: "{RAND4}", description: t("settings.token_rand4") },
+    { token: "{CUSTOMER}", description: t("settings.token_customer") },
   ];
   const stripeConfigured = settings.stripe_configured === "true";
   const paypalConfigured = settings.paypal_configured === "true";

@@ -323,7 +323,10 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
   const id = db.transaction(() => {
     if (ownNumber) assertQuoteNumberFree(ownNumber);
     const quoteId = crypto.randomBytes(16).toString("hex");
-    const quoteNumber = ownNumber || generateQuoteNumber();
+    const customer = db.query("SELECT name FROM customers WHERE id = ?").get(data.customer_id) as {
+      name: string;
+    } | null;
+    const quoteNumber = ownNumber || generateQuoteNumber(customer?.name);
 
     // Totals use the same rate each line is stored with. Tax-inclusive lines
     // are stored net, as on invoices.

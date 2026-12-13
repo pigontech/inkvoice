@@ -42,8 +42,13 @@ export function numberPattern(kind: NumberKind, pattern?: string): string {
  * counted under, so it comes from the rendered text, not the raw pattern: a
  * pattern like "AN-{RAND4}-{SEQ4}" looks its sequence up against the number it
  * is actually about to produce instead of the literal "AN-{RAND4}-".
+ * {CUSTOMER} is the customer's initials, such as "AWC" for Acme Widgets
+ * Company; without a customer (a Settings preview) it stays as it is.
  */
-function renderTokens(pattern: string): {
+function renderTokens(
+  pattern: string,
+  customerName?: string,
+): {
   text: string;
   seq: { token: string; prefix: string; pad: number } | null;
 } {
@@ -55,6 +60,12 @@ function renderTokens(pattern: string): {
   text = text.replace("{MM}", String(now.getMonth() + 1).padStart(2, "0"));
   text = text.replace("{DD}", String(now.getDate()).padStart(2, "0"));
   text = text.replace("{RAND4}", String(Math.floor(Math.random() * 10000)).padStart(4, "0"));
+  if (customerName !== undefined) {
+    const initials = (customerName.match(/[\p{L}]+/gu) ?? [])
+      .map((word) => word[0].toUpperCase())
+      .join("");
+    text = text.replace("{CUSTOMER}", initials);
+  }
 
   const match = text.match(/\{SEQ(\d*)\}/);
   if (!match) return { text, seq: null };
@@ -84,23 +95,23 @@ function startFor(kind: NumberKind, prefix: string): number {
   return digits ? parseInt(digits[0], 10) : 0;
 }
 
-function renderPattern(kind: NumberKind, pattern: string): string {
-  const { text, seq } = renderTokens(pattern);
+function renderPattern(kind: NumberKind, pattern: string, customerName?: string): string {
+  const { text, seq } = renderTokens(pattern, customerName);
   if (!seq) return text;
   const next = Math.max(KINDS[kind].nextSequence(seq.prefix), startFor(kind, seq.prefix));
   return text.replace(seq.token, padSequence(next, seq.pad));
 }
 
-export function generateInvoiceNumber(): string {
-  return renderPattern("invoice", numberPattern("invoice"));
+export function generateInvoiceNumber(customerName?: string): string {
+  return renderPattern("invoice", numberPattern("invoice"), customerName);
 }
 
-export function generateCreditNoteNumber(): string {
-  return renderPattern("credit_note", numberPattern("credit_note"));
+export function generateCreditNoteNumber(customerName?: string): string {
+  return renderPattern("credit_note", numberPattern("credit_note"), customerName);
 }
 
-export function generateQuoteNumber(): string {
-  return renderPattern("quote", numberPattern("quote"));
+export function generateQuoteNumber(customerName?: string): string {
+  return renderPattern("quote", numberPattern("quote"), customerName);
 }
 
 export interface NumberSequence {

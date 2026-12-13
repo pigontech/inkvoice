@@ -120,6 +120,38 @@ describe("invoice-number pattern tokens", () => {
   });
 });
 
+describe("customer token", () => {
+  test("CUSTOMER is the customer's initials, one letter per word", () => {
+    updateSettings({ invoice_number_pattern: "{CUSTOMER}-{SEQ4}" });
+    expect(generateInvoiceNumber("Acme Widgets Company")).toBe("AWC-0001");
+    expect(generateInvoiceNumber("acme")).toBe("A-0001");
+    expect(generateInvoiceNumber("O'Brien & Sons")).toBe("OBS-0001");
+  });
+
+  test("the sequence counts per customer, like any other prefix", () => {
+    const db = getDb();
+    const custId = crypto.randomBytes(16).toString("hex");
+    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [custId, "Acme Widgets Company"]);
+    const invId = crypto.randomBytes(16).toString("hex");
+    db.run(
+      "INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date) VALUES (?, ?, ?, 'sent', '2026-01-01')",
+      [invId, "AWC-0001", custId],
+    );
+
+    updateSettings({ invoice_number_pattern: "{CUSTOMER}-{SEQ4}" });
+    expect(generateInvoiceNumber("Acme Widgets Company")).toBe("AWC-0002");
+    expect(generateInvoiceNumber("Beta Ltd")).toBe("BL-0001");
+
+    db.run("DELETE FROM invoices WHERE id = ?", [invId]);
+    db.run("DELETE FROM customers WHERE id = ?", [custId]);
+  });
+
+  test("without a customer the token stays, as in a Settings preview", () => {
+    updateSettings({ invoice_number_pattern: "{CUSTOMER}-{SEQ4}" });
+    expect(generateInvoiceNumber()).toBe("{CUSTOMER}-0001");
+  });
+});
+
 describe("sequence rollover and isolation", () => {
   test("sequence resets when prefix differs (e.g. year change)", () => {
     const db = getDb();

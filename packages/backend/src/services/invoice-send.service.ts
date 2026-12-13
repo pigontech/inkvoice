@@ -137,7 +137,7 @@ export function invoiceEmailDraft(
   const settings = getAllSettings();
 
   const number = isDraftNumber(invoice.invoice_number)
-    ? generateInvoiceNumber()
+    ? generateInvoiceNumber(invoice.customer?.name)
     : invoice.invoice_number;
   // Sending publishes a draft or a shareable invoice; others keep what they have.
   const publishes =

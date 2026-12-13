@@ -1293,7 +1293,8 @@
     "token_day": "día",
     "token_seq4": "número de 4 dígitos",
     "token_seq": "número",
-    "token_rand4": "4 dígitos aleatorios"
+    "token_rand4": "4 dígitos aleatorios",
+    "token_customer": "iniciales del cliente"
   },
   "users": {
     "title": "Usuarios",

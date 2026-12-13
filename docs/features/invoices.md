@@ -37,9 +37,11 @@ the invoice number, service date, currency, language, template, tags and early p
 A draft has a temporary number (`DRAFT-…`) and gets its real number when it is sent, from the
 pattern under **Settings › Invoicing › Number patterns**, such as `INV-{YYYY}-{SEQ4}`. Click a
 token below the patterns to put it where the cursor is: `{YYYY}`, `{YY}`, `{MM}` and `{DD}` for
-the date, `{SEQ4}` for a sequence padded to four digits (`{SEQ}` unpadded) and `{RAND4}` for four
-random digits. The sequence continues from the highest number in use that starts the same way,
-so it starts over when the text before it changes, such as in a new year.
+the date, `{SEQ4}` for a sequence padded to four digits (`{SEQ}` unpadded), `{RAND4}` for four
+random digits and `{CUSTOMER}` for the customer's initials, so `{CUSTOMER}-{SEQ4}` numbers an
+invoice for Acme Widgets Company `AWC-0001`. The sequence continues from the highest number in
+use that starts the same way, so it starts over when the text before it changes, such as in a
+new year.
 
 **Next number** beside each pattern sets where the sequence goes on, for continuing from the tool
 you used before: enter `457` and the next invoice is `INV-2026-0457`. It can't go below a number
