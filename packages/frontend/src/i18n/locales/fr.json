@@ -1490,6 +1490,7 @@
     "bcc_hint": "Séparez les adresses par des virgules.",
     "bcc_invalid": "Vérifiez les adresses et séparez-les par des virgules.",
     "bcc_too_many": "{{count}} adresses au maximum.",
+    "bcc_global": "Ajoutée automatiquement : {{addresses}}",
     "from_template": "Depuis le modèle d’e-mail",
     "attachments": "Pièces jointes",
     "no_attachments": "Aucun fichier joint.",

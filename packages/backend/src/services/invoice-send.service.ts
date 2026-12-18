@@ -146,6 +146,8 @@ export interface InvoiceEmailDraft {
   einvoice_file: { name: string; type: "pdf" | "xml" } | null;
   /** The invoice as a PDF, when a renderer is set up; null when the email can't carry one. */
   pdf_file: { name: string } | null;
+  /** The global BCC setting the send will add; empty when none is set. */
+  global_bcc: string[];
 }
 
 /**
@@ -193,6 +195,7 @@ export function invoiceEmailDraft(
     body: email.text,
     einvoice_file: einvoiceFile,
     pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(number) } : null,
+    global_bcc: parseAddressList(settings.email_bcc ?? "") ?? [],
   };
 }
 

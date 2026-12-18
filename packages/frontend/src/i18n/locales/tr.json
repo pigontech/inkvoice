@@ -1490,6 +1490,7 @@
     "bcc_hint": "Adresleri virgülle ayırın.",
     "bcc_invalid": "Adresleri kontrol edin ve virgülle ayırın.",
     "bcc_too_many": "En fazla {{count}} adres ekleyebilirsiniz.",
+    "bcc_global": "Otomatik olarak eklenir: {{addresses}}",
     "from_template": "E-posta şablonundan",
     "attachments": "Ekler",
     "no_attachments": "Ekli dosya yok.",

@@ -318,6 +318,11 @@ export function SendInvoiceDialog({
               }}
               placeholder="archive@example.com"
             />
+            {(draft?.global_bcc?.length ?? 0) > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t("send_dialog.bcc_global", { addresses: draft!.global_bcc!.join(", ") })}
+              </p>
+            )}
           </FormField>
           <FormField label={t("send_dialog.subject")}>
             <Input

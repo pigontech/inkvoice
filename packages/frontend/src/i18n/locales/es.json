@@ -1490,6 +1490,7 @@
     "bcc_hint": "Direcciones separadas por comas.",
     "bcc_invalid": "Hay una dirección no válida. Las direcciones van separadas por comas.",
     "bcc_too_many": "Se admiten como máximo {{count}} direcciones.",
+    "bcc_global": "Se añade automáticamente: {{addresses}}",
     "from_template": "De la plantilla de correo",
     "attachments": "Adjuntos",
     "no_attachments": "Sin archivos adjuntos.",

@@ -179,6 +179,8 @@ export interface EmailDraft {
   einvoice_file?: { name: string; type: "pdf" | "xml" } | null;
   /** The document as a PDF, when the server has a renderer; null when it can't attach one. */
   pdf_file?: { name: string } | null;
+  /** The global BCC setting the send will add; empty when none is set. */
+  global_bcc?: string[];
 }
 
 export interface SepaSetupCheck {

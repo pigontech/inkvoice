@@ -221,6 +221,23 @@ describe("invoice email draft", () => {
     }
   });
 
+  test("the draft reveals the global BCC the send will add", async () => {
+    const inv = newDraft();
+    expect((await emailDraft("invoices", inv.id)).global_bcc).toEqual([]);
+    updateSettings({ email_bcc: "archive@draft.test, boss@draft.test" });
+    try {
+      expect((await emailDraft("invoices", inv.id)).global_bcc).toEqual([
+        "archive@draft.test",
+        "boss@draft.test",
+      ]);
+      // An unreadable list stays hidden rather than showing junk.
+      updateSettings({ email_bcc: "not-an-address" });
+      expect((await emailDraft("invoices", inv.id)).global_bcc).toEqual([]);
+    } finally {
+      updateSettings({ email_bcc: "" });
+    }
+  });
+
   test("404s for a missing invoice", async () => {
     expect((await post("/api/v1/invoices/nope/email-draft", {})).status).toBe(404);
   });
@@ -344,6 +361,7 @@ describe("quote email", () => {
     const quote = newQuote();
     updateSettings({ email_bcc: "archive@draft.test" });
     try {
+      expect((await emailDraft("quotes", quote.id)).global_bcc).toEqual(["archive@draft.test"]);
       sent.length = 0;
       const res = await post(`/api/v1/quotes/${quote.id}/send`, { bcc: "boss@draft.test" });
       expect(res.status).toBe(200);

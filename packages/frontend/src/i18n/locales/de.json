@@ -1490,6 +1490,7 @@
     "bcc_hint": "Mehrere Adressen durch Kommas trennen.",
     "bcc_invalid": "Bitte prüfen Sie die Adressen und trennen Sie sie durch Kommas.",
     "bcc_too_many": "Höchstens {{count}} Adressen möglich.",
+    "bcc_global": "Wird automatisch ergänzt: {{addresses}}",
     "from_template": "Aus der E-Mail-Vorlage",
     "attachments": "Anhänge",
     "no_attachments": "Keine Dateien angehängt.",
