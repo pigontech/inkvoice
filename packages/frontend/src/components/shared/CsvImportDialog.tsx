@@ -19,6 +19,7 @@ import {
 } from "@/lib/csv-samples";
 import { formatApiError } from "@/lib/format-api-error";
 import { cn } from "@/lib/utils";
+import { BackupImportPanel } from "./BackupImportPanel";
 
 const TITLE_KEYS: Record<Resource, string> = {
   customers: "import.title_customers",
@@ -74,10 +75,13 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // Invoices can also come from a Crater or InvoiceShelf backup.
+  const [source, setSource] = useState<"csv" | "backup">("csv");
 
   // Reset state every time the dialog re-opens
   useEffect(() => {
     if (!open) {
+      setSource("csv");
       setStep("upload");
       setFile(null);
       setCsvText("");
@@ -173,14 +177,52 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
   const missingFields = REQUIRED_FIELDS[resource].filter((f) => !mappedFields.includes(f));
   const isMappingValid = missingFields.length === 0;
 
+  const sourceSwitch =
+    resource === "invoices" ? (
+      <fieldset className="space-y-1.5">
+        <legend className="text-sm font-medium mb-1.5">{t("import.source_label")}</legend>
+        <div className="flex flex-wrap gap-2">
+          {(["csv", "backup"] as const).map((value) => (
+            <label
+              key={value}
+              className={cn(
+                "flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                source === value && "border-primary bg-primary/5",
+              )}
+            >
+              <input
+                type="radio"
+                name="import-source"
+                value={value}
+                className="sr-only"
+                checked={source === value}
+                disabled={busy}
+                onChange={() => setSource(value)}
+              />
+              {t(value === "csv" ? "import.source_csv" : "import.source_backup")}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    ) : null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className={source === "backup" ? "sm:max-w-3xl" : "sm:max-w-2xl"}>
         <DialogHeader>
           <DialogTitle>{t(TITLE_KEYS[resource])}</DialogTitle>
         </DialogHeader>
 
-        {step === "upload" && (
+        {source === "backup" && (
+          <BackupImportPanel
+            sourceSwitch={sourceSwitch}
+            onCancel={() => onOpenChange(false)}
+            onClose={() => onOpenChange(false)}
+            onImported={onImported}
+          />
+        )}
+
+        {source === "csv" && step === "upload" && (
           // A file dropped anywhere here is taken, not opened by the browser.
           <div
             className="space-y-4"
@@ -201,6 +243,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
               if (dropped) handleFileSelect(dropped);
             }}
           >
+            {sourceSwitch}
             <p className="text-sm text-muted-foreground">{t("import.upload_description")}</p>
             {resource === "invoices" && (
               <p className="text-sm text-muted-foreground">{t("import.invoices_hint")}</p>
@@ -251,7 +294,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           </div>
         )}
 
-        {step === "map" && preview && (
+        {source === "csv" && step === "map" && preview && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {t("import.map_description", {
@@ -310,7 +353,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           </div>
         )}
 
-        {step === "preview" && dryRun && (
+        {source === "csv" && step === "preview" && dryRun && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm">
               <CheckCircle2 className="h-5 w-5 text-success" />
@@ -362,7 +405,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           </div>
         )}
 
-        {step === "done" && result && (
+        {source === "csv" && step === "done" && result && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm">
               <CheckCircle2 className="h-5 w-5 text-success" />
@@ -376,38 +419,40 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           </div>
         )}
 
-        <DialogFooter>
-          {step === "upload" && (
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              {t("common.cancel")}
-            </Button>
-          )}
-          {step === "map" && (
-            <>
-              <Button variant="outline" onClick={() => setStep("upload")}>
-                {t("common.back")}
+        {source === "csv" && (
+          <DialogFooter>
+            {step === "upload" && (
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                {t("common.cancel")}
               </Button>
-              <Button disabled={!isMappingValid || busy} onClick={handleDryRun}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                {t("import.preview_button")}
-              </Button>
-            </>
-          )}
-          {step === "preview" && dryRun && (
-            <>
-              <Button variant="outline" onClick={() => setStep("map")}>
-                {t("common.back")}
-              </Button>
-              <Button disabled={dryRun.would_create === 0 || busy} onClick={handleConfirmImport}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                {t("import.confirm_button", { count: String(dryRun.would_create) })}
-              </Button>
-            </>
-          )}
-          {step === "done" && (
-            <Button onClick={() => onOpenChange(false)}>{t("common.close")}</Button>
-          )}
-        </DialogFooter>
+            )}
+            {step === "map" && (
+              <>
+                <Button variant="outline" onClick={() => setStep("upload")}>
+                  {t("common.back")}
+                </Button>
+                <Button disabled={!isMappingValid || busy} onClick={handleDryRun}>
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  {t("import.preview_button")}
+                </Button>
+              </>
+            )}
+            {step === "preview" && dryRun && (
+              <>
+                <Button variant="outline" onClick={() => setStep("map")}>
+                  {t("common.back")}
+                </Button>
+                <Button disabled={dryRun.would_create === 0 || busy} onClick={handleConfirmImport}>
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  {t("import.confirm_button", { count: String(dryRun.would_create) })}
+                </Button>
+              </>
+            )}
+            {step === "done" && (
+              <Button onClick={() => onOpenChange(false)}>{t("common.close")}</Button>
+            )}
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

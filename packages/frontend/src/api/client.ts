@@ -1088,6 +1088,26 @@ export const api = {
       body: JSON.stringify({ tags }),
     }),
 
+  // Crater / InvoiceShelf backup import: the zip goes with each step.
+  previewBackupImport: (file: File, companyId?: string) => {
+    const formData = new FormData();
+    formData.append("backup", file);
+    if (companyId) formData.append("company_id", companyId);
+    return request<{ success: boolean; data: BackupImportPreview }>(
+      "/invoices/import/backup/preview",
+      { method: "POST", body: formData },
+    );
+  },
+  runBackupImport: (file: File, companyId?: string) => {
+    const formData = new FormData();
+    formData.append("backup", file);
+    if (companyId) formData.append("company_id", companyId);
+    return request<{ success: boolean; data: BackupImportPreview & { imported: boolean } }>(
+      "/invoices/import/backup",
+      { method: "POST", body: formData },
+    );
+  },
+
   // CSV Import
   previewCsvImport: async (
     resource: "customers" | "products" | "expenses" | "invoices",
@@ -1377,3 +1397,65 @@ export const api = {
       body: JSON.stringify(data),
     }),
 };
+
+// ---- Backup import (Crater, InvoiceShelf) ----------------------------------
+
+export interface BackupImportCounts {
+  customers: number;
+  products: number;
+  invoices: number;
+  payments: number;
+  quotes: number;
+  recurring: number;
+  expenses: number;
+}
+
+export interface BackupImportCompany {
+  id: string;
+  name: string;
+  currency: string | null;
+  counts: { customers: number; invoices: number; quotes: number; expenses: number };
+}
+
+export interface BackupImportDifference {
+  kind: "invoice" | "quote" | "recurring" | "expense";
+  number: string;
+  currency: string;
+  field: "total" | "open" | "amount" | "missing";
+  source: number | null;
+  inkvoice: number | null;
+  reason:
+    | "compound_tax"
+    | "payments_mismatch"
+    | "number_taken"
+    | "in_trash"
+    | "unsupported_frequency"
+    | "no_customer"
+    | null;
+}
+
+export interface BackupImportPreview {
+  source: {
+    app: "crater" | "invoiceshelf";
+    version: string | null;
+    dialect: "mysql" | "postgres" | "sqlite";
+    payment_shape: "invoice_column" | "allocations";
+  };
+  companies: BackupImportCompany[];
+  needs_company: boolean;
+  company: BackupImportCompany | null;
+  counts: { source: BackupImportCounts; inkvoice: BackupImportCounts } | null;
+  totals: {
+    currency: string;
+    source_revenue: number;
+    inkvoice_revenue: number;
+    source_open: number;
+    inkvoice_open: number;
+  }[];
+  differences: BackupImportDifference[];
+  will_create: BackupImportCounts & { taxes: number };
+  existing: { invoices: number; quotes: number; recurring: number; expenses: number };
+  rounding_adjusted: number;
+  warnings: { code: string; count: number; detail?: string }[];
+  can_import: boolean;
+}

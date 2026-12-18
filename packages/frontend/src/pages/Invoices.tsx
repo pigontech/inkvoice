@@ -384,7 +384,7 @@ export default function Invoices() {
           <PageAction
             variant="outline"
             icon={Upload}
-            label={t("import.import_button")}
+            label={t("import.import_button_invoices")}
             onClick={() => setImportOpen(true)}
           />
         )}
