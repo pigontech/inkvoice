@@ -1,6 +1,6 @@
 # Migrate from Crater to Inkvoice
 
-Inkvoice reads the backup zip that Crater makes under **Settings → Backup** and imports your customers, products, invoices, payments, estimates, recurring invoices and expenses from it. Before anything is saved it shows what it will add and checks the counts, the invoiced total and the open balance against the backup. If anything does not match, it shows the rows that differ and imports nothing.
+Inkvoice reads the backup zip that Crater makes under **Settings → Backup** and imports your customers, products, invoices, payments, estimates, recurring invoices and expenses from it. Before anything is saved it shows what it will add and checks the counts, the invoiced total and the open balance against the backup. If an invoice, quote, recurring invoice or expense would come out with a different amount, it lists those rows and imports nothing. What comes across in another form, such as two customers with the same name becoming one, is listed as a warning.
 
 The same import reads InvoiceShelf backups, version 2.x and 3.x. See [Coming from InvoiceShelf](#coming-from-invoiceshelf).
 
@@ -9,7 +9,7 @@ The same import reads InvoiceShelf backups, version 2.x and 3.x. See [Coming fro
 Crater's last release, [6.0.6](https://github.com/crater-invoice-inc/crater/releases), came out in March 2022. If it still does what you need, there is no rush. Check these first, because Crater does some things Inkvoice does not:
 
 - **Several companies in one install.** Crater keeps many companies side by side. Inkvoice is one business per install. You import one company at a time, and each company you want to keep separate needs its own Inkvoice install.
-- **Custom fields.** Inkvoice has none. Their values are kept, written into the notes of the customer, invoice, estimate or expense they belong to.
+- **Custom fields.** Inkvoice has none. Their values are kept, written into the notes of the customer, invoice, estimate, payment or expense they belong to.
 - **Compound taxes** (a tax charged on top of another tax). Inkvoice can put several taxes on one line, but each is charged on the net amount. An invoice with a compound tax next to another tax does not match and stops the import (see [Import and preview](#_3-import-and-preview)).
 - **Databases.** Crater runs on MySQL, PostgreSQL or SQLite. Inkvoice uses SQLite only.
 - **Languages.** Crater's interface comes in 30 languages. Inkvoice's is in English, German, Turkish, Spanish and French.
@@ -49,7 +49,7 @@ Import into a fresh install if you can. Records already in Inkvoice are kept, an
 4. Read the preview:
    - **Records:** how many customers, products, invoices, payments, quotes, recurring invoices and expenses the backup holds, next to how many Inkvoice will have after the import.
    - **Totals per currency:** the invoiced total and the open balance in the backup next to the same numbers in Inkvoice. Drafts are left out.
-   - **Warnings:** things that come across in a different form, such as a receipt missing from the zip.
+   - **Warnings:** things that come across in a different form or not at all, such as customers with the same name merged into one, a payment that belongs to no invoice (not imported), or a receipt missing from the zip.
 5. If every count and total matches, click **Import**. The whole import is saved in one step: if anything fails halfway, nothing is saved.
 
 If a row would differ, the preview lists each one with the value in the backup and the value it would have in Inkvoice, and the **Import** button stays off. The usual reasons are a compound tax, an invoice number that is already used by a different invoice in Inkvoice, or a recurring frequency Inkvoice cannot repeat. Fix the record in Crater and make a new backup, or change or delete the clashing record in Inkvoice, then drop the zip again.
@@ -90,7 +90,7 @@ Each schedule uses a draft invoice as its template. It shows in the invoice list
 | Invoice | Invoice, with its number, dates, currency and exchange rate, lines, discount, notes and status. A line discount lowers the line's unit price. Custom fields go into the invoice notes. |
 | Tax per item | Taxes on each line. A document discount is taken off after tax, as Crater does, as an untaxed "Discount" line. |
 | Draft / Sent / Viewed / Completed | Draft, sent, sent and paid. Partly paid invoices show what is still open. |
-| Payment | Payment on its invoice, with its date, amount and method. The Crater payment number becomes the payment reference. A payment with no invoice is not imported and is listed as a warning. |
+| Payment | Payment on its invoice, with its date, amount, method and notes. The Crater payment number becomes the payment reference, and custom fields go into the notes. A payment with no invoice is not imported and is listed as a warning. |
 | Payment mode | The nearest Inkvoice method: cash, check, card, bank transfer or other. |
 | Estimate | Quote, with its number and status (sent, accepted, rejected, expired). |
 | Recurring invoice | Recurring invoice, paused, with Crater's frequency and next date. A schedule that runs more than once a day becomes daily. |

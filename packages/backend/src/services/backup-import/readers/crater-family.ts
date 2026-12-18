@@ -365,6 +365,11 @@ export function readCompanyData(
       amount,
       method: method ? str(method.name) : null,
       notes: htmlToText(str(payment.notes)),
+      // InvoiceShelf 3.x may name the model customer_payment.
+      customFields: [
+        ...customFields("payment", id(payment.id) ?? ""),
+        ...customFields("customer_payment", id(payment.id) ?? ""),
+      ],
     };
   };
   const paymentsByInvoice = new Map<string, SourcePayment[]>();

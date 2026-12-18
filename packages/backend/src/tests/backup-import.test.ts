@@ -588,6 +588,43 @@ describe("synthetic backups", () => {
     ).toEqual({ method: "cash", reference: "SYN3-PAY1" });
   });
 
+  test("custom fields on a payment go into its notes", async () => {
+    const zip = backup(CRATER_MIGRATIONS, {
+      invoices: [inv(1, "SYN5-1", { sub: 4000, total: 4000, due: 0 })],
+      invoice_items: [line(1, 1, 1, 4000)],
+      payments: [
+        {
+          id: 1,
+          payment_number: "SYN5-PAY1",
+          payment_date: "2026-11-04",
+          amount: 4000,
+          invoice_id: 1,
+          notes: "<p>Paid at the counter</p>",
+          company_id: 1,
+        },
+      ],
+      custom_fields: [
+        { id: 1, label: "Receipt no.", name: "receipt_no", type: "Input", company_id: 1 },
+      ],
+      custom_field_values: [
+        {
+          id: 1,
+          custom_field_id: 1,
+          type: "Input",
+          string_answer: "R-77",
+          custom_field_valuable_type: "Crater\\Models\\Payment",
+          custom_field_valuable_id: 1,
+          company_id: 1,
+        },
+      ],
+    });
+    expect((await post("", zip)).status).toBe(200);
+    const note = getDb()
+      .query("SELECT notes FROM payments WHERE reference = 'SYN5-PAY1'")
+      .get() as { notes: string };
+    expect(note.notes).toBe("Paid at the counter\n\nReceipt no.: R-77");
+  });
+
   test("a failure halfway rolls the whole import back", async () => {
     const zip = backup(
       CRATER_MIGRATIONS,

@@ -64,6 +64,7 @@ export interface SourcePayment {
   amount: number;
   method: string | null;
   notes: string | null;
+  customFields: string[];
 }
 
 interface SourceDocument {

@@ -722,7 +722,7 @@ class ImportRun {
         payment_date: p.date,
         method: mapPaymentMethod(p.method),
         reference: p.number ?? undefined,
-        notes: p.notes ?? "Imported",
+        notes: withFields(p.notes, p.customFields) ?? "Imported",
       });
       if (!paid.success) throw new HttpError(400, `${inv.number}: ${paid.error}`);
       this.out.will_create.payments++;
