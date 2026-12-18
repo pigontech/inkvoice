@@ -1782,7 +1782,7 @@
     "backup_warn_fixed_tax_line": "Inkvoice has no fixed amount taxes, so each of these becomes an untaxed line of the same amount: {{detail}}",
     "backup_recurring_paused": "Recurring invoices are imported paused, with automatic sending off. Resume each one after you stop using the old app, so no customer is invoiced twice.",
     "backup_done": "Imported. Invoices {{invoices}}, customers {{customers}}, quotes {{quotes}}, recurring invoices {{recurring}}, expenses {{expenses}}.",
-    "backup_next_number": "To continue your numbering, set the number pattern and Next number for invoices, quotes and credit notes in Settings > Invoicing.",
+    "backup_next_number": "To continue your numbering, set the number patterns for invoices and quotes in Settings > Invoicing to match the imported numbers (for example INV-{SEQ6}). Each sequence then goes on from the highest number in use.",
     "backup_import_button": "Import"
   },
   "saved_filters": {

@@ -1782,7 +1782,7 @@
     "backup_warn_fixed_tax_line": "Inkvoice'ta sabit tutarlı vergi yok, bu yüzden bunların her biri aynı tutarda vergisiz bir satır olur: {{detail}}",
     "backup_recurring_paused": "Tekrarlanan faturalar duraklatılmış ve otomatik gönderim kapalı olarak içe aktarılır. Hiçbir müşteriye iki kez fatura gitmemesi için eski uygulamayı bıraktıktan sonra her birini devam ettirin.",
     "backup_done": "İçe aktarıldı. Fatura {{invoices}}, müşteri {{customers}}, teklif {{quotes}}, tekrarlanan fatura {{recurring}}, gider {{expenses}}.",
-    "backup_next_number": "Numaralarınızın kaldığı yerden devam etmesi için Ayarlar > Faturalama bölümünde faturalar, teklifler ve alacak dekontları için numara desenini ve sonraki numarayı ayarlayın.",
+    "backup_next_number": "Numaralarınızın kaldığı yerden devam etmesi için Ayarlar > Faturalama bölümünde faturaların ve tekliflerin numara desenlerini içe aktarılan numaralara uydurun (örneğin INV-{SEQ6}). Her seri, kullanılan en yüksek numaradan devam eder.",
     "backup_import_button": "İçe aktar"
   },
   "saved_filters": {

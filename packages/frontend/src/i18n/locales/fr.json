@@ -1782,7 +1782,7 @@
     "backup_warn_fixed_tax_line": "Inkvoice n'a pas de taxes à montant fixe : chacune devient une ligne non taxée du même montant : {{detail}}",
     "backup_recurring_paused": "Les factures récurrentes sont importées en pause, sans envoi automatique. Reprenez chacune une fois l'ancienne application abandonnée, pour qu'aucun client ne soit facturé deux fois.",
     "backup_done": "Import terminé. Factures {{invoices}}, clients {{customers}}, devis {{quotes}}, factures récurrentes {{recurring}}, dépenses {{expenses}}.",
-    "backup_next_number": "Pour poursuivre votre numérotation, réglez le modèle et le prochain numéro des factures, devis et avoirs dans Paramètres > Facturation.",
+    "backup_next_number": "Pour poursuivre votre numérotation, adaptez dans Paramètres > Facturation les modèles de numéro des factures et des devis aux numéros importés (par exemple INV-{SEQ6}). Chaque séquence reprend après le numéro le plus élevé déjà utilisé.",
     "backup_import_button": "Importer"
   },
   "saved_filters": {
