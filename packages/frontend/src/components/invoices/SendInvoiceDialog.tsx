@@ -78,6 +78,7 @@ export function SendInvoiceDialog({
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const [to, setTo] = useState(customerEmail || "");
   const [cc, setCc] = useState("");
+  const [bcc, setBcc] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [from, setFrom] = useState("");
@@ -99,10 +100,12 @@ export function SendInvoiceDialog({
   const [loading, setLoading] = useState(false);
   const [toError, setToError] = useState("");
   const [ccError, setCcError] = useState("");
-  const { dirty, markSaved } = useDirty({ to, cc, subject, message, from, replyTo });
+  const [bccError, setBccError] = useState("");
+  const { dirty, markSaved } = useDirty({ to, cc, bcc, subject, message, from, replyTo });
   // A field with an error may be scrolled out of the dialog: focus brings it back.
   const toRef = useRef<HTMLInputElement>(null);
   const ccRef = useRef<HTMLInputElement>(null);
+  const bccRef = useRef<HTMLInputElement>(null);
 
   // Each opening starts from the customer's address and the email as it would
   // go out, so closing the dialog drops what was typed.
@@ -111,6 +114,7 @@ export function SendInvoiceDialog({
     const initial = {
       to: customerEmail || "",
       cc: "",
+      bcc: "",
       subject: "",
       message: "",
       from: "",
@@ -118,12 +122,14 @@ export function SendInvoiceDialog({
     };
     setTo(initial.to);
     setCc(initial.cc);
+    setBcc(initial.bcc);
     setSubject(initial.subject);
     setMessage(initial.message);
     setFrom(initial.from);
     setReplyTo(initial.replyTo);
     setToError("");
     setCcError("");
+    setBccError("");
     setAttachEinvoice(true);
     setAttachPdf(false);
     setDraft(null);
@@ -205,6 +211,16 @@ export function SendInvoiceDialog({
       ccRef.current?.focus();
       return;
     }
+    const hiddenCopies = parseAddressList(bcc);
+    if (!hiddenCopies || hiddenCopies.length > MAX_CC) {
+      setBccError(
+        hiddenCopies
+          ? t("send_dialog.bcc_too_many", { count: MAX_CC })
+          : t("send_dialog.bcc_invalid"),
+      );
+      bccRef.current?.focus();
+      return;
+    }
     // Text left as loaded is not sent, so the server renders the template
     // itself (with its layout, and the number a draft really gets).
     const editedSubject = subject.trim() !== (draft?.subject ?? "").trim();
@@ -214,6 +230,7 @@ export function SendInvoiceDialog({
       const common = {
         to: to.trim(),
         cc: copies.length > 0 ? copies.join(", ") : undefined,
+        bcc: hiddenCopies.length > 0 ? hiddenCopies.join(", ") : undefined,
         subject: editedSubject && subject.trim() ? subject.trim() : undefined,
         body: editedBody && message.trim() ? message : undefined,
         from: from || undefined,
@@ -283,6 +300,23 @@ export function SendInvoiceDialog({
                 setCcError("");
               }}
               placeholder="accounts@example.com"
+            />
+          </FormField>
+          <FormField
+            label={t("send_dialog.bcc")}
+            hint={t("send_dialog.bcc_hint")}
+            error={bccError || undefined}
+          >
+            <Input
+              ref={bccRef}
+              type="email"
+              multiple
+              value={bcc}
+              onChange={(e) => {
+                setBcc(e.target.value);
+                setBccError("");
+              }}
+              placeholder="archive@example.com"
             />
           </FormField>
           <FormField label={t("send_dialog.subject")}>

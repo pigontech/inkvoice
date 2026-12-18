@@ -7,7 +7,7 @@ import { logActivity } from "../services/activity.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { plainTextEmailHtml } from "../services/email-templates";
 import { isPdfRendererConfigured } from "../services/html-pdf.service";
-import { oneLine } from "../services/invoice-send.service";
+import { bccForSend, oneLine } from "../services/invoice-send.service";
 import * as quoteService from "../services/quote.service";
 import {
   quoteEmail,
@@ -16,7 +16,7 @@ import {
   quotePublicUrl,
 } from "../services/quote-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
-import { readCc } from "../utils/email-address";
+import { readBcc, readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { logger } from "../utils/logger";
 import { publicOrigin } from "../utils/public-origin";
@@ -208,6 +208,8 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
     typeof input[key] === "string" && input[key].trim() ? (input[key].trim() as string) : "";
   const cc = readCc(input.cc);
   if ("error" in cc) return c.json({ success: false, error: cc.error }, 400);
+  const bcc = readBcc(input.bcc);
+  if ("error" in bcc) return c.json({ success: false, error: bcc.error }, 400);
   const customerEmail = text("to") || quote.customer?.email;
   const emailConfigured = await isEmailConfigured();
 
@@ -249,6 +251,7 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
     const result = await sendEmail({
       to: customerEmail,
       cc: cc.cc,
+      bcc: bccForSend(bcc.bcc),
       subject: oneLine(text("subject")) || email.subject,
       html: body ? plainTextEmailHtml(body) : email.html,
       text: body || email.text,

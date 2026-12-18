@@ -33,7 +33,7 @@ import type { Invoice } from "../types/invoice";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
-import { readCc } from "../utils/email-address";
+import { readBcc, readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
 import { publicOrigin } from "../utils/public-origin";
@@ -637,9 +637,12 @@ invoices.post("/:id/send", requirePermission("invoices", "publish"), async (c) =
   const text = (key: string) => (typeof input[key] === "string" ? input[key] : undefined);
   const cc = readCc(input.cc);
   if ("error" in cc) return c.json({ success: false, error: cc.error }, 400);
+  const bcc = readBcc(input.bcc);
+  if ("error" in bcc) return c.json({ success: false, error: bcc.error }, 400);
   const result = await sendInvoiceEmail(c.req.param("id"), {
     to: text("to"),
     cc: cc.cc,
+    bcc: bcc.bcc,
     subject: text("subject"),
     message: text("message"),
     body: text("body"),

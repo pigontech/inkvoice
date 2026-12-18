@@ -1799,6 +1799,14 @@ export default function Settings() {
                   placeholder="reply@example.com"
                 />
               </FormField>
+              <FormField label={t("settings.bcc")} hint={t("settings.bcc_hint")}>
+                <Input
+                  type="email"
+                  value={settings.email_bcc || ""}
+                  onChange={set("email_bcc")}
+                  placeholder="archive@example.com"
+                />
+              </FormField>
               <FormField label={t("settings.email_footer")}>
                 <Textarea
                   value={settings.email_footer_text || ""}

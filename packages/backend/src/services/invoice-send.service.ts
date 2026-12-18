@@ -1,5 +1,6 @@
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
+import { parseAddressList } from "../utils/email-address";
 import { generateInvoiceNumber, isDraftNumber } from "../utils/invoice-number";
 import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
@@ -16,6 +17,8 @@ export interface SendInvoiceOptions {
   to?: string;
   /** Copy recipients, already checked (see `readCc`). */
   cc?: string[];
+  /** Hidden copy recipients, already checked (see `readBcc`). */
+  bcc?: string[];
   subject?: string;
   /** A note the bundled template puts above the greeting. */
   message?: string;
@@ -50,6 +53,28 @@ export interface SendInvoiceOptions {
 export type SendInvoiceResult =
   | { success: true }
   | { success: false; error: string; status: 400 | 404 | 502; code?: "PDF_RENDER_FAILED" };
+
+/**
+ * The BCC list a send asks for, plus the global one from Settings > Email
+ * (`email_bcc`), without repeats. A global list that is no list of addresses
+ * is logged and left out rather than blocking the send.
+ */
+export function bccForSend(requested?: string[]): string[] | undefined {
+  const merged = [...(requested ?? [])];
+  const seen = new Set(merged.map((address) => address.toLowerCase()));
+  const global = parseAddressList(getAllSettings().email_bcc ?? "");
+  if (global === null) {
+    logger.warn({ setting: "email_bcc" }, "The global BCC setting holds no addresses; ignoring it");
+  } else {
+    for (const address of global) {
+      const key = address.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(address);
+    }
+  }
+  return merged.length ? merged : undefined;
+}
 
 /**
  * Public origin for share links. A live request's origin wins, otherwise fall
@@ -283,6 +308,7 @@ export async function sendInvoiceEmail(
   const result = await sendEmail({
     to: customerEmail,
     cc: opts.cc,
+    bcc: bccForSend(opts.bcc),
     subject: subject ? withNumber(subject) : email.subject,
     html: body ? plainTextEmailHtml(body) : email.html,
     text: body ?? email.text,
