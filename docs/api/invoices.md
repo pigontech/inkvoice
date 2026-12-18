@@ -368,6 +368,17 @@ POST /api/v1/invoices/import
 
 The preview returns the headers, five sample rows and a `suggested_mapping` (column index to field). The import takes `{ csv, mapping, dry_run }`; run it with `dry_run: true` first. Fields: `invoice_number`, `customer_name` and `issue_date` (required), `customer_email`, `due_date`, `status`, `currency`, `description`, `quantity`, `unit_price`, `tax_rate`, `subtotal`, `tax`, `total`, `amount_paid`, `paid_date`, `notes`. Needs permission to create invoices and customers. See [Import from another app](/features/invoices#import-from-another-app).
 
+## Import a Crater or InvoiceShelf backup
+
+```
+POST /api/v1/invoices/import/backup/preview   (multipart, field "backup", optional "company_id")
+POST /api/v1/invoices/import/backup
+```
+
+Both take the backup zip (up to 100 MB) that Crater or InvoiceShelf makes under Settings → Backup. The preview runs the whole import in a transaction and rolls it back, then returns what it found: `source` (app, version, database), `companies`, and when the backup holds more than one company and no `company_id` was sent, `needs_company: true`. With a company it also returns `counts` (backup and Inkvoice), `totals` per currency, `differences`, `warnings`, `will_create`, `existing` and `can_import`.
+
+The import does the same and keeps the result. It answers `409 IMPORT_DIFFERS` when a company must be picked or a row would differ, and `400 BACKUP_UNREADABLE` when the zip is not a backup it can read; nothing is saved then. Needs permission to create invoices, customers, products, expenses and tax rates. See [Migrate from Crater](/guide/migrate-from-crater).
+
 ## Batch Operations
 
 ```
