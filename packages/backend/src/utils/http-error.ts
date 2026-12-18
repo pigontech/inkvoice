@@ -17,6 +17,8 @@ export type ErrorCode =
   | "PLAN_LIMIT"
   | "PDF_RENDERER_NOT_CONFIGURED"
   | "PDF_RENDER_FAILED"
+  | "BACKUP_UNREADABLE"
+  | "IMPORT_DIFFERS"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {
