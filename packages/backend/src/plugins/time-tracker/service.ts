@@ -449,6 +449,8 @@ export interface InvoiceFromTimeInput {
   from?: string;
   to?: string;
   issue_date?: string;
+  /** Caller's offset ahead of UTC in minutes; dates lines on their local day. */
+  tz_offset_minutes?: number;
 }
 
 export interface InvoiceFromTimeResult {
@@ -458,8 +460,9 @@ export interface InvoiceFromTimeResult {
 
 /**
  * Aggregate a customer's unbilled, billable time into a draft invoice (one line
- * per project + rate), then mark those entries billed and link the invoice.
- * Reuses the OSS createInvoice() so totals/tax/numbering follow core rules.
+ * per entry, described "<start day>: <text>"), then mark those entries billed
+ * and link the invoice. Reuses the OSS createInvoice() so totals/tax/numbering
+ * follow core rules.
  */
 export function createInvoiceFromUnbilled(
   input: InvoiceFromTimeInput,
@@ -494,15 +497,19 @@ export function createInvoiceFromUnbilled(
 
   const rows = db
     .query(
-      `SELECT e.id, e.project_id, e.duration_seconds,
+      `SELECT e.id, e.project_id, e.description, e.started_at, e.ended_at, e.duration_seconds,
               COALESCE(e.rate, p.default_rate, 0) as eff_rate,
               p.name as project_name
          FROM tt_time_entries e JOIN tt_projects p ON e.project_id = p.id
-         WHERE ${conditions.join(" AND ")}`,
+         WHERE ${conditions.join(" AND ")}
+         ORDER BY e.started_at`,
     )
     .all(...params) as {
     id: string;
     project_id: string;
+    description: string | null;
+    started_at: string;
+    ended_at: string | null;
     duration_seconds: number;
     eff_rate: number;
     project_name: string;
@@ -510,23 +517,12 @@ export function createInvoiceFromUnbilled(
 
   if (rows.length === 0) return null;
 
-  // Group by project + effective rate so distinct rates bill as separate lines.
-  const groups = new Map<
-    string,
-    { project_name: string; rate: number; seconds: number; ids: string[] }
-  >();
-  for (const r of rows) {
-    const key = `${r.project_id}|${r.eff_rate}`;
-    const g = groups.get(key) ?? {
-      project_name: r.project_name,
-      rate: r.eff_rate,
-      seconds: 0,
-      ids: [],
-    };
-    g.seconds += r.duration_seconds;
-    g.ids.push(r.id);
-    groups.set(key, g);
-  }
+  // Line dates follow the caller's day, so they read like the entries table
+  // instead of shifting near midnight; the invoice period spans first to last.
+  const offsetMs = (input.tz_offset_minutes ?? 0) * 60_000;
+  const localDay = (iso: string) =>
+    new Date(new Date(iso).getTime() + offsetMs).toISOString().slice(0, 10);
+  const ends = rows.map((r) => r.ended_at ?? r.started_at);
 
   // The draft starts from the same defaults as a new invoice in the form: the
   // customer's own currency, else the default currency.
@@ -535,10 +531,11 @@ export function createInvoiceFromUnbilled(
     .query("SELECT currency FROM customers WHERE id = ?")
     .get(input.customer_id) as { currency: string | null } | null;
   const defaultTax = getDefaultTaxDefinition();
-  const items = [...groups.values()].map((g) => ({
-    description: g.project_name,
-    quantity: Math.round((g.seconds / 3600) * 100) / 100,
-    unit_price: g.rate,
+  const items = rows.map((r) => ({
+    // Multi-line descriptions are one line on the invoice.
+    description: `${localDay(r.started_at)}: ${(r.description || r.project_name).replace(/\s*\n\s*/g, " ")}`,
+    quantity: Math.round((r.duration_seconds / 3600) * 100) / 100,
+    unit_price: r.eff_rate,
     unit: "hour",
     tax_id: defaultTax?.id ?? null,
   }));
@@ -556,6 +553,8 @@ export function createInvoiceFromUnbilled(
       customer_id: input.customer_id,
       issue_date: issueDate,
       due_date: dueDays !== null ? addDays(issueDate, dueDays) : null,
+      service_period_start: localDay(rows[0].started_at),
+      service_period_end: localDay(ends.reduce((a, b) => (b > a ? b : a))),
       payment_terms: terms,
       notes: settings.default_notes || null,
       currency: customer?.currency || settings.currency || "USD",

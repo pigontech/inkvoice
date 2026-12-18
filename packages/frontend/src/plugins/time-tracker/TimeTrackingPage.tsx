@@ -1342,6 +1342,7 @@ function InvoiceFromUnbilled({
         // The user's calendar day. The server only knows the UTC date, which
         // is already tomorrow in the evening west of UTC.
         issue_date: todayIso(),
+        tz_offset_minutes: -new Date().getTimezoneOffset(),
       });
       toast.success(t("time_tracker.invoice_created", { count: res.entry_count }));
       onCreated();

@@ -139,6 +139,8 @@ export const ttApi = {
     from?: string;
     to?: string;
     issue_date?: string;
+    /** Minutes ahead of UTC, so line dates land on the user's day. */
+    tz_offset_minutes?: number;
   }) =>
     pluginFetch<{ data: { invoice: { id: string }; entry_count: number } }>(`${BASE}/invoice`, {
       method: "POST",

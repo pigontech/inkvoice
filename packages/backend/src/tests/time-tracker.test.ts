@@ -287,6 +287,73 @@ describe("time-tracker invoice defaults", () => {
   });
 });
 
+describe("time-tracker invoice lines", () => {
+  test("each unbilled entry becomes its own dated line", () => {
+    const db = getDb();
+    const customerId = crypto.randomBytes(16).toString("hex");
+    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Lines Co"]);
+    const project = createProject({ name: "Lines", customer_id: customerId, default_rate: 100 });
+    createEntry(admin.userId, {
+      project_id: project.id,
+      description: "Draft homepage\nsecond line",
+      started_at: "2026-03-02T09:00:00.000Z",
+      duration_seconds: 3600,
+    });
+    createEntry(admin.userId, {
+      project_id: project.id,
+      description: "Fix nav bug",
+      started_at: "2026-03-03T09:00:00.000Z",
+      duration_seconds: 5400,
+    });
+
+    const invoice = createInvoiceFromUnbilled({ customer_id: customerId }, admin)?.invoice;
+    expect(invoice?.items.map((i) => i.description)).toEqual([
+      "2026-03-02: Draft homepage second line",
+      "2026-03-03: Fix nav bug",
+    ]);
+    expect(invoice?.items.map((i) => i.quantity)).toEqual([1, 1.5]);
+    expect(invoice?.service_period_start).toBe("2026-03-02");
+    expect(invoice?.service_period_end).toBe("2026-03-03");
+  });
+
+  test("an entry without a description falls back to the project name", () => {
+    const db = getDb();
+    const customerId = crypto.randomBytes(16).toString("hex");
+    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Bare Co"]);
+    const project = createProject({ name: "Bare", customer_id: customerId, default_rate: 80 });
+    createEntry(admin.userId, {
+      project_id: project.id,
+      started_at: "2026-03-02T09:00:00.000Z",
+      duration_seconds: 1800,
+    });
+
+    const invoice = createInvoiceFromUnbilled({ customer_id: customerId }, admin)?.invoice;
+    expect(invoice?.items[0].description).toBe("2026-03-02: Bare");
+  });
+
+  test("line dates follow the caller's day, not the entry's UTC day", () => {
+    const db = getDb();
+    const customerId = crypto.randomBytes(16).toString("hex");
+    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Offset Co"]);
+    const project = createProject({ name: "Offset", customer_id: customerId, default_rate: 90 });
+    // 02:00Z on Dec 2 is still Dec 1 at UTC-10 (tz_offset_minutes: -600).
+    createEntry(admin.userId, {
+      project_id: project.id,
+      description: "Late night",
+      started_at: "2026-12-02T02:00:00.000Z",
+      duration_seconds: 3600,
+    });
+
+    const invoice = createInvoiceFromUnbilled(
+      { customer_id: customerId, tz_offset_minutes: -600 },
+      admin,
+    )?.invoice;
+    expect(invoice?.items[0].description).toBe("2026-12-01: Late night");
+    expect(invoice?.service_period_start).toBe("2026-12-01");
+    expect(invoice?.service_period_end).toBe("2026-12-01");
+  });
+});
+
 describe("time-tracker billing follows the invoice", () => {
   test("trashing the invoice frees its time, restoring re-bills it, purging frees it", () => {
     const db = getDb();
