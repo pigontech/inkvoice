@@ -1,0 +1,671 @@
+// Importing Crater and InvoiceShelf backups end to end, through the routes.
+//
+// The fixtures in fixtures/backup-import/ are real backups made by each app's
+// own backup feature, on local Docker installs filled with fake sample data.
+// Only the dump and the receipt are kept; the users and token rows are gone.
+// Every install holds the same data: 3 customers, 5 invoices (one draft, one
+// paid, one partly paid in EUR at 1.08), 3 payments, an estimate, a monthly
+// recurring invoice, 2 expenses (one with a receipt) and two custom fields.
+// The Crater MySQL install has a second company. Edge cases the fixtures do
+// not cover are built below as small synthetic dumps.
+
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { readFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
+import type { Hono } from "hono";
+import { createApp } from "../app";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
+import { runMigrations } from "../database/migrations";
+import { seed } from "../database/seed";
+import { createToken } from "../services/api-token.service";
+import { createWebhook } from "../services/outgoing-webhooks.service";
+import * as paymentService from "../services/payment.service";
+import { getTaxComponents } from "../services/tax.service";
+import { resetEnvCache } from "../utils/env";
+import { buildZip } from "../utils/zip";
+
+const TEST_DB = "./data/test-backup-import.db";
+const FIXTURES = join(import.meta.dir, "fixtures", "backup-import");
+let app: Hono;
+let token: string;
+let viewerToken: string;
+
+const fixture = (name: string) => new Uint8Array(readFileSync(join(FIXTURES, `${name}.zip`)));
+
+async function post(
+  path: "/preview" | "",
+  zip: Uint8Array,
+  companyId?: string,
+  auth = token,
+): Promise<{ status: number; body: any }> {
+  const form = new FormData();
+  form.append("backup", new File([zip.slice()], "backup.zip", { type: "application/zip" }));
+  if (companyId) form.append("company_id", companyId);
+  const res = await app.request(`/api/v1/invoices/import/backup${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${auth}` },
+    body: form,
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+const count = (sql: string, ...params: (string | number)[]) =>
+  (
+    getDb()
+      .query(sql)
+      .get(...params) as { n: number }
+  ).n;
+
+const invoiceRow = (number: string) =>
+  getDb().query("SELECT * FROM invoices WHERE invoice_number = ?").get(number) as Record<
+    string,
+    any
+  > | null;
+
+beforeAll(async () => {
+  process.env.DATABASE_PATH = TEST_DB;
+  process.env.ADMIN_USER = "admin";
+  process.env.ADMIN_PASS = "testpass123";
+  process.env.JWT_SECRET = "test-secret-key-that-is-at-least-32-chars-long";
+  process.env.RATE_LIMIT_ENABLED = "false";
+  resetEnvCache();
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      unlinkSync(`${TEST_DB}${suffix}`);
+    } catch {}
+  }
+  initDatabase();
+  runMigrations();
+  await seed();
+  app = createApp();
+  const db = getDb();
+  const adminId = (
+    db.query("SELECT id FROM users WHERE username = 'admin'").get() as { id: string }
+  ).id;
+  token = createToken(adminId, "backup-import", []).token;
+  db.run(
+    "INSERT INTO users (id, username, password_hash, is_admin, is_active, role) VALUES ('bk-viewer', 'bk-viewer', 'x', 0, 1, 'Viewer')",
+  );
+  viewerToken = createToken("bk-viewer", "viewer", []).token;
+  // Imports must never notify anyone: a webhook for every event stays silent.
+  createWebhook({ name: "watch", url: "http://127.0.0.1:9/hook", events: ["*"] });
+});
+
+afterAll(() => {
+  closeDatabase();
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      unlinkSync(`${TEST_DB}${suffix}`);
+    } catch {}
+  }
+});
+
+// ---- Real backups -------------------------------------------------------------
+
+const CRATER = [
+  "crater-6.0.6-mysql-full",
+  "crater-6.0.6-mysql-dbonly",
+  "crater-6.0.6-sqlite-full-patchedcfg",
+  "crater-6.0.6-sqlite-onlyfiles",
+];
+const INVOICESHELF = [
+  "invoiceshelf-2.4.9-sqlite-full",
+  "invoiceshelf-2.4.9-pgsql-full",
+  "invoiceshelf-2.4.9-mariadb-full-skipssl",
+  "invoiceshelf-3.0.0-alpha.18-sqlite-full",
+];
+const SAME_DATA = {
+  customers: 3,
+  products: 2,
+  invoices: 5,
+  payments: 3,
+  quotes: 1,
+  recurring: 1,
+  expenses: 2,
+};
+
+describe("real backups: preview", () => {
+  for (const name of [...CRATER, ...INVOICESHELF]) {
+    test(name, async () => {
+      const { status, body } = await post("/preview", fixture(name), "1");
+      expect(status).toBe(200);
+      const p = body.data;
+      expect(p.source.app).toBe(name.startsWith("crater") ? "crater" : "invoiceshelf");
+      expect(p.counts.source).toEqual(SAME_DATA);
+      expect(p.counts.inkvoice).toEqual(SAME_DATA);
+      expect(p.differences).toEqual([]);
+      expect(p.can_import).toBe(true);
+      // Revenue and open balance per currency, drafts left out, as the source
+      // reports them. InvoiceShelf adds a 2.50 fixed "Eco fee" to INV-000005.
+      const usd = name.startsWith("crater") ? [1456, 1095] : [1458.5, 1097.5];
+      expect(p.totals).toEqual([
+        {
+          currency: "EUR",
+          source_revenue: 540,
+          inkvoice_revenue: 540,
+          source_open: 190,
+          inkvoice_open: 190,
+        },
+        {
+          currency: "USD",
+          source_revenue: usd[0],
+          inkvoice_revenue: usd[0],
+          source_open: usd[1],
+          inkvoice_open: usd[1],
+        },
+      ]);
+    });
+  }
+
+  test("each app and dump format is recognised", async () => {
+    const seen: string[] = [];
+    for (const name of [...CRATER, ...INVOICESHELF]) {
+      const p = (await post("/preview", fixture(name), "1")).body.data;
+      seen.push(
+        `${p.source.app} ${p.source.version} ${p.source.dialect} ${p.source.payment_shape}`,
+      );
+    }
+    expect(seen).toEqual([
+      "crater 6.0.6 mysql invoice_column",
+      "crater 6.0.6 mysql invoice_column",
+      "crater 6.0.6 sqlite invoice_column",
+      "crater 6.0.6 sqlite invoice_column",
+      "invoiceshelf 2.4.9 sqlite invoice_column",
+      "invoiceshelf 2.4.9 postgres invoice_column",
+      "invoiceshelf 2.4.9 mysql invoice_column",
+      "invoiceshelf 3.0.0-alpha.18 sqlite allocations",
+    ]);
+  });
+
+  test("a fixed amount tax becomes an untaxed line, with a warning", async () => {
+    const p = (await post("/preview", fixture("invoiceshelf-2.4.9-sqlite-full"))).body.data;
+    expect(p.warnings).toContainEqual({ code: "fixed_tax_line", count: 1, detail: "Eco fee" });
+  });
+
+  test("a backup without the receipt files says so", async () => {
+    const p = (await post("/preview", fixture("crater-6.0.6-mysql-dbonly"), "1")).body.data;
+    expect(p.warnings).toContainEqual({ code: "missing_receipt", count: 1 });
+  });
+
+  test("a backup with two companies asks which one", async () => {
+    const zip = fixture("crater-6.0.6-mysql-full");
+    const p = (await post("/preview", zip)).body.data;
+    expect(p.needs_company).toBe(true);
+    expect(p.counts).toBeNull();
+    expect(p.companies.map((c: any) => c.name)).toEqual(["Northwind Studio", "Harbor Lane Bakery"]);
+
+    const second = (await post("/preview", zip, p.companies[1].id)).body.data;
+    expect(second.company.name).toBe("Harbor Lane Bakery");
+    expect(second.counts.source.invoices).toBe(1);
+    expect(second.counts.source.customers).toBe(1);
+
+    const run = await post("", zip);
+    expect(run.status).toBe(409);
+    expect(count("SELECT COUNT(*) AS n FROM invoices")).toBe(0);
+  });
+
+  test("the preview writes nothing", () => {
+    expect(count("SELECT COUNT(*) AS n FROM invoices")).toBe(0);
+    expect(count("SELECT COUNT(*) AS n FROM customers")).toBe(0);
+    expect(count("SELECT COUNT(*) AS n FROM expenses")).toBe(0);
+  });
+});
+
+describe("real backups: import", () => {
+  test("imports the Crater company", async () => {
+    const { status, body } = await post("", fixture("crater-6.0.6-mysql-full"), "1");
+    expect(status).toBe(200);
+    expect(body.data.imported).toBe(true);
+    expect(body.data.will_create).toMatchObject({ ...SAME_DATA, taxes: 2 });
+  });
+
+  test("amounts, statuses and payments carry over", () => {
+    const inv1 = invoiceRow("INV-000001")!;
+    expect(inv1.status).toBe("sent");
+    expect(inv1.subtotal).toBe(875);
+    expect(inv1.discount_type).toBe("percentage");
+    expect(inv1.discount_value).toBe(10);
+    expect(inv1.tax_total).toBe(157.5);
+    expect(inv1.total).toBe(945);
+    expect(inv1.late_fee_blocked).toBe(1);
+
+    expect(invoiceRow("INV-000002")!.status).toBe("paid");
+    expect(invoiceRow("INV-000004")!.status).toBe("draft");
+
+    const eur = invoiceRow("INV-000003")!;
+    expect(eur.currency).toBe("EUR");
+    expect(eur.exchange_rate).toBe(1.08);
+    expect(eur.status).toBe("partially_paid");
+    expect(eur.amount_paid).toBe(350);
+    expect(eur.total - eur.amount_paid).toBe(190);
+    const payments = getDb()
+      .query("SELECT amount, method, reference FROM payments WHERE invoice_id = ? ORDER BY amount")
+      .all(eur.id);
+    expect(payments).toEqual([
+      { amount: 150, method: "bank_transfer", reference: "PAY-000003" },
+      { amount: 200, method: "bank_transfer", reference: "PAY-000002" },
+    ]);
+  });
+
+  test("taxes per item land on the lines", () => {
+    const inv2 = invoiceRow("INV-000002")!;
+    const lines = getDb()
+      .query(
+        "SELECT description, quantity, unit_price, tax_rate, tax_amount FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order",
+      )
+      .all(inv2.id) as any[];
+    expect(lines.map((l) => [l.quantity, l.unit_price, l.tax_rate, l.tax_amount])).toEqual([
+      [3, 85, 20, 51],
+      [4, 12.5, 10, 5],
+    ]);
+    expect(inv2.total).toBe(361);
+  });
+
+  test("customers keep billing, shipping and custom fields", () => {
+    const acme = getDb()
+      .query("SELECT * FROM customers WHERE name = 'Acme Robotics GmbH'")
+      .get() as Record<string, any>;
+    expect(acme.email).toBe("billing@acme-robotics.example.com");
+    expect(acme.address_line1).toBeTruthy();
+    expect(acme.notes).toContain("Customer code: NW-001");
+    expect(acme.notes).toMatch(/Shipping address/i);
+    expect(count("SELECT COUNT(*) AS n FROM customers WHERE name = ?", "Ömer's Café & Bar")).toBe(
+      1,
+    );
+    expect(invoiceRow("INV-000005")!.notes).toContain("PO number: PO-7781");
+  });
+
+  test("the estimate becomes a quote and the schedule is paused", () => {
+    const quote = getDb()
+      .query("SELECT status, total FROM quotes WHERE quote_number = 'EST-000001'")
+      .get();
+    expect(quote).toEqual({ status: "sent", total: 204 });
+    const schedule = getDb()
+      .query(
+        "SELECT status, frequency, interval_value, auto_send, next_run_date FROM recurring_invoices",
+      )
+      .get();
+    expect(schedule).toEqual({
+      status: "paused",
+      frequency: "monthly",
+      interval_value: 1,
+      auto_send: 0,
+      next_run_date: "2027-01-01",
+    });
+  });
+
+  test("expenses come with the receipt from the zip", () => {
+    expect(count("SELECT COUNT(*) AS n FROM expenses")).toBe(2);
+    const receipt = getDb().query("SELECT file_name, content_type FROM expense_receipts").get();
+    expect(receipt).toEqual({ file_name: "receipt-software.png", content_type: "image/png" });
+  });
+
+  test("no user or login comes over and nothing is sent", async () => {
+    expect(count("SELECT COUNT(*) AS n FROM users")).toBe(2);
+    await Bun.sleep(20);
+    expect(count("SELECT COUNT(*) AS n FROM webhook_deliveries")).toBe(0);
+  });
+
+  test("importing the same backup again adds nothing", async () => {
+    const before = count("SELECT COUNT(*) AS n FROM invoices");
+    const p = (await post("/preview", fixture("crater-6.0.6-mysql-full"), "1")).body.data;
+    expect(p.can_import).toBe(true);
+    expect(p.will_create).toEqual({
+      customers: 0,
+      products: 0,
+      invoices: 0,
+      payments: 0,
+      quotes: 0,
+      recurring: 0,
+      expenses: 0,
+      taxes: 0,
+    });
+    expect(p.existing).toEqual({ invoices: 5, quotes: 1, recurring: 1, expenses: 2 });
+    expect(p.counts.inkvoice).toEqual(SAME_DATA);
+
+    const run = await post("", fixture("crater-6.0.6-mysql-full"), "1");
+    expect(run.status).toBe(200);
+    expect(count("SELECT COUNT(*) AS n FROM invoices")).toBe(before);
+    expect(count("SELECT COUNT(*) AS n FROM payments")).toBe(3);
+    expect(count("SELECT COUNT(*) AS n FROM expenses")).toBe(2);
+  });
+
+  test("a backup that would differ is shown row by row and not written", async () => {
+    // InvoiceShelf's INV-000005 is 152.50; Crater's, already imported, is 150.
+    const before = count("SELECT COUNT(*) AS n FROM invoices");
+    const p = (await post("/preview", fixture("invoiceshelf-2.4.9-sqlite-full"))).body.data;
+    expect(p.can_import).toBe(false);
+    expect(p.differences).toContainEqual({
+      kind: "invoice",
+      currency: "USD",
+      number: "INV-000005",
+      field: "total",
+      source: 152.5,
+      inkvoice: 150,
+      reason: null,
+    });
+    const run = await post("", fixture("invoiceshelf-2.4.9-sqlite-full"));
+    expect(run.status).toBe(409);
+    expect(run.body.code).toBe("IMPORT_DIFFERS");
+    expect(count("SELECT COUNT(*) AS n FROM invoices")).toBe(before);
+  });
+});
+
+// ---- Synthetic backups --------------------------------------------------------
+
+type Value = string | number | null;
+type Row = Record<string, Value>;
+
+const lit = (v: Value | undefined) =>
+  v === null || v === undefined
+    ? "NULL"
+    : typeof v === "number"
+      ? String(v)
+      : `'${v.replace(/'/g, "''")}'`;
+
+/** A `sqlite3 .dump` style text of the given tables. */
+function sqliteDump(tables: Record<string, Row[]>): string {
+  let out = "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n";
+  for (const [table, rows] of Object.entries(tables)) {
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    if (cols.length === 0) cols.push("id");
+    out += `CREATE TABLE IF NOT EXISTS "${table}" (${cols.map((c) => `"${c}" varchar`).join(", ")});\n`;
+    for (const r of rows)
+      out += `INSERT INTO ${table} VALUES(${cols.map((c) => lit(r[c])).join(",")});\n`;
+  }
+  return `${out}COMMIT;\n`;
+}
+
+const CRATER_MIGRATIONS = ["2022_03_06_070829_update_crater_version_606"];
+const IS3_MIGRATIONS = [
+  "2026_01_01_000000_consolidate_base_schema",
+  "2026_09_27_190911_rename_customer_payment_storage",
+];
+
+function backup(
+  migrations: string[],
+  tables: Record<string, Row[]>,
+  companyName = "Synthetic Co",
+): Uint8Array {
+  const sql = sqliteDump({
+    migrations: migrations.map((m, i) => ({ id: i + 1, migration: m, batch: 1 })),
+    settings: [{ id: 1, option: "version", value: "synthetic" }],
+    companies: [{ id: 1, name: companyName, unique_hash: "synthetic01" }],
+    company_settings: [{ id: 1, option: "currency", value: "1", company_id: 1 }],
+    currencies: [{ id: 1, name: "US Dollar", code: "USD" }],
+    customers: [{ id: 1, name: "Synthetic Customer", email: "c@example.com", company_id: 1 }],
+    payment_methods: [{ id: 1, name: "Cash", company_id: 1 }],
+    ...tables,
+  });
+  return buildZip([{ name: "db-dumps/sqlite-database.sql", data: sql }]);
+}
+
+/** An invoice row; amounts in cents. */
+function inv(
+  id: number,
+  number: string,
+  a: { sub: number; tax?: number; total: number; due: number },
+  extra: Row = {},
+): Row {
+  return {
+    id,
+    invoice_number: number,
+    invoice_date: "2026-11-01",
+    due_date: "2026-11-15",
+    status: "SENT",
+    paid_status: a.due === 0 ? "PAID" : a.due < a.total ? "PARTIALLY_PAID" : "UNPAID",
+    tax_per_item: "NO",
+    discount_per_item: "NO",
+    discount_type: "fixed",
+    discount: 0,
+    discount_val: 0,
+    sub_total: a.sub,
+    tax: a.tax ?? 0,
+    total: a.total,
+    due_amount: a.due,
+    exchange_rate: 1,
+    currency_id: 1,
+    customer_id: 1,
+    company_id: 1,
+    ...extra,
+  };
+}
+
+const line = (id: number, invoiceId: number, qty: number, price: number, name = "Work"): Row => ({
+  id,
+  invoice_id: invoiceId,
+  recurring_invoice_id: null,
+  name,
+  quantity: qty,
+  price,
+  discount_val: 0,
+  total: Math.round(qty * price),
+  unit_name: "hours",
+  company_id: 1,
+});
+
+const tax = (id: number, on: Row, name: string, percent: number, amount: number): Row => ({
+  id,
+  invoice_id: null,
+  invoice_item_id: null,
+  estimate_id: null,
+  estimate_item_id: null,
+  recurring_invoice_id: null,
+  item_id: null,
+  name,
+  percent,
+  amount,
+  compound_tax: 0,
+  ...on,
+});
+
+describe("synthetic backups", () => {
+  test("cents, document and per item taxes, a discount after tax", async () => {
+    const zip = backup(CRATER_MIGRATIONS, {
+      invoices: [
+        inv(1, "SYN1-1", { sub: 10000, tax: 2000, total: 12000, due: 12000 }),
+        // Taxes per item, two on one line, and a fixed document discount that
+        // the source takes off after tax.
+        inv(
+          2,
+          "SYN1-2",
+          { sub: 10999, tax: 2570, total: 12569, due: 12569 },
+          { tax_per_item: "YES", discount_val: 1000 },
+        ),
+        inv(3, "SYN1-3", { sub: 12345, total: 12345, due: 12345 }),
+      ],
+      invoice_items: [
+        line(1, 1, 2, 5000),
+        line(2, 2, 1, 10000),
+        line(3, 2, 3, 333, "Small parts"),
+        line(4, 3, 1, 12345),
+      ],
+      taxes: [
+        tax(1, { invoice_id: 1 }, "VAT", 20, 2000),
+        tax(2, { invoice_item_id: 2 }, "VAT", 20, 2000),
+        tax(3, { invoice_item_id: 2 }, "City", 5, 500),
+        tax(4, { invoice_item_id: 3 }, "Reduced", 7, 70),
+      ],
+    });
+    const p = (await post("/preview", zip)).body.data;
+    expect(p.differences).toEqual([]);
+    expect((await post("", zip)).status).toBe(200);
+
+    expect(invoiceRow("SYN1-1")).toMatchObject({ subtotal: 100, tax_total: 20, total: 120 });
+    expect(invoiceRow("SYN1-3")!.total).toBe(123.45);
+    const two = invoiceRow("SYN1-2")!;
+    expect(two.total).toBe(125.69);
+    const lines = getDb()
+      .query(
+        "SELECT description, unit_price, unit, tax_id FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order",
+      )
+      .all(two.id) as any[];
+    expect(lines.map((l) => [l.unit_price, l.unit])).toEqual([
+      [100, "hours"],
+      [3.33, "hours"],
+      [-10, "piece"],
+    ]);
+    expect(lines[2].description).toBe("Discount");
+    expect(lines[2].tax_id).toBeNull();
+    const parts = getTaxComponents(lines[0].tax_id).map((t) => [t.name, t.rate]);
+    expect(parts.sort()).toEqual([
+      ["City", 5],
+      ["VAT", 20],
+    ]);
+    expect(count("SELECT COUNT(*) AS n FROM product_units WHERE name = 'hours'")).toBe(1);
+  });
+
+  test("a compound tax cannot be matched, so nothing is imported", async () => {
+    const zip = backup(CRATER_MIGRATIONS, {
+      invoices: [inv(1, "SYN2-1", { sub: 10000, tax: 2600, total: 12600, due: 12600 })],
+      invoice_items: [line(1, 1, 1, 10000)],
+      taxes: [
+        tax(1, { invoice_id: 1 }, "VAT", 20, 2000),
+        { ...tax(2, { invoice_id: 1 }, "Surcharge", 5, 600), compound_tax: 1 },
+      ],
+    });
+    const p = (await post("/preview", zip)).body.data;
+    expect(p.can_import).toBe(false);
+    expect(p.differences[0]).toMatchObject({
+      number: "SYN2-1",
+      field: "total",
+      source: 126,
+      reason: "compound_tax",
+    });
+    expect((await post("", zip)).status).toBe(409);
+    expect(invoiceRow("SYN2-1")).toBeNull();
+  });
+
+  test("InvoiceShelf 3.x: one payment over two invoices, and a credit note", async () => {
+    const zip = backup(IS3_MIGRATIONS, {
+      invoices: [
+        inv(1, "SYN3-1", { sub: 10000, total: 10000, due: 2500 }),
+        inv(2, "SYN3-2", { sub: 5000, total: 5000, due: 0 }, { status: "COMPLETED" }),
+        inv(3, "SYN3-3", { sub: 8000, total: 8000, due: 5000 }),
+        // A draft credit note still lowers what the invoice owes in InvoiceShelf.
+        inv(
+          4,
+          "SYN3-CN1",
+          { sub: -3000, total: -3000, due: 0 },
+          { type: "CREDIT_NOTE", related_invoice_id: 3, status: "DRAFT" },
+        ),
+      ],
+      invoice_items: [
+        line(1, 1, 1, 10000),
+        line(2, 2, 1, 5000),
+        line(3, 3, 1, 8000),
+        line(4, 4, 1, -3000),
+      ],
+      customer_payments: [
+        {
+          id: 1,
+          payment_number: "SYN3-PAY1",
+          payment_date: "2026-11-10",
+          amount: 12500,
+          payment_method_id: 1,
+          company_id: 1,
+        },
+      ],
+      customer_payment_allocations: [
+        { id: 1, payment_id: 1, invoice_id: 1, amount: 7500 },
+        { id: 2, payment_id: 1, invoice_id: 2, amount: 5000 },
+      ],
+    });
+    const p = (await post("/preview", zip)).body.data;
+    expect(p.source.payment_shape).toBe("allocations");
+    expect(p.differences).toEqual([]);
+    expect((await post("", zip)).status).toBe(200);
+
+    expect(invoiceRow("SYN3-1")).toMatchObject({ status: "partially_paid", amount_paid: 75 });
+    expect(invoiceRow("SYN3-2")).toMatchObject({ status: "paid", amount_paid: 50 });
+    const note = invoiceRow("SYN3-CN1")!;
+    expect(note).toMatchObject({ type: "credit_note", status: "sent", total: -30 });
+    expect(note.reference_invoice_id).toBe(invoiceRow("SYN3-3")!.id);
+    expect(
+      getDb()
+        .query("SELECT method, reference FROM payments WHERE invoice_id = ?")
+        .get(invoiceRow("SYN3-1")!.id),
+    ).toEqual({ method: "cash", reference: "SYN3-PAY1" });
+  });
+
+  test("a failure halfway rolls the whole import back", async () => {
+    const zip = backup(
+      CRATER_MIGRATIONS,
+      {
+        customers: [{ id: 1, name: "Rollback Customer", company_id: 1 }],
+        invoices: [
+          inv(1, "SYN4-1", { sub: 1000, total: 1000, due: 0 }),
+          inv(2, "SYN4-2", { sub: 2000, total: 2000, due: 0 }),
+        ],
+        invoice_items: [line(1, 1, 1, 1000), line(2, 2, 1, 2000)],
+        payments: [
+          {
+            id: 1,
+            payment_number: "R1",
+            payment_date: "2026-11-02",
+            amount: 1000,
+            invoice_id: 1,
+            company_id: 1,
+          },
+          {
+            id: 2,
+            payment_number: "R2",
+            payment_date: "2026-11-03",
+            amount: 2000,
+            invoice_id: 2,
+            company_id: 1,
+          },
+        ],
+      },
+      "Rollback Co",
+    );
+    const real = paymentService.recordPayment;
+    let calls = 0;
+    const spy = spyOn(paymentService, "recordPayment").mockImplementation((id, data) => {
+      calls++;
+      return calls === 2 ? { success: false, error: "simulated failure" } : real(id, data);
+    });
+    try {
+      const run = await post("", zip);
+      expect(run.status).toBe(400);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(calls).toBe(2);
+    expect(invoiceRow("SYN4-1")).toBeNull();
+    expect(count("SELECT COUNT(*) AS n FROM customers WHERE name = 'Rollback Customer'")).toBe(0);
+    expect(count("SELECT COUNT(*) AS n FROM payments WHERE reference = 'R1'")).toBe(0);
+  });
+});
+
+describe("guards", () => {
+  test("needs the right to create invoices", async () => {
+    const res = await post("/preview", fixture("crater-6.0.6-mysql-dbonly"), "1", viewerToken);
+    expect(res.status).toBe(403);
+  });
+
+  test("needs a file", async () => {
+    const res = await app.request("/api/v1/invoices/import/backup/preview", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: new FormData(),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  test("a zip with a path out of its folder is refused before anything is read", async () => {
+    const zip = buildZip([
+      { name: "db-dumps/x.sql", data: "SELECT 1;" },
+      { name: "../../etc/cron.d/x", data: "* * * * * root id" },
+    ]);
+    const res = await post("/preview", zip);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("BACKUP_UNREADABLE");
+  });
+
+  test("something that is not a backup", async () => {
+    const res = await post("/preview", new TextEncoder().encode("not a zip"));
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("BACKUP_UNREADABLE");
+  });
+});

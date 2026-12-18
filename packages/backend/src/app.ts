@@ -118,11 +118,15 @@ export function createApp(options?: CreateAppOptions): Hono {
   const tooLarge = (c: Context) => c.json({ success: false, error: "Request too large" }, 413);
   const receiptBodyLimit = bodyLimit({ maxSize: 11 * 1024 * 1024, onError: tooLarge });
   const defaultBodyLimit = bodyLimit({ maxSize: 10 * 1024 * 1024, onError: tooLarge });
-  app.use("*", (c: Context, next: Next) =>
-    /^\/api\/v1\/expenses\/[^/]+\/receipt$/.test(c.req.path)
-      ? receiptBodyLimit(c, next)
-      : defaultBodyLimit(c, next),
-  );
+  // A Crater or InvoiceShelf backup zip may be up to 100 MB (the route checks it).
+  const backupBodyLimit = bodyLimit({ maxSize: 101 * 1024 * 1024, onError: tooLarge });
+  app.use("*", (c: Context, next: Next) => {
+    if (/^\/api\/v1\/expenses\/[^/]+\/receipt$/.test(c.req.path)) return receiptBodyLimit(c, next);
+    if (/^\/api\/v1\/invoices\/import\/backup(\/preview)?$/.test(c.req.path)) {
+      return backupBodyLimit(c, next);
+    }
+    return defaultBodyLimit(c, next);
+  });
 
   // Health check (deep — checks DB connectivity, scheduler heartbeat, etc.)
   app.get("/health", healthRoute);

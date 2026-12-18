@@ -1,9 +1,14 @@
 import crypto from "node:crypto";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { hasPermission, requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
+import {
+  MAX_BACKUP_UPLOAD_BYTES,
+  previewBackupImport,
+  runBackupImport,
+} from "../services/backup-import.service";
 import {
   checkEinvoice,
   deleteEinvoiceRecord,
@@ -36,6 +41,7 @@ import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
 import { isAddressList, MAX_EXTRA_EMAILS, readBcc, readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { HttpError } from "../utils/http-error";
 import { isDraftNumber } from "../utils/invoice-number";
 import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
@@ -324,6 +330,75 @@ invoices.post("/import", requirePermission("invoices", "create"), async (c) => {
       errors: result.errors,
     },
   });
+});
+
+// Import a Crater or InvoiceShelf backup (the zip their Settings > Backup
+// makes). The zip is sent with each step, as the CSV is: the preview runs the
+// import and rolls it back, then the import runs it for real. It adds
+// customers, products, taxes, quotes, recurring invoices and expenses too,
+// so it needs permission to create each of those.
+const BACKUP_IMPORT_PERMISSIONS = [
+  ["customers", "customers"],
+  ["products", "products"],
+  ["expenses", "expenses"],
+  ["tax_definitions", "tax rates"],
+] as const;
+
+async function readBackupUpload(c: Context) {
+  for (const [resource, label] of BACKUP_IMPORT_PERMISSIONS) {
+    if (!hasPermission(c.get("user"), resource, "create")) {
+      throw new HttpError(403, `Importing a backup also needs permission to create ${label}`);
+    }
+  }
+  const body = await c.req.parseBody();
+  const file = body.backup;
+  if (!file || !(file instanceof File)) {
+    throw new HttpError(400, "No backup file provided");
+  }
+  if (file.size === 0 || file.size > MAX_BACKUP_UPLOAD_BYTES) {
+    throw new HttpError(413, "The backup file is empty or larger than 100 MB");
+  }
+  const company = typeof body.company_id === "string" ? body.company_id.trim() : "";
+  return {
+    bytes: new Uint8Array(await file.arrayBuffer()),
+    companyId: company || undefined,
+  };
+}
+
+invoices.post("/import/backup/preview", requirePermission("invoices", "create"), async (c) => {
+  const { bytes, companyId } = await readBackupUpload(c);
+  return c.json({ success: true, data: previewBackupImport(bytes, companyId) });
+});
+
+invoices.post("/import/backup", requirePermission("invoices", "create"), async (c) => {
+  const { bytes, companyId } = await readBackupUpload(c);
+  const result = runBackupImport(bytes, companyId);
+  if (!result.imported) {
+    throw new HttpError(
+      409,
+      result.needs_company
+        ? "Pick the company to import"
+        : "The import does not match the backup, so nothing was imported. Check the preview.",
+      undefined,
+      "IMPORT_DIFFERS",
+    );
+  }
+  logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    action: "imported",
+    resource_type: "invoice",
+    resource_id: null,
+    metadata: {
+      source: result.source.app,
+      version: result.source.version,
+      invoices: result.will_create.invoices,
+      customers: result.will_create.customers,
+      quotes: result.will_create.quotes,
+      expenses: result.will_create.expenses,
+    },
+  });
+  return c.json({ success: true, data: result });
 });
 
 // Consolidate several draft invoices into one merged draft (grouped per source
