@@ -10,6 +10,7 @@ import { getAllSettings } from "../../services/settings.service";
 import { getDefaultTaxDefinition } from "../../services/tax.service";
 import type { InvoiceWithItems } from "../../types/invoice";
 import { addDays } from "../../utils/cash-discount";
+import { formatDateStr } from "../../utils/date";
 import { HttpError } from "../../utils/http-error";
 import { paymentTermsToDays } from "../../utils/payment-terms";
 
@@ -449,8 +450,10 @@ export interface InvoiceFromTimeInput {
   from?: string;
   to?: string;
   issue_date?: string;
-  /** Caller's offset ahead of UTC in minutes; dates lines on their local day. */
-  tz_offset_minutes?: number;
+  /** One line per project and rate (the default), or one per entry with its day and text. */
+  lines?: "project" | "entry";
+  /** The caller's IANA time zone, so days match their entry list. UTC without one. */
+  time_zone?: string;
 }
 
 export interface InvoiceFromTimeResult {
@@ -458,11 +461,25 @@ export interface InvoiceFromTimeResult {
   entry_count: number;
 }
 
+/** The longest description an invoice line takes. */
+const MAX_LINE_DESCRIPTION = 500;
+
+const toHours = (seconds: number) => Math.round((seconds / 3600) * 100) / 100;
+
+/** Writes days as YYYY-MM-DD in a time zone; in UTC when it is missing or unknown. */
+function dayFormat(timeZone = "UTC"): Intl.DateTimeFormat {
+  try {
+    return new Intl.DateTimeFormat("sv-SE", { timeZone });
+  } catch {
+    return new Intl.DateTimeFormat("sv-SE", { timeZone: "UTC" });
+  }
+}
+
 /**
  * Aggregate a customer's unbilled, billable time into a draft invoice (one line
- * per entry, described "<start day>: <text>"), then mark those entries billed
- * and link the invoice. Reuses the OSS createInvoice() so totals/tax/numbering
- * follow core rules.
+ * per project + rate, or one per entry described "<start day>: <text>"), dated
+ * with the days worked, then mark those entries billed and link the invoice.
+ * Reuses the OSS createInvoice() so totals/tax/numbering follow core rules.
  */
 export function createInvoiceFromUnbilled(
   input: InvoiceFromTimeInput,
@@ -501,8 +518,7 @@ export function createInvoiceFromUnbilled(
               COALESCE(e.rate, p.default_rate, 0) as eff_rate,
               p.name as project_name
          FROM tt_time_entries e JOIN tt_projects p ON e.project_id = p.id
-         WHERE ${conditions.join(" AND ")}
-         ORDER BY e.started_at`,
+         WHERE ${conditions.join(" AND ")}`,
     )
     .all(...params) as {
     id: string;
@@ -517,28 +533,65 @@ export function createInvoiceFromUnbilled(
 
   if (rows.length === 0) return null;
 
-  // Line dates follow the caller's day, so they read like the entries table
-  // instead of shifting near midnight; the invoice period spans first to last.
-  const offsetMs = (input.tz_offset_minutes ?? 0) * 60_000;
-  const localDay = (iso: string) =>
-    new Date(new Date(iso).getTime() + offsetMs).toISOString().slice(0, 10);
-  const ends = rows.map((r) => r.ended_at ?? r.started_at);
+  // API clients may have stored a start that is no time; it has no day then.
+  const startOf = (r: { started_at: string }) => Date.parse(r.started_at) || 0;
+  rows.sort((a, b) => startOf(a) - startOf(b));
+  const days = dayFormat(input.time_zone);
+  const dayOf = (time: number) => (time > 0 ? days.format(time) : null);
 
   // The draft starts from the same defaults as a new invoice in the form: the
   // customer's own currency, else the default currency.
   const settings = getAllSettings();
   const customer = db
-    .query("SELECT currency FROM customers WHERE id = ?")
-    .get(input.customer_id) as { currency: string | null } | null;
+    .query("SELECT currency, language FROM customers WHERE id = ?")
+    .get(input.customer_id) as { currency: string | null; language: string | null } | null;
   const defaultTax = getDefaultTaxDefinition();
-  const items = rows.map((r) => ({
-    // Multi-line descriptions are one line on the invoice.
-    description: `${localDay(r.started_at)}: ${(r.description || r.project_name).replace(/\s*\n\s*/g, " ")}`,
-    quantity: Math.round((r.duration_seconds / 3600) * 100) / 100,
-    unit_price: r.eff_rate,
-    unit: "hour",
-    tax_id: defaultTax?.id ?? null,
-  }));
+
+  // Group by project + effective rate so distinct rates bill as separate lines.
+  const groups = new Map<string, { project_name: string; rate: number; seconds: number }>();
+  const entryLines: { description: string; quantity: number; unit_price: number }[] = [];
+  for (const r of rows) {
+    const key = `${r.project_id}|${r.eff_rate}`;
+    const g = groups.get(key) ?? { project_name: r.project_name, rate: r.eff_rate, seconds: 0 };
+    // An entry takes the hours it adds to its group, so the lines come to the
+    // same hours either way. One too short to add any gets no line of its own.
+    const before = toHours(g.seconds);
+    g.seconds += r.duration_seconds;
+    groups.set(key, g);
+    const quantity = Math.round((toHours(g.seconds) - before) * 100) / 100;
+    if (quantity === 0) continue;
+    const day = dayOf(startOf(r));
+    const date =
+      day && formatDateStr(day, settings.date_format || undefined, customer?.language || undefined);
+    const text = r.description?.trim().replace(/\s+/g, " ") || r.project_name;
+    entryLines.push({
+      description: (date ? `${date}: ${text}` : text).slice(0, MAX_LINE_DESCRIPTION),
+      quantity,
+      unit_price: r.eff_rate,
+    });
+  }
+  const lines =
+    input.lines === "entry" && entryLines.length > 0
+      ? entryLines
+      : [...groups.values()].map((g) => ({
+          description: g.project_name,
+          quantity: toHours(g.seconds),
+          unit_price: g.rate,
+        }));
+  const items = lines.map((line) => ({ ...line, unit: "hour", tax_id: defaultTax?.id ?? null }));
+
+  // The service date is the day worked, or the span of the days. Time that
+  // ends at midnight ends on the day before.
+  const startDays = rows.map((r) => dayOf(startOf(r))).filter((d) => d !== null);
+  const endDays = rows
+    .map((r) => dayOf(r.ended_at ? Date.parse(r.ended_at) - 1 : 0))
+    .filter((d) => d !== null);
+  const firstDay = startDays.sort()[0];
+  const lastDay = [...startDays, ...endDays].sort().at(-1);
+  const service =
+    firstDay === lastDay
+      ? { service_date: firstDay }
+      : { service_period_start: firstDay, service_period_end: lastDay };
 
   const issueDate = input.issue_date ?? nowIso().slice(0, 10);
   const terms = settings.default_payment_terms || null;
@@ -553,8 +606,7 @@ export function createInvoiceFromUnbilled(
       customer_id: input.customer_id,
       issue_date: issueDate,
       due_date: dueDays !== null ? addDays(issueDate, dueDays) : null,
-      service_period_start: localDay(rows[0].started_at),
-      service_period_end: localDay(ends.reduce((a, b) => (b > a ? b : a))),
+      ...service,
       payment_terms: terms,
       notes: settings.default_notes || null,
       currency: customer?.currency || settings.currency || "USD",

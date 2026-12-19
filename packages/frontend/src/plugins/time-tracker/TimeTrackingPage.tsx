@@ -41,6 +41,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { canUser } from "@/hooks/use-can";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
+import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime, todayIso, toLocalIsoDate } from "@/lib/date";
@@ -48,7 +49,13 @@ import type { DateRange, DateRangePreset } from "@/lib/date-range";
 import { formatCurrency, formatDate, getCurrentLocale } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
-import { type TtProject, type TtSummaryRow, type TtTimeEntry, ttApi } from "./api";
+import {
+  type TtInvoiceLines,
+  type TtProject,
+  type TtSummaryRow,
+  type TtTimeEntry,
+  ttApi,
+} from "./api";
 import { formatDurationInput, parseDuration } from "./duration";
 
 function formatDuration(seconds: number | null): string {
@@ -1306,6 +1313,10 @@ function InvoiceFromUnbilled({
   const [range, setRange] = useState<DateRange>({});
   // The totals for the period; the page's summary covers all time.
   const [periodSummary, setPeriodSummary] = useState<TtSummaryRow[] | null>(null);
+  const [lines, setLines] = usePersistentState<TtInvoiceLines>(
+    "inkvoice.time-tracker.invoice-lines",
+    "project",
+  );
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -1342,7 +1353,8 @@ function InvoiceFromUnbilled({
         // The user's calendar day. The server only knows the UTC date, which
         // is already tomorrow in the evening west of UTC.
         issue_date: todayIso(),
-        tz_offset_minutes: -new Date().getTimezoneOffset(),
+        lines,
+        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
       toast.success(t("time_tracker.invoice_created", { count: res.entry_count }));
       onCreated();
@@ -1376,6 +1388,17 @@ function InvoiceFromUnbilled({
         )}
         <FormField label={t("time_tracker.period")} group>
           <DateRangeFilter value={range} onChange={setRange} presets={PERIOD_PRESETS} />
+        </FormField>
+        <FormField label={t("time_tracker.invoice_lines")}>
+          <Select value={lines} onValueChange={(v) => setLines(v ?? "project")}>
+            <SelectTrigger className="w-full mb-0">
+              <SelectValue>{t(`time_tracker.invoice_lines_${lines}`)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="project">{t("time_tracker.invoice_lines_project")}</SelectItem>
+              <SelectItem value="entry">{t("time_tracker.invoice_lines_entry")}</SelectItem>
+            </SelectContent>
+          </Select>
         </FormField>
         <Button
           onClick={create}

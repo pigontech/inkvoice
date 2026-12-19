@@ -31,6 +31,8 @@ export interface TtTimeEntry {
   user_id: string;
 }
 
+export type TtInvoiceLines = "project" | "entry";
+
 export interface TtSummaryRow {
   project_id: string;
   project_name: string;
@@ -139,8 +141,10 @@ export const ttApi = {
     from?: string;
     to?: string;
     issue_date?: string;
-    /** Minutes ahead of UTC, so line dates land on the user's day. */
-    tz_offset_minutes?: number;
+    /** One line per project and rate, or one per entry with its day and text. */
+    lines?: TtInvoiceLines;
+    /** The user's IANA time zone, so days match the ones in the entry list. */
+    time_zone?: string;
   }) =>
     pluginFetch<{ data: { invoice: { id: string }; entry_count: number } }>(`${BASE}/invoice`, {
       method: "POST",

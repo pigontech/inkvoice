@@ -288,69 +288,90 @@ describe("time-tracker invoice defaults", () => {
 });
 
 describe("time-tracker invoice lines", () => {
-  test("each unbilled entry becomes its own dated line", () => {
-    const db = getDb();
+  // A customer with one project at 100 an hour and the given time entries.
+  function billable(entries: Omit<Parameters<typeof createEntry>[1], "project_id">[]): string {
     const customerId = crypto.randomBytes(16).toString("hex");
-    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Lines Co"]);
-    const project = createProject({ name: "Lines", customer_id: customerId, default_rate: 100 });
-    createEntry(admin.userId, {
-      project_id: project.id,
-      description: "Draft homepage\nsecond line",
-      started_at: "2026-03-02T09:00:00.000Z",
-      duration_seconds: 3600,
-    });
-    createEntry(admin.userId, {
-      project_id: project.id,
-      description: "Fix nav bug",
-      started_at: "2026-03-03T09:00:00.000Z",
-      duration_seconds: 5400,
-    });
+    getDb().run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Lines Co"]);
+    const project = createProject({ name: "Website", customer_id: customerId, default_rate: 100 });
+    for (const entry of entries) createEntry(admin.userId, { ...entry, project_id: project.id });
+    return customerId;
+  }
+  const invoiceFor = (
+    customerId: string,
+    options: Partial<Parameters<typeof createInvoiceFromUnbilled>[0]> = { lines: "entry" },
+  ) => createInvoiceFromUnbilled({ customer_id: customerId, ...options }, admin)!.invoice;
+  const at = (started_at: string, duration_seconds: number, description?: string) => ({
+    started_at,
+    duration_seconds,
+    description,
+  });
 
-    const invoice = createInvoiceFromUnbilled({ customer_id: customerId }, admin)?.invoice;
-    expect(invoice?.items.map((i) => i.description)).toEqual([
-      "2026-03-02: Draft homepage second line",
-      "2026-03-03: Fix nav bug",
+  beforeAll(() => updateSettings({ date_format: "DD.MM.YYYY" }));
+  afterAll(() => updateSettings({ date_format: "" }));
+
+  test("time is billed as one line per project unless lines per entry are asked for", () => {
+    const entries = [
+      at("2026-03-03T09:00:00.000Z", 5400, "Fix nav bug"),
+      at("2026-03-02T09:00:00.000Z", 3600, "Draft homepage\nsecond line"),
+      at("2026-03-04T09:00:00.000Z", 1800),
+    ];
+    const grouped = invoiceFor(billable(entries), {});
+    expect(grouped.items.map((i) => [i.description, i.quantity])).toEqual([["Website", 3]]);
+    expect(grouped.service_period_start).toBe("2026-03-02");
+    expect(grouped.service_period_end).toBe("2026-03-04");
+
+    const perEntry = invoiceFor(billable(entries));
+    expect(perEntry.items.map((i) => [i.description, i.quantity])).toEqual([
+      ["02.03.2026: Draft homepage second line", 1],
+      ["03.03.2026: Fix nav bug", 1.5],
+      ["04.03.2026: Website", 0.5],
     ]);
-    expect(invoice?.items.map((i) => i.quantity)).toEqual([1, 1.5]);
-    expect(invoice?.service_period_start).toBe("2026-03-02");
-    expect(invoice?.service_period_end).toBe("2026-03-03");
+    expect(perEntry.service_period_start).toBe("2026-03-02");
+    expect(perEntry.service_period_end).toBe("2026-03-04");
   });
 
-  test("an entry without a description falls back to the project name", () => {
-    const db = getDb();
-    const customerId = crypto.randomBytes(16).toString("hex");
-    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Bare Co"]);
-    const project = createProject({ name: "Bare", customer_id: customerId, default_rate: 80 });
-    createEntry(admin.userId, {
-      project_id: project.id,
-      started_at: "2026-03-02T09:00:00.000Z",
-      duration_seconds: 1800,
-    });
+  test("lines per entry come to the same hours as one line per project", () => {
+    const tenMinutes = Array.from({ length: 6 }, (_, i) => at(`2026-03-02T1${i}:00:00.000Z`, 600));
+    const invoice = invoiceFor(billable(tenMinutes));
+    expect(invoice.items).toHaveLength(6);
+    expect(invoice.subtotal).toBe(100);
 
-    const invoice = createInvoiceFromUnbilled({ customer_id: customerId }, admin)?.invoice;
-    expect(invoice?.items[0].description).toBe("2026-03-02: Bare");
+    // A few seconds add no hundredth of an hour: no line without a quantity.
+    const tiny = invoiceFor(
+      billable([at("2026-03-02T09:00:00.000Z", 5), at("2026-03-02T10:00:00.000Z", 3600)]),
+    );
+    expect(tiny.items.map((i) => i.quantity)).toEqual([1]);
   });
 
-  test("line dates follow the caller's day, not the entry's UTC day", () => {
-    const db = getDb();
-    const customerId = crypto.randomBytes(16).toString("hex");
-    db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Offset Co"]);
-    const project = createProject({ name: "Offset", customer_id: customerId, default_rate: 90 });
-    // 02:00Z on Dec 2 is still Dec 1 at UTC-10 (tz_offset_minutes: -600).
-    createEntry(admin.userId, {
-      project_id: project.id,
-      description: "Late night",
-      started_at: "2026-12-02T02:00:00.000Z",
-      duration_seconds: 3600,
-    });
+  test("days follow the caller's time zone, also across a clock change", () => {
+    const entries = [
+      at("2026-07-01T22:30:00.000Z", 600, "Summer"),
+      at("2026-12-01T22:30:00.000Z", 600, "Winter"),
+    ];
+    const days = (time_zone?: string) =>
+      invoiceFor(billable(entries), { lines: "entry", time_zone }).items.map((i) => i.description);
+    expect(days("Europe/Berlin")).toEqual(["02.07.2026: Summer", "01.12.2026: Winter"]);
+    expect(days("Nowhere/Unknown")).toEqual(days());
+  });
 
-    const invoice = createInvoiceFromUnbilled(
-      { customer_id: customerId, tz_offset_minutes: -600 },
-      admin,
-    )?.invoice;
-    expect(invoice?.items[0].description).toBe("2026-12-01: Late night");
-    expect(invoice?.service_period_start).toBe("2026-12-01");
-    expect(invoice?.service_period_end).toBe("2026-12-01");
+  test("time that ends at midnight stays on its day", () => {
+    const invoice = invoiceFor(
+      billable([{ ...at("2026-03-02T22:00:00.000Z", 7200), ended_at: "2026-03-03T00:00:00.000Z" }]),
+    );
+    expect(invoice.service_date).toBe("2026-03-02");
+    expect(invoice.service_period_start).toBeNull();
+  });
+
+  test("long texts are cut to what a line takes, and a start that is no time has no day", () => {
+    const invoice = invoiceFor(
+      billable([
+        { ...at("sometime", 3600, "Undated"), ended_at: "2026-03-02T08:00:00.000Z" },
+        at("2026-03-02T09:00:00.000Z", 3600, "x".repeat(600)),
+      ]),
+    );
+    expect(invoice.items[0].description).toBe("Undated");
+    expect(invoice.items[1].description).toHaveLength(500);
+    expect(invoice.service_date).toBe("2026-03-02");
   });
 });
 

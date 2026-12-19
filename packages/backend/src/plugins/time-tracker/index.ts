@@ -184,8 +184,8 @@ const invoiceSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
-  // Minutes ahead of UTC, so line dates land on the caller's day.
-  tz_offset_minutes: z.number().int().optional(),
+  lines: z.enum(["project", "entry"]).optional(),
+  time_zone: z.string().max(64).optional(),
 });
 
 routes.post(
