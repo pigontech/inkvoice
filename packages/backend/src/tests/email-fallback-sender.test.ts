@@ -4,6 +4,9 @@
 // that SMTP is not configured, as it does without a fallback.
 
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { unlinkSync } from "node:fs";
+import { closeDatabase, initDatabase } from "../database/connection";
+import { runMigrations } from "../database/migrations";
 import {
   isEmailConfigured,
   type MailDelivery,
@@ -16,14 +19,24 @@ import {
 } from "../services/email.service";
 import { resetEnvCache } from "../utils/env";
 
+const TEST_DB = "./data/test-email-fallback-sender.db";
 const previousSmtpHost = process.env.SMTP_HOST;
 
 beforeAll(() => {
   delete process.env.SMTP_HOST;
+  process.env.DATABASE_PATH = TEST_DB;
   resetEnvCache();
+  initDatabase();
+  runMigrations();
 });
 
 afterAll(() => {
+  closeDatabase();
+  for (const s of ["", "-wal", "-shm"]) {
+    try {
+      unlinkSync(TEST_DB + s);
+    } catch {}
+  }
   if (previousSmtpHost === undefined) delete process.env.SMTP_HOST;
   else process.env.SMTP_HOST = previousSmtpHost;
   resetEnvCache();

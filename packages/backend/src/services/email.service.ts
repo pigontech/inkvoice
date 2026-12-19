@@ -1,5 +1,7 @@
 import type { Transporter } from "nodemailer";
+import { isEmailAddress } from "../utils/email-address";
 import { getEnv } from "../utils/env";
+import { getSetting } from "./settings.service";
 
 // `nodemailer` is heavy to load (~25ms on Bun); defer it until the first
 // outgoing email so cold start stays fast for instances that never use SMTP.
@@ -48,7 +50,7 @@ export interface OutgoingEmail {
   text?: string;
   /** Per-send override for the From header. Falls back to resolved fromAddress/user. */
   from?: string;
-  /** Per-send Reply-To header. */
+  /** Per-send Reply-To header. Falls back to the `email_reply_to` setting. */
   replyTo?: string;
   /** Attachments (e.g. ZUGFeRD hybrid PDF or XRechnung XML). */
   attachments?: Array<{ filename: string; content: Buffer | Uint8Array; contentType: string }>;
@@ -183,10 +185,12 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
   }
 
   const { transporter, cfg } = result;
-  const from =
-    opts.from ||
-    (cfg.fromName ? `"${cfg.fromName}" <${cfg.fromAddress}>` : cfg.fromAddress) ||
-    cfg.user;
+  // The name only joins a bare address: SMTP_FROM and a per-send From can be a
+  // full sender ("Ada <ada@example.com>") already.
+  const address = opts.from || cfg.fromAddress || cfg.user;
+  const name = cfg.fromName || getSetting("email_from_name")?.trim();
+  const from = name && address && isEmailAddress(address) ? { name, address } : address;
+  const replyTo = getSetting("email_reply_to")?.trim();
 
   let sent: SendEmailResult;
   try {
@@ -198,7 +202,7 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
       subject: opts.subject,
       html: opts.html,
       text: opts.text,
-      replyTo: opts.replyTo,
+      replyTo: opts.replyTo || (replyTo && isEmailAddress(replyTo) ? replyTo : undefined),
       attachments: opts.attachments?.map((a) => ({
         filename: a.filename,
         content: Buffer.isBuffer(a.content) ? a.content : Buffer.from(a.content),

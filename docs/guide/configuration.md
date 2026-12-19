@@ -74,6 +74,10 @@ the invite can be sent again from there.
 | `SMTP_FROM` | — | Sender email address |
 | `SMTP_SECURE` | `false` | Use TLS (set to `true` for port 465) |
 
+The sender name and the address replies go to are in the app, under **Settings →
+Email**: **From name** and **Reply-To email**. While they are empty, emails show
+the plain `SMTP_FROM` address.
+
 ## Online Payments (Stripe & PayPal)
 
 Optional. Enables customers to pay invoices online from the public invoice link.

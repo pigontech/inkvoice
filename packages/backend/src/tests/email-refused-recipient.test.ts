@@ -2,12 +2,21 @@
 // address. That send failed, even though the server accepted the message.
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { unlinkSync } from "node:fs";
 import { createServer, type Server } from "node:net";
+import { closeDatabase, initDatabase } from "../database/connection";
+import { runMigrations } from "../database/migrations";
 import { sendEmail, setTenantSmtpResolver } from "../services/email.service";
+import { resetEnvCache } from "../utils/env";
 
+const TEST_DB = "./data/test-email-refused-recipient.db";
 let server: Server;
 
 beforeAll(async () => {
+  process.env.DATABASE_PATH = TEST_DB;
+  resetEnvCache();
+  initDatabase();
+  runMigrations();
   server = createServer((sock) => {
     let buf = "";
     let inData = false;
@@ -50,6 +59,12 @@ beforeAll(async () => {
 afterAll(() => {
   setTenantSmtpResolver(null);
   server.close();
+  closeDatabase();
+  for (const s of ["", "-wal", "-shm"]) {
+    try {
+      unlinkSync(TEST_DB + s);
+    } catch {}
+  }
 });
 
 const email = { subject: "Invoice", html: "<p>Invoice</p>", text: "Invoice" };
