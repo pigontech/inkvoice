@@ -2,7 +2,7 @@
 
 Inkvoice ships optional features as **plugins**: statically compiled-in,
 official modules an admin can enable or disable under **Settings → Plugins**.
-Time Tracking is the first official plugin.
+The official plugins are Time Tracking and Bank Statement Import.
 
 ## Managing plugins
 
@@ -66,6 +66,23 @@ Track time against projects and turn unbilled hours into draft invoices.
   The period takes in whole days in your time zone, the last one included.
   Requires invoice creation permission. Entries are marked billed and linked
   to the invoice.
+
+## Bank Statement Import
+
+Upload a CAMT.053 statement (the XML file banks in Europe offer for download) and
+the payments in it are recorded on your invoices. The plugin is off until an admin
+turns it on under **Settings → Plugins**; it then adds **Bank import** to the sidebar.
+
+- Each incoming booking is matched by the invoice number in its reference or
+  remittance text. When the currency agrees and the amount equals what the
+  invoice has left open, the payment is recorded with its date and the invoice
+  becomes paid.
+- Anything else is listed with the reason and left for you: no matching invoice,
+  several that match, a different amount (a part of it, or one payment for
+  several invoices) or a different currency. Outgoing and pending bookings and
+  returned payments are left out.
+- Importing the same file again records nothing twice.
+- Needs the permission to edit invoices. Files can be up to 5 MB.
 
 ## API
 
