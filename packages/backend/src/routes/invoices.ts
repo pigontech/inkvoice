@@ -14,6 +14,7 @@ import {
   listEinvoiceRecords,
 } from "../services/einvoice.service";
 import { combinedTaxIssue } from "../services/einvoice-validator.service";
+import { attachmentDisposition } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
 import {
   INVOICE_IMPORT_FIELDS,
@@ -755,7 +756,7 @@ invoices.get("/:id/xml/:profileId", requirePermission("invoices", "read"), (c) =
     c.header("Content-Type", profile.getMimeType());
     c.header(
       "Content-Disposition",
-      `attachment; filename="${data.invoice_number}-${profileId}.xml"`,
+      attachmentDisposition(`${data.invoice_number}-${profileId}.xml`),
     );
     return c.body(xml);
   } catch (err: any) {

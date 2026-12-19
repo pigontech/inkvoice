@@ -196,6 +196,32 @@ describe("E-invoice emission", () => {
     expect((await authed("/api/v1/invoices/nope/einvoice/check")).status).toBe(404);
   });
 
+  test("an XML download works for a number outside Latin-1", async () => {
+    const pattern = (value: string) =>
+      authed("/api/v1/settings", {
+        method: "PUT",
+        body: JSON.stringify({ invoice_number_pattern: value }),
+      });
+    await pattern("ŞA-{SEQ4}");
+    const inv = await authed("/api/v1/invoices", {
+      method: "POST",
+      body: JSON.stringify({
+        customer_id: customerId,
+        issue_date: "2026-08-01",
+        currency: "EUR",
+        items: [{ description: "Beratung", quantity: 1, unit_price: 100 }],
+      }),
+    });
+    const { id } = ((await inv.json()) as any).data;
+    await authed(`/api/v1/invoices/${id}/mark-sent`, { method: "POST" });
+    await pattern("");
+    const res = await authed(`/api/v1/invoices/${id}/xml/xrechnung-ubl`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toBe(
+      "attachment; filename=\"_A-0001-xrechnung-ubl.xml\"; filename*=UTF-8''%C5%9EA-0001-xrechnung-ubl.xml",
+    );
+  });
+
   test("list + download records", async () => {
     const list = await authed(`/api/v1/invoices/${invoiceId}/einvoices`);
     expect(list.status).toBe(200);
