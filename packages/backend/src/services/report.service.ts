@@ -1,6 +1,7 @@
 import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
+import { advanceDate } from "./recurring.service";
 
 interface DateRangeParams {
   date_from?: string;
@@ -487,35 +488,27 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
     template_total: number;
   }[];
 
-  const horizonEnd = new Date(today.getFullYear(), today.getMonth() + monthsAhead, 0);
+  // Step each schedule with the scheduler's own advanceDate, so a run on the
+  // 31st lands on the last day of a shorter month (31 Jan -> 28 Feb) here too.
+  const lastMonth = months[months.length - 1];
   const recurringByMonth = new Map<string, number>();
   const monthSet = new Set(months);
   for (const r of recurringRows) {
-    const cursor = new Date(`${r.next_run_date}T00:00:00`);
-    const end = r.end_date ? new Date(`${r.end_date}T00:00:00`) : null;
+    let cursor = r.next_run_date;
     let safety = 0;
-    while (cursor <= horizonEnd && (!end || cursor <= end) && safety < 365) {
-      const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`;
+    while (
+      cursor.slice(0, 7) <= lastMonth &&
+      (!r.end_date || cursor <= r.end_date) &&
+      safety < 365
+    ) {
+      const key = cursor.slice(0, 7);
       if (monthSet.has(key)) {
         recurringByMonth.set(key, (recurringByMonth.get(key) ?? 0) + r.template_total);
       }
-      switch (r.frequency) {
-        case "daily":
-          cursor.setDate(cursor.getDate() + r.interval_value);
-          break;
-        case "weekly":
-          cursor.setDate(cursor.getDate() + 7 * r.interval_value);
-          break;
-        case "monthly":
-          cursor.setMonth(cursor.getMonth() + r.interval_value);
-          break;
-        case "yearly":
-          cursor.setFullYear(cursor.getFullYear() + r.interval_value);
-          break;
-        default:
-          // Unknown frequency: skip rather than loop.
-          safety = 365;
-      }
+      const next = advanceDate(cursor, r.frequency, r.interval_value);
+      // Unknown frequency: advanceDate returns the same date, so stop.
+      if (next <= cursor) break;
+      cursor = next;
       safety++;
     }
   }
