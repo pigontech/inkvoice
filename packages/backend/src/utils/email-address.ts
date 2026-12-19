@@ -1,3 +1,8 @@
+/** Whether a value is one email address, by the loose check below. */
+export function isEmailAddress(value: string): boolean {
+  return value.length <= MAX_ADDRESS_LENGTH && ADDRESS_RE.test(value);
+}
+
 // A loose check that catches typos without rejecting real addresses: one @,
 // no spaces or list separators, and a dot in the domain.
 const ADDRESS_RE = /^[^\s@,;<>"]+@[^\s@,;<>".]+(?:\.[^\s@,;<>".]+)+$/;
@@ -17,7 +22,7 @@ export function parseAddressList(value: string): string[] | null {
   const list: string[] = [];
   for (const part of value.split(/[\s,;]+/)) {
     if (!part) continue;
-    if (part.length > MAX_ADDRESS_LENGTH || !ADDRESS_RE.test(part)) return null;
+    if (!isEmailAddress(part)) return null;
     const key = part.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);

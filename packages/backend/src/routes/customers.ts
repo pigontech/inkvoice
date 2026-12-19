@@ -10,6 +10,7 @@ import type { Customer } from "../types/customer";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
+import { isEmailAddress } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { publicOrigin } from "../utils/public-origin";
 
@@ -371,7 +372,7 @@ customers.post("/import", requirePermission("customers", "create"), async (c) =>
       errors.push({ row: idx + 2, reason: "Missing required field 'name'" });
       return;
     }
-    if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
+    if (customer.email && !isEmailAddress(customer.email)) {
       errors.push({ row: idx + 2, reason: `Invalid email: ${customer.email}` });
       return;
     }

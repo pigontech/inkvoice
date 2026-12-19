@@ -129,6 +129,21 @@ describe("POST /customers/import (dry run)", () => {
     expect(after).toBe(before);
   });
 
+  test("reports an email no mail server takes as a row error", async () => {
+    const long = `${"a".repeat(250)}@example.com`;
+    const csv = `name,email\nAlice,alice@example.com\nBob,${long}\nCem,cem@example..com\nDora,<dora@example.com>`;
+    const res = await app.request("/api/v1/customers/import", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ csv, mapping: { "0": "name", "1": "email" }, dry_run: true }),
+    });
+    const body = (await res.json()) as {
+      data: { would_create: number; errors: { row: number }[] };
+    };
+    expect(body.data.would_create).toBe(1);
+    expect(body.data.errors.map((e) => e.row)).toEqual([3, 4, 5]);
+  });
+
   test("rejects mapping without name field", async () => {
     const csv = "email\nalice@example.com";
     const res = await app.request("/api/v1/customers/import", {
