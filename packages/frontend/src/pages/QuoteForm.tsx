@@ -230,17 +230,26 @@ export default function QuoteForm() {
       });
   }, [fetchCustomers]);
 
+  // The number a new quote will get, which can hold the customer's initials.
+  useEffect(() => {
+    if (isEdit) return;
+    let stale = false;
+    api
+      .getNextQuoteNumber(form.customer_id)
+      .then((r) => !stale && setNextNumber(r.data.number))
+      .catch(() => {
+        // The field just has no example number.
+      });
+    return () => {
+      stale = true;
+    };
+  }, [isEdit, form.customer_id]);
+
   // The quote itself: account defaults for a new one, the stored one when editing.
   useEffect(() => {
     if (!isEdit) {
       // Coming back from "Add customer" restores what was typed; otherwise the
       // new quote starts in the account currency.
-      api
-        .getNextQuoteNumber()
-        .then((r) => setNextNumber(r.data.number))
-        .catch(() => {
-          // The field just has no example number.
-        });
       const draft = consumeInvoiceDraft("quote");
       if (draft) {
         // Defaults first: a draft saved by an older version lacks newer fields.

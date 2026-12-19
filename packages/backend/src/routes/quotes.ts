@@ -81,7 +81,7 @@ quotes.get("/counts", requirePermission("invoices", "read"), (c) => {
 });
 
 quotes.get("/next-number", requirePermission("invoices", "read"), (c) => {
-  const number = quoteService.getNextNumber();
+  const number = quoteService.getNextNumber(c.req.query("customer_id"));
   return c.json({ success: true, data: { number } });
 });
 

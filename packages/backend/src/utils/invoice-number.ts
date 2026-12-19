@@ -42,15 +42,16 @@ export function numberPattern(kind: NumberKind, pattern?: string): string {
  * counted under, so it comes from the rendered text, not the raw pattern: a
  * pattern like "AN-{RAND4}-{SEQ4}" looks its sequence up against the number it
  * is actually about to produce instead of the literal "AN-{RAND4}-".
- * {CUSTOMER} is the customer's initials, such as "AWC" for Acme Widgets
- * Company; without a customer (a Settings preview) it stays as it is.
+ * {CUSTOMER} is the customer's initials. Without a customer, as in a Settings
+ * preview, it stays as it is: so does startPrefix, the prefix the "Next number"
+ * of Settings was stored under.
  */
 function renderTokens(
   pattern: string,
-  customerName?: string,
+  customerName?: string | null,
 ): {
   text: string;
-  seq: { token: string; prefix: string; pad: number } | null;
+  seq: { token: string; prefix: string; startPrefix: string; pad: number } | null;
 } {
   const now = new Date();
 
@@ -60,23 +61,50 @@ function renderTokens(
   text = text.replace("{MM}", String(now.getMonth() + 1).padStart(2, "0"));
   text = text.replace("{DD}", String(now.getDate()).padStart(2, "0"));
   text = text.replace("{RAND4}", String(Math.floor(Math.random() * 10000)).padStart(4, "0"));
-  if (customerName !== undefined) {
-    const initials = (customerName.match(/[\p{L}]+/gu) ?? [])
-      .map((word) => word[0].toUpperCase())
-      .join("");
-    text = text.replace("{CUSTOMER}", initials);
-  }
+  const withCustomer = (part: string) =>
+    customerName === undefined
+      ? part
+      : part.replaceAll("{CUSTOMER}", customerInitials(customerName));
 
   const match = text.match(/\{SEQ(\d*)\}/);
-  if (!match) return { text, seq: null };
+  if (!match) return { text: withCustomer(text), seq: null };
+  const startPrefix = text.slice(0, match.index);
   return {
-    text,
+    text: withCustomer(text),
     seq: {
       token: match[0],
-      prefix: text.slice(0, match.index),
+      prefix: withCustomer(startPrefix),
+      startPrefix,
       pad: match[1] ? parseInt(match[1], 10) : 0,
     },
   };
+}
+
+/** Latin letters that Unicode does not split into a plain letter and an accent. */
+const PLAIN_LETTERS: Record<string, string> = {
+  Ø: "O",
+  Ł: "L",
+  Đ: "D",
+  Ð: "D",
+  Æ: "A",
+  Œ: "O",
+  Þ: "T",
+};
+
+/**
+ * The first letters of up to four words of a customer's name, such as "AWC" for
+ * Acme Widgets Company, or "X" for a name without letters. Accents are dropped
+ * (Ö gives O), as bookkeeping exports take plain letters only. Four keeps the
+ * number short, and no customer can spell the DRAFT- of an unsent invoice.
+ */
+function customerInitials(name: string | null): string {
+  const words = (name ?? "").replace(/['’]s(?!\p{L})/giu, "").match(/\p{L}[\p{L}\p{M}]*/gu) ?? [];
+  const initials = words.slice(0, 4).map((word) => {
+    const letter = [...[...word][0].toUpperCase()][0];
+    const plain = PLAIN_LETTERS[letter] ?? letter.normalize("NFKD")[0];
+    return /[A-Z]/.test(plain) ? plain : letter;
+  });
+  return initials.join("") || "X";
 }
 
 function padSequence(sequence: number, pad: number): string {
@@ -95,22 +123,24 @@ function startFor(kind: NumberKind, prefix: string): number {
   return digits ? parseInt(digits[0], 10) : 0;
 }
 
-function renderPattern(kind: NumberKind, pattern: string, customerName?: string): string {
+function renderPattern(kind: NumberKind, pattern: string, customerName?: string | null): string {
   const { text, seq } = renderTokens(pattern, customerName);
   if (!seq) return text;
-  const next = Math.max(KINDS[kind].nextSequence(seq.prefix), startFor(kind, seq.prefix));
+  const next = Math.max(KINDS[kind].nextSequence(seq.prefix), startFor(kind, seq.startPrefix));
   return text.replace(seq.token, padSequence(next, seq.pad));
 }
 
-export function generateInvoiceNumber(customerName?: string): string {
+// Each takes the customer's name for {CUSTOMER}: null when there is none, left
+// out for a preview that keeps the token.
+export function generateInvoiceNumber(customerName?: string | null): string {
   return renderPattern("invoice", numberPattern("invoice"), customerName);
 }
 
-export function generateCreditNoteNumber(customerName?: string): string {
+export function generateCreditNoteNumber(customerName?: string | null): string {
   return renderPattern("credit_note", numberPattern("credit_note"), customerName);
 }
 
-export function generateQuoteNumber(customerName?: string): string {
+export function generateQuoteNumber(customerName?: string | null): string {
   return renderPattern("quote", numberPattern("quote"), customerName);
 }
 

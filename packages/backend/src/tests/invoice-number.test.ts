@@ -128,6 +128,42 @@ describe("customer token", () => {
     expect(generateInvoiceNumber("O'Brien & Sons")).toBe("OBS-0001");
   });
 
+  test("initials are plain capital letters, at most four", () => {
+    updateSettings({ invoice_number_pattern: "{CUSTOMER}-{SEQ4}" });
+    const initials = (name: string | null) => generateInvoiceNumber(name).replace(/-0001$/, "");
+    expect(initials("Österreich Şeker Çay")).toBe("OSC");
+    expect(initials("O\u0308sterreich")).toBe("O"); // the accent as its own character
+    expect(initials("ışık iletişim Łódź Ørsted")).toBe("IILO");
+    expect(initials("McDonald's Wendy’s")).toBe("MW");
+    expect(initials("Ромашка")).toBe("Р"); // other scripts keep their letters
+    // A long name can't spell the DRAFT- that marks an unsent invoice.
+    expect(initials("Delta Romeo Alpha Foxtrot Tango")).toBe("DRAF");
+    expect(initials("1&1")).toBe("X");
+    expect(initials(null)).toBe("X");
+  });
+
+  test("the next number set in Settings is where every customer starts", () => {
+    updateSettings({ invoice_number_pattern: "{CUSTOMER}-{SEQ4}" });
+    setNextSequence("invoice", 1234);
+    expect(numberSequence("invoice").number).toBe("{CUSTOMER}-1234");
+    expect(generateInvoiceNumber("Acme Widgets Company")).toBe("AWC-1234");
+    expect(generateInvoiceNumber("Beta Ltd")).toBe("BL-1234");
+    getDb().run("DELETE FROM settings WHERE key = 'invoice_number_start'");
+  });
+
+  test("after the sequence, the initials leave it shared by all customers", () => {
+    const custId = crypto.randomBytes(16).toString("hex");
+    getDb().run("INSERT INTO customers (id, name) VALUES (?, ?)", [custId, "Acme"]);
+    getDb().run(
+      "INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date) VALUES (?, 'S-0007-A', ?, 'sent', '2026-01-01')",
+      [crypto.randomBytes(16).toString("hex"), custId],
+    );
+    updateSettings({ invoice_number_pattern: "S-{SEQ4}-{CUSTOMER}" });
+    expect(generateInvoiceNumber("Beta Ltd")).toBe("S-0008-BL");
+    getDb().run("DELETE FROM invoices WHERE customer_id = ?", [custId]);
+    getDb().run("DELETE FROM customers WHERE id = ?", [custId]);
+  });
+
   test("the sequence counts per customer, like any other prefix", () => {
     const db = getDb();
     const custId = crypto.randomBytes(16).toString("hex");

@@ -1007,7 +1007,7 @@ export function markSent(id: string): InvoiceWithItems | null {
       const MAX_RETRIES = 5;
       let assigned = false;
       for (let i = 0; i < MAX_RETRIES; i++) {
-        const realNumber = generateInvoiceNumber(existing.customer_name ?? undefined);
+        const realNumber = generateInvoiceNumber(existing.customer_name);
         try {
           db.run(
             "UPDATE invoices SET invoice_number = ?, status = 'sent', updated_at = datetime('now') WHERE id = ?",
@@ -1329,7 +1329,7 @@ export function createCreditNote(
     customer_id: source.customer_id,
     type: "credit_note",
     reference_invoice_id: source.id,
-    invoice_number: generateCreditNoteNumber(source.customer?.name),
+    invoice_number: generateCreditNoteNumber(source.customer?.name ?? null),
     issue_date: todayIso(),
     due_date: null,
     // The credit note corrects the same supply, so it keeps its date.
