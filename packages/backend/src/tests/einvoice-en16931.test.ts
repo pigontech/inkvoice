@@ -3,7 +3,7 @@ import { inflateSync } from "node:zlib";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef } from "pdf-lib";
 import { buildEinvoicePdf, discountText } from "../services/einvoice-pdf.service";
 import { validateEinvoice } from "../services/einvoice-validator.service";
-import { en16931Category, prepareEn16931 } from "../xml/en16931";
+import { en16931Category, esc, prepareEn16931 } from "../xml/en16931";
 import { FacturxZugferdProfile } from "../xml/profiles/facturx-zugferd";
 import { FatturaPaProfile } from "../xml/profiles/fatturapa";
 import { UblPeppolProfile } from "../xml/profiles/ubl-peppol";
@@ -512,6 +512,29 @@ describe("hybrid PDF", () => {
     expect(fallbackRuns).toContain("12345 Berlin");
     expect(fallbackRuns).toContain("DE");
   });
+
+  test("a long invoice goes on over the next pages, with the total on the last", async () => {
+    const [item] = invoice().items;
+    const data = {
+      ...invoice(),
+      items: Array.from({ length: 60 }, (_, i) => ({ ...item, description: `Entry ${i + 1}` })),
+    };
+    const { pdfBytes } = await buildEinvoicePdf({ data, facturXml: "<xml/>" });
+    const count = (await PDFDocument.load(pdfBytes)).getPageCount();
+    expect(count).toBe(3);
+    const pages = [];
+    for (let i = 0; i < count; i++) pages.push(await pdfTextRuns(pdfBytes, i));
+    for (const it of data.items) {
+      expect(pages.filter((runs) => runs.includes(it.description))).toHaveLength(1);
+    }
+    expect(pages.every((runs) => runs.includes("Beschreibung"))).toBe(true);
+    expect(pages.map((runs) => runs.includes("Gesamtbetrag"))).toEqual([false, false, true]);
+    expect(pages[1]).toContain("Seite 2 von 3");
+  });
+});
+
+test("control characters XML does not allow are left out", () => {
+  expect(esc("a\u000bb\u0000 & c\td\ne\uffff")).toBe("ab &amp; c\td\ne");
 });
 
 function inflateStream(stream: PDFRawStream): string {
@@ -521,10 +544,10 @@ function inflateStream(stream: PDFRawStream): string {
   return new TextDecoder("latin1").decode(bytes);
 }
 
-/** Decodes every `Tj` text run on page 1 using the embedded font's ToUnicode CMap. */
-async function pdfTextRuns(pdfBytes: Uint8Array): Promise<string[]> {
+/** Decodes every `Tj` text run on a page using the embedded font's ToUnicode CMap. */
+async function pdfTextRuns(pdfBytes: Uint8Array, pageIndex = 0): Promise<string[]> {
   const pdf = await PDFDocument.load(pdfBytes, { updateMetadata: false });
-  const page = pdf.getPages()[0];
+  const page = pdf.getPages()[pageIndex];
   const resources = page.node.lookup(PDFName.of("Resources"), PDFDict);
   const fonts = resources.lookup(PDFName.of("Font"), PDFDict);
   const glyphToChar = new Map<number, string>();

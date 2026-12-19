@@ -268,6 +268,14 @@ const intraEuSupply = [
 await emit("26-zugferd-intra-eu-supply", await invoice(euZugferd, intraEuSupply, serviceDate));
 await emit("27-xrechnung-intra-eu-supply", await invoice(euXrechnung, intraEuSupply, serviceDate));
 
+// More lines than fit on one page of the hybrid PDF.
+const manyLines = Array.from({ length: 40 }, (_, i) => ({
+  ...standard[0],
+  description: `Beratung, Termin ${i + 1}`,
+  quantity: 0.75,
+}));
+await emit("29-zugferd-two-pages", await invoice(zugferd, manyLines));
+
 // Kleinunternehmer (§ 19 UStG): no USt-IdNr, no VAT.
 await api("PUT", "/api/v1/settings", { einvoice_kleinunternehmer: "true", company_tax_id: "" });
 await emit("12-zugferd-kleinunternehmer", await invoice(zugferd, smallBusiness));
