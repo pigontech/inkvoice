@@ -1205,7 +1205,7 @@
     "from_name_placeholder": "Firmenname",
     "reply_to": "Antwort-an-Adresse",
     "bcc": "Blindkopie (BCC)",
-    "bcc_hint": "Verborgene Kopien für jede ausgehende Rechnungs- und Angebots-E-Mail",
+    "bcc_hint": "Verborgene Kopien jeder E-Mail mit Rechnung, Angebot oder Zahlungserinnerung. Mehrere Adressen durch Kommas trennen.",
     "email_footer": "E-Mail-Fußzeile",
     "email_footer_placeholder": "Optionale Fußzeile für alle ausgehenden E-Mails",
     "email_templates": "E-Mail-Vorlagen",

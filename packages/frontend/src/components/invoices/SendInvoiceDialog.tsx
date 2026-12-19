@@ -195,6 +195,7 @@ export function SendInvoiceDialog({
   const attachLabel = t("send_dialog.attach_einvoice", { format: formatName });
   const fileName = draft?.einvoice_file?.name ?? formatName;
   const pdfFile = draft?.pdf_file ?? null;
+  const globalBcc = draft?.global_bcc?.join(", ");
   const number = draft?.number || invoiceNumber;
 
   const handleSubmit = async () => {
@@ -304,7 +305,11 @@ export function SendInvoiceDialog({
           </FormField>
           <FormField
             label={t("send_dialog.bcc")}
-            hint={t("send_dialog.bcc_hint")}
+            hint={
+              globalBcc
+                ? `${t("send_dialog.bcc_hint")} ${t("send_dialog.bcc_global", { addresses: globalBcc })}`
+                : t("send_dialog.bcc_hint")
+            }
             error={bccError || undefined}
           >
             <Input
@@ -318,11 +323,6 @@ export function SendInvoiceDialog({
               }}
               placeholder="archive@example.com"
             />
-            {(draft?.global_bcc?.length ?? 0) > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t("send_dialog.bcc_global", { addresses: draft!.global_bcc!.join(", ") })}
-              </p>
-            )}
           </FormField>
           <FormField label={t("send_dialog.subject")}>
             <Input

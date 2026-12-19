@@ -1205,7 +1205,7 @@
     "from_name_placeholder": "Company name",
     "reply_to": "Reply-To email",
     "bcc": "BCC email",
-    "bcc_hint": "Hidden copies added to every outgoing invoice and quote email",
+    "bcc_hint": "Hidden copies of every invoice, quote and payment reminder email. Separate addresses with commas.",
     "email_footer": "Email footer text",
     "email_footer_placeholder": "Optional footer for all outgoing emails",
     "email_templates": "Email templates",

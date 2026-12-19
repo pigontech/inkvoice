@@ -1,9 +1,8 @@
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
-import { parseAddressList } from "../utils/email-address";
 import { quoteDeliveryEmail } from "./email-templates";
 import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
-import { resolvePublicOrigin } from "./invoice-send.service";
+import { globalBcc, resolvePublicOrigin } from "./invoice-send.service";
 import { renderQuoteHtml } from "./pdf.service";
 import * as quoteService from "./quote.service";
 import { getAllSettings } from "./settings.service";
@@ -68,7 +67,7 @@ export function quoteEmailDraft(
     subject: email.subject,
     body: email.text,
     pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(quote.quote_number) } : null,
-    global_bcc: parseAddressList(getAllSettings().email_bcc ?? "") ?? [],
+    global_bcc: globalBcc(),
   };
 }
 

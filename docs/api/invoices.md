@@ -222,6 +222,7 @@ number and is published first.
 {
   "to": "billing@example.com",
   "cc": "boss@example.com, books@example.com",
+  "bcc": "archive@example.com",
   "subject": "Your invoice INV-2026-0042",
   "body": "Hello,\n\nHere is your invoice: https://...",
   "preview_number": "INV-2026-0042",
@@ -234,7 +235,8 @@ number and is published first.
 ```
 
 - `to` defaults to the customer's email address.
-- `cc` takes up to 10 addresses, separated by commas, semicolons or spaces.
+- `cc` takes up to 10 addresses, separated by commas, semicolons or spaces. So does `bcc`, for
+  hidden copies; the addresses in the `email_bcc` setting always get one.
 - `subject` and `body` replace the template's subject and plain-text body. Without `body`, the
   template's email goes out, with `message` as a note above the greeting.
 - `preview_number` is the number the text was written with (see Email Draft). If another
@@ -254,8 +256,9 @@ POST /api/v1/invoices/:id/email-draft
 
 The email **Send** would send now: `number` (for a draft, the number sending gives it),
 `subject`, the plain-text `body`, `einvoice_file` (`{ "name", "type" }` of the e-invoice the
-email attaches, or `null`) and `pdf_file` (`{ "name" }` of the invoice PDF, or `null` when the
-server has no PDF renderer). Nothing is sent or published, but an invoice without a share token
+email attaches, or `null`), `pdf_file` (`{ "name" }` of the invoice PDF, or `null` when the
+server has no PDF renderer) and `global_bcc` (the addresses of the `email_bcc` setting, which get
+a hidden copy). Nothing is sent or published, but an invoice without a share token
 gets one, so the text carries the link the email will have.
 
 ## Download PDF

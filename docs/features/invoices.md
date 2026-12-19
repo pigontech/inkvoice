@@ -102,7 +102,10 @@ gets when you send it.
 
 - **Subject** and **Message** can be changed for this email only. Changed text goes out as plain
   text, with its web addresses as links; text you leave alone keeps the template's layout.
-- **Cc** sends copies to up to 10 more addresses, separated by commas.
+- **Cc** sends copies to up to 10 more addresses, separated by commas, and **Bcc** does the same
+  without showing them to the customer. Addresses under **Settings > Email > BCC email** get a
+  hidden copy of every invoice, quote and payment reminder. A copy holds the customer's link, so
+  opening it there counts as a view.
 - **Attachments** lists the files the email carries, and each one can be removed for this
   email. With e-invoicing on, that is the e-invoice. When the server has a PDF renderer (see
   [PDF attachments](/guide/configuration#pdf-attachments)), it is also the invoice as a PDF,

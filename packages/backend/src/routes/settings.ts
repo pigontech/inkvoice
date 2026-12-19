@@ -21,6 +21,7 @@ import {
   setDefaultTaxDefinition,
 } from "../services/tax.service";
 import { getUpdateCheck } from "../services/update-check.service";
+import { readBcc } from "../utils/email-address";
 import { getEnv } from "../utils/env";
 import { isSepaIban, isValidBic, normalizeBic, normalizeIban } from "../utils/epc-qr";
 import {
@@ -339,6 +340,12 @@ settings.put("/", async (c) => {
         400,
       );
     }
+  }
+
+  // Every email sent takes the global BCC list, so a typo in it must not be saved.
+  if (filtered.email_bcc && filtered.email_bcc !== current.email_bcc) {
+    const bcc = readBcc(filtered.email_bcc);
+    if ("error" in bcc) return c.json({ success: false, error: bcc.error }, 400);
   }
 
   // A saved email template must parse, or every email sent with it would fail.

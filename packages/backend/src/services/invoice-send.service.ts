@@ -55,24 +55,17 @@ export type SendInvoiceResult =
   | { success: false; error: string; status: 400 | 404 | 502; code?: "PDF_RENDER_FAILED" };
 
 /**
- * The BCC list a send asks for, plus the global one from Settings > Email
- * (`email_bcc`), without repeats. A global list that is no list of addresses
- * is logged and left out rather than blocking the send.
+ * The global BCC list from Settings > Email (`email_bcc`). Saving checks it, so
+ * a part that is no address came in another way: only that part is left out.
  */
-export function bccForSend(requested?: string[]): string[] | undefined {
-  const merged = [...(requested ?? [])];
-  const seen = new Set(merged.map((address) => address.toLowerCase()));
-  const global = parseAddressList(getAllSettings().email_bcc ?? "");
-  if (global === null) {
-    logger.warn({ setting: "email_bcc" }, "The global BCC setting holds no addresses; ignoring it");
-  } else {
-    for (const address of global) {
-      const key = address.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      merged.push(address);
-    }
-  }
+export function globalBcc(): string[] {
+  const parts = (getAllSettings().email_bcc ?? "").split(/[\s,;]+/);
+  return parts.flatMap((part) => parseAddressList(part) ?? []);
+}
+
+/** The BCC list a send asks for, plus the global one, without repeats. */
+export function bccForSend(requested: string[] = []): string[] | undefined {
+  const merged = parseAddressList([...requested, ...globalBcc()].join(",")) ?? requested;
   return merged.length ? merged : undefined;
 }
 
@@ -195,7 +188,7 @@ export function invoiceEmailDraft(
     body: email.text,
     einvoice_file: einvoiceFile,
     pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(number) } : null,
-    global_bcc: parseAddressList(settings.email_bcc ?? "") ?? [],
+    global_bcc: globalBcc(),
   };
 }
 

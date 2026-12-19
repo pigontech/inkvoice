@@ -172,13 +172,34 @@ describe("BCC addresses", () => {
     }
   });
 
-  test("an unreadable global setting does not block a send", async () => {
+  test("saving the global setting refuses a list with a typo or too many addresses", async () => {
+    const save = (email_bcc: string) =>
+      app.request(
+        new Request("http://localhost/api/v1/settings", {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ email_bcc }),
+        }),
+      );
+    const typo = await save("archive@draft.test, boss@draft");
+    expect(typo.status).toBe(400);
+    expect(((await typo.json()) as any).error).toBe(
+      "Check the BCC addresses and separate them with commas",
+    );
+    const eleven = Array.from({ length: 11 }, (_, i) => `p${i}@x.com`).join(",");
+    expect((await save(eleven)).status).toBe(400);
+    expect((await save("archive@draft.test, boss@draft.test")).status).toBe(200);
+    expect((await save("")).status).toBe(200);
+  });
+
+  test("a bad part stored in the global setting costs only itself", async () => {
     const inv = newDraft();
-    updateSettings({ email_bcc: "not-an-address" });
+    updateSettings({ email_bcc: "archive@draft.test, not-an-address" });
     try {
+      expect((await emailDraft("invoices", inv.id)).global_bcc).toEqual(["archive@draft.test"]);
       sent.length = 0;
       expect((await post(`/api/v1/invoices/${inv.id}/send`, {})).status).toBe(200);
-      expect(sent[0].bcc).toBeUndefined();
+      expect(sent[0].bcc).toEqual(["archive@draft.test"]);
     } finally {
       updateSettings({ email_bcc: "" });
     }
