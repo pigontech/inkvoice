@@ -134,7 +134,7 @@ export async function htmlToPdf(html: string): Promise<Uint8Array> {
 }
 
 /** A Content-Disposition value that keeps a non-ASCII file name for browsers that read it. */
-function attachmentDisposition(fileName: string): string {
+export function attachmentDisposition(fileName: string): string {
   const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }

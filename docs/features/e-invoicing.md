@@ -178,7 +178,7 @@ DELETE /api/v1/einvoices/inbox/:id
 `.github/workflows/einvoice-conformance.yml` generates a set of German sample invoices with
 `scripts/einvoice-samples.ts` (19 %, 19 % + 7 %, discount, reverse charge, credit note,
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
-service period, intra-EU supply) and checks them with:
+service period, intra-EU supply, two pages) and checks them with:
 
 - the **KoSIT validator** with the **XRechnung 3.0.2 configuration**: XRechnung (UBL) and the
   ZUGFeRD XML (EN 16931, CII);

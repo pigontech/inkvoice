@@ -56,6 +56,8 @@ const TABLE_X = MARGIN;
 const TABLE_W = WIDTH;
 const RIGHT = PAGE_W - MARGIN; // right margin, 545
 const META_LABEL_X = RIGHT - 170;
+/** The lowest baseline of the content: below it sits the footer. */
+const BOTTOM = 54;
 
 const INK = rgb(0.1, 0.1, 0.1);
 const MUTED = rgb(0.45, 0.45, 0.45);
@@ -111,7 +113,13 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   pdf.registerFontkit(fontkit);
   const { font: ttf, icc } = assets();
   const font = await pdf.embedFont(ttf, { subset: true });
-  const page = pdf.addPage([PAGE_W, PAGE_H]);
+  let page = pdf.addPage([PAGE_W, PAGE_H]);
+  // Goes on at the top of a new page when the next `height` points don't fit.
+  const fit = (at: number, height = 0): number => {
+    if (at - height >= BOTTOM) return at;
+    page = pdf.addPage([PAGE_W, PAGE_H]);
+    return PAGE_H - MARGIN;
+  };
 
   let y = PAGE_H - MARGIN;
 
@@ -179,15 +187,13 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   const buyerHeight = buyerLines.length * 13 + 12;
 
   // ---------- Line items table ----------
-  let tableY = buyerTop - buyerHeight - 6;
-  tableY = hline(page, tableY, true);
-
-  tableY -= 13;
-  tableHeader(page, font, tableY);
-  tableY -= 15;
-  tableY = hline(page, tableY, false);
-
-  tableY -= 20;
+  const tableTop = (at: number): number => {
+    hline(page, at, true);
+    tableHeader(page, font, at - 13);
+    hline(page, at - 28, false);
+    return at - 48;
+  };
+  let tableY = tableTop(buyerTop - buyerHeight - 6);
 
   const items = (data.items || []).map((it, i) => ({
     no: String(i + 1),
@@ -198,15 +204,21 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   }));
 
   for (const it of items) {
-    text(page, it.no, 9, MARGIN + COL_POS, tableY, font, INK);
-    const descLines = wrapText(page, it.desc, font, 9, COL_QTY - COL_DESC - 45);
-    const descCount = descLines.split("\n").length;
-    lines(page, descLines, 9, MARGIN + COL_DESC, tableY, font, INK, 12);
-    // Numbers sit on the first line of the description.
-    right(page, it.qty, 9, MARGIN + COL_QTY, tableY, font, INK);
-    right(page, it.price, 9, MARGIN + COL_PRICE, tableY, font, INK);
-    right(page, it.total, 9, MARGIN + COL_TOTAL, tableY, font, INK);
-    tableY -= descCount * 12 + 8;
+    const descLines = wrapText(page, it.desc, font, 9, COL_QTY - COL_DESC - 45).split("\n");
+    for (const [i, line] of descLines.entries()) {
+      const at = fit(tableY);
+      tableY = at === tableY ? at : tableTop(at);
+      // Numbers sit on the first line of the description.
+      if (i === 0) {
+        text(page, it.no, 9, MARGIN + COL_POS, tableY, font, INK);
+        right(page, it.qty, 9, MARGIN + COL_QTY, tableY, font, INK);
+        right(page, it.price, 9, MARGIN + COL_PRICE, tableY, font, INK);
+        right(page, it.total, 9, MARGIN + COL_TOTAL, tableY, font, INK);
+      }
+      text(page, line, 9, MARGIN + COL_DESC, tableY, font, INK);
+      tableY -= 12;
+    }
+    tableY -= 8;
   }
 
   // ---------- Totals ----------
@@ -215,8 +227,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     ? []
     : data.tax_breakdown.map((tax) => [taxLabel(tax), money(tax.tax_amount)]);
 
-  tableY -= 8;
-  tableY = drawTotals(page, font, tableY, [
+  const totalRows: Array<[string, string]> = [
     ["Zwischensumme", money(data.subtotal)],
     ...(data.discount_amount
       ? [
@@ -228,7 +239,10 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
         ]
       : []),
     ...taxRows,
-  ]);
+  ];
+  // The totals stay together on one page.
+  tableY = fit(tableY - 8, totalRows.length * 13);
+  tableY = drawTotals(page, font, tableY, totalRows);
   tableY = drawTotal(
     page,
     font,
@@ -239,7 +253,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   );
 
   if (data.kleinunternehmer) {
-    tableY -= 6;
+    tableY = fit(tableY - 6);
     tableY = lines(
       page,
       "Kleinunternehmer gemäß §19 Abs.1 UStG: keine Umsatzsteuer ausgewiesen.",
@@ -263,30 +277,40 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     data.supplier.bank_details,
   ].filter((v): v is string => !!v);
   if (notes.length) {
-    tableY -= 10;
+    // The heading keeps its first line below it.
+    tableY = fit(tableY - 10, 13);
     tableY = lines(page, "Anmerkungen", 8, MARGIN, tableY, font, MUTED, 11);
     for (const n of notes) {
       tableY -= 2;
-      tableY = lines(page, wrapText(page, n, font, 9, TABLE_W), 9, MARGIN, tableY, font, INK, 12);
+      for (const line of wrapText(page, n, font, 9, TABLE_W).split("\n")) {
+        tableY = fit(tableY);
+        tableY = lines(page, line, 9, MARGIN, tableY, font, INK, 12);
+      }
     }
   }
 
   // ---------- Footer ----------
-  page.drawLine({
-    start: { x: MARGIN, y: 40 },
-    end: { x: MARGIN + TABLE_W, y: 40 },
-    thickness: 0.3,
-    color: FAINT,
-  });
-  text(
-    page,
-    `E-Rechnung (${isCredit ? "Gutschrift" : "Rechnung"} · ZUGFeRD/Factur-X) mit eingebettetem XML. Gesamt ${money(data.total)}`,
-    7,
-    MARGIN,
-    28,
-    font,
-    MUTED,
-  );
+  const pages = pdf.getPages();
+  for (const [i, sheet] of pages.entries()) {
+    sheet.drawLine({
+      start: { x: MARGIN, y: 40 },
+      end: { x: MARGIN + TABLE_W, y: 40 },
+      thickness: 0.3,
+      color: FAINT,
+    });
+    text(
+      sheet,
+      `E-Rechnung (${isCredit ? "Gutschrift" : "Rechnung"} · ZUGFeRD/Factur-X) mit eingebettetem XML. Gesamt ${money(data.total)}`,
+      7,
+      MARGIN,
+      28,
+      font,
+      MUTED,
+    );
+    if (pages.length > 1) {
+      right(sheet, `Seite ${i + 1} von ${pages.length}`, 7, RIGHT, 28, font, MUTED);
+    }
+  }
 
   // ---------- Embed Factur-X XML (PDF/A-3 associated file) ----------
   const xmlFileName = input.xmlFileName || FACTURX_FILE_NAME;

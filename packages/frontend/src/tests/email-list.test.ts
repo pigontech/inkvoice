@@ -18,4 +18,10 @@ describe("parseAddressList", () => {
     expect(parseAddressList("a@x.com, boss@draft")).toBeNull();
     expect(parseAddressList("Ann <a@x.com>")).toBeNull();
   });
+
+  test("an empty domain part or an overlong address fails the list", () => {
+    expect(parseAddressList("a@mail.x.co.uk")).toEqual(["a@mail.x.co.uk"]);
+    expect(parseAddressList("a@x..com")).toBeNull();
+    expect(parseAddressList(`${"a".repeat(249)}@x.com`)).toBeNull();
+  });
 });

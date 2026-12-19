@@ -1,14 +1,6 @@
 import type { XmlProfile } from "../base-profile";
+import { esc } from "../en16931";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "../types";
-
-function esc(s: string | null | undefined): string {
-  if (!s) return "";
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 function amt(n: number): string {
   return n.toFixed(2);

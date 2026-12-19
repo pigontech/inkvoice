@@ -242,6 +242,7 @@ export function percent(rate: number): string {
 export function esc(s: string | null | undefined): string {
   if (!s) return "";
   return s
+    .replace(/[^\P{Cc}\t\n\r]|[\uFFFE\uFFFF]/gu, "") // not allowed in XML, even escaped
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
