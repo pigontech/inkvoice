@@ -1,13 +1,17 @@
 import { createHash, randomBytes } from "node:crypto";
 import { getDb } from "../database/connection";
+import { logger } from "../utils/logger";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile } from "../xml/profile-registry";
-import { buildEinvoicePdf } from "./einvoice-pdf.service";
+import type { XmlInvoiceData } from "../xml/types";
+import { buildEinvoicePdf, stampRendererPdf } from "./einvoice-pdf.service";
 import {
   combinedTaxIssue,
   type EinvoiceIssue,
   validateEinvoice,
 } from "./einvoice-validator.service";
+import { htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
+import { renderInvoiceHtml } from "./pdf.service";
 import { getAllSettings } from "./settings.service";
 
 // E-invoice emission (Germany). Decides the target format per invoice
@@ -98,6 +102,39 @@ function wantsHybridPdf(format: EinvoiceFormat, settings: Record<string, string>
   return format === "zugferd" && settings.einvoice_attach_pdf !== "false";
 }
 
+/**
+ * The hybrid's visible layer: the invoice's template rendered through the
+ * configured PDF renderer when there is one, so the ZUGFeRD file carries the
+ * workspace's branding. The built-in pdf-lib layout is the default and the
+ * fallback — e-invoicing never depends on the optional renderer, which may be
+ * unreachable or hand back something unusable.
+ */
+async function buildHybridPdf(
+  invoiceId: string,
+  data: XmlInvoiceData,
+  xml: string,
+): Promise<Uint8Array> {
+  if (isPdfRendererConfigured()) {
+    try {
+      const html = renderInvoiceHtml(invoiceId);
+      if (html) {
+        return await stampRendererPdf({
+          data,
+          facturXml: xml,
+          pdfBytes: await htmlToPdf(html),
+        });
+      }
+    } catch (err) {
+      logger.warn(
+        { err, invoiceId },
+        "The template-rendered e-invoice PDF could not be made; using the built-in layout",
+      );
+    }
+  }
+  const { pdfBytes } = await buildEinvoicePdf({ data, facturXml: xml });
+  return pdfBytes;
+}
+
 export async function emitEinvoice(
   invoiceId: string,
   opts: { forceFormat?: EinvoiceFormat } = {},
@@ -129,8 +166,7 @@ export async function emitEinvoice(
   // Standalone XRechnung stays an XML document; the UI offers both.
   let pdf: Uint8Array | null = null;
   if (wantsHybridPdf(format, settings)) {
-    const { pdfBytes } = await buildEinvoicePdf({ data, facturXml: xml });
-    pdf = pdfBytes;
+    pdf = await buildHybridPdf(invoiceId, data, xml);
   }
 
   const hash = createHash("sha256").update(xml).digest("hex");
