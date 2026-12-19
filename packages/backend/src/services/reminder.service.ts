@@ -5,6 +5,7 @@ import { formatDateStr, toIsoDate } from "../utils/date";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { reminderEmail } from "./email-templates";
+import { bccForSend } from "./invoice-send.service";
 import { getAllSettings } from "./settings.service";
 
 export interface ReminderRule {
@@ -297,6 +298,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
         });
         const result = await sendEmail({
           to: inv.customer_email,
+          bcc: bccForSend(),
           subject: email.subject,
           html: email.html,
           text: email.text,

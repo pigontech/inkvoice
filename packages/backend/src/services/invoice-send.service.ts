@@ -1,5 +1,6 @@
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
+import { parseAddressList } from "../utils/email-address";
 import { generateInvoiceNumber, isDraftNumber } from "../utils/invoice-number";
 import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
@@ -16,6 +17,8 @@ export interface SendInvoiceOptions {
   to?: string;
   /** Copy recipients, already checked (see `readCc`). */
   cc?: string[];
+  /** Hidden copy recipients, already checked (see `readBcc`). */
+  bcc?: string[];
   subject?: string;
   /** A note the bundled template puts above the greeting. */
   message?: string;
@@ -50,6 +53,21 @@ export interface SendInvoiceOptions {
 export type SendInvoiceResult =
   | { success: true }
   | { success: false; error: string; status: 400 | 404 | 502; code?: "PDF_RENDER_FAILED" };
+
+/**
+ * The global BCC list from Settings > Email (`email_bcc`). Saving checks it, so
+ * a part that is no address came in another way: only that part is left out.
+ */
+export function globalBcc(): string[] {
+  const parts = (getAllSettings().email_bcc ?? "").split(/[\s,;]+/);
+  return parts.flatMap((part) => parseAddressList(part) ?? []);
+}
+
+/** The BCC list a send asks for, plus the global one, without repeats. */
+export function bccForSend(requested: string[] = []): string[] | undefined {
+  const merged = parseAddressList([...requested, ...globalBcc()].join(",")) ?? requested;
+  return merged.length ? merged : undefined;
+}
 
 /**
  * Public origin for share links. A live request's origin wins, otherwise fall
@@ -121,6 +139,8 @@ export interface InvoiceEmailDraft {
   einvoice_file: { name: string; type: "pdf" | "xml" } | null;
   /** The invoice as a PDF, when a renderer is set up; null when the email can't carry one. */
   pdf_file: { name: string } | null;
+  /** The global BCC setting the send will add; empty when none is set. */
+  global_bcc: string[];
 }
 
 /**
@@ -168,6 +188,7 @@ export function invoiceEmailDraft(
     body: email.text,
     einvoice_file: einvoiceFile,
     pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(number) } : null,
+    global_bcc: globalBcc(),
   };
 }
 
@@ -283,6 +304,7 @@ export async function sendInvoiceEmail(
   const result = await sendEmail({
     to: customerEmail,
     cc: opts.cc,
+    bcc: bccForSend(opts.bcc),
     subject: subject ? withNumber(subject) : email.subject,
     html: body ? plainTextEmailHtml(body) : email.html,
     text: body ?? email.text,

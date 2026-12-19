@@ -14,6 +14,7 @@ import { createCustomer } from "../services/customer.service";
 import { type OutgoingEmail, setFallbackMailSender } from "../services/email.service";
 import { createInvoice, markSent } from "../services/invoice.service";
 import { createRule, processAllReminders } from "../services/reminder.service";
+import { updateSettings } from "../services/settings.service";
 import { toIsoDate } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
@@ -140,6 +141,20 @@ describe("reminders driven by read receipts", () => {
       "opened-c@example.com",
       "unopened-c@example.com",
     ]);
+  });
+
+  test("a reminder goes to the global BCC list too", async () => {
+    unpaidInvoice("copied@example.com", 7, null);
+    rule(undefined, 7);
+    updateSettings({ email_bcc: "archive@example.com" });
+    try {
+      await processAllReminders();
+      expect(sent.map((m) => [m.to, m.bcc])).toEqual([
+        ["copied@example.com", ["archive@example.com"]],
+      ]);
+    } finally {
+      updateSettings({ email_bcc: "" });
+    }
   });
 
   test("two rules on the same day send one reminder per invoice, worded by whether it was opened", async () => {

@@ -10,7 +10,7 @@ const ADDRESS_RE = /^[^\s@,;<>"]+@[^\s@,;<>".]+(?:\.[^\s@,;<>".]+)+$/;
 /** The longest address mail servers take (RFC 5321). */
 const MAX_ADDRESS_LENGTH = 254;
 
-/** The most copy (CC) addresses one email takes. */
+/** The most copy (CC or BCC) addresses one email takes. */
 export const MAX_CC = 10;
 
 /**
@@ -31,12 +31,24 @@ export function parseAddressList(value: string): string[] | null {
   return list;
 }
 
+/** A copy list (CC or BCC) a send request asks for, or the error to answer with. */
+function readCopyList(value: unknown, label: "CC" | "BCC"): { list: string[] } | { error: string } {
+  if (value === undefined || value === null || value === "") return { list: [] };
+  if (typeof value !== "string") return { error: `${label} must be a list of email addresses` };
+  const list = parseAddressList(value);
+  if (!list) return { error: `Check the ${label} addresses and separate them with commas` };
+  if (list.length > MAX_CC) return { error: `Add at most ${MAX_CC} ${label} addresses` };
+  return { list };
+}
+
 /** The CC list a send request asks for, or the error to answer with. */
 export function readCc(value: unknown): { cc: string[] } | { error: string } {
-  if (value === undefined || value === null || value === "") return { cc: [] };
-  if (typeof value !== "string") return { error: "CC must be a list of email addresses" };
-  const cc = parseAddressList(value);
-  if (!cc) return { error: "Check the CC addresses and separate them with commas" };
-  if (cc.length > MAX_CC) return { error: `Add at most ${MAX_CC} CC addresses` };
-  return { cc };
+  const result = readCopyList(value, "CC");
+  return "error" in result ? result : { cc: result.list };
+}
+
+/** The BCC list a send request asks for, or the error to answer with. */
+export function readBcc(value: unknown): { bcc: string[] } | { error: string } {
+  const result = readCopyList(value, "BCC");
+  return "error" in result ? result : { bcc: result.list };
 }

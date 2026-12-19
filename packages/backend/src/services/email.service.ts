@@ -41,6 +41,8 @@ export interface OutgoingEmail {
   to: string;
   /** Copy recipients, already checked (see `readCc`). */
   cc?: string[];
+  /** Hidden copy recipients, already checked (see `readBcc`). */
+  bcc?: string[];
   subject: string;
   html: string;
   text?: string;
@@ -192,6 +194,7 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
       from,
       to: opts.to,
       cc: opts.cc?.length ? opts.cc : undefined,
+      bcc: opts.bcc?.length ? opts.bcc : undefined,
       subject: opts.subject,
       html: opts.html,
       text: opts.text,

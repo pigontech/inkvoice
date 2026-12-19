@@ -1,5 +1,6 @@
 // The send dialog starts from the email as it would go out: subject, text and
-// the e-invoice file. Text edited there is sent as typed, with copies (CC).
+// the e-invoice file. Text edited there is sent as typed, with copies (CC) and
+// hidden copies (BCC), the latter also from a global setting.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import crypto from "node:crypto";
@@ -14,7 +15,7 @@ import { plainTextEmailHtml, quoteDeliveryEmail } from "../services/email-templa
 import { createInvoice, finaliseForSending, getInvoice } from "../services/invoice.service";
 import { createQuote, getQuote } from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
-import { parseAddressList, readCc } from "../utils/email-address";
+import { parseAddressList, readBcc, readCc } from "../utils/email-address";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-send-email-draft.db";
@@ -125,6 +126,83 @@ describe("CC addresses", () => {
     expect(readCc(eleven)).toEqual({ error: "Add at most 10 CC addresses" });
     expect(readCc(undefined)).toEqual({ cc: [] });
     expect(readCc(42)).toEqual({ error: "CC must be a list of email addresses" });
+    expect(readBcc(eleven)).toEqual({ error: "Add at most 10 BCC addresses" });
+    expect(readBcc(undefined)).toEqual({ bcc: [] });
+    expect(readBcc(42)).toEqual({ error: "BCC must be a list of email addresses" });
+  });
+});
+
+describe("BCC addresses", () => {
+  test("a send carries them as hidden copies", async () => {
+    const inv = newDraft();
+    sent.length = 0;
+    const res = await post(`/api/v1/invoices/${inv.id}/send`, {
+      to: "billing@draft.test",
+      bcc: "archive@draft.test",
+    });
+    expect(res.status).toBe(200);
+    expect(sent[0].bcc).toEqual(["archive@draft.test"]);
+  });
+
+  test("bad BCC addresses send nothing", async () => {
+    const inv = newDraft();
+    sent.length = 0;
+    const res = await post(`/api/v1/invoices/${inv.id}/send`, { bcc: "archive@draft" });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as any).error).toBe(
+      "Check the BCC addresses and separate them with commas",
+    );
+    expect(sent.length).toBe(0);
+  });
+
+  test("the global setting joins every send, without repeats", async () => {
+    const inv = newDraft();
+    updateSettings({ email_bcc: "archive@draft.test, boss@draft.test" });
+    try {
+      sent.length = 0;
+      const res = await post(`/api/v1/invoices/${inv.id}/send`, {
+        to: "billing@draft.test",
+        bcc: "Archive@Draft.test, extra@draft.test",
+      });
+      expect(res.status).toBe(200);
+      // The send's own spelling wins over the global one's.
+      expect(sent[0].bcc).toEqual(["Archive@Draft.test", "extra@draft.test", "boss@draft.test"]);
+    } finally {
+      updateSettings({ email_bcc: "" });
+    }
+  });
+
+  test("saving the global setting refuses a list with a typo or too many addresses", async () => {
+    const save = (email_bcc: string) =>
+      app.request(
+        new Request("http://localhost/api/v1/settings", {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ email_bcc }),
+        }),
+      );
+    const typo = await save("archive@draft.test, boss@draft");
+    expect(typo.status).toBe(400);
+    expect(((await typo.json()) as any).error).toBe(
+      "Check the BCC addresses and separate them with commas",
+    );
+    const eleven = Array.from({ length: 11 }, (_, i) => `p${i}@x.com`).join(",");
+    expect((await save(eleven)).status).toBe(400);
+    expect((await save("archive@draft.test, boss@draft.test")).status).toBe(200);
+    expect((await save("")).status).toBe(200);
+  });
+
+  test("a bad part stored in the global setting costs only itself", async () => {
+    const inv = newDraft();
+    updateSettings({ email_bcc: "archive@draft.test, not-an-address" });
+    try {
+      expect((await emailDraft("invoices", inv.id)).global_bcc).toEqual(["archive@draft.test"]);
+      sent.length = 0;
+      expect((await post(`/api/v1/invoices/${inv.id}/send`, {})).status).toBe(200);
+      expect(sent[0].bcc).toEqual(["archive@draft.test"]);
+    } finally {
+      updateSettings({ email_bcc: "" });
+    }
   });
 });
 
@@ -170,6 +248,23 @@ describe("invoice email draft", () => {
       expect(draft.einvoice_file).toEqual({ name: `${draft.number}-zugferd.pdf`, type: "pdf" });
     } finally {
       updateSettings({ einvoice_enabled: "false" });
+    }
+  });
+
+  test("the draft reveals the global BCC the send will add", async () => {
+    const inv = newDraft();
+    expect((await emailDraft("invoices", inv.id)).global_bcc).toEqual([]);
+    updateSettings({ email_bcc: "archive@draft.test, boss@draft.test" });
+    try {
+      expect((await emailDraft("invoices", inv.id)).global_bcc).toEqual([
+        "archive@draft.test",
+        "boss@draft.test",
+      ]);
+      // An unreadable list stays hidden rather than showing junk.
+      updateSettings({ email_bcc: "not-an-address" });
+      expect((await emailDraft("invoices", inv.id)).global_bcc).toEqual([]);
+    } finally {
+      updateSettings({ email_bcc: "" });
     }
   });
 
@@ -290,6 +385,20 @@ describe("quote email", () => {
     sent.length = 0;
     expect((await post(`/api/v1/quotes/${quote.id}/send`, {})).status).toBe(200);
     expect(sent[0].text).toContain(`/public/quote/${getQuote(quote.id)!.share_token}`);
+  });
+
+  test("a quote send carries BCC, per send and from the global setting", async () => {
+    const quote = newQuote();
+    updateSettings({ email_bcc: "archive@draft.test" });
+    try {
+      expect((await emailDraft("quotes", quote.id)).global_bcc).toEqual(["archive@draft.test"]);
+      sent.length = 0;
+      const res = await post(`/api/v1/quotes/${quote.id}/send`, { bcc: "boss@draft.test" });
+      expect(res.status).toBe(200);
+      expect(sent[0].bcc).toEqual(["boss@draft.test", "archive@draft.test"]);
+    } finally {
+      updateSettings({ email_bcc: "" });
+    }
   });
 
   test("edited text goes out as typed", async () => {

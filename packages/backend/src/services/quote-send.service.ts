@@ -2,7 +2,7 @@ import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { quoteDeliveryEmail } from "./email-templates";
 import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
-import { resolvePublicOrigin } from "./invoice-send.service";
+import { globalBcc, resolvePublicOrigin } from "./invoice-send.service";
 import { renderQuoteHtml } from "./pdf.service";
 import * as quoteService from "./quote.service";
 import { getAllSettings } from "./settings.service";
@@ -49,7 +49,13 @@ export function quotePublicUrl(shareToken: string | null, requestOrigin?: string
 export function quoteEmailDraft(
   quoteId: string,
   requestOrigin?: string,
-): { number: string; subject: string; body: string; pdf_file: { name: string } | null } | null {
+): {
+  number: string;
+  subject: string;
+  body: string;
+  pdf_file: { name: string } | null;
+  global_bcc: string[];
+} | null {
   const quote = quoteService.getQuote(quoteId);
   if (!quote) return null;
   const token = PUBLISHES_ON_SEND.includes(quote.status)
@@ -61,6 +67,7 @@ export function quoteEmailDraft(
     subject: email.subject,
     body: email.text,
     pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(quote.quote_number) } : null,
+    global_bcc: globalBcc(),
   };
 }
 

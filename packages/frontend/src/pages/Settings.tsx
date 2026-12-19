@@ -56,6 +56,7 @@ import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/h
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { type Language, languages, useTranslation } from "@/i18n";
 import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/company-details";
+import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { defaultQuoteValidityDays, QUOTE_VALIDITY_DAYS } from "@/lib/quote-validity";
 import { REGION_PRESETS, regionOptions } from "@/lib/region-presets";
@@ -165,6 +166,7 @@ export default function Settings() {
   const [pendingLanguage, setPendingLanguage] = useState<Language>(language);
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
+  const [bccError, setBccError] = useState("");
   const [logoColors, setLogoColors] = useState<string[]>([]);
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
   const [taxDialogOpen, setTaxDialogOpen] = useState(false);
@@ -1798,6 +1800,24 @@ export default function Settings() {
                   value={settings.email_reply_to || ""}
                   onChange={set("email_reply_to")}
                   placeholder="reply@example.com"
+                />
+              </FormField>
+              <FormField label={t("settings.bcc")} hint={t("settings.bcc_hint")} error={bccError}>
+                <Input
+                  type="email"
+                  multiple
+                  value={settings.email_bcc || ""}
+                  onChange={(e) => {
+                    setSettings({ ...settings, email_bcc: e.target.value });
+                    setBccError("");
+                  }}
+                  onBlur={() => {
+                    const list = parseAddressList(settings.email_bcc || "");
+                    if (!list) setBccError(t("send_dialog.bcc_invalid"));
+                    else if (list.length > MAX_CC)
+                      setBccError(t("send_dialog.bcc_too_many", { count: MAX_CC }));
+                  }}
+                  placeholder="archive@example.com, books@example.com"
                 />
               </FormField>
               <FormField label={t("settings.email_footer")}>
