@@ -111,6 +111,15 @@ describe("CC addresses", () => {
     expect(parseAddressList("Ann <a@x.com>")).toBeNull();
   });
 
+  test("an address with an empty domain part or past 254 characters is refused", () => {
+    expect(parseAddressList("a@mail.x.co.uk")).toEqual(["a@mail.x.co.uk"]);
+    expect(parseAddressList("a@x..com")).toBeNull();
+    expect(parseAddressList("a@x.com.")).toBeNull();
+    expect(parseAddressList(`${"a".repeat(248)}@x.com`)).toHaveLength(1);
+    expect(parseAddressList(`${"a".repeat(249)}@x.com`)).toBeNull();
+    expect(parseAddressList(`a@${".".repeat(100_000)}`)).toBeNull();
+  });
+
   test("a send takes at most ten", () => {
     const eleven = Array.from({ length: 11 }, (_, i) => `p${i}@x.com`).join(",");
     expect(readCc(eleven)).toEqual({ error: "Add at most 10 CC addresses" });
