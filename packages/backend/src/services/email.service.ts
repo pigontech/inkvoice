@@ -188,7 +188,7 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
 
   let sent: SendEmailResult;
   try {
-    await transporter.sendMail({
+    const info = await transporter.sendMail({
       from,
       to: opts.to,
       cc: opts.cc?.length ? opts.cc : undefined,
@@ -202,7 +202,13 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
         contentType: a.contentType,
       })),
     });
-    sent = { success: true };
+    // A server can take the copies and still refuse the customer's address.
+    const refused = ((info?.rejected ?? []) as Array<string | { address: string }>).map((r) =>
+      (typeof r === "string" ? r : r.address).toLowerCase(),
+    );
+    sent = refused.some((address) => opts.to.toLowerCase().includes(address))
+      ? { success: false, error: `The mail server refused ${opts.to}` }
+      : { success: true };
   } catch (err) {
     sent = { success: false, error: err instanceof Error ? err.message : "Failed to send email" };
   }
