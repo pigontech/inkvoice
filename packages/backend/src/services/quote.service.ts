@@ -323,7 +323,7 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
   const id = db.transaction(() => {
     if (ownNumber) assertQuoteNumberFree(ownNumber);
     const quoteId = crypto.randomBytes(16).toString("hex");
-    const quoteNumber = ownNumber || generateQuoteNumber();
+    const quoteNumber = ownNumber || generateQuoteNumber(customerName(data.customer_id));
 
     // Totals use the same rate each line is stored with. Tax-inclusive lines
     // are stored net, as on invoices.
@@ -860,8 +860,16 @@ export function createQuoteFromInvoice(
   return { success: true, data: quote };
 }
 
-export function getNextNumber(): string {
-  return generateQuoteNumber();
+/** The number the next quote gets. Without a customer, {CUSTOMER} stays in it. */
+export function getNextNumber(customerId?: string): string {
+  return generateQuoteNumber(customerId ? customerName(customerId) : undefined);
+}
+
+function customerName(customerId: string): string | null {
+  const customer = getDb().query("SELECT name FROM customers WHERE id = ?").get(customerId) as {
+    name: string;
+  } | null;
+  return customer?.name ?? null;
 }
 
 export function getQuoteByShareToken(shareToken: string): QuoteWithItems | null {

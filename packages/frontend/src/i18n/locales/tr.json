@@ -1293,7 +1293,8 @@
     "token_day": "gün",
     "token_seq4": "sıra no, 4 hane",
     "token_seq": "sıra no",
-    "token_rand4": "4 rastgele rakam"
+    "token_rand4": "4 rastgele rakam",
+    "token_customer": "müşteri baş harfleri"
   },
   "users": {
     "title": "Kullanıcılar",

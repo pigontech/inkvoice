@@ -992,8 +992,12 @@ export function finaliseForSending(id: string): InvoiceWithItems | null {
 export function markSent(id: string): InvoiceWithItems | null {
   const db = getDb();
   const existing = db
-    .query("SELECT status, invoice_number FROM invoices WHERE id = ? AND deleted_at IS NULL")
-    .get(id) as { status: string; invoice_number: string } | null;
+    .query(
+      `SELECT i.status, i.invoice_number, c.name AS customer_name
+       FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id
+       WHERE i.id = ? AND i.deleted_at IS NULL`,
+    )
+    .get(id) as { status: string; invoice_number: string; customer_name: string | null } | null;
   if (!existing || existing.status !== "draft") return null;
 
   // Assign a real sequential number if currently using a draft placeholder
@@ -1003,7 +1007,7 @@ export function markSent(id: string): InvoiceWithItems | null {
       const MAX_RETRIES = 5;
       let assigned = false;
       for (let i = 0; i < MAX_RETRIES; i++) {
-        const realNumber = generateInvoiceNumber();
+        const realNumber = generateInvoiceNumber(existing.customer_name);
         try {
           db.run(
             "UPDATE invoices SET invoice_number = ?, status = 'sent', updated_at = datetime('now') WHERE id = ?",
@@ -1325,7 +1329,7 @@ export function createCreditNote(
     customer_id: source.customer_id,
     type: "credit_note",
     reference_invoice_id: source.id,
-    invoice_number: generateCreditNoteNumber(),
+    invoice_number: generateCreditNoteNumber(source.customer?.name ?? null),
     issue_date: todayIso(),
     due_date: null,
     // The credit note corrects the same supply, so it keeps its date.

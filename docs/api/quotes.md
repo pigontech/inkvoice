@@ -192,5 +192,7 @@ quote's tax-inclusive pricing, service date and tags.
 ## Next Quote Number
 
 ```
-GET /api/v1/quotes/next-number
+GET /api/v1/quotes/next-number?customer_id=...
 ```
+
+`customer_id` is optional. It fills in `{CUSTOMER}` when the number pattern has it.

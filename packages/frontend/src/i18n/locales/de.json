@@ -1293,7 +1293,8 @@
     "token_day": "Tag",
     "token_seq4": "laufende Nummer, 4-stellig",
     "token_seq": "laufende Nummer",
-    "token_rand4": "4 Zufallsziffern"
+    "token_rand4": "4 Zufallsziffern",
+    "token_customer": "Initialen des Kunden"
   },
   "users": {
     "title": "Benutzer",
