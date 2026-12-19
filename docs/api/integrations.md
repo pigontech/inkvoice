@@ -50,7 +50,10 @@ Each enabled [plugin](/features/plugins) adds one more resource, written
 enable/disable switch stay closed to scoped tokens. A plugin route that writes
 a core resource needs that scope as well. Billing tracked time into an invoice
 (`POST /api/v1/plugins/time-tracker/invoice`) takes both
-`plugins:time-tracker:write` and `invoices:write`.
+`plugins:time-tracker:write` and `invoices:write`. Send `"lines": "entry"` for
+one line per time entry instead of one per project and rate, and `time_zone`
+(such as `Europe/Berlin`) for the days on the lines and the service date; they
+are in UTC without it.
 
 A scoped token that hits a resource it wasn't granted — or a non-integration
 area such as `settings` or `users` — receives `403 Forbidden`. A **full-access**

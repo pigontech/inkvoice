@@ -60,7 +60,9 @@ Track time against projects and turn unbilled hours into draft invoices.
   and period, such as this week or last month.
 - **Summary**: per-project totals (total, billable, unbilled time and value).
 - **Invoice from unbilled time**: pick a customer and a period to create a
-  draft invoice from unbilled billable time (one line per project and rate).
+  draft invoice from unbilled billable time. Choose one line per project and
+  rate, or one per time entry with its day and description. Both come to the
+  same hours, and the service date covers the days worked.
   The period takes in whole days in your time zone, the last one included.
   Requires invoice creation permission. Entries are marked billed and linked
   to the invoice.
