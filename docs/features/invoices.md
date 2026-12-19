@@ -109,6 +109,12 @@ filled in from your email template (**Settings > Email > Email templates**, one 
 and one for quotes; a blank subject or body uses the built-in text). A draft shows the number it
 gets when you send it.
 
+The email goes to the customer's address. When the customer has **More email addresses**, such as
+one per department, the invoice form lists them all under the customer and you tick the ones this
+invoice goes to. **Send** then fills in the first as **To** and the others as **Cc**, and payment
+reminders and recurring invoices made from this one go to the same addresses. If a ticked address
+is later removed from the customer, the main one takes its place.
+
 - **Subject** and **Message** can be changed for this email only. Changed text goes out as plain
   text, with its web addresses as links; text you leave alone keeps the template's layout.
 - **Cc** sends copies to up to 10 more addresses, separated by commas, and **Bcc** does the same

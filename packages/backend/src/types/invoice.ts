@@ -43,6 +43,8 @@ export interface Invoice {
   is_published: number;
   locale: string | null;
   template_id: string | null;
+  /** The customer's addresses picked for this invoice; null means the main one. */
+  email_to: string | null;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -116,6 +118,8 @@ export interface InvoiceWithItems extends Invoice {
   tags: string[];
   /** Set when this invoice was produced by consolidating several drafts. */
   consolidation?: InvoiceConsolidation;
+  /** Who its emails go to (see `invoiceRecipients`). */
+  recipients: string[];
   customer?: {
     id: string;
     name: string;

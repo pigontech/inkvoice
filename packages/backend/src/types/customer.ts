@@ -4,6 +4,8 @@ export interface Customer {
   /** The person to address at a customer that is a company; printed under the name. */
   contact_person: string | null;
   email: string | null;
+  /** More addresses, such as its departments', separated by commas. */
+  extra_emails: string | null;
   phone: string | null;
   address_line1: string | null;
   address_line2: string | null;

@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isEmail, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
+import { MAX_EXTRA_EMAILS, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { sumOutstanding } from "@/lib/outstanding";
@@ -101,6 +102,7 @@ export default function CustomerForm({ onSave }: Props) {
     name: navState?.prefillName ?? "",
     contact_person: "",
     email: "",
+    extra_emails: "",
     phone: "",
     address_line1: "",
     address_line2: "",
@@ -145,6 +147,15 @@ export default function CustomerForm({ onSave }: Props) {
       ),
     ],
     email: [isEmail(t("validation.invalid_email", { field: t("customers.email") }))],
+    extra_emails: [
+      (value: string) => {
+        const list = parseAddressList(value);
+        if (!list) return t("send_dialog.cc_invalid");
+        if (list.length > MAX_EXTRA_EMAILS) {
+          return t("send_dialog.cc_too_many", { count: MAX_EXTRA_EMAILS });
+        }
+      },
+    ],
     phone: [maxLength(t("validation.max_length", { field: t("customers.phone"), max: "50" }), 50)],
     country: [],
     notes: [
@@ -165,6 +176,7 @@ export default function CustomerForm({ onSave }: Props) {
           name: d.name || "",
           contact_person: d.contact_person || "",
           email: d.email || "",
+          extra_emails: d.extra_emails || "",
           phone: d.phone || "",
           address_line1: d.address_line1 || "",
           address_line2: d.address_line2 || "",
@@ -629,6 +641,22 @@ export default function CustomerForm({ onSave }: Props) {
                   />
                 </FormField>
               </div>
+
+              <FormField
+                label={t("customers.extra_emails")}
+                error={getError("extra_emails")}
+                hint={t("customers.extra_emails_hint")}
+              >
+                <Input
+                  type="email"
+                  multiple
+                  value={form.extra_emails}
+                  onChange={set("extra_emails")}
+                  onBlur={() => onBlur("extra_emails", form)}
+                  aria-invalid={!!getError("extra_emails")}
+                  placeholder="accounting@example.com, events@example.com"
+                />
+              </FormField>
             </CardContent>
           </Card>
 

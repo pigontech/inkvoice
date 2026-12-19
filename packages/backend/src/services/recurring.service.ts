@@ -304,6 +304,7 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
       discount_type: template.discount_type,
       discount_value: template.discount_value,
       template_id: template.template_id,
+      email_to: template.email_to,
       items: template.items.map((item) => ({
         product_id: item.product_id,
         description: item.description,

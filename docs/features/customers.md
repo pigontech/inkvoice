@@ -9,6 +9,7 @@ Manage your client directory. Each customer stores contact information and billi
 | **Name** | Company or individual name (required) |
 | **Contact person** | The person to address at a company. Printed under the name on invoices, quotes and statements |
 | **Email** | Used for sending invoices |
+| **More email addresses** | Addresses of other departments, up to 10, separated by commas. You choose which ones an invoice goes to when you create it |
 | **Phone** | Contact phone number |
 | **Address** | Street address (line 1 and line 2) |
 | **City / State / Postal code** | Billing address |

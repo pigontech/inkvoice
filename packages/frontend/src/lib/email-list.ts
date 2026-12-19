@@ -8,6 +8,9 @@ const MAX_ADDRESS_LENGTH = 254;
 /** The most copy (CC) addresses one email takes. */
 export const MAX_CC = 10;
 
+/** The most extra addresses a customer has. */
+export const MAX_EXTRA_EMAILS = 10;
+
 /**
  * Addresses typed as a list (commas, semicolons, spaces or line breaks
  * between them), without repeats, or null when one is not an address.

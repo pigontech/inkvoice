@@ -11,6 +11,7 @@ import { useFormShortcuts, useLineItems, usePreviousLines } from "@/components/i
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
 import { CATALOG_PAGE, type CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LineItemsEditor } from "@/components/invoice-form/LineItemsEditor";
+import { RecipientsField } from "@/components/invoice-form/RecipientsField";
 import {
   ServiceDateField,
   serviceDatesError,
@@ -47,6 +48,7 @@ import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { addDaysIso, serverTime, todayIso } from "@/lib/date";
+import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { consumeInvoiceDraft, saveInvoiceDraft } from "@/lib/invoice-draft";
@@ -135,6 +137,8 @@ export default function InvoiceForm({ onSave }: Props) {
     cash_discount_value: 0,
     cash_discount_days: 0,
     prices_include_tax: false,
+    // The customer's addresses it goes to; none means the main one.
+    email_to: [] as string[],
     tags: [] as string[],
   });
   // Whether the service date is entered as a period instead of one date.
@@ -301,6 +305,7 @@ export default function InvoiceForm({ onSave }: Props) {
         cash_discount_value: inv.cash_discount_value || 0,
         cash_discount_days: inv.cash_discount_days || 0,
         prices_include_tax: !!inv.prices_include_tax,
+        email_to: inv.email_to ? inv.recipients : [],
         tags: inv.tags || [],
       });
       setServicePeriod(!!(inv.service_period_start || inv.service_period_end));
@@ -352,6 +357,7 @@ export default function InvoiceForm({ onSave }: Props) {
       service_period_end: form.service_period_end || null,
       locale: form.locale || null,
       template_id: form.template_id || null,
+      email_to: form.email_to.join(", ") || null,
       discount_type: form.discount_type || null,
       cash_discount_type: form.cash_discount_type || null,
       cash_discount_value: form.cash_discount_value,
@@ -460,7 +466,11 @@ export default function InvoiceForm({ onSave }: Props) {
   const handleCustomerChange = (customerId: string, picked?: CustomerOption | null) => {
     markTouched("customer_id");
     const cust = picked ?? customers.find((c: any) => c.id === customerId);
-    setForm((f) => ({ ...f, customer_id: customerId }));
+    setForm((f) => ({
+      ...f,
+      customer_id: customerId,
+      email_to: customerId === f.customer_id ? f.email_to : [],
+    }));
     if (cust?.currency) handleCurrencyChange(cust.currency);
     setChangingCustomer(false);
   };
@@ -603,6 +613,9 @@ export default function InvoiceForm({ onSave }: Props) {
     navigate("/invoices/all");
   };
 
+  const mainEmail = customer?.email ? [customer.email] : [];
+  const extraEmails = parseAddressList(customer?.extra_emails ?? "") ?? [];
+  const recipients = form.email_to.length > 0 ? form.email_to : mainEmail;
   const availableCredit = Math.max(0, Number(customer?.available_credit) || 0);
   const peppolUnreachable = !!customer?.einvoice_receiver_id && customer?.peppol_reachable === 0;
   const customerTemplate = templates.find((tp) => tp.id === customer?.default_template_id);
@@ -696,6 +709,13 @@ export default function InvoiceForm({ onSave }: Props) {
             error={errors.customer_id}
             chips={customerChips}
           >
+            {!changingCustomer && extraEmails.length > 0 && (
+              <RecipientsField
+                addresses={[...mainEmail, ...extraEmails]}
+                value={recipients}
+                onChange={(email_to) => setForm((f) => ({ ...f, email_to }))}
+              />
+            )}
             {(availableCredit > 0 || peppolUnreachable) && (
               <div className="mt-3 space-y-2">
                 {availableCredit > 0 && (
@@ -1031,7 +1051,8 @@ export default function InvoiceForm({ onSave }: Props) {
             if (!open) setSendTarget(null);
           }}
           invoiceId={sendTarget.id}
-          customerEmail={customer?.email ?? null}
+          customerEmail={recipients[0] ?? null}
+          customerCc={recipients.slice(1).join(", ")}
           invoiceNumber={sendTarget.invoice_number}
           onSuccess={() => navigate(`/invoices/${sendTarget.id}`)}
         />

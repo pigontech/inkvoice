@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr, toIsoDate } from "../utils/date";
+import { invoiceRecipients } from "../utils/email-address";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { reminderEmail } from "./email-templates";
@@ -242,19 +243,22 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
       currency: string;
       locale: string | null;
       customer_name: string | null;
-      customer_email: string;
+      customer_email: string | null;
+      customer_extra_emails: string | null;
+      email_to: string | null;
       customer_language: string | null;
     }
     const invoices = db
       .query(
         `SELECT i.id, i.invoice_number, i.total, i.amount_paid, i.due_date, i.first_viewed_at, i.share_token, i.currency,
-                i.locale, c.name as customer_name, c.email as customer_email, c.language as customer_language
+                i.locale, i.email_to, c.name as customer_name, c.email as customer_email,
+                c.extra_emails as customer_extra_emails, c.language as customer_language
          FROM invoices i
          LEFT JOIN customers c ON i.customer_id = c.id
          WHERE i.status IN ('sent', 'partially_paid', 'overdue')
            AND i.deleted_at IS NULL
            AND i.due_date = ?
-           AND c.email IS NOT NULL
+           AND (c.email IS NOT NULL OR i.email_to IS NOT NULL)
            ${viewFilter(rule.view_condition)}
            AND i.id NOT IN (SELECT invoice_id FROM reminder_log WHERE rule_id = ?)`,
       )
@@ -262,6 +266,12 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
 
     for (const inv of invoices) {
       try {
+        const [to, ...cc] = invoiceRecipients(
+          { email: inv.customer_email, extra_emails: inv.customer_extra_emails },
+          inv.email_to,
+        );
+        if (!to) continue;
+
         // Simple template variable replacement
         let subject = rule.email_subject;
         let body = rule.email_body;
@@ -297,7 +307,8 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
           locale,
         });
         const result = await sendEmail({
-          to: inv.customer_email,
+          to,
+          cc,
           bcc: bccForSend(),
           subject: email.subject,
           html: email.html,

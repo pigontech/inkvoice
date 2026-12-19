@@ -20,6 +20,7 @@ export interface CustomerOption {
   id: string;
   name: string;
   email?: string | null;
+  extra_emails?: string | null;
   currency?: string | null;
 }
 
@@ -60,7 +61,13 @@ interface CustomerComboboxProps {
 }
 
 function toOption(c: CustomerOption): CustomerOption {
-  return { id: c.id, name: c.name, email: c.email ?? null, currency: c.currency ?? null };
+  return {
+    id: c.id,
+    name: c.name,
+    email: c.email ?? null,
+    extra_emails: c.extra_emails ?? null,
+    currency: c.currency ?? null,
+  };
 }
 
 /**
@@ -138,8 +145,8 @@ export function CustomerCombobox({
 
   const q = search.trim().toLowerCase();
   const local = q
-    ? base.filter(
-        (c) => c.name.toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q),
+    ? base.filter((c) =>
+        [c.name, c.email, c.extra_emails].some((text) => text?.toLowerCase().includes(q)),
       )
     : base;
   const remote = cut && found && found.q.toLowerCase() === q ? found.items : null;

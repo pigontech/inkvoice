@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Customer } from "../types/customer";
+import { parseAddressList } from "../utils/email-address";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 
 interface CustomerListParams {
@@ -27,8 +28,10 @@ export function listCustomers(
   const queryParams: (string | number)[] = [];
 
   if (search) {
-    conditions.push("(name LIKE ? OR email LIKE ? OR contact_person LIKE ?)");
-    queryParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    conditions.push(
+      "(name LIKE ? OR email LIKE ? OR extra_emails LIKE ? OR contact_person LIKE ?)",
+    );
+    queryParams.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
   }
   if (updated_since) {
     conditions.push("updated_at >= ?");
@@ -98,8 +101,11 @@ export function listCustomersForExport(params: { search?: string; tags?: string 
   const queryParams: (string | number)[] = [];
 
   if (params.search) {
-    conditions.push("(name LIKE ? OR email LIKE ? OR contact_person LIKE ?)");
-    queryParams.push(`%${params.search}%`, `%${params.search}%`, `%${params.search}%`);
+    conditions.push(
+      "(name LIKE ? OR email LIKE ? OR extra_emails LIKE ? OR contact_person LIKE ?)",
+    );
+    const like = `%${params.search}%`;
+    queryParams.push(like, like, like, like);
   }
   if (params.tags) {
     const names = params.tags
@@ -179,18 +185,25 @@ export function getCustomer(id: string):
 
 type CustomerInput = Partial<Customer> & { tags?: string[] };
 
+/** The extra addresses to store: no repeats, not the main one, null when none are left. */
+function extraEmails(value: string | null | undefined, main: string | undefined | null) {
+  const list = parseAddressList(value ?? "") ?? [];
+  return list.filter((a) => a.toLowerCase() !== main?.toLowerCase()).join(", ") || null;
+}
+
 export function createCustomer(data: CustomerInput): Customer & { tags: string[] } {
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
 
   db.run(
-    `INSERT INTO customers (id, name, contact_person, email, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO customers (id, name, contact_person, email, extra_emails, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       data.name!,
       data.contact_person || null,
       data.email || null,
+      extraEmails(data.extra_emails, data.email),
       data.phone || null,
       data.address_line1 || null,
       data.address_line2 || null,
@@ -226,19 +239,19 @@ export function updateCustomer(
   data: CustomerInput,
 ): (Customer & { tags: string[] }) | null {
   const db = getDb();
-  const existing = db.query("SELECT id, contact_person FROM customers WHERE id = ?").get(id) as {
-    id: string;
-    contact_person: string | null;
-  } | null;
+  const existing = db
+    .query("SELECT id, contact_person, extra_emails FROM customers WHERE id = ?")
+    .get(id) as Pick<Customer, "id" | "contact_person" | "extra_emails"> | null;
   if (!existing) return null;
 
-  // A client that does not send contact_person (a mobile app from before the
-  // field) keeps the stored one; an empty string clears it.
+  // A client that does not send contact_person or extra_emails (a mobile app
+  // from before the fields) keeps the stored ones; an empty string clears them.
   const contactPerson =
     data.contact_person === undefined ? existing.contact_person : data.contact_person || null;
+  const extras = data.extra_emails === undefined ? existing.extra_emails : data.extra_emails;
 
   db.run(
-    `UPDATE customers SET name = ?, contact_person = ?, email = ?, phone = ?, address_line1 = ?, address_line2 = ?,
+    `UPDATE customers SET name = ?, contact_person = ?, email = ?, extra_emails = ?, phone = ?, address_line1 = ?, address_line2 = ?,
      city = ?, state = ?, postal_code = ?, country = ?, tax_id = ?, tax_number = ?,
      einvoice_format = ?, leitweg_id = ?, einvoice_receiver_id = ?, einvoice_receiver_scheme = ?,
      siren = ?, siret = ?, notes = ?, language = ?, default_template_id = ?, currency = ?,
@@ -248,6 +261,7 @@ export function updateCustomer(
       data.name!,
       contactPerson,
       data.email || null,
+      extraEmails(extras, data.email),
       data.phone || null,
       data.address_line1 || null,
       data.address_line2 || null,

@@ -40,6 +40,7 @@ POST /api/v1/customers
   "name": "Acme Corp",
   "contact_person": "Jane Miller",
   "email": "billing@acme.com",
+  "extra_emails": "events@acme.com, office@acme.com",
   "phone": "+1-555-0123",
   "address_line1": "123 Business Ave",
   "address_line2": "Suite 456",
@@ -67,8 +68,10 @@ PUT /api/v1/customers/:id
 ```
 
 Takes the same body as create. `contact_person` is the person to address at a
-company and prints under the name on invoices, quotes and statements. Leaving
-it out of the body keeps the stored value; an empty string clears it.
+company and prints under the name on invoices, quotes and statements.
+`extra_emails` holds up to 10 more addresses, separated by commas. An invoice
+goes to the ones in its [`email_to`](./invoices.md#recipients). Leaving either
+field out of the body keeps the stored value; an empty string clears it.
 
 ## Delete Customer
 

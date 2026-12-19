@@ -169,8 +169,9 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
   }
 
   const settings = getAllSettings();
-  // Tags are the business's own labels, not for the customer.
-  const { tags: _tags, ...publicInvoice } = invoice;
+  // Tags are the business's own labels, and the link may reach someone who
+  // shouldn't see the customer's other addresses.
+  const { tags: _tags, email_to: _emailTo, recipients: _recipients, ...publicInvoice } = invoice;
 
   return c.json({
     success: true,

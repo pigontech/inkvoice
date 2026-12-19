@@ -11,6 +11,7 @@ import type {
 } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
+import { invoiceRecipients } from "../utils/email-address";
 import { HttpError } from "../utils/http-error";
 import {
   generateCreditNoteNumber,
@@ -83,6 +84,8 @@ interface CreateInvoiceData {
   cash_discount_days?: number | null;
   locale?: string | null;
   template_id?: string | null;
+  /** The customer's addresses this invoice goes to, as a list; null means the main one. */
+  email_to?: string | null;
   /** Unit prices are gross: the tax is taken out of them. Lines are stored net. */
   prices_include_tax?: boolean;
   tags?: string[];
@@ -391,21 +394,24 @@ function getConsolidation(invoiceId: string): InvoiceConsolidation | null {
 
 export function getInvoice(id: string): InvoiceWithItems | null {
   const db = getDb();
-  const invoice = db
+  const row = db
     .query(
-      `SELECT i.*, c.name as customer_name, c.email as customer_email, c.language as customer_language, c.id as cust_id
+      `SELECT i.*, c.name as customer_name, c.email as customer_email, c.extra_emails as customer_extra_emails,
+       c.language as customer_language, c.id as cust_id
      FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id WHERE i.id = ?`,
     )
     .get(id) as
     | (Invoice & {
         customer_name: string;
         customer_email: string | null;
+        customer_extra_emails: string | null;
         customer_language: string | null;
         cust_id: string;
       })
     | null;
 
-  if (!invoice) return null;
+  if (!row) return null;
+  const { customer_extra_emails, ...invoice } = row;
 
   const items = withLineTaxes(
     "invoice",
@@ -422,6 +428,10 @@ export function getInvoice(id: string): InvoiceWithItems | null {
     tax_summary: documentTaxSummary(items, invoice.discount_amount),
     consolidation,
     tags: getTagsForItem(id, "invoice"),
+    recipients: invoiceRecipients(
+      { email: invoice.customer_email, extra_emails: customer_extra_emails },
+      invoice.email_to,
+    ),
     customer: {
       id: invoice.cust_id,
       name: invoice.customer_name,
@@ -535,8 +545,8 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
        issue_date, due_date, service_date, service_period_start, service_period_end,
        subtotal, tax_total, discount_type, discount_value, discount_amount,
        cash_discount_type, cash_discount_value, cash_discount_days,
-       total, notes, payment_terms, currency, exchange_rate, locale, template_id, prices_include_tax)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       total, notes, payment_terms, currency, exchange_rate, locale, template_id, email_to, prices_include_tax)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         invoiceId,
         invoiceNumber,
@@ -563,6 +573,7 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
         resolveExchangeRate(data.currency, data.exchange_rate),
         data.locale || null,
         data.template_id || null,
+        data.email_to || null,
         inclusive ? 1 : 0,
       ],
     );
@@ -606,12 +617,13 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
   const db = getDb();
   const existing = db
     .query(
-      `SELECT id, status, cash_discount_type, cash_discount_value, cash_discount_days,
+      `SELECT id, status, email_to, cash_discount_type, cash_discount_value, cash_discount_days,
        service_date, service_period_start, service_period_end FROM invoices WHERE id = ?`,
     )
     .get(id) as {
     id: string;
     status: string;
+    email_to: string | null;
     cash_discount_type: string | null;
     cash_discount_value: number;
     cash_discount_days: number;
@@ -646,6 +658,8 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
     data.cash_discount_days === undefined
       ? existing.cash_discount_days
       : (data.cash_discount_days ?? 0);
+  // The same goes for the addresses picked for it.
+  const emailTo = data.email_to === undefined ? existing.email_to : data.email_to || null;
 
   // Wrap in transaction for atomicity
   db.transaction(() => {
@@ -660,7 +674,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
        subtotal = ?, tax_total = ?, discount_type = ?, discount_value = ?,
        discount_amount = ?, cash_discount_type = ?, cash_discount_value = ?,
        cash_discount_days = ?, total = ?, notes = ?, payment_terms = ?,
-       currency = ?, exchange_rate = ?, locale = ?, template_id = ?, prices_include_tax = ?,
+       currency = ?, exchange_rate = ?, locale = ?, template_id = ?, email_to = ?, prices_include_tax = ?,
        updated_at = datetime('now') WHERE id = ?`,
       [
         data.customer_id,
@@ -684,6 +698,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         resolveExchangeRate(data.currency, data.exchange_rate),
         data.locale || null,
         data.template_id || null,
+        emailTo,
         inclusive ? 1 : 0,
         id,
       ],
@@ -1072,6 +1087,7 @@ export function duplicateInvoice(id: string): InvoiceWithItems | null {
     discount_type: existing.discount_type,
     discount_value: existing.discount_value,
     template_id: existing.template_id,
+    email_to: existing.email_to,
     prices_include_tax: !!existing.prices_include_tax,
     tags: existing.tags,
     items: copyLines(existing),
@@ -1187,12 +1203,16 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
     const total = round2(subtotal - discountAmount + taxTotal);
 
     const notes = `Consolidated from ${sources.map((s) => s.invoice_number).join(", ")}`;
+    // Whoever was to get one of the drafts gets the merged one.
+    const emailTo = sources.some((s) => s.email_to)
+      ? [...new Set(sources.flatMap((s) => s.recipients))].join(", ")
+      : null;
 
     db.run(
       `INSERT INTO invoices (id, invoice_number, customer_id, status, type, issue_date,
        subtotal, tax_total, discount_type, discount_value, discount_amount, total,
-       notes, currency, exchange_rate)
-       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       notes, currency, exchange_rate, email_to)
+       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         number,
@@ -1207,6 +1227,7 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
         notes,
         currency,
         resolveExchangeRate(currency, sources[0].exchange_rate),
+        emailTo,
       ],
     );
 
@@ -1347,6 +1368,7 @@ export function createCreditNote(
     discount_value: discountValue,
     locale: source.locale,
     template_id: source.template_id,
+    email_to: source.email_to,
     prices_include_tax: inclusive,
     items: lines.map(({ item, quantity }) => ({
       product_id: item.product_id,

@@ -14,6 +14,7 @@ import { renderInvoiceHtml } from "./pdf.service";
 import { getAllSettings } from "./settings.service";
 
 export interface SendInvoiceOptions {
+  /** Left out, the email goes to the invoice's `recipients`: the first as To, the others as CC. */
   to?: string;
   /** Copy recipients, already checked (see `readCc`). */
   cc?: string[];
@@ -203,10 +204,8 @@ export async function sendInvoiceEmail(
   const invoice = invoiceService.getInvoice(invoiceId);
   if (!invoice) return { success: false, error: "Invoice not found", status: 404 };
 
-  const customerEmail = opts.to || invoice.customer?.email;
-  if (!customerEmail) {
-    return { success: false, error: "No recipient email address", status: 400 };
-  }
+  const [to, ...others] = opts.to ? [opts.to] : invoice.recipients;
+  if (!to) return { success: false, error: "No recipient email address", status: 400 };
 
   const finalised = invoiceService.finaliseForSending(invoice.id) ?? invoice;
   const number = finalised.invoice_number;
@@ -302,8 +301,8 @@ export async function sendInvoiceEmail(
   }
 
   const result = await sendEmail({
-    to: customerEmail,
-    cc: opts.cc,
+    to,
+    cc: [...new Set([...others, ...(opts.cc ?? [])])],
     bcc: bccForSend(opts.bcc),
     subject: subject ? withNumber(subject) : email.subject,
     html: body ? plainTextEmailHtml(body) : email.html,

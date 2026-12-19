@@ -99,6 +99,7 @@ export interface CustomerDetails {
   id: string;
   name: string;
   email?: string | null;
+  extra_emails?: string | null;
   address_line1?: string | null;
   postal_code?: string | null;
   city?: string | null;

@@ -21,6 +21,8 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   invoiceId: string;
   customerEmail: string | null;
+  /** The other addresses it goes to, separated by commas. */
+  customerCc?: string;
   invoiceNumber: string;
   onSuccess: () => void;
   type?: "invoice" | "quote";
@@ -70,6 +72,7 @@ export function SendInvoiceDialog({
   onOpenChange,
   invoiceId,
   customerEmail,
+  customerCc = "",
   invoiceNumber,
   onSuccess,
   type = "invoice",
@@ -77,7 +80,7 @@ export function SendInvoiceDialog({
   const { t } = useTranslation();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const [to, setTo] = useState(customerEmail || "");
-  const [cc, setCc] = useState("");
+  const [cc, setCc] = useState(customerCc);
   const [bcc, setBcc] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -107,13 +110,13 @@ export function SendInvoiceDialog({
   const ccRef = useRef<HTMLInputElement>(null);
   const bccRef = useRef<HTMLInputElement>(null);
 
-  // Each opening starts from the customer's address and the email as it would
-  // go out, so closing the dialog drops what was typed.
+  // Each opening starts from the customer's addresses and the email as it
+  // would go out, so closing the dialog drops what was typed.
   useEffect(() => {
     if (!open) return;
     const initial = {
       to: customerEmail || "",
-      cc: "",
+      cc: customerCc,
       bcc: "",
       subject: "",
       message: "",
@@ -156,7 +159,7 @@ export function SendInvoiceDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, customerEmail, invoiceId, type, markSaved]);
+  }, [open, customerEmail, customerCc, invoiceId, type, markSaved]);
 
   // Warn before an e-invoice with errors goes out with the email.
   useEffect(() => {

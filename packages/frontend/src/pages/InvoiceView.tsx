@@ -692,9 +692,11 @@ export default function InvoiceView({ onBack }: Props) {
           </CardHeader>
           <CardContent className="text-sm">
             <p className="font-medium">{invoice.customer?.name}</p>
-            {invoice.customer?.email && (
-              <p className="text-muted-foreground mt-0.5">{invoice.customer.email}</p>
-            )}
+            {invoice.recipients?.map((address: string) => (
+              <p key={address} className="text-muted-foreground mt-0.5 break-all">
+                {address}
+              </p>
+            ))}
           </CardContent>
         </Card>
       </div>
@@ -930,7 +932,8 @@ export default function InvoiceView({ onBack }: Props) {
         open={sendDialogOpen}
         onOpenChange={setSendDialogOpen}
         invoiceId={id!}
-        customerEmail={invoice.customer?.email || null}
+        customerEmail={invoice.recipients?.[0] ?? null}
+        customerCc={invoice.recipients?.slice(1).join(", ")}
         invoiceNumber={invoice.invoice_number}
         onSuccess={fetchInvoice}
       />

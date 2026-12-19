@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
+import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { sumOutstanding } from "@/lib/outstanding";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
@@ -102,7 +103,13 @@ export default function CustomerView() {
 
   const contactRows: Array<[string, string]> = [
     [t("customers.contact_person"), customer.contact_person],
-    [t("customers.email"), customer.email],
+    [
+      t("customers.email"),
+      // One per line, the main address first.
+      [customer.email, ...(parseAddressList(customer.extra_emails ?? "") ?? [])]
+        .filter(Boolean)
+        .join("\n"),
+    ],
     [t("customers.phone"), customer.phone],
     [t("customers.tax_id"), customer.tax_id],
   ].filter((row): row is [string, string] => !!row[1]);
@@ -154,7 +161,7 @@ export default function CustomerView() {
               {contactRows.map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-4 text-sm">
                   <span className="text-muted-foreground">{label}</span>
-                  <span className="text-right break-all">{value}</span>
+                  <span className="text-right break-all whitespace-pre-line">{value}</span>
                 </div>
               ))}
               {addressParts.length > 0 && (

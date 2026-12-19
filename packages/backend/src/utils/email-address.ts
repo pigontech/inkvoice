@@ -31,6 +31,33 @@ export function parseAddressList(value: string): string[] | null {
   return list;
 }
 
+/** The most extra addresses a customer has. An invoice can go to all of them and the main one. */
+export const MAX_EXTRA_EMAILS = 10;
+
+/** Whether a value is empty or a list of at most `max` addresses. */
+export function isAddressList(value: string | null | undefined, max: number): boolean {
+  const list = parseAddressList(value ?? "");
+  return list !== null && list.length <= max;
+}
+
+/**
+ * Who an invoice's emails go to: the customer's addresses picked on it, the
+ * main one first, or only the main one when none are picked. A picked address
+ * the customer no longer has gives way to the main one.
+ */
+export function invoiceRecipients(
+  customer: { email: string | null; extra_emails: string | null },
+  emailTo: string | null,
+): string[] {
+  const picked = new Set((parseAddressList(emailTo ?? "") ?? []).map((a) => a.toLowerCase()));
+  const extras = (parseAddressList(customer.extra_emails ?? "") ?? []).filter((a) =>
+    picked.has(a.toLowerCase()),
+  );
+  // Nothing picked, the main one picked, or a picked one gone.
+  const withMain = picked.size === 0 || extras.length < picked.size;
+  return customer.email && withMain ? [customer.email, ...extras] : extras;
+}
+
 /** A copy list (CC or BCC) a send request asks for, or the error to answer with. */
 function readCopyList(value: unknown, label: "CC" | "BCC"): { list: string[] } | { error: string } {
   if (value === undefined || value === null || value === "") return { list: [] };

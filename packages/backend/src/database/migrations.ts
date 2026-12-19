@@ -1373,6 +1373,17 @@ const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 46,
+    name: "invoice_recipients",
+    up: (db) => {
+      // A customer's other addresses (its departments), and the ones an invoice
+      // goes to. Both are lists with commas between the addresses. An invoice
+      // without a list goes to the customer's main address.
+      addColumnIfMissing(db, "customers", "extra_emails", "TEXT");
+      addColumnIfMissing(db, "invoices", "email_to", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
