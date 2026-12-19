@@ -88,7 +88,7 @@ function paymentsFor(invoiceId: string) {
   }>;
 }
 
-/** One CdtTrfTxInf block; prefix namespaces every tag like real bank files. */
+/** One Ntry booking, in the statement's own shape; prefix namespaces every tag. */
 function txn(parts: {
   e2e?: string;
   pmtInf?: string;
@@ -96,20 +96,19 @@ function txn(parts: {
   amt?: string;
   ccy?: string;
   val?: string;
+  dir?: string;
   prefix?: string;
 }) {
   const p = parts.prefix ?? "";
   const tag = (name: string, inner: string) => (inner ? `<${p}${name}>${inner}</${p}${name}>` : "");
   const ustrd = parts.ustrd ? `<${p}RmtInf>${tag("Ustrd", parts.ustrd)}</${p}RmtInf>` : "";
+  // The booking amount carries the currency as an attribute, like real files.
   const amt =
-    parts.amt !== undefined
-      ? `<${p}Amt>${tag("Ccy", parts.ccy ?? "USD")}${tag("Amt", parts.amt)}</${p}Amt>`
-      : "";
+    parts.amt !== undefined ? `<${p}Amt Ccy="${parts.ccy ?? "USD"}">${parts.amt}</${p}Amt>` : "";
   const val = parts.val ? `<${p}ValDt>${tag("Dt", parts.val)}</${p}ValDt>` : "";
-  return `<${p}Ntry><${p}TxDtls><${p}CdtTrfTxInf>${tag("PmtInfId", parts.pmtInf ?? "")}${tag(
-    "EndToEndId",
-    parts.e2e ?? "",
-  )}${amt}${val}${ustrd}</${p}CdtTrfTxInf></${p}TxDtls></${p}Ntry>`;
+  const dir = tag("CdtDbtInd", parts.dir ?? "CRDT");
+  const refs = tag("PmtInfId", parts.pmtInf ?? "") + tag("EndToEndId", parts.e2e ?? "") + ustrd;
+  return `<${p}Ntry>${dir}${amt}${val}<${p}NtryDtls><${p}TxDtls>${refs}</${p}TxDtls></${p}NtryDtls></${p}Ntry>`;
 }
 
 function document(...txns: string[]) {
@@ -152,9 +151,21 @@ describe("the CAMT.053 parser", () => {
       error: "This does not look like a CAMT.053 file",
     });
     expect(parseCamt053(document())).toEqual({
-      error: "No credit-transfer transactions found in this file",
+      error: "No incoming (CRDT) bookings found in this file",
     });
     expect(MAX_CAMT_BYTES).toBe(5 * 1024 * 1024);
+  });
+
+  test("only incoming bookings count", () => {
+    const parsed = parseCamt053(
+      document(
+        txn({ e2e: "OUT-1", amt: "100", ccy: "USD", val: "20261215", dir: "DBIT" }),
+        txn({ e2e: "IN-1", amt: "50", ccy: "USD", val: "20261216" }),
+      ),
+    );
+    expect("transactions" in parsed).toBe(true);
+    if (!("transactions" in parsed)) return;
+    expect(parsed.transactions.map((t) => t.refs[0])).toEqual(["IN-1"]);
   });
 });
 
@@ -240,6 +251,30 @@ describe("the import", () => {
       expect(second.rows[0].status).toBe("duplicate");
     }
     expect(paymentsFor(inv.id).length).toBe(1);
+  });
+
+  test("a second payment for the same invoice is not skipped as a duplicate", () => {
+    const inv = newInvoice();
+    // One booking already covered most of the invoice; the remaining one
+    // carries the same reference and settles the rest.
+    recordPayment(inv.id, {
+      amount: 60,
+      payment_date: "2026-12-15",
+      method: "bank_transfer",
+      reference: inv.invoice_number,
+    });
+    expect(getInvoice(inv.id)!.status).toBe("partially_paid");
+    expect(
+      importCamt(
+        document(txn({ e2e: inv.invoice_number, amt: "40", ccy: "USD", val: "20261216" })),
+      ),
+    ).toMatchObject({ paid: 1 });
+    expect(getInvoice(inv.id)!.status).toBe("paid");
+    // The schema keeps one payment per reference; the second goes in without
+    // one, its reference preserved in the notes.
+    const second = paymentsFor(inv.id).find((p) => p.amount === 40);
+    expect(second?.reference).toBeNull();
+    expect(paymentsFor(inv.id).length).toBe(2);
   });
 
   test("drafts and unreadable transactions never settle an invoice", () => {

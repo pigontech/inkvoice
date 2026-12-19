@@ -1,10 +1,11 @@
-// CAMT.053 import: match a statement's transactions against invoices and
-// record the payments. A transaction settles an invoice when its reference
-// names the invoice, the currency agrees, and the amount equals what is left
-// open — so partial payments import as partial payments, and the payment
-// service's own recalculation flips the invoice to paid. Re-importing the
-// same statement is a no-op: a reference already recorded for the invoice is
-// a duplicate. Nothing that does not match is recorded; it is only reported.
+// CAMT.053 import: match a statement's bookings against invoices and
+// record the payments. A booking settles an invoice when its reference
+// names the invoice, the currency agrees, and the amount equals what is
+// left open — so partial payments import as partial payments and an
+// invoice can be settled by a second booking. Re-importing the same
+// statement is a no-op: a booking already recorded for the invoice with
+// the same reference, amount and date is a duplicate. Nothing that does
+// not match is recorded; it is only reported.
 
 import { getDb } from "../../database/connection";
 import { recordPayment } from "../../services/payment.service";
@@ -96,12 +97,12 @@ function importTransaction(txn: CamtTransaction): ImportRow {
       reason: `The invoice is in ${invoice.currency}, the payment in ${txn.currency}`,
     };
   }
-  if (paymentRecorded(invoice.id, txn.refs)) {
+  if (paymentRecorded(invoice.id, txn)) {
     return {
       ...base,
       status: "duplicate",
       invoice_number: invoice.invoice_number,
-      reason: "This reference is already recorded for the invoice",
+      reason: "This booking is already recorded for the invoice",
     };
   }
   if (Math.abs(round2(txn.amount) - invoice.balance) > 0.01) {
@@ -113,12 +114,18 @@ function importTransaction(txn: CamtTransaction): ImportRow {
     };
   }
 
+  // The schema allows one payment per (invoice, reference); a second
+  // booking carrying the same reference goes in without one, keeping the
+  // reference in its notes so nothing is lost.
+  const refTaken = referenceTaken(invoice.id, txn.refs[0]);
   const result = recordPayment(invoice.id, {
     amount: invoice.balance,
     payment_date: txn.date,
     method: "bank_transfer",
-    reference: txn.refs[0],
-    notes: "Imported from a CAMT.053 statement",
+    reference: refTaken ? undefined : txn.refs[0],
+    notes: refTaken
+      ? `Imported from a CAMT.053 statement (reference ${txn.refs[0]})`
+      : "Imported from a CAMT.053 statement",
   });
   if (!result.success) {
     return {
@@ -152,12 +159,30 @@ function findInvoice(refs: string[]): OpenInvoice | null {
   return null;
 }
 
-/** Whether any candidate reference was already recorded for the invoice. */
-function paymentRecorded(invoiceId: string, refs: string[]): boolean {
+/**
+ * Whether this exact booking was already recorded for the invoice: same
+ * reference, amount and date. A second, different payment for the same
+ * invoice passes; only re-importing the statement is caught.
+ */
+function paymentRecorded(invoiceId: string, txn: CamtTransaction): boolean {
   const db = getDb();
-  const placeholders = refs.map(() => "?").join(", ");
+  for (const ref of txn.refs) {
+    const row = db
+      .query(
+        `SELECT 1 FROM payments
+         WHERE invoice_id = ? AND reference = ? AND amount = ? AND payment_date = ? LIMIT 1`,
+      )
+      .get(invoiceId, ref, round2(txn.amount), txn.date);
+    if (row) return true;
+  }
+  return false;
+}
+
+/** Whether the reference column is already taken on the invoice (schema: one payment per reference). */
+function referenceTaken(invoiceId: string, reference: string): boolean {
+  const db = getDb();
   const row = db
-    .query(`SELECT 1 FROM payments WHERE invoice_id = ? AND reference IN (${placeholders}) LIMIT 1`)
-    .get(invoiceId, ...refs);
+    .query("SELECT 1 FROM payments WHERE invoice_id = ? AND reference = ? LIMIT 1")
+    .get(invoiceId, reference);
   return !!row;
 }

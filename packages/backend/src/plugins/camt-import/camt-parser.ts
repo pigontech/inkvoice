@@ -1,14 +1,18 @@
-// Small extractor for CAMT.053 (pain.002) bank statements: the credit-transfer
-// transactions with their reference candidates, amount, currency and value
-// date. The repo has no XML parser (the e-invoice XML is built by hand), and
-// CAMT's structure is flat enough that targeted matching stays honest: tag
-// names match with or without a namespace prefix, and everything is bounded so
-// a hostile file cannot tie up the process.
+// Small extractor for CAMT.053 (pain.002) bank statements: the incoming
+// bookings with their reference candidates, amount, currency and date. The
+// repo has no XML parser (the e-invoice XML is built by hand), and CAMT's
+// structure is flat enough that targeted matching stays honest: tag names
+// match with or without a namespace prefix, and everything is bounded so a
+// hostile file cannot tie up the process.
+//
+// A statement organises bookings as Statement > Ntry (entry) > NtryDtls;
+// each entry carries its direction (CdtDbtInd CRDT/DBIT) and amount —
+// <Amt Ccy="EUR">123.45</Amt>, currency as an attribute.
 
 /** A statement this size and larger is refused rather than parsed. */
 export const MAX_CAMT_BYTES = 5 * 1024 * 1024;
-/** Statements carry far fewer transactions; the cap bounds the parse. */
-const MAX_TRANSACTIONS = 5000;
+/** Statements carry far fewer bookings; the cap bounds the parse. */
+const MAX_ENTRIES = 5000;
 
 export interface CamtTransaction {
   /**
@@ -19,7 +23,7 @@ export interface CamtTransaction {
   refs: string[];
   amount: number;
   currency: string;
-  /** The value date as YYYY-MM-DD, or the booking date when there is none. */
+  /** The booking or value date as YYYY-MM-DD, or "" when the file has none. */
   date: string;
   /** True when amount, currency or date could not be read from the file. */
   incomplete: boolean;
@@ -34,34 +38,36 @@ export function parseCamt053(xml: string): { transactions: CamtTransaction[] } |
   }
 
   const transactions: CamtTransaction[] = [];
-  const blockRe = /<(?:[\w.-]+:)?CdtTrfTxInf(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?CdtTrfTxInf>/g;
-  for (const block of xml.matchAll(blockRe)) {
-    if (transactions.length >= MAX_TRANSACTIONS) {
-      return { error: "The statement carries too many transactions to import" };
+  const entryRe = /<(?:[\w.-]+:)?Ntry(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?Ntry>/g;
+  for (const entry of xml.matchAll(entryRe)) {
+    if (transactions.length >= MAX_ENTRIES) {
+      return { error: "The statement carries too many bookings to import" };
     }
-    transactions.push(toTransaction(block[1]));
+    // Only incoming bookings settle invoices; debits and reversals are not ours.
+    if (firstTag(entry[1], "CdtDbtInd") !== "CRDT") continue;
+    transactions.push(toTransaction(entry[1]));
   }
 
   if (!transactions.length) {
-    return { error: "No credit-transfer transactions found in this file" };
+    return { error: "No incoming (CRDT) bookings found in this file" };
   }
   return { transactions };
 }
 
 function firstTag(block: string, name: string): string | null {
-  // The content must be text, so the <Amt> wrapper around <Ccy>/<Amt> is
+  // The content must be text, so wrapper elements around the value are
   // stepped over to the value itself.
   const m = block.match(new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^>]*)?>([^<]+)<`));
   return m ? m[1].trim() : null;
 }
 
-function toTransaction(block: string): CamtTransaction {
+function toTransaction(entry: string): CamtTransaction {
   const refs: string[] = [];
   for (const name of ["EndToEndId", "PmtInfId"]) {
-    const value = firstTag(block, name);
+    const value = firstTag(entry, name);
     if (value && !refs.includes(value)) refs.push(value);
   }
-  for (const m of block.matchAll(/<(?:[\w.-]+:)?Ustrd(?:\s[^>]*)?>([^<]+)</g)) {
+  for (const m of entry.matchAll(/<(?:[\w.-]+:)?Ustrd(?:\s[^>]*)?>([^<]+)</g)) {
     const text = m[1].trim();
     if (!text) continue;
     if (!refs.includes(text)) refs.push(text);
@@ -70,11 +76,14 @@ function toTransaction(block: string): CamtTransaction {
     }
   }
 
-  const amountRaw = firstTag(block, "Amt");
+  // The booking amount: <Amt Ccy="EUR">123.45</Amt>, with a <Ccy> child as
+  // fallback for files that spell the currency out instead.
+  const attr = entry.match(/<(?:[\w.-]+:)?Amt\s[^>]*\bCcy="([^"]+)"[^>]*>([^<]+)</);
+  const amountRaw = attr ? attr[2].trim() : firstTag(entry, "Amt");
+  const currency = attr ? attr[1] : (firstTag(entry, "Ccy") ?? "");
   const amount = amountRaw !== null ? Number(amountRaw) : Number.NaN;
-  const currency = firstTag(block, "Ccy") ?? "";
   const date = isoDate(
-    dateInside(block, "ValDt") ?? dateInside(block, "BookgDt") ?? firstTag(block, "Dt"),
+    dateInside(entry, "ValDt") ?? dateInside(entry, "BookgDt") ?? firstTag(entry, "Dt"),
   );
 
   return {
@@ -87,8 +96,8 @@ function toTransaction(block: string): CamtTransaction {
 }
 
 /** The first <Dt> inside a <ValDt>/<BookgDt> wrapper, as written. */
-function dateInside(block: string, wrapper: string): string | null {
-  const m = block.match(
+function dateInside(entry: string, wrapper: string): string | null {
+  const m = entry.match(
     new RegExp(
       `<(?:[\\w.-]+:)?${wrapper}(?:\\s[^>]*)?>\\s*<(?:[\\w.-]+:)?Dt(?:\\s[^>]*)?>([^<]+)<`,
     ),
