@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./docs/branding/inkvoice-lockup-dark.png">
-  <img src="./docs/branding/inkvoice-lockup.png" alt="Inkvoice" width="320">
-</picture>
+<img src="./docs/branding/inkvoice-lockup-auto.svg" alt="Inkvoice" width="320">
 
 ### Open-source invoicing for freelancers and small teams
 
