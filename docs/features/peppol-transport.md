@@ -55,6 +55,20 @@ Each customer stores a receiver identifier under **Customers → E-Rechnung**
 the result (24 h TTL). The invoice form warns inline when the selected customer
 was last checked as unreachable.
 
+## What goes out with the document
+
+- **Between two German companies** PEPPOL asks for your phone number, email
+  address and IBAN, so fill them in under **Settings → Business**. The
+  customer's Leitweg-ID goes out as the buyer reference, or the invoice number
+  when there is none.
+- **Reverse charge and exempt invoices** carry their VAT category and the
+  reason. peppol.sh takes one category per document and has no delivery
+  address, so an invoice that mixes such lines with others, and an
+  intra-community supply of goods (category K), fail with a message instead of
+  going out with the wrong category.
+
+When the provider refuses a document, the transmission panel shows its reason.
+
 ## Delivery states
 
 - `queued` / `sending`: ours, not yet accepted by the provider.
