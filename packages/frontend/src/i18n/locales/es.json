@@ -1778,6 +1778,7 @@
     "backup_warn_merged_customers": "Los clientes con el mismo nombre pasan a ser un solo cliente: {{detail}}",
     "backup_warn_draft_with_payments": "Los borradores de factura con pagos se importan como enviados: {{detail}}",
     "backup_warn_subdaily_frequency": "Las programaciones que se repiten más de una vez al día se repiten a diario en Inkvoice: {{detail}}",
+    "backup_warn_recurring_count_limit": "Inkvoice termina una programación en una fecha, no tras un número de facturas. Estas reciben una fecha de fin que deja el mismo número de facturas: {{detail}}",
     "backup_warn_receipt_skipped": "Se omiten los recibos que no son JPEG, PNG, HEIC o PDF de hasta 10 MB: {{detail}}",
     "backup_warn_fixed_tax_line": "Inkvoice no tiene impuestos de importe fijo, así que cada uno pasa a ser una línea sin impuesto por el mismo importe: {{detail}}",
     "backup_recurring_paused": "Las facturas recurrentes se importan en pausa y sin envío automático. Reanude cada una cuando deje de usar la aplicación anterior, para que ningún cliente reciba dos facturas.",

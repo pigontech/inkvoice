@@ -109,6 +109,8 @@ export interface SourceRecurring extends SourceDocument {
   frequency: string;
   nextRun: string | null;
   endDate: string | null;
+  /** Invoices still to come when the schedule stops after a number of them. */
+  runsLeft: number | null;
   status: "active" | "paused" | "completed";
   sendAutomatically: boolean;
 }

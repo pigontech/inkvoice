@@ -21,7 +21,7 @@ import {
   ZipError,
   ZipReader,
 } from "../services/backup-import/zip-reader";
-import { mapCronFrequency, mapPaymentMethod } from "../services/backup-import.service";
+import { lastRunDate, mapCronFrequency, mapPaymentMethod } from "../services/backup-import.service";
 import { buildZip } from "../utils/zip";
 
 // ---- A zip writer that can produce what buildZip never does ------------------
@@ -500,5 +500,15 @@ describe("mapping helpers", () => {
       subdaily: true,
     });
     expect(mapCronFrequency("0 0 1,15 * *")).toBeNull();
+  });
+
+  test("the last of a number of runs", () => {
+    const monthly = { frequency: "monthly", interval: 1, subdaily: false } as const;
+    expect(lastRunDate("2027-01-31", monthly, 1)).toBe("2027-01-31");
+    expect(lastRunDate("2027-01-31", monthly, 2)).toBe("2027-02-28");
+    expect(lastRunDate("2027-01-01", { ...monthly, interval: 6 }, 3)).toBe("2028-01-01");
+    expect(lastRunDate("2027-01-01", { ...monthly, frequency: "weekly" }, 3)).toBe("2027-01-15");
+    // Over 1,000 years away: no limit, and no date the calendar cannot hold.
+    expect(lastRunDate("2027-01-01", { ...monthly, frequency: "daily" }, 2 ** 31)).toBeNull();
   });
 });

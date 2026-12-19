@@ -1778,6 +1778,7 @@
     "backup_warn_merged_customers": "Aynı adlı müşteriler tek müşteri olur: {{detail}}",
     "backup_warn_draft_with_payments": "Ödemesi olan taslak faturalar gönderilmiş olarak içe aktarılır: {{detail}}",
     "backup_warn_subdaily_frequency": "Günde birden fazla tekrarlanan zamanlamalar Inkvoice'ta her gün tekrarlanır: {{detail}}",
+    "backup_warn_recurring_count_limit": "Inkvoice bir zamanlamayı fatura sayısına göre değil, bir tarihte bitirir. Bunlara aynı sayıda fatura kalacak şekilde bir bitiş tarihi verilir: {{detail}}",
     "backup_warn_receipt_skipped": "JPEG, PNG, HEIC veya en fazla 10 MB PDF olmayan fişler dışarıda bırakılır: {{detail}}",
     "backup_warn_fixed_tax_line": "Inkvoice'ta sabit tutarlı vergi yok, bu yüzden bunların her biri aynı tutarda vergisiz bir satır olur: {{detail}}",
     "backup_recurring_paused": "Tekrarlanan faturalar duraklatılmış ve otomatik gönderim kapalı olarak içe aktarılır. Hiçbir müşteriye iki kez fatura gitmemesi için eski uygulamayı bıraktıktan sonra her birini devam ettirin.",

@@ -1778,6 +1778,7 @@
     "backup_warn_merged_customers": "Customers with the same name become one customer: {{detail}}",
     "backup_warn_draft_with_payments": "Draft invoices with payments are imported as sent: {{detail}}",
     "backup_warn_subdaily_frequency": "Schedules that repeat more than once a day repeat daily in Inkvoice: {{detail}}",
+    "backup_warn_recurring_count_limit": "Inkvoice ends a schedule on a date, not after a number of invoices. These get an end date that leaves the same number: {{detail}}",
     "backup_warn_receipt_skipped": "Receipts that are not a JPEG, PNG, HEIC or PDF of up to 10 MB are left out: {{detail}}",
     "backup_warn_fixed_tax_line": "Inkvoice has no fixed amount taxes, so each of these becomes an untaxed line of the same amount: {{detail}}",
     "backup_recurring_paused": "Recurring invoices are imported paused, with automatic sending off. Resume each one after you stop using the old app, so no customer is invoiced twice.",

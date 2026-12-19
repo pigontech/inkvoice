@@ -88,6 +88,7 @@ export interface ImportWarning {
     | "merged_customers"
     | "draft_with_payments"
     | "subdaily_frequency"
+    | "recurring_count_limit"
     | "receipt_skipped"
     | "fixed_tax_line";
   count: number;
@@ -189,6 +190,22 @@ export function mapCronFrequency(expr: string): {
     if (single.test(month)) return { frequency: "yearly", interval: 1, subdaily };
   }
   return null;
+}
+
+/**
+ * The date of the last of `runs` invoices when the first is made on `from`, to
+ * stand in for a limit on their number. Null when that is over 1,000 years
+ * away, which is no limit at all.
+ */
+export function lastRunDate(
+  from: string,
+  { frequency, interval }: NonNullable<ReturnType<typeof mapCronFrequency>>,
+  runs: number,
+): string | null {
+  const perYear = { daily: 365, weekly: 52, monthly: 12, yearly: 1 }[frequency];
+  const steps = interval * (runs - 1);
+  if (steps > perYear * 1000) return null;
+  return recurringService.advanceDate(from, frequency, steps);
 }
 
 function addressLines(a: NonNullable<SourceCustomer["shipping"]>): string[] {
@@ -868,22 +885,31 @@ class ImportRun {
       s.total,
       items.length,
     );
+    // Inkvoice ends a schedule on a date, not after a number of invoices, so a
+    // number becomes the date of the last invoice. A schedule with none left to
+    // make is done, as the source app would mark it on its next run.
     const today = todayIso();
-    const nextRun = s.nextRun && s.status !== "completed" ? s.nextRun : today;
+    const from = s.nextRun && s.nextRun > today ? s.nextRun : today;
+    const endDate = s.runsLeft ? lastRunDate(from, freq, s.runsLeft) : s.endDate;
+    const completed =
+      s.status === "completed" || s.runsLeft === 0 || (endDate !== null && endDate < from);
+    const nextRun = s.nextRun && !completed ? s.nextRun : today;
+    if (s.runsLeft && endDate && !completed)
+      this.warn("recurring_count_limit", `${label} (${endDate})`);
     const schedule = recurringService.createRecurring({
       customer_id: customerId,
       template_invoice_id: template.id,
       frequency: freq.frequency,
       interval_value: freq.interval,
       next_run_date: nextRun,
-      end_date: s.endDate && s.endDate >= nextRun ? s.endDate : null,
+      end_date: endDate && endDate >= nextRun ? endDate : null,
       // Never send on its own after a move: the merchant turns it back on.
       auto_send: false,
       auto_bill: false,
     });
     // Active schedules start paused, so nothing is invoiced twice while the
     // source app still runs; the merchant resumes them.
-    const status = s.status === "completed" ? "completed" : "paused";
+    const status = completed ? "completed" : "paused";
     this.db.run("UPDATE recurring_invoices SET status = ? WHERE id = ?", [status, schedule.id]);
     this.out.will_create.recurring++;
     this.out.inkvoice.recurring++;

@@ -1778,6 +1778,7 @@
     "backup_warn_merged_customers": "Kunden mit gleichem Namen werden zu einem Kunden: {{detail}}",
     "backup_warn_draft_with_payments": "Rechnungsentwürfe mit Zahlungen werden als versendet importiert: {{detail}}",
     "backup_warn_subdaily_frequency": "Zeitpläne, die sich mehrmals am Tag wiederholen, laufen in Inkvoice täglich: {{detail}}",
+    "backup_warn_recurring_count_limit": "Inkvoice beendet einen Zeitplan an einem Datum, nicht nach einer Anzahl von Rechnungen. Diese bekommen ein Enddatum, mit dem die Anzahl gleich bleibt: {{detail}}",
     "backup_warn_receipt_skipped": "Belege, die kein JPEG, PNG, HEIC oder PDF bis 10 MB sind, werden ausgelassen: {{detail}}",
     "backup_warn_fixed_tax_line": "Inkvoice hat keine Steuern mit festem Betrag, daher wird jede davon zu einer steuerfreien Zeile mit demselben Betrag: {{detail}}",
     "backup_recurring_paused": "Wiederkehrende Rechnungen werden pausiert und ohne automatischen Versand importiert. Setzen Sie jede fort, sobald Sie die alte App nicht mehr nutzen, damit kein Kunde doppelt eine Rechnung bekommt.",

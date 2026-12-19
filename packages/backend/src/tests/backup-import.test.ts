@@ -20,6 +20,7 @@ import { seed } from "../database/seed";
 import { createToken } from "../services/api-token.service";
 import { createWebhook } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
+import { generateInvoice, resumeRecurring } from "../services/recurring.service";
 import { getTaxComponents } from "../services/tax.service";
 import { resetEnvCache } from "../utils/env";
 import { buildZip } from "../utils/zip";
@@ -623,6 +624,117 @@ describe("synthetic backups", () => {
       .query("SELECT notes FROM payments WHERE reference = 'SYN5-PAY1'")
       .get() as { notes: string };
     expect(note.notes).toBe("Paid at the counter\n\nReceipt no.: R-77");
+  });
+
+  describe("schedules that stop", () => {
+    const schedule = (id: number, extra: Row): Row => ({
+      id,
+      starts_at: "2026-01-31 00:00:00",
+      next_invoice_at: "2099-01-31 00:00:00",
+      frequency: "0 0 31 * *",
+      status: "ACTIVE",
+      send_automatically: 1,
+      tax_per_item: "NO",
+      discount_per_item: "NO",
+      discount: 0,
+      discount_val: 0,
+      sub_total: 10000,
+      tax: 0,
+      total: 10000,
+      exchange_rate: 1,
+      currency_id: 1,
+      customer_id: 1,
+      company_id: 1,
+      ...extra,
+    });
+    const tables = {
+      invoices: [
+        inv(1, "SYN9-1", { sub: 10000, total: 10000, due: 10000 }, { recurring_invoice_id: 1 }),
+        inv(2, "SYN9-2", { sub: 10000, total: 10000, due: 10000 }, { recurring_invoice_id: 2 }),
+      ],
+      recurring_invoices: [
+        // 4 in all and 1 made: 3 to come. 1 of 1: none. Then limits by date,
+        // one ahead and two behind the next run, and no limit.
+        schedule(1, { limit_by: "COUNT", limit_count: 4 }),
+        schedule(2, { limit_by: "COUNT", limit_count: 1 }),
+        schedule(3, { limit_by: "DATE", limit_date: "2099-06-30" }),
+        schedule(4, { limit_by: "DATE", limit_date: "2099-01-30" }),
+        schedule(5, {
+          limit_by: "DATE",
+          limit_date: "2026-03-31",
+          next_invoice_at: "2026-03-31 00:00:00",
+        }),
+        schedule(6, { limit_by: "NONE", limit_count: 3 }),
+        // Its next date has passed, so the count starts from today.
+        schedule(7, {
+          limit_by: "COUNT",
+          limit_count: 2,
+          next_invoice_at: "2026-01-31 00:00:00",
+          frequency: "0 0 * * *",
+        }),
+      ],
+      invoice_items: [
+        line(1, 1, 1, 10000),
+        line(2, 2, 1, 10000),
+        ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({
+          ...line(10 + n, 0, 1, 10000),
+          invoice_id: null,
+          recurring_invoice_id: n,
+        })),
+      ],
+    };
+    const zip = backup(CRATER_MIGRATIONS, tables, "Schedules Co");
+    const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const imported = (n: number) =>
+      getDb()
+        .query(
+          `SELECT r.id, r.status, r.next_run_date, r.end_date, r.total_generated
+           FROM recurring_invoices r JOIN invoices i ON i.id = r.template_invoice_id
+           WHERE i.invoice_number = ?`,
+        )
+        .get(`DRAFT-REC-synthetic01-${n}`) as Record<string, any>;
+
+    test("a number of invoices becomes an end date, and the preview says which", async () => {
+      const p = (await post("/preview", zip)).body.data;
+      expect(p.can_import).toBe(true);
+      expect(p.warnings).toContainEqual({
+        code: "recurring_count_limit",
+        count: 2,
+        detail: `#1 (2099-03-31), #7 (${tomorrow()})`,
+      });
+      expect((await post("", zip)).status).toBe(200);
+      expect(imported(1)).toMatchObject({
+        status: "paused",
+        next_run_date: "2099-01-31",
+        end_date: "2099-03-31",
+      });
+      expect(imported(7)).toMatchObject({
+        status: "paused",
+        next_run_date: "2026-01-31",
+        end_date: tomorrow(),
+      });
+    });
+
+    test("a limit already used up leaves the schedule completed", () => {
+      for (const n of [2, 4, 5]) expect(imported(n).status).toBe("completed");
+    });
+
+    test("an end date ahead and no limit stay as they are", () => {
+      expect(imported(3)).toMatchObject({ status: "paused", end_date: "2099-06-30" });
+      expect(imported(6)).toMatchObject({ status: "paused", end_date: null });
+    });
+
+    test("once resumed, as many invoices follow as the source had left", async () => {
+      for (const [n, left] of [
+        [1, 3],
+        [7, 2],
+      ]) {
+        const { id } = imported(n);
+        expect(resumeRecurring(id)).toBe(true);
+        for (let i = 0; i < 6; i++) await generateInvoice(id);
+        expect(imported(n)).toMatchObject({ status: "completed", total_generated: left });
+      }
+    });
   });
 
   test("a failure halfway rolls the whole import back", async () => {

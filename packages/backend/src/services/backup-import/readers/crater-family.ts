@@ -477,6 +477,7 @@ export function readCompanyData(
   });
 
   // ---- Recurring invoices
+  const invoicesBySchedule = groupBy(rows("invoices"), "recurring_invoice_id");
   const recurring: SourceRecurring[] = rows("recurring_invoices").map((row) => {
     const recurringId = id(row.id)!;
     const lines = readLines(
@@ -494,6 +495,14 @@ export function readCompanyData(
       frequency: str(row.frequency) ?? "",
       nextRun: isoDate(row.next_invoice_at),
       endDate: limitBy === "DATE" ? isoDate(row.limit_date) : null,
+      // Counted as the source does: the invoices this schedule has made so far.
+      runsLeft:
+        limitBy === "COUNT"
+          ? Math.max(
+              0,
+              Math.trunc(num(row.limit_count)) - (invoicesBySchedule.get(recurringId)?.length ?? 0),
+            )
+          : null,
       status: status === "COMPLETED" ? "completed" : status === "ON_HOLD" ? "paused" : "active",
       sendAutomatically: bool(row.send_automatically),
     };
