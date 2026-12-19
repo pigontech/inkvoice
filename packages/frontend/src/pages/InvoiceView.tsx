@@ -813,7 +813,9 @@ export default function InvoiceView({ onBack }: Props) {
       {einvoiceEnabled && <EinvoicePanel invoiceId={id!} draft={invoice.status === "draft"} />}
 
       {/* E-invoice transport (send + delivery state) */}
-      {(peppolEnabled || franceEnabled) && <TransmissionPanel invoiceId={id!} />}
+      {(peppolEnabled || franceEnabled) && (
+        <TransmissionPanel invoiceId={id!} draft={invoice.status === "draft"} />
+      )}
 
       {/* Record Payment Dialog */}
       <RecordPaymentDialog

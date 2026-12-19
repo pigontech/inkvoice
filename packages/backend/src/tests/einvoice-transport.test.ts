@@ -76,6 +76,7 @@ async function makeEnqueueableInvoice() {
     }),
   });
   invoiceId = ((await inv.json()) as any).data.id;
+  markSent(invoiceId);
 }
 
 // Minimal structured invoice payload for direct driver calls.
@@ -305,7 +306,13 @@ describe("enqueue preconditions (§9.2)", () => {
     });
     const invNoRecvId = ((await invNoRecv.json()) as any).data.id;
 
+    // A draft only has a placeholder number.
     let res = await authed(`/api/v1/einvoices/${invNoRecvId}/transmit`, { method: "POST" });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as any).code).toBe("invoice_is_draft");
+    markSent(invNoRecvId);
+
+    res = await authed(`/api/v1/einvoices/${invNoRecvId}/transmit`, { method: "POST" });
     expect(res.status).toBe(422);
     expect(((await res.json()) as any).code).toBe("receiver_id_missing");
 
@@ -368,6 +375,7 @@ describe("enqueue preconditions (§9.2)", () => {
       }),
     });
     const invId = ((await inv.json()) as any).data.id;
+    markSent(invId);
 
     const res = await authed(`/api/v1/einvoices/${invId}/transmit`, { method: "POST" });
     expect(res.status).toBe(422);
@@ -924,7 +932,8 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     expect(body.lines).toEqual([
       { description: "Consulting", quantity: 1, unit: "C62", unit_price: 500, tax_rate: 21 },
     ]);
-    for (const key of ["amount_due", "tax_code", "buyer_reference", "payment_means"]) {
+    expect(body.buyer_reference).toBe(body.number);
+    for (const key of ["amount_due", "tax_code", "payment_means"]) {
       expect(body).not.toHaveProperty(key);
     }
 
@@ -1070,7 +1079,6 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     // Only one side in Germany: nothing extra.
     const abroad = await sentBody((d) => ({ supplier: german(d).supplier }));
     expect(abroad).not.toHaveProperty("payment_means");
-    expect(abroad).not.toHaveProperty("buyer_reference");
     expect(abroad.from).not.toHaveProperty("contact_name");
   });
 
@@ -1145,6 +1153,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     expect(calls[0].url).toBe("https://api.peppol.sh/v1/companies");
     const provision = JSON.parse(String(calls[0].init.body));
     expect(provision.name).toBe("Seller BV");
+    expect(provision.peppol_id).toBe("0208:A"); // refused without one
     expect(provision.tax_id).toBe("BE0123456789");
     expect(provision.country).toBe("BE");
     const sent = JSON.parse(String(calls[1].init.body));
@@ -1343,6 +1352,23 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     });
     expect(prod.exists).toBe(true);
     expect(prod.documentTypes).toEqual([]);
+
+    // The sandbox checks receivers in sml, and its test receiver lists no types.
+    const key = process.env.PEPPOL_SH_API_KEY;
+    process.env.PEPPOL_SH_API_KEY = "ps_test_example";
+    resetEnvCache();
+    updateSettings({ peppol_environment: "test" });
+    try {
+      const sandbox = await peppolShTransport.lookupParticipant({
+        scheme: "0208",
+        value: "0456123456",
+      });
+      expect(sandbox.documentTypes).toEqual(["invoice", "credit-note"]);
+    } finally {
+      process.env.PEPPOL_SH_API_KEY = key;
+      resetEnvCache();
+      updateSettings({ peppol_environment: "production" });
+    }
 
     // 404 means "not on the network", not an error.
     globalThis.fetch = (async () =>
@@ -1555,6 +1581,7 @@ describe("France transport selection", () => {
       }),
     });
     frInvoiceId = ((await inv.json()) as any).data.id;
+    markSent(frInvoiceId);
   });
 
   test("enqueue resolves the france transport for a SIREN customer", async () => {

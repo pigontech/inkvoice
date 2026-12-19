@@ -94,7 +94,7 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
 
   const invoice = db
     .query(
-      `SELECT i.id, i.type, i.invoice_number, i.customer_id, c.einvoice_receiver_scheme,
+      `SELECT i.id, i.type, i.status, i.invoice_number, i.customer_id, c.einvoice_receiver_scheme,
               c.einvoice_receiver_id, c.siren
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
        WHERE i.id = ? AND i.deleted_at IS NULL`,
@@ -102,6 +102,7 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
     .get(invoiceId) as {
     id: string;
     type: string;
+    status: string;
     invoice_number: string;
     customer_id: string;
     einvoice_receiver_scheme: string | null;
@@ -110,6 +111,14 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
   } | null;
   if (!invoice) {
     return { ok: false, code: "NOT_FOUND", status: 404, error: "Invoice not found" };
+  }
+  if (invoice.status === "draft") {
+    return {
+      ok: false,
+      code: "invoice_is_draft",
+      status: 409,
+      error: "Mark the invoice as sent first: a draft has no final number yet.",
+    };
   }
 
   // France: recipient is identified by SIREN and the tenant's own SIREN is

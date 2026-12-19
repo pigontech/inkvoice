@@ -150,6 +150,11 @@ export const peppolShTransport: EinvoiceTransport = {
     const documentTypes = services
       .map((s) => mapDocumentType(s.document_type_id, s.document_type_name))
       .filter((t): t is "invoice" | "credit-note" => t !== null);
+    // The sandbox only asks that the receiver is registered. Its own test
+    // receiver, 0208:1234567894, lists no document types.
+    if (services.length === 0 && isSandboxKey()) {
+      documentTypes.push("invoice", "credit-note");
+    }
     return {
       exists: true,
       documentTypes: [...new Set(documentTypes)],
@@ -366,6 +371,7 @@ async function ensureCompanyId(ctx: SendContext): Promise<string> {
   const res = await callApi("POST", endpoints.companies(), {
     body: {
       name: supplier.name || "Inkvoice",
+      peppol_id: `${ctx.sender.scheme}:${ctx.sender.value}`,
       tax_id: supplier.tax_id ?? undefined,
       country: supplier.country ?? undefined,
       address:
@@ -396,8 +402,8 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
   const d = ctx.data;
   // Credit notes in positive amounts, the document discount split per VAT rate.
   const doc = prepareEn16931(d);
-  // Between two German companies Peppol asks for a contact, payment details
-  // and a buyer reference (DE-R-001, -005, -006, -007, -015).
+  // Between two German companies Peppol asks for a contact and payment
+  // details (DE-R-001, -005, -006, -007).
   const german = [d.supplier.country, d.customer.country].every((c) => c?.toUpperCase() === "DE");
   return {
     company_id: companyId,
@@ -407,11 +413,11 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
     issue_date: d.issue_date,
     due_date: d.due_date ?? undefined,
     currency: d.currency || "EUR",
-    // The Leitweg-ID of a German public buyer, else the invoice number as in XRechnung.
+    // The Leitweg-ID of a German public buyer, else the invoice number as in
+    // XRechnung. Without one the provider writes "Unknown".
     buyer_reference:
       d.customer.leitweg_id ||
-      (ctx.receiver.scheme === "0204" ? ctx.receiver.value : undefined) ||
-      (german ? d.invoice_number : undefined),
+      (ctx.receiver.scheme === "0204" ? ctx.receiver.value : d.invoice_number),
     from: {
       name: d.supplier.name,
       tax_id: doc.sellerVatId ?? d.supplier.tax_number ?? undefined,
@@ -501,9 +507,18 @@ function discountShares(groups: En16931VatGroup[]) {
   }));
 }
 
-/** Which SMP domain to query: smk (test) or sml (production). */
+/** A sandbox key only ever reaches the provider's sandbox, which delivers nothing. */
+function isSandboxKey(): boolean {
+  return getEnv().PEPPOL_SH_API_KEY.startsWith("ps_test_");
+}
+
+/**
+ * Which SMP domain to query: smk (test) or sml (production). The sandbox looks
+ * receivers up in sml. With a live key, Test stays on smk, where real
+ * receivers are not found, so nothing goes out for real.
+ */
 function lookupDomain(): string {
-  return getSetting("peppol_environment") === "test" ? "smk" : "sml";
+  return getSetting("peppol_environment") === "test" && !isSandboxKey() ? "smk" : "sml";
 }
 
 /** Map the provider's full document-type ids to our vocabulary. */

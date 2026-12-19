@@ -13,6 +13,8 @@ import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
   invoiceId: string;
+  /** A draft has a placeholder number, so it can't go out yet. */
+  draft?: boolean;
 }
 
 interface Transmission {
@@ -46,7 +48,7 @@ const STATUS_STYLES: Record<Transmission["status"], string> = {
   failed: "bg-destructive-soft text-destructive",
 };
 
-function TransmissionPanel({ invoiceId }: Props) {
+function TransmissionPanel({ invoiceId, draft = false }: Props) {
   const { t } = useTranslation();
   // Sending, retrying and cancelling all hand the invoice to the network.
   const canSend = useCan()("invoices", "publish");
@@ -129,7 +131,7 @@ function TransmissionPanel({ invoiceId }: Props) {
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
           {canSend && (
-            <Button size="sm" onClick={transmit} disabled={sending}>
+            <Button size="sm" onClick={transmit} disabled={sending || draft}>
               {sending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
@@ -141,6 +143,7 @@ function TransmissionPanel({ invoiceId }: Props) {
         </div>
       </CardHeader>
       <CardContent>
+        {draft && <p className="mb-3 text-sm text-muted-foreground">{t("einvoice.draft_hint")}</p>}
         {loading ? (
           <p className="text-sm text-muted-foreground">{t("einvoice.loading")}</p>
         ) : transmissions.length === 0 ? (
