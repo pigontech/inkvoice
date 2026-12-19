@@ -97,7 +97,7 @@ Each schedule uses a draft invoice as its template. It shows in the invoice list
 | Payment | Payment on its invoice, with its date, amount, method and notes. The Crater payment number becomes the payment reference, and custom fields go into the notes. A payment with no invoice is not imported and is listed as a warning. |
 | Payment mode | The nearest Inkvoice method: cash, check, card, bank transfer or other. |
 | Estimate | Quote, with its number and status (sent, accepted, rejected, expired). |
-| Recurring invoice | Recurring invoice, paused, with Crater's frequency and next date. A schedule that runs more than once a day becomes daily. A limit on the number of invoices is not carried over, and the preview does not warn about it, so set an end date before you resume the schedule. |
+| Recurring invoice | Recurring invoice, paused, with Crater's frequency and next date. A schedule that runs more than once a day becomes daily. A limit on the number of invoices becomes an end date, and the preview lists it. Version 0.7.0 dropped the limit, so check schedules you imported with it. |
 | Expense and category | Expense, with its category, customer and currency. The receipt comes from the zip. |
 | Notes, terms, templates, email texts | Not imported. Set them up in **Settings** and **Templates**. |
 | Users, roles, payment gateways, file disks | Not imported. |
