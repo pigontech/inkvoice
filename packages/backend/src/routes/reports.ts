@@ -250,6 +250,7 @@ reports.get("/cash-flow-forecast/csv", invoicesExport, (c) => {
     { header: "Outstanding Invoices", key: "expected_invoiced" },
     { header: "Recurring Invoices", key: "expected_recurring" },
     { header: "Total Expected", key: "total" },
+    { header: "Overdue Receivables (Excluded from Total Expected)", key: "overdue_receivables" },
   ];
   const date = todayIso();
   const headers = csvHeaders(`cash-flow-forecast-${date}.csv`);

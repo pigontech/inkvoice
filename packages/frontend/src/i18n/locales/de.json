@@ -984,6 +984,8 @@
     "consolidated_total": "Konsolidierte Summe ({{currency}})",
     "no_currency_data": "Keine Rechnungen für diesen Zeitraum.",
     "tab_cash_flow": "Cashflow",
+    "overdue_receivables": "Überfällige Forderungen",
+    "overdue_receivables_description": "Offene Beträge nach dem Fälligkeitsdatum. Sie sind nicht in der Monatsprognose enthalten, da der Zahlungseingang ungewiss ist.",
     "expected_invoiced": "Offene Rechnungen",
     "expected_recurring": "Wiederkehrende Rechnungen",
     "expected_total": "Erwartete Summe",

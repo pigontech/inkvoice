@@ -119,3 +119,53 @@ describe("cash-flow forecast, monthly recurring invoices", () => {
     expect(recurringByMonth()["2027-01"]).toBe(100);
   });
 });
+
+test("keeps past-due balances separate from expected cash and counts them once", () => {
+  const cases = [
+    { dueDate: "2026-11-30", status: "partially_paid", paid: 40, rate: 1.5 },
+    { dueDate: "2026-12-17", status: "sent" },
+    { dueDate: "2026-12-18", status: "sent" },
+    { dueDate: "2027-01-10", status: "sent" },
+    { dueDate: "2026-12-01", status: "paid", paid: 100 },
+    { dueDate: "2026-12-01", status: "sent", deleted: true },
+    { dueDate: "2026-12-01", status: "sent", type: "credit_note" },
+    { dueDate: "2026-12-01", status: "partially_paid", paid: 125 },
+  ];
+  for (const fixture of cases) {
+    const invoice = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-11-01",
+      due_date: fixture.dueDate,
+      items: [{ description: "Synthetic service", quantity: 1, unit_price: 100, tax_rate: 0 }],
+    });
+    getDb().run(
+      "UPDATE invoices SET status = ?, amount_paid = ?, exchange_rate = ?, deleted_at = ?, type = ? WHERE id = ?",
+      [
+        fixture.status,
+        fixture.paid ?? 0,
+        fixture.rate ?? 1,
+        fixture.deleted ? "2026-12-02" : null,
+        fixture.type ?? "invoice",
+        invoice.id,
+      ],
+    );
+  }
+  schedule("2027-01-15");
+
+  expect(getCashFlowForecast(2)).toEqual([
+    {
+      month: "2026-12",
+      expected_invoiced: 100,
+      expected_recurring: 0,
+      total: 100,
+      overdue_receivables: 190,
+    },
+    {
+      month: "2027-01",
+      expected_invoiced: 100,
+      expected_recurring: 100,
+      total: 200,
+      overdue_receivables: 0,
+    },
+  ]);
+});
