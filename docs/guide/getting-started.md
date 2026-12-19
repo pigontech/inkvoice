@@ -56,7 +56,7 @@ Putting this on the public internet? Terminate TLS in front of it, then switch t
 :::
 
 The `latest` tag tracks `main`. For a stable deployment, pin a release tag such as
-`ghcr.io/pigontech/inkvoice:0.6.1`.
+`ghcr.io/pigontech/inkvoice:0.7.0`.
 
 ## Manual Setup
 

@@ -5,7 +5,7 @@ Inkvoice reads the backup zip that Crater makes under **Settings → Backup** an
 The same import reads InvoiceShelf backups, version 2.x and 3.x. See [Coming from InvoiceShelf](#coming-from-invoiceshelf).
 
 ::: info Which version you need
-The import needs a self-hosted Inkvoice newer than 0.6.1. Inkvoice Cloud does not have it yet.
+Available since version 0.7.0 of self-hosted Inkvoice. Inkvoice Cloud does not have it yet.
 :::
 
 ## Before you switch
