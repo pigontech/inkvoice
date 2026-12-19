@@ -1199,7 +1199,8 @@ function seedAll(): Record<string, number> {
     {
       customer: "nordic",
       template: latestFor("nordic", "design"),
-      frequency: "quarterly",
+      frequency: "monthly",
+      interval: 3,
       next: 38,
       generated: 3,
       auto_send: false,
@@ -1216,11 +1217,12 @@ function seedAll(): Record<string, number> {
   ];
   for (const r of recurring) {
     if (!r.template) continue;
+    const interval = r.interval ?? 1;
     const row = createRecurring({
       customer_id: customerIds[r.customer],
       template_invoice_id: r.template,
       frequency: r.frequency,
-      interval_value: 1,
+      interval_value: interval,
       next_run_date: day(r.next),
       auto_send: r.auto_send,
     });
@@ -1228,9 +1230,9 @@ function seedAll(): Record<string, number> {
       "UPDATE recurring_invoices SET total_generated = ?, last_generated_at = ?, status = ?, created_at = ? WHERE id = ?",
       [
         r.generated,
-        stamp(r.next - (r.frequency === "quarterly" ? 91 : 30), 6),
+        stamp(r.next - 30 * interval, 6),
         r.paused ? "paused" : "active",
-        stamp(-30 * r.generated, 9),
+        stamp(-30 * interval * r.generated, 9),
         row.id,
       ],
     );

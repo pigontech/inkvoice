@@ -1360,6 +1360,19 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoice_item_taxes", "sort_order", "INTEGER NOT NULL DEFAULT 0");
     },
   },
+  {
+    version: 45,
+    name: "quarterly_schedules_to_monthly",
+    up: (db) => {
+      // The sample data had a schedule with the frequency "quarterly", which
+      // the scheduler doesn't know: its next run never moved, so once it was
+      // due, every pass made one more invoice.
+      db.run(
+        `UPDATE recurring_invoices SET frequency = 'monthly', interval_value = interval_value * 3
+         WHERE frequency = 'quarterly'`,
+      );
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

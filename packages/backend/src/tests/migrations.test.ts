@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 44", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(44);
+  test("migrations reach version 45", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(45);
   });
 
   test("version 44 adds combined taxes and leaves existing lines alone", () => {
@@ -440,6 +440,26 @@ describe("schema migration runner", () => {
     runWith(db, () => runMigrations());
     const row = db.query("SELECT token FROM password_reset_tokens").get() as { token: string };
     expect(row.token).toBe(createHash("sha256").update("raw-token").digest("hex"));
+  });
+
+  test("version 45 turns the sample data's quarterly schedule into every third month", () => {
+    runWith(db, () => runMigrations());
+    db.exec("DELETE FROM schema_migrations WHERE version >= 45");
+    db.exec(`
+      INSERT INTO customers (id, name) VALUES ('rc', 'Nordic');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date) VALUES ('ri', 'INV-1', 'rc', '2026-12-07');
+      INSERT INTO recurring_invoices (id, customer_id, template_invoice_id, frequency, interval_value, next_run_date)
+        VALUES ('r1', 'rc', 'ri', 'quarterly', 1, '2027-01-14'), ('r2', 'rc', 'ri', 'monthly', 1, '2027-01-14');
+    `);
+
+    runWith(db, () => runMigrations());
+
+    expect(
+      db.query("SELECT id, frequency, interval_value FROM recurring_invoices ORDER BY id").all(),
+    ).toEqual([
+      { id: "r1", frequency: "monthly", interval_value: 3 },
+      { id: "r2", frequency: "monthly", interval_value: 1 },
+    ]);
   });
 
   test("version 35 adds the service date columns to an existing invoice", () => {

@@ -5,6 +5,7 @@ import { runMigrations } from "../database/migrations";
 import { seed, seedDemoDataIfEmpty } from "../database/seed";
 import "../plugins"; // registers official plugins so their migrations exist
 import { runPluginMigrations } from "../plugins/runner";
+import { advanceDate } from "../services/recurring.service";
 import { getAllSettings, updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -216,6 +217,16 @@ describe("demo dataset coverage", () => {
     expect(one("SELECT COUNT(*) AS n FROM invoices WHERE cash_discount_applied > 0")).toBe(1);
     expect(one("SELECT COUNT(DISTINCT currency) AS n FROM invoices")).toBe(4);
     expect(one("SELECT COUNT(*) AS n FROM recurring_invoices")).toBe(4);
+    // With a frequency the scheduler doesn't know, the next run never moves and
+    // every pass bills the customer again.
+    const schedules = db
+      .query("SELECT frequency, interval_value, next_run_date FROM recurring_invoices")
+      .all() as { frequency: string; interval_value: number; next_run_date: string }[];
+    for (const s of schedules) {
+      expect(advanceDate(s.next_run_date, s.frequency, s.interval_value) > s.next_run_date).toBe(
+        true,
+      );
+    }
     expect(one("SELECT COUNT(DISTINCT view_condition) AS n FROM reminder_rules")).toBe(3);
     expect(one("SELECT COUNT(*) AS n FROM reminder_log")).toBeGreaterThan(0);
     expect(one("SELECT COUNT(*) AS n FROM expenses")).toBeGreaterThanOrEqual(15);
