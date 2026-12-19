@@ -132,6 +132,10 @@ publicRoutes.get("/config", async (c) => {
       // Tax definitions can combine taxes (components); lines with one carry
       // every part in `taxes`, and documents list each tax in `tax_summary`.
       combined_taxes: true,
+      // POST /api/v1/invoices/import/backup reads Crater and InvoiceShelf
+      // backups. The import dialog offers them only while this is true, so a
+      // deployment that turns the routes off says false here.
+      backup_import: true,
     },
     mobile: { min_app_version: null },
   };

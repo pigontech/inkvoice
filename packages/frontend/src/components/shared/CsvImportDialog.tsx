@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useServerFeature } from "@/hooks/use-server-feature";
 import { useTranslation } from "@/i18n";
 import {
   downloadSampleCsv,
@@ -76,6 +77,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Invoices can also come from a Crater or InvoiceShelf backup.
+  const backupImport = useServerFeature("backup_import");
   const [source, setSource] = useState<"csv" | "backup">("csv");
 
   // Reset state every time the dialog re-opens
@@ -178,7 +180,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
   const isMappingValid = missingFields.length === 0;
 
   const sourceSwitch =
-    resource === "invoices" ? (
+    resource === "invoices" && backupImport ? (
       <fieldset className="space-y-1.5">
         <legend className="text-sm font-medium mb-1.5">{t("import.source_label")}</legend>
         <div className="flex flex-wrap gap-2">

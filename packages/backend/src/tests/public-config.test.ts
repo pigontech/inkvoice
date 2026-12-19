@@ -173,6 +173,7 @@ describe("GET /api/v1/public/config server info", () => {
       attachments: false,
       idempotency: false,
       receipt_upload: true,
+      backup_import: true,
       partial_share_links: true,
       pdf_attachments: false,
       pdf_download: false,

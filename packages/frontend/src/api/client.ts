@@ -766,8 +766,11 @@ export const api = {
         display_formats?: { date_format: string | null; number_format: string | null };
         /** Sign-in options; password_reset is absent on older servers. */
         auth?: { password_reset?: boolean };
-        /** Optional server features; pdf_download means GET .../pdf routes print PDFs. */
-        features?: { pdf_download?: boolean };
+        /**
+         * Optional server features; pdf_download means GET .../pdf routes print PDFs,
+         * backup_import that Crater and InvoiceShelf backups can be imported.
+         */
+        features?: { pdf_download?: boolean; backup_import?: boolean };
       };
     }>("/public/config"),
   getPublicInvoice: (shareToken: string) =>
