@@ -11,6 +11,7 @@ import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
+import { localizeUnit } from "../utils/units";
 import { getInvoice } from "./invoice.service";
 import { listPayments } from "./payment.service";
 import { getQuote } from "./quote.service";
@@ -248,7 +249,7 @@ export function buildInvoiceContext(invoiceId: string) {
     items: invoice.items.map((item) => ({
       description: item.description,
       quantity: item.quantity,
-      unit: item.unit,
+      unit: localizeUnit(item.unit, locale),
       unit_price: item.unit_price,
       formatted_unit_price: formatCurrency(item.unit_price, currency, numberFormat, localeOverride),
       ...lineTax(item, namesTaxes),
@@ -264,7 +265,7 @@ export function buildInvoiceContext(invoiceId: string) {
             items: source.items.map((item) => ({
               description: item.description,
               quantity: item.quantity,
-              unit: item.unit,
+              unit: localizeUnit(item.unit, locale),
               unit_price: item.unit_price,
               formatted_unit_price: formatCurrency(
                 item.unit_price,
@@ -461,7 +462,7 @@ export function buildQuoteContext(quoteId: string) {
     items: quote.items.map((item) => ({
       description: item.description,
       quantity: item.quantity,
-      unit: item.unit,
+      unit: localizeUnit(item.unit, locale),
       unit_price: item.unit_price,
       formatted_unit_price: formatCurrency(item.unit_price, currency, numberFormat, localeOverride),
       ...lineTax(item, quote.items.some(hasCombinedTax)),

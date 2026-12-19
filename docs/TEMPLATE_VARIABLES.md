@@ -110,7 +110,7 @@ Pulled from the **Settings** page.
 | ------------------------------ | ---------------------------------------------------- |
 | `{{description}}`              | Free text from the line item. May contain line breaks: give its cell `white-space: pre-line` to show them. |
 | `{{quantity}}`                 | Number — format yourself if needed.                  |
-| `{{unit}}`                     | `piece`, `hour`, `day`, etc.                         |
+| `{{unit}}`                     | The unit in the document's language: `piece`, `hour`, `day` in English, `Stück`, `Stunde`, `Tag` in German. A unit you added prints as you typed it. |
 | `{{unit_price}}`               | Raw number.                                          |
 | `{{formatted_unit_price}}`     | Pre-formatted with currency.                         |
 | `{{tax_label}}`                | The line's tax as the document should print it: `20%`, or for a combined tax each tax with its own rate, such as `GST 5% + QST 9.975%`. On a document with a combined tax, a line with one tax is named too (`GST 5%`). Revenu Québec doesn't allow the summed rate (14.975%) on an invoice, so print this rather than `{{tax_rate}}%`. |

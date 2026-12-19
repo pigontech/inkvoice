@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
+import { isBuiltinUnit, useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -59,6 +60,7 @@ export function LineItemRow({
   onEnter,
 }: LineItemRowProps) {
   const { t } = useTranslation();
+  const unitLabel = useUnitLabel();
   const noTaxDef = plainZeroTax(taxDefs);
   const shownTax = taxDefs.find((td) => td.id === (item.tax_id || noTaxDef?.id));
   // The full name when a long one is cut off in the narrow column.
@@ -158,9 +160,11 @@ export function LineItemRow({
             >
               {LINE_UNITS.map((unit) => (
                 <option key={unit} value={unit}>
-                  {t(`invoices.unit_${unit}`)}
+                  {unitLabel(unit)}
                 </option>
               ))}
+              {/* A picked product can bring a unit of its own. */}
+              {!isBuiltinUnit(item.unit) && <option value={item.unit}>{item.unit}</option>}
             </NativeSelect>
           </div>
         </div>
