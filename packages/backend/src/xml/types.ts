@@ -21,6 +21,8 @@ export interface XmlInvoiceData {
   tax_total: number;
   discount_amount: number;
   total: number;
+  /** Paid up to the invoice date (BT-113): taken off what the document asks for. */
+  prepaid_amount?: number;
 
   /** EU VAT category for the whole document (overrides per-line when set). */
   document_category_code?: string;

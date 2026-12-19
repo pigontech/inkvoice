@@ -302,7 +302,9 @@ export class FacturxZugferdProfile implements XmlProfile {
       `        <ram:TaxTotalAmount currencyID="${cur}">${amt(doc.taxTotal)}</ram:TaxTotalAmount>`,
     );
     L.push(`        <ram:GrandTotalAmount>${amt(doc.grandTotal)}</ram:GrandTotalAmount>`);
-    L.push(`        <ram:DuePayableAmount>${amt(doc.grandTotal)}</ram:DuePayableAmount>`);
+    if (doc.prepaid)
+      L.push(`        <ram:TotalPrepaidAmount>${amt(doc.prepaid)}</ram:TotalPrepaidAmount>`);
+    L.push(`        <ram:DuePayableAmount>${amt(doc.due)}</ram:DuePayableAmount>`);
     L.push(`      </ram:SpecifiedTradeSettlementHeaderMonetarySummation>`);
     if (data.preceding_invoice) {
       L.push(`      <ram:InvoiceReferencedDocument>`);

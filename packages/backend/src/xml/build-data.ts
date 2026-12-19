@@ -131,6 +131,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     tax_total: Number(invoice.tax_total) || 0,
     discount_amount: Number(invoice.discount_amount) || 0,
     total: Number(invoice.total) || 0,
+    prepaid_amount: prepaidAmount(invoice),
     kleinunternehmer,
     franchise_fr: franchiseFr,
     france_enabled: franceEnabled,
@@ -177,6 +178,25 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     items,
     tax_breakdown,
   };
+}
+
+/**
+ * What the customer had paid when the invoice was issued (BT-113): payments
+ * dated up to the invoice date. Later ones stay out, so a document made again
+ * after the customer paid still says what the one they received says.
+ */
+function prepaidAmount(invoice: Record<string, unknown>): number {
+  if (invoice.type === "credit_note") return 0;
+  const { paid } = getDb()
+    .query(
+      `SELECT COALESCE(SUM(amount), 0) AS paid FROM payments
+       WHERE invoice_id = ? AND date(payment_date) <= date(?)`,
+    )
+    .get(String(invoice.id), String(invoice.issue_date)) as { paid: number };
+  let prepaid = round2(paid);
+  // With no later payment, an early-payment discount was granted with these.
+  if (prepaid === invoice.amount_paid) prepaid += Number(invoice.cash_discount_applied) || 0;
+  return Math.min(round2(prepaid), Math.max(0, Number(invoice.total) || 0));
 }
 
 /** The invoice a credit note refers to (BT-25/BT-26). */

@@ -206,8 +206,14 @@ export class UblPeppolProfile implements XmlProfile {
         `    <cbc:AllowanceTotalAmount currencyID="${esc(data.currency)}">${amt(data.discount_amount)}</cbc:AllowanceTotalAmount>`,
       );
     }
+    const prepaid = data.prepaid_amount ?? 0;
+    if (prepaid) {
+      lines.push(
+        `    <cbc:PrepaidAmount currencyID="${esc(data.currency)}">${amt(prepaid)}</cbc:PrepaidAmount>`,
+      );
+    }
     lines.push(
-      `    <cbc:PayableAmount currencyID="${esc(data.currency)}">${amt(data.total)}</cbc:PayableAmount>`,
+      `    <cbc:PayableAmount currencyID="${esc(data.currency)}">${amt(data.total - prepaid)}</cbc:PayableAmount>`,
     );
     lines.push(`  </cac:LegalMonetaryTotal>`);
 

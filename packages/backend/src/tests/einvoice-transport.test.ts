@@ -922,6 +922,12 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     expect(body.lines).toEqual([
       { description: "Consulting", quantity: 1, unit: "C62", unit_price: 500, tax_rate: 21 },
     ]);
+    expect(body).not.toHaveProperty("amount_due");
+
+    // Paid in part before it was issued: the provider works out the rest.
+    const ctx = sendCtx("INV-2");
+    await peppolShTransport.send({ ...ctx, data: { ...ctx.data, prepaid_amount: 105 } });
+    expect(JSON.parse(String(calls[1].init.body)).amount_due).toBe(500);
   });
 
   test("provisions the sender company lazily and caches its id", async () => {

@@ -129,8 +129,9 @@ export class FatturaPaProfile implements XmlProfile {
     }
     lines.push(`    </DatiBeniServizi>`);
 
-    // DatiPagamento
-    if (data.payment_terms || data.due_date) {
+    // DatiPagamento: what is left to pay, nothing on an invoice paid in advance.
+    const due = data.total - (data.prepaid_amount ?? 0);
+    if ((data.payment_terms || data.due_date) && amt(due) !== "0.00") {
       lines.push(`    <DatiPagamento>`);
       lines.push(`      <CondizioniPagamento>TP02</CondizioniPagamento>`);
       lines.push(`      <DettaglioPagamento>`);
@@ -138,7 +139,7 @@ export class FatturaPaProfile implements XmlProfile {
       if (data.due_date) {
         lines.push(`        <DataScadenzaPagamento>${data.due_date}</DataScadenzaPagamento>`);
       }
-      lines.push(`        <ImportoPagamento>${amt(data.total)}</ImportoPagamento>`);
+      lines.push(`        <ImportoPagamento>${amt(due)}</ImportoPagamento>`);
       lines.push(`      </DettaglioPagamento>`);
       lines.push(`    </DatiPagamento>`);
     }

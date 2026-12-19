@@ -222,6 +222,58 @@ describe("E-invoice emission", () => {
     );
   });
 
+  // An invoice over 119.00, sent; `pay` records a payment and `amounts` makes
+  // the e-invoice and reads its total, prepaid amount and amount due.
+  async function sentInvoice(fields: Record<string, unknown> = {}) {
+    const post = async (path: string, body: unknown = {}) => {
+      const res = await authed(path, { method: "POST", body: JSON.stringify(body) });
+      expect(res.status).toBeLessThan(300);
+      return ((await res.json()) as any).data;
+    };
+    const { id } = await post("/api/v1/invoices", {
+      customer_id: customerId,
+      issue_date: "2026-12-18",
+      due_date: "2027-01-01",
+      currency: "EUR",
+      items: [{ description: "Beratung", quantity: 1, unit_price: 100, tax_rate: 19 }],
+      ...fields,
+    });
+    await post(`/api/v1/invoices/${id}/mark-sent`);
+    return {
+      pay: (amount: number, payment_date: string, extra = {}) =>
+        post(`/api/v1/invoices/${id}/payments`, { amount, payment_date, ...extra }),
+      amounts: async () => {
+        const { xml } = await post(`/api/v1/invoices/${id}/einvoice/emit`);
+        return xml.match(/(?<=<ram:(?:GrandTotal|TotalPrepaid|DuePayable)Amount>)[^<]+/g);
+      },
+    };
+  }
+
+  test("payments up to the invoice date come off the amount due, later ones don't", async () => {
+    const { pay, amounts } = await sentInvoice();
+    expect(await amounts()).toEqual(["119.00", "119.00"]);
+    await pay(40, "2026-12-17");
+    expect(await amounts()).toEqual(["119.00", "40.00", "79.00"]);
+    await pay(9, "2026-12-18");
+    expect(await amounts()).toEqual(["119.00", "49.00", "70.00"]);
+    await pay(70, "2026-12-19");
+    expect(await amounts()).toEqual(["119.00", "49.00", "70.00"]);
+  });
+
+  test("nothing is due once the invoice was paid in advance, also with a discount or too much", async () => {
+    const overpaid = await sentInvoice();
+    await overpaid.pay(120, "2026-12-17");
+    expect(await overpaid.amounts()).toEqual(["119.00", "119.00", "0.00"]);
+
+    const discounted = await sentInvoice({
+      cash_discount_type: "percentage",
+      cash_discount_value: 2,
+      cash_discount_days: 7,
+    });
+    await discounted.pay(116.62, "2026-12-18", { apply_cash_discount: true });
+    expect(await discounted.amounts()).toEqual(["119.00", "119.00", "0.00"]);
+  });
+
   test("list + download records", async () => {
     const list = await authed(`/api/v1/invoices/${invoiceId}/einvoices`);
     expect(list.status).toBe(200);

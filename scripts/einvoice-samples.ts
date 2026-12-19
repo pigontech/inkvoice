@@ -276,6 +276,18 @@ const manyLines = Array.from({ length: 40 }, (_, i) => ({
 }));
 await emit("29-zugferd-two-pages", await invoice(zugferd, manyLines));
 
+// Paid before the invoice date, in part or in full (BT-113): the amount due is
+// what is left.
+const prepaid = async (customerId: string, amount: number) => {
+  const id = await invoice(customerId, standard);
+  await api("POST", `/api/v1/invoices/${id}/payments`, { amount, payment_date: "2026-11-01" });
+  return id;
+};
+await emit("30-zugferd-partly-prepaid", await prepaid(zugferd, 500));
+await emit("31-xrechnung-partly-prepaid", await prepaid(xrechnung, 500));
+await emit("32-zugferd-prepaid", await prepaid(zugferd, 2332.4));
+await emit("33-xrechnung-prepaid", await prepaid(xrechnung, 2332.4));
+
 // Kleinunternehmer (§ 19 UStG): no USt-IdNr, no VAT.
 await api("PUT", "/api/v1/settings", { einvoice_kleinunternehmer: "true", company_tax_id: "" });
 await emit("12-zugferd-kleinunternehmer", await invoice(zugferd, smallBusiness));

@@ -240,8 +240,10 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
       : []),
     ...taxRows,
   ];
+  // Paid before the invoice was issued, as the XML says (BT-113 and BT-115).
+  const prepaid = data.prepaid_amount ?? 0;
   // The totals stay together on one page.
-  tableY = fit(tableY - 8, totalRows.length * 13);
+  tableY = fit(tableY - 8, totalRows.length * 13 + (prepaid ? 27 : 0));
   tableY = drawTotals(page, font, tableY, totalRows);
   tableY = drawTotal(
     page,
@@ -251,6 +253,11 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     money(data.total),
     10,
   );
+  if (prepaid) {
+    const paidRow = discountText(prepaid, currency, localeOverride, numberFormat);
+    tableY = drawTotals(page, font, tableY, [["Bereits beglichen", paidRow]]);
+    tableY = drawTotal(page, font, tableY, "Offener Betrag", money(data.total - prepaid), 10);
+  }
 
   if (data.kleinunternehmer) {
     tableY = fit(tableY - 6);

@@ -52,6 +52,9 @@ export interface En16931Doc {
   taxBasis: number;
   taxTotal: number;
   grandTotal: number;
+  /** Already paid (BT-113) and what is left to pay (BT-115). */
+  prepaid: number;
+  due: number;
   /** VAT IDs to send; none on an invoice not subject to VAT (BR-O-02). */
   sellerVatId: string | null;
   buyerVatId: string | null;
@@ -192,6 +195,7 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
   const taxBasis = round2(lineTotal - allowanceTotal + chargeTotal);
   const taxTotal = round2(groups.reduce((s, g) => s + g.tax, 0));
   const grandTotal = round2(taxBasis + taxTotal);
+  const prepaid = data.prepaid_amount ?? 0;
 
   const notes: string[] = [];
   if (data.notes) notes.push(data.notes);
@@ -215,6 +219,8 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
     taxBasis,
     taxTotal,
     grandTotal,
+    prepaid,
+    due: round2(grandTotal - prepaid),
     sellerVatId: notSubject ? null : data.supplier.tax_id || null,
     buyerVatId: notSubject ? null : data.customer.tax_id || null,
     intraCommunity: groups.some((g) => g.category === "K"),

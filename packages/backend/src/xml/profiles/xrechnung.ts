@@ -233,7 +233,8 @@ export class XRechnungProfile implements XmlProfile {
     L.push(`    ${money("TaxInclusiveAmount", doc.grandTotal)}`);
     if (doc.allowanceTotal) L.push(`    ${money("AllowanceTotalAmount", doc.allowanceTotal)}`);
     if (doc.chargeTotal) L.push(`    ${money("ChargeTotalAmount", doc.chargeTotal)}`);
-    L.push(`    ${money("PayableAmount", doc.grandTotal)}`);
+    if (doc.prepaid) L.push(`    ${money("PrepaidAmount", doc.prepaid)}`);
+    L.push(`    ${money("PayableAmount", doc.due)}`);
     L.push(`  </cac:LegalMonetaryTotal>`);
 
     // --- Lines (BG-25) ---

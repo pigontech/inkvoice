@@ -356,6 +356,31 @@ describe("XML", () => {
     expect(xml).toContain("<ImportoTotaleDocumento>-1080.00</ImportoTotaleDocumento>");
   });
 
+  test("what was paid in advance comes off the amount each format asks for", () => {
+    const profiles = [
+      new FacturxZugferdProfile(),
+      new XRechnungProfile(),
+      new UblPeppolProfile(),
+      new FatturaPaProfile(),
+    ];
+    const asked = (prepaid_amount?: number) =>
+      profiles.map((profile) =>
+        Array.from(
+          profile
+            .generateXml(invoice({ prepaid_amount }))
+            .matchAll(
+              /<(?:\w+:)?(\w*Prepaid|DuePayable|Payable|ImportoPagamento)\w*[^>]*>([\d.]+)/g,
+            ),
+          (m) => m[2],
+        ),
+      );
+    expect(asked()).toEqual([["119.00"], ["119.00"], ["119.00"], ["119.00"]]);
+    const partly = ["40.00", "79.00"];
+    expect(asked(40)).toEqual([partly, partly, partly, ["79.00"]]);
+    const fully = ["119.00", "0.00"];
+    expect(asked(119)).toEqual([fully, fully, fully, []]);
+  });
+
   test("PEPPOL BIS and FatturaPA without a discount have no discount element", () => {
     expect(new UblPeppolProfile().generateXml(invoice())).not.toContain("<cac:AllowanceCharge>");
     expect(new FatturaPaProfile().generateXml(invoice())).not.toContain("<ScontoMaggiorazione>");
@@ -511,6 +536,21 @@ describe("hybrid PDF", () => {
     expect(fallbackRuns).toContain("Example Str. 1");
     expect(fallbackRuns).toContain("12345 Berlin");
     expect(fallbackRuns).toContain("DE");
+  });
+
+  test("shows what was paid in advance and what is still open", async () => {
+    const data = invoice({ prepaid_amount: 40 });
+    const { pdfBytes } = await buildEinvoicePdf({ data, facturXml: "<xml/>" });
+    const runs = (await pdfTextRuns(pdfBytes)).map((run) => run.replace(/\s/g, " "));
+    const from = runs.indexOf("Gesamtbetrag");
+    expect(runs.slice(from, from + 6)).toEqual([
+      "Gesamtbetrag",
+      "119,00 €",
+      "Bereits beglichen",
+      "- 40,00 €",
+      "Offener Betrag",
+      "79,00 €",
+    ]);
   });
 
   test("a long invoice goes on over the next pages, with the total on the last", async () => {

@@ -13,7 +13,7 @@
 //   Send:            POST /v1/documents
 //                    Body: { company_id, idempotency_key, type, number,
 //                           issue_date, due_date, currency, from: Party,
-//                           to: Party, lines: LineItem[], note }
+//                           to: Party, lines: LineItem[], note, amount_due }
 //                    200 → { id, status: "queued"|"sending"|"delivered"|"failed" }
 //   Lookup:          GET /v1/lookup/{scheme}:{value}?domain=sml|smk
 //                    200 → { participant_id, services: [{ document_type_id, ... }] }
@@ -42,6 +42,7 @@
 // is a one-file patch, and the fetch is injected for testability.
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { round2 } from "../../utils/currency";
 import { getEnv } from "../../utils/env";
 import { logger } from "../../utils/logger";
 import { getSetting, updateSettings } from "../settings.service";
@@ -434,6 +435,8 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
       tax_rate: i.tax_rate,
     })),
     note: d.notes ?? undefined,
+    // Only for an invoice already paid in part or in full; it is the total otherwise.
+    amount_due: d.prepaid_amount ? round2(d.total - d.prepaid_amount) : undefined,
   };
 }
 
