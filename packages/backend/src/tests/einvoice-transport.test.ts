@@ -29,8 +29,10 @@ import {
   TransportHttpError,
   type TransportWebhookResult,
 } from "../services/einvoice-transports/types";
+import { createCreditNote, createInvoice, markSent } from "../services/invoice.service";
 import { getSetting, updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
+import { buildXmlInvoiceData } from "../xml/build-data";
 
 const TEST_DB = "./data/test-einvoice-transport.db";
 let app: Hono;
@@ -928,6 +930,76 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     const ctx = sendCtx("INV-2");
     await peppolShTransport.send({ ...ctx, data: { ...ctx.data, prepaid_amount: 105 } });
     expect(JSON.parse(String(calls[1].init.body)).amount_due).toBe(500);
+  });
+
+  test("a document discount goes out per VAT rate, on a credit note in positive amounts", async () => {
+    updateSettings({ peppol_company_id: "com_abc" });
+    let body: any;
+    globalThis.fetch = (async (_url: unknown, init: unknown) => {
+      body = JSON.parse(String((init as RequestInit).body));
+      return new Response(JSON.stringify({ id: "prov-1", status: "queued" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const send = (id: string, documentType: SendContext["documentType"]) =>
+      peppolShTransport.send({ ...sendCtx("x"), documentType, data: buildXmlInvoiceData(id) });
+    // The provider works out the total from what it gets.
+    const providerTotal = () => {
+      const net = new Map<number, number>();
+      const add = (rate: number, amount: number) => net.set(rate, (net.get(rate) ?? 0) + amount);
+      for (const l of body.lines) add(l.tax_rate, l.quantity * l.unit_price);
+      for (const a of body.allowances ?? []) add(a.tax_rate, -a.amount);
+      for (const c of body.charges ?? []) add(c.tax_rate, c.amount);
+      return [...net].reduce((sum, [rate, amount]) => sum + amount * (1 + rate / 100), 0);
+    };
+    const invoice = (lines: Array<[quantity: number, unit_price: number, tax_rate: number]>) =>
+      createInvoice({
+        customer_id: customerId,
+        issue_date: "2026-08-01",
+        currency: "EUR",
+        discount_type: "percentage",
+        discount_value: 10,
+        items: lines.map(([quantity, unit_price, tax_rate]) => ({
+          description: "Item",
+          quantity,
+          unit_price,
+          tax_rate,
+        })),
+      });
+    const lines = [
+      { description: "Item", quantity: 2, unit: "C62", unit_price: 100, tax_rate: 21 },
+      { description: "Item", quantity: 1, unit: "C62", unit_price: 50, tax_rate: 6 },
+    ];
+    const allowances = [
+      { amount: 20, reason: "Discount", tax_rate: 21 },
+      { amount: 5, reason: "Discount", tax_rate: 6 },
+    ];
+
+    const inv = invoice([
+      [2, 100, 21],
+      [1, 50, 6],
+    ]);
+    expect(inv.total).toBe(265.5);
+    await send(inv.id, "invoice");
+    expect(body).toMatchObject({ type: "invoice", lines, allowances });
+    expect(body).not.toHaveProperty("charges");
+    expect(providerTotal()).toBeCloseTo(inv.total, 2);
+
+    markSent(inv.id);
+    const credit = createCreditNote(inv.id);
+    if (!credit.success) throw new Error(credit.error);
+    expect(credit.data.total).toBe(-265.5);
+    await send(credit.data.id, "credit-note");
+    expect(body).toMatchObject({ type: "credit_note", lines, allowances });
+    expect(providerTotal()).toBeCloseTo(265.5, 2);
+
+    // Returned goods at another rate: the discount's share on them is a charge.
+    const mixed = invoice([
+      [1, 100, 21],
+      [-1, 20, 6],
+    ]);
+    await send(mixed.id, "invoice");
+    expect(body.allowances).toEqual([{ amount: 10, reason: "Discount", tax_rate: 21 }]);
+    expect(body.charges).toEqual([{ amount: 2, reason: "Discount", tax_rate: 6 }]);
+    expect(providerTotal()).toBeCloseTo(mixed.total, 2);
   });
 
   test("provisions the sender company lazily and caches its id", async () => {

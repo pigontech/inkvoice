@@ -3,8 +3,8 @@ import { allocateProportionally } from "../utils/tax-calculator";
 import type { XmlInvoiceData } from "./types";
 
 // Shared EN 16931 view of an invoice for the XRechnung (UBL) and
-// ZUGFeRD/Factur-X (CII) profiles. It turns the app's stored numbers into what
-// the standard expects:
+// ZUGFeRD/Factur-X (CII) profiles and the peppol.sh request. It turns the app's
+// stored numbers into what the standard expects:
 // - credit notes carry positive amounts (the type code 381 says "credit"),
 //   while the app stores them negative;
 // - item net prices are never negative (BR-27): a negative line becomes a

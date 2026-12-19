@@ -13,7 +13,8 @@
 //   Send:            POST /v1/documents
 //                    Body: { company_id, idempotency_key, type, number,
 //                           issue_date, due_date, currency, from: Party,
-//                           to: Party, lines: LineItem[], note, amount_due }
+//                           to: Party, lines: LineItem[], allowances, charges,
+//                           note, amount_due }
 //                    200 → { id, status: "queued"|"sending"|"delivered"|"failed" }
 //   Lookup:          GET /v1/lookup/{scheme}:{value}?domain=sml|smk
 //                    200 → { participant_id, services: [{ document_type_id, ... }] }
@@ -42,9 +43,9 @@
 // is a one-file patch, and the fetch is injected for testability.
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { round2 } from "../../utils/currency";
 import { getEnv } from "../../utils/env";
 import { logger } from "../../utils/logger";
+import { type En16931VatGroup, prepareEn16931 } from "../../xml/en16931";
 import { getSetting, updateSettings } from "../settings.service";
 import {
   type EinvoiceTransport,
@@ -391,6 +392,8 @@ async function ensureCompanyId(ctx: SendContext): Promise<string> {
 /** DocumentCreate body for POST /v1/documents (JSON-in; the provider builds UBL). */
 function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, unknown> {
   const d = ctx.data;
+  // Credit notes in positive amounts, the document discount split per VAT rate.
+  const doc = prepareEn16931(d);
   return {
     company_id: companyId,
     idempotency_key: ctx.transmissionId,
@@ -427,17 +430,29 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
           : undefined,
       email: d.customer.email ?? undefined,
     },
-    lines: d.items.map((i) => ({
-      description: i.description,
-      quantity: i.quantity,
-      unit: mapUnitCode(i.unit),
-      unit_price: i.unit_price,
-      tax_rate: i.tax_rate,
+    lines: doc.lines.map((l) => ({
+      description: l.name,
+      quantity: l.quantity,
+      unit: mapUnitCode(l.unit),
+      unit_price: l.price,
+      tax_rate: l.rate,
     })),
+    allowances: discountShares(doc.groups.filter((g) => g.allowance > 0)),
+    // The share of a rate whose lines add up to less than zero.
+    charges: discountShares(doc.groups.filter((g) => g.allowance < 0)),
     note: d.notes ?? undefined,
     // Only for an invoice already paid in part or in full; it is the total otherwise.
-    amount_due: d.prepaid_amount ? round2(d.total - d.prepaid_amount) : undefined,
+    amount_due: doc.prepaid ? doc.due : undefined,
   };
+}
+
+function discountShares(groups: En16931VatGroup[]) {
+  if (groups.length === 0) return undefined;
+  return groups.map((g) => ({
+    amount: Math.abs(g.allowance),
+    reason: "Discount",
+    tax_rate: g.rate,
+  }));
 }
 
 /** Which SMP domain to query: smk (test) or sml (production). */
