@@ -8,6 +8,7 @@ export type ImportRowStatus =
   | "paid"
   | "duplicate"
   | "no_invoice"
+  | "ambiguous"
   | "amount_mismatch"
   | "currency_mismatch"
   | "invalid";
@@ -19,7 +20,8 @@ export interface ImportRow {
   currency: string | null;
   date: string | null;
   invoice_number: string | null;
-  reason: string | null;
+  /** What the named invoice has left open, when the amount differs from it. */
+  open_amount: number | null;
 }
 
 export interface ImportResult {

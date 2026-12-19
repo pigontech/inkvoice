@@ -1,21 +1,21 @@
 // CAMT.053 import: match a statement's bookings against invoices and
 // record the payments. A booking settles an invoice when its reference
 // names the invoice, the currency agrees, and the amount equals what is
-// left open — so partial payments import as partial payments and an
-// invoice can be settled by a second booking. Re-importing the same
+// left open, also after an earlier payment. Re-importing the same
 // statement is a no-op: a booking already recorded for the invoice with
 // the same reference, amount and date is a duplicate. Nothing that does
 // not match is recorded; it is only reported.
 
 import { getDb } from "../../database/connection";
 import { recordPayment } from "../../services/payment.service";
-import { round2 } from "../../utils/currency";
+import { outstandingBalance, round2 } from "../../utils/currency";
 import { type CamtTransaction, parseCamt053 } from "./camt-parser";
 
 export type ImportRowStatus =
   | "paid"
   | "duplicate"
   | "no_invoice"
+  | "ambiguous"
   | "amount_mismatch"
   | "currency_mismatch"
   | "invalid";
@@ -27,6 +27,8 @@ export interface ImportRow {
   currency: string | null;
   date: string | null;
   invoice_number: string | null;
+  /** What the named invoice has left open, when the amount differs from it. */
+  open_amount: number | null;
   reason: string | null;
 }
 
@@ -42,34 +44,35 @@ interface OpenInvoice {
   balance: number;
 }
 
-interface InvoiceRow {
-  id: string;
-  invoice_number: string;
-  currency: string;
-  total: number;
-  amount_paid: number;
-}
+const NOTE = "Imported from a CAMT.053 statement";
+/** For a booking whose reference the invoice already has on another payment. */
+const noteWith = (reference: string) => `${NOTE} (reference ${reference})`;
+
+/** The most parts an invoice number has, as RE-2026-0001 has three. */
+const MAX_NUMBER_PARTS = 8;
 
 export function importCamt(xmlText: string): ImportResult | { error: string } {
   const parsed = parseCamt053(xmlText);
   if ("error" in parsed) return parsed;
 
   const rows: ImportRow[] = [];
+  const invoices = payableInvoices();
   let paid = 0;
   for (const txn of parsed.transactions) {
-    const row = importTransaction(txn);
+    const row = importTransaction(txn, invoices);
     if (row.status === "paid") paid += 1;
     rows.push(row);
   }
   return { rows, paid };
 }
 
-function importTransaction(txn: CamtTransaction): ImportRow {
+function importTransaction(txn: CamtTransaction, invoices: Map<string, OpenInvoice>): ImportRow {
   const base = {
     reference: txn.refs[0] ?? null,
     amount: txn.incomplete ? null : txn.amount,
     currency: txn.currency || null,
     date: txn.date || null,
+    open_amount: null,
   };
   if (txn.incomplete || !txn.refs.length) {
     return {
@@ -80,7 +83,29 @@ function importTransaction(txn: CamtTransaction): ImportRow {
     };
   }
 
-  const invoice = findInvoice(txn.refs);
+  const named = namedInvoices(txn.refs, invoices);
+  // Before anything else: the same file again must not settle the next invoice
+  // a reference names.
+  const recorded = named.find((i) => paymentRecorded(i.id, txn));
+  if (recorded) {
+    return {
+      ...base,
+      status: "duplicate",
+      invoice_number: recorded.invoice_number,
+      reason: "This booking is already recorded for the invoice",
+    };
+  }
+  const settles = (i: OpenInvoice) => Math.abs(round2(txn.amount) - i.balance) < 0.005;
+  const fitting = named.filter((i) => i.currency === txn.currency && settles(i));
+  if (fitting.length > 1) {
+    return {
+      ...base,
+      status: "ambiguous",
+      invoice_number: null,
+      reason: "More than one open invoice with this amount is named",
+    };
+  }
+  const invoice = fitting[0] ?? named[0];
   if (!invoice) {
     return {
       ...base,
@@ -97,19 +122,12 @@ function importTransaction(txn: CamtTransaction): ImportRow {
       reason: `The invoice is in ${invoice.currency}, the payment in ${txn.currency}`,
     };
   }
-  if (paymentRecorded(invoice.id, txn)) {
-    return {
-      ...base,
-      status: "duplicate",
-      invoice_number: invoice.invoice_number,
-      reason: "This booking is already recorded for the invoice",
-    };
-  }
-  if (Math.abs(round2(txn.amount) - invoice.balance) > 0.01) {
+  if (!settles(invoice)) {
     return {
       ...base,
       status: "amount_mismatch",
       invoice_number: invoice.invoice_number,
+      open_amount: invoice.balance,
       reason: `The invoice has ${invoice.balance.toFixed(2)} ${invoice.currency} left open`,
     };
   }
@@ -123,9 +141,7 @@ function importTransaction(txn: CamtTransaction): ImportRow {
     payment_date: txn.date,
     method: "bank_transfer",
     reference: refTaken ? undefined : txn.refs[0],
-    notes: refTaken
-      ? `Imported from a CAMT.053 statement (reference ${txn.refs[0]})`
-      : "Imported from a CAMT.053 statement",
+    notes: refTaken ? noteWith(txn.refs[0]) : NOTE,
   });
   if (!result.success) {
     return {
@@ -135,28 +151,57 @@ function importTransaction(txn: CamtTransaction): ImportRow {
       reason: result.error,
     };
   }
+  invoice.balance = 0;
   return { ...base, status: "paid", invoice_number: invoice.invoice_number, reason: null };
 }
 
-/**
- * The invoice a transaction names, if it could pay one: an invoice that is
- * neither draft, voided nor complete, found by any of the reference candidates.
- */
-function findInvoice(refs: string[]): OpenInvoice | null {
-  const db = getDb();
+/** The letters and digits of a text, part by part: "RE-2026-0001," has RE, 2026 and 0001. */
+const partsOf = (text: string) => [...text.matchAll(/[\p{L}\p{N}]+/gu)];
+
+/** Part `from` to part `to` of a text with what is between them, as a lookup key. */
+function keyOf(text: string, parts: RegExpExecArray[], from = 0, to = parts.length - 1): string {
+  return text.slice(parts[from].index, parts[to].index + parts[to][0].length).toUpperCase();
+}
+
+/** The invoices a booking could pay (neither draft, voided nor complete), by number. */
+function payableInvoices(): Map<string, OpenInvoice> {
+  const rows = getDb()
+    .query(
+      `SELECT id, invoice_number, currency, total, amount_paid + cash_discount_applied AS settled
+       FROM invoices
+       WHERE deleted_at IS NULL AND status NOT IN ('draft', 'voided', 'complete')
+         AND (type = 'invoice' OR type IS NULL)`,
+    )
+    .all() as (Omit<OpenInvoice, "balance"> & { total: number; settled: number })[];
+  const byNumber = new Map<string, OpenInvoice>();
+  for (const { total, settled, ...invoice } of rows) {
+    const parts = partsOf(invoice.invoice_number);
+    if (!parts.length) continue;
+    byNumber.set(keyOf(invoice.invoice_number, parts), {
+      ...invoice,
+      balance: round2(outstandingBalance(total, settled, invoice.currency)),
+    });
+  }
+  return byNumber;
+}
+
+/** The invoices whose number stands anywhere in the references, as "Rechnung:RE-2026-0001, danke". */
+function namedInvoices(refs: string[], invoices: Map<string, OpenInvoice>): OpenInvoice[] {
+  const named = new Set<OpenInvoice>();
   for (const ref of refs) {
-    const row = db
-      .query(
-        `SELECT id, invoice_number, currency, total, amount_paid FROM invoices
-         WHERE invoice_number = ? COLLATE NOCASE AND deleted_at IS NULL
-           AND status NOT IN ('draft', 'voided', 'complete')`,
-      )
-      .get(ref) as InvoiceRow | undefined;
-    if (row) {
-      return { ...row, balance: round2(row.total - (row.amount_paid || 0)) };
+    const parts = partsOf(ref);
+    for (let from = 0; from < parts.length; from++) {
+      // The longest number first, so RE-2026-1 isn't read as 2026-1.
+      for (let to = Math.min(from + MAX_NUMBER_PARTS, parts.length) - 1; to >= from; to--) {
+        const invoice = invoices.get(keyOf(ref, parts, from, to));
+        if (!invoice) continue;
+        named.add(invoice);
+        from = to;
+        break;
+      }
     }
   }
-  return null;
+  return [...named];
 }
 
 /**
@@ -170,9 +215,10 @@ function paymentRecorded(invoiceId: string, txn: CamtTransaction): boolean {
     const row = db
       .query(
         `SELECT 1 FROM payments
-         WHERE invoice_id = ? AND reference = ? AND amount = ? AND payment_date = ? LIMIT 1`,
+         WHERE invoice_id = ? AND (reference = ? OR notes = ?) AND amount = ? AND payment_date = ?
+         LIMIT 1`,
       )
-      .get(invoiceId, ref, round2(txn.amount), txn.date);
+      .get(invoiceId, ref, noteWith(ref), round2(txn.amount), txn.date);
     if (row) return true;
   }
   return false;

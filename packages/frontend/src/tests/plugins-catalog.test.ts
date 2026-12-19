@@ -18,6 +18,7 @@ import {
   VIEW_STORAGE_KEY,
   voteToastKey,
 } from "../plugins/catalog";
+import { registerPlugin } from "../plugins/registry";
 
 function entry(over: Partial<CatalogPluginEntry> = {}): CatalogPluginEntry {
   return {
@@ -329,5 +330,15 @@ describe("localizeEntry", () => {
   test("a plugin without translations is left alone", () => {
     const other = entry({ id: "unknown", tagline: "Something new." });
     expect(localizeEntry(other, de, en)).toEqual(other);
+  });
+
+  test("a plugin the catalog does not list yet shows its own name and description", () => {
+    const [nameKey, descriptionKey] = ["bank.name", "bank.description"];
+    registerPlugin({ id: "bank", nameKey, descriptionKey, icon: () => null });
+    const unlisted = entry({ id: "bank", name: "bank", tagline: "", description: "" });
+    expect(localizeEntry(unlisted, (key) => `de ${key}`, en)).toMatchObject({
+      name: "de bank.name",
+      tagline: "de bank.description",
+    });
   });
 });

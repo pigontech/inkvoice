@@ -2,23 +2,24 @@
 // bookings with their reference candidates, amount, currency and date. The
 // repo has no XML parser (the e-invoice XML is built by hand), and CAMT's
 // structure is flat enough that targeted matching stays honest: tag names
-// match with or without a namespace prefix, and everything is bounded so a
-// hostile file cannot tie up the process.
+// match with or without a namespace prefix. No pattern reads past the next
+// "<", so a file of unclosed tags takes no longer than any other.
 //
 // A statement organises bookings as Statement > Ntry (entry) > NtryDtls;
-// each entry carries its direction (CdtDbtInd CRDT/DBIT) and amount —
+// each entry carries its direction (CdtDbtInd CRDT/DBIT) and amount,
 // <Amt Ccy="EUR">123.45</Amt>, currency as an attribute.
 
 /** A statement this size and larger is refused rather than parsed. */
 export const MAX_CAMT_BYTES = 5 * 1024 * 1024;
 /** Statements carry far fewer bookings; the cap bounds the parse. */
 const MAX_ENTRIES = 5000;
+const PENDING = /<(?:[\w.-]+:)?Sts>\s*(?:<(?:[\w.-]+:)?Cd>\s*)?PDNG/;
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
 export interface CamtTransaction {
   /**
-   * Reference candidates, best first: EndToEndId (what German banks fill),
-   * PmtInfId, then the remittance text whole and token by token (others bury
-   * the invoice number in prose).
+   * Where the invoice number may be, best first: EndToEndId (what German banks
+   * fill), PmtInfId, then the remittance texts (others bury it in prose).
    */
   refs: string[];
   amount: number;
@@ -38,14 +39,18 @@ export function parseCamt053(xml: string): { transactions: CamtTransaction[] } |
   }
 
   const transactions: CamtTransaction[] = [];
-  const entryRe = /<(?:[\w.-]+:)?Ntry(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?Ntry>/g;
-  for (const entry of xml.matchAll(entryRe)) {
+  for (const part of xml.split(/<(?:[\w.-]+:)?Ntry(?=[\s>])/).slice(1)) {
+    const end = part.search(/<\/(?:[\w.-]+:)?Ntry>/);
+    if (end < 0) continue;
+    const entry = part.slice(0, end);
+    // Only money that came in settles invoices: no debits, no payment of ours
+    // coming back, nothing the bank has yet to book.
+    if (firstTag(entry, "CdtDbtInd") !== "CRDT") continue;
+    if (/^(true|1)$/.test(firstTag(entry, "RvslInd") ?? "") || PENDING.test(entry)) continue;
     if (transactions.length >= MAX_ENTRIES) {
       return { error: "The statement carries too many bookings to import" };
     }
-    // Only incoming bookings settle invoices; debits and reversals are not ours.
-    if (firstTag(entry[1], "CdtDbtInd") !== "CRDT") continue;
-    transactions.push(toTransaction(entry[1]));
+    transactions.push(toTransaction(entry));
   }
 
   if (!transactions.length) {
@@ -57,37 +62,37 @@ export function parseCamt053(xml: string): { transactions: CamtTransaction[] } |
 function firstTag(block: string, name: string): string | null {
   // The content must be text, so wrapper elements around the value are
   // stepped over to the value itself.
-  const m = block.match(new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^>]*)?>([^<]+)<`));
-  return m ? m[1].trim() : null;
+  const m = block.match(new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^<>]*)?>([^<]+)<`));
+  return m ? textOf(m[1]) : null;
 }
+
+const textOf = (xml: string) =>
+  xml.replace(/&(amp|lt|gt|quot|apos);/g, (_, name) => ENTITIES[name]).trim();
 
 function toTransaction(entry: string): CamtTransaction {
   const refs: string[] = [];
   for (const name of ["EndToEndId", "PmtInfId"]) {
     const value = firstTag(entry, name);
-    if (value && !refs.includes(value)) refs.push(value);
+    // Banks write NOTPROVIDED when the payer gave no reference.
+    if (value && value !== "NOTPROVIDED") refs.push(value);
   }
-  for (const m of entry.matchAll(/<(?:[\w.-]+:)?Ustrd(?:\s[^>]*)?>([^<]+)</g)) {
-    const text = m[1].trim();
-    if (!text) continue;
-    if (!refs.includes(text)) refs.push(text);
-    for (const token of text.split(/\s+/)) {
-      if (token && !refs.includes(token)) refs.push(token);
-    }
+  for (const m of entry.matchAll(/<(?:[\w.-]+:)?Ustrd(?:\s[^<>]*)?>([^<]+)</g)) {
+    const text = textOf(m[1]);
+    if (text) refs.push(text);
   }
 
   // The booking amount: <Amt Ccy="EUR">123.45</Amt>, with a <Ccy> child as
   // fallback for files that spell the currency out instead.
-  const attr = entry.match(/<(?:[\w.-]+:)?Amt\s[^>]*\bCcy="([^"]+)"[^>]*>([^<]+)</);
-  const amountRaw = attr ? attr[2].trim() : firstTag(entry, "Amt");
-  const currency = attr ? attr[1] : (firstTag(entry, "Ccy") ?? "");
+  const amt = entry.match(/<(?:[\w.-]+:)?Amt(\s[^<>]*)?>([^<]+)</);
+  const amountRaw = amt ? amt[2].trim() : null;
+  const currency = amt?.[1]?.match(/\bCcy="([^"]+)"/)?.[1] ?? firstTag(entry, "Ccy") ?? "";
   const amount = amountRaw !== null ? Number(amountRaw) : Number.NaN;
   const date = isoDate(
     dateInside(entry, "ValDt") ?? dateInside(entry, "BookgDt") ?? firstTag(entry, "Dt"),
   );
 
   return {
-    refs,
+    refs: [...new Set(refs)],
     amount: Number.isFinite(amount) ? amount : 0,
     currency,
     date,
@@ -95,19 +100,18 @@ function toTransaction(entry: string): CamtTransaction {
   };
 }
 
-/** The first <Dt> inside a <ValDt>/<BookgDt> wrapper, as written. */
+/** The first <Dt> or <DtTm> inside a <ValDt>/<BookgDt> wrapper, as written. */
 function dateInside(entry: string, wrapper: string): string | null {
   const m = entry.match(
     new RegExp(
-      `<(?:[\\w.-]+:)?${wrapper}(?:\\s[^>]*)?>\\s*<(?:[\\w.-]+:)?Dt(?:\\s[^>]*)?>([^<]+)<`,
+      `<(?:[\\w.-]+:)?${wrapper}(?:\\s[^<>]*)?>\\s*<(?:[\\w.-]+:)?Dt(?:Tm)?(?:\\s[^<>]*)?>([^<]+)<`,
     ),
   );
   return m ? m[1].trim() : null;
 }
 
-/** CAMT dates are YYYYMMDD; anything else is dropped. */
+/** The day of a date (YYYY-MM-DD or YYYYMMDD) or a timestamp; anything else is dropped. */
 function isoDate(raw: string | null): string {
-  if (!raw) return "";
-  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/) ?? raw.match(/^(\d{4})(\d{2})(\d{2})$/);
+  const m = raw?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/) ?? raw?.match(/^(\d{4})(\d{2})(\d{2})$/);
   return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
 }

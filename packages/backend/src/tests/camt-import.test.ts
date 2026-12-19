@@ -13,6 +13,7 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { MAX_CAMT_BYTES, parseCamt053 } from "../plugins/camt-import/camt-parser";
 import { importCamt } from "../plugins/camt-import/service";
+import { setPluginEnabled } from "../plugins/settings";
 import { createInvoice, finaliseForSending, getInvoice } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
 import { resetEnvCache } from "../utils/env";
@@ -49,6 +50,7 @@ beforeAll(async () => {
   });
   token = ((await res.json()) as any).data.token;
 
+  setPluginEnabled("camt-import", true);
   customerId = crypto.randomBytes(16).toString("hex");
   getDb().run("INSERT INTO customers (id, name) VALUES (?, ?)", [customerId, "Camt Co"]);
 });
@@ -137,7 +139,7 @@ describe("the CAMT.053 parser", () => {
     expect(parsed.transactions).toEqual([
       { refs: ["RE-1"], amount: 100, currency: "EUR", date: "2026-12-15", incomplete: false },
       {
-        refs: ["Rechnung RE-2 bitte", "Rechnung", "RE-2", "bitte"],
+        refs: ["Rechnung RE-2 bitte"],
         amount: 50,
         currency: "CHF",
         date: "2026-12-16",
@@ -166,6 +168,41 @@ describe("the CAMT.053 parser", () => {
     expect("transactions" in parsed).toBe(true);
     if (!("transactions" in parsed)) return;
     expect(parsed.transactions.map((t) => t.refs[0])).toEqual(["IN-1"]);
+  });
+
+  test("reads a booking as banks write it: no reference given, a timestamp for the date", () => {
+    const entry = (extra = "") => `<Ntry>
+      <Amt Ccy="EUR">1190.00</Amt><CdtDbtInd>CRDT</CdtDbtInd>${extra}<Sts><Cd>BOOK</Cd></Sts>
+      <BookgDt><DtTm>2026-12-15T09:30:00+01:00</DtTm></BookgDt>
+      <NtryDtls><TxDtls>
+        <Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="USD">1300.00</Amt>
+        <RmtInf><Ustrd>RE-3 Muster &amp; Co</Ustrd></RmtInf>
+      </TxDtls></NtryDtls>
+    </Ntry>`;
+    expect(parseCamt053(document(entry()))).toEqual({
+      transactions: [
+        {
+          refs: ["RE-3 Muster & Co"],
+          amount: 1190,
+          currency: "EUR",
+          date: "2026-12-15",
+          incomplete: false,
+        },
+      ],
+    });
+    // A payment of ours coming back, and one the bank has yet to book.
+    expect(parseCamt053(document(entry("<RvslInd>true</RvslInd>")))).toHaveProperty("error");
+    const pending = document(entry()).replace("BOOK", "PDNG");
+    expect(parseCamt053(pending)).toHaveProperty("error");
+  });
+
+  test("a file of unclosed tags takes no time", () => {
+    const start = performance.now();
+    parseCamt053(`<Document>${"<Ntry>".repeat(300_000)}`);
+    parseCamt053(
+      `<Document><Ntry><CdtDbtInd>CRDT</CdtDbtInd>${'<Amt Ccy="a" '.repeat(100_000)}</Ntry>`,
+    );
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });
 
@@ -208,6 +245,41 @@ describe("the import", () => {
     expect(getInvoice(inv.id)!.status).toBe("paid");
   });
 
+  test("punctuation around the invoice number does not hide it", () => {
+    for (const text of ["Rechnung: #, danke", "Rechnung:#", "Kd.4711/#.", "(#)"]) {
+      const inv = newInvoice();
+      const ustrd = text.replace("#", inv.invoice_number.toLowerCase());
+      const xml = document(txn({ e2e: "NOTPROVIDED", ustrd, amt: "100", val: "20261215" }));
+      expect(importCamt(xml)).toMatchObject({ paid: 1 });
+      expect(getInvoice(inv.id)!.status).toBe("paid");
+      expect(paymentsFor(inv.id)[0].reference).toBe(ustrd);
+    }
+  });
+
+  test("of the invoices in one text the only one with that amount open is settled", () => {
+    const [a, b, c] = [newInvoice(80), newInvoice(100), newInvoice(100)];
+    const naming = (...invoices: (typeof a)[]) =>
+      document(
+        txn({
+          ustrd: invoices.map((i) => i.invoice_number).join(" "),
+          amt: "100",
+          val: "20261215",
+        }),
+      );
+    expect(importCamt(naming(a, b, c))).toMatchObject({ paid: 0, rows: [{ status: "ambiguous" }] });
+    expect(importCamt(naming(a, b))).toMatchObject({ paid: 1 });
+    expect([a, b, c].map((i) => getInvoice(i.id)!.status)).toEqual(["sent", "paid", "sent"]);
+  });
+
+  test("the same file again does not settle the next invoice its text names", () => {
+    const [a, b] = [newInvoice(), newInvoice(40)];
+    const ustrd = `${a.invoice_number} ${b.invoice_number}`;
+    const xml = document(txn({ ustrd, amt: "100", val: "20261215" }));
+    expect(importCamt(xml)).toMatchObject({ paid: 1 });
+    getDb().run("UPDATE invoices SET total = 100 WHERE id = ?", [b.id]);
+    expect(importCamt(xml)).toMatchObject({ paid: 0, rows: [{ status: "duplicate" }] });
+  });
+
   test("a match on what is left open completes a partly paid invoice", () => {
     const inv = newInvoice();
     recordPayment(inv.id, { amount: 40, payment_date: "2026-10-01", method: "bank_transfer" });
@@ -237,8 +309,24 @@ describe("the import", () => {
       "amount_mismatch",
       "no_invoice",
     ]);
+    expect(result.rows.map((r) => r.open_amount)).toEqual([null, 100, null]);
     expect(paymentsFor(inv.id).length).toBe(0);
     expect(getInvoice(inv.id)!.status).toBe("sent");
+  });
+
+  test("an invoice paid with an early payment discount has nothing left open", () => {
+    const inv = newInvoice();
+    getDb().run(
+      `UPDATE invoices SET cash_discount_type = 'percentage', cash_discount_value = 2,
+                           cash_discount_days = 14 WHERE id = ?`,
+      [inv.id],
+    );
+    const early = { amount: 98, payment_date: "2026-09-10", apply_cash_discount: true };
+    expect(recordPayment(inv.id, early).success).toBe(true);
+    expect(
+      importCamt(document(txn({ e2e: inv.invoice_number, amt: "2", val: "20261215" }))),
+    ).toMatchObject({ paid: 0, rows: [{ status: "amount_mismatch", open_amount: 0 }] });
+    expect(paymentsFor(inv.id).length).toBe(1);
   });
 
   test("re-importing the same statement records nothing twice", () => {
@@ -264,12 +352,10 @@ describe("the import", () => {
       reference: inv.invoice_number,
     });
     expect(getInvoice(inv.id)!.status).toBe("partially_paid");
-    expect(
-      importCamt(
-        document(txn({ e2e: inv.invoice_number, amt: "40", ccy: "USD", val: "20261216" })),
-      ),
-    ).toMatchObject({ paid: 1 });
+    const xml = document(txn({ e2e: inv.invoice_number, amt: "40", ccy: "USD", val: "20261216" }));
+    expect(importCamt(xml)).toMatchObject({ paid: 1 });
     expect(getInvoice(inv.id)!.status).toBe("paid");
+    expect(importCamt(xml)).toMatchObject({ paid: 0, rows: [{ status: "duplicate" }] });
     // The schema keeps one payment per reference; the second goes in without
     // one, its reference preserved in the notes.
     const second = paymentsFor(inv.id).find((p) => p.amount === 40);

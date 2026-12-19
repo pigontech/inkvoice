@@ -33,5 +33,6 @@ registerBackendPlugin({
   routes,
   // No tables of its own: duplicate detection rides on payments.reference.
   migrations: [],
-  defaultEnabled: true,
+  // Only banks in Europe give out CAMT.053 files.
+  defaultEnabled: false,
 });
