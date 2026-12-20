@@ -342,6 +342,9 @@ export function SendInvoiceDialog({
               disabled={draftLoading}
               rows={9}
               placeholder={loadingPlaceholder}
+              // The invoice link is one long unbroken word. Without this the box
+              // sizes to it and stretches the dialog past the screen.
+              className="[overflow-wrap:anywhere]"
             />
           </FormField>
           <FormField label={t("send_dialog.attachments")} group>
