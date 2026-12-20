@@ -85,6 +85,16 @@ describe("default_palette setting", () => {
     expect(await publicPalette()).toBe("classic");
   });
 
+  test("an admin can switch the install to Classic (Higher Contrast) and back", async () => {
+    const res = await saveSettings({ default_palette: "classic-high-contrast" });
+    expect(res.status).toBe(200);
+    expect((await storedSettings()).default_palette).toBe("classic-high-contrast");
+    expect(await publicPalette()).toBe("classic-high-contrast");
+
+    expect((await saveSettings({ default_palette: "classic" })).status).toBe(200);
+    expect(await publicPalette()).toBe("classic");
+  });
+
   test("an admin can switch the install to Highlighter and back", async () => {
     const res = await saveSettings({ default_palette: "highlighter" });
     expect(res.status).toBe(200);

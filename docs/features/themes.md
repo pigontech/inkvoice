@@ -1,11 +1,12 @@
 # Themes
 
-Inkvoice comes in two color themes. Both have a light and a dark version.
+Inkvoice comes in three color themes. Both have a light and a dark version.
 
 | Theme | Look |
 |-------|------|
 | **Classic** | Cool gray with a blue accent. The default. |
 | **Highlighter** | Graphite on paper with one marker yellow. |
+| **Classic (Higher Contrast)** | Classic blue with more contrast: a slate ground, clearer borders and darker secondary text. |
 
 A theme changes the app only. The design of your invoices and quotes is set by [Templates](/features/templates).
 
@@ -26,7 +27,7 @@ A new install uses Classic.
 Open the account menu (your name at the bottom of the sidebar) and choose under **Theme**:
 
 - **Default** follows the theme of your install. The name in parentheses says which one that is right now.
-- **Classic** or **Highlighter** keeps that theme for you, whatever the install uses.
+- **Classic**, **Highlighter** or **Classic (Higher Contrast)** keeps that theme for you, whatever the install uses.
 
 Your own choice is saved in the browser you made it in, so another browser or device starts on the install theme again. Choose **Default** to go back to it at any time.
 
@@ -44,5 +45,5 @@ A browser remembers the install theme from its last visit, so pages open in the 
 
 ## API
 
-- The install theme is the `default_palette` setting (`classic` or `highlighter`), see the [Settings API](/api/settings#install-theme).
+- The install theme is the `default_palette` setting (`classic`, `highlighter` or `classic-high-contrast`), see the [Settings API](/api/settings#install-theme).
 - `GET /api/v1/public/config` reports the theme in effect as `default_palette`, without authentication.

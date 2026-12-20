@@ -55,6 +55,7 @@ in the account menu (see [Themes](/features/themes)):
 |-------|-------|
 | `classic` | Classic. Used when the setting was never saved. |
 | `highlighter` | Highlighter |
+| `classic-high-contrast` | Classic (Higher Contrast) |
 
 Any other value is rejected with `400`. The theme in effect is also reported,
 without authentication, as `default_palette` in `GET /api/v1/public/config`, so

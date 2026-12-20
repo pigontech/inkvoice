@@ -65,7 +65,7 @@ export function getSetting(key: string): string | null {
 // The color themes of the web app. Code says "palette" because "theme" already
 // means light or dark. The ids are shared with the frontend
 // (hooks/use-palette.ts) and published before sign-in, so never rename one.
-export const PALETTES = ["classic", "highlighter"] as const;
+export const PALETTES = ["classic", "highlighter", "classic-high-contrast"] as const;
 export type Palette = (typeof PALETTES)[number];
 
 /** What an install shows until an admin picks something else: the blue look. */
