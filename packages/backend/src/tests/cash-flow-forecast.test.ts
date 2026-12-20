@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import crypto from "node:crypto";
 import { unlinkSync } from "node:fs";
+import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
@@ -8,6 +9,7 @@ import { createInvoice } from "../services/invoice.service";
 import { createRecurring } from "../services/recurring.service";
 import { getCashFlowForecast } from "../services/report.service";
 import { resetEnvCache } from "../utils/env";
+import { signToken } from "../utils/jwt";
 
 const TEST_DB = "./data/test-cash-flow-forecast.db";
 let customerId: string;
@@ -18,6 +20,7 @@ beforeAll(async () => {
   process.env.ADMIN_USER = "admin";
   process.env.ADMIN_PASS = "cashflowforecasttestpass";
   process.env.JWT_SECRET = "test-secret-key-that-is-at-least-32-chars-long";
+  process.env.RATE_LIMIT_ENABLED = "false";
   resetEnvCache();
 
   initDatabase();
@@ -168,4 +171,59 @@ test("keeps past-due balances separate from expected cash and counts them once",
       overdue_receivables: 0,
     },
   ]);
+});
+
+describe("cash-flow forecast CSV", () => {
+  function sentInvoice(dueDate: string) {
+    const invoice = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-11-01",
+      due_date: dueDate,
+      items: [{ description: "Synthetic service", quantity: 1, unit_price: 100, tax_rate: 0 }],
+    });
+    getDb().run("UPDATE invoices SET status = 'sent' WHERE id = ?", [invoice.id]);
+  }
+
+  async function csv(): Promise<string> {
+    const admin = getDb().query("SELECT id FROM users WHERE username = 'admin'").get() as {
+      id: string;
+    };
+    const token = await signToken({ sub: admin.id, username: "admin", is_admin: true });
+    const res = await createApp().request("/api/v1/reports/cash-flow-forecast/csv?months=2", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
+    return res.text();
+  }
+
+  beforeAll(() => {
+    // Earlier tests leave invoices behind; the draft template stays for schedule().
+    getDb().run("UPDATE invoices SET deleted_at = '2026-12-01' WHERE id <> ?", [templateId]);
+    sentInvoice("2027-01-10");
+  });
+
+  test("ends with an overdue line of 0 when nothing is past due", async () => {
+    expect(await csv()).toBe(
+      [
+        "Month,Outstanding Invoices,Recurring Invoices,Total Expected",
+        "2026-12,0,0,0",
+        "2027-01,100,0,100",
+        "Overdue before 2026-12-18 (not in Total Expected),0,,",
+      ].join("\r\n"),
+    );
+  });
+
+  test("puts the past-due balance on its own line, outside the months and Total Expected", async () => {
+    sentInvoice("2026-11-30");
+    sentInvoice("2026-12-17");
+    expect(await csv()).toBe(
+      [
+        "Month,Outstanding Invoices,Recurring Invoices,Total Expected",
+        "2026-12,0,0,0",
+        "2027-01,100,0,100",
+        "Overdue before 2026-12-18 (not in Total Expected),200,,",
+      ].join("\r\n"),
+    );
+  });
 });
