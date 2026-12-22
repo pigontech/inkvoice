@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dbStorage } from "../database/connection";
-import { runMigrations } from "../database/migrations";
+import { runMigrations, setMigrationBackupsEnabled } from "../database/migrations";
 import { resetEnvCache } from "../utils/env";
 
 let dir: string;
@@ -38,6 +38,8 @@ beforeEach(() => {
   dbPath = join(dir, "invoice.db");
   process.env.DATABASE_PATH = dbPath;
   resetEnvCache();
+  // Another test in this process may have turned the copies off.
+  setMigrationBackupsEnabled(true);
   db = new Database(dbPath);
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA wal_autocheckpoint = 0");
