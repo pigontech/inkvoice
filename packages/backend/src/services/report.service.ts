@@ -3,6 +3,7 @@ import type { WriteOffKind } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
+import { invoiceLines } from "./line-shares.service";
 import { KEPT_TOTAL, MONEY_CAME_IN, OPEN_AMOUNT, SETTLED } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
@@ -29,65 +30,41 @@ export function getTaxSummary(params: DateRangeParams) {
   }
 
   const where = `WHERE ${conditions.join(" AND ")}`;
-  // Lines with a combined tax (such as GST + QST) add a row per part, each
-  // on the line's full net amount; every other line adds its one tax.
-  const combined = `SELECT invoice_item_id, COUNT(*) AS parts FROM invoice_item_taxes
-    GROUP BY invoice_item_id HAVING COUNT(*) > 1`;
-  const rows = db
-    .query(
-      `SELECT tax_name, tax_rate, SUM(taxable) as taxable_amount, SUM(tax) as tax_collected
-       FROM (
-         SELECT
-           COALESCE(t.name, 'No Tax') as tax_name,
-           ii.tax_rate as tax_rate,
-           ii.line_total * COALESCE(i.exchange_rate, 1) as taxable,
-           ii.tax_amount * COALESCE(i.exchange_rate, 1) as tax
-         FROM invoice_items ii
-         JOIN invoices i ON ii.invoice_id = i.id
-         LEFT JOIN tax_definitions t ON ii.tax_id = t.id
-         ${where} AND ii.id NOT IN (SELECT invoice_item_id FROM (${combined}))
-         UNION ALL
-         SELECT
-           COALESCE(t.name, x.tax_name) as tax_name,
-           x.tax_rate as tax_rate,
-           ii.line_total * COALESCE(i.exchange_rate, 1) as taxable,
-           x.tax_amount * COALESCE(i.exchange_rate, 1) as tax
-         FROM invoice_item_taxes x
-         JOIN (${combined}) c ON c.invoice_item_id = x.invoice_item_id
-         JOIN invoice_items ii ON ii.id = x.invoice_item_id
-         JOIN invoices i ON ii.invoice_id = i.id
-         LEFT JOIN tax_definitions t ON x.tax_definition_id = t.id
-         ${where}
-       )
-       GROUP BY tax_rate, tax_name
-       ORDER BY tax_rate`,
-    )
-    .all(...queryParams, ...queryParams) as {
-    tax_name: string;
-    tax_rate: number;
-    taxable_amount: number;
-    tax_collected: number;
-  }[];
-
-  // A combined line's net is in each of its parts' rows, but taxable once.
-  const { repeated } = db
-    .query(
-      `SELECT COALESCE(SUM(ii.line_total * COALESCE(i.exchange_rate, 1) * (c.parts - 1)), 0)
-         as repeated
-       FROM (${combined}) c
-       JOIN invoice_items ii ON ii.id = c.invoice_item_id
-       JOIN invoices i ON ii.invoice_id = i.id
-       ${where}`,
-    )
-    .get(...queryParams) as { repeated: number };
-
-  const totals = rows.reduce(
-    (acc, r) => ({
-      taxable_amount: acc.taxable_amount + r.taxable_amount,
-      tax_collected: acc.tax_collected + r.tax_collected,
-    }),
-    { taxable_amount: -repeated, tax_collected: 0 },
+  // Every line counts with what is left of it after the document discount. A
+  // line with a combined tax (such as GST + QST) adds to a row per part, each
+  // on the line's full net amount, but is taxable once in the totals.
+  const byTax = new Map<
+    string,
+    { tax_name: string; tax_rate: number; taxable_amount: number; tax_collected: number }
+  >();
+  const totals = { taxable_amount: 0, tax_collected: 0 };
+  for (const { exchange_rate, lines } of invoiceLines(where, queryParams)) {
+    for (const { taxes, share } of lines) {
+      totals.taxable_amount += share.taxable * exchange_rate;
+      taxes.forEach(({ tax_name, tax_rate }, i) => {
+        const name = tax_name ?? "No Tax";
+        const key = JSON.stringify([tax_rate, name]);
+        const row = byTax.get(key) ?? {
+          tax_name: name,
+          tax_rate,
+          taxable_amount: 0,
+          tax_collected: 0,
+        };
+        row.taxable_amount += share.taxable * exchange_rate;
+        row.tax_collected += share.taxes[i] * exchange_rate;
+        totals.tax_collected += share.taxes[i] * exchange_rate;
+        byTax.set(key, row);
+      });
+    }
+  }
+  const rows = [...byTax.values()].sort(
+    (a, b) => a.tax_rate - b.tax_rate || (a.tax_name < b.tax_name ? -1 : 1),
   );
+  for (const sums of [...rows, totals]) {
+    // Adding up many amounts leaves floating-point dust behind.
+    sums.taxable_amount = Number(sums.taxable_amount.toFixed(6));
+    sums.tax_collected = Number(sums.tax_collected.toFixed(6));
+  }
 
   // Tax is due when the invoice is issued, so a write-off leaves it above.
   return { rows, totals, written_off_tax: getWrittenOff(params).totals.all.tax };
@@ -215,9 +192,11 @@ export function getRevenueByProduct(params: DateRangeParams): {
   // A document counts when money came in on it, or when it counts on the
   // dashboard and in profit and loss. So an invoice that is paid without a
   // payment on it counts in full, and a credit note takes its lines off again.
-  // What was written off comes off every line alike, while the quantity stays:
-  // it was sold.
-  const revenue = `SUM(ii.line_total * COALESCE(${KEPT_TOTAL} / NULLIF(i.total, 0), 1)
+  // The document discount and what was written off come off every line alike,
+  // while the quantity stays: it was sold.
+  const revenue = `SUM(ii.line_total
+                * COALESCE((i.subtotal - i.discount_amount) / NULLIF(i.subtotal, 0), 1)
+                * COALESCE(${KEPT_TOTAL} / NULLIF(i.total, 0), 1)
                 * COALESCE(i.exchange_rate, 1))`;
   const conditions = [`(${MONEY_CAME_IN} OR ${SETTLED})`, "i.deleted_at IS NULL"];
   const queryParams: string[] = [];

@@ -1,4 +1,7 @@
 import { getDb } from "../database/connection";
+import { round2 } from "../utils/currency";
+import type { LineShare } from "../utils/line-shares";
+import { invoiceLines } from "./line-shares.service";
 
 /**
  * Accounting export — one-way CSV hand-off of invoices, payments and expenses
@@ -15,7 +18,11 @@ export interface AccountingDateRange {
 /** Invoice statuses considered finalized enough to book (drafts/voided excluded). */
 const FINALIZED_STATUSES = ["sent", "paid", "partially_paid", "overdue", "written_off", "complete"];
 
-/** One row per invoice line item; invoice-header fields repeat per line. */
+/**
+ * One row per invoice line item; invoice-header fields repeat per line. Price,
+ * amount and tax are after the document discount, spread over the lines: a line
+ * of its own for it is refused by QuickBooks, and Xero only knows a percentage.
+ */
 export interface InvoiceExportRow {
   invoice_number: string;
   issue_date: string;
@@ -58,9 +65,11 @@ export function getInvoiceExportRows(params: AccountingDateRange): InvoiceExport
   }
   const where = `WHERE ${conditions.join(" AND ")}`;
 
-  return db
+  const rows = db
     .query(
       `SELECT
+        ii.id,
+        i.discount_amount,
         i.invoice_number,
         i.issue_date,
         i.due_date,
@@ -89,7 +98,21 @@ export function getInvoiceExportRows(params: AccountingDateRange): InvoiceExport
        ${where}
        ORDER BY i.issue_date, i.invoice_number, ii.sort_order, ii.created_at`,
     )
-    .all(...queryParams) as InvoiceExportRow[];
+    .all(...queryParams) as (InvoiceExportRow & { id: string; discount_amount: number })[];
+
+  const shares = new Map<string, LineShare>();
+  for (const { lines } of invoiceLines(where, queryParams)) {
+    for (const line of lines) shares.set(line.id, line.share);
+  }
+  return rows.map(({ id, discount_amount, ...row }) => {
+    const share = shares.get(id)!;
+    return {
+      ...row,
+      unit_price: discount_amount && row.quantity ? share.net / row.quantity : row.unit_price,
+      line_total: share.net,
+      tax_amount: round2(share.taxes.reduce((sum, tax) => sum + tax, 0)),
+    };
+  });
 }
 
 /** One row per recorded payment (currency inherited from the invoice). */

@@ -20,6 +20,7 @@ Open **Reports → Accounting export** and:
 ## Conventions
 
 - **Native amounts.** Figures are exported in each document's own currency, with a `Currency` column. QuickBooks/Xero perform any currency conversion on their side — there is no base-currency consolidation here.
+- **Discounts are in the lines.** A discount on the whole invoice is spread over its lines, so price, amount and tax of each line are what is left after it, and the lines add up to what the customer owes. There is no separate discount line: QuickBooks does not import negative lines, and Xero takes a discount only as a percentage of a line.
 - **ISO dates.** Dates are `YYYY-MM-DD`. If your accounting organization expects a different date format, adjust it during import.
 
 ## Xero account codes & tax types
@@ -28,6 +29,8 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 
 - **Account Code** — taken from the export panel (default `200` for sales, `400` for expenses). Change these to match your Xero accounts.
 - **Tax Type** — `Tax Exempt` for zero-rate lines, otherwise `Tax on Sales` / `Tax on Purchases`. The actual tax value is always in the `TaxAmount` column. Adjust the tax type to match your org's configured rates if needed.
+
+Xero does not import a line amount, it multiplies quantity and unit price. So `UnitAmount` has four decimals where two do not give the amount on the invoice, for example after a discount or when your prices include tax. If four are not enough either, which takes a large quantity, the line has quantity `1` and its whole amount as the price.
 
 ## Column mappings
 
@@ -44,10 +47,10 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 | DueDate | Due date |
 | Description | Line item description |
 | Quantity | Line quantity |
-| UnitAmount | Line unit price |
+| UnitAmount | Line unit price after the invoice discount |
 | AccountCode | Sales account code (default `200`) |
 | TaxType | Derived from the line tax rate |
-| TaxAmount | Line tax amount |
+| TaxAmount | Line tax amount after the invoice discount |
 | Currency | Invoice currency |
 
 ### Invoices → QuickBooks Online (Invoices)
@@ -61,8 +64,8 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 | Item(Product/Service) | Blank — map a default product/service on import |
 | ItemDescription | Line item description |
 | ItemQuantity | Line quantity |
-| ItemRate | Line unit price |
-| ItemAmount | Line total |
+| ItemRate | Line unit price after the invoice discount |
+| ItemAmount | Line total after the invoice discount |
 | Currency | Invoice currency |
 | Taxable | `Y`/`N` from the line tax rate |
 | TaxRate | Line tax rate |

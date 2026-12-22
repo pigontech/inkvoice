@@ -21,6 +21,11 @@ line with a [combined tax](/api/invoices#combined-taxes) counts in the row of
 each of its taxes, with its full net amount as the taxable amount; the totals
 count that amount once.
 
+Both amounts are after the discount on the whole invoice (`discount_amount`), so
+the tax adds up to the `tax_total` of the invoices. An invoice from before
+version 0.3.4, when that discount did not lower the tax, counts with the tax it
+charged and with the taxable amount before the discount.
+
 A written-off invoice stays in the rows. `written_off_tax` is the tax in what was
 written off in the range, as in [Written Off](#written-off).
 
@@ -108,7 +113,8 @@ GET /api/v1/reports/revenue-by-product/csv
 
 The lines of the same invoices and of all others that count in `total_revenue`
 [on the dashboard](#dashboard-stats), in full and before tax, less the lines of the credit notes that
-count there.
+count there. The discount on a whole invoice comes off each of its lines in the same share, in
+`total_revenue` and in `average_price`.
 
 **Query Parameters:**
 

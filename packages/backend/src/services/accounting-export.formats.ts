@@ -1,4 +1,5 @@
 import type { CsvColumn } from "../utils/csv";
+import { round2 } from "../utils/currency";
 import type {
   ExpenseExportRow,
   InvoiceExportRow,
@@ -61,6 +62,20 @@ function lit<T extends { currency: unknown }>(header: string, value: string): Cs
 
 // --- invoices ------------------------------------------------------------
 
+/**
+ * Xero gets no line amount: it multiplies quantity and unit price. Two decimals
+ * where they make the amount, else the four that Xero keeps. A large quantity
+ * can need more, and then the line goes out as one piece at its amount.
+ */
+function xeroPrice({ quantity, unit_price, line_total }: InvoiceExportRow): {
+  quantity: number;
+  price: string;
+} {
+  const price = [unit_price.toFixed(2), unit_price.toFixed(4), (line_total / quantity).toFixed(4)];
+  const fits = price.find((p) => round2(quantity * Number(p)) === line_total);
+  return fits ? { quantity, price: fits } : { quantity: 1, price: money(line_total) };
+}
+
 function xeroInvoiceColumns(opts: FormatOptions): CsvColumn<InvoiceExportRow>[] {
   return [
     { header: "ContactName", key: "customer_name" },
@@ -75,8 +90,12 @@ function xeroInvoiceColumns(opts: FormatOptions): CsvColumn<InvoiceExportRow>[] 
     { header: "InvoiceDate", key: "issue_date" },
     { header: "DueDate", key: "due_date" },
     { header: "Description", key: "item_description" },
-    { header: "Quantity", key: "quantity", formatter: qty },
-    { header: "UnitAmount", key: "unit_price", formatter: money },
+    {
+      header: "Quantity",
+      key: "quantity",
+      formatter: (_v, row) => qty(xeroPrice(row).quantity),
+    },
+    { header: "UnitAmount", key: "unit_price", formatter: (_v, row) => xeroPrice(row).price },
     lit("AccountCode", opts.salesAccount),
     { header: "TaxType", key: "tax_rate", formatter: xeroTaxType("sales") },
     { header: "TaxAmount", key: "tax_amount", formatter: money },
