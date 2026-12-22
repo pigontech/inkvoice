@@ -74,7 +74,8 @@ export function MainLayout() {
               }
             }}
           />
-          {/* From md up the feedback button sits in the corner; the bottom padding keeps it off the last row. */}
+          {/* From md up the feedback button sits in the corner; the bottom padding keeps it off the last row.
+              UnsavedChangesBar cancels the padding, so change the two together. */}
           <main
             id="main-content"
             className="flex-1 overflow-auto px-4 pt-4 pb-6 md:px-6 md:pt-5 md:pb-20"

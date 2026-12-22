@@ -575,7 +575,12 @@ export default function Settings() {
         {t("settings.title")}
       </h1>
 
-      <Tabs value={tab} onValueChange={(v) => navigate(`/settings/${v}`)}>
+      {/* The margin keeps the last row clear of the feedback button, which moves up above the bar. */}
+      <Tabs
+        value={tab}
+        onValueChange={(v) => navigate(`/settings/${v}`)}
+        className={dirty ? "md:mb-12" : undefined}
+      >
         {/* One row at every width: tabs that don't fit go into a "More" menu. */}
         <OverflowTabsList
           value={tab}

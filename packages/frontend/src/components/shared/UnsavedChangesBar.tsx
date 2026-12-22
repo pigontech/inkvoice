@@ -32,7 +32,7 @@ export function UnsavedChangesBar({
   return (
     <div
       className={cn(
-        "sticky -bottom-6 z-20 -mx-4 -mb-6 flex items-center gap-3 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:-bottom-7 md:-mx-6 md:-mb-7 md:px-6",
+        "sticky -bottom-6 z-20 -mx-4 -mb-6 flex items-center gap-3 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:-bottom-20 md:-mx-6 md:-mb-20 md:px-6",
         className,
       )}
     >
