@@ -367,11 +367,14 @@ function unexpectedSchemaObjects(incoming: Database, live: Database): string[] {
   return foreign.filter((f) => !virtualNames.some((v) => f.startsWith(`table ${v}_`)));
 }
 
-/** Tables a wipe keeps: the accounts, so the operator can sign in again, and
- *  the bookkeeping that says which migrations and bundled templates exist. */
+/** Tables a wipe keeps: the accounts with their two-factor sign-in, so the
+ *  operator can sign in again, and nobody without a code, and the bookkeeping
+ *  that says which migrations and bundled templates exist. */
 const WIPE_KEEP = new Set([
   "users",
   "user_permissions",
+  "user_two_factor",
+  "user_recovery_codes",
   "schema_migrations",
   "plugin_schema_migrations",
   "builtin_template_versions",

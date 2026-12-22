@@ -15,6 +15,10 @@ export const INVITED_HASH_PREFIX = "!invited-";
 // Whether the user still has to accept an invitation. Never the hash itself.
 const INVITED_COLUMN = `, (password_hash LIKE '${INVITED_HASH_PREFIX}%') AS invited`;
 
+const TWO_FACTOR_COLUMN = `, EXISTS (
+  SELECT 1 FROM user_two_factor t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL
+) AS two_factor`;
+
 function hasRoleColumn(): boolean {
   const db = getDb();
   const cols = db.query("PRAGMA table_info(users)").all() as Array<{ name: string }>;
@@ -26,7 +30,7 @@ export function listUsers() {
   const roleCol = hasRoleColumn() ? ", role" : "";
   return db
     .query(
-      `SELECT id, username, email, display_name, is_admin, is_active, created_at, updated_at${roleCol}${INVITED_COLUMN} FROM users ORDER BY created_at`,
+      `SELECT id, username, email, display_name, is_admin, is_active, created_at, updated_at${roleCol}${INVITED_COLUMN}${TWO_FACTOR_COLUMN} FROM users ORDER BY created_at`,
     )
     .all();
 }
@@ -36,7 +40,7 @@ export function getUser(id: string) {
   const roleCol = hasRoleColumn() ? ", role" : "";
   const user = db
     .query(
-      `SELECT id, username, email, display_name, is_admin, is_active, created_at, updated_at${roleCol}${INVITED_COLUMN} FROM users WHERE id = ?`,
+      `SELECT id, username, email, display_name, is_admin, is_active, created_at, updated_at${roleCol}${INVITED_COLUMN}${TWO_FACTOR_COLUMN} FROM users WHERE id = ?`,
     )
     .get(id);
   if (!user) return null;

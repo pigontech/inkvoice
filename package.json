@@ -21,6 +21,7 @@
     "lint:fix": "biome check --fix .",
     "check": "bun run lint && bun run typecheck && bun test",
     "backup": "bun run --filter backend backup",
+    "two-factor:disable": "bun run --filter backend two-factor:disable",
     "db:reset": "bun run --filter backend db:reset",
     "prepare": "lefthook install || true"
   },

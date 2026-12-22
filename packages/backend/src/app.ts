@@ -40,6 +40,7 @@ import { settings } from "./routes/settings";
 import { tags } from "./routes/tags";
 import { tax } from "./routes/tax";
 import { templates } from "./routes/templates";
+import { twoFactor } from "./routes/two-factor";
 import { users } from "./routes/users";
 import { webhooks } from "./routes/webhooks";
 import { workspaceDefaults } from "./routes/workspace-defaults";
@@ -124,6 +125,7 @@ export function createApp(options?: CreateAppOptions): Hono {
   // Public routes (no auth required)
   app.route("/api/v1/auth", auth);
   app.route("/api/v1/auth/device-sessions", deviceSessions);
+  app.route("/api/v1/auth/two-factor", twoFactor);
   app.route("/api/v1/auth/oidc", oidcRoutes);
   app.route("/api/v1/public", publicRoutes);
   app.route("/api/v1/webhooks", webhooks);

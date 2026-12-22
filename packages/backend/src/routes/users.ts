@@ -9,6 +9,7 @@ import { sendEmail } from "../services/email.service";
 import { userInviteEmail } from "../services/email-templates";
 import { getSetting } from "../services/settings.service";
 import { getSystemMailSender } from "../services/system-mail";
+import { disableTwoFactor } from "../services/two-factor.service";
 import * as userService from "../services/user.service";
 import { getEnv } from "../utils/env";
 import { HttpError } from "../utils/http-error";
@@ -309,6 +310,41 @@ users.delete("/:id/device-sessions", (c) => {
     resource_id: id,
     metadata: { revoked },
   });
+  return c.json({ success: true });
+});
+
+// For somebody who lost the phone and the recovery codes. Never for oneself:
+// that takes the password and a code (routes/two-factor.ts), which whoever
+// found a signed-in browser does not have.
+users.delete("/:id/two-factor", (c) => {
+  const id = c.req.param("id");
+  if (id === c.get("userId")) {
+    return c.json(
+      {
+        success: false,
+        error: "Turn off your own two-factor sign-in under My account",
+        code: "OWN_ACCOUNT",
+      },
+      403,
+    );
+  }
+  if (!actsAsOwner(c) && isOwnerAccount(id)) {
+    return c.json(OWNER_ONLY_ERROR, 403);
+  }
+  const user = userService.getUser(id) as { username: string } | null;
+  if (!user) {
+    return c.json({ success: false, error: "User not found" }, 404);
+  }
+  if (disableTwoFactor(id)) {
+    logActivity({
+      user_id: c.get("userId"),
+      user_name: c.get("user")?.username,
+      action: "two_factor_disabled_by_admin",
+      resource_type: "user",
+      resource_id: id,
+      metadata: { target_username: user.username },
+    });
+  }
   return c.json({ success: true });
 });
 

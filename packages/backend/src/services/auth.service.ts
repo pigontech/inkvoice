@@ -25,6 +25,14 @@ export async function verifyCredentials(username: string, password: string): Pro
   return user;
 }
 
+/** Asks a signed-in user for their password again, before a change that a session alone may not make. */
+export async function confirmPassword(userId: string, password: string): Promise<boolean> {
+  const user = getDb()
+    .query("SELECT password_hash FROM users WHERE id = ? AND is_active = 1")
+    .get(userId) as { password_hash: string } | null;
+  return !!user && (await verifyPassword(password, user.password_hash));
+}
+
 export function getCurrentUser(userId: string) {
   const db = getDb();
   const user = db
