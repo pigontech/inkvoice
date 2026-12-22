@@ -99,6 +99,19 @@ function newDraft() {
   });
 }
 
+test("an invoice in the trash gets no email and no link", async () => {
+  const { id } = newDraft();
+  getDb().run("UPDATE invoices SET deleted_at = datetime('now') WHERE id = ?", [id]);
+  sent.length = 0;
+  for (const action of ["email-draft", "send"]) {
+    const res = await post(`/api/v1/invoices/${id}/${action}`, {});
+    expect([action, res.status]).toEqual([action, 404]);
+    expect(await res.json()).toMatchObject({ error: "Invoice not found" });
+  }
+  expect(sent).toEqual([]);
+  expect(getInvoice(id)).toMatchObject({ status: "draft", share_token: null });
+});
+
 describe("CC addresses", () => {
   test("a typed list splits on commas, semicolons and spaces, without repeats", () => {
     expect(parseAddressList("a@x.com, b@y.org;c@z.net  A@x.com\nd@w.io")).toEqual([

@@ -167,7 +167,7 @@ export function invoiceEmailDraft(
   requestOrigin?: string,
 ): InvoiceEmailDraft | null {
   const invoice = invoiceService.getInvoice(invoiceId);
-  if (!invoice) return null;
+  if (!invoice || invoice.deleted_at) return null;
   const settings = getAllSettings();
 
   const number = isDraftNumber(invoice.invoice_number)
@@ -220,7 +220,9 @@ export async function sendInvoiceEmail(
   }
 
   const invoice = invoiceService.getInvoice(invoiceId);
-  if (!invoice) return { success: false, error: "Invoice not found", status: 404 };
+  if (!invoice || invoice.deleted_at) {
+    return { success: false, error: "Invoice not found", status: 404 };
+  }
 
   const [to, ...others] = opts.to ? [opts.to] : invoice.recipients;
   if (!to) return { success: false, error: "No recipient email address", status: 400 };
