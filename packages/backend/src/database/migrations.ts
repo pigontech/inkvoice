@@ -1439,6 +1439,43 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "auto_bill_attempts", "settled_at", "TEXT");
     },
   },
+  {
+    version: 49,
+    name: "quote_reminders",
+    up: (db) => {
+      // When a quote last went to the customer, and the To and CC addresses of
+      // that email; NULL addresses mean it was marked as sent without one.
+      // Until now only the activity log knew when, so open quotes get it from there.
+      addColumnIfMissing(db, "quotes", "sent_at", "TEXT");
+      addColumnIfMissing(db, "quotes", "sent_to", "TEXT");
+      db.exec(`
+        UPDATE quotes SET sent_at = (
+          SELECT MAX(a.created_at) FROM activity_log a
+          WHERE a.resource_type = 'quote' AND a.action = 'sent' AND a.resource_id = quotes.id)
+        WHERE status = 'sent' AND sent_at IS NULL;
+      `);
+      // A rule reminds about invoices or about quotes. Quote reminders have
+      // their own log, because reminder_log points at invoices. Its row is
+      // written before the email goes out, and for_date is the day the rule
+      // counts from: a quote sent again on another day can be followed up again.
+      addColumnIfMissing(db, "reminder_rules", "target", "TEXT NOT NULL DEFAULT 'invoice'");
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS quote_reminder_log (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          quote_id TEXT NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+          rule_id TEXT NOT NULL REFERENCES reminder_rules(id) ON DELETE CASCADE,
+          for_date TEXT NOT NULL,
+          sent_to TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('sending', 'sent', 'failed')),
+          attempts INTEGER NOT NULL DEFAULT 1,
+          error TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          sent_at TEXT,
+          UNIQUE(quote_id, rule_id, for_date)
+        );
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

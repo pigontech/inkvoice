@@ -1014,12 +1014,13 @@ function seedAll(): Record<string, number> {
     }).id;
   const setQuote = (id: string, status: string, issued: number) => {
     db.run(
-      "UPDATE quotes SET status = ?, is_published = ?, share_token = ?, created_at = ?, updated_at = ? WHERE id = ?",
+      "UPDATE quotes SET status = ?, is_published = ?, share_token = ?, created_at = ?, sent_at = ?, updated_at = ? WHERE id = ?",
       [
         status,
         status === "draft" ? 0 : 1,
         status === "draft" ? null : hex(),
         stamp(issued, 10),
+        status === "draft" ? null : stamp(issued, 10),
         stamp(Math.min(issued + 3, 0), 16),
         id,
       ],

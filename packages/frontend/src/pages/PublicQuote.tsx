@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useTranslation } from "@/i18n";
+import { formatDate } from "@/lib/utils";
 
 async function readPreviewErrorMessage(
   res: Response,
@@ -28,6 +29,8 @@ export default function PublicQuote() {
   const [loading, setLoading] = useState(true);
   const [html, setHtml] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  const [validUntil, setValidUntil] = useState<string | null>(null);
+  const [companyName, setCompanyName] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -52,7 +55,11 @@ export default function PublicQuote() {
         const jsonData = await jsonRes.json().catch(() => null);
         if (!cancelled) {
           setHtml(previewText);
-          if (jsonData?.data?.quote) setStatus(jsonData.data.quote.status);
+          if (jsonData?.data?.quote) {
+            setStatus(jsonData.data.quote.status);
+            setValidUntil(jsonData.data.quote.valid_until);
+            setCompanyName(jsonData.data.settings?.company_name || "");
+          }
           setLoading(false);
         }
       } catch {
@@ -96,6 +103,9 @@ export default function PublicQuote() {
         toast.success(
           decision === "accept" ? t("public.quote_accepted") : t("public.quote_rejected"),
         );
+      } else if (data?.code === "QUOTE_EXPIRED") {
+        // Its last day ended while the page was open.
+        setStatus("expired");
       } else {
         const fallback =
           decision === "accept" ? t("public.accept_failed") : t("public.reject_failed");
@@ -148,6 +158,16 @@ export default function PublicQuote() {
         <div className="flex justify-center py-6">
           <p className="text-muted-foreground font-semibold text-lg">
             {t("public.quote_rejected")}
+          </p>
+        </div>
+      )}
+      {status === "expired" && (
+        <div className="flex justify-center px-4 py-6">
+          <p className="text-center text-muted-foreground font-semibold text-lg text-balance">
+            {validUntil
+              ? t("public.quote_expired_on", { date: formatDate(validUntil) })
+              : t("public.quote_expired")}
+            {companyName && ` ${t("public.quote_ask_new", { company: companyName })}`}
           </p>
         </div>
       )}

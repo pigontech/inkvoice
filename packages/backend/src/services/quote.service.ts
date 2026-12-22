@@ -3,7 +3,7 @@ import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Quote, QuoteItem, QuoteStatus, QuoteWithItems } from "../types/quote";
 import { round2 } from "../utils/currency";
-import { moveWithIssueDate, todayIso } from "../utils/date";
+import { earliestToday, moveWithIssueDate, todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { generateQuoteNumber } from "../utils/invoice-number";
 import { dueDateFor } from "../utils/payment-terms";
@@ -70,13 +70,17 @@ interface CreateQuoteData {
   }[];
 }
 
-function autoExpireQuotes(): void {
-  const db = getDb();
-  const today = todayIso();
-  db.run(
+/** Whether a quote's last day has ended, for a customer in any time zone. */
+export function isQuoteOver(quote: Pick<Quote, "valid_until">, now = new Date()): boolean {
+  return !!quote.valid_until && quote.valid_until < earliestToday(now);
+}
+
+/** Marks the open quotes that are over (see `isQuoteOver`) as expired, and returns how many. */
+export function autoExpireQuotes(now = new Date()): number {
+  return getDb().run(
     "UPDATE quotes SET status = 'expired', updated_at = datetime('now') WHERE status IN ('draft', 'sent') AND valid_until IS NOT NULL AND valid_until < ? AND deleted_at IS NULL",
-    [today],
-  );
+    [earliestToday(now)],
+  ).changes;
 }
 
 function buildQuoteFilters(params: QuoteFilterParams): {
@@ -514,6 +518,17 @@ export function sendQuote(id: string): QuoteWithItems | null {
   return getQuote(id);
 }
 
+/**
+ * Notes that a quote went out: now, and to whom. `sentTo` holds the email's To
+ * and CC addresses; without any, the quote was marked as sent without an email.
+ */
+export function recordQuoteSent(id: string, sentTo: string[] = []): void {
+  getDb().run(
+    "UPDATE quotes SET sent_at = datetime('now'), sent_to = ?, updated_at = datetime('now') WHERE id = ?",
+    [sentTo.join(", ") || null, id],
+  );
+}
+
 export function acceptQuote(id: string): QuoteWithItems | null {
   const db = getDb();
   const existing = db
@@ -883,8 +898,10 @@ function customerName(customerId: string): string | null {
   return customer?.name ?? null;
 }
 
+/** The published quote behind a share link. One that is over is marked as expired first. */
 export function getQuoteByShareToken(shareToken: string): QuoteWithItems | null {
   const db = getDb();
+  autoExpireQuotes();
   const quote = db
     .query(
       "SELECT id, status, is_published FROM quotes WHERE share_token = ? AND deleted_at IS NULL",

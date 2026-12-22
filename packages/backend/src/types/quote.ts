@@ -32,6 +32,10 @@ export interface Quote {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** When it last went to the customer. */
+  sent_at: string | null;
+  /** The To and CC addresses of that email, separated by commas; null when it went without one. */
+  sent_to: string | null;
 }
 
 export interface QuoteItem {

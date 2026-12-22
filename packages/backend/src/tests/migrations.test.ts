@@ -303,8 +303,48 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 48", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(48);
+  test("migrations reach version 49", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(49);
+  });
+
+  test("version 49 dates open quotes from the activity log and keeps reminder rules and their log", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      DROP TABLE quote_reminder_log;
+      ALTER TABLE quotes DROP COLUMN sent_at;
+      ALTER TABLE quotes DROP COLUMN sent_to;
+      ALTER TABLE reminder_rules DROP COLUMN target;
+      INSERT INTO customers (id, name) VALUES ('c-1', 'Customer');
+      INSERT INTO quotes (id, quote_number, customer_id, status, issue_date) VALUES
+        ('q-twice', 'Q-1', 'c-1', 'sent', '2026-12-01'),
+        ('q-unknown', 'Q-2', 'c-1', 'sent', '2026-12-01'),
+        ('q-accepted', 'Q-3', 'c-1', 'accepted', '2026-12-01');
+      INSERT INTO activity_log (id, action, resource_type, resource_id, created_at) VALUES
+        ('a-1', 'sent', 'quote', 'q-twice', '2026-12-02 09:00:00'),
+        ('a-2', 'sent', 'quote', 'q-twice', '2026-12-05 10:30:00'),
+        ('a-3', 'published', 'quote', 'q-twice', '2026-12-08 10:30:00'),
+        ('a-4', 'sent', 'invoice', 'q-unknown', '2026-12-05 10:30:00'),
+        ('a-5', 'sent', 'quote', 'q-accepted', '2026-12-05 10:30:00');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date)
+        VALUES ('i-1', 'INV-1', 'c-1', '2026-12-01');
+      INSERT INTO reminder_rules (id, name, days_offset, type, email_subject, email_body, is_active)
+        VALUES ('r-1', 'Overdue', 7, 'after_due', 'Subject', 'Body', 1);
+      INSERT INTO reminder_log (id, invoice_id, rule_id) VALUES ('l-1', 'i-1', 'r-1');
+      DELETE FROM schema_migrations WHERE version >= 49;
+    `);
+    runWith(db, () => runMigrations());
+
+    expect(db.query("SELECT id, sent_at, sent_to FROM quotes ORDER BY quote_number").all()).toEqual(
+      [
+        { id: "q-twice", sent_at: "2026-12-05 10:30:00", sent_to: null },
+        { id: "q-unknown", sent_at: null, sent_to: null },
+        { id: "q-accepted", sent_at: null, sent_to: null },
+      ],
+    );
+    expect(db.query("SELECT id, type, target, is_active FROM reminder_rules").all()).toEqual([
+      { id: "r-1", type: "after_due", target: "invoice", is_active: 1 },
+    ]);
+    expect(db.query("SELECT id FROM reminder_log").all()).toEqual([{ id: "l-1" }]);
   });
 
   test("version 44 adds combined taxes and leaves existing lines alone", () => {

@@ -24,6 +24,14 @@ export function toIsoDate(d: Date): string {
 }
 
 /**
+ * The earliest day it still is somewhere on earth (UTC-12). A day before it
+ * has ended for everybody, whatever time zone they are in.
+ */
+export function earliestToday(now = new Date()): string {
+  return toIsoDate(new Date(now.getTime() - 12 * 60 * 60 * 1000));
+}
+
+/**
  * Format an ISO date string using the workspace's `date_format` pattern
  * (`DD.MM.YYYY` as Settings stores it; lowercase `dd.MM.yyyy`, which older
  * versions of onboarding saved, reads the same) or a per-document/customer

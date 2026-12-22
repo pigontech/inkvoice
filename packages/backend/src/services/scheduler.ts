@@ -7,6 +7,7 @@ import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
 import { startTransportWorker, stopTransportWorker } from "./einvoice-transport.service";
 import { markOverdueInvoices } from "./invoice.service";
+import { autoExpireQuotes } from "./quote.service";
 import { processAllDue } from "./recurring.service";
 import { processAllReminders } from "./reminder.service";
 import { processAllStatements } from "./statement-schedule.service";
@@ -88,7 +89,8 @@ export async function resetDemoData(): Promise<void> {
   }
 }
 
-async function runScheduledTasks(): Promise<void> {
+/** One run of everything the scheduler does. */
+export async function runScheduledTasks(): Promise<void> {
   try {
     const recurring = await processAllDue();
     if (recurring.generated > 0 || recurring.errors > 0) {
@@ -108,6 +110,15 @@ async function runScheduledTasks(): Promise<void> {
     if (overdue > 0) logger.info({ overdue }, "Scheduler: invoices marked overdue");
   } catch (err) {
     logger.error({ err }, "Scheduler overdue error");
+  }
+
+  // Also done whenever quotes are listed; here so a quote nobody looks at
+  // expires too, before a reminder could go out about it.
+  try {
+    const expired = autoExpireQuotes();
+    if (expired > 0) logger.info({ expired }, "Scheduler: quotes expired");
+  } catch (err) {
+    logger.error({ err }, "Scheduler quote expiry error");
   }
 
   try {

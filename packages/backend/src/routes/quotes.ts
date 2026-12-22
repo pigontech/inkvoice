@@ -270,6 +270,9 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
             : 502;
       return c.json({ success: false, error: msg }, status);
     }
+    quoteService.recordQuoteSent(quote.id, [customerEmail, ...cc.cc]);
+  } else {
+    quoteService.recordQuoteSent(quote.id);
   }
 
   const updated = quoteService.getQuote(c.req.param("id"));

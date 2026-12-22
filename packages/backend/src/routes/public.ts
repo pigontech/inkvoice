@@ -294,8 +294,8 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
   }
 
   const settings = getAllSettings();
-  // Tags are the business's own labels, not for the customer.
-  const { tags: _tags, ...publicQuote } = quote;
+  // Tags are the business's own labels, and whom it emailed is its own affair.
+  const { tags: _tags, sent_to: _sentTo, ...publicQuote } = quote;
 
   return c.json({
     success: true,
@@ -315,10 +315,13 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
   });
 });
 
+const QUOTE_EXPIRED = { success: false, error: "This quote has expired", code: "QUOTE_EXPIRED" };
+
 publicRoutes.post("/quotes/:shareToken/accept", (c) => {
   const quote = quoteService.getQuoteByShareToken(c.req.param("shareToken"));
   if (!quote) return c.json({ success: false, error: "Quote not found" }, 404);
   if (quote.status === "accepted") return c.json({ success: true, data: { status: "accepted" } });
+  if (quote.status === "expired") return c.json(QUOTE_EXPIRED, 400);
 
   const updated = quoteService.acceptQuote(quote.id);
   if (!updated)
@@ -351,6 +354,7 @@ publicRoutes.post("/quotes/:shareToken/reject", (c) => {
   const quote = quoteService.getQuoteByShareToken(c.req.param("shareToken"));
   if (!quote) return c.json({ success: false, error: "Quote not found" }, 404);
   if (quote.status === "rejected") return c.json({ success: true, data: { status: "rejected" } });
+  if (quote.status === "expired") return c.json(QUOTE_EXPIRED, 400);
 
   const updated = quoteService.rejectQuote(quote.id);
   if (!updated)
