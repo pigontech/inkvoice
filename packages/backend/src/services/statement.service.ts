@@ -362,16 +362,26 @@ export function buildStatementData(
     };
   });
 
-  // Aging snapshot of currently-outstanding invoices, as of `to`.
+  // Aging as of `to`, like the closing balance: invoices issued later are left
+  // out, and payments made later don't count yet. An invoice settled by now was
+  // still open then only if something was paid on it later. Otherwise nothing
+  // is owed on it, even where an early-payment discount left its total unpaid.
   const agingRows = db
     .query(
-      `SELECT due_date, total, amount_paid, exchange_rate
-       FROM invoices
-       WHERE customer_id = ? AND deleted_at IS NULL
-         AND status IN ('sent', 'partially_paid', 'overdue')
-         AND (type = 'invoice' OR type IS NULL)`,
+      `SELECT due_date, total, amount_paid - paid_later AS amount_paid, exchange_rate
+       FROM (
+         SELECT i.due_date, i.total, i.exchange_rate, i.status,
+                COALESCE(i.amount_paid, 0) AS amount_paid,
+                (SELECT COALESCE(SUM(p.amount), 0) FROM payments p
+                 WHERE p.invoice_id = i.id AND p.payment_date > ?) AS paid_later
+         FROM invoices i
+         WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.issue_date <= ?
+           AND i.status NOT IN ('draft', 'voided')
+           AND (i.type = 'invoice' OR i.type IS NULL)
+       )
+       WHERE status IN ('sent', 'partially_paid', 'overdue') OR paid_later > 0`,
     )
-    .all(customerId) as AgingRow[];
+    .all(to, customerId, to) as AgingRow[];
   const buckets = agingBuckets(agingRows, to, labels);
   const agingTotalRaw = buckets.reduce((s, b) => s + b.raw, 0);
 

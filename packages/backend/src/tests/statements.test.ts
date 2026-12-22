@@ -128,6 +128,73 @@ describe("statement balance math", () => {
   });
 });
 
+describe("aging as of the end of the period", () => {
+  const november = (customerId: string) => {
+    const data = buildStatementData(customerId, "2026-11-01", "2026-11-30");
+    if (!data) throw new Error("no data");
+    return data;
+  };
+
+  test("an invoice issued after the period is left out", () => {
+    const cust = createCustomer({ name: "Later Invoice Co" });
+    makeInvoice(cust.id, "2026-11-10", 100);
+    makeInvoice(cust.id, "2026-12-03", 250);
+
+    const data = november(cust.id);
+    expect(data.closing_balance_raw).toBe(100);
+    expect(data.aging_total_raw).toBe(100);
+  });
+
+  test("a payment made after the period does not count yet, also on a paid invoice", () => {
+    const cust = createCustomer({ name: "Later Payment Co" });
+    const partly = makeInvoice(cust.id, "2026-11-05", 100);
+    recordPayment(partly.id, { amount: 30, payment_date: "2026-11-20" });
+    recordPayment(partly.id, { amount: 20, payment_date: "2026-12-02" });
+    const settled = makeInvoice(cust.id, "2026-11-06", 80);
+    recordPayment(settled.id, { amount: 80, payment_date: "2026-12-04" });
+    const settledInTime = makeInvoice(cust.id, "2026-11-07", 60);
+    recordPayment(settledInTime.id, { amount: 60, payment_date: "2026-11-30" });
+
+    const data = november(cust.id);
+    expect(data.closing_balance_raw).toBe(150);
+    expect(data.aging_total_raw).toBe(150);
+
+    // Counted up to a day after the payments, only what is open now is left.
+    const now = buildStatementData(cust.id, "2026-11-01", "2026-12-31");
+    expect(now?.closing_balance_raw).toBe(50);
+    expect(now?.aging_total_raw).toBe(50);
+  });
+
+  test("an early-payment discount is not debt, and one taken later was not taken yet", () => {
+    const discounted = (customerId: string, paidOn: string) => {
+      const inv = createInvoice({
+        customer_id: customerId,
+        issue_date: "2026-11-25",
+        currency: "USD",
+        cash_discount_type: "percentage",
+        cash_discount_value: 2,
+        cash_discount_days: 10,
+        items: [{ description: "Item", quantity: 1, unit_price: 100 }],
+      });
+      markSent(inv.id);
+      const paid = recordPayment(inv.id, {
+        amount: 98,
+        payment_date: paidOn,
+        apply_cash_discount: true,
+      });
+      expect(paid.success).toBe(true);
+    };
+    const inTime = createCustomer({ name: "Discount Co" });
+    discounted(inTime.id, "2026-11-28");
+    expect(november(inTime.id).aging_total_raw).toBe(0);
+
+    const later = createCustomer({ name: "Later Discount Co" });
+    discounted(later.id, "2026-12-02");
+    expect(november(later.id).closing_balance_raw).toBe(100);
+    expect(november(later.id).aging_total_raw).toBe(100);
+  });
+});
+
 describe("statement HTTP route", () => {
   test("GET returns print-ready HTML for the customer", async () => {
     const cust = createCustomer({ name: "Html Co", email: "html@example.com" });
