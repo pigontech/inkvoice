@@ -529,6 +529,18 @@ describe("when sending fails", () => {
     expect(reached()).toEqual(["fine"]);
   });
 
+  test("one that reached the customer's other addresses is not sent to them again", async () => {
+    schedule();
+    const { id } = owing("Half", { extra_emails: "books@client.example" });
+    answer = () => ({ success: false, error: "The mail server refused", cc_delivered: true });
+    expect(await processAllStatements()).toEqual({ sent: 0, errors: 1 });
+    expect(nextRun()).toBe("2027-01-01");
+    answer = () => undefined;
+    updateSettings({ statement_next_run_date: "2026-12-01" });
+    expect(await processAllStatements()).toEqual({ sent: 0, errors: 0 });
+    expect(listSentStatements(id)).toMatchObject([{ status: "failed" }]);
+  });
+
   test("three failures in a row end the run, and the others get their turn first", async () => {
     schedule();
     for (const name of ["Bad1", "Bad2", "Bad3", "Good"]) owing(name);

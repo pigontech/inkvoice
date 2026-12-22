@@ -73,6 +73,11 @@ test("a refused customer fails the send although a copy was taken", async () => 
   expect(await sendEmail({ ...email, to: "Gone@acme.test", cc: ["boss@acme.test"] })).toEqual({
     success: false,
     error: "The mail server refused Gone@acme.test",
+    cc_delivered: true,
+  });
+  expect(await sendEmail({ ...email, to: "gone@acme.test", bcc: ["archive@acme.test"] })).toEqual({
+    success: false,
+    error: "The mail server refused gone@acme.test",
   });
 });
 

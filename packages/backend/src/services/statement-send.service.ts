@@ -189,6 +189,7 @@ export async function sendStatement(
     return { success: false, error: "This statement has already been sent", status: 409 };
   }
   inFlight.add(logId);
+  let ccDelivered = false;
   try {
     const email = await statementEmail(customerId, opts);
     const result = await sendEmail({ to: first, cc, bcc: bccForSend(), ...email });
@@ -199,11 +200,16 @@ export async function sendStatement(
         db.run("DELETE FROM statement_log WHERE id = ?", [logId]);
         return { success: false, error, status: 400 };
       }
+      ccDelivered = !!result.cc_delivered;
       throw new Error(error);
     }
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
-    db.run("UPDATE statement_log SET status = 'failed', error = ? WHERE id = ?", [error, logId]);
+    // The customer's other addresses have it, so another try would send it to them twice.
+    db.run(
+      "UPDATE statement_log SET status = 'failed', error = ?, attempts = MAX(attempts, ?) WHERE id = ?",
+      [error, ccDelivered ? MAX_ATTEMPTS : 0, logId],
+    );
     return { success: false, error, status: 502 };
   } finally {
     inFlight.delete(logId);

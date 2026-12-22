@@ -56,7 +56,14 @@ export interface OutgoingEmail {
   attachments?: Array<{ filename: string; content: Buffer | Uint8Array; contentType: string }>;
 }
 
-export type SendEmailResult = { success: true } | { success: false; error: string };
+export type SendEmailResult =
+  | { success: true }
+  | {
+      success: false;
+      error: string;
+      /** Only the main address was refused: someone in CC has the email. */
+      cc_delivered?: true;
+    };
 
 export interface FallbackMailSender {
   /** Whether a message could be delivered now without an SMTP server. */
@@ -214,7 +221,11 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
       (typeof r === "string" ? r : r.address).toLowerCase(),
     );
     sent = refused.some((address) => opts.to.toLowerCase().includes(address))
-      ? { success: false, error: `The mail server refused ${opts.to}` }
+      ? {
+          success: false,
+          error: `The mail server refused ${opts.to}`,
+          ...(opts.cc?.some((cc) => !refused.includes(cc.toLowerCase())) && { cc_delivered: true }),
+        }
       : { success: true };
   } catch (err) {
     sent = { success: false, error: err instanceof Error ? err.message : "Failed to send email" };
