@@ -3,7 +3,7 @@ import { getDb } from "../database/connection";
 import { todayIso, toIsoDate } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
-import { createInvoice, finaliseForSending, getInvoice } from "./invoice.service";
+import { copyLines, createInvoice, finaliseForSending, getInvoice } from "./invoice.service";
 import { sendInvoiceEmail } from "./invoice-send.service";
 
 export interface RecurringInvoice {
@@ -292,6 +292,7 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
       [nextRunDate, newStatus, recurringId, recurring.next_run_date],
     );
     if (claim.changes !== 1) return null;
+    // Without the service date: each run bills a new supply.
     return createInvoice({
       customer_id: recurring.customer_id,
       issue_date: today,
@@ -301,20 +302,17 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
       notes: template.notes,
       payment_terms: template.payment_terms,
       currency: template.currency,
+      locale: template.locale,
       discount_type: template.discount_type,
       discount_value: template.discount_value,
+      cash_discount_type: template.cash_discount_type,
+      cash_discount_value: template.cash_discount_value,
+      cash_discount_days: template.cash_discount_days,
       template_id: template.template_id,
       email_to: template.email_to,
-      items: template.items.map((item) => ({
-        product_id: item.product_id,
-        description: item.description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        unit: item.unit,
-        tax_id: item.tax_id,
-        tax_rate: item.tax_rate,
-        sort_order: item.sort_order,
-      })),
+      prices_include_tax: !!template.prices_include_tax,
+      tags: template.tags,
+      items: copyLines(template),
     });
   })();
   if (!newInvoice) return null;

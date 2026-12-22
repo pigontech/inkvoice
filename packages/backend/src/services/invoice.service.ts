@@ -554,7 +554,7 @@ export function entryLines(
 }
 
 /** A stored invoice's lines as createInvoice takes them, for a copy of the invoice. */
-function copyLines(invoice: InvoiceWithItems) {
+export function copyLines(invoice: InvoiceWithItems) {
   return entryLines(invoice.items, !!invoice.prices_include_tax);
 }
 
@@ -1192,6 +1192,9 @@ export function duplicateInvoice(id: string): InvoiceWithItems | null {
     locale: existing.locale,
     discount_type: existing.discount_type,
     discount_value: existing.discount_value,
+    cash_discount_type: existing.cash_discount_type,
+    cash_discount_value: existing.cash_discount_value,
+    cash_discount_days: existing.cash_discount_days,
     template_id: existing.template_id,
     email_to: existing.email_to,
     prices_include_tax: !!existing.prices_include_tax,
