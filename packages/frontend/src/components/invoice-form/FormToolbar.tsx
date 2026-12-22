@@ -68,12 +68,13 @@ export function PhoneActionBar({ total, children }: { total: string; children: R
   useBottomBar();
 
   return (
-    <div className="sticky -bottom-6 z-20 -mx-4 -mb-6 mt-6 flex items-center gap-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
-      <div className="min-w-0 flex-1">
+    <div className="sticky -bottom-6 z-20 -mx-4 -mb-6 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+      {/* Where the total has no room beside the buttons, they go below it. */}
+      <div className="flex-1 whitespace-nowrap">
         <div className="text-xs text-muted-foreground">{t("common.total")}</div>
         <div className="text-lg leading-6 font-bold tabular-nums">{total}</div>
       </div>
-      {children}
+      <div className="ml-auto flex items-center gap-2">{children}</div>
     </div>
   );
 }
