@@ -9,6 +9,7 @@ import {
   previewBackupImport,
   runBackupImport,
 } from "../services/backup-import.service";
+import { disputeInvoice, endDispute } from "../services/dispute.service";
 import {
   checkEinvoice,
   deleteEinvoiceRecord,
@@ -101,6 +102,7 @@ invoices.get("/", requirePermission("invoices", "read"), (c) => {
     type,
     updated_since,
     tags,
+    disputed: c.req.query("disputed") === "true",
     page,
     limit,
   });
@@ -115,6 +117,7 @@ invoices.get("/counts", requirePermission("invoices", "read"), (c) => {
     to: c.req.query("to"),
     search: c.req.query("search"),
     tags: c.req.query("tags"),
+    disputed: c.req.query("disputed") === "true",
   });
   return c.json({ success: true, data });
 });
@@ -255,6 +258,12 @@ const invoiceCsvColumns: CsvColumn<InvoiceRow>[] = [
   { header: "Total", key: "total" },
   { header: "Currency", key: "currency" },
   { header: "Created", key: "created_at" },
+  { header: "Disputed Since", key: "disputed_at" },
+  {
+    header: "Written Off",
+    key: "written_off_amount",
+    formatter: (amount) => (amount ? String(amount) : ""),
+  },
 ];
 
 invoices.get("/export/csv", requirePermission("invoices", "export"), (c) => {
@@ -266,6 +275,7 @@ invoices.get("/export/csv", requirePermission("invoices", "export"), (c) => {
     to: c.req.query("to"),
     search: c.req.query("search"),
     tags: c.req.query("tags"),
+    disputed: c.req.query("disputed") === "true",
   });
 
   const headers = csvHeaders(`invoices-${todayIso()}.csv`);
@@ -663,6 +673,19 @@ invoices.post("/:id/write-off", requirePermission("invoices", "void"), async (c)
 
 invoices.delete("/:id/write-off", requirePermission("invoices", "void"), (c) => {
   const data = undoWriteOff(c.req.param("id"), signedIn(c));
+  return c.json({ success: true, data });
+});
+
+const disputeSchema = z.object({ note: z.string().trim().max(500).nullish() });
+
+invoices.post("/:id/dispute", requirePermission("invoices", "update"), async (c) => {
+  const { note } = disputeSchema.parse(await c.req.json().catch(() => ({})));
+  const data = disputeInvoice(c.req.param("id"), note ?? null, signedIn(c));
+  return c.json({ success: true, data });
+});
+
+invoices.delete("/:id/dispute", requirePermission("invoices", "update"), (c) => {
+  const data = endDispute(c.req.param("id"), signedIn(c));
   return c.json({ success: true, data });
 });
 

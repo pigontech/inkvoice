@@ -48,6 +48,9 @@ export interface Invoice {
   written_off_at: string | null;
   written_off_amount: number;
   write_off_note: string | null;
+  /** Since when the customer contests the invoice (ISO date), null when they don't. */
+  disputed_at: string | null;
+  dispute_note: string | null;
   total: number;
   amount_paid: number;
   notes: string | null;

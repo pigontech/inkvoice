@@ -163,15 +163,16 @@ const CLOSING_BALANCE = `(
 
 /**
  * Whether an invoice `i` can be the reason to send a statement. One written
- * off as a bad debt cannot, although the statement still lists it as open.
+ * off as a bad debt or in dispute cannot, although a statement that goes out
+ * for another invoice still lists it as open.
  */
-const GIVES_REASON = "i.status != 'written_off'";
+const GIVES_REASON = "i.status != 'written_off' AND i.disputed_at IS NULL";
 
-/** An invoice on the statement that is still owed today. */
+/** An invoice on the statement that is still owed today, and gives a reason to send it. */
 const stillOwed = (condition = "") => `EXISTS (
   SELECT 1 FROM invoices i
   WHERE i.customer_id = c.id AND i.deleted_at IS NULL AND i.issue_date <= $to
-    AND i.status IN ('sent', 'partially_paid', 'overdue')
+    AND i.status IN ('sent', 'partially_paid', 'overdue') AND ${GIVES_REASON}
     AND (i.type = 'invoice' OR i.type IS NULL) ${condition}
     AND ${OPEN_AMOUNT} > 0)`;
 

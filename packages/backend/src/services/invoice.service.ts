@@ -34,6 +34,7 @@ import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } fro
 import { OPEN_AMOUNT, openAmount, openAmounts } from "./open-amount";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import {
+  NO_DISPUTE,
   NO_WRITE_OFF,
   type Payment,
   recalculateInvoicePayments,
@@ -65,6 +66,8 @@ interface InvoiceFilterParams {
   tags?: string;
   /** ISO timestamp; returns only rows changed at/after it (integration polling). */
   updated_since?: string;
+  /** Only the invoices marked as disputed. */
+  disputed?: boolean;
 }
 
 interface InvoiceListParams extends InvoiceFilterParams {
@@ -134,6 +137,7 @@ function buildInvoiceFilters(params: InvoiceFilterParams): {
     conditions.push("i.status = ?");
     queryParams.push(params.status);
   }
+  if (params.disputed) conditions.push("i.disputed_at IS NOT NULL");
   if (params.customer_id) {
     conditions.push("i.customer_id = ?");
     queryParams.push(params.customer_id);
@@ -270,6 +274,7 @@ export function countInvoices(
     to: params.to,
     search: params.search,
     tags: params.tags,
+    disputed: params.disputed,
   });
   const rows = db
     .query(
@@ -990,7 +995,7 @@ export function voidInvoice(id: string): InvoiceWithItems | null {
 
   db.run(
     `UPDATE invoices SET status = 'voided', is_published = 0, updated_at = datetime('now'),
-       ${NO_WRITE_OFF} WHERE id = ?`,
+       ${NO_WRITE_OFF}, ${NO_DISPUTE} WHERE id = ?`,
     [id],
   );
   if (existing.type === "credit_note") creditNoteChanged(existing, BY_SYSTEM);
@@ -1041,7 +1046,10 @@ export function settleInvoice(
     });
     if (recorded.success) payment = recorded.data;
   } else {
-    db.run("UPDATE invoices SET status = 'paid', updated_at = datetime('now') WHERE id = ?", [id]);
+    db.run(
+      `UPDATE invoices SET status = 'paid', updated_at = datetime('now'), ${NO_DISPUTE} WHERE id = ?`,
+      [id],
+    );
   }
 
   const invoice = getInvoice(id);

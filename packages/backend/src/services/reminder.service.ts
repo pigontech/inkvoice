@@ -301,6 +301,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
          LEFT JOIN customers c ON i.customer_id = c.id
          WHERE i.status IN ('sent', 'partially_paid', 'overdue')
            AND i.deleted_at IS NULL
+           AND i.disputed_at IS NULL
            AND i.due_date = ?
            AND ${OPEN_AMOUNT} > 0
            AND (c.email IS NOT NULL OR i.email_to IS NOT NULL)

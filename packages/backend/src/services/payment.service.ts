@@ -40,6 +40,9 @@ export type RecordPaymentResult =
 export const NO_WRITE_OFF = `write_off_kind = NULL, written_off_at = NULL,
   written_off_amount = 0, write_off_note = NULL`;
 
+/** SQL that takes the dispute mark off an invoice, for the SET of an UPDATE. */
+export const NO_DISPUTE = "disputed_at = NULL, dispute_note = NULL";
+
 /**
  * Brings what an invoice was paid, what is written off on it and its status up
  * to date, after its payments, its credit notes or its write-off changed.
@@ -47,7 +50,8 @@ export const NO_WRITE_OFF = `write_off_kind = NULL, written_off_at = NULL,
  *
  * A bad debt is always all that is still open. A small difference settles the
  * invoice, so it shrinks when a part of it is paid after all, and goes once
- * more than that is open again. Neither outlives the rest it stood for.
+ * more than that is open again. Neither outlives the rest it stood for, and a
+ * dispute ends when nothing is open or the rest is written off.
  */
 export function recalculateInvoicePayments(invoiceId: string): boolean {
   const db = getDb();
@@ -99,9 +103,11 @@ export function recalculateInvoicePayments(invoiceId: string): boolean {
     // Credited in full without a payment: the status stays.
   }
 
+  const disputable = open > 0 && newStatus !== "written_off";
   db.run(
     `UPDATE invoices SET amount_paid = ?, status = ?, updated_at = datetime('now'),
-       ${writtenOff > 0 ? "written_off_amount = ?" : NO_WRITE_OFF} WHERE id = ?`,
+       ${writtenOff > 0 ? "written_off_amount = ?" : NO_WRITE_OFF}
+       ${disputable ? "" : `, ${NO_DISPUTE}`} WHERE id = ?`,
     writtenOff > 0
       ? [amountPaid, newStatus, writtenOff, invoiceId]
       : [amountPaid, newStatus, invoiceId],

@@ -37,8 +37,9 @@ const FEE_LINE: Record<string, string> = {
  *   late_fee_grace_days number of days after due_date before a fee applies
  *   late_fee_frequency  "once" | "monthly"
  *
- * An invoice with nothing left open gets none. A percentage is taken from the
- * total less issued credit notes; payments do not lower it.
+ * An invoice with nothing left open gets none, nor does a disputed one. A
+ * percentage is taken from the total less issued credit notes; payments do not
+ * lower it.
  *
  * The fee is added as a non-taxable line item, in the language of the invoice,
  * the customer or the workspace, and the invoice totals are recomputed from its
@@ -74,6 +75,7 @@ export function applyLateFees(): number {
          AND i.due_date IS NOT NULL
          AND i.due_date <= ?
          AND i.late_fee_blocked = 0
+         AND i.disputed_at IS NULL
          AND (i.late_fee_next_date IS NULL OR i.late_fee_next_date <= ?)
          AND ${OPEN_AMOUNT} > 0`,
     )
@@ -162,6 +164,18 @@ export function applyLateFees(): number {
   }
 
   return applied;
+}
+
+/**
+ * Starts the grace period of an invoice again, after a dispute kept fees off
+ * it: the next one is a day away at least, or later when it already was.
+ */
+export function restartLateFeeGrace(invoiceId: string): void {
+  const graceDays = parseInt(getAllSettings().late_fee_grace_days || "0", 10) || 0;
+  getDb().run(
+    "UPDATE invoices SET late_fee_next_date = MAX(COALESCE(late_fee_next_date, ''), ?) WHERE id = ?",
+    [addDaysIso(todayIso(), Math.max(1, graceDays)), invoiceId],
+  );
 }
 
 function addDaysIso(from: string, days: number): string {

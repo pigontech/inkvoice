@@ -224,6 +224,11 @@ export async function attemptAutoBill(
     };
   }
 
+  // Not while the customer contests it, and no payment link by email either.
+  if (invoice.disputed_at) {
+    return { status: "skipped", errorCode: "invoice_disputed", emailedPaymentLink: false };
+  }
+
   // Never charge a saved card for what a credit note already took off.
   const balanceDue = invoice.open_amount;
   if (balanceDue <= 0) {
@@ -419,6 +424,8 @@ export async function processAutoBillRetries(): Promise<{
       `SELECT invoice_id, recurring_id, MAX(attempt_no) AS attempt_no
        FROM auto_bill_attempts
        WHERE next_retry_at IS NOT NULL AND next_retry_at <= ?
+         -- A retry that comes due during a dispute waits for its end.
+         AND invoice_id NOT IN (SELECT id FROM invoices WHERE disputed_at IS NOT NULL)
        GROUP BY invoice_id`,
     )
     .all(now) as { invoice_id: string; recurring_id: string | null; attempt_no: number }[];
