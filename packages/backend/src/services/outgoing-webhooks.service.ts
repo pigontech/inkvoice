@@ -142,7 +142,7 @@ function formatPayload(
         currency?: string;
         customer_name?: string;
       };
-      message = `:moneybag: Invoice *${inv.invoice_number ?? ""}* paid by *${inv.customer_name ?? ""}* — ${inv.total ?? ""} ${inv.currency ?? ""}`;
+      message = `:moneybag: Invoice *${inv.invoice_number ?? ""}* paid by *${inv.customer_name ?? ""}*: ${inv.total ?? ""} ${inv.currency ?? ""}`;
     } else if (event_type === "invoice.sent") {
       const inv = data as { invoice_number?: string; customer_name?: string };
       message = `:envelope: Invoice *${inv.invoice_number ?? ""}* sent to *${inv.customer_name ?? ""}*`;

@@ -180,9 +180,7 @@ describe("dispatchEvent", () => {
       });
 
       const parsed = JSON.parse(capturedBody);
-      expect(typeof parsed.text).toBe("string");
-      expect(parsed.text).toContain("INV-002");
-      expect(parsed.text).toContain("Acme");
+      expect(parsed.text).toBe(":moneybag: Invoice *INV-002* paid by *Acme*: 250 USD");
     } finally {
       global.fetch = realFetch;
     }
