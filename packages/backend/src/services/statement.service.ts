@@ -1,7 +1,7 @@
 import Mustache from "mustache";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
-import { companyAddressText } from "../utils/company-details";
+import { companyAddressText, countryName } from "../utils/company-details";
 import { formatCurrency, round2 } from "../utils/currency";
 import { formatDateStr, todayIso } from "../utils/date";
 import { escapeLines, escapeMultiline, withDocumentCsp } from "../utils/html";
@@ -350,7 +350,6 @@ export function buildStatementData(
     description: string;
     delta: number;
     isCharge: boolean;
-    isPayment: boolean;
   };
   const txns: Txn[] = [];
   for (const d of docs) {
@@ -364,7 +363,6 @@ export function buildStatementData(
       description: isCredit ? labels.credit_note : labels.invoice,
       delta: base,
       isCharge: !isCredit,
-      isPayment: false,
     });
   }
   for (const p of payments) {
@@ -377,7 +375,6 @@ export function buildStatementData(
       description: labels[p.kind],
       delta: -base,
       isCharge: false,
-      isPayment: true,
     });
   }
   txns.sort((a, b) =>
@@ -426,7 +423,7 @@ export function buildStatementData(
     customer.address_line2,
     [customer.postal_code, customer.city].filter(Boolean).join(" "),
     customer.state,
-    customer.country,
+    countryName(customer.country, lang),
   ]);
 
   return {
@@ -441,7 +438,7 @@ export function buildStatementData(
       name: settings.company_name || "",
       email: settings.company_email || "",
       phone: settings.company_phone || "",
-      address: escapeMultiline(companyAddressText(settings, localeOverride || "en-US")),
+      address: escapeMultiline(companyAddressText(settings, lang)),
       tax_id: settings.company_tax_id || "",
       logo: settings.company_logo || "",
     },

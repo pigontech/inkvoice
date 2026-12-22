@@ -3,7 +3,7 @@
 // templates use). Kept as an in-code template rather than a DB `templates` row
 // so it never appears in the invoice template picker.
 export const STATEMENT_TEMPLATE = `<!doctype html>
-<html>
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8" />
 <title>Statement — {{customer.name}}</title>

@@ -366,6 +366,18 @@ describe("statement HTTP route", () => {
     expect(html).toContain("<table");
   });
 
+  test.each([
+    ["tr-TR", "tr", "Almanya"],
+    ["de-DE", "de", "Deutschland"],
+    // There are no Italian labels, so all of it is in English.
+    ["it-IT", "en", "Germany"],
+  ])("the document for %s is in %s, with the country by name", async (language, lang, country) => {
+    const { id } = createCustomer({ name: "Country Co", country: "DE", language });
+    const html = await (await authed(`/api/v1/customers/${id}/statement`)).text();
+    expect(html).toContain(`<html lang="${lang}">`);
+    expect(html).toContain(`${country}<br/>`);
+  });
+
   test("GET returns 404 for an unknown customer", async () => {
     const res = await authed("/api/v1/customers/nope/statement");
     expect(res.status).toBe(404);
