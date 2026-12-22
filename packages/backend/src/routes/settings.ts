@@ -560,12 +560,18 @@ settings.get("/update-check", async (c) => {
   return c.json({ success: true, data: await getUpdateCheck() });
 });
 
-// Who the statement schedule would reach now, for the choices in the form
-// (?frequency=weekly&filter=overdue), and how its latest run went.
+// Who the statement schedule would reach now and when it runs next, for the
+// choices in the form (?frequency=weekly&day=1&filter=overdue), and how its
+// latest run went.
 settings.get("/statement-schedule", (c) => {
-  const frequency = c.req.query("frequency");
-  const filter = c.req.query("filter");
-  return c.json({ success: true, data: statementScheduleStatus({ frequency, filter }) });
+  const choices: Record<string, string> = {};
+  for (const name of ["frequency", "day", "filter"]) {
+    const value = c.req.query(name);
+    if (value) choices[`statement_auto_${name}`] = value;
+  }
+  const error = statementScheduleError({ ...getAllSettings(), ...choices });
+  if (error) return c.json({ success: false, error }, 400);
+  return c.json({ success: true, data: statementScheduleStatus(choices) });
 });
 
 // What is still missing in the workspace's own Stripe account before SEPA

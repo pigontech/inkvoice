@@ -1,5 +1,6 @@
 import type { EinvoiceIssue } from "@/lib/einvoice-issues";
 import type { ReleaseNotes } from "@/lib/release-notes";
+import type { SentStatement } from "@/lib/statement-log";
 import type { UpdateCheck } from "@/lib/update-check";
 
 const API_BASE = "/api/v1";
@@ -181,6 +182,21 @@ export interface EmailDraft {
   pdf_file?: { name: string } | null;
   /** The global BCC setting the send will add; empty when none is set. */
   global_bcc?: string[];
+}
+
+/** Who automatic statements would reach, when they go out next, and how the latest run went. */
+export interface StatementScheduleStatus {
+  preview: { from: string; to: string; customers: number; without_email: number };
+  next_run: string;
+  last_run: {
+    date: string;
+    from: string;
+    to: string;
+    sent: number;
+    failed: number;
+    /** The first five. */
+    failed_customers: { id: string; name: string }[];
+  } | null;
 }
 
 export interface SepaSetupCheck {
@@ -1219,6 +1235,13 @@ export const api = {
     request<{ success: boolean; data: { message: string } }>(
       `/customers/${customerId}/statement/send`,
       { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  listSentStatements: (customerId: string) =>
+    request<{ success: boolean; data: SentStatement[] }>(`/customers/${customerId}/statements`),
+  getStatementSchedule: (choices: { frequency: string; day: string; filter: string }) =>
+    request<{ success: boolean; data: StatementScheduleStatus }>(
+      `/settings/statement-schedule?${new URLSearchParams(choices)}`,
     ),
 
   // Client Portal

@@ -617,13 +617,21 @@ describe("what Settings shows", () => {
     invoice(notYet.id, "2026-11-10", 100, { due_date: "2026-12-24" });
     expect(await status()).toEqual({
       preview: { from: "2026-11-01", to: "2026-11-30", customers: 2, without_email: 1 },
+      next_run: "2027-01-01",
       last_run: null,
     });
     expect((await status("?filter=overdue")).preview.customers).toBe(1);
-    expect((await status("?frequency=weekly")).preview).toMatchObject({
-      from: "2026-11-23",
-      to: "2026-11-29",
-    });
+    const weekly = await status("?frequency=weekly&day=5");
+    expect(weekly.preview).toMatchObject({ from: "2026-11-23", to: "2026-11-29" });
+    expect(weekly.next_run).toBe("2026-12-04");
+    expect((await call("GET", "/settings/statement-schedule?day=31")).status).toBe(400);
+  });
+
+  test("the date a run is due on, also while it is still going", async () => {
+    schedule();
+    expect((await status()).next_run).toBe("2026-12-01");
+    expect((await status("?filter=overdue")).next_run).toBe("2026-12-01");
+    expect((await status("?day=2")).next_run).toBe("2026-12-02");
   });
 
   test("how the last run went, until a failed one is sent by hand", async () => {

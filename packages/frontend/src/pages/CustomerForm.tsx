@@ -13,6 +13,7 @@ import { TagInput } from "@/components/shared/TagInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
@@ -123,6 +124,7 @@ export default function CustomerForm({ onSave }: Props) {
     language: "",
     default_template_id: "",
     currency: "",
+    statement_auto: true,
     tags: [] as string[],
   });
 
@@ -197,6 +199,7 @@ export default function CustomerForm({ onSave }: Props) {
           language: d.language || "",
           default_template_id: d.default_template_id || "",
           currency: d.currency || "",
+          statement_auto: d.statement_auto !== 0,
           tags: d.tags || [],
         };
         setForm(loaded);
@@ -314,6 +317,20 @@ export default function CustomerForm({ onSave }: Props) {
               ))}
             </NativeSelect>
           </FormField>
+
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox
+              checked={form.statement_auto}
+              onCheckedChange={(checked) => setForm({ ...form, statement_auto: checked === true })}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="block">{t("customers.statement_auto")}</span>
+              <span className="block text-xs text-muted-foreground">
+                {t("customers.statement_auto_hint")}
+              </span>
+            </span>
+          </label>
         </CardContent>
       </Card>
 

@@ -11,6 +11,7 @@ import { EmailTemplates } from "@/components/settings/EmailTemplates";
 import { NumberPatternField } from "@/components/settings/NumberPatternField";
 import { KeysBadge, SetupBlock } from "@/components/settings/PaymentSetup";
 import { PrintedTextField } from "@/components/settings/PrintedTextField";
+import { StatementScheduleCard } from "@/components/settings/StatementScheduleCard";
 import { ApiTokensCard } from "@/components/shared/ApiTokensCard";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
@@ -2003,6 +2004,12 @@ export default function Settings() {
               number_format: settings.number_format,
               date_format: settings.date_format,
             }}
+          />
+
+          <StatementScheduleCard
+            settings={settings}
+            saved={saved}
+            onChange={(values) => setSettings({ ...settings, ...values })}
           />
 
           <Card className="mt-4">

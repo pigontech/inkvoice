@@ -1,9 +1,10 @@
 import { Banknote, Clock, FileText, Pencil, Receipt } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerStatementDialog } from "@/components/customers/CustomerStatementDialog";
+import { SentStatementsCard } from "@/components/customers/SentStatementsCard";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -24,6 +25,7 @@ import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { sumOutstanding } from "@/lib/outstanding";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
+import type { SentStatement } from "@/lib/statement-log";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -39,6 +41,7 @@ export default function CustomerView() {
   const [customer, setCustomer] = useState<any | null>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [statementOpen, setStatementOpen] = useState(false);
+  const [statementLog, setStatementLog] = useState<SentStatement[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[]>([]);
   const [removingMethodId, setRemovingMethodId] = useState<string | null>(null);
   const [removingMethod, setRemovingMethod] = useState(false);
@@ -46,6 +49,10 @@ export default function CustomerView() {
   const baseCurrency = useSettingsStore(
     (s) => s.settings.base_currency || s.settings.currency || "USD",
   );
+
+  const loadStatementLog = useCallback(() => {
+    if (id) api.listSentStatements(id).then((r) => setStatementLog(r.data));
+  }, [id]);
 
   useEffect(() => {
     if (!id) return;
@@ -62,7 +69,8 @@ export default function CustomerView() {
     });
     api.listInvoices({ customer_id: id, limit: "50" }).then((r) => setInvoices(r.data.items));
     api.getCustomerPaymentMethods(id).then((r) => setPaymentMethods(r.data));
-  }, [id]);
+    loadStatementLog();
+  }, [id, loadStatementLog]);
 
   const handleRemoveMethod = async () => {
     if (!id || !removingMethodId) return;
@@ -101,15 +109,15 @@ export default function CustomerView() {
     customer.country,
   ].filter(Boolean);
 
+  // The main address first.
+  const emails = [customer.email, ...(parseAddressList(customer.extra_emails ?? "") ?? [])].filter(
+    Boolean,
+  );
+
   const contactRows: Array<[string, string]> = [
     [t("customers.contact_person"), customer.contact_person],
-    [
-      t("customers.email"),
-      // One per line, the main address first.
-      [customer.email, ...(parseAddressList(customer.extra_emails ?? "") ?? [])]
-        .filter(Boolean)
-        .join("\n"),
-    ],
+    // One per line.
+    [t("customers.email"), emails.join("\n")],
     [t("customers.phone"), customer.phone],
     [t("customers.tax_id"), customer.tax_id],
   ].filter((row): row is [string, string] => !!row[1]);
@@ -144,7 +152,8 @@ export default function CustomerView() {
           open={statementOpen}
           onOpenChange={setStatementOpen}
           customerId={id}
-          customerEmail={customer.email ?? null}
+          customerEmails={emails}
+          onSent={loadStatementLog}
         />
       )}
 
@@ -178,6 +187,15 @@ export default function CustomerView() {
               )}
             </CardContent>
           </Card>
+
+          {id && (
+            <SentStatementsCard
+              customerId={id}
+              log={statementLog}
+              canSend={emails.length > 0}
+              onSent={loadStatementLog}
+            />
+          )}
 
           <Card>
             <CardHeader>

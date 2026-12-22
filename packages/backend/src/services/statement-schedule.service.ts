@@ -283,6 +283,8 @@ export async function processAllStatements(
 export interface StatementScheduleStatus {
   /** Who would get a statement if they went out now, for the last full period. */
   preview: Period & { customers: number; without_email: number };
+  /** When the first ones go out once these choices are saved and on. */
+  next_run: string;
   /** The latest run, still going or done; null before the first. */
   last_run:
     | (Period & {
@@ -295,21 +297,18 @@ export interface StatementScheduleStatus {
     | null;
 }
 
-/** What Settings shows about the schedule, for the choices in its form. */
-export function statementScheduleStatus(
-  choices: Record<string, string | undefined>,
-): StatementScheduleStatus {
+/** What Settings shows about the schedule, with the choices in its form over the stored ones. */
+export function statementScheduleStatus(choices: Record<string, string>): StatementScheduleStatus {
   const settings = getAllSettings();
-  const { filter, frequency } = readSchedule({
-    statement_auto_frequency: choices.frequency ?? settings.statement_auto_frequency,
-    statement_auto_filter: choices.filter ?? settings.statement_auto_filter,
-  });
+  const chosen = { ...settings, ...choices, statement_auto_enabled: "true" };
+  const { filter, frequency, nextRun } = readSchedule(chosen);
+  const next_run = nextRunAfterSave(settings, chosen) ?? nextRun;
   const period = lastFullPeriod(frequency, todayIso());
   const matching = matchingCustomers(filter, period);
   const customers = matching.filter(hasAddress).length;
   const preview = { ...period, customers, without_email: matching.length - customers };
 
-  if (!settings.statement_last_run) return { preview, last_run: null };
+  if (!settings.statement_last_run) return { preview, next_run, last_run: null };
   const run = JSON.parse(settings.statement_last_run) as Period & { date: string };
   const db = getDb();
   const { sent } = db
@@ -332,6 +331,7 @@ export function statementScheduleStatus(
     .all({ $from: run.from, $to: run.to }) as { id: string; name: string }[];
   return {
     preview,
+    next_run,
     last_run: { ...run, sent, failed: failed.length, failed_customers: failed.slice(0, 5) },
   };
 }

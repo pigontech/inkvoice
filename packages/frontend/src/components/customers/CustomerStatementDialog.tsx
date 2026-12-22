@@ -36,12 +36,16 @@ export function CustomerStatementDialog({
   open,
   onOpenChange,
   customerId,
-  customerEmail,
+  customerEmails,
+  onSent,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   customerId: string;
-  customerEmail: string | null;
+  /** All the addresses the statement goes to, the main one first. */
+  customerEmails: string[];
+  /** A send went through or failed, and is in the customer's log. */
+  onSent?: () => void;
 }) {
   const { t } = useTranslation();
   const periodsId = useId();
@@ -132,6 +136,7 @@ export function CustomerStatementDialog({
       toast.error(formatApiError(err, t));
     } finally {
       setSending(false);
+      onSent?.();
     }
   };
 
@@ -220,8 +225,8 @@ export function CustomerStatementDialog({
 
         {canEmail && (
           <p className="text-xs text-muted-foreground">
-            {customerEmail
-              ? t("statements.email_to", { email: customerEmail })
+            {customerEmails.length > 0
+              ? t("statements.email_to", { email: customerEmails.join(", ") })
               : t("statements.no_email")}
           </p>
         )}
@@ -237,7 +242,10 @@ export function CustomerStatementDialog({
             </Button>
           )}
           {canEmail && (
-            <Button onClick={handleEmail} disabled={sending || !customerEmail || !valid}>
+            <Button
+              onClick={handleEmail}
+              disabled={sending || customerEmails.length === 0 || !valid}
+            >
               <Mail className="h-4 w-4" />
               {sending ? t("common.loading") : t("statements.email")}
             </Button>
