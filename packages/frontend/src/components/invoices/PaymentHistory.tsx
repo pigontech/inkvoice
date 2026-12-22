@@ -29,6 +29,10 @@ interface Payment {
   reference: string | null;
   notes: string | null;
   confirmation: PaymentConfirmation | null;
+  /** Set when the payment is part of one that covered several invoices. */
+  payment_group_id?: string | null;
+  group_total?: number | null;
+  group_invoices?: { id: string; invoice_number: string; amount: number }[];
 }
 
 interface Props {
@@ -79,6 +83,10 @@ export function PaymentHistory({
     credit: t("record_payment.method_credit"),
     other: t("record_payment.method_other"),
   };
+
+  const deleting_payment = payments.find((p) => p.id === deleteId);
+  // Only a payment that still covers other invoices offers to delete them too.
+  const grouped = (deleting_payment?.group_invoices?.length ?? 0) > 0;
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -161,7 +169,19 @@ export function PaymentHistory({
                     {formatDate(p.payment_date)}
                   </TableCell>
                   <TableCell>{METHOD_LABELS[p.method] || p.method}</TableCell>
-                  <TableCell className="text-muted-foreground">{p.reference || "-"}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {p.reference || "-"}
+                    {(p.group_invoices?.length ?? 0) > 0 && p.group_total != null && (
+                      <div className="text-xs">
+                        {t("group_payment.also_covers", {
+                          total: formatCurrency(p.group_total, currency),
+                          invoices: (p.group_invoices ?? [])
+                            .map((g) => g.invoice_number)
+                            .join(", "),
+                        })}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums font-medium">
                     {formatCurrency(p.amount, currency)}
                   </TableCell>
@@ -224,8 +244,17 @@ export function PaymentHistory({
           if (!open) setDeleteId(null);
         }}
         title={t("payment_history.delete_title")}
-        description={t("payment_history.delete_description")}
-        confirmLabel={t("common.delete")}
+        description={
+          grouped
+            ? t("group_payment.delete_description", {
+                total: formatCurrency(deleting_payment?.group_total ?? 0, currency),
+                invoices: (deleting_payment?.group_invoices ?? [])
+                  .map((g) => g.invoice_number)
+                  .join(", "),
+              })
+            : t("payment_history.delete_description")
+        }
+        confirmLabel={grouped ? t("group_payment.delete_from_all") : t("common.delete")}
         variant="destructive"
         onConfirm={handleDelete}
         loading={deleting}

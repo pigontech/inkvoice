@@ -11,7 +11,7 @@ import { round2 } from "../utils/currency";
 import { openStatus } from "../utils/invoice-status";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
-import { openAmount } from "./open-amount";
+import { OPEN_AMOUNT, openAmount } from "./open-amount";
 
 export interface Payment {
   id: string;
@@ -21,7 +21,14 @@ export interface Payment {
   method: string;
   reference: string | null;
   notes: string | null;
+  payment_group_id: string | null;
   created_at: string;
+}
+
+/** A payment as listed on an invoice: when it covers several invoices, the group's total and the others. */
+export interface PaymentWithGroup extends Payment {
+  group_total: number | null;
+  group_invoices: { id: string; invoice_number: string; amount: number }[];
 }
 
 /** The note on a payment that came through PayPal, which is stored as a card payment. */
@@ -283,48 +290,258 @@ export function logUnrecordedGatewayPayment(details: {
   });
 }
 
-export function listPayments(invoiceId: string): Payment[] {
+export function listPayments(invoiceId: string): PaymentWithGroup[] {
   const db = getDb();
-  return db
+  const rows = db
     .query(
       "SELECT * FROM payments WHERE invoice_id = ? ORDER BY payment_date DESC, created_at DESC",
     )
     .all(invoiceId) as Payment[];
+  return rows.map((p) => {
+    if (!p.payment_group_id) return { ...p, group_total: null, group_invoices: [] };
+    const members = db
+      .query(
+        `SELECT i.id, i.invoice_number, p.amount
+         FROM payments p JOIN invoices i ON i.id = p.invoice_id
+         WHERE p.payment_group_id = ? AND p.id <> ?
+         ORDER BY i.invoice_number`,
+      )
+      .all(p.payment_group_id, p.id) as { id: string; invoice_number: string; amount: number }[];
+    const groupTotal = round2(p.amount + members.reduce((sum, m) => sum + m.amount, 0));
+    return { ...p, group_total: groupTotal, group_invoices: members };
+  });
 }
 
+/** A customer's invoices that can take a payment, oldest first, with what each still owes. */
+export function listPayableInvoices(customerId: string, currency?: string) {
+  // The balance leaves out credit notes too, and an invoice with nothing open is not listed.
+  return getDb()
+    .query(
+      `SELECT * FROM (
+         SELECT i.id, i.invoice_number, i.issue_date, i.due_date, i.status, i.currency, i.total,
+                ${OPEN_AMOUNT} AS balance
+         FROM invoices i
+         WHERE i.customer_id = ? AND i.deleted_at IS NULL AND (i.type = 'invoice' OR i.type IS NULL)
+           AND i.status IN ('sent', 'partially_paid', 'overdue')
+           AND (? IS NULL OR i.currency = ?)
+       ) WHERE balance > 0
+       ORDER BY issue_date, invoice_number`,
+    )
+    .all(customerId, currency ?? null, currency ?? null) as {
+    id: string;
+    invoice_number: string;
+    issue_date: string;
+    due_date: string | null;
+    status: string;
+    currency: string;
+    total: number;
+    balance: number;
+  }[];
+}
+
+export interface GroupPaymentInput {
+  payment_date: string;
+  method?: string;
+  reference?: string;
+  notes?: string;
+  allocations: { invoice_id: string; amount: number }[];
+}
+
+/**
+ * One payment that covers several invoices of one customer: a row per invoice,
+ * sharing a group id, so each invoice's status and totals work as before.
+ * Everything is checked first and saved together, or nothing is.
+ */
+export function recordGroupPayment(
+  data: GroupPaymentInput,
+  actor: { user_id?: string | null; user_name?: string | null } = {},
+):
+  | {
+      success: true;
+      data: { payment_group_id: string | null; payments: Payment[]; settled: string[] };
+    }
+  | { success: false; error: string } {
+  const db = getDb();
+  const lines = data.allocations;
+  if (lines.length < 1) {
+    return { success: false, error: "Choose at least one invoice" };
+  }
+  if (new Set(lines.map((l) => l.invoice_id)).size !== lines.length) {
+    return { success: false, error: "An invoice can only be listed once" };
+  }
+
+  type Row = {
+    id: string;
+    invoice_number: string;
+    customer_id: string;
+    status: string;
+    type: string | null;
+    total: number;
+    amount_paid: number;
+    cash_discount_applied: number | null;
+    write_off_kind: Invoice["write_off_kind"];
+    written_off_amount: number;
+    currency: string;
+    deleted_at: string | null;
+  };
+  const rows = new Map<string, Row>();
+  for (const line of lines) {
+    const row = db
+      .query(
+        `SELECT id, invoice_number, customer_id, status, type, total, amount_paid,
+                cash_discount_applied, write_off_kind, written_off_amount, currency, deleted_at
+         FROM invoices WHERE id = ?`,
+      )
+      .get(line.invoice_id) as Row | null;
+    if (!row || row.deleted_at) return { success: false, error: "Invoice not found" };
+    rows.set(row.id, row);
+  }
+  if (new Set([...rows.values()].map((r) => r.customer_id)).size !== 1) {
+    return { success: false, error: "All invoices must belong to the same customer" };
+  }
+  if (new Set([...rows.values()].map((r) => r.currency)).size !== 1) {
+    return { success: false, error: "All invoices must be in the same currency" };
+  }
+  for (const line of lines) {
+    const row = rows.get(line.invoice_id) as Row;
+    if ((row.type ?? "invoice") !== "invoice") {
+      return { success: false, error: `${row.invoice_number} is not an invoice` };
+    }
+    if (!["sent", "partially_paid", "overdue"].includes(row.status)) {
+      return {
+        success: false,
+        error: `${row.invoice_number} cannot take a payment: only unpaid or partly paid invoices can`,
+      };
+    }
+    const amount = round2(line.amount);
+    if (!(amount > 0)) {
+      return { success: false, error: `The amount for ${row.invoice_number} must be above 0` };
+    }
+    const balance = openAmount({ ...row, cash_discount_applied: row.cash_discount_applied ?? 0 });
+    if (amount > balance + 1e-9) {
+      return {
+        success: false,
+        error: `The amount for ${row.invoice_number} is more than its balance of ${balance.toFixed(2)}`,
+      };
+    }
+  }
+
+  // A payment for a single invoice is an ordinary payment: no group.
+  const groupId = lines.length > 1 ? crypto.randomBytes(16).toString("hex") : null;
+  const created: Payment[] = [];
+  const settled: string[] = [];
+  db.transaction(() => {
+    for (const line of lines) {
+      const id = crypto.randomBytes(16).toString("hex");
+      db.run(
+        `INSERT INTO payments (id, invoice_id, amount, payment_date, method, reference, notes, payment_group_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          line.invoice_id,
+          round2(line.amount),
+          data.payment_date,
+          data.method || "bank_transfer",
+          data.reference || null,
+          data.notes || null,
+          groupId,
+        ],
+      );
+      if (recalculateInvoicePayments(line.invoice_id)) settled.push(line.invoice_id);
+      created.push(db.query("SELECT * FROM payments WHERE id = ?").get(id) as Payment);
+    }
+  })();
+
+  for (const line of lines) {
+    const row = rows.get(line.invoice_id) as Row;
+    logActivity({
+      user_id: actor.user_id ?? null,
+      user_name: actor.user_name ?? null,
+      action: "payment_recorded",
+      resource_type: "invoice",
+      resource_id: row.id,
+      metadata: {
+        invoice_number: row.invoice_number,
+        amount: round2(line.amount),
+        payment_group_id: groupId,
+        covers_invoices: lines.length,
+      },
+    });
+  }
+  return { success: true, data: { payment_group_id: groupId, payments: created, settled } };
+}
+
+/** What a deleted payment leaves behind for the activity log. */
+export interface DeletedPayment {
+  invoice_id: string;
+  invoice_number: string | null;
+  amount: number;
+  reference: string | null;
+  payment_group_id: string | null;
+}
+
+/**
+ * Deletes a payment. One that covered several invoices goes from all of them
+ * at once: without customer credit there is nowhere for the money of the other
+ * rows to go, so removing a single share would leave the books out of balance.
+ */
 export function deletePayment(
   invoiceId: string,
   paymentId: string,
-): { success: true; invoiceId: string } | { success: false; error: string } {
+):
+  | { success: true; invoiceId: string; deleted: DeletedPayment[] }
+  | { success: false; error: string } {
   const db = getDb();
   const payment = db
     .query("SELECT * FROM payments WHERE id = ? AND invoice_id = ?")
     .get(paymentId, invoiceId) as Payment | null;
   if (!payment) return { success: false, error: "Payment not found" };
 
-  // The early-payment discount came with the latest payment, as the statement has it.
-  const latest = db
-    .query(
-      `SELECT id FROM payments WHERE invoice_id = ?
-       ORDER BY payment_date DESC, rowid DESC LIMIT 1`,
-    )
-    .get(payment.invoice_id) as { id: string };
+  const doomed = payment.payment_group_id
+    ? (db
+        .query("SELECT * FROM payments WHERE payment_group_id = ?")
+        .all(payment.payment_group_id) as Payment[])
+    : [payment];
 
-  db.run("DELETE FROM payments WHERE id = ?", [paymentId]);
-  // The discount goes with its payment; a fresh payment can re-claim it if
-  // still inside the window. A small difference written off goes with every
-  // payment, since more than that is open now.
-  if (latest.id === paymentId) {
-    db.run("UPDATE invoices SET cash_discount_applied = 0 WHERE id = ?", [payment.invoice_id]);
-  }
-  recalculateInvoicePayments(payment.invoice_id);
-  // A credit note can have payments from before refunds were kept. Without
-  // them it is open again, and nothing went back.
-  db.run(
-    `UPDATE invoices SET refunded_amount = 0, refunded_on = NULL
-     WHERE id = ? AND type = 'credit_note' AND status = 'sent'`,
-    [payment.invoice_id],
-  );
+  const deleted: DeletedPayment[] = doomed.map((p) => ({
+    invoice_id: p.invoice_id,
+    invoice_number:
+      (
+        db.query("SELECT invoice_number FROM invoices WHERE id = ?").get(p.invoice_id) as {
+          invoice_number: string;
+        } | null
+      )?.invoice_number ?? null,
+    amount: p.amount,
+    reference: p.reference,
+    payment_group_id: p.payment_group_id,
+  }));
 
-  return { success: true, invoiceId: payment.invoice_id };
+  db.transaction(() => {
+    for (const p of doomed) {
+      // The early-payment discount came with the latest payment, as the statement has it.
+      const latest = db
+        .query(
+          `SELECT id FROM payments WHERE invoice_id = ?
+           ORDER BY payment_date DESC, rowid DESC LIMIT 1`,
+        )
+        .get(p.invoice_id) as { id: string };
+      db.run("DELETE FROM payments WHERE id = ?", [p.id]);
+      // The discount goes with its payment; a fresh payment can re-claim it if
+      // still inside the window. A small difference written off goes with every
+      // payment, since more than that is open now.
+      if (latest.id === p.id) {
+        db.run("UPDATE invoices SET cash_discount_applied = 0 WHERE id = ?", [p.invoice_id]);
+      }
+      recalculateInvoicePayments(p.invoice_id);
+      // A credit note can have payments from before refunds were kept. Without
+      // them it is open again, and nothing went back.
+      db.run(
+        `UPDATE invoices SET refunded_amount = 0, refunded_on = NULL
+         WHERE id = ? AND type = 'credit_note' AND status = 'sent'`,
+        [p.invoice_id],
+      );
+    }
+  })();
+
+  return { success: true, invoiceId: payment.invoice_id, deleted };
 }

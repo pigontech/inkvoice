@@ -671,6 +671,16 @@ invoices.post("/", requirePermission("invoices", "create"), async (c) => {
   return c.json({ success: true, data: invoice }, 201);
 });
 
+// The invoices of a customer that can take a payment, for the combined payment dialog.
+invoices.get("/payable", requirePermission("invoices", "read"), (c) => {
+  const customerId = c.req.query("customer_id");
+  if (!customerId) return c.json({ success: false, error: "customer_id is required" }, 400);
+  return c.json({
+    success: true,
+    data: paymentService.listPayableInvoices(customerId, c.req.query("currency") || undefined),
+  });
+});
+
 invoices.get("/:id", requirePermission("invoices", "read"), (c) => {
   const invoice = invoiceService.getInvoice(c.req.param("id"));
   if (!invoice) {
@@ -1065,6 +1075,13 @@ invoices.delete("/:id/attachments/:attachmentId", requirePermission("invoices", 
 });
 
 // Payment routes
+function invoiceNumberOf(id: string): string | null {
+  const row = getDb().query("SELECT invoice_number FROM invoices WHERE id = ?").get(id) as {
+    invoice_number: string;
+  } | null;
+  return row?.invoice_number ?? null;
+}
+
 const paymentSchema = z.object({
   amount: z.number().positive(),
   payment_date: z.string().min(1),
@@ -1073,6 +1090,41 @@ const paymentSchema = z.object({
   notes: z.string().max(1000).optional(),
   apply_cash_discount: z.boolean().optional(),
   send_confirmation: sendConfirmation,
+});
+
+const groupPaymentSchema = z.object({
+  payment_date: z.string().min(1),
+  method: z.enum(["bank_transfer", "cash", "card", "check", "credit", "other"]).optional(),
+  reference: z.string().max(255).optional(),
+  notes: z.string().max(1000).optional(),
+  allocations: z
+    .array(z.object({ invoice_id: z.string().min(1), amount: z.number() }))
+    .min(1)
+    .max(200),
+});
+
+// One payment that covers several invoices of one customer.
+invoices.post("/group-payments", requirePermission("invoices", "update"), async (c) => {
+  const parsed = groupPaymentSchema.parse(await c.req.json());
+  const result = paymentService.recordGroupPayment(parsed, {
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+  });
+  if (!result.success) {
+    return c.json({ success: false, error: result.error }, 400);
+  }
+  // Each row is a payment of its own, so the customer hears about each, and an
+  // invoice the payment settled is reported as paid.
+  paymentMade(
+    result.data.payments.map((payment) => ({
+      invoiceId: payment.invoice_id,
+      payment,
+      settled: result.data.settled.includes(payment.invoice_id),
+    })),
+    signedIn(c),
+    { origin: publicOrigin(c) || undefined },
+  );
+  return c.json({ success: true, data: result.data }, 201);
 });
 
 invoices.post("/:id/payments", requirePermission("invoices", "update"), async (c) => {
@@ -1086,6 +1138,19 @@ invoices.post("/:id/payments", requirePermission("invoices", "update"), async (c
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
+  logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    action: "payment_recorded",
+    resource_type: "invoice",
+    resource_id: c.req.param("id"),
+    metadata: {
+      invoice_number: invoiceNumberOf(c.req.param("id")),
+      amount: result.data.amount,
+      method: result.data.method,
+      reference: result.data.reference,
+    },
+  });
   const made = { invoiceId, payment: result.data, settled: result.settled };
   const followUp = await followPayment(c, made, send_confirmation);
   return c.json({ success: true, data: result.data, ...followUp }, 201);
@@ -1120,6 +1185,22 @@ invoices.delete("/:id/payments/:paymentId", requirePermission("invoices", "updat
   const result = paymentService.deletePayment(c.req.param("id"), c.req.param("paymentId"));
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 404);
+  }
+  for (const p of result.deleted) {
+    logActivity({
+      user_id: c.get("userId"),
+      user_name: c.get("user")?.username,
+      action: "payment_deleted",
+      resource_type: "invoice",
+      resource_id: p.invoice_id,
+      metadata: {
+        invoice_number: p.invoice_number,
+        amount: p.amount,
+        reference: p.reference,
+        payment_group_id: p.payment_group_id,
+        with_group: result.deleted.length > 1,
+      },
+    });
   }
   return c.json({ success: true });
 });

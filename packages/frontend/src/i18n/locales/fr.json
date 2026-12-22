@@ -471,7 +471,9 @@
       "refund": "Pour chaque avoir sélectionné, ce qui est rendu au client est enregistré à la date d'aujourd'hui. Si le montant a été déduit d'une facture ou utilisé sur une autre, rien n'est rendu et seul le statut change.",
       "void": "Les factures annulées restent enregistrées mais ne sont plus considérées comme dues.",
       "write_off": "Le montant restant de chaque facture sélectionnée est passé en perte comme créance irrécouvrable, à la date d'aujourd'hui. Les rappels et les pénalités de retard s'arrêtent, et les factures ne comptent plus dans l'encours. Les clients ne reçoivent aucun message et doivent toujours l'argent."
-    }
+    },
+    "record_payment_one_customer": "Un paiement ne peut couvrir que les factures d'un seul client. Sélectionnez des factures d'un seul client.",
+    "record_payment_one_currency": "Enregistrer un paiement nécessite des factures dans une seule devise. Sélectionnez des factures dans une seule devise."
   },
   "customers": {
     "title": "Clients",
@@ -1507,6 +1509,8 @@
       "invoice_late_fee": "Pénalité de retard ajoutée",
       "invoice_auto_bill_failed": "Le paiement automatique a échoué",
       "invoice_payment_unrecorded": "Un paiement en ligne n'a pas pu être enregistré",
+      "invoice_payment_recorded": "Paiement enregistré",
+      "invoice_payment_deleted": "Paiement supprimé",
       "invoice_written_off": "Passée en perte",
       "invoice_write_off_undone": "Passage en perte annulé",
       "invoice_refund_undone": "Remboursement annulé",
@@ -2461,5 +2465,19 @@
   "account": {
     "title": "Mon compte",
     "managed": "Un propriétaire ou un administrateur les modifie dans Utilisateurs."
+  },
+  "group_payment": {
+    "received": "Montant reçu",
+    "received_hint": "Un chèque ou un virement, appliqué aux factures ci-dessous de la plus ancienne à la plus récente.",
+    "invoices": "Factures",
+    "none": "Ce client n'a aucune facture impayée.",
+    "owes": "{{amount}} dû",
+    "applied": "Affecté aux factures",
+    "unapplied": "Non affecté",
+    "unapplied_blocked": "Le montant doit être entièrement affecté à des factures. Réduisez le montant reçu ou cochez d'autres factures.",
+    "recorded": "Paiement enregistré pour plusieurs factures",
+    "also_covers": "Fait partie d'un paiement de {{total}} qui couvrait aussi {{invoices}}",
+    "delete_description": "Ce paiement de {{total}} couvrait aussi {{invoices}}. Le supprimer le retire aussi de ces factures et leur statut est recalculé.",
+    "delete_from_all": "Supprimer de toutes les factures"
   }
 }

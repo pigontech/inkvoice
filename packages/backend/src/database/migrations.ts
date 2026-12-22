@@ -1770,6 +1770,18 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 58,
+    name: "payment_groups",
+    up: (db) => {
+      // One payment that covers several invoices is saved as one row per invoice,
+      // and the rows share this id. Payments recorded one at a time have none.
+      addColumnIfMissing(db, "payments", "payment_group_id", "TEXT");
+      db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_payments_group ON payments(payment_group_id) WHERE payment_group_id IS NOT NULL",
+      );
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

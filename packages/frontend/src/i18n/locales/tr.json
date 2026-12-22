@@ -471,7 +471,9 @@
       "refund": "Seçilen her alacak dekontu için müşteriye geri ödenen tutar bugünün tarihiyle kaydedilir. Tutar bir faturaya sayıldıysa veya bir faturada kullanıldıysa geri ödeme olmaz, yalnızca durum değişir.",
       "void": "İptal edilen faturalar kayıtlarda kalır ancak artık borç olarak sayılmaz.",
       "write_off": "Seçilen her faturanın açık tutarı, bugünün tarihiyle tahsil edilemeyen alacak olarak kayıttan düşülür. Hatırlatmalar ve gecikme ücretleri durur, faturalar artık açık bakiyeye sayılmaz. Müşterilere mesaj gitmez ve borçları devam eder."
-    }
+    },
+    "record_payment_one_customer": "Bir ödeme yalnızca tek bir müşterinin faturalarını kapsayabilir. Tek bir müşterinin faturalarını seçin.",
+    "record_payment_one_currency": "Ödeme kaydetmek için faturalar tek para biriminde olmalıdır. Tek para biriminde faturalar seçin."
   },
   "customers": {
     "title": "Müşteriler",
@@ -1507,6 +1509,8 @@
       "invoice_late_fee": "Gecikme ücreti eklendi",
       "invoice_auto_bill_failed": "Otomatik ödeme başarısız oldu",
       "invoice_payment_unrecorded": "Çevrimiçi ödeme kaydedilemedi",
+      "invoice_payment_recorded": "Ödeme kaydedildi",
+      "invoice_payment_deleted": "Ödeme silindi",
       "invoice_written_off": "Kayıttan düşüldü",
       "invoice_write_off_undone": "Kayıttan düşme geri alındı",
       "invoice_refund_undone": "Geri ödeme kaydı geri alındı",
@@ -2461,5 +2465,19 @@
   "account": {
     "title": "Hesabım",
     "managed": "Bunları Kullanıcılar sayfasında bir sahip veya yönetici değiştirir."
+  },
+  "group_payment": {
+    "received": "Alınan tutar",
+    "received_hint": "Tek bir çek veya havale; aşağıdaki faturalara en eskiden başlayarak uygulanır.",
+    "invoices": "Faturalar",
+    "none": "Bu müşterinin ödenmemiş faturası yok.",
+    "owes": "{{amount}} kalan",
+    "applied": "Faturalara uygulanan",
+    "unapplied": "Uygulanmayan",
+    "unapplied_blocked": "Tutarın tamamı faturalara uygulanmalıdır. Alınan tutarı azaltın veya daha fazla fatura işaretleyin.",
+    "recorded": "Birden fazla fatura için ödeme kaydedildi",
+    "also_covers": "{{invoices}} faturalarını da kapsayan {{total}} tutarlı bir ödemenin parçası",
+    "delete_description": "{{total}} tutarındaki bu ödeme {{invoices}} faturalarını da kapsıyordu. Silmek, ödemeyi bu faturalardan da kaldırır ve durumları yeniden hesaplanır.",
+    "delete_from_all": "Tüm faturalardan sil"
   }
 }

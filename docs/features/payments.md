@@ -82,6 +82,15 @@ Customer opens invoice link
 
 Online payments through the public invoice link always pay the full outstanding amount. For partial payments, use the **Record payment** action from the invoice detail page in the admin UI.
 
+## One Payment for Several Invoices
+
+When a customer pays several invoices with one transfer or cheque, tick the invoices on the **Invoices** list and click **Record payment**. Enter the amount received and how much of it goes to each invoice (it is filled in oldest invoice first). The shares must add up to the amount received: a payment that is more than the invoices need is refused.
+
+- The invoices must be open (sent, partly paid or overdue), belong to one customer and be in one currency. The button is greyed out, with the reason in its tooltip, when the selection does not fit.
+- Each invoice gets its own payment, so each shows in its payment history and settles on its own. The payments share one id, and every invoice's history says which others the payment also covered.
+- Deleting one of them deletes the whole payment from every invoice it covered, so no money is left without an invoice.
+- The customer gets a confirmation email for each invoice, as for any payment, when [payment confirmations](#payment-confirmations) are on.
+
 ## Payment Confirmations
 
 Inkvoice can email the customer when a payment arrives: what you received, when and how, and what is still open. It is off until you tick **Email customers when a payment arrives** under **Settings → Reminders**, and needs [outgoing email](/guide/configuration).
