@@ -128,7 +128,7 @@ export function priceLine(item: LineItemInput, pricesIncludeTax: boolean): Price
  * document discount's share, so the VAT on that share comes off each rate.
  * A line with one tax is keyed by its rate alone, as before.
  */
-function rateSetKey(rates: number[]): string {
+export function rateSetKey(rates: number[]): string {
   return rates.length === 1 ? String(rates[0]) : [...rates].sort((a, b) => a - b).join("+");
 }
 

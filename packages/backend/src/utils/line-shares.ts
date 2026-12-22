@@ -2,6 +2,7 @@ import { round2 } from "./currency";
 import {
   allocateProportionally,
   type RateTax,
+  rateSetKey,
   type StoredTaxLine,
   storedLineTaxes,
   taxByRate,
@@ -55,8 +56,7 @@ export function lineShares(
   if (discount !== 0) {
     const sets = new Map<string, number[]>();
     lines.forEach((line, i) => {
-      const rates = storedLineTaxes(line).map((tax) => tax.tax_rate);
-      const key = rates.sort((a, b) => a - b).join("+");
+      const key = rateSetKey(storedLineTaxes(line).map((tax) => tax.tax_rate));
       sets.set(key, [...(sets.get(key) ?? []), i]);
     });
     const groups = [...sets.values()];
