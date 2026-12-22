@@ -17,16 +17,30 @@ registerTranslations("en", {
         description:
           "Money going out, in the same place as money coming in: vendor records, bills against them, and purchase orders.\n\nNot built yet. It matters for small agencies and is mostly noise for solo freelancers, so we want to see real demand before building it. If you would use this, say so.",
       },
-      france: {
-        tagline:
-          "Send French e-invoices through an approved platform, no platform contract needed.",
+      "bank-statement-matching": {
+        tagline: "Match the payments on your bank statement with open invoices.",
         description:
-          "Routes French e-invoices through Qonto, an approved platform (plateforme agréée) connected to Inkvoice Cloud, covering registration status and a monthly send and receive quota.\n\nFactur-X output, SIREN handling and French validation rules are built into the self-hosted app. This plugin only provides the managed delivery path.",
+          "Upload the statement your bank offers, as CAMT.053, MT940 or OFX, and see which payment belongs to which invoice. The clear ones are recorded, the others you match by hand in a list.\n\nNot built yet. If you would use it, vote for it, and tell us on GitHub which file your bank offers, or whether you need a direct connection to your bank.",
+      },
+      france: {
+        tagline: "Delivery of French e-invoices through an approved platform (planned).",
+        description:
+          "Planned: delivery of French e-invoices through an approved platform (plateforme agréée) connected to Inkvoice Cloud. It is not available yet, and enabling the plugin does not send anything over the French network.\n\nFactur-X output (EN 16931 profile), SIREN and SIRET fields on customers and the franchise en base exemption are built into the self-hosted app today. Until delivery is ready, you can download the Factur-X and upload it to the approved platform you use.",
+      },
+      "macos-timer": {
+        tagline: "Start and stop your timer from the menu bar of your Mac.",
+        description:
+          "A small free app in the menu bar. Pick a project, start the timer, and the hours are in Inkvoice, ready for an invoice.\n\nNot built yet. The timer in the browser is enough for many people, so we want to see who would use a Mac app before we build one. If you would, vote for it.",
+      },
+      "mollie-payments": {
+        tagline: "Take iDEAL, Bancontact and card payments with your own Mollie account.",
+        description:
+          "Add your own Mollie keys, and customers pay from the invoice link with the methods your account offers, such as iDEAL (which is becoming Wero), Bancontact and cards. The payment is recorded on the invoice by itself.\n\nNot built yet. If you would take payments through Mollie, vote for it.",
       },
       peppol: {
-        tagline: "Send and receive PEPPOL documents without running your own access point.",
+        tagline: "Send PEPPOL e-invoices without contracting your own access point.",
         description:
-          "Routes your PEPPOL e-invoices through Inkvoice Cloud's managed access point, so you do not have to contract with a provider or operate an AS4 endpoint yourself. Includes a monthly send and receive quota.\n\nThe PEPPOL format itself is built into the self-hosted app. This plugin only provides the managed delivery path.",
+          "Sends your e-invoices over PEPPOL through Inkvoice Cloud's provider (peppol.sh), so you do not have to contract with a provider or operate an access point yourself. Sending only: receiving PEPPOL documents is not supported. Includes a monthly sending quota. The provider does not accept a sending company registered in France.\n\nThe PEPPOL format itself is built into the self-hosted app. This plugin only provides the managed sending path.",
       },
       "time-tracker": {
         tagline: "Track billable hours and turn them into invoices.",
@@ -118,16 +132,30 @@ registerTranslations("tr", {
         description:
           "Giden para, gelen parayla aynı yerde: tedarikçi kayıtları, onlara ait faturalar ve satın alma siparişleri.\n\nHenüz geliştirilmedi. Küçük ajanslar için önemli, tek başına çalışan serbest çalışanlar içinse çoğunlukla gereksiz; bu yüzden geliştirmeden önce gerçek bir talep görmek istiyoruz. Kullanacaksanız bize bildirin.",
       },
-      france: {
-        tagline:
-          "Fransız e-faturalarını onaylı bir platform üzerinden gönderin, platform sözleşmesi gerekmez.",
+      "bank-statement-matching": {
+        tagline: "Banka ekstrenizdeki ödemeleri açık faturalarla eşleştirin.",
         description:
-          "Fransız e-faturalarını, Inkvoice Cloud'a bağlı onaylı bir platform (plateforme agréée) olan Qonto üzerinden iletir; kayıt durumunu ve aylık gönderme ve alma kotasını kapsar.\n\nFactur-X çıktısı, SIREN işlemleri ve Fransız doğrulama kuralları kendi sunucunuzda çalışan uygulamada yerleşik olarak bulunur. Bu eklenti yalnızca yönetilen iletim yolunu sağlar.",
+          "Bankanızın sunduğu ekstreyi CAMT.053, MT940 ya da OFX olarak yükleyin ve hangi ödemenin hangi faturaya ait olduğunu görün. Net olanlar kaydedilir, diğerlerini bir listede elle eşleştirirsiniz.\n\nHenüz geliştirilmedi. Kullanacaksanız oy verin ve bankanızın hangi dosyayı sunduğunu ya da bankanıza doğrudan bir bağlantıya ihtiyacınız olup olmadığını GitHub'da bize yazın.",
+      },
+      france: {
+        tagline: "Fransız e-faturalarının onaylı bir platform üzerinden iletilmesi (planlanıyor).",
+        description:
+          "Planlanıyor: Fransız e-faturalarının, Inkvoice Cloud'a bağlı onaylı bir platform (plateforme agréée) üzerinden iletilmesi. Henüz kullanıma açık değil ve eklentiyi etkinleştirmek Fransız ağı üzerinden hiçbir şey göndermez.\n\nFactur-X çıktısı (EN 16931 profili), müşterilerdeki SIREN ve SIRET alanları ve franchise en base muafiyeti bugün kendi sunucunuzda çalışan uygulamada yerleşik olarak bulunur. İletim hazır olana kadar Factur-X dosyasını indirip kullandığınız onaylı platforma yükleyebilirsiniz.",
+      },
+      "macos-timer": {
+        tagline: "Zamanlayıcınızı Mac'inizin menü çubuğundan başlatın ve durdurun.",
+        description:
+          "Menü çubuğunda duran küçük, ücretsiz bir uygulama. Bir proje seçin, zamanlayıcıyı başlatın; saatler Inkvoice'ta, faturaya hazır olsun.\n\nHenüz geliştirilmedi. Tarayıcıdaki zamanlayıcı birçok kişiye yetiyor, bu yüzden geliştirmeden önce bir Mac uygulamasını kimlerin kullanacağını görmek istiyoruz. Siz kullanacaksanız oy verin.",
+      },
+      "mollie-payments": {
+        tagline: "Kendi Mollie hesabınızla iDEAL, Bancontact ve kart ödemeleri alın.",
+        description:
+          "Kendi Mollie anahtarlarınızı ekleyin; müşterileriniz fatura bağlantısından, hesabınızın sunduğu yöntemlerle ödesin: örneğin iDEAL (Wero'ya dönüşüyor), Bancontact ve kartlar. Ödeme faturaya kendiliğinden kaydedilir.\n\nHenüz geliştirilmedi. Mollie üzerinden ödeme alacaksanız oy verin.",
       },
       peppol: {
-        tagline: "Kendi erişim noktanızı çalıştırmadan PEPPOL belgeleri gönderin ve alın.",
+        tagline: "Kendi erişim noktanız için sözleşme yapmadan PEPPOL e-faturaları gönderin.",
         description:
-          "PEPPOL e-faturalarınızı Inkvoice Cloud'un yönetilen erişim noktası üzerinden iletir; böylece bir sağlayıcıyla sözleşme yapmanız ya da kendi AS4 uç noktanızı işletmeniz gerekmez. Aylık gönderme ve alma kotası içerir.\n\nPEPPOL biçiminin kendisi kendi sunucunuzda çalışan uygulamada yerleşik olarak bulunur. Bu eklenti yalnızca yönetilen iletim yolunu sağlar.",
+          "E-faturalarınızı Inkvoice Cloud'un sağlayıcısı (peppol.sh) aracılığıyla PEPPOL üzerinden gönderir; böylece bir sağlayıcıyla sözleşme yapmanız ya da kendiniz bir erişim noktası işletmeniz gerekmez. Yalnızca gönderme: PEPPOL belgelerini almak desteklenmez. Aylık gönderme kotası içerir. Sağlayıcı, Fransa'da kayıtlı bir gönderici şirketi kabul etmez.\n\nPEPPOL biçiminin kendisi kendi sunucunuzda çalışan uygulamada yerleşik olarak bulunur. Bu eklenti yalnızca yönetilen gönderme yolunu sağlar.",
       },
       "time-tracker": {
         tagline: "Faturalanabilir saatleri takip edin ve faturaya dönüştürün.",
@@ -219,17 +247,31 @@ registerTranslations("de", {
         description:
           "Ausgehendes Geld am selben Ort wie eingehendes: Lieferantendaten, Rechnungen dazu und Bestellungen.\n\nNoch nicht entwickelt. Für kleine Agenturen wichtig, für Solo-Freelancer meist überflüssig, daher möchten wir vor der Entwicklung echte Nachfrage sehen. Wenn Sie es nutzen würden, sagen Sie es uns.",
       },
-      france: {
-        tagline:
-          "Französische E-Rechnungen über eine zugelassene Plattform senden, ohne eigenen Plattformvertrag.",
+      "bank-statement-matching": {
+        tagline: "Zahlungen auf Ihrem Bankauszug offenen Rechnungen zuordnen.",
         description:
-          "Leitet französische E-Rechnungen über Qonto, eine mit Inkvoice Cloud verbundene zugelassene Plattform (plateforme agréée), einschließlich Registrierungsstatus und monatlichem Kontingent für Versand und Empfang.\n\nFactur-X-Ausgabe, SIREN-Verarbeitung und französische Prüfregeln sind in die selbst gehostete App integriert. Dieses Plugin stellt nur den verwalteten Versandweg bereit.",
+          "Laden Sie den Auszug hoch, den Ihre Bank anbietet, als CAMT.053, MT940 oder OFX, und sehen Sie, welche Zahlung zu welcher Rechnung gehört. Die eindeutigen werden erfasst, die übrigen ordnen Sie in einer Liste von Hand zu.\n\nNoch nicht entwickelt. Wenn Sie es nutzen würden, stimmen Sie dafür ab und schreiben Sie uns auf GitHub, welche Datei Ihre Bank anbietet oder ob Sie eine direkte Verbindung zu Ihrer Bank brauchen.",
+      },
+      france: {
+        tagline: "Zustellung französischer E-Rechnungen über eine zugelassene Plattform (geplant).",
+        description:
+          "Geplant: die Zustellung französischer E-Rechnungen über eine zugelassene Plattform (plateforme agréée), die mit Inkvoice Cloud verbunden ist. Sie ist noch nicht verfügbar, und das Aktivieren des Plugins sendet nichts über das französische Netz.\n\nFactur-X-Ausgabe (Profil EN 16931), SIREN- und SIRET-Felder bei Kunden und die Befreiung „franchise en base“ sind heute in die selbst gehostete App integriert. Bis die Zustellung bereit ist, können Sie die Factur-X-Datei herunterladen und auf die zugelassene Plattform hochladen, die Sie nutzen.",
+      },
+      "macos-timer": {
+        tagline: "Ihren Timer in der Menüleiste Ihres Macs starten und stoppen.",
+        description:
+          "Eine kleine kostenlose App in der Menüleiste. Wählen Sie ein Projekt, starten Sie den Timer, und die Stunden sind in Inkvoice, bereit für eine Rechnung.\n\nNoch nicht entwickelt. Der Timer im Browser reicht vielen aus, daher möchten wir vor der Entwicklung sehen, wer eine Mac-App nutzen würde. Wenn Sie dazugehören, stimmen Sie dafür ab.",
+      },
+      "mollie-payments": {
+        tagline: "iDEAL-, Bancontact- und Kartenzahlungen mit Ihrem eigenen Mollie-Konto annehmen.",
+        description:
+          "Hinterlegen Sie Ihre eigenen Mollie-Schlüssel, und Kunden zahlen über den Rechnungslink mit den Zahlungsarten, die Ihr Konto anbietet, zum Beispiel iDEAL (das zu Wero wird), Bancontact und Karten. Die Zahlung wird automatisch auf der Rechnung erfasst.\n\nNoch nicht entwickelt. Wenn Sie Zahlungen über Mollie annehmen würden, stimmen Sie dafür ab.",
       },
       peppol: {
         tagline:
-          "PEPPOL-Dokumente senden und empfangen, ohne einen eigenen Access Point zu betreiben.",
+          "PEPPOL-E-Rechnungen senden, ohne einen Vertrag für einen eigenen Access Point zu schließen.",
         description:
-          "Leitet Ihre PEPPOL-E-Rechnungen über den verwalteten Access Point von Inkvoice Cloud, sodass Sie weder einen Vertrag mit einem Anbieter schließen noch selbst einen AS4-Endpunkt betreiben müssen. Mit monatlichem Kontingent für Versand und Empfang.\n\nDas PEPPOL-Format selbst ist in die selbst gehostete App integriert. Dieses Plugin stellt nur den verwalteten Versandweg bereit.",
+          "Sendet Ihre E-Rechnungen über PEPPOL mit dem Anbieter von Inkvoice Cloud (peppol.sh), sodass Sie weder einen Vertrag mit einem Anbieter schließen noch selbst einen Access Point betreiben müssen. Nur Versand: Der Empfang von PEPPOL-Dokumenten wird nicht unterstützt. Mit monatlichem Kontingent für den Versand. Der Anbieter akzeptiert kein sendendes Unternehmen, das in Frankreich registriert ist.\n\nDas PEPPOL-Format selbst ist in die selbst gehostete App integriert. Dieses Plugin stellt nur den verwalteten Versandweg bereit.",
       },
       "time-tracker": {
         tagline: "Abrechenbare Stunden erfassen und in Rechnungen umwandeln.",
@@ -324,16 +366,31 @@ registerTranslations("es", {
         description:
           "El dinero que sale, en el mismo lugar que el que entra: fichas de proveedores, sus facturas y órdenes de compra.\n\nAún no está desarrollado. Es importante para agencias pequeñas y casi irrelevante para quienes trabajan por su cuenta, así que queremos ver una demanda real antes de construirlo. Si lo usaría, díganoslo.",
       },
+      "bank-statement-matching": {
+        tagline: "Concilie los pagos de su extracto bancario con las facturas abiertas.",
+        description:
+          "Suba el extracto que ofrece su banco, en CAMT.053, MT940 u OFX, y vea qué pago corresponde a qué factura. Los claros se registran y los demás los empareja usted a mano en una lista.\n\nAún no está desarrollado. Si lo usaría, vote por él y díganos en GitHub qué archivo ofrece su banco o si necesita una conexión directa con su banco.",
+      },
       france: {
         tagline:
-          "Envíe facturas electrónicas francesas a través de una plataforma autorizada, sin contrato con una plataforma.",
+          "Entrega de facturas electrónicas francesas a través de una plataforma autorizada (planificada).",
         description:
-          "Envía las facturas electrónicas francesas a través de Qonto, una plataforma autorizada (plateforme agréée) conectada a Inkvoice Cloud, con el estado de registro y una cuota mensual de envío y recepción.\n\nLa salida Factur-X, la gestión del SIREN y las reglas de validación francesas ya vienen integradas en la aplicación autoalojada. Este plugin solo aporta la vía de entrega gestionada.",
+          "Planificado: la entrega de facturas electrónicas francesas a través de una plataforma autorizada (plateforme agréée) conectada a Inkvoice Cloud. Aún no está disponible, y activar el plugin no envía nada por la red francesa.\n\nLa salida Factur-X (perfil EN 16931), los campos SIREN y SIRET en los clientes y la exención franchise en base ya vienen integrados hoy en la aplicación autoalojada. Hasta que la entrega esté lista, puede descargar el Factur-X y subirlo a la plataforma autorizada que utilice.",
+      },
+      "macos-timer": {
+        tagline: "Inicie y detenga su temporizador desde la barra de menús de su Mac.",
+        description:
+          "Una pequeña aplicación gratuita en la barra de menús. Elija un proyecto, inicie el temporizador y las horas quedan en Inkvoice, listas para una factura.\n\nAún no está desarrollada. A muchas personas les basta el temporizador del navegador, así que queremos ver quién usaría una aplicación para Mac antes de crearla. Si usted la usaría, vote por ella.",
+      },
+      "mollie-payments": {
+        tagline: "Cobre con iDEAL, Bancontact y tarjeta con su propia cuenta de Mollie.",
+        description:
+          "Añada sus propias claves de Mollie y sus clientes pagan desde el enlace de la factura con los métodos que ofrece su cuenta, como iDEAL (que pasa a ser Wero), Bancontact y tarjetas. El pago se registra solo en la factura.\n\nAún no está desarrollado. Si cobraría a través de Mollie, vote por él.",
       },
       peppol: {
-        tagline: "Envíe y reciba documentos PEPPOL sin gestionar su propio punto de acceso.",
+        tagline: "Envíe facturas electrónicas PEPPOL sin contratar su propio punto de acceso.",
         description:
-          "Envía sus facturas electrónicas PEPPOL a través del punto de acceso gestionado de Inkvoice Cloud, para que no tenga que contratar a un proveedor ni operar su propio endpoint AS4. Incluye una cuota mensual de envío y recepción.\n\nEl formato PEPPOL ya viene integrado en la aplicación autoalojada. Este plugin solo aporta la vía de entrega gestionada.",
+          "Envía sus facturas electrónicas por PEPPOL a través del proveedor de Inkvoice Cloud (peppol.sh), para que no tenga que contratar a un proveedor ni operar usted mismo un punto de acceso. Solo envío: no se admite la recepción de documentos PEPPOL. Incluye una cuota mensual de envío. El proveedor no acepta como remitente a una empresa registrada en Francia.\n\nEl formato PEPPOL ya viene integrado en la aplicación autoalojada. Este plugin solo aporta la vía de envío gestionada.",
       },
       "time-tracker": {
         tagline: "Registre las horas facturables y conviértalas en facturas.",
@@ -426,17 +483,33 @@ registerTranslations("fr", {
         description:
           "L'argent qui sort, au même endroit que l'argent qui entre : fiches fournisseurs, factures associées et bons de commande.\n\nPas encore développé. C'est utile pour les petites agences et surtout superflu pour les freelances solo, donc nous voulons constater une vraie demande avant de le construire. Si vous l'utiliseriez, dites-le-nous.",
       },
+      "bank-statement-matching": {
+        tagline: "Rapprochez les paiements de votre relevé bancaire des factures ouvertes.",
+        description:
+          "Téléversez le relevé que propose votre banque, en CAMT.053, MT940 ou OFX, et voyez quel paiement correspond à quelle facture. Les paiements clairs sont enregistrés, les autres, vous les rapprochez à la main dans une liste.\n\nPas encore développé. Si vous comptez l'utiliser, votez pour lui et dites-nous sur GitHub quel fichier votre banque propose, ou si vous avez besoin d'une connexion directe à votre banque.",
+      },
       france: {
         tagline:
-          "Envoyez vos factures électroniques françaises via une plateforme agréée, sans contrat avec une plateforme.",
+          "Acheminement des factures électroniques françaises via une plateforme agréée (planifié).",
         description:
-          "Achemine les factures électroniques françaises via Qonto, une plateforme agréée connectée à Inkvoice Cloud, avec le statut d'immatriculation et un quota mensuel d'envoi et de réception.\n\nLa sortie Factur-X, la gestion du SIREN et les règles de validation françaises sont intégrées à l'application auto-hébergée. Ce plugin fournit uniquement la voie d'acheminement gérée.",
+          "Planifié : l'acheminement des factures électroniques françaises via une plateforme agréée connectée à Inkvoice Cloud. Il n'est pas encore disponible, et activer le plugin n'envoie rien sur le réseau français.\n\nLa sortie Factur-X (profil EN 16931), les champs SIREN et SIRET des clients et l'exonération de la franchise en base sont intégrés dès aujourd'hui à l'application auto-hébergée. En attendant que l'acheminement soit prêt, vous pouvez télécharger le Factur-X et le déposer sur la plateforme agréée que vous utilisez.",
+      },
+      "macos-timer": {
+        tagline: "Démarrez et arrêtez votre minuteur depuis la barre des menus de votre Mac.",
+        description:
+          "Une petite application gratuite dans la barre des menus. Choisissez un projet, démarrez le minuteur, et les heures sont dans Inkvoice, prêtes pour une facture.\n\nPas encore développée. Le minuteur du navigateur suffit à beaucoup de personnes, donc nous voulons voir qui utiliserait une application Mac avant de la construire. Si c'est votre cas, votez pour elle.",
+      },
+      "mollie-payments": {
+        tagline:
+          "Encaissez les paiements iDEAL, Bancontact et par carte avec votre propre compte Mollie.",
+        description:
+          "Ajoutez vos propres clés Mollie, et vos clients paient depuis le lien de la facture avec les moyens de paiement proposés par votre compte, comme iDEAL (qui devient Wero), Bancontact et les cartes. Le paiement s'enregistre tout seul sur la facture.\n\nPas encore développé. Si vous comptez encaisser des paiements via Mollie, votez pour lui.",
       },
       peppol: {
         tagline:
-          "Envoyez et recevez des documents PEPPOL sans exploiter votre propre point d'accès.",
+          "Envoyez des factures électroniques PEPPOL sans contrat pour votre propre point d'accès.",
         description:
-          "Achemine vos factures électroniques PEPPOL via le point d'accès géré d'Inkvoice Cloud, pour que vous n'ayez ni à signer avec un prestataire ni à exploiter vous-même un point de terminaison AS4. Comprend un quota mensuel d'envoi et de réception.\n\nLe format PEPPOL lui-même est intégré à l'application auto-hébergée. Ce plugin fournit uniquement la voie d'acheminement gérée.",
+          "Envoie vos factures électroniques sur PEPPOL via le prestataire d'Inkvoice Cloud (peppol.sh), pour que vous n'ayez ni à signer avec un prestataire ni à exploiter vous-même un point d'accès. Envoi uniquement : la réception de documents PEPPOL n'est pas prise en charge. Comprend un quota mensuel d'envoi. Le prestataire n'accepte pas d'entreprise émettrice immatriculée en France.\n\nLe format PEPPOL lui-même est intégré à l'application auto-hébergée. Ce plugin fournit uniquement la voie d'envoi gérée.",
       },
       "time-tracker": {
         tagline: "Suivez les heures facturables et transformez-les en factures.",

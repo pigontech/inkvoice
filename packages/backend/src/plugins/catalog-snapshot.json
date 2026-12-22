@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-09-02T08:13:09.918Z",
+  "generated_at": "2026-12-22T12:38:36.608Z",
   "plugins": [
     {
       "id": "accounts-payable",
@@ -13,6 +13,22 @@
       "requires_feature": null,
       "icon": "Receipt",
       "docs": "https://github.com/pigontech/inkvoice/blob/main/docs/features/index.md",
+      "source": null,
+      "screenshots": [],
+      "latest": null,
+      "versions": []
+    },
+    {
+      "id": "bank-statement-matching",
+      "name": "Bank Statement Matching",
+      "tagline": "Match the payments on your bank statement with open invoices.",
+      "description": "Upload the statement your bank offers, as CAMT.053, MT940 or OFX, and see\nwhich payment belongs to which invoice. The clear ones are recorded, the\nothers you match by hand in a list.\n\nNot built yet. If you would use it, vote for it, and tell us on GitHub which\nfile your bank offers, or whether you need a direct connection to your bank.\n",
+      "category": "billing",
+      "status": "planned",
+      "availability": "both",
+      "requires_feature": null,
+      "icon": "FileCheck",
+      "docs": "https://github.com/pigontech/inkvoice/blob/main/docs/features/plugins.md",
       "source": null,
       "screenshots": [],
       "latest": null,
@@ -45,6 +61,38 @@
           "changelog": "France settings page. Delivery through an approved platform is planned."
         }
       ]
+    },
+    {
+      "id": "macos-timer",
+      "name": "Mac Timer",
+      "tagline": "Start and stop your timer from the menu bar of your Mac.",
+      "description": "A small free app in the menu bar. Pick a project, start the timer, and the\nhours are in Inkvoice, ready for an invoice.\n\nNot built yet. The timer in the browser is enough for many people, so we want\nto see who would use a Mac app before we build one. If you would, vote for it.\n",
+      "category": "productivity",
+      "status": "planned",
+      "availability": "both",
+      "requires_feature": null,
+      "icon": "Clock",
+      "docs": "https://github.com/pigontech/inkvoice/blob/main/docs/features/plugins.md",
+      "source": null,
+      "screenshots": [],
+      "latest": null,
+      "versions": []
+    },
+    {
+      "id": "mollie-payments",
+      "name": "Mollie Payments",
+      "tagline": "Take iDEAL, Bancontact and card payments with your own Mollie account.",
+      "description": "Add your own Mollie keys, and customers pay from the invoice link with the\nmethods your account offers, such as iDEAL (which is becoming Wero),\nBancontact and cards. The payment is recorded on the invoice by itself.\n\nNot built yet. If you would take payments through Mollie, vote for it.\n",
+      "category": "billing",
+      "status": "planned",
+      "availability": "both",
+      "requires_feature": null,
+      "icon": "Receipt",
+      "docs": "https://github.com/pigontech/inkvoice/blob/main/docs/features/plugins.md",
+      "source": null,
+      "screenshots": [],
+      "latest": null,
+      "versions": []
     },
     {
       "id": "peppol",
@@ -88,12 +136,18 @@
       "source": "https://github.com/pigontech/inkvoice/tree/main/packages/backend/src/plugins/time-tracker",
       "screenshots": [],
       "latest": {
-        "version": "1.0.0",
-        "min_app": "0.2.0",
-        "released": "2026-06-08",
-        "changelog": "Projects, manual and timer entries, billable rates, draft invoice from unbilled time."
+        "version": "1.0.5",
+        "min_app": "0.7.0",
+        "released": "2026-12-19",
+        "changelog": "Bills one line per time entry on request, and keeps the billed hours exact."
       },
       "versions": [
+        {
+          "version": "1.0.5",
+          "min_app": "0.7.0",
+          "released": "2026-12-19",
+          "changelog": "Bills one line per time entry on request, and keeps the billed hours exact."
+        },
         {
           "version": "1.0.0",
           "min_app": "0.2.0",
