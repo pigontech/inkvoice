@@ -4,6 +4,7 @@ import {
   BarChart3,
   Check,
   ChevronsUpDown,
+  CircleUser,
   ClipboardList,
   FileCheck2,
   FileText,
@@ -398,6 +399,10 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate("/account")}>
+                <CircleUser className="h-4 w-4 mr-2" />
+                {t("account.title")}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={openFeedback}>
                 <MessageSquare className="h-4 w-4 mr-2" />
                 {t("feedback.button")}

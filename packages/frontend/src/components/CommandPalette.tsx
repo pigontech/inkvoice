@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  CircleUser,
   ClipboardList,
   Clock,
   FileText,
@@ -153,6 +154,7 @@ export function CommandPalette() {
           ]
         : []),
       ...(owner ? [{ icon: History, label: t("nav.activity"), to: "/activity" }] : []),
+      { icon: CircleUser, label: t("account.title"), to: "/account" },
     ],
     [t, runsWorkspace, owner, canSeeReports],
   );

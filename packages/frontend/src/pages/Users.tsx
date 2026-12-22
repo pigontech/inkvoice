@@ -1,4 +1,4 @@
-import { Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { Pencil, Plus, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -159,6 +159,18 @@ export default function Users() {
       </Badge>
     );
 
+  const twoFactorMark = (u: any) =>
+    !!u.two_factor && (
+      <span
+        role="img"
+        aria-label={t("two_factor.turned_on")}
+        title={t("two_factor.turned_on")}
+        className="inline-flex shrink-0 text-success"
+      >
+        <ShieldCheck className="h-4 w-4" />
+      </span>
+    );
+
   const rowActions = (u: any) =>
     canChange(u) && (
       <div className="flex shrink-0 gap-1">
@@ -206,6 +218,7 @@ export default function Users() {
       <span className="flex flex-wrap gap-1.5 pt-0.5">
         {roleBadge(u)}
         {statusBadge(u)}
+        {twoFactorMark(u)}
       </span>
     </>
   );
@@ -312,7 +325,12 @@ export default function Users() {
                     />
                   )}
                 </TableCell>
-                <TableCell className="font-medium">{u.username}</TableCell>
+                <TableCell className="font-medium">
+                  <span className="flex items-center gap-1.5">
+                    {u.username}
+                    {twoFactorMark(u)}
+                  </span>
+                </TableCell>
                 <TableCell>{u.display_name || "-"}</TableCell>
                 <TableCell>{u.email || "-"}</TableCell>
                 <TableCell>{roleBadge(u)}</TableCell>
@@ -375,6 +393,7 @@ export default function Users() {
             setCreating(false);
             fetchUsers();
           }}
+          onTwoFactorOff={fetchUsers}
         />
       )}
 
@@ -421,12 +440,14 @@ function UserFormDialog({
   canInvite,
   onClose,
   onSave,
+  onTwoFactorOff,
 }: {
   user: any;
   /** Whether a new user can be emailed an invite instead of given a password. */
   canInvite: boolean;
   onClose: () => void;
   onSave: () => void;
+  onTwoFactorOff: () => void;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<PasswordMode>(!user && canInvite ? "invite" : "password");
@@ -435,6 +456,7 @@ function UserFormDialog({
   const adoptSessionToken = useAuthStore((s) => s.adoptSessionToken);
   // Only an owner makes someone an owner.
   const actorIsOwner = useAuthStore((s) => isOwner(s.user));
+  const currentUserId = useAuthStore((s) => s.user?.id);
   const [form, setForm] = useState({
     username: user?.username || "",
     email: user?.email || "",
@@ -611,6 +633,9 @@ function UserFormDialog({
               <span className="text-sm">{t("users.active_label")}</span>
             </label>
           </div>
+          {!!user?.two_factor && user.id !== currentUserId && (
+            <TurnOffTwoFactor user={user} onDone={onTwoFactorOff} />
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("common.cancel")}
@@ -622,6 +647,52 @@ function UserFormDialog({
         </form>
       </DialogContent>
     </FormDialog>
+  );
+}
+
+/** For somebody who lost the phone and the recovery codes. Your own is under My account. */
+function TurnOffTwoFactor({ user, onDone }: { user: any; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [off, setOff] = useState(false);
+
+  const turnOff = async () => {
+    setLoading(true);
+    try {
+      await api.turnOffUserTwoFactor(user.id);
+      toast.success(t("two_factor.turned_off"));
+      setOff(true);
+      onDone();
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setLoading(false);
+      setAsking(false);
+    }
+  };
+
+  if (off) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+      <span className="flex items-center gap-2 text-sm">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+        {t("two_factor.turned_on")}
+      </span>
+      <Button type="button" variant="outline" size="sm" onClick={() => setAsking(true)}>
+        {t("two_factor.user_turn_off")}
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t("two_factor.user_off_title", { name: user.display_name || user.username })}
+        description={t("two_factor.user_off_info")}
+        confirmLabel={t("two_factor.turn_off")}
+        variant="destructive"
+        onConfirm={turnOff}
+        loading={loading}
+      />
+    </div>
   );
 }
 

@@ -40,6 +40,7 @@ const PATH_KEY: Record<string, string> = {
   settings: "nav.settings",
   users: "nav.users",
   activity: "nav.activity",
+  account: "account.title",
   templates: "nav.templates",
 };
 

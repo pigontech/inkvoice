@@ -8,6 +8,9 @@ import type { WriteOffKind } from "@/lib/write-off";
 
 const API_BASE = "/api/v1";
 
+// A 401 here is about what was typed, not about a session that ended.
+const SIGN_IN_PATHS = new Set(["/auth/login", "/auth/login/verify"]);
+
 let authToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
 let onUpgradeRequired: ((message: string) => void) | null = null;
@@ -73,7 +76,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (res.status === 401) {
     const msg =
       typeof data.error === "string" && data.error.length > 0 ? data.error : "Unauthorized";
-    if (path !== "/auth/login") {
+    if (!SIGN_IN_PATHS.has(path)) {
       authToken = null;
       if (onUnauthorized) onUnauthorized();
     }
@@ -91,7 +94,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (!res.ok) {
     const msg =
       typeof data.error === "string" && data.error.length > 0 ? data.error : "Request failed";
-    throw new ApiError(msg, res.status, data.errors, data.code);
+    throw new ApiError(msg, res.status, data.errors, data.code, data.data);
   }
 
   return data as T;
@@ -113,13 +116,36 @@ export class ApiError extends Error {
   errors?: Record<string, string[]>;
   /** Stable error category from the backend (`NOT_FOUND`, `VALIDATION_FAILED`, …). May be absent on legacy endpoints. */
   code?: string;
+  /** What some refusals carry along, such as the challenge of a two-factor sign-in. */
+  data?: unknown;
 
-  constructor(message: string, status: number, errors?: Record<string, string[]>, code?: string) {
+  constructor(
+    message: string,
+    status: number,
+    errors?: Record<string, string[]>,
+    code?: string,
+    data?: unknown,
+  ) {
     super(message);
     this.status = status;
     this.errors = errors;
     this.code = code;
+    this.data = data;
   }
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabled_at: string | null;
+  recovery_codes_left: number;
+}
+
+export interface TwoFactorSetup {
+  /** The key, to type into the app instead of scanning. */
+  secret: string;
+  otpauth_url: string;
+  /** The QR code as a data URI. */
+  qr_code: string;
 }
 
 export type InvoiceStatus =
@@ -230,6 +256,24 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ username, password }),
     }),
+
+  /** The second step of a sign-in: a code from the authenticator app, or a recovery code. */
+  verifyLogin: (challenge: string, code: string) =>
+    request<{
+      success: boolean;
+      data: {
+        token: string;
+        user: {
+          id: string;
+          username: string;
+          email: string | null;
+          display_name: string | null;
+          is_admin: boolean;
+        };
+        /** Only after a recovery code. */
+        recovery_codes_left?: number;
+      };
+    }>("/auth/login/verify", { method: "POST", body: JSON.stringify({ challenge, code }) }),
 
   logout: () => request("/auth/logout", { method: "POST" }),
 
@@ -835,6 +879,8 @@ export const api = {
       body: JSON.stringify(data),
     }),
   deleteUser: (id: string) => request(`/users/${id}`, { method: "DELETE" }),
+  /** For somebody who lost the phone and the recovery codes; never for yourself. */
+  turnOffUserTwoFactor: (id: string) => request(`/users/${id}/two-factor`, { method: "DELETE" }),
   /** Email an invited user a new link to choose a password. */
   inviteUser: (id: string) =>
     request<{ success: boolean; data: { email: string } }>(`/users/${id}/invite`, {
@@ -1507,6 +1553,29 @@ export const api = {
     }>("/auth/device-sessions"),
   revokeDeviceSession: (id: string) =>
     request(`/auth/device-sessions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  // Two-factor authentication of the signed-in user
+  getTwoFactor: () => request<{ success: boolean; data: TwoFactorStatus }>("/auth/two-factor"),
+  setupTwoFactor: (password: string) =>
+    request<{ success: boolean; data: TwoFactorSetup }>("/auth/two-factor/setup", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    }),
+  enableTwoFactor: (code: string) =>
+    request<{ success: boolean; data: { recovery_codes: string[]; session_token: string } }>(
+      "/auth/two-factor/enable",
+      { method: "POST", body: JSON.stringify({ code }) },
+    ),
+  renewRecoveryCodes: (password: string, code: string) =>
+    request<{ success: boolean; data: { recovery_codes: string[] } }>(
+      "/auth/two-factor/recovery-codes",
+      { method: "POST", body: JSON.stringify({ password, code }) },
+    ),
+  disableTwoFactor: (password: string, code: string) =>
+    request("/auth/two-factor/disable", {
+      method: "POST",
+      body: JSON.stringify({ password, code }),
+    }),
 
   // Feedback
   submitFeedback: (data: { message: string; page_url?: string }) =>

@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { api } from "@/api/client";
 import { Slot } from "@/components/layout/slot-registry";
 import { AuthCard } from "@/components/shared/AuthCard";
 import { FormField } from "@/components/shared/FormField";
 import { PasswordInput } from "@/components/shared/PasswordInput";
+import { LoginCodeStep } from "@/components/two-factor/LoginCodeStep";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { FEW_RECOVERY_CODES, twoFactorChallenge } from "@/lib/two-factor";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
@@ -33,6 +37,8 @@ export default function Login() {
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Set once the password was right and a code has to follow.
+  const [challenge, setChallenge] = useState<string | null>(null);
   const [demo, setDemo] = useState<{ username: string; password: string } | null>(null);
   const [sso, setSso] = useState<{ enabled: boolean; providerName: string | null } | null>(null);
   // "Forgot password?" only shows where the reset email can go out.
@@ -58,11 +64,13 @@ export default function Login() {
       : "auth_failed"
     : null;
   const login = useAuthStore((s) => s.login);
+  const verifyLogin = useAuthStore((s) => s.verifyLogin);
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = returnPath(location.state);
   const { t } = useTranslation();
+  const plural = usePlural();
 
   const { validateAll, onBlur, onChange, getError } = useFormValidation({
     username: [required(t("validation.required", { field: t("auth.username") }))],
@@ -109,16 +117,41 @@ export default function Login() {
       await login(form.username, form.password);
       navigate(returnTo);
     } catch (err: unknown) {
-      setError(formatApiError(err, t));
+      const needsCode = twoFactorChallenge(err);
+      if (needsCode) setChallenge(needsCode);
+      else setError(formatApiError(err, t));
     } finally {
       setLoading(false);
     }
+  };
+
+  const verifyCode = async (code: string) => {
+    if (!challenge) return;
+    const codesLeft = await verifyLogin(challenge, code);
+    if (codesLeft !== undefined && codesLeft <= FEW_RECOVERY_CODES) {
+      toast.warning(plural("two_factor.codes_left", codesLeft), {
+        description: t("two_factor.few_codes"),
+        action: { label: t("account.title"), onClick: () => navigate("/account") },
+        duration: 15_000,
+      });
+    }
+    navigate(returnTo);
+  };
+
+  const backToPassword = (reason = "") => {
+    setChallenge(null);
+    setForm({ ...form, password: "" });
+    setError(reason);
   };
 
   // Already signed in (active session, OAuth return, or a manual visit to
   // /login): skip the form and go straight to the dashboard home page.
   if (user) {
     return <Navigate to={returnTo} replace />;
+  }
+
+  if (challenge) {
+    return <LoginCodeStep onVerify={verifyCode} onBack={backToPassword} />;
   }
 
   return (
@@ -188,7 +221,8 @@ export default function Login() {
             onBlur={() => onBlur("username", form)}
             aria-invalid={!!getError("username")}
             autoComplete="username"
-            autoFocus
+            // Back from the code step the name is still there.
+            autoFocus={!form.username}
           />
         </FormField>
         <FormField label={t("auth.password")} error={getError("password")} required>
@@ -198,6 +232,7 @@ export default function Login() {
             onBlur={() => onBlur("password", form)}
             aria-invalid={!!getError("password")}
             autoComplete="current-password"
+            autoFocus={!!form.username}
           />
         </FormField>
         {passwordReset && (

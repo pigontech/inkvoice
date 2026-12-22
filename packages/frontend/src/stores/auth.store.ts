@@ -20,10 +20,13 @@ interface AuthState {
   user: User | null;
   token: string | null;
   isLoading: boolean;
+  /** Rejects with TWO_FACTOR_REQUIRED when a code has to follow (see verifyLogin). */
   login: (username: string, password: string) => Promise<void>;
+  /** The second step. Resolves to the recovery codes left when one was used. */
+  verifyLogin: (challenge: string, code: string) => Promise<number | undefined>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
-  /** Switch to a replacement session the server issued (own password change). */
+  /** Switch to a replacement session the server issued (own password change, two-factor turned on). */
   adoptSessionToken: (token: string) => void;
 }
 
@@ -44,6 +47,14 @@ export const useAuthStore = create<AuthState>((set) => {
       const { token, user } = res.data;
       setAuthToken(token);
       set({ user, token, isLoading: false });
+    },
+
+    verifyLogin: async (challenge: string, code: string) => {
+      const res = await api.verifyLogin(challenge, code);
+      const { token, user, recovery_codes_left } = res.data;
+      setAuthToken(token);
+      set({ user, token, isLoading: false });
+      return recovery_codes_left;
     },
 
     logout: async () => {

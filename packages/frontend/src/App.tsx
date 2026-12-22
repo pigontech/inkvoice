@@ -23,6 +23,7 @@ import { useUpgradeStore } from "@/stores/upgrade.store";
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 
+const Account = lazy(() => import("@/pages/Account"));
 const ActivityLog = lazy(() => import("@/pages/ActivityLog"));
 const Customers = lazy(() => import("@/pages/Customers"));
 const CustomerView = lazy(() => import("@/pages/CustomerView"));
@@ -230,6 +231,7 @@ function App() {
               }
             >
               <Route path="/" element={<Dashboard />} />
+              <Route path="/account" element={<Account />} />
               <Route path="/invoices" element={<Navigate to="/invoices/all" replace />} />
               <Route
                 path="/invoices/new"
