@@ -21,6 +21,15 @@ export interface Payment {
   created_at: string;
 }
 
+export type RecordPaymentResult =
+  | {
+      success: true;
+      data: Payment;
+      /** Whether this payment settled the invoice: it was not paid before and is now. */
+      settled: boolean;
+    }
+  | { success: false; error: string };
+
 export function recalculateInvoicePayments(invoiceId: string): void {
   const db = getDb();
   const row = db
@@ -71,7 +80,7 @@ export function recordPayment(
     notes?: string;
     apply_cash_discount?: boolean;
   },
-): { success: true; data: Payment } | { success: false; error: string } {
+): RecordPaymentResult {
   const db = getDb();
 
   const invoice = db
@@ -154,7 +163,14 @@ export function recordPayment(
   recalculateInvoicePayments(invoiceId);
 
   const payment = db.query("SELECT * FROM payments WHERE id = ?").get(id) as Payment;
-  return { success: true, data: payment };
+  const { status } = db.query("SELECT status FROM invoices WHERE id = ?").get(invoiceId) as {
+    status: string;
+  };
+  return {
+    success: true,
+    data: payment,
+    settled: invoice.status !== "paid" && status === "paid",
+  };
 }
 
 /**

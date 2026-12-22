@@ -14,6 +14,7 @@ import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
 import { formatRelativeTime } from "@/lib/format-relative";
+import { isUnread, NOTIFICATION_QUERY } from "@/lib/notifications";
 
 interface ActivityItem {
   id: string;
@@ -25,21 +26,6 @@ interface ActivityItem {
   metadata: string | null;
   created_at: string;
 }
-
-/**
- * Whitelist of activity actions surfaced as user-facing notifications.
- * Everything else (logins, deletes, edits) goes only to the activity log
- * so the dropdown isn't flooded with routine bookkeeping.
- */
-const NOTIFICATION_ACTIONS = new Set([
-  "paid",
-  "voided",
-  "completed",
-  "viewed",
-  "portal_comment",
-  "create_credit_note",
-  "update_permissions",
-]);
 
 const POLL_INTERVAL = 60_000;
 
@@ -78,12 +64,8 @@ export function NotificationsDropdown() {
 
   const fetchItems = useCallback(async () => {
     try {
-      // Explicit page=1 matches the Activity page's URL shape and sidesteps
-      // any stale browser-cached response for the bare ?limit=30 URL.
-      const res = await api.listActivity({ page: "1", limit: "30" });
-      const all: ActivityItem[] = res.data?.items ?? [];
-      const filtered = all.filter((i) => NOTIFICATION_ACTIONS.has(i.action)).slice(0, 12);
-      setItems(filtered);
+      const res = await api.listActivity(NOTIFICATION_QUERY);
+      setItems(res.data?.items ?? []);
     } catch {
       // Polling failure isn't worth surfacing to the user.
     }
@@ -96,7 +78,7 @@ export function NotificationsDropdown() {
   }, [fetchItems]);
 
   const unreadCount = useMemo(
-    () => items.filter((i) => i.created_at > lastReadAt).length,
+    () => items.filter((i) => isUnread(i.created_at, lastReadAt)).length,
     [items, lastReadAt],
   );
 
@@ -146,7 +128,7 @@ export function NotificationsDropdown() {
         ) : (
           items.map((item) => {
             const meta = parseMeta(item.metadata);
-            const isUnread = item.created_at > lastReadAt;
+            const unread = isUnread(item.created_at, lastReadAt);
             const path = actionPath(item);
             return (
               <DropdownMenuItem
@@ -156,7 +138,7 @@ export function NotificationsDropdown() {
               >
                 <span
                   className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                    isUnread ? "bg-brand" : "bg-transparent"
+                    unread ? "bg-brand" : "bg-transparent"
                   }`}
                 />
                 <div className="flex-1 min-w-0">

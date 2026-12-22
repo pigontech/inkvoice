@@ -22,14 +22,17 @@ routes.post("/import", requirePermission("invoices", "update"), async (c) => {
   if (file.size > MAX_CAMT_BYTES) {
     return c.json({ success: false, error: "The file is too large to be a bank statement" }, 400);
   }
-  const result = svc.importCamt(await file.text());
+  const result = svc.importCamt(await file.text(), {
+    id: c.get("userId"),
+    name: c.get("user")?.username,
+  });
   if ("error" in result) return c.json({ success: false, error: result.error }, 400);
   return c.json(ok(result));
 });
 
 registerBackendPlugin({
   id: "camt-import",
-  version: "1.0.0",
+  version: "1.1.0",
   routes,
   // No tables of its own: duplicate detection rides on payments.reference.
   migrations: [],

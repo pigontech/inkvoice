@@ -100,7 +100,7 @@ Outgoing webhooks**. Each webhook picks the events it wants:
 | `invoice.created` | An invoice is created or duplicated |
 | `invoice.sent` | An invoice is sent or marked as sent |
 | `invoice.viewed` | The customer opens the invoice link |
-| `invoice.paid` | An invoice is marked as paid |
+| `invoice.paid` | An invoice is settled: marked as paid, or paid in full by a recorded, online, automatic or imported payment. Not for a partial payment |
 | `invoice.overdue` | A sent invoice passes its due date (checked hourly and whenever invoices are listed) |
 | `invoice.voided` | An invoice is voided |
 | `invoice.auto_bill_failed` | An automatic card or SEPA charge fails |

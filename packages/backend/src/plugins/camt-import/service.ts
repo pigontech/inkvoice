@@ -8,6 +8,12 @@
 
 import { getDb } from "../../database/connection";
 import { recordPayment } from "../../services/payment.service";
+import {
+  BY_SYSTEM,
+  type PaidBy,
+  type PaymentMade,
+  paymentMade,
+} from "../../services/payment-follow-up.service";
 import { outstandingBalance, round2 } from "../../utils/currency";
 import { type CamtTransaction, parseCamt053 } from "./camt-parser";
 
@@ -51,22 +57,26 @@ const noteWith = (reference: string) => `${NOTE} (reference ${reference})`;
 /** The most parts an invoice number has, as RE-2026-0001 has three. */
 const MAX_NUMBER_PARTS = 8;
 
-export function importCamt(xmlText: string): ImportResult | { error: string } {
+export function importCamt(
+  xmlText: string,
+  by: PaidBy = BY_SYSTEM,
+): ImportResult | { error: string } {
   const parsed = parseCamt053(xmlText);
   if ("error" in parsed) return parsed;
 
   const rows: ImportRow[] = [];
   const invoices = payableInvoices();
-  let paid = 0;
-  for (const txn of parsed.transactions) {
-    const row = importTransaction(txn, invoices);
-    if (row.status === "paid") paid += 1;
-    rows.push(row);
-  }
-  return { rows, paid };
+  const made: PaymentMade[] = [];
+  for (const txn of parsed.transactions) rows.push(importTransaction(txn, invoices, made));
+  paymentMade(made, by);
+  return { rows, paid: made.length };
 }
 
-function importTransaction(txn: CamtTransaction, invoices: Map<string, OpenInvoice>): ImportRow {
+function importTransaction(
+  txn: CamtTransaction,
+  invoices: Map<string, OpenInvoice>,
+  made: PaymentMade[],
+): ImportRow {
   const base = {
     reference: txn.refs[0] ?? null,
     amount: txn.incomplete ? null : txn.amount,
@@ -151,6 +161,7 @@ function importTransaction(txn: CamtTransaction, invoices: Map<string, OpenInvoi
       reason: result.error,
     };
   }
+  made.push({ invoiceId: invoice.id, settled: result.settled });
   invoice.balance = 0;
   return { ...base, status: "paid", invoice_number: invoice.invoice_number, reason: null };
 }

@@ -44,6 +44,7 @@ export function logActivity(entry: {
 export function listActivity(params: {
   user_id?: string;
   resource_type?: string;
+  /** One action, or several separated by commas. */
   action?: string;
   date_from?: string;
   date_to?: string;
@@ -72,9 +73,10 @@ export function listActivity(params: {
     conditions.push("resource_type = ?");
     queryParams.push(params.resource_type);
   }
-  if (params.action) {
-    conditions.push("action = ?");
-    queryParams.push(params.action);
+  const actions = (params.action ?? "").split(",").filter(Boolean);
+  if (actions.length) {
+    conditions.push(`action IN (${actions.map(() => "?").join(", ")})`);
+    queryParams.push(...actions);
   }
   if (params.date_from) {
     conditions.push("created_at >= ?");

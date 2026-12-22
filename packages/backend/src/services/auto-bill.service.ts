@@ -10,6 +10,7 @@ import { creditedAmount, getInvoice } from "./invoice.service";
 import { sendInvoiceEmail } from "./invoice-send.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import { recordPayment } from "./payment.service";
+import { BY_SYSTEM, paymentMade } from "./payment-follow-up.service";
 import { getAutoBillGateways, getGateway } from "./payment-gateways/registry";
 import type { OffSessionResult } from "./payment-gateways/types";
 import {
@@ -354,7 +355,7 @@ export async function attemptAutoBill(
       }
     }
 
-    let recorded: { success: boolean; error?: string };
+    let recorded: ReturnType<typeof recordPayment>;
     try {
       recorded = recordPayment(invoiceId, {
         // Record what the card was charged, which can be a fraction below the
@@ -370,10 +371,12 @@ export async function attemptAutoBill(
       // ux_payments_invoice_reference rejected a duplicate (invoice_id,
       // reference). A concurrent tick already recorded this exact charge:
       // a no-op, not a fault.
-      recorded = { success: true };
+      return { ...result, emailedPaymentLink: false };
     }
 
-    if (!recorded.success) {
+    if (recorded.success) {
+      paymentMade({ invoiceId, settled: recorded.settled }, BY_SYSTEM);
+    } else {
       // The card was charged but the invoice cannot take the payment. Give
       // this at least as much visibility as a decline: money actually left
       // the customer's card and needs reconciling, so notify the merchant
@@ -549,7 +552,7 @@ export async function settleAutoBillIntent(
     const currency = intent.currency?.toUpperCase() || pending?.currency || "EUR";
     const { fromStripeAmount } = await import("./stripe.service");
     const amount = fromStripeAmount(intent.amount_received || intent.amount, currency);
-    let recorded: { success: boolean; error?: string };
+    let recorded: ReturnType<typeof recordPayment>;
     try {
       recorded = recordPayment(invoiceId, {
         amount,
@@ -570,8 +573,10 @@ export async function settleAutoBillIntent(
         `debit collected but not recorded (${recorded.error ?? "unknown error"}), reference ${intent.id}`,
         "capture_unrecorded",
       );
+      return false;
     }
-    return recorded.success;
+    paymentMade({ invoiceId, settled: recorded.settled }, BY_SYSTEM);
+    return true;
   }
 
   const code =

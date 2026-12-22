@@ -1,6 +1,7 @@
 import { todayIso } from "../../utils/date";
 import { getEnv } from "../../utils/env";
 import { logUnrecordedGatewayPayment, recordPayment } from "../payment.service";
+import { BY_CLIENT, paymentMade } from "../payment-follow-up.service";
 import type { CheckoutContext, PaymentGateway, WebhookRequest, WebhookResult } from "./types";
 
 // PayPal integration via the Orders v2 API. The flow mirrors Stripe Checkout:
@@ -202,7 +203,9 @@ export const paypalGateway: PaymentGateway = {
         reference: result.captureId,
         error: recorded.error,
       });
+      return { handled: true, recorded: false };
     }
-    return { handled: true, recorded: recorded.success };
+    paymentMade({ invoiceId, settled: recorded.settled }, BY_CLIENT);
+    return { handled: true, recorded: true };
   },
 };

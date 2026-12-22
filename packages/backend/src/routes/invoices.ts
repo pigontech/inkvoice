@@ -31,6 +31,7 @@ import {
 import { invoiceEmailDraft, sendInvoiceEmail } from "../services/invoice-send.service";
 import { dispatchEvent } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
+import { type PaidBy, type PaymentMade, paymentMade } from "../services/payment-follow-up.service";
 import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
 import { getReminderLog } from "../services/reminder.service";
@@ -49,6 +50,9 @@ import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile, listProfiles } from "../xml/profile-registry";
 
 const invoices = new Hono();
+
+/** The signed-in user, as the activity log names them. */
+const signedIn = (c: Context): PaidBy => ({ id: c.get("userId"), name: c.get("user")?.username });
 
 invoices.get("/", requirePermission("invoices", "read"), (c) => {
   const status = c.req.query("status");
@@ -153,6 +157,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
     return c.json({ success: false, error: "Forbidden" }, 403);
   }
   const errors: { id: string; reason: string }[] = [];
+  const paid: PaymentMade[] = [];
   let succeeded = 0;
 
   for (const id of parsed.ids) {
@@ -168,6 +173,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
         const result = invoiceService.markPaid(id);
         if (result) {
           succeeded++;
+          paid.push({ invoiceId: id, settled: true });
         } else {
           errors.push({ id, reason: "Invoice not found or cannot be marked paid" });
         }
@@ -190,6 +196,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
       errors.push({ id, reason: "Unexpected error" });
     }
   }
+  paymentMade(paid, signedIn(c));
 
   return c.json({ success: true, data: { succeeded, failed: errors.length, errors } });
 });
@@ -607,21 +614,7 @@ invoices.post("/:id/mark-paid", requirePermission("invoices", "update"), async (
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found or cannot be marked paid" }, 404);
   }
-  logActivity({
-    user_id: c.get("userId"),
-    user_name: c.get("user")?.username,
-    action: "paid",
-    resource_type: "invoice",
-    resource_id: invoice.id,
-    metadata: { invoice_number: invoice.invoice_number },
-  });
-  void dispatchEvent("invoice.paid", {
-    invoice_id: invoice.id,
-    invoice_number: invoice.invoice_number,
-    total: invoice.total,
-    currency: invoice.currency,
-    customer_name: (invoice as { customer_name?: string }).customer_name ?? null,
-  });
+  paymentMade({ invoiceId: invoice.id, settled: true }, signedIn(c));
   return c.json({ success: true, data: invoice });
 });
 
@@ -762,10 +755,12 @@ const paymentSchema = z.object({
 invoices.post("/:id/payments", requirePermission("invoices", "update"), async (c) => {
   const body = await c.req.json();
   const parsed = paymentSchema.parse(body);
-  const result = paymentService.recordPayment(c.req.param("id"), parsed);
+  const invoiceId = c.req.param("id");
+  const result = paymentService.recordPayment(invoiceId, parsed);
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
+  paymentMade({ invoiceId, settled: result.settled }, signedIn(c));
   return c.json({ success: true, data: result.data }, 201);
 });
 

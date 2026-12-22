@@ -4,6 +4,7 @@ import { todayIso } from "../utils/date";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
 import { logUnrecordedGatewayPayment, recordPayment } from "./payment.service";
+import { BY_CLIENT, paymentMade } from "./payment-follow-up.service";
 import type {
   OffSessionContext,
   OffSessionResult,
@@ -337,8 +338,10 @@ export function handlePaymentSuccess(session: Stripe.Checkout.Session): boolean 
       reference,
       error: recorded.error,
     });
+    return false;
   }
-  return recorded.success;
+  paymentMade({ invoiceId, settled: recorded.settled }, BY_CLIENT);
+  return true;
 }
 
 /**
@@ -560,8 +563,10 @@ export async function handlePaymentIntentEvent(
         reference: intent.id,
         error: recorded.error,
       });
+      return false;
     }
-    return recorded.success;
+    paymentMade({ invoiceId, settled: recorded.settled }, BY_CLIENT);
+    return true;
   }
 
   // A payment the customer started from the invoice page failed. The invoice

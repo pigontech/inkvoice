@@ -30,7 +30,7 @@ import { getBaseCurrency } from "./exchange-rate.service";
 import { applyLateFees } from "./late-fee.service";
 import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } from "./line-taxes";
 import { dispatchEvent } from "./outgoing-webhooks.service";
-import { recordPayment as recordPaymentService } from "./payment.service";
+import { type Payment, recordPayment as recordPaymentService } from "./payment.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
@@ -936,6 +936,16 @@ export function voidInvoice(id: string): InvoiceWithItems | null {
 }
 
 export function markPaid(id: string): InvoiceWithItems | null {
+  return settleInvoice(id)?.invoice ?? null;
+}
+
+/**
+ * Marks an invoice paid and also returns the payment recorded for what was
+ * left open, which is null when nothing was.
+ */
+export function settleInvoice(
+  id: string,
+): { invoice: InvoiceWithItems; payment: Payment | null } | null {
   const db = getDb();
   const existing = db
     .query(
@@ -946,18 +956,21 @@ export function markPaid(id: string): InvoiceWithItems | null {
 
   // Record a payment for the remaining balance
   const balance = existing.total - (existing.amount_paid || 0);
+  let payment: Payment | null = null;
   if (balance > 0) {
-    recordPaymentService(id, {
+    const recorded = recordPaymentService(id, {
       amount: balance,
       payment_date: todayIso(),
       method: "other",
       notes: "Marked as fully paid",
     });
+    if (recorded.success) payment = recorded.data;
   } else {
     db.run("UPDATE invoices SET status = 'paid', updated_at = datetime('now') WHERE id = ?", [id]);
   }
 
-  return getInvoice(id);
+  const invoice = getInvoice(id);
+  return invoice && { invoice, payment };
 }
 
 export function markComplete(id: string): InvoiceWithItems | null {
