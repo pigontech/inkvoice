@@ -984,6 +984,8 @@
     "consolidated_total": "Total consolidé ({{currency}})",
     "no_currency_data": "Aucune facture pour cette période.",
     "tab_cash_flow": "Trésorerie",
+    "overdue_receivables": "Créances échues",
+    "overdue_receivables_description": "Soldes impayés après leur échéance. Ils sont exclus des prévisions mensuelles, car la date d’encaissement est inconnue.",
     "expected_invoiced": "Factures impayées",
     "expected_recurring": "Factures récurrentes",
     "expected_total": "Total attendu",

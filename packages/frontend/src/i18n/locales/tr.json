@@ -984,6 +984,8 @@
     "consolidated_total": "Birleşik toplam ({{currency}})",
     "no_currency_data": "Bu dönem için fatura yok.",
     "tab_cash_flow": "Nakit akışı",
+    "overdue_receivables": "Vadesi geçmiş alacaklar",
+    "overdue_receivables_description": "Vadesi geçmiş açık bakiyeler. Tahsilat tarihi bilinmediği için aylık tahmine dahil edilmez.",
     "expected_invoiced": "Açık faturalar",
     "expected_recurring": "Tekrarlanan faturalar",
     "expected_total": "Toplam beklenen",

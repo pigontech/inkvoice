@@ -245,16 +245,39 @@ reports.get("/cash-flow-forecast/csv", invoicesExport, (c) => {
   const monthsParam = parseInt(c.req.query("months") || "6", 10);
   const months = Math.min(Math.max(Number.isFinite(monthsParam) ? monthsParam : 6, 1), 24);
   const data = reportService.getCashFlowForecast(months);
-  const cols: CsvColumn<(typeof data)[number]>[] = [
+  const date = todayIso();
+  type Row = {
+    month: string;
+    expected_invoiced: number;
+    expected_recurring: number | null;
+    total: number | null;
+  };
+  // The past-due balance has no collection month, so it is one labelled line after the
+  // months, with Recurring and Total Expected left empty: the Total Expected column
+  // still adds up to the months alone.
+  const rows: Row[] = [
+    ...data.map(({ month, expected_invoiced, expected_recurring, total }) => ({
+      month,
+      expected_invoiced,
+      expected_recurring,
+      total,
+    })),
+    {
+      month: `Overdue before ${date} (not in Total Expected)`,
+      expected_invoiced: data[0]?.overdue_receivables ?? 0,
+      expected_recurring: null,
+      total: null,
+    },
+  ];
+  const cols: CsvColumn<Row>[] = [
     { header: "Month", key: "month" },
     { header: "Outstanding Invoices", key: "expected_invoiced" },
     { header: "Recurring Invoices", key: "expected_recurring" },
     { header: "Total Expected", key: "total" },
   ];
-  const date = todayIso();
   const headers = csvHeaders(`cash-flow-forecast-${date}.csv`);
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
-  return c.body(buildCsv(data, cols));
+  return c.body(buildCsv(rows, cols));
 });
 
 // Accounting export — QuickBooks Online / Xero-compatible CSV for invoices,

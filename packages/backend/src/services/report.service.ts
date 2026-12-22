@@ -443,32 +443,34 @@ export interface CashFlowForecastRow {
   expected_invoiced: number;
   expected_recurring: number;
   total: number;
+  overdue_receivables: number;
 }
 
 export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
   const db = getDb();
   const today = new Date();
+  const asOf = today.toISOString().slice(0, 10);
   const months: string[] = [];
   for (let i = 0; i < monthsAhead; i++) {
-    const d = new Date(today.getFullYear(), today.getMonth() + i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+    const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + i, 1));
+    months.push(month.toISOString().slice(0, 7));
   }
 
-  // Outstanding invoices grouped by due_date month — only counts toward
-  // forecast for months that still lie within the horizon.
+  // Past-due balances are collectible, but their collection month is unknown.
   const outstandingRows = db
     .query(
-      `SELECT strftime('%Y-%m', due_date) as month,
-              COALESCE(SUM((total - COALESCE(amount_paid, 0)) * COALESCE(exchange_rate, 1)), 0) as expected
+      `SELECT CASE WHEN due_date < ? THEN 'overdue' ELSE strftime('%Y-%m', due_date) END AS bucket,
+              COALESCE(SUM((total - COALESCE(amount_paid, 0)) * COALESCE(exchange_rate, 1)), 0) AS expected
        FROM invoices
        WHERE status IN ('sent', 'overdue', 'partially_paid')
          AND deleted_at IS NULL
          AND (type = 'invoice' OR type IS NULL)
          AND due_date IS NOT NULL
-       GROUP BY month`,
+         AND total > COALESCE(amount_paid, 0)
+       GROUP BY bucket`,
     )
-    .all() as { month: string; expected: number }[];
-  const outstandingByMonth = new Map(outstandingRows.map((r) => [r.month, r.expected]));
+    .all(asOf) as { bucket: string; expected: number }[];
+  const outstandingByBucket = new Map(outstandingRows.map((row) => [row.bucket, row.expected]));
 
   // Active recurring invoices: project occurrences within the horizon and
   // bucket the template invoice's total under the month each instance is due.
@@ -513,14 +515,15 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
     }
   }
 
-  return months.map((m) => {
-    const expected_invoiced = outstandingByMonth.get(m) ?? 0;
+  return months.map((m, index) => {
+    const expected_invoiced = outstandingByBucket.get(m) ?? 0;
     const expected_recurring = recurringByMonth.get(m) ?? 0;
     return {
       month: m,
       expected_invoiced,
       expected_recurring,
       total: expected_invoiced + expected_recurring,
+      overdue_receivables: index === 0 ? (outstandingByBucket.get("overdue") ?? 0) : 0,
     };
   });
 }

@@ -984,6 +984,8 @@
     "consolidated_total": "Total consolidado ({{currency}})",
     "no_currency_data": "No hay facturas para este período.",
     "tab_cash_flow": "Flujo de caja",
+    "overdue_receivables": "Cuentas por cobrar vencidas",
+    "overdue_receivables_description": "Saldos pendientes después de su vencimiento. Se excluyen de la previsión mensual porque se desconoce la fecha de cobro.",
     "expected_invoiced": "Facturas pendientes",
     "expected_recurring": "Facturas recurrentes",
     "expected_total": "Total previsto",

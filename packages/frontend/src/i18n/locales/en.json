@@ -984,6 +984,8 @@
     "consolidated_total": "Consolidated total ({{currency}})",
     "no_currency_data": "No invoices for this period.",
     "tab_cash_flow": "Cash flow",
+    "overdue_receivables": "Overdue receivables",
+    "overdue_receivables_description": "Open balances past their due date. Excluded from the monthly forecast because the collection date is unknown.",
     "expected_invoiced": "Outstanding invoices",
     "expected_recurring": "Recurring invoices",
     "expected_total": "Total expected",
