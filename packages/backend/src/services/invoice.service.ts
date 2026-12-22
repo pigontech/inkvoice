@@ -37,6 +37,7 @@ import {
   recalculateInvoicePayments,
   recordPayment as recordPaymentService,
 } from "./payment.service";
+import { getSetting } from "./settings.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
@@ -402,8 +403,9 @@ export function getInvoice(id: string): InvoiceWithItems | null {
   const row = db
     .query(
       `SELECT i.*, c.name as customer_name, c.email as customer_email, c.extra_emails as customer_extra_emails,
-       c.language as customer_language, c.id as cust_id
-     FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id WHERE i.id = ?`,
+       c.language as customer_language, c.id as cust_id, r.invoice_number as reference_invoice_number
+     FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id
+     LEFT JOIN invoices r ON r.id = i.reference_invoice_id WHERE i.id = ?`,
     )
     .get(id) as
     | (Invoice & {
@@ -412,6 +414,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
         customer_extra_emails: string | null;
         customer_language: string | null;
         cust_id: string;
+        reference_invoice_number: string | null;
       })
     | null;
 
@@ -1361,6 +1364,15 @@ export interface CreditNoteLine {
   quantity: number;
 }
 
+/** The first line of a credit note's notes. */
+const REFERENCE_NOTE: Record<string, (number: string) => string> = {
+  en: (number) => `Credit note for invoice ${number}`,
+  tr: (number) => `${number} numaralı faturanın alacak dekontu`,
+  es: (number) => `Nota de crédito de la factura ${number}`,
+  de: (number) => `Gutschrift zur Rechnung ${number}`,
+  fr: (number) => `Avoir sur la facture ${number}`,
+};
+
 export function createCreditNote(
   invoiceId: string,
   options: { items?: CreditNoteLine[]; reason?: string } = {},
@@ -1407,6 +1419,9 @@ export function createCreditNote(
   }
 
   const reason = options.reason?.trim();
+  const locale = source.locale || source.customer?.language || getSetting("locale") || "en";
+  const referenceNote = REFERENCE_NOTE[locale.slice(0, 2).toLowerCase()] ?? REFERENCE_NOTE.en;
+  const reference = referenceNote(source.invoice_number);
   // Tax-inclusive lines are credited from their gross prices, so the credit
   // note's total mirrors the invoice's to the cent.
   const inclusive = !!source.prices_include_tax;
@@ -1421,9 +1436,7 @@ export function createCreditNote(
     service_date: source.service_date,
     service_period_start: source.service_period_start,
     service_period_end: source.service_period_end,
-    notes: reason
-      ? `Credit note for invoice ${source.invoice_number}\n${reason}`
-      : `Credit note for invoice ${source.invoice_number}`,
+    notes: reason ? `${reference}\n${reason}` : reference,
     currency: source.currency,
     // Same rate and document discount as the invoice, so the credit note
     // reverses exactly what was charged.

@@ -120,6 +120,8 @@ export interface InvoiceWithItems extends Invoice {
   consolidation?: InvoiceConsolidation;
   /** The total less payments, early-payment discount and issued credit notes (see `openAmount`). */
   open_amount: number;
+  /** The number of the invoice a credit note corrects. */
+  reference_invoice_number: string | null;
   /** Who its emails go to (see `invoiceRecipients`). */
   recipients: string[];
   customer?: {

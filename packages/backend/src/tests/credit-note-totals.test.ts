@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
-import { closeDatabase, initDatabase } from "../database/connection";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
-import { createCreditNote, createInvoice, markSent } from "../services/invoice.service";
+import { createCreditNote, createInvoice, getInvoice, markSent } from "../services/invoice.service";
 import { buildInvoiceContext, renderInvoiceHtml } from "../services/pdf.service";
+import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
 // A credit note made from an invoice reverses that invoice: same lines, same
@@ -109,6 +110,47 @@ describe("credit note totals", () => {
     expect(html).toContain(creditCtx.formatted_subtotal);
     expect(html).toContain(creditCtx.formatted_subtotal_after_discount);
     expect(html).toContain(creditCtx.formatted_total);
+  });
+});
+
+describe("the reference to the invoice", () => {
+  const note = (
+    data: Partial<Parameters<typeof createInvoice>[0]> = {},
+    language?: string,
+  ): [string, string | null] => {
+    const customer_id = createCustomer({ name: "Reference", language }).id;
+    const { inv, credit } = creditFor({ customer_id, ...data });
+    return [getInvoice(inv.id)!.invoice_number, credit.notes];
+  };
+
+  test("is written in the language of the invoice, the customer, then the workspace", () => {
+    let [number, text] = note();
+    expect(text).toBe(`Credit note for invoice ${number}`);
+    [number, text] = note({}, "es-ES");
+    expect(text).toBe(`Nota de crédito de la factura ${number}`);
+    [number, text] = note({ locale: "fr-FR" }, "es-ES");
+    expect(text).toBe(`Avoir sur la facture ${number}`);
+
+    updateSettings({ locale: "tr-TR" });
+    try {
+      [number, text] = note();
+      expect(text).toBe(`${number} numaralı faturanın alacak dekontu`);
+      [number, text] = note({}, "de-AT");
+      expect(text).toBe(`Gutschrift zur Rechnung ${number}`);
+      // A language without a text of its own gets the English one.
+      [number, text] = note({}, "it-IT");
+      expect(text).toBe(`Credit note for invoice ${number}`);
+    } finally {
+      updateSettings({ locale: "en-US" });
+    }
+  });
+
+  test("comes with the number of that invoice, whatever the note says", () => {
+    const { inv, credit } = creditFor({});
+    getDb().run("UPDATE invoices SET notes = 'Goods returned' WHERE id = ?", [credit.id]);
+    const number = getInvoice(inv.id)!.invoice_number;
+    expect(getInvoice(credit.id)!.reference_invoice_number).toBe(number);
+    expect(getInvoice(inv.id)!.reference_invoice_number).toBeNull();
   });
 });
 

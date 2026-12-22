@@ -622,14 +622,14 @@ export default function InvoiceView({ onBack }: Props) {
         <div className="flex items-center gap-2 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm">
           <ReceiptText className="h-4 w-4 text-warning" />
           <span>
-            {invoice.reference_invoice_id ? (
+            {invoice.reference_invoice_number ? (
               <>
                 {t("invoices.credit_note_for")}{" "}
                 <button
                   className="font-medium text-primary hover:underline"
                   onClick={() => navigate(`/invoices/${invoice.reference_invoice_id}`)}
                 >
-                  {invoice.notes?.match(/invoice (.+)/i)?.[1] || invoice.reference_invoice_id}
+                  {invoice.reference_invoice_number}
                 </button>
               </>
             ) : (
