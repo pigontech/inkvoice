@@ -84,9 +84,11 @@ function daysAgo(n: number): string {
 }
 
 /** Ten times 100, a week past its due date. */
-function dueInvoice(opts: { language?: string; locale?: string; currency?: string } = {}) {
+function dueInvoice(
+  opts: { name?: string; language?: string; locale?: string; currency?: string } = {},
+) {
   const customer = createCustomer({
-    name: "Ada Ltd",
+    name: opts.name ?? "Ada Ltd",
     email: "ada@client.example",
     language: opts.language,
   });
@@ -127,6 +129,12 @@ async function remind(body = "{{amount_due}} of {{total}}, due {{due_date}}") {
 }
 
 describe("a reminder", () => {
+  test("prints a customer's name as it is, whatever is in it", async () => {
+    dueInvoice({ name: "A $& B {{due_date}} $$" });
+    const [text] = await remind("Hi {{customer_name}}, due {{due_date}}. {{unknown}}");
+    expect(text).toContain(`Hi A $& B {{due_date}} $$, due ${daysAgo(7)}. {{unknown}}`);
+  });
+
   test("does not go out when nothing is open, and leaves no trace", async () => {
     credit(dueInvoice(), 10);
     const settled = dueInvoice();

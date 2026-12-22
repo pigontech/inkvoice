@@ -7,6 +7,7 @@ import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.servic
 import { quoteReminderEmail } from "./email-templates";
 import { bccForSend, oneLine } from "./invoice-send.service";
 import { quotePublicUrl } from "./quote-send.service";
+import { fillPlaceholders } from "./reminder.service";
 import { closeInterruptedSends, INTERRUPTED, MAX_ATTEMPTS, sendLogged } from "./send-log";
 import { getAllSettings } from "./settings.service";
 
@@ -159,14 +160,12 @@ function reminderFor(quote: DueReminder): Pick<OutgoingEmail, "subject" | "html"
       ? formatDateStr(quote.valid_until, settings.date_format || undefined, locale)
       : "",
   };
-  const fill = (text: string) =>
-    text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match);
 
   return quoteReminderEmail({
     company_name: settings.company_name || "Inkvoice",
     quote_number: quote.quote_number,
-    subject: oneLine(fill(quote.email_subject)),
-    body: fill(quote.email_body),
+    subject: oneLine(fillPlaceholders(quote.email_subject, values)),
+    body: fillPlaceholders(quote.email_body, values),
     total: values.total,
     valid_until: values.valid_until || null,
     public_url: quotePublicUrl(quote.share_token),

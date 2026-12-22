@@ -243,6 +243,14 @@ export function getReminderLog(invoiceId: string) {
     .all(invoiceId);
 }
 
+/**
+ * A rule's text with its placeholders filled in, all at once, so a customer's
+ * name that looks like one stays as it is. An unknown placeholder stays too.
+ */
+export function fillPlaceholders(text: string, values: Record<string, string>): string {
+  return text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match);
+}
+
 /** Sends the reminders for invoices that are due today. The ones for quotes are in quote-reminder.service.ts. */
 export async function processAllReminders(): Promise<{ sent: number; errors: number }> {
   if (!(await isEmailConfigured())) return { sent: 0, errors: 0 };
@@ -318,27 +326,20 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
         );
         if (!to) continue;
 
-        // Simple template variable replacement
-        let subject = rule.email_subject;
-        let body = rule.email_body;
         const own = inv.locale || inv.customer_language || undefined;
         const locale = own || settings.locale || undefined;
         const currency = inv.currency || settings.currency || "USD";
         const money = (n: number) =>
           formatCurrency(n, currency, numberFormat, own || (numberFormat ? undefined : locale));
         const date = (d: string) => formatDateStr(d, dateFormat, locale);
-        const vars: Record<string, string> = {
-          "{{customer_name}}": inv.customer_name || "",
-          "{{invoice_number}}": inv.invoice_number,
-          "{{amount_due}}": money(inv.open_amount),
-          "{{due_date}}": inv.due_date ? date(inv.due_date) : "",
-          "{{total}}": money(inv.total),
-          "{{viewed_date}}": inv.first_viewed_at ? date(inv.first_viewed_at.slice(0, 10)) : "",
+        const values: Record<string, string> = {
+          customer_name: inv.customer_name || "",
+          invoice_number: inv.invoice_number,
+          amount_due: money(inv.open_amount),
+          due_date: inv.due_date ? date(inv.due_date) : "",
+          total: money(inv.total),
+          viewed_date: inv.first_viewed_at ? date(inv.first_viewed_at.slice(0, 10)) : "",
         };
-        for (const [key, val] of Object.entries(vars)) {
-          subject = subject.replaceAll(key, val);
-          body = body.replaceAll(key, val);
-        }
 
         // The rule body is plain text, and the customer name inside it is
         // customer data: the email escapes it all and keeps the line breaks.
@@ -346,10 +347,10 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
         const email = reminderEmail({
           company_name: settings.company_name || "Inkvoice",
           invoice_number: inv.invoice_number,
-          subject,
-          body,
-          amount_due: vars["{{amount_due}}"],
-          due_date: vars["{{due_date}}"] || null,
+          subject: fillPlaceholders(rule.email_subject, values),
+          body: fillPlaceholders(rule.email_body, values),
+          amount_due: values.amount_due,
+          due_date: values.due_date || null,
           public_url:
             inv.share_token && origin ? `${origin}/public/invoice/${inv.share_token}` : null,
           locale,
