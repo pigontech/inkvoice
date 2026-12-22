@@ -32,7 +32,6 @@ import { useTranslation } from "@/i18n";
 import { MAX_EXTRA_EMAILS, parseAddressList, pickedAddresses } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
-import { sumOutstanding } from "@/lib/outstanding";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -63,6 +62,7 @@ export default function CustomerForm({ onSave }: Props) {
   const [stats, setStats] = useState<{
     invoice_count: number;
     total_revenue: number;
+    outstanding: number;
     last_invoice_date: string | null;
   } | null>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -211,6 +211,7 @@ export default function CustomerForm({ onSave }: Props) {
         setStats({
           invoice_count: d.invoice_count,
           total_revenue: d.total_revenue,
+          outstanding: d.outstanding,
           last_invoice_date: d.last_invoice_date,
         });
         setPortal({ enabled: !!d.portal_enabled, token: d.portal_token ?? null });
@@ -259,8 +260,6 @@ export default function CustomerForm({ onSave }: Props) {
     setForm(newForm);
     onChange(field as any, newForm as any);
   };
-
-  const outstanding = sumOutstanding(invoices);
 
   usePageTrail([
     { label: t("nav.customers"), href: "/customers" },
@@ -743,8 +742,8 @@ export default function CustomerForm({ onSave }: Props) {
         {isEdit && stats && (
           <div className="space-y-6">
             {/* Stat Cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Card>
+            <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+              <Card className="min-w-fit flex-1 basis-36">
                 <CardContent className="pt-4 pb-3">
                   <div className="flex items-center gap-2 text-muted-foreground mb-1">
                     <Banknote className="h-3.5 w-3.5" />
@@ -755,18 +754,18 @@ export default function CustomerForm({ onSave }: Props) {
                   </p>
                 </CardContent>
               </Card>
-              <Card>
+              <Card className="min-w-fit flex-1 basis-36">
                 <CardContent className="pt-4 pb-3">
                   <div className="flex items-center gap-2 text-muted-foreground mb-1">
                     <Clock className="h-3.5 w-3.5" />
                     <span className="text-xs font-medium">{t("dashboard.outstanding")}</span>
                   </div>
                   <p className="text-lg font-semibold tabular-nums">
-                    {formatCurrency(outstanding, baseCurrency)}
+                    {formatCurrency(stats.outstanding, baseCurrency)}
                   </p>
                 </CardContent>
               </Card>
-              <Card>
+              <Card className="min-w-fit flex-1 basis-36">
                 <CardContent className="pt-4 pb-3">
                   <div className="flex items-center gap-2 text-muted-foreground mb-1">
                     <FileText className="h-3.5 w-3.5" />

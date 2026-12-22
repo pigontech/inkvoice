@@ -614,7 +614,7 @@ export default function Reports() {
                               {inv.due_date ? formatDate(inv.due_date) : "-"}
                             </TableCell>
                             <TableCell className="text-right tabular-nums font-medium">
-                              {formatCurrency(inv.total - (inv.amount_paid || 0), inv.currency)}
+                              {formatCurrency(inv.open_amount, inv.currency)}
                             </TableCell>
                           </TableRow>
                         ))}

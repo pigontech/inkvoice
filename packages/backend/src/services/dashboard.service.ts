@@ -2,6 +2,7 @@ import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { getLatestPeppolStatuses } from "./invoice.service";
+import { OPEN_AMOUNT } from "./open-amount";
 
 /** YYYY-MM keys for the trailing 12 months ending at the current month. */
 function trailingMonthKeys(): string[] {
@@ -45,11 +46,11 @@ export function getStats() {
     )
     .get() as { total: number };
 
-  // Outstanding is the unpaid balance, so partially paid invoices count with
-  // what is still due and payments already received on them are left out.
+  // Outstanding is what is still open on each invoice. A credit note counts
+  // there, on the invoice it corrects, and not as a document of its own.
   const outstanding = db
     .query(
-      "SELECT COALESCE(SUM((total - COALESCE(amount_paid, 0)) * COALESCE(exchange_rate, 1)), 0) as total FROM invoices WHERE status IN ('sent', 'partially_paid', 'overdue') AND deleted_at IS NULL",
+      `SELECT COALESCE(SUM(${OPEN_AMOUNT} * COALESCE(i.exchange_rate, 1)), 0) as total FROM invoices i WHERE i.status IN ('sent', 'partially_paid', 'overdue') AND i.deleted_at IS NULL`,
     )
     .get() as { total: number };
 
@@ -57,11 +58,10 @@ export function getStats() {
   // overdue on the hourly run, so the date decides, as it does there.
   const overdue = db
     .query(
-      `SELECT COALESCE(SUM((total - COALESCE(amount_paid, 0)) * COALESCE(exchange_rate, 1)), 0) as total
-       FROM invoices
-       WHERE status IN ('sent', 'partially_paid', 'overdue') AND deleted_at IS NULL
-         AND (type = 'invoice' OR type IS NULL)
-         AND due_date IS NOT NULL AND due_date < ?`,
+      `SELECT COALESCE(SUM(${OPEN_AMOUNT} * COALESCE(i.exchange_rate, 1)), 0) as total
+       FROM invoices i
+       WHERE i.status IN ('sent', 'partially_paid', 'overdue') AND i.deleted_at IS NULL
+         AND i.due_date IS NOT NULL AND i.due_date < ?`,
     )
     .get(todayIso()) as { total: number };
 
@@ -107,10 +107,10 @@ export function getStats() {
     .all() as { month: string; value: number }[];
   const outstandingPerMonth = db
     .query(
-      `SELECT strftime('%Y-%m', issue_date) as month, COALESCE(SUM((total - COALESCE(amount_paid, 0)) * COALESCE(exchange_rate, 1)), 0) as value
-       FROM invoices
-       WHERE status IN ('sent', 'partially_paid', 'overdue') AND deleted_at IS NULL
-         AND issue_date >= date('now', '-12 months')
+      `SELECT strftime('%Y-%m', i.issue_date) as month, COALESCE(SUM(${OPEN_AMOUNT} * COALESCE(i.exchange_rate, 1)), 0) as value
+       FROM invoices i
+       WHERE i.status IN ('sent', 'partially_paid', 'overdue') AND i.deleted_at IS NULL
+         AND i.issue_date >= date('now', '-12 months')
        GROUP BY month`,
     )
     .all() as { month: string; value: number }[];

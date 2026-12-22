@@ -23,7 +23,6 @@ import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
-import { sumOutstanding } from "@/lib/outstanding";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import type { SentStatement } from "@/lib/statement-log";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -98,8 +97,6 @@ export default function CustomerView() {
       </div>
     );
   }
-
-  const outstanding = sumOutstanding(invoices);
 
   const addressParts = [
     customer.address_line1,
@@ -211,8 +208,8 @@ export default function CustomerView() {
         </div>
 
         <div className="space-y-6">
-          <div className="grid grid-cols-3 gap-3">
-            <Card>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Card className="min-w-fit flex-1 basis-36">
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 text-muted-foreground mb-1">
                   <Banknote className="h-3.5 w-3.5" />
@@ -223,18 +220,18 @@ export default function CustomerView() {
                 </p>
               </CardContent>
             </Card>
-            <Card>
+            <Card className="min-w-fit flex-1 basis-36">
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 text-muted-foreground mb-1">
                   <Clock className="h-3.5 w-3.5" />
                   <span className="text-xs font-medium">{t("dashboard.outstanding")}</span>
                 </div>
                 <p className="text-lg font-semibold tabular-nums">
-                  {formatCurrency(outstanding, baseCurrency)}
+                  {formatCurrency(customer.outstanding, baseCurrency)}
                 </p>
               </CardContent>
             </Card>
-            <Card>
+            <Card className="min-w-fit flex-1 basis-36">
               <CardContent className="pt-4 pb-3">
                 <div className="flex items-center gap-2 text-muted-foreground mb-1">
                   <FileText className="h-3.5 w-3.5" />

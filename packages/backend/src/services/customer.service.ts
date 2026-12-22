@@ -3,6 +3,7 @@ import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Customer } from "../types/customer";
 import { parseAddressList, statementRecipients } from "../utils/email-address";
+import { OPEN_AMOUNT } from "./open-amount";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 
 interface CustomerListParams {
@@ -136,6 +137,8 @@ export function getCustomer(id: string):
       invoice_count: number;
       total_revenue: number;
       last_invoice_date: string | null;
+      /** What is still open on the customer's invoices, in the base currency. */
+      outstanding: number;
       available_credit: number;
       portal_token: string | null;
       /** Where statements go: the picked addresses, or the main one. */
@@ -155,10 +158,17 @@ export function getCustomer(id: string):
            COALESCE(SUM(CASE WHEN status IN ('paid', 'partially_paid')
                               AND (type = 'invoice' OR type IS NULL)
                              THEN amount_paid * COALESCE(exchange_rate, 1) END), 0) as total_revenue,
-           MAX(issue_date) as last_invoice_date
-    FROM invoices WHERE customer_id = ? AND deleted_at IS NULL
+           MAX(issue_date) as last_invoice_date,
+           COALESCE(SUM(CASE WHEN status IN ('sent', 'partially_paid', 'overdue')
+                             THEN ${OPEN_AMOUNT} * COALESCE(exchange_rate, 1) END), 0) as outstanding
+    FROM invoices i WHERE customer_id = ? AND deleted_at IS NULL
   `)
-    .get(id) as { invoice_count: number; total_revenue: number; last_invoice_date: string | null };
+    .get(id) as {
+    invoice_count: number;
+    total_revenue: number;
+    last_invoice_date: string | null;
+    outstanding: number;
+  };
 
   // Available credit = sum of issued (non-draft, non-voided) credit notes for
   // the customer. Credit notes are stored with negative totals, so negating the

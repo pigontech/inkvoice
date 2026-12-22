@@ -12,8 +12,9 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { setPluginEnabled } from "../plugins/settings";
 import { attemptAutoBill } from "../services/auto-bill.service";
-import { createCustomer } from "../services/customer.service";
+import { createCustomer, getCustomer } from "../services/customer.service";
 import { saveMethod } from "../services/customer-payment-method.service";
+import { getStats } from "../services/dashboard.service";
 import {
   createCreditNote,
   createInvoice,
@@ -25,7 +26,9 @@ import {
 import { OPEN_AMOUNT, openAmount } from "../services/open-amount";
 import { createWebhook } from "../services/outgoing-webhooks.service";
 import { recordPayment } from "../services/payment.service";
+import { getAgingReport, getCashFlowForecast } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
+import { buildStatementData } from "../services/statement.service";
 import {
   processStripeEvent,
   setStripeClientResolver,
@@ -34,7 +37,7 @@ import {
 import type { Invoice } from "../types/invoice";
 import { backgroundDone } from "../utils/background";
 import { round2 } from "../utils/currency";
-import { toIsoDate } from "../utils/date";
+import { todayIso, toIsoDate } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 import { setAddressResolver } from "../utils/ssrf-protection";
 
@@ -473,5 +476,92 @@ describe("overdue", () => {
     expect(heard("invoice.overdue", id)).toBe(1);
     pay(id, 600);
     expect(status(id)).toBe("paid");
+  });
+});
+
+describe("every total", () => {
+  /** What the app says one customer owes, wherever it says it. */
+  function outstanding(id: string, name: string) {
+    const aging = getAgingReport().flatMap((bucket) =>
+      bucket.invoices
+        .filter((i) => i.customer_name === name)
+        .map((i) => i.open_amount * (i.exchange_rate || 1)),
+    );
+    return {
+      customer: round2(getCustomer(id)!.outstanding),
+      statement: round2(buildStatementData(id, "2020-01-01", todayIso())!.aging_total_raw),
+      aging: round2(aging.reduce((sum, amount) => sum + amount, 0)),
+    };
+  }
+
+  const totals = () => {
+    const stats = getStats();
+    const forecast = getCashFlowForecast();
+    return {
+      outstanding: stats.total_outstanding,
+      trend: stats.trends.total_outstanding.reduce((a, b) => a + b, 0),
+      overdue: stats.total_overdue,
+      aging: getAgingReport().reduce((sum, bucket) => sum + bucket.total, 0),
+      forecast: forecast.reduce((sum, m) => sum + m.expected_invoiced + m.overdue_receivables, 0),
+    };
+  };
+
+  test("agrees for a customer with more than 50 invoices in two currencies", () => {
+    const before = totals();
+    const name = "Many Invoices Co";
+    const customer = createCustomer({ name });
+    const invoice = (extra: Partial<Parameters<typeof createInvoice>[0]> = {}) =>
+      sentInvoice({
+        customer_id: customer.id,
+        issue_date: daysAgo(40),
+        due_date: daysAgo(10),
+        ...extra,
+      }).id;
+    // The oldest ones are open, and 55 paid ones came after them.
+    const partly = invoice();
+    credit(partly); // 400 open
+    const paidPart = invoice();
+    credit(paidPart);
+    pay(paidPart, 150); // 250 open
+    credit(invoice(), 10); // nothing open
+    const dollars = invoice({ currency: "USD", exchange_rate: 0.5 });
+    credit(dollars); // 400 USD, 200 EUR open
+    draftCredit(invoice(), 6); // 1,000 open: the credit note is a draft
+    const discounted = invoice({
+      issue_date: daysAgo(5),
+      due_date: todayIso(),
+      cash_discount_type: "amount",
+      cash_discount_value: 50,
+      cash_discount_days: 30,
+    });
+    recordPayment(discounted, {
+      amount: 950,
+      payment_date: daysAgo(1),
+      apply_cash_discount: true,
+    });
+    for (let i = 0; i < 55; i++) {
+      pay(invoice({ items: [{ description: "Work", quantity: 1, unit_price: 10 }] }), 10);
+    }
+    markOverdueInvoices();
+
+    expect(outstanding(customer.id, name)).toEqual({
+      customer: 1850,
+      statement: 1850,
+      aging: 1850,
+    });
+    const after = totals();
+    for (const key of ["outstanding", "trend", "overdue", "aging", "forecast"] as const) {
+      expect([key, round2(after[key] - before[key])]).toEqual([key, 1850]);
+    }
+  });
+
+  test("the aging export shows the open amount as the balance", async () => {
+    const { id, invoice_number } = sentInvoice({ due_date: daysAgo(10) });
+    credit(id);
+    const res = await app.request("/api/v1/reports/aging/csv", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const line = (await res.text()).split("\n").find((l) => l.includes(invoice_number))!;
+    expect(line.trim().endsWith(",1000,0,400")).toBe(true);
   });
 });

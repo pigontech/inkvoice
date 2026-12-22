@@ -1,6 +1,7 @@
 import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
+import { OPEN_AMOUNT } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
 interface DateRangeParams {
@@ -95,7 +96,8 @@ export function getAgingReport() {
 
   const invoices = db
     .query(
-      `SELECT i.id, i.invoice_number, i.due_date, i.total, i.amount_paid, i.currency,
+      `SELECT i.id, i.invoice_number, i.due_date, i.total, i.amount_paid,
+              ${OPEN_AMOUNT} AS open_amount, i.currency,
               i.exchange_rate, c.name as customer_name
        FROM invoices i
        LEFT JOIN customers c ON i.customer_id = c.id
@@ -110,6 +112,7 @@ export function getAgingReport() {
     due_date: string | null;
     total: number;
     amount_paid: number;
+    open_amount: number;
     currency: string;
     exchange_rate: number | null;
     customer_name: string;
@@ -126,8 +129,7 @@ export function getAgingReport() {
   };
 
   for (const inv of invoices) {
-    const balance = inv.total - (inv.amount_paid || 0);
-    if (balance <= 0) continue;
+    if (inv.open_amount <= 0) continue;
 
     const dueDate = inv.due_date || today;
     const diffMs = new Date(today).getTime() - new Date(dueDate).getTime();
@@ -142,7 +144,7 @@ export function getAgingReport() {
 
     buckets[key].invoices.push(inv);
     buckets[key].count++;
-    buckets[key].total += balance * (inv.exchange_rate || 1);
+    buckets[key].total += inv.open_amount * (inv.exchange_rate || 1);
   }
 
   return Object.values(buckets);
@@ -459,14 +461,13 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
   // Past-due balances are collectible, but their collection month is unknown.
   const outstandingRows = db
     .query(
-      `SELECT CASE WHEN due_date < ? THEN 'overdue' ELSE strftime('%Y-%m', due_date) END AS bucket,
-              COALESCE(SUM((total - COALESCE(amount_paid, 0)) * COALESCE(exchange_rate, 1)), 0) AS expected
-       FROM invoices
-       WHERE status IN ('sent', 'overdue', 'partially_paid')
-         AND deleted_at IS NULL
-         AND (type = 'invoice' OR type IS NULL)
-         AND due_date IS NOT NULL
-         AND total > COALESCE(amount_paid, 0)
+      `SELECT CASE WHEN i.due_date < ? THEN 'overdue' ELSE strftime('%Y-%m', i.due_date) END AS bucket,
+              COALESCE(SUM(${OPEN_AMOUNT} * COALESCE(i.exchange_rate, 1)), 0) AS expected
+       FROM invoices i
+       WHERE i.status IN ('sent', 'overdue', 'partially_paid')
+         AND i.deleted_at IS NULL
+         AND (i.type = 'invoice' OR i.type IS NULL)
+         AND i.due_date IS NOT NULL
        GROUP BY bucket`,
     )
     .all(asOf) as { bucket: string; expected: number }[];

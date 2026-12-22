@@ -82,7 +82,7 @@ reports.get("/aging/csv", invoicesExport, (c) => {
         currency: inv.currency,
         total: inv.total,
         amount_paid: inv.amount_paid,
-        balance: inv.total - (inv.amount_paid || 0),
+        balance: inv.open_amount,
       });
     }
   }
