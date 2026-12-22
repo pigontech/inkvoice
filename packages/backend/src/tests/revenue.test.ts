@@ -1,9 +1,10 @@
 // What counts as revenue: an invoice counts as soon as money came in on it,
 // whatever its status is, unless it is a draft or voided. By customer and on
-// the customer page that is what was paid, by product the invoice's lines.
-// The dashboard and profit and loss count the total of settled invoices, less
-// the credit notes that are paid or helped to settle one. What was written off
-// is no revenue anywhere, and has a report of its own.
+// the customer page that is what was paid, by product the invoice's lines, also
+// when it is paid without a payment on it. The dashboard and profit and loss
+// count the total of settled invoices, less the credit notes that are paid or
+// helped to settle one. What was written off is no revenue anywhere, and has a
+// report of its own.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
@@ -262,6 +263,28 @@ describe("the dashboard and profit and loss", () => {
     pay(id, 400);
     deleteInvoice(id);
     expect(revenue()).toEqual(all(0));
+  });
+
+  test("an invoice credited in full and then marked as paid brings in nothing", () => {
+    const { invoice, revenue } = settled("Credited in full");
+    const id = invoice();
+    credit(id, 1);
+    expect(revenue()).toEqual(all(0));
+    settleInvoice(id);
+    expect(getInvoice(id)!).toMatchObject({ status: "paid", amount_paid: 0 });
+    expect(revenue()).toEqual(all(0));
+    markComplete(id);
+    expect(revenue()).toEqual(all(0));
+  });
+
+  test("one that is paid without a payment on it counts in full, less its credit note", () => {
+    const { invoice, revenue } = settled("Paid without a payment");
+    const [first, second] = [invoice(), invoice()];
+    setStatus(first, "paid");
+    expect(revenue()).toEqual(all(1000));
+    credit(second, 0.6);
+    setStatus(second, "paid");
+    expect(revenue()).toEqual(all(1400));
   });
 
   test("two credit notes, one of them marked as paid", () => {

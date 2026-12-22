@@ -106,8 +106,9 @@ GET /api/v1/reports/revenue-by-product
 GET /api/v1/reports/revenue-by-product/csv
 ```
 
-The lines of the same invoices, in full and before tax, less the lines of the credit notes that
-count in `total_revenue` [on the dashboard](#dashboard-stats).
+The lines of the same invoices and of all others that count in `total_revenue`
+[on the dashboard](#dashboard-stats), in full and before tax, less the lines of the credit notes that
+count there.
 
 **Query Parameters:**
 

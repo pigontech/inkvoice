@@ -212,15 +212,14 @@ export function getRevenueByProduct(params: DateRangeParams): {
   rows: ProductRevenueRow[];
 } {
   const db = getDb();
-  // A credit note takes its lines off again when it counts on the dashboard
-  // and in profit and loss. What was written off comes off every line alike,
-  // while the quantity stays: it was sold.
+  // A document counts when money came in on it, or when it counts on the
+  // dashboard and in profit and loss. So an invoice that is paid without a
+  // payment on it counts in full, and a credit note takes its lines off again.
+  // What was written off comes off every line alike, while the quantity stays:
+  // it was sold.
   const revenue = `SUM(ii.line_total * COALESCE(${KEPT_TOTAL} / NULLIF(i.total, 0), 1)
                 * COALESCE(i.exchange_rate, 1))`;
-  const conditions = [
-    `(${MONEY_CAME_IN} OR (i.type = 'credit_note' AND ${SETTLED}))`,
-    "i.deleted_at IS NULL",
-  ];
+  const conditions = [`(${MONEY_CAME_IN} OR ${SETTLED})`, "i.deleted_at IS NULL"];
   const queryParams: string[] = [];
 
   if (params.date_from) {

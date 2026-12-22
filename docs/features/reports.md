@@ -51,6 +51,8 @@ paid or overdue. The revenue on a customer's page is counted the same way.
 Breaks down total revenue by product or service. Shows which offerings generate the most income.
 
 The lines of the same invoices count here, in full and before tax, also when only a part was paid.
+So do those of an invoice that is paid without a payment on it, for example because a credit note
+covers all of it.
 What was written off on an invoice comes off all of its lines in the same share.
 The lines of a credit note come off when it counts on the dashboard, see below.
 
