@@ -125,14 +125,8 @@ export function ReminderRulesCard({ formats = {} }: { formats?: ReminderFormats 
   };
 
   const offsetLabel = (rule: ReminderRule): string => {
-    if (rule.type === "after_sent" || rule.type === "before_expiry") {
-      return plural(`reminder_rules.days_${rule.type}`, rule.days_offset);
-    }
     if (rule.type === "on_due") return t("reminder_rules.on_due");
-    if (rule.type === "before_due") {
-      return t("reminder_rules.days_before_due", { days: String(rule.days_offset) });
-    }
-    return t("reminder_rules.days_after_due", { days: String(rule.days_offset) });
+    return plural(`reminder_rules.days_${rule.type}`, rule.days_offset);
   };
 
   const audienceLabel = (rule: ReminderRule): string | null => {
