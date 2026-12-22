@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -30,7 +30,7 @@ import {
   subFiscalYears,
 } from "@/lib/fiscal-year";
 import { formatApiError } from "@/lib/format-api-error";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 const REPORT_TABS = [
@@ -65,6 +65,33 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
     <svg width={w} height={h} className="block ml-auto" aria-hidden="true">
       <polyline points={pts} fill="none" stroke={color} strokeWidth={1.5} />
     </svg>
+  );
+}
+
+// On a phone a report's table has no room for every column. It keeps the first
+// one and the amount that counts most, and lists the others under the first one
+// (`Folded`). The card's width decides, because on a tablet the sidebar takes a
+// part of the screen. Tables with five or six columns fold there too, at `@2xl`.
+const WIDE_ONLY = "hidden @md:table-cell";
+const NAME_CELL = "w-full font-medium whitespace-normal wrap-anywhere @md:w-auto @md:min-w-32";
+
+/** The columns that a narrow table leaves out, as lines with their label. */
+function Folded({
+  rows,
+  className = "@md:hidden",
+}: {
+  rows: [label: string, value: ReactNode][];
+  className?: string;
+}) {
+  return (
+    <dl className={cn("mt-0.5 text-xs font-normal", className)}>
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex flex-wrap gap-x-1.5">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -537,13 +564,15 @@ export default function Reports() {
 
       {!loading && tab === "tax-summary" && data && (
         <Card>
-          <CardContent className="pt-6">
-            <Table>
+          <CardContent className="@container pt-6">
+            <Table className="[&_th]:whitespace-normal">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("reports.tax_name")}</TableHead>
-                  <TableHead className="text-right">{t("reports.rate")}</TableHead>
-                  <TableHead className="text-right">{t("reports.taxable_amount")}</TableHead>
+                  <TableHead className={cn("text-right", WIDE_ONLY)}>{t("reports.rate")}</TableHead>
+                  <TableHead className={cn("text-right", WIDE_ONLY)}>
+                    {t("reports.taxable_amount")}
+                  </TableHead>
                   <TableHead className="text-right">{t("reports.tax_collected")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -557,9 +586,22 @@ export default function Reports() {
                 )}
                 {data.rows?.map((r: any, i: number) => (
                   <TableRow key={i}>
-                    <TableCell>{r.tax_name}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.tax_rate}%</TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className={NAME_CELL}>
+                      {r.tax_name}
+                      <Folded
+                        rows={[
+                          [t("reports.rate"), `${r.tax_rate}%`],
+                          [
+                            t("reports.taxable_amount"),
+                            formatCurrency(r.taxable_amount, baseCurrency),
+                          ],
+                        ]}
+                      />
+                    </TableCell>
+                    <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
+                      {r.tax_rate}%
+                    </TableCell>
+                    <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
                       {formatCurrency(r.taxable_amount, baseCurrency)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
@@ -570,8 +612,19 @@ export default function Reports() {
                 {data.totals &&
                   (data.totals.taxable_amount > 0 || data.totals.tax_collected > 0) && (
                     <TableRow className="font-semibold">
-                      <TableCell colSpan={2}>{t("common.total")}</TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell>
+                        {t("common.total")}
+                        <Folded
+                          rows={[
+                            [
+                              t("reports.taxable_amount"),
+                              formatCurrency(data.totals.taxable_amount, baseCurrency),
+                            ],
+                          ]}
+                        />
+                      </TableCell>
+                      <TableCell className={WIDE_ONLY} />
+                      <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
                         {formatCurrency(data.totals.taxable_amount, baseCurrency)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
@@ -594,7 +647,7 @@ export default function Reports() {
 
       {!loading && tab === "aging" && Array.isArray(data) && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-4">
             {data.map((bucket: any, i: number) => (
               <Card key={i}>
                 <CardHeader className="pb-2">
@@ -620,13 +673,13 @@ export default function Reports() {
                   <CardHeader>
                     <CardTitle className="text-sm">{agingLabel(bucket.key)}</CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <Table>
+                  <CardContent className="@container">
+                    <Table className="[&_th]:whitespace-normal">
                       <TableHeader>
                         <TableRow>
                           <TableHead>{t("reports.invoice_number")}</TableHead>
-                          <TableHead>{t("reports.customer")}</TableHead>
-                          <TableHead>{t("reports.due_date")}</TableHead>
+                          <TableHead className={WIDE_ONLY}>{t("reports.customer")}</TableHead>
+                          <TableHead className={WIDE_ONLY}>{t("reports.due_date")}</TableHead>
                           <TableHead className="text-right">{t("reports.balance")}</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -637,9 +690,22 @@ export default function Reports() {
                             className="cursor-pointer hover:bg-accent/50"
                             onClick={() => navigate(`/invoices/${inv.id}`)}
                           >
-                            <TableCell className="font-medium">{inv.invoice_number}</TableCell>
-                            <TableCell>{inv.customer_name}</TableCell>
-                            <TableCell className="text-muted-foreground">
+                            <TableCell className={NAME_CELL}>
+                              {inv.invoice_number}
+                              <Folded
+                                rows={[
+                                  [t("reports.customer"), inv.customer_name],
+                                  [
+                                    t("reports.due_date"),
+                                    inv.due_date ? formatDate(inv.due_date) : "-",
+                                  ],
+                                ]}
+                              />
+                            </TableCell>
+                            <TableCell className={cn("whitespace-normal wrap-anywhere", WIDE_ONLY)}>
+                              {inv.customer_name}
+                            </TableCell>
+                            <TableCell className={cn("text-muted-foreground", WIDE_ONLY)}>
                               {inv.due_date ? formatDate(inv.due_date) : "-"}
                             </TableCell>
                             <TableCell className="text-right tabular-nums font-medium">
@@ -658,7 +724,7 @@ export default function Reports() {
 
       {!loading && tab === "written-off" && data?.rows && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {(
               [
                 [t("write_off.small_difference"), data.totals.small_difference],
@@ -685,16 +751,24 @@ export default function Reports() {
             ))}
           </div>
           <Card>
-            <CardContent className="pt-6">
-              <Table>
+            <CardContent className="@container pt-6">
+              <Table className="[&_th]:whitespace-normal">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("reports.written_off_date")}</TableHead>
+                    <TableHead className="hidden @2xl:table-cell">
+                      {t("reports.written_off_date")}
+                    </TableHead>
                     <TableHead>{t("reports.invoice_number")}</TableHead>
-                    <TableHead>{t("reports.customer")}</TableHead>
-                    <TableHead>{t("reports.written_off_kind")}</TableHead>
+                    <TableHead className="hidden @2xl:table-cell">
+                      {t("reports.customer")}
+                    </TableHead>
+                    <TableHead className="hidden @2xl:table-cell">
+                      {t("reports.written_off_kind")}
+                    </TableHead>
                     <TableHead className="text-right">{t("reports.written_off_amount")}</TableHead>
-                    <TableHead className="text-right">{t("reports.written_off_tax")}</TableHead>
+                    <TableHead className="hidden text-right @2xl:table-cell">
+                      {t("reports.written_off_tax")}
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -711,14 +785,31 @@ export default function Reports() {
                       className="cursor-pointer hover:bg-accent/50"
                       onClick={() => navigate(`/invoices/${r.id}`)}
                     >
-                      <TableCell className="text-muted-foreground">{formatDate(r.date)}</TableCell>
-                      <TableCell className="font-medium">{r.invoice_number}</TableCell>
-                      <TableCell>{r.customer_name}</TableCell>
-                      <TableCell>{t(`write_off.${r.kind}`)}</TableCell>
+                      <TableCell className="hidden text-muted-foreground @2xl:table-cell">
+                        {formatDate(r.date)}
+                      </TableCell>
+                      <TableCell className={NAME_CELL}>
+                        {r.invoice_number}
+                        <Folded
+                          className="@2xl:hidden"
+                          rows={[
+                            [t("reports.written_off_date"), formatDate(r.date)],
+                            [t("reports.customer"), r.customer_name],
+                            [t("reports.written_off_kind"), t(`write_off.${r.kind}`)],
+                            [t("reports.written_off_tax"), formatCurrency(r.tax, r.currency)],
+                          ]}
+                        />
+                      </TableCell>
+                      <TableCell className="hidden whitespace-normal wrap-anywhere @2xl:table-cell">
+                        {r.customer_name}
+                      </TableCell>
+                      <TableCell className="hidden @2xl:table-cell">
+                        {t(`write_off.${r.kind}`)}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums font-medium">
                         {formatCurrency(r.amount, r.currency)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
                         {formatCurrency(r.tax, r.currency)}
                       </TableCell>
                     </TableRow>
@@ -732,14 +823,16 @@ export default function Reports() {
 
       {!loading && tab === "revenue-customer" && (
         <Card>
-          <CardContent className="pt-6">
-            <Table>
+          <CardContent className="@container pt-6">
+            <Table className="[&_th]:whitespace-normal">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("reports.customer")}</TableHead>
-                  <TableHead className="text-right">{t("nav.invoices")}</TableHead>
+                  <TableHead className={cn("text-right", WIDE_ONLY)}>{t("nav.invoices")}</TableHead>
                   <TableHead className="text-right">{t("reports.total_revenue")}</TableHead>
-                  <TableHead className="text-right">{t("reports.average_invoice")}</TableHead>
+                  <TableHead className={cn("text-right", WIDE_ONLY)}>
+                    {t("reports.average_invoice")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -753,12 +846,25 @@ export default function Reports() {
                 {Array.isArray(data) &&
                   data.map((r: any, i: number) => (
                     <TableRow key={i}>
-                      <TableCell className="font-medium">{r.customer_name}</TableCell>
-                      <TableCell className="text-right tabular-nums">{r.invoice_count}</TableCell>
+                      <TableCell className={NAME_CELL}>
+                        {r.customer_name}
+                        <Folded
+                          rows={[
+                            [t("nav.invoices"), r.invoice_count],
+                            [
+                              t("reports.average_invoice"),
+                              formatCurrency(r.average_invoice, baseCurrency),
+                            ],
+                          ]}
+                        />
+                      </TableCell>
+                      <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
+                        {r.invoice_count}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatCurrency(r.total_revenue, baseCurrency)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
                         {formatCurrency(r.average_invoice, baseCurrency)}
                       </TableCell>
                     </TableRow>
@@ -771,15 +877,21 @@ export default function Reports() {
 
       {!loading && tab === "revenue-product" && (
         <Card>
-          <CardContent className="pt-6">
-            <Table>
+          <CardContent className="@container pt-6">
+            <Table className="[&_th]:whitespace-normal">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("reports.product")}</TableHead>
-                  <TableHead className="text-right">{t("reports.quantity_sold")}</TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("reports.quantity_sold")}
+                  </TableHead>
                   <TableHead className="text-right">{t("reports.total_revenue")}</TableHead>
-                  <TableHead className="text-right">{t("reports.average_price")}</TableHead>
-                  <TableHead className="text-right">{t("reports.trend")}</TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("reports.average_price")}
+                  </TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("reports.trend")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -790,21 +902,39 @@ export default function Reports() {
                     </TableCell>
                   </TableRow>
                 )}
-                {data?.rows?.map((r: any, i: number) => (
-                  <TableRow key={i}>
-                    <TableCell className="font-medium">{r.product_name}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.quantity_sold}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(r.total_revenue, baseCurrency)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(r.average_price, baseCurrency)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Sparkline data={r.monthly_quantities ?? []} color="var(--chart-2)" />
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {data?.rows?.map((r: any, i: number) => {
+                  const trend = (
+                    <Sparkline data={r.monthly_quantities ?? []} color="var(--chart-2)" />
+                  );
+                  return (
+                    <TableRow key={i}>
+                      <TableCell className={NAME_CELL}>
+                        {r.product_name}
+                        <Folded
+                          className="@2xl:hidden"
+                          rows={[
+                            [t("reports.quantity_sold"), r.quantity_sold],
+                            [
+                              t("reports.average_price"),
+                              formatCurrency(r.average_price, baseCurrency),
+                            ],
+                            [t("reports.trend"), trend],
+                          ]}
+                        />
+                      </TableCell>
+                      <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
+                        {r.quantity_sold}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(r.total_revenue, baseCurrency)}
+                      </TableCell>
+                      <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
+                        {formatCurrency(r.average_price, baseCurrency)}
+                      </TableCell>
+                      <TableCell className="hidden text-right @2xl:table-cell">{trend}</TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </CardContent>
@@ -813,7 +943,7 @@ export default function Reports() {
 
       {!loading && tab === "profit-loss" && data && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-xs text-muted-foreground">
@@ -863,13 +993,17 @@ export default function Reports() {
             </p>
           )}
           <Card>
-            <CardContent className="pt-6">
-              <Table>
+            <CardContent className="@container pt-6">
+              <Table className="[&_th]:whitespace-normal">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("reports.month")}</TableHead>
-                    <TableHead className="text-right">{t("reports.total_revenue")}</TableHead>
-                    <TableHead className="text-right">{t("reports.total_expenses")}</TableHead>
+                    <TableHead className={cn("text-right", WIDE_ONLY)}>
+                      {t("reports.total_revenue")}
+                    </TableHead>
+                    <TableHead className={cn("text-right", WIDE_ONLY)}>
+                      {t("reports.total_expenses")}
+                    </TableHead>
                     <TableHead className="text-right">{t("reports.net_income")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -883,11 +1017,25 @@ export default function Reports() {
                   )}
                   {data.months?.map((r: any) => (
                     <TableRow key={r.month}>
-                      <TableCell className="font-medium">{r.month}</TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className={cn(NAME_CELL, "@md:min-w-0 @md:whitespace-nowrap")}>
+                        {r.month}
+                        <Folded
+                          rows={[
+                            [
+                              t("reports.total_revenue"),
+                              formatCurrency(r.revenue, data.base_currency),
+                            ],
+                            [
+                              t("reports.total_expenses"),
+                              formatCurrency(r.expenses, data.base_currency),
+                            ],
+                          ]}
+                        />
+                      </TableCell>
+                      <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
                         {formatCurrency(r.revenue, data.base_currency)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
                         {formatCurrency(r.expenses, data.base_currency)}
                       </TableCell>
                       <TableCell
@@ -908,12 +1056,14 @@ export default function Reports() {
 
       {!loading && tab === "expenses-category" && data && (
         <Card>
-          <CardContent className="pt-6">
-            <Table>
+          <CardContent className="@container pt-6">
+            <Table className="[&_th]:whitespace-normal">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("expenses.category")}</TableHead>
-                  <TableHead className="text-right">{t("reports.count")}</TableHead>
+                  <TableHead className={cn("text-right", WIDE_ONLY)}>
+                    {t("reports.count")}
+                  </TableHead>
                   <TableHead className="text-right">{t("common.total")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -927,8 +1077,13 @@ export default function Reports() {
                 )}
                 {data.rows?.map((r: any, i: number) => (
                   <TableRow key={i}>
-                    <TableCell className="font-medium">{r.category}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.count}</TableCell>
+                    <TableCell className={NAME_CELL}>
+                      {r.category}
+                      <Folded rows={[[t("reports.count"), r.count]]} />
+                    </TableCell>
+                    <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
+                      {r.count}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatCurrency(r.total, baseCurrency)}
                     </TableCell>
@@ -937,7 +1092,7 @@ export default function Reports() {
                 {data.rows?.length > 0 && (
                   <TableRow className="font-semibold">
                     <TableCell>{t("common.total")}</TableCell>
-                    <TableCell />
+                    <TableCell className={WIDE_ONLY} />
                     <TableCell className="text-right tabular-nums">
                       {formatCurrency(data.total ?? 0, baseCurrency)}
                     </TableCell>
@@ -951,7 +1106,7 @@ export default function Reports() {
 
       {!loading && tab === "currency-breakdown" && data && (
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="@container pt-6">
             {unrated.length > 0 && (
               <div className="mb-4 space-y-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
                 {unrated.map((r) => (
@@ -980,13 +1135,19 @@ export default function Reports() {
                 ))}
               </div>
             )}
-            <Table>
+            <Table className="[&_th]:whitespace-normal">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("reports.currency")}</TableHead>
-                  <TableHead className="text-right">{t("nav.invoices")}</TableHead>
-                  <TableHead className="text-right">{t("reports.native_total")}</TableHead>
-                  <TableHead className="text-right">{t("reports.rate")}</TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("nav.invoices")}
+                  </TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("reports.native_total")}
+                  </TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("reports.rate")}
+                  </TableHead>
                   <TableHead className="text-right">
                     {t("reports.base_total", { currency: data.base_currency })}
                   </TableHead>
@@ -1002,12 +1163,26 @@ export default function Reports() {
                 )}
                 {data.rows?.map((r: any) => (
                   <TableRow key={r.currency}>
-                    <TableCell className="font-medium">{r.currency}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.invoice_count}</TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className={cn(NAME_CELL, "@md:min-w-0")}>
+                      {r.currency}
+                      <Folded
+                        className="@2xl:hidden"
+                        rows={[
+                          [t("nav.invoices"), r.invoice_count],
+                          [t("reports.native_total"), formatCurrency(r.native_total, r.currency)],
+                          [t("reports.rate"), r.exchange_rate],
+                        ]}
+                      />
+                    </TableCell>
+                    <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
+                      {r.invoice_count}
+                    </TableCell>
+                    <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
                       {formatCurrency(r.native_total, r.currency)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{r.exchange_rate}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
+                      {r.exchange_rate}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatCurrency(r.base_total, data.base_currency)}
                     </TableCell>
@@ -1015,9 +1190,10 @@ export default function Reports() {
                 ))}
                 {data.rows?.length > 0 && (
                   <TableRow className="font-semibold">
-                    <TableCell colSpan={4}>
+                    <TableCell className="whitespace-normal">
                       {t("reports.consolidated_total", { currency: data.base_currency })}
                     </TableCell>
+                    <TableCell colSpan={3} className="hidden @2xl:table-cell" />
                     <TableCell className="text-right tabular-nums">
                       {formatCurrency(data.base_total ?? 0, data.base_currency)}
                     </TableCell>
@@ -1097,13 +1273,17 @@ export default function Reports() {
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="pt-6">
-              <Table>
+            <CardContent className="@container pt-6">
+              <Table className="[&_th]:whitespace-normal">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("reports.month")}</TableHead>
-                    <TableHead className="text-right">{t("reports.expected_invoiced")}</TableHead>
-                    <TableHead className="text-right">{t("reports.expected_recurring")}</TableHead>
+                    <TableHead className={cn("text-right", WIDE_ONLY)}>
+                      {t("reports.expected_invoiced")}
+                    </TableHead>
+                    <TableHead className={cn("text-right", WIDE_ONLY)}>
+                      {t("reports.expected_recurring")}
+                    </TableHead>
                     <TableHead className="text-right">{t("reports.expected_total")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1117,11 +1297,25 @@ export default function Reports() {
                   ) : (
                     data.map((r: any) => (
                       <TableRow key={r.month}>
-                        <TableCell className="font-medium">{r.month}</TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell className={cn(NAME_CELL, "@md:min-w-0 @md:whitespace-nowrap")}>
+                          {r.month}
+                          <Folded
+                            rows={[
+                              [
+                                t("reports.expected_invoiced"),
+                                formatCurrency(r.expected_invoiced, baseCurrency),
+                              ],
+                              [
+                                t("reports.expected_recurring"),
+                                formatCurrency(r.expected_recurring, baseCurrency),
+                              ],
+                            ]}
+                          />
+                        </TableCell>
+                        <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
                           {formatCurrency(r.expected_invoiced, baseCurrency)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
                           {formatCurrency(r.expected_recurring, baseCurrency)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums font-medium">
