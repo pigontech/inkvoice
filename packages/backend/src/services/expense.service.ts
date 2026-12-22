@@ -458,7 +458,7 @@ export function rebillExpense(id: string): {
   const descriptionParts = [expense.vendor, expense.description || expense.category].filter(
     Boolean,
   );
-  const description = descriptionParts.join(" — ") || "Expense";
+  const description = descriptionParts.join(": ") || "Expense";
 
   const customerId = expense.customer_id;
   // Invoice and claim together; the claim only matches an expense nobody

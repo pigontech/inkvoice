@@ -139,6 +139,7 @@ describe("Expenses", () => {
     expect(invData.data.customer_id).toBe(customerId);
     expect(invData.data.items.length).toBe(1);
     expect(invData.data.items[0].unit_price).toBe(100);
+    expect(invData.data.items[0].description).toBe("Acme Supplies: Office");
 
     // Second rebill must fail (already billed).
     const again = await authed(`/api/v1/expenses/${expenseId}/rebill`, { method: "POST" });
