@@ -29,6 +29,7 @@ Inkvoice is open-source invoicing software under the MIT license that you host y
 | UI languages | English, German, French, Spanish and Turkish |
 | Online payments | Stripe (cards, SEPA Direct Debit on euro invoices) and PayPal |
 | E-invoice formats | XRechnung 3.0, ZUGFeRD / Factur-X (EN 16931) |
+| E-invoice sending | PEPPOL, through your own peppol.sh account (opt-in, send only) |
 | Mobile apps | [iOS](https://apps.apple.com/app/id6821815185) and [Android](https://play.google.com/store/apps/details?id=com.pigontech.inkvoice) |
 | Hosted option | [Inkvoice Cloud](https://cloud.inkvoice.app) |
 | Demo | [demo.inkvoice.app](https://demo.inkvoice.app), sign in with `demo` / `demo` |
@@ -42,6 +43,7 @@ Inkvoice is open-source invoicing software under the MIT license that you host y
 - Service date or period, early payment discount (Skonto), consolidated invoices and batch actions
 - CSV import of invoices, customers, products and expenses from other apps such as Invoice Ninja, Harvest and FreshBooks
 - [E-Rechnung](#e-invoicing-e-rechnung-xrechnung-zugferd-factur-x): XRechnung 3.0 and ZUGFeRD / Factur-X (EN 16931), checked in CI with the official KoSIT validator and Mustang
+- [PEPPOL](https://docs.inkvoice.app/features/peppol-transport) sending through your own peppol.sh account (opt-in, send only)
 
 **Getting paid**
 - A public link for each invoice with Stripe and PayPal checkout, and partial payments
@@ -71,11 +73,12 @@ Inkvoice is open-source invoicing software under the MIT license that you host y
 
 Inkvoice creates XRechnung 3.0 (UBL) and ZUGFeRD / Factur-X (EN 16931 profile, PDF/A-3 hybrid) e-invoices from normal invoices. The module is opt-in and off by default.
 
-- Every change to the e-invoice code is checked in CI with the official KoSIT validator (XRechnung configuration 3.0.2) and Mustang. The run of 12 December 2026 accepted 28 of 28 sample files, and all 14 hybrid PDFs were valid.
+- Every change to the e-invoice code is checked in CI with the official KoSIT validator (XRechnung configuration 3.0.2) and Mustang. The run of 22 December 2026 accepted 33 of 33 sample files, and all 17 hybrid PDFs were valid.
 - Covered by the CI samples: 19 % and 7 % VAT, zero rated, exempt, export, not subject to VAT, intra-EU supplies of goods (delivered to the customer's address), reverse charge, Kleinunternehmer (§ 19 UStG), document discounts, credit notes, and a service date or service period.
 - Customers with a Leitweg-ID get XRechnung automatically. The e-invoice is attached to the invoice email, and the send dialog warns when it misses something.
 - With a PDF renderer configured (`PDF_RENDERER_URL`), the hybrid PDF shows your invoice template. Without one, or if it fails, Inkvoice uses its built-in layout. The CI check covers the built-in layout.
 - Received XRechnung and ZUGFeRD XML files and ZUGFeRD / Factur-X PDFs can be imported into an inbox.
+- PEPPOL: an opt-in [transport](https://docs.inkvoice.app/features/peppol-transport) sends e-invoices over the PEPPOL network through your own peppol.sh account. It sends only.
 
 The validators check the file format. They are not a legal or tax certification. Details: [e-invoicing docs](https://docs.inkvoice.app/features/e-invoicing).
 
