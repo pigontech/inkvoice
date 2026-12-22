@@ -485,7 +485,7 @@ registerTranslations("fr", {
         tagline:
           "Suivez fournisseurs, factures reçues et bons de commande à côté de ce que vous facturez.",
         description:
-          "L'argent qui sort, au même endroit que l'argent qui entre : fiches fournisseurs, factures associées et bons de commande.\n\nPas encore développé. C'est utile pour les petites agences et surtout superflu pour les freelances solo, donc nous voulons constater une vraie demande avant de le construire. Si vous l'utiliseriez, dites-le-nous.",
+          "L'argent qui sort, au même endroit que l'argent qui entre : fiches fournisseurs, factures associées et bons de commande.\n\nPas encore développé. C'est utile pour les petites agences et surtout superflu pour les freelances solo, donc nous voulons constater une vraie demande avant de le construire. Si vous comptez l'utiliser, dites-le-nous.",
       },
       "bank-statement-matching": {
         tagline: "Rapprochez les paiements de votre relevé bancaire des factures ouvertes.",
