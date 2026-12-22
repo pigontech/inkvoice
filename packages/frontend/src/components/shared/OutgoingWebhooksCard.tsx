@@ -78,6 +78,8 @@ const EVENT_LABELS: Record<string, string> = {
   "invoice.overdue": "webhooks.event_invoice_overdue",
   "invoice.voided": "webhooks.event_invoice_voided",
   "invoice.auto_bill_failed": "webhooks.event_invoice_auto_bill_failed",
+  "quote.accepted": "webhooks.event_quote_accepted",
+  "quote.rejected": "webhooks.event_quote_rejected",
   "einvoice.transmitted": "webhooks.event_einvoice_transmitted",
   "einvoice.delivered": "webhooks.event_einvoice_delivered",
   "einvoice.rejected": "webhooks.event_einvoice_rejected",

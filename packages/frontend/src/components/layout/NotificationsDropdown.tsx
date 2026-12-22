@@ -14,7 +14,12 @@ import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
 import { formatRelativeTime } from "@/lib/format-relative";
-import { isUnread, NOTIFICATION_QUERY } from "@/lib/notifications";
+import {
+  isUnread,
+  NOTIFICATION_QUERY,
+  notificationLabel,
+  notificationPath,
+} from "@/lib/notifications";
 
 interface ActivityItem {
   id: string;
@@ -28,20 +33,6 @@ interface ActivityItem {
 }
 
 const POLL_INTERVAL = 60_000;
-
-function actionLabel(t: (k: string) => string, action: string): string {
-  return t(`notifications.action_${action}`) || action;
-}
-
-function actionPath(item: ActivityItem): string | null {
-  if (item.resource_type === "invoice" && item.resource_id) {
-    return `/invoices/${item.resource_id}`;
-  }
-  if (item.resource_type === "user" && item.resource_id) {
-    return `/users`;
-  }
-  return null;
-}
 
 function parseMeta(raw: string | null): Record<string, unknown> {
   if (!raw) return {};
@@ -129,7 +120,8 @@ export function NotificationsDropdown() {
           items.map((item) => {
             const meta = parseMeta(item.metadata);
             const unread = isUnread(item.created_at, lastReadAt);
-            const path = actionPath(item);
+            const path = notificationPath(item);
+            const number = meta.invoice_number ?? meta.quote_number;
             return (
               <DropdownMenuItem
                 key={item.id}
@@ -143,9 +135,9 @@ export function NotificationsDropdown() {
                 />
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] leading-snug">
-                    <span className="font-medium">{actionLabel(t, item.action)}</span>
-                    {typeof meta.invoice_number === "string" && (
-                      <span className="text-muted-foreground"> · {meta.invoice_number}</span>
+                    <span className="font-medium">{t(notificationLabel(item))}</span>
+                    {typeof number === "string" && (
+                      <span className="text-muted-foreground"> · {number}</span>
                     )}
                   </div>
                   {typeof meta.preview === "string" && (

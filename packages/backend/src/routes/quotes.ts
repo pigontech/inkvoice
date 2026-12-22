@@ -7,8 +7,10 @@ import { logActivity } from "../services/activity.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { plainTextEmailHtml } from "../services/email-templates";
 import { isPdfRendererConfigured } from "../services/html-pdf.service";
+import type { PaidBy } from "../services/invoice-paid";
 import { bccForSend, oneLine } from "../services/invoice-send.service";
 import * as quoteService from "../services/quote.service";
+import { quoteAnswered } from "../services/quote-answer.service";
 import { listQuoteReminders } from "../services/quote-reminder.service";
 import {
   quoteEmail,
@@ -24,6 +26,8 @@ import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
 
 const quotes = new Hono();
+
+const signedIn = (c: Context): PaidBy => ({ id: c.get("userId"), name: c.get("user")?.username });
 
 /** Records a quote event with the acting user, mirroring the invoice routes. */
 function logQuoteActivity(
@@ -286,7 +290,7 @@ quotes.post("/:id/accept", requirePermission("invoices", "update"), (c) => {
   if (!quote) {
     return c.json({ success: false, error: "Quote not found or cannot be accepted" }, 400);
   }
-  logQuoteActivity(c, "accepted", quote);
+  quoteAnswered(quote, signedIn(c));
   return c.json({ success: true, data: quote });
 });
 
@@ -295,7 +299,7 @@ quotes.post("/:id/reject", requirePermission("invoices", "update"), (c) => {
   if (!quote) {
     return c.json({ success: false, error: "Quote not found or cannot be rejected" }, 400);
   }
-  logQuoteActivity(c, "rejected", quote);
+  quoteAnswered(quote, signedIn(c));
   return c.json({ success: true, data: quote });
 });
 

@@ -1894,6 +1894,21 @@ export default function Settings() {
               <p className="text-xs text-muted-foreground">
                 {t("settings.notify_on_invoice_view_hint")}
               </p>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={settings.notify_on_quote_answer !== "false"}
+                  onCheckedChange={(checked) =>
+                    setSettings({
+                      ...settings,
+                      notify_on_quote_answer: checked ? "true" : "false",
+                    })
+                  }
+                />
+                {t("settings.notify_on_quote_answer")}
+              </label>
+              <p className="text-xs text-muted-foreground">
+                {t("settings.notify_on_quote_answer_hint")}
+              </p>
             </CardContent>
           </Card>
         </TabsContent>

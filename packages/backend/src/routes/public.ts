@@ -9,6 +9,7 @@ import {
   isPdfRendererConfigured,
 } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
+import { BY_CLIENT } from "../services/invoice-paid";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import { OPEN_AMOUNT } from "../services/open-amount";
 import {
@@ -18,6 +19,7 @@ import {
 } from "../services/payment-gateways/registry";
 import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
+import { quoteAnswered } from "../services/quote-answer.service";
 import {
   BUILT_IN_PALETTE,
   getAllSettings,
@@ -326,6 +328,7 @@ publicRoutes.post("/quotes/:shareToken/accept", (c) => {
   const updated = quoteService.acceptQuote(quote.id);
   if (!updated)
     return c.json({ success: false, error: "This quote can no longer be accepted" }, 400);
+  quoteAnswered(updated, BY_CLIENT);
   return c.json({ success: true, data: { status: updated.status } });
 });
 
@@ -359,6 +362,7 @@ publicRoutes.post("/quotes/:shareToken/reject", (c) => {
   const updated = quoteService.rejectQuote(quote.id);
   if (!updated)
     return c.json({ success: false, error: "This quote can no longer be rejected" }, 400);
+  quoteAnswered(updated, BY_CLIENT);
   return c.json({ success: true, data: { status: updated.status } });
 });
 

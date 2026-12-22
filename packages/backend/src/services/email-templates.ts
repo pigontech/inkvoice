@@ -415,6 +415,147 @@ export function quoteReminderEmail(ctx: QuoteReminderEmailContext): RenderedEmai
   return documentReminder("quote", { ...ctx, number, amount, date });
 }
 
+/** The email about an answered quote, with {customer}, {number} and {total} to fill in. */
+const QUOTE_ANSWER_TEXTS: Record<
+  string,
+  Record<"accepted" | "rejected", { subject: string; heading: string; body: string }> & {
+    quote: string;
+    open: string;
+    reason: string;
+  }
+> = {
+  en: {
+    accepted: {
+      subject: "{customer} accepted quote {number}",
+      heading: "Quote accepted",
+      body: "{customer} accepted quote {number} for {total}.",
+    },
+    rejected: {
+      subject: "{customer} rejected quote {number}",
+      heading: "Quote rejected",
+      body: "{customer} rejected quote {number} for {total}.",
+    },
+    quote: "Quote",
+    open: "Open quote",
+    reason: "You're receiving this because emails about answered quotes are on in your settings.",
+  },
+  tr: {
+    accepted: {
+      subject: "{customer}, {number} numaralı teklifi kabul etti",
+      heading: "Teklif kabul edildi",
+      body: "{customer}, {total} tutarındaki {number} numaralı teklifi kabul etti.",
+    },
+    rejected: {
+      subject: "{customer}, {number} numaralı teklifi reddetti",
+      heading: "Teklif reddedildi",
+      body: "{customer}, {total} tutarındaki {number} numaralı teklifi reddetti.",
+    },
+    quote: "Teklif",
+    open: "Teklifi aç",
+    reason:
+      "Bu e-postayı, ayarlarınızda yanıtlanan teklifler için e-posta bildirimi açık olduğu için alıyorsunuz.",
+  },
+  de: {
+    accepted: {
+      subject: "{customer} hat das Angebot {number} angenommen",
+      heading: "Angebot angenommen",
+      body: "{customer} hat das Angebot {number} über {total} angenommen.",
+    },
+    rejected: {
+      subject: "{customer} hat das Angebot {number} abgelehnt",
+      heading: "Angebot abgelehnt",
+      body: "{customer} hat das Angebot {number} über {total} abgelehnt.",
+    },
+    quote: "Angebot",
+    open: "Angebot öffnen",
+    reason:
+      "Sie erhalten diese E-Mail, weil E-Mails zu beantworteten Angeboten in Ihren Einstellungen eingeschaltet sind.",
+  },
+  es: {
+    accepted: {
+      subject: "{customer} ha aceptado el presupuesto {number}",
+      heading: "Presupuesto aceptado",
+      body: "{customer} ha aceptado el presupuesto {number} por {total}.",
+    },
+    rejected: {
+      subject: "{customer} ha rechazado el presupuesto {number}",
+      heading: "Presupuesto rechazado",
+      body: "{customer} ha rechazado el presupuesto {number} por {total}.",
+    },
+    quote: "Presupuesto",
+    open: "Abrir presupuesto",
+    reason:
+      "Recibe este correo porque los avisos sobre presupuestos respondidos están activados en su configuración.",
+  },
+  fr: {
+    accepted: {
+      subject: "{customer} a accepté le devis {number}",
+      heading: "Devis accepté",
+      body: "{customer} a accepté le devis {number} d'un montant de {total}.",
+    },
+    rejected: {
+      subject: "{customer} a refusé le devis {number}",
+      heading: "Devis refusé",
+      body: "{customer} a refusé le devis {number} d'un montant de {total}.",
+    },
+    quote: "Devis",
+    open: "Ouvrir le devis",
+    reason:
+      "Vous recevez cet e-mail parce que les e-mails sur les réponses aux devis sont activés dans vos paramètres.",
+  },
+};
+
+interface QuoteAnsweredContext {
+  answer: "accepted" | "rejected";
+  company_name: string;
+  quote_number: string;
+  customer_name: string;
+  /** Formatted with its currency. */
+  total: string;
+  /** The quote in the app, when the server knows its public address. */
+  quote_url: string | null;
+  /** The workspace's language. */
+  locale?: string | null;
+}
+
+/** Tells the business, in its own language, that a customer accepted or rejected a quote. */
+export function quoteAnsweredEmail(ctx: QuoteAnsweredContext): RenderedEmail {
+  const lang = emailLanguage(ctx.locale);
+  const L = QUOTE_ANSWER_TEXTS[lang];
+  const words = L[ctx.answer];
+  const values = { customer: ctx.customer_name, number: ctx.quote_number, total: ctx.total };
+  const subject = fill(words.subject, values);
+  const sentence = fill(words.body, values);
+  const html = emailDocument({
+    lang,
+    title: subject,
+    preheader: sentence,
+    header: inkvoiceHeader({ context: esc(ctx.company_name), mark: mark() }),
+    body: [
+      eyebrow(esc(L.quote)),
+      heading(esc(words.heading)),
+      paragraph(
+        fill(esc(words.body), {
+          customer: strong(esc(ctx.customer_name)),
+          number: strong(esc(ctx.quote_number)),
+          total: strong(esc(ctx.total)),
+        }),
+      ),
+      button(esc(L.open), ctx.quote_url),
+      note(esc(L.reason), { space: 0 }),
+    ].join(""),
+  });
+  const text = [
+    words.heading,
+    sentence,
+    ctx.quote_url ? `${L.open}: ${ctx.quote_url}` : "",
+    L.reason,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html, text };
+}
+
 interface PaymentTexts {
   subject: string;
   heading: string;

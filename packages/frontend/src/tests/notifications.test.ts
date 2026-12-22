@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { isUnread, NOTIFICATION_ACTIONS, NOTIFICATION_QUERY } from "../lib/notifications";
+import {
+  isUnread,
+  NOTIFICATION_ACTIONS,
+  NOTIFICATION_QUERY,
+  notificationLabel,
+  notificationPath,
+} from "../lib/notifications";
 
 describe("the bell", () => {
   test("an entry from later the same day is unread", () => {
@@ -15,5 +21,15 @@ describe("the bell", () => {
     expect(NOTIFICATION_QUERY.action.split(",")).toEqual(NOTIFICATION_ACTIONS);
     expect(NOTIFICATION_ACTIONS).toContain("paid");
     expect(NOTIFICATION_ACTIONS).not.toContain("statement_sent");
+  });
+
+  test("an answered quote has its own words and opens the quote", () => {
+    const entry = { action: "accepted", resource_type: "quote", resource_id: "q1" };
+    expect(notificationLabel(entry)).toBe("notifications.quote_accepted");
+    expect(notificationPath(entry)).toBe("/quotes/q1");
+    const paid = { action: "paid", resource_type: "invoice", resource_id: "i1" };
+    expect(notificationLabel(paid)).toBe("notifications.action_paid");
+    expect(notificationPath(paid)).toBe("/invoices/i1");
+    expect(notificationPath({ ...paid, resource_id: null })).toBeNull();
   });
 });

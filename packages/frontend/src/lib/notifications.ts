@@ -7,6 +7,8 @@ import { serverTime } from "@/lib/date";
  */
 export const NOTIFICATION_ACTIONS = [
   "paid",
+  "accepted",
+  "rejected",
   "voided",
   "completed",
   "viewed",
@@ -21,6 +23,27 @@ export const NOTIFICATION_QUERY = {
   limit: "12",
   action: NOTIFICATION_ACTIONS.join(","),
 };
+
+interface Entry {
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+}
+
+/** The text for an entry: what happened, and to which kind of record. */
+export function notificationLabel({ action, resource_type }: Entry): string {
+  return resource_type === "quote"
+    ? `notifications.quote_${action}`
+    : `notifications.action_${action}`;
+}
+
+/** The page an entry opens, or null when it has none. */
+export function notificationPath({ resource_type, resource_id }: Entry): string | null {
+  if (!resource_id) return null;
+  if (resource_type === "invoice") return `/invoices/${resource_id}`;
+  if (resource_type === "quote") return `/quotes/${resource_id}`;
+  return resource_type === "user" ? "/users" : null;
+}
 
 /** Whether an entry is newer than the last look at the bell, an ISO timestamp. */
 export function isUnread(createdAt: string, lastReadAt: string): boolean {

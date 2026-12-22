@@ -28,6 +28,8 @@ const SUPPORTED_EVENTS = [
   "invoice.voided",
   "invoice.viewed",
   "invoice.auto_bill_failed",
+  "quote.accepted",
+  "quote.rejected",
   "einvoice.transmitted",
   "einvoice.delivered",
   "einvoice.rejected",

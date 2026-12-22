@@ -152,6 +152,16 @@ function formatPayload(
     } else if (event_type === "invoice.viewed") {
       const inv = data as { invoice_number?: string; customer_name?: string };
       message = `:eyes: Invoice *${inv.invoice_number ?? ""}* was viewed by *${inv.customer_name ?? ""}*`;
+    } else if (event_type === "quote.accepted" || event_type === "quote.rejected") {
+      const q = data as {
+        quote_number?: string;
+        total?: number;
+        currency?: string;
+        customer_name?: string;
+      };
+      const [icon, verb] =
+        event_type === "quote.accepted" ? [":tada:", "accepted"] : [":x:", "rejected"];
+      message = `${icon} Quote *${q.quote_number ?? ""}* ${verb} by *${q.customer_name ?? ""}*: ${q.total ?? ""} ${q.currency ?? ""}`;
     } else if (event_type === "invoice.auto_bill_failed") {
       const inv = data as { invoice_number?: string; reason?: string };
       message = `:x: Automatic payment for invoice *${inv.invoice_number ?? ""}* failed${inv.reason ? `: ${inv.reason}` : ""}`;
