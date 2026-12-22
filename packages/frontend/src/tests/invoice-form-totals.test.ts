@@ -102,11 +102,30 @@ describe("computeTotals rounds like the saved invoice", () => {
     expect(totals.total).toBe(857.81);
   });
 
-  test("lines are rounded one by one before they are added up", () => {
-    // Two lines of 0.005 tax each: 0.01 + 0.01 on the saved invoice.
-    const totals = computeTotals([line(1, 0.1, 5), line(1, 0.1, 5)], false, "", 0);
-    expect(totals.tax).toBe(0.02);
-    expect(totals.total).toBe(0.22);
+  test("the tax is rounded once per rate, not on every line", () => {
+    const hours = Array.from({ length: 40 }, () => line(0.75, 95, 19));
+    const totals = computeTotals(hours, false, "", 0);
+    expect(totals.tax).toBe(541.5);
+    expect(totals.total).toBe(3391.5);
+  });
+
+  test("a credit note of an older invoice is rounded per line, like that invoice", () => {
+    const hours = Array.from({ length: 40 }, () => line(-0.75, 95, 19));
+    const totals = computeTotals(hours, false, "", 0, "line");
+    expect(totals.tax).toBe(-541.6);
+    expect(totals.total).toBe(-3391.6);
+  });
+
+  test("gross prices add up to the gross total", () => {
+    const totals = computeTotals(
+      Array.from({ length: 200 }, () => line(1, 2.5, 19)),
+      true,
+      "",
+      0,
+    );
+    expect(totals.subtotal).toBe(420.17);
+    expect(totals.tax).toBe(79.83);
+    expect(totals.total).toBe(500);
   });
 
   test("gross prices: the net and the tax of each line are rounded", () => {

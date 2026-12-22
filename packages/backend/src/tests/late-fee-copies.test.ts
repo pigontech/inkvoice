@@ -183,4 +183,24 @@ describe("the cash-flow forecast counts what the schedule will bill", () => {
     schedule(id);
     expect(getCashFlowForecast(2)[1].expected_recurring).toBe(1200);
   });
+
+  test("a template whose tax was rounded on every line counts as the next invoice", async () => {
+    setSystemTime(new Date("2026-12-05T12:00:00Z"));
+    const items = Array.from({ length: 200 }, () => ({
+      description: "Photo",
+      quantity: 1,
+      unit_price: 2.5,
+      tax_rate: 19,
+    }));
+    const { id, total } = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-12-01",
+      tax_rounding: "line",
+      items,
+    });
+    expect(total).toBe(596);
+    const recurring = schedule(id);
+    expect(getCashFlowForecast(2)[1].expected_recurring).toBe(595);
+    expect(getInvoice((await generateInvoice(recurring))!)!.total).toBe(595);
+  });
 });

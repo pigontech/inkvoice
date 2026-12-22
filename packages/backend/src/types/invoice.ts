@@ -1,4 +1,4 @@
-import type { TaxSummaryRow } from "../utils/tax-calculator";
+import type { TaxRounding, TaxSummaryRow } from "../utils/tax-calculator";
 
 export type InvoiceType = "invoice" | "credit_note";
 
@@ -62,6 +62,8 @@ export interface Invoice {
   /** Base-currency units per 1 unit of `currency`, frozen at issue. 1 = same as base. */
   exchange_rate: number;
   prices_include_tax: number;
+  /** How the tax was rounded: once per rate, or on every line as before that. */
+  tax_rounding: TaxRounding;
   share_token: string | null;
   /** First/most-recent time a client opened the public share link. */
   first_viewed_at: string | null;

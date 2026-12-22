@@ -21,12 +21,11 @@ import {
   isDraftNumber,
 } from "../utils/invoice-number";
 import {
-  calculateInvoiceTotals,
   grossUnitPrice,
   type InvoiceTotals,
   netUnitPrice,
-  priceLine,
-  taxByRate,
+  priceDocument,
+  type TaxRounding,
 } from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
 import { refuseOverCredit } from "./credit-note-limit";
@@ -100,6 +99,8 @@ interface CreateInvoiceData {
    * The number is what a stored document has: 1 with the net prices of its lines.
    */
   prices_include_tax?: boolean | 0 | 1;
+  /** "rate" unless the invoice has to match one that was rounded per line. */
+  tax_rounding?: TaxRounding;
   tags?: string[];
   items: {
     product_id?: string | null;
@@ -481,8 +482,8 @@ export function getInvoice(id: string): InvoiceWithItems | null {
 
 /**
  * Totals and stored amounts for the lines of an invoice. With tax-inclusive
- * prices the tax is taken out of each gross line (so the total is what was
- * entered) and the line is stored with its net unit price. A line with a
+ * prices the tax is taken out of the gross lines (so the total is what was
+ * entered) and each line is stored with its net unit price. A line with a
  * combined tax is taxed at each of its parts, side by side on the line amount.
  * Lines read from a stored tax-inclusive document (1) get their gross prices
  * back first, so its amounts stay as they are.
@@ -490,7 +491,10 @@ export function getInvoice(id: string): InvoiceWithItems | null {
 export function priceLines(
   items: CreateInvoiceData["items"],
   taxes: ResolvedLineTax[],
-  data: Pick<CreateInvoiceData, "discount_type" | "discount_value" | "prices_include_tax">,
+  data: Pick<
+    CreateInvoiceData,
+    "discount_type" | "discount_value" | "prices_include_tax" | "tax_rounding"
+  >,
 ) {
   const inclusive = !!data.prices_include_tax;
   const asStored = data.prices_include_tax === 1;
@@ -500,19 +504,17 @@ export function priceLines(
     tax_rate: taxes[i].rate,
     tax_rates: taxes[i].parts?.map((part) => part.rate) ?? null,
   }));
-  const totals = calculateInvoiceTotals(inputs, data.discount_type, data.discount_value, {
+  const priced = priceDocument(inputs, data.discount_type, data.discount_value, {
     pricesIncludeTax: inclusive,
+    taxRounding: data.tax_rounding,
   });
-  const lines = inputs.map((input) => {
-    const calc = priceLine(input, inclusive);
-    return {
-      unit_price: inclusive ? netUnitPrice(input.unit_price, input.tax_rate) : input.unit_price,
-      line_total: calc.line_total,
-      tax_amount: calc.tax_amount,
-      tax_amounts: calc.tax_amounts,
-    };
-  });
-  return { totals, lines, inclusive };
+  const lines = priced.lines.map((line, i) => ({
+    ...line,
+    unit_price: inclusive
+      ? netUnitPrice(inputs[i].unit_price, inputs[i].tax_rate)
+      : inputs[i].unit_price,
+  }));
+  return { totals: priced.totals, lines, inclusive };
 }
 
 /** Stores the parts of each line's combined tax, priced by priceLines. */
@@ -605,9 +607,13 @@ export function copyLines(invoice: InvoiceWithItems) {
   return entryLines(billed, !!invoice.prices_include_tax);
 }
 
-/** The total of a copy of an invoice: its own, unless late fees were added to it. */
+/**
+ * The total of a copy of an invoice: its own, unless late fees were added to it
+ * or its tax was rounded on every line, which a copy's is not.
+ */
 export function copyTotal(invoice: InvoiceWithItems): number {
-  if (!invoice.items.some((item) => item.is_late_fee)) return invoice.total;
+  const sameLines = !invoice.items.some((item) => item.is_late_fee);
+  if (sameLines && invoice.tax_rounding === "rate") return invoice.total;
   const items = copyLines(invoice);
   const taxes = items.map((item) => resolveLineTax(item, "definition"));
   return priceLines(items, taxes, {
@@ -655,8 +661,8 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
        issue_date, due_date, service_date, service_period_start, service_period_end,
        subtotal, tax_total, discount_type, discount_value, discount_amount,
        cash_discount_type, cash_discount_value, cash_discount_days,
-       total, notes, payment_terms, currency, exchange_rate, locale, template_id, email_to, prices_include_tax)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       total, notes, payment_terms, currency, exchange_rate, locale, template_id, email_to, prices_include_tax, tax_rounding)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         invoiceId,
         invoiceNumber,
@@ -685,6 +691,7 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
         data.template_id || null,
         data.email_to || null,
         inclusive ? 1 : 0,
+        data.tax_rounding ?? "rate",
       ],
     );
 
@@ -798,7 +805,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
        subtotal = ?, tax_total = ?, discount_type = ?, discount_value = ?,
        discount_amount = ?, cash_discount_type = ?, cash_discount_value = ?,
        cash_discount_days = ?, total = ?, notes = ?, payment_terms = ?,
-       currency = ?, exchange_rate = ?, locale = ?, template_id = ?, email_to = ?, prices_include_tax = ?,
+       currency = ?, exchange_rate = ?, locale = ?, template_id = ?, email_to = ?, prices_include_tax = ?, tax_rounding = ?,
        updated_at = datetime('now') WHERE id = ?`,
       [
         data.customer_id,
@@ -824,6 +831,8 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         data.template_id || null,
         emailTo,
         inclusive ? 1 : 0,
+        // A draft from before tax was rounded per rate changes over when it is saved.
+        data.tax_rounding ?? "rate",
         id,
       ],
     );
@@ -1381,24 +1390,11 @@ export interface CreateConsolidatedData {
 }
 
 /**
- * A line that was entered with tax, as the net line it is on an invoice without:
- * up to a cent apart. Else a credit note, which prices the lines again, would not
- * take back the same amount.
- */
-function pricedNet(item: InvoiceWithItems["items"][number]) {
-  const tax_rates = item.taxes.map((tax) => tax.tax_rate);
-  const { tax_amounts, ...priced } = priceLine({ ...item, tax_rates }, false);
-  const taxes = item.taxes.map((tax, i) => ({ ...tax, tax_amount: tax_amounts[i] }));
-  return { ...item, ...priced, taxes };
-}
-
-/**
  * Merge several draft invoices for one customer into a new consolidated draft.
- * The source line items are copied verbatim (reusing their stored line totals
- * guarantees the merged totals are the exact sum of the sources, except when
- * only some have prices including tax, see `pricedNet`), a single
- * optional discount is applied to the merged subtotal, what the drafts agree on
- * stays (`keptFromDrafts`), and the consolidation is recorded in
+ * The source line items keep their net amounts, the tax is worked out once per
+ * rate for all of them (so it can be cents away from the sum of the drafts), a
+ * single optional discount is applied to the merged subtotal, what the drafts
+ * agree on stays (`keptFromDrafts`), and the consolidation is recorded in
  * `invoice_groups` so the PDF can group items per source invoice. The drafts go
  * to the trash: they are in the merged one now, with the work billed on them.
  */
@@ -1478,9 +1474,8 @@ export function createConsolidated(
     const itemRows: InvoiceWithItems["items"] = [];
     let sortOrder = 0;
     for (const source of sources) {
-      const toNet = !!source.prices_include_tax && !kept.prices_include_tax;
       for (const item of source.items) {
-        itemRows.push({ ...(toNet ? pricedNet(item) : item), sort_order: sortOrder++ });
+        itemRows.push({ ...item, sort_order: sortOrder++ });
       }
     }
 
@@ -1489,20 +1484,21 @@ export function createConsolidated(
         ? kept
         : { discount_type: data.discount_type || null, discount_value: data.discount_value ?? 0 };
 
-    // Exact sum of the stored line/tax values, so the merged totals match the
-    // sources. Only a line that was priced anew can be a cent off.
-    const subtotal = round2(itemRows.reduce((sum, item) => sum + item.line_total, 0));
-    let discountAmount = 0;
-    if (discount_type === "percentage" && discount_value) {
-      discountAmount = round2(subtotal * (Math.min(discount_value, 100) / 100));
-    } else if (discount_type === "amount" && discount_value) {
-      discountAmount = round2(Math.min(discount_value, subtotal));
-    }
-    // A discount takes its share of the tax off each rate, as on any invoice.
-    const taxTotal = round2(
-      taxByRate(itemRows, discountAmount).reduce((sum, rate) => sum + rate.tax, 0),
+    // The merged invoice is priced as one, from the prices it stores, so that a
+    // credit note takes back the same amounts: net ones, or the gross ones they
+    // were entered with when all of the drafts include tax.
+    const inclusive = !!kept.prices_include_tax;
+    const { totals, lines } = priceDocument(
+      itemRows.map((item) => ({
+        quantity: item.quantity,
+        unit_price: inclusive ? grossUnitPrice(item.unit_price, item.tax_rate) : item.unit_price,
+        tax_rate: item.tax_rate,
+        tax_rates: item.taxes.map((tax) => tax.tax_rate),
+      })),
+      discount_type,
+      discount_value,
+      { pricesIncludeTax: inclusive },
     );
-    const total = round2(subtotal - discountAmount + taxTotal);
 
     // Whoever was to get one of the drafts gets the merged one.
     const emailTo = sources.some((s) => s.email_to)
@@ -1517,8 +1513,8 @@ export function createConsolidated(
        service_date, service_period_start, service_period_end,
        subtotal, tax_total, discount_type, discount_value, discount_amount, total,
        cash_discount_type, cash_discount_value, cash_discount_days, prices_include_tax,
-       notes, payment_terms, currency, exchange_rate, locale, template_id, email_to)
-       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       notes, payment_terms, currency, exchange_rate, locale, template_id, email_to, tax_rounding)
+       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rate')`,
       [
         id,
         number,
@@ -1528,12 +1524,12 @@ export function createConsolidated(
         kept.service_date,
         kept.service_period_start,
         kept.service_period_end,
-        subtotal,
-        taxTotal,
+        totals.subtotal,
+        totals.tax_total,
         discount_type,
         discount_value,
-        discountAmount,
-        total,
+        totals.discount_amount,
+        totals.total,
         kept.cash_discount_type,
         kept.cash_discount_value,
         kept.cash_discount_days,
@@ -1553,7 +1549,7 @@ export function createConsolidated(
        unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const item of itemRows) {
+    itemRows.forEach((item, i) => {
       const itemId = crypto.randomBytes(16).toString("hex");
       itemStmt.run(
         itemId,
@@ -1565,13 +1561,12 @@ export function createConsolidated(
         item.unit,
         item.tax_id,
         item.tax_rate,
-        item.tax_amount,
-        item.line_total,
+        lines[i].tax_amount,
+        lines[i].line_total,
         item.sort_order,
       );
-      // A combined tax's parts come along as they were priced.
-      copyLineTaxes("invoice", item, itemId);
-    }
+      copyLineTaxes("invoice", item.id, itemId, lines[i]);
+    });
     setItemTags(id, "invoice", tags);
     mergeAttachments(order, id);
 
@@ -1713,6 +1708,8 @@ export function createCreditNote(
     template_id: source.template_id,
     email_to: source.email_to,
     prices_include_tax: inclusive,
+    // And the same rounding, or the VAT would be cents away from the invoice's.
+    tax_rounding: source.tax_rounding,
     items: lines.map(({ item, quantity }) => ({
       product_id: item.product_id,
       description: item.description,

@@ -1770,6 +1770,16 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 58,
+    name: "invoice_tax_rounding",
+    up: (db) => {
+      // How the invoice's tax was rounded: 'line' for every invoice from before
+      // this column, 'rate' for new ones (see TaxRounding). A credit note
+      // follows its invoice, so it reverses exactly what was charged.
+      addColumnIfMissing(db, "invoices", "tax_rounding", "TEXT NOT NULL DEFAULT 'line'");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

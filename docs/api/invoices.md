@@ -100,15 +100,38 @@ already has (one in the trash included) is refused with `409` and
 in the workspace's when the customer has none.
 
 Set `"prices_include_tax": true` when the unit prices are gross (tax
-included). The tax is then taken out of each line, so the invoice total is the
+included). The tax is then taken out of the lines, so the invoice total is the
 gross amount sent, and the lines are stored and returned with their net unit
 prices (up to six decimals). The invoice keeps `prices_include_tax: 1`.
+
+### Tax rounding
+
+The tax is rounded once per tax rate: the rate times the net total of its lines,
+after the invoice's discount. 40 lines of 0.75 hours at €95 with 19 % VAT are
+€2,850.00 + €541.50. Each line's `tax_amount` is its share of that, before the
+discount, so two equal lines can be a cent apart. With tax-inclusive prices and
+no document discount, the tax is what the gross total of a rate contains.
+
+Invoices are returned with `tax_rounding`, which can't be set:
+
+- `rate`: rounded once per rate, as above.
+- `line`: rounded on every line and then added up, as all invoices were before.
+  An issued invoice keeps its amounts, a draft changes to `rate` when it is
+  updated, and a credit note uses the rounding of its invoice.
+
+Rounding on every line can move the tax of a long invoice away from the rate
+times the net total. From 1.00 at one rate, an e-invoice with it is rejected
+(EN 16931, BR-S-09), so none is made: the e-invoice check reports the error
+`vat_rounding`, or `vat_rounding_credit_note` on a credit note (with `rate`,
+`stated` and `expected` in `params`), and emitting an e-invoice or downloading its
+XML answers `422` with that `code`. The FatturaPA XML is refused from 0.02, as
+Italy's SdI allows one cent.
 
 ### Combined taxes
 
 A line whose `tax_id` is a combined tax (a tax definition with `components`,
 see [Tax definitions](/api/settings#tax-definitions)) is taxed with each of its
-taxes, side by side on the line's net amount, each rounded on its own: $26.99
+taxes, side by side on the net amount, each rounded on its own: $26.99
 with GST 5 % and QST 9.975 % is $1.35 + $2.69 = $4.04 of tax. The line keeps the
 combined tax as `tax_id`, the sum of the rates as `tax_rate` and the sum of the
 taxes as `tax_amount`, and lists each tax in `taxes`.

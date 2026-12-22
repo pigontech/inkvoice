@@ -69,12 +69,109 @@ function allocateProportionally(amount: number, bases: number[]): number[] {
 }
 
 /**
+ * How a document's tax is rounded to cents: once per rate on the net total, or
+ * on every line as invoices from before that are (the server's TaxRounding).
+ */
+export type TaxRounding = "line" | "rate";
+
+/**
+ * Rounds amounts to cents so that they add up to `target`. The cents that
+ * plain rounding is short of or over go, one each, to the amounts it moved the
+ * most; between equal ones the larger amount and then the earlier one is first.
+ * The server's roundToSum.
+ */
+function roundToSum(exact: number[], target: number): number[] {
+  const rounded = exact.map(round2);
+  const cents = Math.round((target - rounded.reduce((sum, r) => sum + r, 0)) * 100);
+  if (cents === 0 || exact.length === 0) return rounded;
+  const step = Math.sign(cents) * 0.01;
+  const moved = exact.map((e, i) => Math.round((e - rounded[i]) * Math.sign(cents) * 1e9));
+  const order = exact
+    .map((_, i) => i)
+    .sort((a, b) => moved[b] - moved[a] || Math.abs(rounded[b]) - Math.abs(rounded[a]) || a - b);
+  for (let k = 0; k < Math.abs(cents); k++) {
+    const i = order[k % order.length];
+    rounded[i] = round2(rounded[i] + step);
+  }
+  return rounded;
+}
+
+/** A line while it is priced: its amount as entered, its net and the tax at each of its rates. */
+interface PricedLine {
+  parts: { tax_id: string; tax_rate: number }[];
+  rates: number[];
+  amount: number;
+  net: number;
+  taxes: number[];
+}
+
+const rateSetKey = (rates: number[]) => [...rates].sort((a, b) => a - b).join("+");
+
+/** Takes the tax out of gross lines once per set of rates (the server's takeTaxOutPerRate). */
+function takeTaxOutPerRate(lines: PricedLine[]): void {
+  const sets = new Map<string, PricedLine[]>();
+  for (const line of lines) {
+    const key = rateSetKey(line.rates);
+    sets.set(key, [...(sets.get(key) ?? []), line]);
+  }
+  for (const set of sets.values()) {
+    const factor = 1 + set[0].rates.reduce((sum, r) => sum + r, 0) / 100;
+    const gross = round2(set.reduce((sum, line) => sum + line.amount, 0));
+    const nets = roundToSum(
+      set.map((line) => line.amount / factor),
+      round2(gross / factor),
+    );
+    set.forEach((line, i) => {
+      const tax = round2(line.amount - nets[i]);
+      line.net = nets[i];
+      line.taxes = line.rates.length === 1 ? [tax] : allocateProportionally(tax, line.rates);
+    });
+  }
+}
+
+interface RateSet {
+  rates: number[];
+  net: number;
+  discount: number;
+}
+
+/**
+ * Works the tax out once per rate on the net total after the discount, and
+ * splits it over the lines (the server's shareTaxPerRate).
+ */
+function shareTaxPerRate(lines: PricedLine[], sets: RateSet[]): void {
+  const perRate = new Map<number, { taxable: number; discountTax: number }>();
+  for (const set of sets) {
+    for (const rate of set.rates) {
+      const entry = perRate.get(rate) ?? { taxable: 0, discountTax: 0 };
+      entry.taxable += set.net - set.discount;
+      entry.discountTax += round2(set.discount * (rate / 100));
+      perRate.set(rate, entry);
+    }
+  }
+  for (const [rate, { taxable, discountTax }] of perRate) {
+    const parts = lines.flatMap((line) =>
+      line.rates.flatMap((r, part) => (r === rate ? [{ line, part }] : [])),
+    );
+    const shares = roundToSum(
+      parts.map(({ line }) => line.net * (rate / 100)),
+      round2(round2(round2(taxable) * (rate / 100)) + discountTax),
+    );
+    parts.forEach(({ line, part }, i) => {
+      line.taxes[part] = shares[i];
+    });
+  }
+}
+
+/**
  * The form's live totals, worked out the way the server prices the saved
  * document (backend utils/tax-calculator.ts), so the total beside Send is the
- * one that gets saved: each line is rounded to cents and each tax of a
- * combined tax on its own; with tax-inclusive prices the net is taken out of
- * each gross line; a fixed discount is capped at the subtotal and signed like
- * it; the discount lowers each rate's VAT base in proportion.
+ * one that gets saved: each line's amount is rounded to cents; the tax is
+ * worked out once per rate, on the net total less the discount; with
+ * tax-inclusive prices it is taken out of the gross total; a fixed discount is
+ * capped at the subtotal and signed like it, and lowers each rate's tax base in
+ * proportion. `taxRounding` "line" is for a credit note on an invoice whose tax
+ * was rounded on every line.
  */
 export function computeTotals(
   items: (Pick<LineItem, "quantity" | "unit_price" | "tax_id" | "tax_rate"> & {
@@ -83,8 +180,9 @@ export function computeTotals(
   pricesIncludeTax: boolean,
   discountType: string,
   discountValue: number,
+  taxRounding: TaxRounding = "rate",
 ): InvoiceTotals {
-  const lines = items.map((item) => {
+  const lines = items.map((item): PricedLine => {
     // A combined tax works out each of its taxes on the line amount.
     const parts =
       item.taxes && item.taxes.length > 1
@@ -99,12 +197,21 @@ export function computeTotals(
       return {
         parts,
         rates,
+        amount,
         net,
         taxes: rates.length === 1 ? [tax] : allocateProportionally(tax, rates),
       };
     }
-    return { parts, rates, net: amount, taxes: rates.map((r) => round2(amount * (r / 100))) };
+    return {
+      parts,
+      rates,
+      amount,
+      net: amount,
+      taxes: rates.map((r) => round2(amount * (r / 100))),
+    };
   });
+  const perRate = taxRounding === "rate";
+  if (perRate && pricesIncludeTax) takeTaxOutPerRate(lines);
   const subtotal = round2(lines.reduce((sum, line) => sum + line.net, 0));
 
   let discount = 0;
@@ -117,28 +224,28 @@ export function computeTotals(
 
   // Lines with the same set of rates share the discount; the tax on each
   // share comes off each of its rates.
-  const sets = new Map<string, { rates: number[]; net: number }>();
+  const byRates = new Map<string, RateSet>();
   for (const line of lines) {
-    const key =
-      line.rates.length === 1
-        ? String(line.rates[0])
-        : [...line.rates].sort((a, b) => a - b).join("+");
-    const set = sets.get(key) ?? { rates: line.rates, net: 0 };
+    const key = rateSetKey(line.rates);
+    const set = byRates.get(key) ?? { rates: line.rates, net: 0, discount: 0 };
     set.net += line.net;
-    sets.set(key, set);
+    byRates.set(key, set);
   }
+  const sets = [...byRates.values()].map((set) => ({ ...set, net: round2(set.net) }));
+  allocateProportionally(
+    discount,
+    sets.map((set) => set.net),
+  ).forEach((share, i) => {
+    sets[i].discount = share;
+  });
+  // Without a discount, tax-inclusive lines already carry the tax inside their
+  // gross total, and the document's total has to stay that gross total.
+  if (perRate && (!pricesIncludeTax || discount !== 0)) shareTaxPerRate(lines, sets);
   const discountTax = new Map<number, number>();
-  if (discount !== 0) {
-    const list = [...sets.values()];
-    const shares = allocateProportionally(
-      discount,
-      list.map((set) => round2(set.net)),
-    );
-    list.forEach((set, i) => {
-      for (const r of set.rates) {
-        discountTax.set(r, (discountTax.get(r) ?? 0) + round2(shares[i] * (r / 100)));
-      }
-    });
+  for (const set of sets) {
+    for (const r of set.rates) {
+      discountTax.set(r, (discountTax.get(r) ?? 0) + round2(set.discount * (r / 100)));
+    }
   }
 
   let tax = 0;

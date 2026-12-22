@@ -6,7 +6,10 @@ import {
   calculateLineItemMultiTax,
   calculateLineItemMultiTaxInclusive,
   calculateLineItemTaxInclusive,
+  priceDocument,
   priceLine,
+  roundToSum,
+  storedTotals,
   taxByRate,
   taxSummary,
 } from "../utils/tax-calculator";
@@ -214,30 +217,13 @@ describe("calculateLineItemTaxInclusive", () => {
   });
 });
 
-describe("calculateInvoiceTotals (inclusive mode + rounding modes)", () => {
+describe("calculateInvoiceTotals (inclusive mode)", () => {
   test("pricesIncludeTax=true treats unit_price as gross", () => {
     const items = [{ quantity: 1, unit_price: 120, tax_rate: 20 }];
     const result = calculateInvoiceTotals(items, undefined, undefined, { pricesIncludeTax: true });
     expect(result.subtotal).toBe(100);
     expect(result.tax_total).toBe(20);
     expect(result.total).toBe(120);
-  });
-
-  test("roundingMode=total accumulates unrounded then rounds at the end", () => {
-    // 3 lines × 0.33 unit_price × 7.5%: rounded-per-line each yields 0.02 (3×0.02=0.06),
-    // unrounded total: 0.33×0.075×3 = 0.07425 → rounds to 0.07.
-    const items = [
-      { quantity: 1, unit_price: 0.33, tax_rate: 7.5 },
-      { quantity: 1, unit_price: 0.33, tax_rate: 7.5 },
-      { quantity: 1, unit_price: 0.33, tax_rate: 7.5 },
-    ];
-    const lineMode = calculateInvoiceTotals(items, undefined, undefined, { roundingMode: "line" });
-    const totalMode = calculateInvoiceTotals(items, undefined, undefined, {
-      roundingMode: "total",
-    });
-    // The two rounding strategies should produce subtly different tax totals
-    // when penny-rounding accumulates.
-    expect(lineMode.tax_total).not.toBe(totalMode.tax_total);
   });
 
   test("inclusive mode + percentage discount", () => {
@@ -249,6 +235,96 @@ describe("calculateInvoiceTotals (inclusive mode + rounding modes)", () => {
     expect(result.discount_amount).toBe(10);
     expect(result.tax_total).toBe(9);
     expect(result.total).toBe(99);
+  });
+});
+
+describe("priceDocument", () => {
+  const repeat = (count: number, quantity: number, unit_price: number, tax_rate: number) =>
+    Array.from({ length: count }, () => ({ quantity, unit_price, tax_rate }));
+  const sum = (amounts: number[]) => round2(amounts.reduce((a, b) => a + b, 0));
+
+  test("tax is rounded once per rate, and the lines add up to it", () => {
+    const items = repeat(40, 0.75, 95, 19);
+    const { totals, lines } = priceDocument(items);
+    expect(totals).toEqual({ subtotal: 2850, tax_total: 541.5, discount_amount: 0, total: 3391.5 });
+    expect(sum(lines.map((line) => line.tax_amount))).toBe(541.5);
+    // 71.25 at 19 % is 13.5375: every line is one of the two cents around it.
+    expect(new Set(lines.map((line) => line.tax_amount))).toEqual(new Set([13.53, 13.54]));
+  });
+
+  test('"line" rounds every line, as invoices were before', () => {
+    const items = repeat(40, 0.75, 95, 19);
+    const { totals } = priceDocument(items, null, 0, { taxRounding: "line" });
+    expect([totals.tax_total, totals.total]).toEqual([541.6, 3391.6]);
+  });
+
+  test("a single line is the same either way", () => {
+    const item = [{ quantity: 6, unit_price: 130, tax_rate: 9.975 }];
+    expect(priceDocument(item)).toEqual(priceDocument(item, null, 0, { taxRounding: "line" }));
+  });
+
+  test("each rate's tax is worked out on its net after the discount", () => {
+    const items = [...repeat(5, 0.75, 95, 19), ...repeat(5, 1, 3.49, 7)];
+    const { totals, lines } = priceDocument(items, "percentage", 10);
+    const stored = lines.map((line, i) => ({ ...line, tax_rate: items[i].tax_rate }));
+    for (const group of taxByRate(stored, totals.discount_amount)) {
+      expect(group.tax).toBe(round2(round2(group.net - group.discount) * (group.rate / 100)));
+    }
+    expect(totals.tax_total).toBe(62.02);
+    // A stored document gives the same totals from its lines.
+    expect(storedTotals(stored, "percentage", 10)).toEqual(totals);
+  });
+
+  test("tax-inclusive lines add up to the gross total", () => {
+    const { totals, lines } = priceDocument(repeat(200, 1, 2.5, 19), null, 0, {
+      pricesIncludeTax: true,
+    });
+    expect(totals).toEqual({
+      subtotal: 420.17,
+      tax_total: 79.83,
+      discount_amount: 0,
+      total: 500,
+    });
+    for (const line of lines) expect(round2(line.line_total + line.tax_amount)).toBe(2.5);
+  });
+
+  test("negative quantities mirror positive ones", () => {
+    const items = [...repeat(13, 0.75, 95, 19), ...repeat(6, 1, 3.49, 7)];
+    const plus = priceDocument(items, "amount", 12.34);
+    const minus = priceDocument(
+      items.map((item) => ({ ...item, quantity: -item.quantity })),
+      "amount",
+      12.34,
+    );
+    expect(minus.totals).toEqual({
+      subtotal: -plus.totals.subtotal,
+      tax_total: -plus.totals.tax_total,
+      discount_amount: -plus.totals.discount_amount,
+      total: -plus.totals.total,
+    });
+    expect(minus.lines.map((line) => line.tax_amount)).toEqual(
+      plus.lines.map((line) => -line.tax_amount),
+    );
+  });
+
+  test("each part of a combined tax is rounded once", () => {
+    const items = Array.from({ length: 30 }, () => ({
+      quantity: 1,
+      unit_price: 26.99,
+      tax_rate: 14.975,
+      tax_rates: [5, 9.975],
+    }));
+    const { totals, lines } = priceDocument(items);
+    // 809.70 at 5 % is 40.485, at 9.975 % it is 80.767575.
+    expect(sum(lines.map((line) => line.tax_amounts[0]))).toBe(40.49);
+    expect(sum(lines.map((line) => line.tax_amounts[1]))).toBe(80.77);
+    expect(totals.total).toBe(930.96);
+  });
+
+  test("roundToSum gives missing cents to the amounts rounding moved the most", () => {
+    expect(roundToSum([1.004, 2.001, 3.003], 6.01)).toEqual([1.01, 2, 3]);
+    expect(roundToSum([1.006, 2.009, 3.008], 6.02)).toEqual([1, 2.01, 3.01]);
+    expect(roundToSum([], 0)).toEqual([]);
   });
 });
 

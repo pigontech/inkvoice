@@ -82,8 +82,8 @@ Each line item has:
 - **Unit** — The unit type (piece, hour, day, kg, etc.)
 - **Tax** — Tax rate applied to this line
 
-Totals are calculated automatically: a line's amount is quantity × unit price, and its tax is
-worked out on that amount.
+Totals are calculated automatically: a line's amount is quantity × unit price, and the tax is
+worked out once per tax rate, on the total of the lines with that rate after the discount.
 
 A unit price shows the decimals it has, on the invoice page and on the PDF: 1,000 × 0.025 = 25.00.
 One that was worked out and has more than six, such as a third of 100, shows as few as still give
@@ -94,7 +94,7 @@ the line's amount. With **Prices include tax**, the net unit prices on the PDF a
 Where a sale carries two taxes, such as GST and QST in Quebec, add each one under
 **Settings → Tax** with its own rate, then add a tax of the type **Combined taxes** that combines
 them (for example "GST + QST"). Pick it on a line like any other tax. Each tax is worked out on the
-line amount, side by side, not on top of each other: $26.99 with GST 5 % and QST 9.975 % is $1.35 +
+net amount, side by side, not on top of each other: $26.99 with GST 5 % and QST 9.975 % is $1.35 +
 $2.69 = $4.04 of tax, $31.03 in total. The totals, the PDF and the tax report show each tax on its
 own line. On the PDF the line names its taxes with their rates (GST 5% + QST 9.975%), never the
 summed 14.975%, which Revenu Québec doesn't allow on an invoice. Give GST and QST their
@@ -356,7 +356,7 @@ Merge several draft invoices for one customer into a single consolidated draft:
 
 What the new draft gets:
 
-- **Line items** of every draft, the oldest draft first. The merged subtotal, tax and total are the sum of the drafts. When only some of the drafts have prices including tax, the merged one has prices without tax, and rounding can move its total by a cent.
+- **Line items** of every draft, the oldest draft first. The merged invoice is taxed as one: its tax is rounded once per tax rate over all the lines, so the total can be a few cents away from the sum of the drafts. When only some of the drafts have prices including tax, the merged one has prices without tax.
 - **Notes, tags and files** of every draft. A note or a file that several drafts have comes once. Together the files have to fit on one invoice ([Files](#files)).
 - **What the drafts agree on**: language, payment terms, days until the due date, template, early payment discount and a discount in percent. What differs is left empty, and with different languages the merged draft is in the customer's. A fixed discount is not carried over either, and the dialog says so when a discount is lost.
 - **Service date**: from the first date of supply to the last, when every draft has one.

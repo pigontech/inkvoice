@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
-import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
+import { computeTotals, editablePrices, type TaxRounding } from "@/components/invoice-form/totals";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -45,6 +45,7 @@ interface CreditNoteDialogProps {
     discount_type?: string | null;
     discount_value?: number | null;
     prices_include_tax?: number | boolean | null;
+    tax_rounding?: TaxRounding;
   };
   /** The invoice's credit notes, drafts too: all of them together can't be more than the invoice. */
   existing: { total: number; status: string }[];
@@ -116,6 +117,8 @@ export function CreditNoteDialog({
     inclusive,
     invoice.discount_type ?? "",
     discountValue,
+    // The credit note is rounded like the invoice, so it reverses what was charged.
+    invoice.tax_rounding,
   );
   // In full it is the invoice's own total, which its lines can miss by a cent: the last instalment
   // of a quote takes the odd cents of the others.

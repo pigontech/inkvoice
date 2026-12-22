@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { round2 } from "../utils/currency";
 import { lineShares } from "../utils/line-shares";
-import { calculateInvoiceTotals, priceLine, taxByRate } from "../utils/tax-calculator";
+import {
+  calculateInvoiceTotals,
+  priceDocument,
+  priceLine,
+  taxByRate,
+} from "../utils/tax-calculator";
 
 /** Stored lines from a price, a quantity and the rates, as an invoice keeps them. */
 const stored = (...lines: [price: number, quantity: number, ...rates: number[]][]) =>
@@ -24,7 +29,7 @@ describe("what is left of the lines after the document discount", () => {
     const rates = [[19], [7], [0], [5, 9.975], [5]];
     for (let run = 0; run < 400; run++) {
       const sign = random(4) === 0 ? -1 : 1;
-      const lines = stored(
+      const drafted = stored(
         ...Array.from(
           { length: 1 + random(9) },
           () =>
@@ -35,9 +40,17 @@ describe("what is left of the lines after the document discount", () => {
             ],
         ),
       );
-      const items = lines.map((line) => line.item);
+      const items = drafted.map((line) => line.item);
       const type = random(2) ? "percentage" : "amount";
-      const totals = calculateInvoiceTotals(items, type, 1 + random(100));
+      // Tax rounded once per rate, and on every line as on older invoices.
+      const { totals, lines: priced } = priceDocument(items, type, 1 + random(100), {
+        taxRounding: run % 2 ? "rate" : "line",
+      });
+      const lines = drafted.map((line, i) => ({
+        ...line,
+        tax_amount: priced[i].tax_amount,
+        taxes: line.taxes.map((tax, n) => ({ ...tax, tax_amount: priced[i].tax_amounts[n] })),
+      }));
       const shares = lineShares(lines, totals);
       expect(add(shares.map((s) => s.net))).toBe(round2(totals.subtotal - totals.discount_amount));
       expect(add(shares.flatMap((s) => s.taxes))).toBe(totals.tax_total);

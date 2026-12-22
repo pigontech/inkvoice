@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
-import { closeDatabase, initDatabase } from "../database/connection";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
@@ -56,6 +56,27 @@ afterAll(() => {
 });
 
 describe("quote to instalment invoices", () => {
+  test("an older quote's line by line tax becomes no untaxed line", () => {
+    const customer = createCustomer({ name: "Acme" });
+    const quote = makeQuote(
+      customer.id,
+      Array.from({ length: 200 }, () => ({ unit_price: 2.5, tax_rate: 19 })),
+    );
+    expect(quote.total).toBe(595);
+    // What it was stored with when the tax was rounded on every line.
+    getDb().run("UPDATE quotes SET tax_total = 96, total = 596 WHERE id = ?", [quote.id]);
+
+    const res = convertQuoteToInvoices(quote.id, [
+      { value: 60, unit: "percent", due_offset_days: 0 },
+      { value: 40, unit: "percent", due_offset_days: 14 },
+    ]);
+    if (!res.success) throw new Error(res.error);
+    expect(res.data.invoices.map((i) => i.total)).toEqual([357, 238]);
+    for (const { id } of res.data.invoices) {
+      expect(getInvoice(id)!.items.every((item) => item.tax_rate === 19)).toBe(true);
+    }
+  });
+
   test("percent split 40/40/20 creates 3 invoices summing to the quote total", () => {
     const customer = createCustomer({ name: "Acme" });
     const quote = makeQuote(customer.id, [{ unit_price: 100 }, { unit_price: 50 }]);

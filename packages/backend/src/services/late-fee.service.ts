@@ -1,14 +1,11 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
+import type { InvoiceItem } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso, toIsoDate } from "../utils/date";
-import {
-  calculateInvoiceTotals,
-  grossUnitPrice,
-  type InvoiceTotals,
-} from "../utils/tax-calculator";
+import { type InvoiceTotals, storedTotals } from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
-import { lineTaxesOf } from "./line-taxes";
+import { withLineTaxes } from "./line-taxes";
 import { CREDITED_AMOUNT, OPEN_AMOUNT } from "./open-amount";
 import { getAllSettings } from "./settings.service";
 
@@ -19,7 +16,6 @@ interface EligibleInvoice extends InvoiceTotals {
   language: string | null;
   discount_type: string | null;
   discount_value: number;
-  prices_include_tax: number;
 }
 
 /** The fee's line on the invoice. */
@@ -72,7 +68,7 @@ export function applyLateFees(): number {
   const eligible = db
     .query(
       `SELECT i.id, i.total - ${CREDITED_AMOUNT} AS base, i.subtotal, i.tax_total, i.discount_amount, i.total,
-              i.discount_type, i.discount_value, i.prices_include_tax, COALESCE(NULLIF(i.locale, ''), c.language) AS language
+              i.discount_type, i.discount_value, COALESCE(NULLIF(i.locale, ''), c.language) AS language
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
        WHERE i.status = 'overdue'
          AND i.deleted_at IS NULL
@@ -109,40 +105,19 @@ export function applyLateFees(): number {
         [feeId, inv.id, description, fee, fee, maxSort + 1],
       );
 
-      const items = db
-        .query(
-          "SELECT id, quantity, unit_price, tax_id, tax_rate, tax_amount FROM invoice_items WHERE invoice_id = ?",
-        )
-        .all(inv.id) as {
-        id: string;
-        quantity: number;
-        unit_price: number;
-        tax_id: string | null;
-        tax_rate: number;
-        tax_amount: number;
-      }[];
-      // A line with a combined tax is priced with each of its parts.
-      const taxes = lineTaxesOf("invoice", items);
-      // Lines are stored net; tax-inclusive ones are priced from their gross
-      // price again, so their tax stays what it was.
-      const inclusive = inv.prices_include_tax === 1;
-      const priced = (lines: typeof items) =>
-        calculateInvoiceTotals(
-          lines.map((i) => ({
-            quantity: i.quantity,
-            unit_price: inclusive ? grossUnitPrice(i.unit_price, i.tax_rate) : i.unit_price,
-            tax_rate: i.tax_rate,
-            tax_rates: taxes.get(i.id)?.map((tax) => tax.tax_rate),
-          })),
-          inv.discount_type,
-          inv.discount_value,
-          { pricesIncludeTax: inclusive },
-        );
+      const items = withLineTaxes(
+        "invoice",
+        db
+          .query("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at")
+          .all(inv.id) as InvoiceItem[],
+      );
       // Only what the fee changes goes on top of the stored amounts. They can
-      // differ by odd cents from what the lines work out to (storeAmounts), and
+      // differ by odd cents from what the lines add up to (storeAmounts), and
       // the tax that was already invoiced has to stay.
-      const before = priced(items.filter((i) => i.id !== feeId));
-      const after = priced(items);
+      const totalsOf = (lines: typeof items) =>
+        storedTotals(lines, inv.discount_type, inv.discount_value);
+      const before = totalsOf(items.filter((i) => i.id !== feeId));
+      const after = totalsOf(items);
       const withFee = (field: keyof InvoiceTotals) =>
         round2(inv[field] + after[field] - before[field]);
 

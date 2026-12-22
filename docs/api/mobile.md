@@ -65,6 +65,7 @@ No authentication. Besides the fields the web login page uses, it reports:
 | `features.pdf_attachments` | The server has a PDF renderer, so invoice and quote emails can attach the document as a PDF (`attach_pdf` when [sending an invoice](/api/invoices#send-by-email)) |
 | `features.pdf_download` | The server prints PDFs: `GET .../pdf` on [invoices](/api/invoices#download-pdf), [quotes](/api/quotes#download-pdf), [statements](/api/customers#account-statement) and share links returns the document as a PDF |
 | `features.combined_taxes` | Tax definitions can combine taxes (`components`), invoice and quote lines list their taxes in `taxes`, and documents list each tax in `tax_summary` ([Combined taxes](/api/invoices#combined-taxes)). A line sent with only `tax_id` and `tax_rate` still works: the server works out the combined tax's taxes |
+| `features.tax_per_rate` | Invoices and quotes round the tax once per tax rate, not on every line ([Tax rounding](/api/invoices#tax-rounding)). An app that shows totals before saving has to do the same |
 | `features.backup_import` | Crater and InvoiceShelf backups can be imported ([Invoices](/api/invoices#import-a-crater-or-invoiceshelf-backup)). The web app offers them only when this is `true` |
 | `limits` | The largest backup that can be imported, in bytes: the zip and the unpacked database in it. Absent on older servers |
 | `mobile.min_app_version` | Oldest app version the server accepts, or `null` |

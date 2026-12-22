@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { LineTax } from "../types/invoice";
-import { type TaxSummaryRow, taxSummary } from "../utils/tax-calculator";
+import { type PricedLine, type TaxSummaryRow, taxSummary } from "../utils/tax-calculator";
 import type { LineTaxPart } from "./tax.service";
 
 /**
@@ -55,17 +55,18 @@ export function insertLineTaxes(
   });
 }
 
-/** Copies a line's combined tax parts to another line, with the amounts of `from`. */
+/** Copies a line's combined tax parts to another line, with the amounts that one was priced with. */
 export function copyLineTaxes(
   kind: DocumentKind,
-  from: { id: string; line_total: number; taxes: LineTax[] },
+  fromItemId: string,
   toItemId: string,
+  priced: PricedLine,
 ): void {
   const { table, itemColumn } = STORAGE[kind];
   const db = getDb();
   const rows = db
     .query(`SELECT * FROM ${table} WHERE ${itemColumn} = ? ORDER BY sort_order, rowid`)
-    .all(from.id) as Record<string, unknown>[];
+    .all(fromItemId) as Record<string, unknown>[];
   const insert = db.prepare(
     `INSERT INTO ${table} (id, ${itemColumn}, tax_definition_id, tax_name, tax_rate,
      category_code, taxable_amount, tax_amount, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -78,8 +79,8 @@ export function copyLineTaxes(
       row.tax_name as string,
       row.tax_rate as number,
       row.category_code as string | null,
-      from.line_total,
-      from.taxes[i].tax_amount,
+      priced.line_total,
+      priced.tax_amounts[i] ?? 0,
       row.sort_order as number,
     );
   });

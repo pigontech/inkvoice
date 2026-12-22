@@ -645,9 +645,9 @@ class ImportRun {
   }
 
   /**
-   * Keep the source's total when Inkvoice's differs only by rounding: the
-   * source rounds a document tax once, Inkvoice per line. More than a cent per
-   * line is a real difference and is left for the preview to show.
+   * Keep the source's total when Inkvoice's differs only by rounding, such as
+   * tax the source worked out for the whole document at a time. More than a
+   * cent per line is a real difference and is left for the preview to show.
    */
   private keepSourceRounding(
     table: "invoices" | "quotes",
@@ -777,6 +777,7 @@ class ImportRun {
       discount_type,
       discount_value,
       prices_include_tax: inv.taxIncluded,
+      tax_rounding: inv.taxPerItem ? "line" : "rate",
       items,
     });
     this.invoiceIds.set(inv.id, created.id);

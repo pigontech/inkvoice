@@ -63,6 +63,15 @@ combined tax on a line (such as GST + QST) gets no e-invoice: the panel and the 
 the lines, and the invoice goes out by email without it. Give each of those lines one tax to make
 the e-invoice.
 
+**VAT adds up per rate.** The VAT of an e-invoice has to be the rate times the net total, and a
+difference of 1.00 or more is rejected. Invoices are calculated that way. Older ones had their VAT
+rounded on every line, which can add up to that much on a long invoice (about 170 lines or more):
+such an invoice gets no e-invoice, and the panel and the send dialog say why. Open a draft and save
+it again to fix it. An issued invoice keeps its amounts: send it without the e-invoice, or credit it
+in full and issue a new one. A credit note keeps the rounding of its invoice, so it gets no
+e-invoice either. With tax-inclusive prices the VAT is what the gross total contains, which can be a
+cent away from the rate times the net total. That is allowed.
+
 Missing or malformed fields do not block emission (sending over PEPPOL does block on errors);
 they are listed as errors and warnings in the e-invoice panel after **Create**. The send dialog
 lists the errors before an email goes out, so you can fix them or send without the e-invoice.
