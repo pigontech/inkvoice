@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { requirePermission } from "../middleware/auth";
+import { uploadLimit } from "../middleware/body-limits";
 import { logActivity } from "../services/activity.service";
 import * as expenseService from "../services/expense.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
@@ -296,32 +297,37 @@ expenses.post(
 // Upload or replace. multipart/form-data with the file in a `file` field
 // (`receipt` is accepted too). The type is detected from the bytes, so a phone
 // that labels a HEIC photo application/octet-stream still works.
-expenses.post("/:id/receipt", requirePermission("expenses", "update"), async (c) => {
-  const id = c.req.param("id");
-  if (!expenseService.getExpense(id)) {
-    return c.json({ success: false, error: "Expense not found" }, 404);
-  }
-  const { file } = await readUpload(c, "file", "receipt");
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return c.json({ success: false, error: "Receipt must be 10 MB or smaller" }, 413);
-  }
-  const result = expenseService.saveExpenseReceipt(id, {
-    name: file.name,
-    bytes: new Uint8Array(await file.arrayBuffer()),
-  });
-  if (!result.success) {
-    return c.json({ success: false, error: result.error }, result.status);
-  }
-  logActivity({
-    user_id: c.get("userId"),
-    user_name: c.get("user")?.username,
-    action: "updated",
-    resource_type: "expense",
-    resource_id: id,
-    metadata: { receipt: result.data.file_name, size: result.data.size },
-  });
-  return c.json({ success: true, data: expenseService.getExpense(id) }, 201);
-});
+expenses.post(
+  "/:id/receipt",
+  requirePermission("expenses", "update"),
+  uploadLimit(MAX_UPLOAD_BYTES),
+  async (c) => {
+    const id = c.req.param("id");
+    if (!expenseService.getExpense(id)) {
+      return c.json({ success: false, error: "Expense not found" }, 404);
+    }
+    const { file } = await readUpload(c, "file", "receipt");
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return c.json({ success: false, error: "Receipt must be 10 MB or smaller" }, 413);
+    }
+    const result = expenseService.saveExpenseReceipt(id, {
+      name: file.name,
+      bytes: new Uint8Array(await file.arrayBuffer()),
+    });
+    if (!result.success) {
+      return c.json({ success: false, error: result.error }, result.status);
+    }
+    logActivity({
+      user_id: c.get("userId"),
+      user_name: c.get("user")?.username,
+      action: "updated",
+      resource_type: "expense",
+      resource_id: id,
+      metadata: { receipt: result.data.file_name, size: result.data.size },
+    });
+    return c.json({ success: true, data: expenseService.getExpense(id) }, 201);
+  },
+);
 
 // Download the stored file. Inline by default (for an <img> or a PDF viewer);
 // `?download=1` asks the browser to save it instead.

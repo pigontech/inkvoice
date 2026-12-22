@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
-import { type Context, Hono } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { hasPermission, requirePermission } from "../middleware/auth";
+import { uploadLimit } from "../middleware/body-limits";
 import { logActivity } from "../services/activity.service";
 import {
   MAX_BACKUP_UPLOAD_BYTES,
@@ -412,12 +413,22 @@ const BACKUP_IMPORT_PERMISSIONS = [
   ["tax_definitions", "tax rates"],
 ] as const;
 
-async function readBackupUpload(c: Context) {
+const mayImportBackup: MiddlewareHandler = async (c, next) => {
   for (const [resource, label] of BACKUP_IMPORT_PERMISSIONS) {
     if (!hasPermission(c.get("user"), resource, "create")) {
       throw new HttpError(403, `Importing a backup also needs permission to create ${label}`);
     }
   }
+  await next();
+};
+
+const backupUpload = [
+  requirePermission("invoices", "create"),
+  mayImportBackup,
+  uploadLimit(MAX_BACKUP_UPLOAD_BYTES),
+] as const;
+
+async function readBackupUpload(c: Context) {
   const body = await c.req.parseBody();
   const file = body.backup;
   if (!file || !(file instanceof File)) {
@@ -433,12 +444,12 @@ async function readBackupUpload(c: Context) {
   };
 }
 
-invoices.post("/import/backup/preview", requirePermission("invoices", "create"), async (c) => {
+invoices.post("/import/backup/preview", ...backupUpload, async (c) => {
   const { bytes, companyId } = await readBackupUpload(c);
   return c.json({ success: true, data: previewBackupImport(bytes, companyId) });
 });
 
-invoices.post("/import/backup", requirePermission("invoices", "create"), async (c) => {
+invoices.post("/import/backup", ...backupUpload, async (c) => {
   const { bytes, companyId } = await readBackupUpload(c);
   const result = runBackupImport(bytes, companyId);
   if (!result.imported) {
@@ -883,30 +894,38 @@ invoices.get("/:id/attachments", requirePermission("invoices", "read"), (c) => {
 
 // multipart/form-data with the file in `file`. `for_customer` is on unless it
 // is false; anything unclear is refused, since it decides who gets the file.
-invoices.post("/:id/attachments", requirePermission("invoices", "update"), async (c) => {
-  // Every visitor of a demo has the same account, so anybody could put a file
-  // behind a public link of its domain, where it would stay until the reset.
-  if (getEnv().DEMO_MODE) {
-    throw new HttpError(403, "The demo takes no files", undefined, "DEMO_UPLOADS_OFF");
-  }
-  const id = c.req.param("id");
-  if (!invoiceService.getInvoice(id)) {
-    return c.json({ success: false, error: "Invoice not found" }, 404);
-  }
-  const { file, form } = await readUpload(c, "file");
-  const forCustomer = z.enum(["true", "1", "false", "0"]).default("true").parse(form.for_customer);
-  if (file.size > MAX_UPLOAD_BYTES) throw fileTooLarge();
-  const attachment = addAttachment(
-    id,
-    { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) },
-    {
-      forCustomer: forCustomer === "true" || forCustomer === "1",
-      createdBy: signedIn(c).name,
-    },
-  );
-  logAttachment(c, "file_added", attachment);
-  return c.json({ success: true, data: attachment }, 201);
-});
+invoices.post(
+  "/:id/attachments",
+  requirePermission("invoices", "update"),
+  uploadLimit(MAX_UPLOAD_BYTES),
+  async (c) => {
+    // Every visitor of a demo has the same account, so anybody could put a file
+    // behind a public link of its domain, where it would stay until the reset.
+    if (getEnv().DEMO_MODE) {
+      throw new HttpError(403, "The demo takes no files", undefined, "DEMO_UPLOADS_OFF");
+    }
+    const id = c.req.param("id");
+    if (!invoiceService.getInvoice(id)) {
+      return c.json({ success: false, error: "Invoice not found" }, 404);
+    }
+    const { file, form } = await readUpload(c, "file");
+    const forCustomer = z
+      .enum(["true", "1", "false", "0"])
+      .default("true")
+      .parse(form.for_customer);
+    if (file.size > MAX_UPLOAD_BYTES) throw fileTooLarge();
+    const attachment = addAttachment(
+      id,
+      { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) },
+      {
+        forCustomer: forCustomer === "true" || forCustomer === "1",
+        createdBy: signedIn(c).name,
+      },
+    );
+    logAttachment(c, "file_added", attachment);
+    return c.json({ success: true, data: attachment }, 201);
+  },
+);
 
 const attachmentChangeSchema = z.object({
   file_name: z.string().trim().min(1).max(255).optional(),

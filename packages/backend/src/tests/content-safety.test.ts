@@ -14,6 +14,7 @@ import { sniffImageType } from "../routes/settings";
 import { importEinvoiceFile } from "../services/einvoice-inbox.service";
 import { invoiceDeliveryEmail, portalWelcomeEmail } from "../services/email-templates";
 import { createTemplate, updateTemplate } from "../services/template.service";
+import { createUser } from "../services/user.service";
 import { resetEnvCache } from "../utils/env";
 import { withDocumentCsp } from "../utils/html";
 
@@ -29,6 +30,15 @@ function removeDb() {
   }
 }
 
+async function signIn(username: string, password: string) {
+  const login = await app.request("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  return ((await login.json()) as { data: { token: string } }).data.token;
+}
+
 beforeAll(async () => {
   process.env.DATABASE_PATH = TEST_DB;
   process.env.ADMIN_USER = "admin";
@@ -41,12 +51,7 @@ beforeAll(async () => {
   runMigrations();
   await seed();
   app = createApp();
-  const login = await app.request("/api/v1/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "admin", password: "content-safety-admin-pass" }),
-  });
-  token = ((await login.json()) as { data: { token: string } }).data.token;
+  token = await signIn("admin", "content-safety-admin-pass");
 });
 
 afterAll(() => {
@@ -86,6 +91,59 @@ describe("request body limit", () => {
       body: "{}",
     });
     expect(res.status).toBe(413);
+  });
+});
+
+describe("uploads over 10 MB", () => {
+  const MB = 1024 * 1024;
+  const uploads = [
+    ["/api/v1/expenses/some-id/receipt", 11, "Viewer"],
+    ["/api/v1/invoices/some-id/attachments", 11, "Viewer"],
+    // An accountant creates invoices, but no tax rates, and a backup brings both.
+    ["/api/v1/invoices/import/backup/preview", 101, "Accountant"],
+    ["/api/v1/invoices/import/backup", 101, "Accountant"],
+  ] as const;
+
+  /** Sends a chunked upload and says how many of its megabytes were read. */
+  async function upload(path: string, megabytes: number, auth?: string) {
+    const chunk = new Uint8Array(MB);
+    let read = 0;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (read === megabytes) return controller.close();
+          read++;
+          controller.enqueue(chunk);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const res = await app.request(path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "multipart/form-data; boundary=x",
+        ...(auth && { Authorization: `Bearer ${auth}` }),
+      },
+      body,
+      // @ts-expect-error: Bun needs duplex for a streamed request body.
+      duplex: "half",
+    });
+    return [res.status, read];
+  }
+
+  test.each(uploads)("%s reads nothing from a stranger", async (path) => {
+    expect(await upload(path, 50)).toEqual([401, 0]);
+  });
+
+  test.each(uploads)("%s reads nothing without the permission", async (path, _, role) => {
+    const username = `body-limit-${role}`;
+    const password = `${username}-password-123`;
+    await createUser({ username, password, role }).catch(() => {});
+    expect(await upload(path, 50, await signIn(username, password))).toEqual([403, 0]);
+  });
+
+  test.each(uploads)("%s stops at its limit of %i MB", async (path, limit) => {
+    expect(await upload(path, limit + 20, token)).toEqual([413, limit + 1]);
   });
 });
 

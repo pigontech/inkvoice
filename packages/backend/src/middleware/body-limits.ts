@@ -29,8 +29,13 @@ export const MAX_BODY_BYTES = MAX_RESTORE_BYTES + MB;
 // Routes with a larger limit of their own, set by the route itself behind its
 // permission check: a body without Content-Length is held in memory while it
 // is counted, and a stranger should not get to fill that. A route listed here
-// without an uploadLimit() would have no limit at all.
-const OWN_LIMIT = [/^\/api\/v1\/export\/restore$/];
+// that sets none has no limit at all; content-safety.test.ts tries each one.
+const OWN_LIMIT = [
+  /^\/api\/v1\/export\/restore$/,
+  /^\/api\/v1\/expenses\/[^/]+\/receipt$/,
+  /^\/api\/v1\/invoices\/[^/]+\/attachments$/,
+  /^\/api\/v1\/invoices\/import\/backup(\/preview)?$/,
+];
 
 const defaultLimit = limit(10 * MB);
 
