@@ -42,6 +42,7 @@ import { tax } from "./routes/tax";
 import { templates } from "./routes/templates";
 import { users } from "./routes/users";
 import { webhooks } from "./routes/webhooks";
+import { workspaceDefaults } from "./routes/workspace-defaults";
 import { getEnv } from "./utils/env";
 import { initXmlProfiles } from "./xml/init";
 
@@ -186,6 +187,7 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.route("/api/v1/exchange-rate", exchangeRate);
   app.route("/api/v1/tax-definitions", tax);
   app.route("/api/v1/settings", settings);
+  app.route("/api/v1/workspace-defaults", workspaceDefaults);
   app.route("/api/v1/users", users);
   app.route("/api/v1/templates", templates);
   app.route("/api/v1/dashboard", dashboard);

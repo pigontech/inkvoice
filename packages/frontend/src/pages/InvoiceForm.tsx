@@ -246,7 +246,7 @@ export default function InvoiceForm({ onSave }: Props) {
         setDueCustom(!!draftForm.payment_terms && !isPresetTerms(draftForm.payment_terms));
         setItems((draft.items as LineItem[]).map((it) => ({ ...it, _key: genKey() })));
       } else {
-        api.getSettings().then((r) => {
+        api.getWorkspaceDefaults().then((r) => {
           const terms = r.data.default_payment_terms || "";
           setDefaultNotes(r.data.default_notes || "");
           setDueCustom(!!terms && !isPresetTerms(terms));

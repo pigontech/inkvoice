@@ -1,7 +1,8 @@
 # Settings API
 
 Owners and users with the Admin role can use these routes; anyone else gets
-`403`.
+`403`. Other roles read what a new document needs from
+[workspace defaults](#workspace-defaults).
 
 ## Get All Settings
 
@@ -14,6 +15,19 @@ than stored: `email_configured`, `stripe_configured` and `paypal_configured`
 (`"true"` or `"false"`) say whether the server has the email, Stripe or PayPal
 settings it needs, and the [next numbers](#next-number) say where each
 numbering sequence stands.
+
+## Workspace Defaults
+
+```
+GET /api/v1/workspace-defaults
+```
+
+For every signed-in user, whatever their role: the settings a new invoice or
+quote starts with, as stored. It returns `currency`, `base_currency`,
+`exchange_rate_auto_fetch`, `locale`, `date_format`, `number_format`,
+`fiscal_year_start_month`, `prices_include_tax`, `default_payment_terms`,
+`default_notes`, `default_quote_validity_days` and `default_quote_notes`. One
+that was never set is left out.
 
 ## Update Settings
 

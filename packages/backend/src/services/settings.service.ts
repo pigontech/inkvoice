@@ -44,6 +44,33 @@ export function getAllSettings(): Record<string, string> {
   return result;
 }
 
+// What everyone who works in the app needs from Settings: the currency, the
+// formats, and what a new invoice or quote starts with. GET /settings is for
+// owners and Admins, so the other roles read these. Documents print most of
+// them anyway; never add a credential or anything only an admin should see.
+const WORKSPACE_DEFAULTS = [
+  "currency",
+  "base_currency",
+  "exchange_rate_auto_fetch",
+  "locale",
+  "date_format",
+  "number_format",
+  "fiscal_year_start_month",
+  "prices_include_tax",
+  "default_payment_terms",
+  "default_notes",
+  "default_quote_validity_days",
+  "default_quote_notes",
+] as const;
+
+/** The settings every signed-in user may read, as stored. */
+export function getWorkspaceDefaults(): Record<string, string> {
+  const all = getAllSettings();
+  return Object.fromEntries(
+    WORKSPACE_DEFAULTS.flatMap((key) => (all[key] === undefined ? [] : [[key, all[key]]])),
+  );
+}
+
 export function updateSettings(settings: Record<string, string>): void {
   const db = getDb();
   const stmt = db.prepare(

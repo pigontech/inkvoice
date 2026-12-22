@@ -258,7 +258,7 @@ export default function QuoteForm() {
         setServicePeriod(!!(draftForm.service_period_start || draftForm.service_period_end));
         setItems((draft.items as LineItem[]).map((it) => ({ ...it, _key: genKey() })));
       } else {
-        api.getSettings().then((r) => {
+        api.getWorkspaceDefaults().then((r) => {
           const pricesIncludeTax = r.data.prices_include_tax === "true";
           const notes = r.data.default_quote_notes || "";
           const days = defaultQuoteValidityDays(r.data.default_quote_validity_days);

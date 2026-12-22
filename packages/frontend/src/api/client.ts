@@ -669,7 +669,11 @@ export const api = {
     }),
   deleteTaxDefinition: (id: string) => request(`/tax-definitions/${id}`, { method: "DELETE" }),
 
-  // Settings
+  // The part of Settings every role may read: currency, formats and what a new document starts with
+  getWorkspaceDefaults: () =>
+    request<{ success: boolean; data: Record<string, string> }>("/workspace-defaults"),
+
+  // Settings (owners and Admins)
   getSettings: () => request<{ success: boolean; data: Record<string, string> }>("/settings"),
   updateSettings: (data: Record<string, string>) =>
     request<{ success: boolean; data: Record<string, string> }>("/settings", {
