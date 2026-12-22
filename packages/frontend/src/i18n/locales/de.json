@@ -171,6 +171,7 @@
       "domain_not_allowed": "Ihre E-Mail-Domain darf sich nicht anmelden.",
       "provisioning_disabled": "Für Sie existiert kein Konto und die Selbstregistrierung ist deaktiviert.",
       "user_inactive": "Ihr Konto wurde deaktiviert.",
+      "two_factor_on": "Für dieses Konto ist die Zwei-Faktor-Authentifizierung aktiv, daher reicht eine E-Mail-Adresse nicht, um es mit SSO zu verknüpfen. Melden Sie sich mit Ihrem Passwort und einem Code an.",
       "misconfigured": "SSO ist nicht korrekt konfiguriert. Wenden Sie sich an Ihren Administrator."
     },
     "email": "E-Mail",

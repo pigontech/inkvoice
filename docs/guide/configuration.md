@@ -159,6 +159,8 @@ is discovered from `/.well-known/openid-configuration`.
    Promote users under **Users**, and limit who can self-register with `OIDC_ALLOWED_DOMAINS`.
 3. Existing accounts link on first SSO login only when the provider attests the email
    (`email_verified` claim). Password login stays available as the admin recovery path.
+   An account with [two-factor authentication](/features/two-factor#what-it-does-not-cover)
+   on is not linked this way: turn it off, sign in with SSO once, then turn it on again.
 
 ## PEPPOL
 

@@ -171,6 +171,7 @@
       "domain_not_allowed": "E-posta alan adınızın giriş yapmasına izin verilmiyor.",
       "provisioning_disabled": "Sizin için bir hesap yok ve kendi kendine kayıt devre dışı.",
       "user_inactive": "Hesabınız devre dışı bırakılmış.",
+      "two_factor_on": "Bu hesapta iki adımlı doğrulama açık, bu yüzden e-posta adresi hesabı SSO'ya bağlamak için yeterli değil. Şifreniz ve bir kodla giriş yapın.",
       "misconfigured": "SSO doğru yapılandırılmamış. Yöneticinizle iletişime geçin."
     },
     "email": "E-posta",

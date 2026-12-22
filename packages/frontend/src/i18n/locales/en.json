@@ -171,6 +171,7 @@
       "domain_not_allowed": "Your email domain is not allowed to sign in.",
       "provisioning_disabled": "No account exists for you and self-registration is disabled.",
       "user_inactive": "Your account has been deactivated.",
+      "two_factor_on": "This account has two-factor authentication on, so an email address alone does not link it to SSO. Sign in with your password and a code.",
       "misconfigured": "SSO is not configured correctly. Contact your administrator."
     },
     "email": "Email",

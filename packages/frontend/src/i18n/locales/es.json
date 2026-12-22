@@ -171,6 +171,7 @@
       "domain_not_allowed": "Su dominio de correo no tiene permitido iniciar sesión.",
       "provisioning_disabled": "No existe una cuenta para usted y el auto-registro está desactivado.",
       "user_inactive": "Su cuenta ha sido desactivada.",
+      "two_factor_on": "Esta cuenta tiene activada la verificación en dos pasos, por lo que una dirección de correo no basta para vincularla con SSO. Inicie sesión con su contraseña y un código.",
       "misconfigured": "SSO no está configurado correctamente. Contacte con su administrador."
     },
     "email": "Correo electrónico",

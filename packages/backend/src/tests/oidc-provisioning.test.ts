@@ -4,7 +4,13 @@ import { unlinkSync } from "node:fs";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { resolveOrProvisionUser } from "../services/oidc.service";
+import {
+  disableTwoFactor,
+  enableTwoFactor,
+  startTwoFactorSetup,
+} from "../services/two-factor.service";
 import { resetEnvCache } from "../utils/env";
+import { appCode } from "./fixtures/authenticator";
 
 const TEST_DB = "./data/test-oidc-provisioning.db";
 const ISSUER = "https://auth.example.com";
@@ -97,6 +103,33 @@ describe("OIDC account resolution", () => {
       .get(existing.id) as { oidc_issuer: string; oidc_subject: string };
     expect(row.oidc_issuer).toBe(ISSUER);
     expect(row.oidc_subject).toBe("sub-alice");
+  });
+
+  test("an email does not link an account with two-factor on, and an SSO account keeps working", async () => {
+    const nadia = await insertPasswordUser("nadia", "nadia@example.com");
+    const signIn = () =>
+      resolveOrProvisionUser(ISSUER, {
+        subject: "sub-nadia",
+        email: "nadia@example.com",
+        name: "Nadia",
+        emailVerified: true,
+      });
+    const turnOn = () => {
+      const setup = startTwoFactorSetup(nadia)!;
+      expect(enableTwoFactor(nadia.id, appCode(setup.secret)).ok).toBe(true);
+    };
+
+    turnOn();
+    await expect(signIn()).rejects.toMatchObject({ code: "two_factor_on" });
+    const users = getDb()
+      .query("SELECT id, oidc_subject FROM users WHERE lower(email) = 'nadia@example.com'")
+      .all();
+    expect(users).toEqual([{ id: nadia.id, oidc_subject: null }]);
+
+    disableTwoFactor(nadia.id);
+    expect((await signIn()).outcome).toBe("linked");
+    turnOn();
+    expect(await signIn()).toMatchObject({ outcome: "existing", userId: nadia.id });
   });
 
   test("verified email never rebinds an already-SSO-bound account", async () => {

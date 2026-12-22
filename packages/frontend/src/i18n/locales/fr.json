@@ -171,6 +171,7 @@
       "domain_not_allowed": "Votre domaine de messagerie n'est pas autorisé à se connecter.",
       "provisioning_disabled": "Aucun compte n'existe pour vous et l'auto-inscription est désactivée.",
       "user_inactive": "Votre compte a été désactivé.",
+      "two_factor_on": "L'authentification à deux facteurs est activée sur ce compte : une adresse e-mail ne suffit donc pas pour le lier au SSO. Connectez-vous avec votre mot de passe et un code.",
       "misconfigured": "SSO n'est pas configuré correctement. Contactez votre administrateur."
     },
     "email": "E-mail",

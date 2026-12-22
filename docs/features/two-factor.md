@@ -40,5 +40,5 @@ Resetting a forgotten password by email leaves two-factor authentication on.
 
 ## What it does not cover
 
-- **SSO and Google sign-in.** The second step belongs to that provider, so turn it on there.
+- **SSO and Google sign-in.** The second step belongs to that provider, so turn it on there. An account that has two-factor authentication on is not linked to SSO by its email address alone. To link it, turn two-factor off, sign in with SSO once, and turn it on again.
 - **API tokens.** They are made for programs that can't enter a code. Give each one only the scopes it needs, and revoke those you no longer use.

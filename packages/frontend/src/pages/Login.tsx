@@ -51,6 +51,7 @@ export default function Login() {
     "domain_not_allowed",
     "provisioning_disabled",
     "user_inactive",
+    "two_factor_on",
     "misconfigured",
   ]);
   const search = new URLSearchParams(window.location.search);

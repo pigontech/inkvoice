@@ -6,6 +6,7 @@ import { getEnv } from "../utils/env";
 import { hashPassword } from "../utils/password";
 import { readBody } from "../utils/safe-fetch";
 import { logActivity } from "./activity.service";
+import { twoFactorEnabled } from "./two-factor.service";
 
 export interface OidcDiscoveryDocument {
   issuer: string;
@@ -216,6 +217,7 @@ export type OidcErrorCode =
   | "domain_not_allowed"
   | "provisioning_disabled"
   | "user_inactive"
+  | "two_factor_on"
   | "auth_failed";
 
 export class OidcLoginError extends Error {
@@ -290,6 +292,11 @@ export async function resolveOrProvisionUser(
       .get(info.email) as UserRow | null;
     if (byEmail) {
       assertActive(byEmail);
+      // Whoever reads the mailbox could sign in at the provider with it, and
+      // get past the code. An account that is linked already is not asked.
+      if (twoFactorEnabled(byEmail.id)) {
+        throw new OidcLoginError("two_factor_on", "Two-factor is on, so an email does not link it");
+      }
       db.run(
         "UPDATE users SET oidc_issuer = ?, oidc_subject = ?, updated_at = datetime('now') WHERE id = ?",
         [issuer, info.subject, byEmail.id],
