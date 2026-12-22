@@ -86,8 +86,9 @@ server {
     ssl_certificate /etc/ssl/certs/your-cert.pem;
     ssl_certificate_key /etc/ssl/private/your-key.pem;
 
-    # Nginx refuses uploads over 1 MB otherwise: files, receipts, backups to import.
-    client_max_body_size 100m;
+    # Nginx refuses uploads over 1 MB otherwise: files, receipts, backups to import
+    # (up to 100 MB) and a database to restore (up to 500 MB).
+    client_max_body_size 510m;
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -139,6 +140,12 @@ docker run --rm -v invoice-data:/data -v $(pwd):/backup \
 ```
 
 Schedule this with cron for automated backups. SQLite supports safe reads while the app is running.
+
+### Restore
+
+An owner can also download the database under **Settings → Data** and put it back there with **Restore from backup**, on the same install or on another one. A backup can be up to 500 MB. The current database stays in the data folder under the name `invoice.db.replaced-<date>`, so the disk needs room for both.
+
+A proxy in front has to let the whole file through. Nginx needs the `client_max_body_size` above; Caddy and Traefik have no limit unless you set one. Cloudflare takes at most 100 MB on its Free and Pro plans. For a larger database, stop the app, move `invoice.db`, `invoice.db-wal` and `invoice.db-shm` out of the data folder, copy the backup there as `invoice.db` and start the app again.
 
 ## Updating
 

@@ -1,15 +1,17 @@
 import { Database } from "bun:sqlite";
-import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Hono } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { MAX_RESTORE_BYTES, uploadLimit } from "../middleware/body-limits";
 import { runPluginMigrations } from "../plugins/runner";
 import { stripInternalSettings } from "../services/settings.service";
 import { todayIso } from "../utils/date";
 import { getEnv } from "../utils/env";
+import { HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
 
 const exportRoutes = new Hono();
@@ -173,36 +175,79 @@ export function isDestructiveDbOpsEnabled(): boolean {
   return destructiveDbOpsEnabled;
 }
 
-/**
- * Replace the live database with an uploaded SQLite snapshot.
- *
- * Flow:
- *   1. Verify the upload is a SQLite file by magic header.
- *   2. Write it to a side path and run `PRAGMA integrity_check` against it.
- *   3. Close the live DB connection.
- *   4. Rename the current DB aside (kept on disk as a safety net).
- *   5. Move the verified file into place and re-open.
- *   6. Run migrations so older snapshots get any newly-added columns.
- */
-exportRoutes.post("/restore", async (c) => {
+let maxRestoreBytes = MAX_RESTORE_BYTES;
+
+/** For tests: a limit that takes no 500 MB to reach. Without a value, back to the real one. */
+export function setMaxRestoreBytes(bytes = MAX_RESTORE_BYTES): void {
+  maxRestoreBytes = bytes;
+}
+
+const restoreAvailable: MiddlewareHandler = async (c, next) => {
   if (!destructiveDbOpsEnabled) {
     return c.json({ success: false, error: "Restore is not available in this deployment" }, 400);
   }
+  await next();
+};
 
-  const body = await c.req.parseBody();
-  const file = body.backup;
-  if (!file || !(file instanceof File)) {
-    return c.json({ success: false, error: "No backup file provided" }, 400);
-  }
-  if (file.size === 0 || file.size > 500 * 1024 * 1024) {
-    return c.json({ success: false, error: "Backup file is empty or too large (>500MB)" }, 400);
+const isForm = (c: Context) =>
+  /^multipart\/form-data/i.test(c.req.header("Content-Type")?.trim() ?? "");
+
+// The form is counted before the route sees it, the plain body while it is saved.
+const restoreFormLimit: MiddlewareHandler = (c, next) =>
+  isForm(c) ? uploadLimit(maxRestoreBytes)(c, next) : next();
+
+/**
+ * Puts the uploaded backup in a file. As the body itself it goes there as it
+ * arrives, so a large one takes no memory. A form, for scripts from before,
+ * is held in memory whole.
+ */
+async function saveBackupUpload(c: Context, path: string): Promise<void> {
+  const tooLarge = () => new HttpError(413, "A backup can be 500 MB");
+  const missing = () => new HttpError(400, "The backup file is missing or empty");
+  if (isForm(c)) {
+    // Not c.req.parseBody(): it holds on to one more copy of the upload.
+    const form = await c.req.raw.formData().catch(() => null);
+    const file = form?.get("backup");
+    if (!(file instanceof File) || file.size === 0) throw missing();
+    if (file.size > maxRestoreBytes) throw tooLarge();
+    await Bun.write(path, file);
+    return;
   }
 
-  const buf = new Uint8Array(await file.arrayBuffer());
-  if (!looksLikeSqlite(buf)) {
-    return c.json({ success: false, error: "Not a valid SQLite database file" }, 400);
+  if (Number(c.req.header("Content-Length")) > maxRestoreBytes) throw tooLarge();
+  if (!c.req.raw.body) throw missing();
+  let size = 0;
+  const writer = Bun.file(path).writer();
+  try {
+    for await (const chunk of c.req.raw.body) {
+      size += chunk.length;
+      if (size > maxRestoreBytes) throw tooLarge();
+      writer.write(chunk);
+      await writer.flush();
+    }
+  } catch (err) {
+    if (c.req.raw.signal.aborted) throw new HttpError(400, "The backup did not arrive whole");
+    throw err;
+  } finally {
+    await writer.end();
   }
+  if (size === 0) throw missing();
+}
 
+/**
+ * Replace the live database with an uploaded SQLite snapshot: the body of the
+ * request, or the field `backup` of a form.
+ *
+ * Flow:
+ *   1. Write the upload to a side path.
+ *   2. Verify it is a SQLite file by magic header.
+ *   3. Run `PRAGMA integrity_check` against it.
+ *   4. Close the live DB connection.
+ *   5. Rename the current DB aside (kept on disk as a safety net).
+ *   6. Move the verified file into place and re-open.
+ *   7. Run migrations so older snapshots get any newly-added columns.
+ */
+exportRoutes.post("/restore", restoreAvailable, restoreFormLimit, async (c) => {
   const dbPath = getEnv().DATABASE_PATH;
   const ts = todayIso();
   const sidePath = `${dbPath}.replaced-${ts}-${Date.now()}`;
@@ -210,7 +255,11 @@ exportRoutes.post("/restore", async (c) => {
 
   try {
     // Stage to disk and run an integrity check before touching the live DB.
-    writeFileSync(incomingPath, buf);
+    await saveBackupUpload(c, incomingPath);
+    const head = await Bun.file(incomingPath).slice(0, SQLITE_MAGIC.length).bytes();
+    if (!looksLikeSqlite(head)) {
+      return c.json({ success: false, error: "Not a valid SQLite database file" }, 400);
+    }
     const probe = new Database(incomingPath, { readonly: true });
     try {
       // Nothing defined in the uploaded schema may run while it is examined.
@@ -219,12 +268,10 @@ exportRoutes.post("/restore", async (c) => {
         integrity_check: string;
       } | null;
       if (!integrity || integrity.integrity_check !== "ok") {
-        unlinkSync(incomingPath);
         return c.json({ success: false, error: "Backup failed integrity check" }, 400);
       }
       const foreign = unexpectedSchemaObjects(probe, getDb());
       if (foreign.length > 0) {
-        unlinkSync(incomingPath);
         return c.json(
           {
             success: false,
@@ -257,6 +304,8 @@ exportRoutes.post("/restore", async (c) => {
       data: { previous_db_kept_at: sidePath },
     });
   } catch (err) {
+    // Refused while it was saved: nothing was touched yet.
+    if (err instanceof HttpError) throw err;
     logger.error({ err }, "Database restore failed");
     // Best-effort recovery: put the previous database (and its WAL) back.
     try {
@@ -273,13 +322,11 @@ exportRoutes.post("/restore", async (c) => {
     } catch (recoverErr) {
       logger.error({ err: recoverErr, sidePath }, "Restore recovery failed; restore from sidePath");
     }
-    try {
-      if (existsSync(incomingPath)) unlinkSync(incomingPath);
-    } catch {
-      // ignore
-    }
     // The detail (a filesystem path, a SQLite message) stays in the log.
     return c.json({ success: false, error: "Restore failed" }, 500);
+  } finally {
+    // Whatever was not moved into place, with the files SQLite puts next to it.
+    for (const suffix of ["", "-wal", "-shm"]) rmSync(incomingPath + suffix, { force: true });
   }
 });
 

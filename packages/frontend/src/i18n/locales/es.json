@@ -1198,6 +1198,7 @@
     "restore_cta": "Reemplazar base de datos",
     "restore_success": "Base de datos restaurada. Recargando…",
     "restore_error": "Error al restaurar",
+    "restore_too_large": "La copia de seguridad es demasiado grande. El límite es de 500 MB, y un proxy delante de Inkvoice puede tener uno menor.",
     "wipe_section": "Borrar todos los datos",
     "wipe_description": "Elimine definitivamente todas las facturas, presupuestos, clientes, productos y pagos, y restablezca la configuración a los valores predeterminados. El usuario administrador se conserva. No hay vuelta atrás.",
     "wipe_button": "Borrar datos…",

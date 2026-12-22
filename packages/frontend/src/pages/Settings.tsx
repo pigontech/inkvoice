@@ -434,14 +434,22 @@ export default function Settings() {
     setRestoreConfirmOpen(false);
     setRestoreBusy(true);
     try {
-      const formData = new FormData();
-      formData.append("backup", restoreFile);
+      // The file as the body itself: the server writes it to disk as it
+      // arrives, where a form would be held in memory whole.
       const res = await fetch(api.restoreUrl(), {
         method: "POST",
-        headers: { Authorization: `Bearer ${api.getAuthToken() ?? ""}` },
+        headers: {
+          Authorization: `Bearer ${api.getAuthToken() ?? ""}`,
+          "Content-Type": "application/octet-stream",
+        },
         credentials: "include",
-        body: formData,
+        body: restoreFile,
       });
+      // A proxy in front with a lower limit answers with a page of its own.
+      if (res.status === 413) {
+        toast.error(t("settings.restore_too_large"));
+        return;
+      }
       const body = (await res.json()) as { success: boolean; error?: string };
       if (!res.ok || !body.success) {
         toast.error(body.error || t("settings.restore_error"));

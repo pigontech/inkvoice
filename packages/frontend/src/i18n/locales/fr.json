@@ -1198,6 +1198,7 @@
     "restore_cta": "Remplacer la base de données",
     "restore_success": "Base de données restaurée. Rechargement…",
     "restore_error": "Échec de la restauration",
+    "restore_too_large": "La sauvegarde est trop volumineuse. La limite est de 500 Mo, et un proxy devant Inkvoice peut en avoir une plus basse.",
     "wipe_section": "Effacer toutes les données",
     "wipe_description": "Supprime définitivement chaque facture, devis, client, produit et paiement, et réinitialise les paramètres par défaut. L'utilisateur administrateur est conservé. Aucune annulation possible.",
     "wipe_button": "Effacer les données…",

@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { once } from "node:events";
+import { existsSync, readdirSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
@@ -8,12 +10,18 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { setDestructiveDbOpsEnabled, setSnapshotSanitizer } from "../routes/export";
+import { listen } from "../index";
+import {
+  setDestructiveDbOpsEnabled,
+  setMaxRestoreBytes,
+  setSnapshotSanitizer,
+} from "../routes/export";
 import { createToken } from "../services/api-token.service";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-backup.db";
+const MB = 1024 * 1024;
 let app: Hono;
 let adminToken: string;
 
@@ -218,6 +226,17 @@ describe("POST /export/restore", () => {
   }
 
   function upload(bytes: Uint8Array) {
+    return app.request("/api/v1/export/restore", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/octet-stream",
+      },
+      body: new Uint8Array(bytes),
+    });
+  }
+
+  function uploadForm(bytes: Uint8Array) {
     const formData = new FormData();
     formData.append("backup", new Blob([new Uint8Array(bytes)]), "backup.db");
     return app.request("/api/v1/export/restore", {
@@ -226,6 +245,10 @@ describe("POST /export/restore", () => {
       body: formData,
     });
   }
+
+  /** Copies of an upload that were left next to the database. */
+  const leftovers = () =>
+    readdirSync("./data").filter((f) => f.startsWith("test-backup.db.incoming"));
 
   test("refuses a backup that carries a trigger the app does not create (INK-015)", async () => {
     const tmpPath = join(tmpdir(), `restore-trigger-${Date.now()}.db`);
@@ -247,8 +270,11 @@ describe("POST /export/restore", () => {
     });
   });
 
-  test("restores its own snapshot, moving the previous database and WAL aside", async () => {
-    const res = await upload(await snapshot());
+  test.each([
+    ["the file as the body", upload],
+    ["a form", uploadForm],
+  ])("restores its own snapshot from %s, moving the previous database and WAL aside", async (_, send) => {
+    const res = await send(await snapshot());
     expect(res.status).toBe(200);
     const kept = ((await res.json()) as { data: { previous_db_kept_at: string } }).data
       .previous_db_kept_at;
@@ -262,6 +288,165 @@ describe("POST /export/restore", () => {
       } catch {}
     }
     adminToken = await login("admin", "backuptestpass");
+  });
+
+  // Files on invoices make a database this big, so the upload goes through a
+  // real server here: it has a limit of its own in front of the app's.
+  test.each([11, 130])("restores a backup of %i MB", async (megabytes) => {
+    const tmpPath = join(tmpdir(), `restore-large-${Date.now()}.db`);
+    await Bun.write(tmpPath, await snapshot());
+    const copy = new Database(tmpPath);
+    copy.run("INSERT INTO stored_files VALUES (?, 'application/pdf', ?, zeroblob(?))", [
+      `large-${megabytes}`,
+      megabytes * MB,
+      megabytes * MB,
+    ]);
+    copy.close();
+
+    const server = listen(app, { hostname: "127.0.0.1", port: 0 });
+    try {
+      const res = await fetch(new URL("/api/v1/export/restore", server.url), {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/octet-stream",
+        },
+        body: Bun.file(tmpPath),
+      });
+      expect(res.status).toBe(200);
+      const kept = ((await res.json()) as { data: { previous_db_kept_at: string } }).data
+        .previous_db_kept_at;
+      expect(
+        getDb()
+          .query("SELECT length(content) AS size FROM stored_files WHERE sha256 = ?")
+          .get(`large-${megabytes}`),
+      ).toEqual({ size: megabytes * MB });
+      getDb().run("DELETE FROM stored_files");
+      getDb().run("VACUUM");
+      for (const suffix of ["", "-wal", "-shm"]) rmSync(kept + suffix, { force: true });
+    } finally {
+      await server.stop(true);
+      unlinkSync(tmpPath);
+    }
+  });
+
+  /** An upload that comes in pieces of 1 MB, and how many of them were read. */
+  function pieces(count: number, headers: Record<string, string>) {
+    const chunk = new Uint8Array(MB);
+    const read = { megabytes: 0 };
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (read.megabytes === count) return controller.close();
+          read.megabytes++;
+          controller.enqueue(chunk);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const res = app.request("/api/v1/export/restore", {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream", ...headers },
+      body,
+      // @ts-expect-error: Bun needs duplex for a streamed request body.
+      duplex: "half",
+    });
+    return { res, read };
+  }
+
+  test("refuses a backup over 500 MB before it reads it", async () => {
+    for (const type of ["application/octet-stream", "multipart/form-data; boundary=x"]) {
+      const { res, read } = pieces(502, {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": type,
+        "Content-Length": String(502 * MB),
+      });
+      expect((await res).status).toBe(413);
+      expect(read.megabytes).toBe(0);
+    }
+  });
+
+  test("takes a backup up to the limit and not a byte more", async () => {
+    const bytes = await snapshot();
+    // SQLite ignores what comes after its last page, so this is a backup too.
+    const longer = new Uint8Array(bytes.length + 1);
+    longer.set(bytes);
+    setMaxRestoreBytes(bytes.length);
+    try {
+      for (const send of [upload, uploadForm]) {
+        const res = await send(longer);
+        expect(res.status).toBe(413);
+        expect(leftovers()).toEqual([]);
+      }
+      // Without a declared size it is counted as it arrives, and the rest is not read.
+      setMaxRestoreBytes(3 * MB - 1);
+      const { res, read } = pieces(20, { Authorization: `Bearer ${adminToken}` });
+      expect((await res).status).toBe(413);
+      expect(read.megabytes).toBe(3);
+      expect(leftovers()).toEqual([]);
+
+      setMaxRestoreBytes(bytes.length);
+      const exact = await upload(bytes);
+      expect(exact.status).toBe(200);
+      const kept = ((await exact.json()) as { data: { previous_db_kept_at: string } }).data
+        .previous_db_kept_at;
+      for (const suffix of ["", "-wal", "-shm"]) rmSync(kept + suffix, { force: true });
+    } finally {
+      setMaxRestoreBytes();
+    }
+  });
+
+  test("a connection that is cut leaves the database alone and no file behind", async () => {
+    const bytes = await snapshot();
+    const server = listen(app, { hostname: "127.0.0.1", port: 0 });
+    try {
+      const socket = connect(server.port as number, "127.0.0.1");
+      await once(socket, "connect");
+      socket.write(
+        [
+          "POST /api/v1/export/restore HTTP/1.1",
+          "Host: localhost",
+          `Authorization: Bearer ${adminToken}`,
+          "Content-Type: application/octet-stream",
+          `Content-Length: ${bytes.length}`,
+          "\r\n",
+        ].join("\r\n"),
+      );
+      socket.write(bytes.subarray(0, 200_000));
+      while (leftovers().length === 0) await Bun.sleep(5);
+      const live = getDb();
+      socket.destroy();
+      while (leftovers().length > 0) await Bun.sleep(5);
+      expect(getDb()).toBe(live);
+      expect(getDb().query("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("removes what is not a whole database", async () => {
+    const bytes = await snapshot();
+    expect((await upload(new TextEncoder().encode("this is not sqlite"))).status).toBe(400);
+    // Pages missing at the end: the first bytes are right, the check fails.
+    expect((await upload(bytes.subarray(0, bytes.length - 40_960))).status).toBeOneOf([400, 500]);
+    expect((await upload(new Uint8Array(0))).status).toBe(400);
+    expect(leftovers()).toEqual([]);
+    expect(getDb().query("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
+  });
+
+  test("reads nothing from anyone who may not restore", async () => {
+    const stranger = pieces(50, {});
+    expect((await stranger.res).status).toBe(401);
+    expect(stranger.read.megabytes).toBe(0);
+
+    setDestructiveDbOpsEnabled(false);
+    try {
+      const off = pieces(50, { Authorization: `Bearer ${adminToken}` });
+      expect((await off.res).status).toBe(400);
+      expect(off.read.megabytes).toBe(0);
+    } finally {
+      setDestructiveDbOpsEnabled(true);
+    }
   });
 
   test("rejects empty uploads", async () => {

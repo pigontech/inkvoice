@@ -1,9 +1,9 @@
 import type { Context, Next } from "hono";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { apiTokenScopeMiddleware } from "./middleware/api-token-scope";
 import { authMiddleware, managesWorkspace, readOnlyRoleGuard } from "./middleware/auth";
+import { defaultBodyLimit, uploadLimit } from "./middleware/body-limits";
 import { errorHandler } from "./middleware/error-handler";
 import { metricsMiddleware, metricsRoute } from "./middleware/metrics";
 import { requestContextMiddleware } from "./middleware/request-context";
@@ -43,7 +43,9 @@ import { templates } from "./routes/templates";
 import { users } from "./routes/users";
 import { webhooks } from "./routes/webhooks";
 import { workspaceDefaults } from "./routes/workspace-defaults";
+import { MAX_BACKUP_UPLOAD_BYTES } from "./services/backup-import.service";
 import { getEnv } from "./utils/env";
+import { MAX_UPLOAD_BYTES } from "./utils/uploaded-file";
 import { initXmlProfiles } from "./xml/init";
 
 export interface CreateAppOptions {
@@ -113,20 +115,16 @@ export function createApp(options?: CreateAppOptions): Hono {
 
   // Request body size limit (10MB). An expense receipt or an invoice's file may
   // be a full 10 MB, so an upload gets 1 MB of headroom for the multipart framing;
-  // the route itself enforces the 10 MB file limit. bodyLimit counts the
-  // bytes as they are read, so a chunked body without Content-Length is
-  // capped too, not just one that declares its size.
-  const tooLarge = (c: Context) => c.json({ success: false, error: "Request too large" }, 413);
-  const uploadBodyLimit = bodyLimit({ maxSize: 11 * 1024 * 1024, onError: tooLarge });
-  const defaultBodyLimit = bodyLimit({ maxSize: 10 * 1024 * 1024, onError: tooLarge });
+  // the route itself enforces the 10 MB file limit.
+  const fileLimit = uploadLimit(MAX_UPLOAD_BYTES);
   // A Crater or InvoiceShelf backup zip may be up to 100 MB (the route checks it).
-  const backupBodyLimit = bodyLimit({ maxSize: 101 * 1024 * 1024, onError: tooLarge });
+  const backupLimit = uploadLimit(MAX_BACKUP_UPLOAD_BYTES);
   app.use("*", (c: Context, next: Next) => {
     if (/^\/api\/v1\/(expenses\/[^/]+\/receipt|invoices\/[^/]+\/attachments)$/.test(c.req.path)) {
-      return uploadBodyLimit(c, next);
+      return fileLimit(c, next);
     }
     if (/^\/api\/v1\/invoices\/import\/backup(\/preview)?$/.test(c.req.path)) {
-      return backupBodyLimit(c, next);
+      return backupLimit(c, next);
     }
     return defaultBodyLimit(c, next);
   });

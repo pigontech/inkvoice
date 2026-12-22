@@ -1198,6 +1198,7 @@
     "restore_cta": "Veritabanını değiştir",
     "restore_success": "Veritabanı geri yüklendi. Yeniden yükleniyor…",
     "restore_error": "Geri yükleme başarısız",
+    "restore_too_large": "Yedek çok büyük. Sınır 500 MB, Inkvoice'un önündeki bir proxy'nin sınırı daha düşük olabilir.",
     "wipe_section": "Tüm verileri sil",
     "wipe_description": "Tüm fatura, teklif, müşteri, ürün, ödemeyi kalıcı olarak sil ve ayarları varsayılana sıfırla. Yönetici kullanıcı korunur. Geri alınamaz.",
     "wipe_button": "Verileri sil…",

@@ -1198,6 +1198,7 @@
     "restore_cta": "Replace database",
     "restore_success": "Database restored. Reloading…",
     "restore_error": "Restore failed",
+    "restore_too_large": "The backup is too large. The limit is 500 MB, and a proxy in front of Inkvoice can have a lower one.",
     "wipe_section": "Wipe all data",
     "wipe_description": "Permanently delete every invoice, quote, customer, product, payment, and reset settings to defaults. The admin user is preserved. There is no undo.",
     "wipe_button": "Wipe data…",

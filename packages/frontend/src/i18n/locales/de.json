@@ -1198,6 +1198,7 @@
     "restore_cta": "Datenbank ersetzen",
     "restore_success": "Datenbank wiederhergestellt. Seite wird neu geladen…",
     "restore_error": "Wiederherstellung fehlgeschlagen",
+    "restore_too_large": "Die Sicherung ist zu groß. Die Grenze liegt bei 500 MB, und ein Proxy vor Inkvoice kann eine niedrigere haben.",
     "wipe_section": "Alle Daten löschen",
     "wipe_description": "Löscht endgültig jede Rechnung, jedes Angebot, jeden Kunden, jedes Produkt und jede Zahlung und setzt die Einstellungen auf die Standardwerte zurück. Der Admin-Benutzer bleibt erhalten. Es gibt kein Zurück.",
     "wipe_button": "Daten löschen…",
