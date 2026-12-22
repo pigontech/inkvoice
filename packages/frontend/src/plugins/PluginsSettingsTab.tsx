@@ -277,7 +277,7 @@ function PluginsMasterView() {
           </Select>
           <fieldset
             aria-label={t("plugins.status_label")}
-            className="flex min-w-0 items-center gap-1"
+            className="flex min-w-0 flex-wrap items-center gap-1"
           >
             {STATUS_FILTERS.map((s) => (
               <Button
@@ -355,7 +355,7 @@ function PluginsMasterView() {
           </div>
         )}
 
-        <div className={view === "grid" ? "grid gap-3 md:grid-cols-2" : "space-y-2"}>
+        <div className={view === "grid" ? "grid grid-cols-1 gap-3 md:grid-cols-2" : "space-y-2"}>
           {filtered.map((p) => (
             <PluginCard key={p.id} entry={p} view={view} />
           ))}
