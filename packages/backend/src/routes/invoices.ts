@@ -639,14 +639,14 @@ invoices.put("/:id", requirePermission("invoices", "update"), async (c) => {
   return c.json({ success: true, data: invoice });
 });
 
-// Replace the tags on an invoice. Unlike PUT /:id this is allowed on any
-// status (a sent/paid invoice's tags stay editable) and is a full replace.
 invoices.put("/:id/exchange-rate", requirePermission("invoices", "update"), async (c) => {
   const { exchange_rate } = rateSchema.parse(await c.req.json().catch(() => null));
   const data = setInvoiceRate(c.req.param("id"), exchange_rate, signedIn(c));
   return c.json({ success: true, data });
 });
 
+// Replace the tags on an invoice. Unlike PUT /:id this is allowed on any
+// status (a sent/paid invoice's tags stay editable) and is a full replace.
 invoices.put("/:id/tags", requirePermission("invoices", "update"), async (c) => {
   const body = await c.req.json();
   const parsed = tagListSchema.parse(body);
