@@ -298,20 +298,20 @@ export function statementTable(
   const th = head
     .map(
       (label, i) =>
-        `<th class="ik-t3 ik-mut ik-ln" style="padding:8px 6px;text-align:${i >= 3 ? "right" : "left"};font-family:${MONO};font-size:10px;line-height:14px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${C.ink3};background-color:${C.muted};${line}">${label}</th>`,
+        `<th class="ik-t3 ik-ln" style="padding:8px 6px;text-align:${i >= 3 ? "right" : "left"};font-family:${MONO};font-size:10px;line-height:14px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${C.ink3};${line}">${label}</th>`,
     )
     .join("");
-  const td = (html: string, opts: { right?: boolean; mono?: boolean } = {}) =>
-    `<td class="ik-t2 ik-ln" style="${cell}text-align:${opts.right ? "right" : "left"};color:${C.ink2};${line}${opts.mono ? `font-family:${MONO};font-size:12px;` : ""}">${html}</td>`;
+  const td = (html: string, opts: { right?: boolean; mono?: boolean; nowrap?: boolean } = {}) =>
+    `<td class="ik-t2 ik-ln" style="${cell}text-align:${opts.right ? "right" : "left"};color:${C.ink2};${line}${opts.mono ? `font-family:${MONO};font-size:12px;` : ""}${opts.nowrap ? "white-space:nowrap;" : ""}">${html}</td>`;
   const total = (label: string, amount: string, last: boolean) =>
-    `<tr><td colspan="5" class="ik-t1 ik-ln" style="${cell}font-weight:${last ? 700 : 600};color:${C.ink};${last ? "" : line}">${label}</td><td class="ik-t1 ik-ln" style="${cell}text-align:right;font-weight:${last ? 700 : 600};color:${C.ink};${last ? "" : line}">${amount}</td></tr>`;
+    `<tr class="ik-ln"><td colspan="5" class="ik-t1 ik-ln ik-stl" style="${cell}font-weight:${last ? 700 : 600};color:${C.ink};${last ? "" : line}">${label}</td><td class="ik-t1 ik-ln" style="${cell}text-align:right;font-weight:${last ? 700 : 600};color:${C.ink};${last ? "" : line}">${amount}</td></tr>`;
   const rows = lines
     .map(
       (l) =>
-        `<tr>${td(l.date, { mono: true })}${td(l.reference, { mono: true })}${td(l.description)}${td(l.charge, { right: true })}${td(l.credit, { right: true })}${td(l.balance, { right: true })}</tr>`,
+        `<tr class="ik-ln">${td(l.date, { mono: true, nowrap: true })}${td(l.reference, { mono: true })}${td(l.description)}${td(l.charge, { right: true })}${td(l.credit, { right: true })}${td(l.balance, { right: true })}</tr>`,
     )
     .join("");
-  return `<table role="presentation" class="ik-ln" width="100%" cellpadding="0" cellspacing="0" border="0" style="${BOX}margin:0 0 ${space}px;"><thead><tr>${th}</tr></thead><tbody>${total(...opening, false)}${rows}${total(...closing, true)}</tbody></table>`;
+  return `<table role="presentation" class="ik-ln ik-st" width="100%" cellpadding="0" cellspacing="0" border="0" style="${BOX}margin:0 0 ${space}px;"><thead><tr class="ik-mut" style="background-color:${C.muted};">${th}</tr></thead><tbody>${total(...opening, false)}${rows}${total(...closing, true)}</tbody></table>`;
 }
 
 // --- Header, footer and the page ---------------------------------------------
@@ -379,6 +379,11 @@ const STYLE = [
   ":root{color-scheme:light dark;supported-color-schemes:light dark}",
   "body{margin:0;padding:0}",
   "@media (max-width:620px){.ik-wrap{padding:16px 8px 24px!important}.ik-pad{padding:24px 20px 12px!important}.ik-h1{font-size:22px!important;line-height:30px!important}.ik-lbl{width:104px!important}}",
+  // Six columns don't fit a phone: each row of a statement becomes two lines of three.
+  "@media (max-width:580px){.ik-st,.ik-st thead,.ik-st tbody,.ik-st tr{display:block!important}",
+  `.ik-st tbody tr{border-top:1px solid ${C.border}}`,
+  ".ik-st th,.ik-st td{display:inline-block!important;box-sizing:border-box!important;width:33.33%!important;padding:4px 6px!important;border:0!important}",
+  ".ik-st .ik-stl{width:66.66%!important}}",
   "@media (prefers-color-scheme:dark){",
   ".ik-bg{background-color:#0e1014!important}",
   ".ik-card{background-color:#171a20!important}",
