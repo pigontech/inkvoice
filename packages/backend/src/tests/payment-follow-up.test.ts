@@ -327,3 +327,25 @@ test("the log answers for several actions, so other entries don't push a payment
   expect(new Set(await actions("&action=paid,viewed"))).toEqual(new Set(["paid"]));
   expect(new Set(await actions("&action=paid"))).toEqual(new Set(["paid"]));
 });
+
+test("a payment is only deleted on its own invoice", async () => {
+  const [mine, other] = [sentInvoice().id, sentInvoice().id];
+  const pay = (id: string) => recordPayment(id, { amount: 30, payment_date: "2026-10-02" });
+  const paid = pay(mine);
+  pay(other);
+  if (!paid.success) throw new Error(paid.error);
+  const remove = (invoiceId: string) =>
+    app.request(`/api/v1/invoices/${invoiceId}/payments/${paid.data.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  const amounts = () => [mine, other].map((id) => getInvoice(id)!.amount_paid);
+
+  const res = await remove(other);
+  expect(res.status).toBe(404);
+  expect(await res.json()).toMatchObject({ error: "Payment not found" });
+  expect(amounts()).toEqual([30, 30]);
+
+  expect((await remove(mine)).status).toBe(200);
+  expect(amounts()).toEqual([0, 30]);
+});

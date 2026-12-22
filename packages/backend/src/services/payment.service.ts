@@ -282,10 +282,13 @@ export function listPayments(invoiceId: string): Payment[] {
 }
 
 export function deletePayment(
+  invoiceId: string,
   paymentId: string,
 ): { success: true; invoiceId: string } | { success: false; error: string } {
   const db = getDb();
-  const payment = db.query("SELECT * FROM payments WHERE id = ?").get(paymentId) as Payment | null;
+  const payment = db
+    .query("SELECT * FROM payments WHERE id = ? AND invoice_id = ?")
+    .get(paymentId, invoiceId) as Payment | null;
   if (!payment) return { success: false, error: "Payment not found" };
 
   db.run("DELETE FROM payments WHERE id = ?", [paymentId]);

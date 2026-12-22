@@ -164,7 +164,7 @@ describe("cash discount on invoices", () => {
     });
     expect(res.success).toBe(true);
     if (!res.success) return;
-    deletePayment(res.data.id);
+    deletePayment(inv.id, res.data.id);
     const loaded = getInvoice(inv.id)!;
     expect(loaded.amount_paid).toBe(0);
     expect(loaded.cash_discount_applied).toBe(0); // discount relinquished with the payment

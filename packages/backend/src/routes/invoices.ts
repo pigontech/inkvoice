@@ -1035,7 +1035,7 @@ invoices.post(
 );
 
 invoices.delete("/:id/payments/:paymentId", requirePermission("invoices", "update"), (c) => {
-  const result = paymentService.deletePayment(c.req.param("paymentId"));
+  const result = paymentService.deletePayment(c.req.param("id"), c.req.param("paymentId"));
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 404);
   }

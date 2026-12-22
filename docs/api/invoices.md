@@ -628,6 +628,9 @@ being sent, `502` when the email could not be delivered.
 DELETE /api/v1/invoices/:id/payments/:paymentId
 ```
 
+`404` when the invoice has no such payment. An early-payment discount or a small difference
+[written off](#write-off) that came with the payment is taken back too.
+
 ## Reminders Sent
 
 ```
