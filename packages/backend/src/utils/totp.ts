@@ -59,16 +59,29 @@ export function matchTotp(secret: Uint8Array, code: string, now = Date.now()): n
 // What utils/qr-code.ts holds in a code that is still easy to scan (version 10).
 const MAX_URL_BYTES = 213;
 
-/** The link behind the QR code, which authenticator apps open too. */
-export function otpauthUrl(secret: Uint8Array, username: string): string {
+/** As much of `text` as fits into `room` when encoded, cut between characters. */
+function encodeUpTo(text: string, room: number): string {
+  let out = "";
+  for (const char of text) {
+    const next = out + encodeURIComponent(char);
+    if (next.length > room) break;
+    out = next;
+  }
+  return out;
+}
+
+/**
+ * The link behind the QR code, which authenticator apps open too. The name and
+ * the host only tell entries apart in the app, but there they have to: some
+ * apps replace an entry that has the same name, and its key is gone then. So a
+ * long name is cut and the host is not. A host that leaves the name no room is
+ * left out.
+ */
+export function otpauthUrl(secret: Uint8Array, username: string, host = ""): string {
   const start = "otpauth://totp/Inkvoice:";
   const end = `?secret=${base32(secret)}&issuer=Inkvoice`;
-  // The name only tells accounts apart in the app, so a long one is cut.
-  let label = "";
-  for (const char of username) {
-    const next = label + encodeURIComponent(char);
-    if (start.length + next.length + end.length > MAX_URL_BYTES) break;
-    label = next;
-  }
-  return `${start}${label}${end}`;
+  const room = MAX_URL_BYTES - start.length - end.length;
+  const place = host && encodeURIComponent(` (${host})`);
+  const name = encodeUpTo(username, room - place.length);
+  return start + (name ? name + place : encodeUpTo(username, room)) + end;
 }

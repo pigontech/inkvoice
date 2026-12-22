@@ -108,4 +108,41 @@ describe("otpauthUrl", () => {
     expect(username.startsWith(label)).toBe(true);
     expect(label.length).toBeGreaterThan(0);
   });
+
+  const label = (url: string) => decodeURIComponent(url.slice(0, url.indexOf("?")));
+
+  // Some apps know an entry by its name alone: the second install with a user
+  // "admin" would replace the key of the first.
+  test("names the host too, with its port", () => {
+    expect(otpauthUrl(RFC_KEY, "admin", "billing.example.com")).toBe(
+      "otpauth://totp/Inkvoice:admin%20(billing.example.com)" +
+        `?secret=${base32(RFC_KEY)}&issuer=Inkvoice`,
+    );
+    expect(label(otpauthUrl(RFC_KEY, "admin", "192.168.1.20:3000"))).toBe(
+      "otpauth://totp/Inkvoice:admin (192.168.1.20:3000)",
+    );
+    expect(otpauthUrl(RFC_KEY, "admin", "[::1]:3000")).toContain(
+      "/Inkvoice:admin%20(%5B%3A%3A1%5D%3A3000)?",
+    );
+  });
+
+  test("cuts a long name, not the host", () => {
+    const username = `${"long.name".repeat(15)}@example.com`;
+    const url = otpauthUrl(RFC_KEY, username, "billing.example.com");
+    expect(Buffer.byteLength(url)).toBe(213);
+    const [, name] = label(url).match(
+      /^otpauth:\/\/totp\/Inkvoice:(.+) \(billing\.example\.com\)$/,
+    )!;
+    expect(username.startsWith(name)).toBe(true);
+  });
+
+  test("leaves out a host that has no room beside the name", () => {
+    const host = (length: number) => `${"a".repeat(length - 4)}.com`;
+    const longest = otpauthUrl(RFC_KEY, "admin", host(127));
+    expect(Buffer.byteLength(longest)).toBe(213);
+    expect(label(longest)).toBe(`otpauth://totp/Inkvoice:a (${host(127)})`);
+    for (const length of [128, 253]) {
+      expect(otpauthUrl(RFC_KEY, "admin", host(length))).toBe(otpauthUrl(RFC_KEY, "admin"));
+    }
+  });
 });

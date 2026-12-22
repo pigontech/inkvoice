@@ -14,6 +14,7 @@ import {
   twoFactorStatus,
 } from "../services/two-factor.service";
 import { getEnv } from "../utils/env";
+import { publicOrigin } from "../utils/public-origin";
 import { startBrowserSession } from "../utils/session-cookie";
 import { codeLocked, codeMetadata } from "./login-challenge";
 
@@ -102,7 +103,11 @@ twoFactor.post("/setup", passwordLimit, async (c) => {
   const { password } = passwordSchema.parse(await c.req.json());
   const userId = c.get("userId");
   if (!(await confirmPassword(userId, password))) return c.json(WRONG_PASSWORD, 403);
-  const setup = startTwoFactorSetup({ id: userId, username: c.get("user").username });
+  const origin = publicOrigin(c);
+  const setup = startTwoFactorSetup(
+    { id: userId, username: c.get("user").username },
+    origin && new URL(origin).host,
+  );
   if (!setup) return c.json(ALREADY_ON, 409);
   return c.json({ success: true, data: setup });
 });

@@ -226,6 +226,43 @@ describe("turning it on", () => {
   });
 });
 
+describe("the name of the entry in the app", () => {
+  async function entry(origin?: string, host = "billing.example.com:8443") {
+    const user = await newUser();
+    const res = await app.request(`http://${host}${BASE}/setup`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${user.bearer}`,
+        "Content-Type": "application/json",
+        Host: host,
+        ...(origin ? { Origin: origin } : {}),
+      },
+      body: JSON.stringify({ password: PASSWORD }),
+    });
+    const { data } = (await res.json()) as { data: { otpauth_url: string } };
+    const [link] = data.otpauth_url.split("?");
+    return decodeURIComponent(link).replace(`otpauth://totp/Inkvoice:${user.username}`, "<user>");
+  }
+
+  test("has the address the browser is at, unless it could be somebody else's", async () => {
+    expect(await entry("https://billing.example.com:8443")).toBe(
+      "<user> (billing.example.com:8443)",
+    );
+    expect(await entry("https://evil.example")).toBe("<user>");
+    expect(await entry()).toBe("<user>");
+  });
+
+  test("has the configured address when there is one", async () => {
+    setEnv("PUBLIC_BASE_URL", "https://invoices.example.org/app");
+    try {
+      expect(await entry("https://billing.example.com:8443")).toBe("<user> (invoices.example.org)");
+    } finally {
+      delete process.env.PUBLIC_BASE_URL;
+      resetEnvCache();
+    }
+  });
+});
+
 describe.each(["recovery-codes", "disable"])("POST /%s", (path) => {
   test("takes the password and a code", async () => {
     const user = await newUser();

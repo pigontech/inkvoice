@@ -80,8 +80,11 @@ function openSecret(row: TwoFactorRow): Buffer | null {
   return Buffer.from(secret, "hex");
 }
 
-/** Starts over with a new key. Null when two-factor is already on. */
-export function startTwoFactorSetup(user: { id: string; username: string }) {
+/**
+ * Starts over with a new key. Null when two-factor is already on. `host` is
+ * where the user signs in, for the name of the entry in the app.
+ */
+export function startTwoFactorSetup(user: { id: string; username: string }, host = "") {
   const secret = generateTotpSecret();
   const saved = getDb().run(
     `INSERT INTO user_two_factor (user_id, secret) VALUES (?, ?)
@@ -90,7 +93,7 @@ export function startTwoFactorSetup(user: { id: string; username: string }) {
     [user.id, encryptValue(secret.toString("hex"), secretPurpose(user.id))],
   );
   if (saved.changes === 0) return null;
-  const url = otpauthUrl(secret, user.username);
+  const url = otpauthUrl(secret, user.username, host);
   return { secret: base32(secret), otpauth_url: url, qr_code: qrToDataUri(url) };
 }
 
