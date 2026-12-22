@@ -155,6 +155,8 @@ Without Docker, run this in the Inkvoice folder. It reads the same `.env` as the
 bun run backup "/srv/backups/inkvoice-$(date +%F).db"
 ```
 
+For cron, `scripts/backup.sh /srv/backups` does the same under a dated name and removes its copies that are older than 30 days (`BACKUP_RETENTION_DAYS`).
+
 The copy is the whole database, with everything the download in **Settings → Data** holds. Keep it as safe as the server: besides your customers' data it has the password hashes, the links that open invoices and the customer portal, and the addresses of your webhooks. What you set through environment variables, such as `JWT_SECRET` and the SMTP password, is not in it, so keep a copy of those too.
 
 ### Copying the files by hand

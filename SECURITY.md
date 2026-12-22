@@ -33,4 +33,4 @@ A few self-hosting reminders that prevent the most common issues:
 - Change `ADMIN_PASS` immediately after first login
 - Run behind HTTPS and keep `COOKIE_SECURE=true`
 - Keep `RATE_LIMIT_ENABLED=true` on internet-facing deployments
-- Back up your `data/` directory — see `scripts/backup.sh`
+- Back up the database: see [Backups](docs/guide/deployment.md#backups), or `scripts/backup.sh` without Docker

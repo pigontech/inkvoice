@@ -1,17 +1,19 @@
 import { Database } from "bun:sqlite";
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 
 const SCRIPT = join(import.meta.dir, "../scripts/backup.ts");
 let dir: string;
@@ -123,4 +125,47 @@ test("without a file name it says how it is used", () => {
   const run = backup([]);
   expect(run.code).toBe(1);
   expect(run.err).toContain("Usage:");
+});
+
+describe("scripts/backup.sh", () => {
+  let backups: string;
+
+  function nightly(databasePath: string) {
+    return Bun.spawnSync(
+      ["bash", join(import.meta.dir, "../../../../scripts/backup.sh"), "backups"],
+      {
+        cwd: dir,
+        env: {
+          PATH: [dirname(process.execPath), process.env.PATH].join(delimiter),
+          DATABASE_PATH: databasePath,
+        },
+      },
+    );
+  }
+
+  // A copy from two months ago, which a good backup removes.
+  beforeEach(() => {
+    backups = join(dir, "backups");
+    mkdirSync(backups);
+    const old = join(backups, "invoice_20260101_030000.db");
+    writeFileSync(old, "old");
+    const twoMonthsAgo = new Date(Date.now() - 60 * 86_400_000);
+    utimesSync(old, twoMonthsAgo, twoMonthsAgo);
+  });
+
+  test("makes a dated copy and removes the old ones", () => {
+    const run = nightly("it's live.db");
+    expect(run.exitCode).toBe(0);
+    const files = readdirSync(backups);
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatch(/^invoice_\d{8}_\d{6}\.db$/);
+    expect(customers(join(backups, files[0]))).toEqual(["Early", "Late"]);
+  });
+
+  test("without a database it fails, makes none and keeps the old copies", () => {
+    const run = nightly(join(dir, "nowhere.db"));
+    expect(run.exitCode).not.toBe(0);
+    expect(existsSync(join(dir, "nowhere.db"))).toBe(false);
+    expect(readdirSync(backups)).toEqual(["invoice_20260101_030000.db"]);
+  });
 });
