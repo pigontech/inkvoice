@@ -1476,6 +1476,22 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 50,
+    name: "write_offs_and_disputes",
+    up: (db) => {
+      // What the business gave up on: "small_difference" settles the invoice,
+      // "bad_debt" is still owed. The amount is in the invoice's currency, and
+      // the server works it out.
+      addColumnIfMissing(db, "invoices", "write_off_kind", "TEXT");
+      addColumnIfMissing(db, "invoices", "written_off_at", "TEXT");
+      addColumnIfMissing(db, "invoices", "written_off_amount", "REAL NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "invoices", "write_off_note", "TEXT");
+      // Since when the customer contests the invoice, NULL when they don't.
+      addColumnIfMissing(db, "invoices", "disputed_at", "TEXT");
+      addColumnIfMissing(db, "invoices", "dispute_note", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

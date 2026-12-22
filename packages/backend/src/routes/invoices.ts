@@ -41,6 +41,7 @@ import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
 import { getReminderLog } from "../services/reminder.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
+import { undoWriteOff, writeOffInvoice } from "../services/write-off.service";
 import type { Invoice } from "../types/invoice";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
@@ -164,7 +165,8 @@ invoices.post("/trash/batch", requirePermission("invoices", "delete"), async (c)
 // Batch operations — must be before /:id
 const batchSchema = z.object({
   ids: z.array(z.string().min(1)).min(1),
-  action: z.enum(["delete", "mark-paid", "mark-sent", "void"]),
+  // "write-off" writes off as a bad debt: a small difference is looked at one by one.
+  action: z.enum(["delete", "mark-paid", "mark-sent", "void", "write-off"]),
   send_confirmation: sendConfirmation,
 });
 
@@ -174,6 +176,7 @@ const BATCH_PERMISSION = {
   "mark-paid": "update",
   "mark-sent": "update",
   void: "void",
+  "write-off": "void",
 } as const;
 
 invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
@@ -221,9 +224,12 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
         } else {
           errors.push({ id, reason: "Invoice not found or already voided" });
         }
+      } else if (parsed.action === "write-off") {
+        writeOffInvoice(id, { kind: "bad_debt" }, signedIn(c));
+        succeeded++;
       }
-    } catch {
-      errors.push({ id, reason: "Unexpected error" });
+    } catch (err) {
+      errors.push({ id, reason: err instanceof HttpError ? err.message : "Unexpected error" });
     }
   }
   paymentMade(paid, signedIn(c), {
@@ -640,6 +646,24 @@ invoices.post("/:id/void", requirePermission("invoices", "void"), async (c) => {
     customer_name: (invoice as { customer_name?: string }).customer_name ?? null,
   });
   return c.json({ success: true, data: invoice });
+});
+
+const writeOffSchema = z.object({
+  kind: z.enum(["small_difference", "bad_debt"]),
+  // The day it counts from; today when left out.
+  date: z.iso.date().optional(),
+  note: z.string().trim().max(500).nullish(),
+});
+
+invoices.post("/:id/write-off", requirePermission("invoices", "void"), async (c) => {
+  const input = writeOffSchema.parse(await c.req.json().catch(() => null));
+  const data = writeOffInvoice(c.req.param("id"), input, signedIn(c));
+  return c.json({ success: true, data });
+});
+
+invoices.delete("/:id/write-off", requirePermission("invoices", "void"), (c) => {
+  const data = undoWriteOff(c.req.param("id"), signedIn(c));
+  return c.json({ success: true, data });
 });
 
 const markPaidSchema = z.object({ send_confirmation: sendConfirmation });

@@ -12,7 +12,7 @@ interface DateRangeParams {
 export function getTaxSummary(params: DateRangeParams) {
   const db = getDb();
   const conditions = [
-    "i.status IN ('sent', 'paid', 'partially_paid', 'overdue', 'complete')",
+    "i.status IN ('sent', 'paid', 'partially_paid', 'overdue', 'written_off', 'complete')",
     "i.deleted_at IS NULL",
   ];
   const queryParams: string[] = [];

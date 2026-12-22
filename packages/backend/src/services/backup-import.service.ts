@@ -593,7 +593,8 @@ class ImportRun {
   private compareInvoice(inv: SourceInvoice, id: string, problem: DifferenceReason | null): void {
     const row = this.db
       .query(
-        `SELECT id, total, amount_paid, cash_discount_applied, status, currency, deleted_at
+        `SELECT id, total, amount_paid, cash_discount_applied, write_off_kind, written_off_amount,
+                status, currency, deleted_at
          FROM invoices WHERE id = ?`,
       )
       .get(id) as Pick<
@@ -602,6 +603,8 @@ class ImportRun {
       | "total"
       | "amount_paid"
       | "cash_discount_applied"
+      | "write_off_kind"
+      | "written_off_amount"
       | "status"
       | "currency"
       | "deleted_at"

@@ -2,6 +2,21 @@ import type { TaxSummaryRow } from "../utils/tax-calculator";
 
 export type InvoiceType = "invoice" | "credit_note";
 
+/**
+ * Why the business gave up on what is open: a "small_difference" (bank fees,
+ * rounding) counts as settled, a "bad_debt" is still owed.
+ */
+export type WriteOffKind = "small_difference" | "bad_debt";
+
+export interface WriteOff {
+  kind: WriteOffKind;
+  /** The day it counts from, ISO date. */
+  date: string;
+  /** In the invoice's currency. */
+  amount: number;
+  note: string | null;
+}
+
 export interface Invoice {
   id: string;
   invoice_number: string;
@@ -28,6 +43,11 @@ export interface Invoice {
   cash_discount_days: number;
   /** Amount actually given up via the early-payment discount. */
   cash_discount_applied: number;
+  /** What was written off; null, and an amount of 0, when nothing was. */
+  write_off_kind: WriteOffKind | null;
+  written_off_at: string | null;
+  written_off_amount: number;
+  write_off_note: string | null;
   total: number;
   amount_paid: number;
   notes: string | null;
@@ -56,6 +76,7 @@ export type InvoiceStatus =
   | "paid"
   | "partially_paid"
   | "overdue"
+  | "written_off"
   | "voided"
   | "complete";
 
@@ -110,7 +131,13 @@ export interface InvoiceConsolidation {
   sources: InvoiceConsolidationSource[];
 }
 
-export interface InvoiceWithItems extends Invoice {
+/** An invoice as the API returns it, with its write-off in one piece. */
+export type WithWriteOff<T extends Invoice = Invoice> = Omit<
+  T,
+  "write_off_kind" | "written_off_at" | "written_off_amount" | "write_off_note"
+> & { write_off: WriteOff | null };
+
+export interface InvoiceWithItems extends WithWriteOff {
   items: (InvoiceItem & { taxes: LineTax[] })[];
   /** The tax rows of the totals: one per tax, after the document discount. */
   tax_summary: TaxSummaryRow[];
@@ -118,7 +145,10 @@ export interface InvoiceWithItems extends Invoice {
   tags: string[];
   /** Set when this invoice was produced by consolidating several drafts. */
   consolidation?: InvoiceConsolidation;
-  /** The total less payments, early-payment discount and issued credit notes (see `openAmount`). */
+  /**
+   * The total less payments, early-payment discount, a small difference written
+   * off and issued credit notes (see `openAmount`).
+   */
   open_amount: number;
   /** The number of the invoice a credit note corrects. */
   reference_invoice_number: string | null;

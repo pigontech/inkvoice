@@ -5,6 +5,7 @@ import { companyAddressText, countryName } from "../utils/company-details";
 import { formatCurrency, round2 } from "../utils/currency";
 import { formatDateStr, todayIso } from "../utils/date";
 import { escapeLines, escapeMultiline, withDocumentCsp } from "../utils/html";
+import { SMALL_DIFFERENCE } from "./open-amount";
 import { getAllSettings } from "./settings.service";
 import { STATEMENT_TEMPLATE } from "./statement-template";
 
@@ -73,7 +74,7 @@ interface DocRow {
 
 interface PaymentRow {
   /** Which label the line gets. */
-  kind: "payment" | "early_payment_discount";
+  kind: "payment" | "early_payment_discount" | "balance_adjustment";
   date: string;
   amount: number;
   invoice_number: string;
@@ -109,6 +110,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     credit_note: "Credit note",
     payment: "Payment",
     early_payment_discount: "Early payment discount",
+    balance_adjustment: "Balance adjustment",
     current: "Current",
     footer_note:
       "This statement reflects activity for the selected period. Please contact us with any questions.",
@@ -137,6 +139,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     credit_note: "İade faturası",
     payment: "Ödeme",
     early_payment_discount: "Erken ödeme indirimi",
+    balance_adjustment: "Bakiye düzeltmesi",
     current: "Güncel",
     footer_note:
       "Bu özet seçilen dönemdeki hareketleri gösterir. Sorularınız için bizimle iletişime geçin.",
@@ -165,6 +168,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     credit_note: "Nota de crédito",
     payment: "Pago",
     early_payment_discount: "Descuento por pronto pago",
+    balance_adjustment: "Ajuste de saldo",
     current: "No vencido",
     footer_note:
       "Este extracto refleja los movimientos del período seleccionado. Contáctenos si tiene alguna pregunta.",
@@ -193,6 +197,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     credit_note: "Gutschrift",
     payment: "Zahlung",
     early_payment_discount: "Skonto",
+    balance_adjustment: "Ausgleich Restbetrag",
     current: "Nicht fällig",
     footer_note:
       "Dieser Auszug zeigt die Bewegungen im ausgewählten Zeitraum. Bei Fragen kontaktieren Sie uns bitte.",
@@ -221,6 +226,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     credit_note: "Avoir",
     payment: "Paiement",
     early_payment_discount: "Remise pour paiement anticipé",
+    balance_adjustment: "Ajustement du solde",
     current: "Non échu",
     footer_note:
       "Ce relevé reflète l'activité de la période sélectionnée. N'hésitez pas à nous contacter pour toute question.",
@@ -311,7 +317,8 @@ export function buildStatementData(
     .all(customerId) as DocRow[];
 
   // What was paid, and right after an invoice's latest payment the discount it
-  // was settled with.
+  // was settled with. A small difference written off closes the balance on its
+  // own date. A bad debt is still owed, so it has no line.
   const payments = db
     .query(
       `SELECT 'payment' AS kind, p.payment_date AS date, p.amount, i.invoice_number,
@@ -328,6 +335,15 @@ export function buildStatementData(
          ORDER BY l.payment_date DESC, l.rowid DESC LIMIT 1)
        WHERE i.customer_id = $customer AND i.deleted_at IS NULL
          AND i.status NOT IN ('draft', 'voided') AND i.cash_discount_applied > 0
+       UNION ALL
+       SELECT 'balance_adjustment', i.written_off_at, ${SMALL_DIFFERENCE},
+              i.invoice_number, i.exchange_rate, p.rowid
+       FROM invoices i
+       LEFT JOIN payments p ON p.rowid = (
+         SELECT l.rowid FROM payments l WHERE l.invoice_id = i.id
+         ORDER BY l.payment_date DESC, l.rowid DESC LIMIT 1)
+       WHERE i.customer_id = $customer AND i.deleted_at IS NULL
+         AND i.status NOT IN ('draft', 'voided') AND ${SMALL_DIFFERENCE} > 0
        ORDER BY date, position, kind DESC`,
     )
     .all({ $customer: customerId }) as PaymentRow[];
@@ -385,7 +401,7 @@ export function buildStatementData(
   const lines: StatementLine[] = txns.map((tx) => {
     running += tx.delta;
     // Charge column shows positive debits; the credit column shows the absolute
-    // value of payments, discounts and credit notes (all reduce the balance).
+    // value of payments, discounts, write-offs and credit notes (all reduce the balance).
     const charge = tx.isCharge ? fmt(tx.delta) : "";
     const credit = !tx.isCharge ? fmt(Math.abs(tx.delta)) : "";
     return {
@@ -400,13 +416,14 @@ export function buildStatementData(
   });
 
   // Aging as of `to`, like the closing balance: only invoices, payments,
-  // discounts and credit notes dated up to then count.
+  // discounts, small differences and credit notes dated up to then count.
   const agingRows = db
     .query(
       `SELECT i.due_date, i.exchange_rate, i.total
          - (SELECT COALESCE(SUM(p.amount), 0) FROM payments p
             WHERE p.invoice_id = i.id AND p.payment_date <= $to)
          - IIF(${DISCOUNT_DATE} <= $to, COALESCE(i.cash_discount_applied, 0), 0)
+         - IIF(i.written_off_at <= $to, ${SMALL_DIFFERENCE}, 0)
          + (SELECT COALESCE(SUM(cn.total), 0) FROM invoices cn
             WHERE cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
               AND cn.deleted_at IS NULL AND cn.status NOT IN ('draft', 'voided')

@@ -303,8 +303,34 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 49", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(49);
+  test("migrations reach version 50", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(50);
+  });
+
+  test("version 50 leaves existing invoices as they were, neither written off nor disputed", () => {
+    runWith(db, () => runMigrations());
+    const columns = [
+      "write_off_kind",
+      "written_off_at",
+      "written_off_amount",
+      "write_off_note",
+      "disputed_at",
+      "dispute_note",
+    ];
+    for (const column of columns) db.exec(`ALTER TABLE invoices DROP COLUMN ${column}`);
+    db.exec(`
+      INSERT INTO customers (id, name) VALUES ('c-1', 'Customer');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date, status, total, amount_paid)
+        VALUES ('i-paid', 'INV-1', 'c-1', '2026-12-01', 'paid', 100, 99.5),
+               ('i-late', 'INV-2', 'c-1', '2026-12-01', 'overdue', 100, 0);
+      DELETE FROM schema_migrations WHERE version >= 50;
+    `);
+    const before = db.query("SELECT * FROM invoices ORDER BY id").all() as object[];
+    runWith(db, () => runMigrations());
+    const none = { ...Object.fromEntries(columns.map((c) => [c, null])), written_off_amount: 0 };
+    expect(db.query("SELECT * FROM invoices ORDER BY id").all()).toEqual(
+      before.map((row) => ({ ...row, ...none })),
+    );
   });
 
   test("version 49 dates open quotes from the activity log and keeps reminder rules and their log", () => {

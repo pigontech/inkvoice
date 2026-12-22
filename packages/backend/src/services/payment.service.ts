@@ -8,6 +8,7 @@ import {
   isWithinCashDiscountWindow,
 } from "../utils/cash-discount";
 import { round2 } from "../utils/currency";
+import { openStatus } from "../utils/invoice-status";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
 import { openAmount } from "./open-amount";
@@ -35,10 +36,18 @@ export type RecordPaymentResult =
     }
   | { success: false; error: string };
 
+/** SQL that takes the write-off off an invoice, for the SET of an UPDATE. */
+export const NO_WRITE_OFF = `write_off_kind = NULL, written_off_at = NULL,
+  written_off_amount = 0, write_off_note = NULL`;
+
 /**
- * Brings what an invoice was paid and its status up to date, after its
- * payments or its credit notes changed. Returns whether that settled it: it
- * was not paid before and is now.
+ * Brings what an invoice was paid, what is written off on it and its status up
+ * to date, after its payments, its credit notes or its write-off changed.
+ * Returns whether that settled it: it was not paid before and is now.
+ *
+ * A bad debt is always all that is still open. A small difference settles the
+ * invoice, so it shrinks when a part of it is paid after all, and goes once
+ * more than that is open again. Neither outlives the rest it stood for.
  */
 export function recalculateInvoicePayments(invoiceId: string): boolean {
   const db = getDb();
@@ -48,16 +57,31 @@ export function recalculateInvoicePayments(invoiceId: string): boolean {
 
   const invoice = db
     .query(
-      "SELECT id, total, status, currency, amount_paid, cash_discount_applied FROM invoices WHERE id = ?",
+      `SELECT id, total, status, currency, due_date, amount_paid, cash_discount_applied,
+              write_off_kind, written_off_amount
+       FROM invoices WHERE id = ?`,
     )
     .get(invoiceId) as Pick<
     Invoice,
-    "id" | "total" | "status" | "currency" | "amount_paid" | "cash_discount_applied"
+    | "id"
+    | "total"
+    | "status"
+    | "currency"
+    | "due_date"
+    | "amount_paid"
+    | "cash_discount_applied"
+    | "write_off_kind"
+    | "written_off_amount"
   > | null;
   if (!invoice) return false;
 
   const amountPaid = round2(row.total_paid);
-  const open = openAmount({ ...invoice, amount_paid: amountPaid });
+  const rest = openAmount({ ...invoice, amount_paid: amountPaid, write_off_kind: null });
+  const badDebt = invoice.write_off_kind === "bad_debt";
+  const smallDifference =
+    invoice.write_off_kind === "small_difference" && rest <= invoice.written_off_amount;
+  const writtenOff = badDebt || smallDifference ? rest : 0;
+  const open = smallDifference ? 0 : rest;
   const moneyIn = amountPaid + (invoice.cash_discount_applied || 0) > 0;
   let newStatus = invoice.status;
 
@@ -65,6 +89,9 @@ export function recalculateInvoicePayments(invoiceId: string): boolean {
   if (!["draft", "voided", "complete"].includes(invoice.status)) {
     if (open === 0 && moneyIn) {
       newStatus = "paid";
+    } else if (badDebt) {
+      // Credited in full without a payment, it is as open as before the write-off.
+      newStatus = open > 0 ? "written_off" : openStatus(invoice);
     } else if (open > 0 || invoice.amount_paid > 0) {
       // Something is open, or the last payment is gone. Overdue stays overdue.
       if (invoice.status !== "overdue") newStatus = moneyIn ? "partially_paid" : "sent";
@@ -73,8 +100,11 @@ export function recalculateInvoicePayments(invoiceId: string): boolean {
   }
 
   db.run(
-    "UPDATE invoices SET amount_paid = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
-    [amountPaid, newStatus, invoiceId],
+    `UPDATE invoices SET amount_paid = ?, status = ?, updated_at = datetime('now'),
+       ${writtenOff > 0 ? "written_off_amount = ?" : NO_WRITE_OFF} WHERE id = ?`,
+    writtenOff > 0
+      ? [amountPaid, newStatus, writtenOff, invoiceId]
+      : [amountPaid, newStatus, invoiceId],
   );
   return newStatus === "paid" && invoice.status !== "paid";
 }
@@ -95,7 +125,8 @@ export function recordPayment(
   const invoice = db
     .query(
       `SELECT id, status, total, currency, amount_paid, issue_date, cash_discount_type,
-              cash_discount_value, cash_discount_days, cash_discount_applied
+              cash_discount_value, cash_discount_days, cash_discount_applied, write_off_kind,
+              written_off_amount
        FROM invoices WHERE id = ? AND deleted_at IS NULL`,
     )
     .get(invoiceId) as {
@@ -109,6 +140,8 @@ export function recordPayment(
     cash_discount_value: number;
     cash_discount_days: number;
     cash_discount_applied: number;
+    write_off_kind: Invoice["write_off_kind"];
+    written_off_amount: number;
   } | null;
 
   if (!invoice) return { success: false, error: "Invoice not found" };
@@ -251,7 +284,8 @@ export function deletePayment(
 
   db.run("DELETE FROM payments WHERE id = ?", [paymentId]);
   // Relinquish any early-payment discount tied to the deleted payment; a fresh
-  // payment can re-claim it if still inside the window.
+  // payment can re-claim it if still inside the window. A small difference
+  // written off goes with it, since more than that is open now.
   db.run("UPDATE invoices SET cash_discount_applied = 0 WHERE id = ?", [payment.invoice_id]);
   recalculateInvoicePayments(payment.invoice_id);
 

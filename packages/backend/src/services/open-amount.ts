@@ -3,9 +3,10 @@ import type { Invoice } from "../types/invoice";
 import { currencyDecimals, outstandingBalance, round2 } from "../utils/currency";
 
 // What is still open on an invoice, once for code and once for queries: its
-// total less payments, early-payment discount and issued credit notes, never
-// below zero. It says nothing about the status: a draft or a voided invoice
-// is not owed, whatever is open on it.
+// total less payments, early-payment discount, a small difference written off
+// and issued credit notes, never below zero. It says nothing about the status:
+// a draft or a voided invoice is not owed, whatever is open on it. A bad debt
+// is owed, so all of it stays open.
 
 /**
  * SQL for what the credit notes issued against an invoice `i` take off it:
@@ -15,6 +16,10 @@ import { currencyDecimals, outstandingBalance, round2 } from "../utils/currency"
 export const CREDITED_AMOUNT = `(SELECT COALESCE(SUM(-cn.total), 0) FROM invoices cn
   WHERE cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
     AND cn.status NOT IN ('draft', 'voided') AND cn.deleted_at IS NULL)`;
+
+/** SQL for the small difference written off on an invoice `i`, which settles it as a discount does. */
+export const SMALL_DIFFERENCE =
+  "IIF(i.write_off_kind = 'small_difference', i.written_off_amount, 0)";
 
 const NO_DECIMALS = Intl.supportedValuesOf("currency")
   .filter((currency) => currencyDecimals(currency) === 0)
@@ -28,7 +33,7 @@ const NOTHING = (doc: string) => `(IIF(${doc}.currency IN (${NO_DECIMALS}), 0.5,
 export const OPEN_AMOUNT = `(
   SELECT CASE WHEN rest <= ${NOTHING("i")} THEN 0 ELSE ROUND(rest, 2) END
   FROM (SELECT i.total - COALESCE(i.amount_paid, 0) - COALESCE(i.cash_discount_applied, 0)
-               - ${CREDITED_AMOUNT} AS rest))`;
+               - ${SMALL_DIFFERENCE} - ${CREDITED_AMOUNT} AS rest))`;
 
 /**
  * SQL for whether an invoice `i` counts as revenue: money came in on it,
@@ -53,12 +58,23 @@ export const SETTLED = `(i.status IN ('paid', 'complete') OR (
 
 /** What is open on an invoice, in its own currency. */
 export function openAmount(
-  invoice: Pick<Invoice, "id" | "total" | "amount_paid" | "cash_discount_applied" | "currency">,
+  invoice: Pick<
+    Invoice,
+    | "id"
+    | "total"
+    | "amount_paid"
+    | "cash_discount_applied"
+    | "write_off_kind"
+    | "written_off_amount"
+    | "currency"
+  >,
 ): number {
   const { credited } = getDb()
     .query(`SELECT ${CREDITED_AMOUNT} AS credited FROM invoices i WHERE i.id = ?`)
     .get(invoice.id) as { credited: number };
-  const settled = (invoice.amount_paid || 0) + (invoice.cash_discount_applied || 0) + credited;
+  const difference = invoice.write_off_kind === "small_difference" ? invoice.written_off_amount : 0;
+  const settled =
+    (invoice.amount_paid || 0) + (invoice.cash_discount_applied || 0) + difference + credited;
   return round2(outstandingBalance(invoice.total, settled, invoice.currency));
 }
 

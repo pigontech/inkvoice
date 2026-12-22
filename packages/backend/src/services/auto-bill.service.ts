@@ -216,7 +216,7 @@ export async function attemptAutoBill(
   const invoice = getInvoice(invoiceId);
   if (!invoice)
     return { status: "skipped", errorCode: "invoice_not_found", emailedPaymentLink: false };
-  if (["draft", "voided", "paid", "complete"].includes(invoice.status)) {
+  if (["draft", "voided", "paid", "written_off", "complete"].includes(invoice.status)) {
     return {
       status: "skipped",
       errorCode: `invoice_status_${invoice.status}`,

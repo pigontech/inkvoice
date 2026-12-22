@@ -4,10 +4,11 @@ import type { Customer } from "../types/customer";
 import type { LineTax } from "../types/invoice";
 import { cashDiscountDeadline, cashDiscountOn, hasCashDiscount } from "../utils/cash-discount";
 import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
-import { formatCurrency } from "../utils/currency";
+import { formatCurrency, round2 } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
 import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
+import { statusForCustomer } from "../utils/invoice-status";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
@@ -199,7 +200,14 @@ export function buildInvoiceContext(invoiceId: string) {
   const payments = listPayments(invoiceId);
   const amountPaid = invoice.amount_paid || 0;
   const cashDiscountApplied = invoice.cash_discount_applied || 0;
-  const balanceDue = Math.max(0, invoice.total - amountPaid - cashDiscountApplied);
+  // A small difference written off is not asked for any more; a bad debt is.
+  const smallDifference =
+    invoice.write_off?.kind === "small_difference" ? invoice.write_off.amount : 0;
+  const balanceDue = Math.max(
+    0,
+    round2(invoice.total - amountPaid - cashDiscountApplied - smallDifference),
+  );
+  const status = statusForCustomer(invoice);
 
   return {
     invoice_number: invoice.invoice_number,
@@ -216,14 +224,14 @@ export function buildInvoiceContext(invoiceId: string) {
             end: formatDateStr(invoice.service_period_end, dateFormat, localeOverride),
           }
         : null,
-    status: invoice.status,
+    status,
     company: {
       name: settings.company_name || "",
       email: settings.company_email || "",
       phone: settings.company_phone || "",
       ...companyContext(settings, locale),
     },
-    watermark: buildWatermarkContext(settings, invoice.status),
+    watermark: buildWatermarkContext(settings, status),
     qr: buildQrContext(settings, invoice.share_token, "invoice"),
     epc_qr: buildEpcQrContext(settings, {
       invoice_number: invoice.invoice_number,

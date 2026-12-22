@@ -3,7 +3,7 @@ import type { Customer } from "../types/customer";
 import { todayIso, toIsoDate } from "../utils/date";
 import { statementRecipients } from "../utils/email-address";
 import { isEmailConfigured } from "./email.service";
-import { OPEN_AMOUNT } from "./open-amount";
+import { OPEN_AMOUNT, SMALL_DIFFERENCE } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 import { closeInterruptedSends } from "./send-log";
 import { getAllSettings, getSetting, updateSettings } from "./settings.service";
@@ -156,7 +156,16 @@ const CLOSING_BALANCE = `(
        AND i.status != 'voided' AND p.payment_date <= $to)
   - (SELECT COALESCE(SUM(i.cash_discount_applied * ${RATE}), 0) FROM invoices i
      WHERE i.customer_id = c.id AND i.deleted_at IS NULL
-       AND i.status NOT IN ('draft', 'voided') AND ${DISCOUNT_DATE} <= $to))`;
+       AND i.status NOT IN ('draft', 'voided') AND ${DISCOUNT_DATE} <= $to)
+  - (SELECT COALESCE(SUM(${SMALL_DIFFERENCE} * ${RATE}), 0) FROM invoices i
+     WHERE i.customer_id = c.id AND i.deleted_at IS NULL
+       AND i.status NOT IN ('draft', 'voided') AND i.written_off_at <= $to))`;
+
+/**
+ * Whether an invoice `i` can be the reason to send a statement. One written
+ * off as a bad debt cannot, although the statement still lists it as open.
+ */
+const GIVES_REASON = "i.status != 'written_off'";
 
 /** An invoice on the statement that is still owed today. */
 const stillOwed = (condition = "") => `EXISTS (
@@ -172,11 +181,13 @@ const FILTER_SQL: Record<StatementFilter, string> = {
   activity: `(EXISTS (
       SELECT 1 FROM invoices i
       WHERE i.customer_id = c.id AND i.deleted_at IS NULL
-        AND i.status NOT IN ('draft', 'voided') AND i.issue_date BETWEEN $from AND $to)
+        AND i.status NOT IN ('draft', 'voided') AND ${GIVES_REASON}
+        AND i.issue_date BETWEEN $from AND $to)
     OR EXISTS (
       SELECT 1 FROM payments p JOIN invoices i ON p.invoice_id = i.id
       WHERE i.customer_id = c.id AND i.deleted_at IS NULL
-        AND i.status != 'voided' AND p.payment_date BETWEEN $from AND $to))`,
+        AND i.status != 'voided' AND ${GIVES_REASON}
+        AND p.payment_date BETWEEN $from AND $to))`,
 };
 
 type Recipient = Pick<Customer, "id" | "email" | "extra_emails" | "statement_to">;

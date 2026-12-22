@@ -102,6 +102,7 @@ const zero = {
   paid: 0,
   partially_paid: 0,
   overdue: 0,
+  written_off: 0,
   voided: 0,
   complete: 0,
 };

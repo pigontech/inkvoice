@@ -13,7 +13,7 @@ export interface AccountingDateRange {
 }
 
 /** Invoice statuses considered finalized enough to book (drafts/voided excluded). */
-const FINALIZED_STATUSES = ["sent", "paid", "partially_paid", "overdue", "complete"];
+const FINALIZED_STATUSES = ["sent", "paid", "partially_paid", "overdue", "written_off", "complete"];
 
 /** One row per invoice line item; invoice-header fields repeat per line. */
 export interface InvoiceExportRow {

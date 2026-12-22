@@ -8,6 +8,7 @@ import type {
   InvoiceItem,
   InvoiceStatus,
   InvoiceWithItems,
+  WithWriteOff,
 } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { moveWithIssueDate, todayIso } from "../utils/date";
@@ -33,6 +34,7 @@ import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } fro
 import { OPEN_AMOUNT, openAmount, openAmounts } from "./open-amount";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import {
+  NO_WRITE_OFF,
   type Payment,
   recalculateInvoicePayments,
   recordPayment as recordPaymentService,
@@ -240,6 +242,7 @@ const INVOICE_STATUSES: InvoiceStatus[] = [
   "paid",
   "partially_paid",
   "overdue",
+  "written_off",
   "voided",
   "complete",
 ];
@@ -293,7 +296,21 @@ export function countInvoices(
   };
 }
 
-type InvoiceListItem = Invoice & { customer_name: string; open_amount: number; tags: string[] };
+/** A row with its write-off in one piece, null when nothing is written off. */
+function withWriteOff<T extends Invoice>(row: T): WithWriteOff<T> {
+  const { write_off_kind, written_off_at, written_off_amount, write_off_note, ...invoice } = row;
+  const write_off = write_off_kind && {
+    kind: write_off_kind,
+    date: written_off_at ?? "",
+    amount: written_off_amount,
+    note: write_off_note,
+  };
+  return { ...invoice, write_off };
+}
+
+type InvoiceListItem = WithWriteOff<
+  Invoice & { customer_name: string; open_amount: number; tags: string[] }
+>;
 
 export function listInvoices(params: InvoiceListParams): PaginatedResponse<InvoiceListItem> {
   const db = getDb();
@@ -331,7 +348,7 @@ export function listInvoices(params: InvoiceListParams): PaginatedResponse<Invoi
   const tags = getTagsForItems(ids, "invoice");
   const open = openAmounts(ids);
   const taggedItems: InvoiceListItem[] = items.map((item) => ({
-    ...item,
+    ...withWriteOff(item),
     open_amount: open.get(item.id) ?? 0,
     tags: tags.get(item.id) ?? [],
   }));
@@ -340,7 +357,7 @@ export function listInvoices(params: InvoiceListParams): PaginatedResponse<Invoi
   if (items.length > 0) {
     const byInvoice = getLatestPeppolStatuses(ids);
     for (const item of taggedItems) {
-      (item as Invoice & { peppol_status?: string }).peppol_status = byInvoice.get(item.id);
+      (item as InvoiceListItem & { peppol_status?: string }).peppol_status = byInvoice.get(item.id);
     }
   }
 
@@ -431,7 +448,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
   const consolidation = getConsolidation(id) ?? undefined;
 
   return {
-    ...invoice,
+    ...withWriteOff(invoice),
     items,
     tax_summary: documentTaxSummary(items, invoice.discount_amount),
     open_amount: openAmount(invoice),
@@ -869,7 +886,7 @@ export function creditNotesFirst(ids: string[]): string[] {
 export function listTrashedInvoices(params: {
   page: number;
   limit: number;
-}): PaginatedResponse<Invoice & { customer_name: string }> {
+}): PaginatedResponse<WithWriteOff<Invoice & { customer_name: string }>> {
   const db = getDb();
   const { page, limit } = params;
   const offset = (page - 1) * limit;
@@ -887,7 +904,7 @@ export function listTrashedInvoices(params: {
     .all(limit, offset) as (Invoice & { customer_name: string })[];
 
   return {
-    items,
+    items: items.map(withWriteOff),
     total: countRow.count,
     page,
     limit,
@@ -898,14 +915,15 @@ export function listTrashedInvoices(params: {
 /**
  * Statuses an invoice can be published (given a public share link) in, and
  * stay reachable through that link. A partly paid invoice still has a balance
- * the customer needs to see and pay, so it is shareable like `sent`.
- * Drafts and voided invoices are never public.
+ * the customer needs to see and pay, so it is shareable like `sent`, and so is
+ * one written off as a bad debt. Drafts and voided invoices are never public.
  */
 export const SHAREABLE_STATUSES: readonly string[] = [
   "sent",
   "partially_paid",
   "paid",
   "overdue",
+  "written_off",
   "complete",
 ];
 
@@ -956,6 +974,9 @@ export function unpublishInvoice(id: string): InvoiceWithItems | null {
   return getInvoice(id);
 }
 
+/** What to do first about an invoice that is written off. */
+const UNDO_WRITE_OFF_FIRST = "This invoice is written off. Undo the write-off first.";
+
 export function voidInvoice(id: string): InvoiceWithItems | null {
   const db = getDb();
   const existing = db
@@ -963,11 +984,13 @@ export function voidInvoice(id: string): InvoiceWithItems | null {
       "SELECT type, status, reference_invoice_id FROM invoices WHERE id = ? AND deleted_at IS NULL",
     )
     .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id"> | null;
+  if (existing?.status === "written_off") throw new HttpError(400, UNDO_WRITE_OFF_FIRST);
   if (!existing || !["sent", "paid", "partially_paid", "overdue"].includes(existing.status))
     return null;
 
   db.run(
-    "UPDATE invoices SET status = 'voided', is_published = 0, updated_at = datetime('now') WHERE id = ?",
+    `UPDATE invoices SET status = 'voided', is_published = 0, updated_at = datetime('now'),
+       ${NO_WRITE_OFF} WHERE id = ?`,
     [id],
   );
   if (existing.type === "credit_note") creditNoteChanged(existing, BY_SYSTEM);
@@ -988,13 +1011,22 @@ export function settleInvoice(
   const db = getDb();
   const existing = db
     .query(
-      `SELECT id, status, total, currency, amount_paid, cash_discount_applied
+      `SELECT id, status, total, currency, amount_paid, cash_discount_applied, write_off_kind,
+              written_off_amount
        FROM invoices WHERE id = ? AND deleted_at IS NULL`,
     )
     .get(id) as Pick<
     Invoice,
-    "id" | "status" | "total" | "currency" | "amount_paid" | "cash_discount_applied"
+    | "id"
+    | "status"
+    | "total"
+    | "currency"
+    | "amount_paid"
+    | "cash_discount_applied"
+    | "write_off_kind"
+    | "written_off_amount"
   > | null;
+  if (existing?.status === "written_off") throw new HttpError(400, UNDO_WRITE_OFF_FIRST);
   if (!existing || !["sent", "partially_paid", "overdue"].includes(existing.status)) return null;
 
   // Record a payment for the remaining balance
@@ -1379,6 +1411,7 @@ export function createCreditNote(
 ): { success: true; data: InvoiceWithItems } | { success: false; error: string } {
   const source = getInvoice(invoiceId);
   if (!source) return { success: false, error: "Invoice not found" };
+  if (source.status === "written_off") return { success: false, error: UNDO_WRITE_OFF_FIRST };
   if (!["sent", "partially_paid", "paid", "overdue", "complete"].includes(source.status)) {
     return {
       success: false,

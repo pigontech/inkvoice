@@ -28,9 +28,11 @@ import {
   type Palette,
 } from "../services/settings.service";
 import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stripe.service";
+import type { InvoiceStatus } from "../types/invoice";
 import { companyAddressText } from "../utils/company-details";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { statusForCustomer } from "../utils/invoice-status";
 import { logger } from "../utils/logger";
 import { publicOrigin } from "../utils/public-origin";
 import { isLikelyBot } from "../utils/user-agent";
@@ -175,14 +177,24 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
   }
 
   const settings = getAllSettings();
-  // Tags are the business's own labels, and the link may reach someone who
-  // shouldn't see the customer's other addresses.
-  const { tags: _tags, email_to: _emailTo, recipients: _recipients, ...publicInvoice } = invoice;
+  // Tags are the business's own labels, a write-off is its own affair, and the
+  // link may reach someone who shouldn't see the customer's other addresses.
+  const {
+    tags: _tags,
+    email_to: _emailTo,
+    recipients: _recipients,
+    write_off: _writeOff,
+    ...publicInvoice
+  } = invoice;
 
   return c.json({
     success: true,
     data: {
-      invoice: { ...publicInvoice, payment_processing: getProcessingPayment(invoice.id) },
+      invoice: {
+        ...publicInvoice,
+        status: statusForCustomer(invoice),
+        payment_processing: getProcessingPayment(invoice.id),
+      },
       settings: {
         company_name: settings.company_name,
         company_email: settings.company_email,
@@ -453,10 +465,10 @@ publicRoutes.get("/portal/:token", (c) => {
   }
 
   // Get all non-draft, non-deleted invoices for this customer
-  const invoices = db
+  const rows = db
     .query(
-      `SELECT i.id, i.invoice_number, i.status, i.total, ${OPEN_AMOUNT} AS open_amount, i.currency,
-              i.issue_date, i.due_date
+      `SELECT i.id, i.invoice_number, i.status, i.total, i.amount_paid,
+              ${OPEN_AMOUNT} AS open_amount, i.currency, i.issue_date, i.due_date
        FROM invoices i
        WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status != 'draft'
        ORDER BY i.issue_date DESC`,
@@ -464,13 +476,18 @@ publicRoutes.get("/portal/:token", (c) => {
     .all(portalToken.customer_id) as Array<{
     id: string;
     invoice_number: string;
-    status: string;
+    status: InvoiceStatus;
     total: number;
+    amount_paid: number;
     open_amount: number;
     currency: string;
     issue_date: string;
     due_date: string | null;
   }>;
+  const invoices = rows.map(({ amount_paid, ...invoice }) => ({
+    ...invoice,
+    status: statusForCustomer({ ...invoice, amount_paid }),
+  }));
 
   // Whether an online "Pay now" session can be offered for these invoices.
   let stripeEnabled = false;

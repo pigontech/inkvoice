@@ -31,6 +31,11 @@ export function earliestToday(now = new Date()): string {
   return toIsoDate(new Date(now.getTime() - 12 * 60 * 60 * 1000));
 }
 
+/** The latest day it already is somewhere on earth (UTC+14). A day after it is in the future for everybody. */
+export function latestToday(now = new Date()): string {
+  return toIsoDate(new Date(now.getTime() + 14 * 60 * 60 * 1000));
+}
+
 /**
  * Format an ISO date string using the workspace's `date_format` pattern
  * (`DD.MM.YYYY` as Settings stores it; lowercase `dd.MM.yyyy`, which older

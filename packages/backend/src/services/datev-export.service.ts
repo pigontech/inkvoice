@@ -214,7 +214,7 @@ function invoiceBookings(opts: DatevOptions, kleinunternehmer: boolean): Booking
               i.service_period_end, i.total, COALESCE(i.exchange_rate, 1) AS rate,
               i.currency, c.name AS customer, c.country
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
-       WHERE i.status IN ('sent', 'paid', 'partially_paid', 'overdue', 'complete')
+       WHERE i.status IN ('sent', 'paid', 'partially_paid', 'overdue', 'written_off', 'complete')
          AND i.deleted_at IS NULL
          AND i.issue_date >= ? AND i.issue_date <= ?
        ORDER BY i.issue_date, i.invoice_number`,
