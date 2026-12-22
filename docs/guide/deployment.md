@@ -86,6 +86,9 @@ server {
     ssl_certificate /etc/ssl/certs/your-cert.pem;
     ssl_certificate_key /etc/ssl/private/your-key.pem;
 
+    # Nginx refuses uploads over 1 MB otherwise: files, receipts, backups to import.
+    client_max_body_size 100m;
+
     location / {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;

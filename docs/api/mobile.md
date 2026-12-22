@@ -32,7 +32,7 @@ No authentication. Besides the fields the web login page uses, it reports:
     },
     "features": {
       "push": false,
-      "attachments": false,
+      "attachments": true,
       "idempotency": false,
       "receipt_upload": true,
       "partial_share_links": true,
@@ -56,6 +56,7 @@ No authentication. Besides the fields the web login page uses, it reports:
 | `auth.oidc` | Whether SSO is configured, its button label, and whether the app can use it (`mobile`) |
 | `auth.oauth` | Extra sign-in providers a deployment adds (empty on a self-hosted server) |
 | `features` | Optional server features the app can turn on |
+| `features.attachments` | Files can be added to an invoice, and those for the customer go out with its email ([Invoices](/api/invoices#files)) |
 | `features.receipt_upload` | Expense receipts can be uploaded, fetched and deleted ([Expenses](/api/expenses#receipt-file)) |
 | `features.partial_share_links` | Partly paid invoices can be published and their share links keep working ([Invoices](/api/invoices#publish)) |
 | `features.pdf_attachments` | The server has a PDF renderer, so invoice and quote emails can attach the document as a PDF (`attach_pdf` when [sending an invoice](/api/invoices#send-by-email)) |

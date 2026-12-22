@@ -326,7 +326,8 @@ number and is published first.
   "from": "billing@example.com",
   "reply_to": "support@example.com",
   "attach_einvoice": true,
-  "attach_pdf": true
+  "attach_pdf": true,
+  "attachment_ids": ["3f9a..."]
 }
 ```
 
@@ -344,6 +345,9 @@ number and is published first.
   PDF goes along unless the ZUGFeRD PDF already does, and the email still goes out if the
   renderer fails. `true` attaches it in any case, and if it can't be made nothing is sent: the
   answer is `502` with the code `PDF_RENDER_FAILED`. `false` leaves it out.
+- `attachment_ids` names the invoice's [files](#files) to send along. Left out, every file for the
+  customer goes; an empty list sends none. An id that is not one of the invoice's files for the
+  customer is refused with `400` and the code `ATTACHMENT_NOT_FOUND`, and nothing is sent.
 
 ## Email Draft
 
@@ -354,8 +358,8 @@ POST /api/v1/invoices/:id/email-draft
 The email **Send** would send now: `number` (for a draft, the number sending gives it),
 `subject`, the plain-text `body`, `einvoice_file` (`{ "name", "type" }` of the e-invoice the
 email attaches, or `null`), `pdf_file` (`{ "name" }` of the invoice PDF, or `null` when the
-server has no PDF renderer) and `global_bcc` (the addresses of the `email_bcc` setting, which get
-a hidden copy). Nothing is sent or published, but an invoice without a share token
+server has no PDF renderer), `files` (`{ "id", "name", "size" }` of each [file](#files) for the
+customer) and `global_bcc` (the addresses of the `email_bcc` setting, which get a hidden copy). Nothing is sent or published, but an invoice without a share token
 gets one, so the text carries the link the email will have.
 
 ## Download PDF
@@ -370,6 +374,107 @@ The invoice as a PDF, printed with its template by the server's PDF renderer
 number. Without a renderer it answers `501` with code `PDF_RENDERER_NOT_CONFIGURED`: print the
 HTML from `GET /api/v1/invoices/:id/preview` instead. A renderer failure is `502`
 `PDF_RENDER_FAILED`.
+
+## Files
+
+An invoice in any status can hold up to 10 files: JPEG, PNG and HEIC photos and PDFs, up to 10 MB each
+and 12 MB together. Internal files count too. The files are stored in the database, so they are part
+of every SQLite backup, but not of the JSON export. Servers that support this report
+`features.attachments: true` in the [public config](./mobile.md).
+
+### List
+
+```
+GET /api/v1/invoices/:id/attachments
+```
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "3f9a...",
+      "file_name": "Timesheet June.pdf",
+      "content_type": "application/pdf",
+      "size": 482113,
+      "for_customer": true,
+      "created_by": "ada",
+      "created_at": "2026-06-30 16:20:00"
+    }
+  ]
+}
+```
+
+A file with `for_customer: false` is internal: no email, share link or portal has it.
+
+### Add
+
+```
+POST /api/v1/invoices/:id/attachments
+Content-Type: multipart/form-data
+```
+
+| Field | Description |
+|-------|-------------|
+| `file` | The file |
+| `for_customer` | `true` (default) or `false` |
+
+The type is read from the content, not from the declared Content-Type or the file name. The name loses
+paths, quotes and control characters, and gets the ending of its type when it has another one.
+
+**Response (201):** the file, as in the list.
+
+| Status | Code | When |
+|--------|------|------|
+| `400` | `FILE_TYPE_NOT_ALLOWED` | Not a JPEG, PNG, HEIC or PDF |
+| `400` | `TOO_MANY_FILES` | The invoice has 10 files |
+| `400` | | No file, an empty file, or a `for_customer` that is not a yes or no |
+| `404` | | Invoice not found, or in the trash |
+| `413` | `FILE_TOO_LARGE` | Larger than 10 MB |
+| `413` | `FILES_TOO_LARGE` | More than 12 MB with the invoice's other files |
+
+### Change
+
+```
+PATCH /api/v1/invoices/:id/attachments/:attachmentId
+```
+
+```json
+{ "file_name": "Timesheet.pdf", "for_customer": false }
+```
+
+Both fields are optional. Returns the file. The name keeps the ending of the file's type.
+
+### Download
+
+```
+GET /api/v1/invoices/:id/attachments/:attachmentId
+GET /api/v1/invoices/:id/attachments/:attachmentId?download=1
+```
+
+The file with its `Content-Type` and `Content-Disposition: inline`, or `attachment` with `?download=1`.
+
+### Delete
+
+```
+DELETE /api/v1/invoices/:id/attachments/:attachmentId
+```
+
+An unknown file is `404` with the code `ATTACHMENT_NOT_FOUND` when it is changed or deleted. Reading
+needs the permission to read invoices (`invoices:read` for an API token), everything else the one to
+update them (`invoices:write`).
+
+### For the customer
+
+```
+GET /api/v1/public/invoices/:shareToken/attachments
+GET /api/v1/public/invoices/:shareToken/attachments/:attachmentId   (20 a minute per address)
+```
+
+Without sign-in, for as long as the share link works: the files with `for_customer: true`, each with
+`id`, `file_name`, `content_type` and `size`, and one of them as a download. In the customer portal,
+each invoice of `GET /api/v1/public/portal/:token` lists them as `files`, and
+`GET /api/v1/public/portal/:token/invoices/:invoiceId/attachments/:attachmentId` downloads one.
 
 ## Duplicate
 

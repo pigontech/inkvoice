@@ -93,6 +93,30 @@ your details, as Revenu Québec asks for both on an invoice from $100. An invoic
 can't be sent as an e-invoice
 ([E-invoicing](/features/e-invoicing)).
 
+## Files
+
+**Files** in the invoice form and on the invoice page takes what belongs to the invoice, such as a
+timesheet, a delivery note or a photo of the finished work. Drop the files there or pick them; on a
+phone you can take a photo. The first file on a new invoice saves it as a draft.
+
+- PDF, JPG, PNG and HEIC files, up to 10 MB each. An invoice can have 10 files and 12 MB in all, so
+  that its email still arrives; the card says how much is left. The type is read from the content, so
+  another file with a changed ending is refused.
+- **Customer can see this file** is on for a new file. The customer then gets it with the invoice
+  email and can download it from the invoice link and the customer portal, for as long as the
+  invoice can be opened there. Switch it off for a file that only your team should see.
+- A click on the name opens the file. The menu beside it downloads, renames or deletes it.
+
+You can add and change files at any time, also after the invoice was sent. The customer sees a file
+you add later on the invoice link at once, but gets no email about it.
+
+A [recurring invoice](./recurring.md) brings the files of its template along. A duplicate, a credit
+note and a consolidated invoice start without files.
+
+Files are stored in the database, so they are part of the SQLite backup. The JSON export, the CSV
+export and the customer portal's yearly download leave them out. An invoice in the trash keeps its
+files, and they go when it is deleted for good.
+
 ## Actions
 
 | Action | Description |
@@ -195,7 +219,9 @@ is later removed from the customer, the main one takes its place.
   [PDF attachments](/guide/configuration#pdf-attachments)), it is also the invoice as a PDF,
   printed with its template, such as `INV-2026-0042.pdf`. A ZUGFeRD e-invoice is itself a PDF of
   the invoice, so then the PDF starts off and **Attach PDF** adds it. Without a renderer the
-  invoice is not attached: the email links to it online.
+  invoice is not attached: the email links to it online. Below them are the
+  [files](#files) for the customer, each with a tick box: untick one to leave it out of this
+  email. Reminders don't carry files.
 
 ## Payment Reminders
 
@@ -246,6 +272,7 @@ Published invoices get a unique share link that customers can use to:
 
 - View the invoice in the browser
 - Download the PDF
+- Download the [files](#files) you added for them
 - Pay online (if Stripe or PayPal is configured)
 
 ## Batch Operations
