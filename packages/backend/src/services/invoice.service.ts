@@ -548,14 +548,31 @@ export function copyLines(invoice: InvoiceWithItems) {
   return entryLines(invoice.items, !!invoice.prices_include_tax);
 }
 
+/**
+ * Refuses an invoice number another invoice has. The column is unique over every
+ * invoice, the trash included, so a clash would otherwise fail as a server error.
+ */
+function assertInvoiceNumberFree(invoiceNumber: string): void {
+  if (getDb().query("SELECT 1 FROM invoices WHERE invoice_number = ?").get(invoiceNumber)) {
+    throw new HttpError(
+      409,
+      "Invoice number already in use",
+      { invoice_number: ["Invoice number already in use"] },
+      "CONFLICT",
+    );
+  }
+}
+
 export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
   const db = getDb();
+  const ownNumber = data.invoice_number?.trim();
 
   // Wrap in transaction for atomicity (prevents invoice number race condition)
   const id = db.transaction(() => {
+    if (ownNumber) assertInvoiceNumberFree(ownNumber);
     const invoiceId = crypto.randomBytes(16).toString("hex");
     // Use provided number, or generate a draft placeholder for new drafts
-    const invoiceNumber = data.invoice_number || generateDraftNumber();
+    const invoiceNumber = ownNumber || generateDraftNumber();
 
     // Totals use the same rate each line is stored with.
     const taxes = data.items.map((item) => resolveLineTax(item, "definition"));

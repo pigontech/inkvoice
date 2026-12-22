@@ -91,6 +91,11 @@ POST /api/v1/invoices
 }
 ```
 
+`invoice_number` is optional: without it the invoice is a draft with a
+placeholder and gets its number when it is sent. A number another invoice
+already has (one in the trash included) is refused with `409` and
+`code: "CONFLICT"`, with the error under `errors.invoice_number`.
+
 Set `"prices_include_tax": true` when the unit prices are gross (tax
 included). The tax is then taken out of each line, so the invoice total is the
 gross amount sent, and the lines are stored and returned with their net unit
