@@ -10,6 +10,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BACKUP_DIR="${1:-./backups}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-30}"
 
+# Cron's PATH has only the system folders, and Bun is rarely in one of them.
+export PATH="$PATH:${BUN_INSTALL:-${HOME:-}/.bun}/bin:/usr/local/bin:/opt/homebrew/bin"
+if ! command -v bun >/dev/null; then
+  echo "No backup made: bun was not found. Set BUN_INSTALL to the folder Bun is installed in, or add the folder of the bun program to PATH." >&2
+  exit 1
+fi
+
 # The copy is made in packages/backend, like the app, so a path given relative
 # to this folder has to be a full one there.
 if [[ -n "${DATABASE_PATH:-}" && "$DATABASE_PATH" != /* && -f "$DATABASE_PATH" ]]; then

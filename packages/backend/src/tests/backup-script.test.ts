@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -130,7 +131,7 @@ test("without a file name it says how it is used", () => {
 describe("scripts/backup.sh", () => {
   let backups: string;
 
-  function nightly(databasePath: string) {
+  function nightly(databasePath: string, env: Record<string, string> = {}) {
     return Bun.spawnSync(
       ["bash", join(import.meta.dir, "../../../../scripts/backup.sh"), "backups"],
       {
@@ -138,6 +139,7 @@ describe("scripts/backup.sh", () => {
         env: {
           PATH: [dirname(process.execPath), process.env.PATH].join(delimiter),
           DATABASE_PATH: databasePath,
+          ...env,
         },
       },
     );
@@ -166,6 +168,28 @@ describe("scripts/backup.sh", () => {
     const run = nightly(join(dir, "nowhere.db"));
     expect(run.exitCode).not.toBe(0);
     expect(existsSync(join(dir, "nowhere.db"))).toBe(false);
+    expect(readdirSync(backups)).toEqual(["invoice_20260101_030000.db"]);
+  });
+
+  // Cron gives a job this PATH and the HOME of its user.
+  const CRON_PATH = "/usr/bin:/bin";
+
+  test("under cron it finds Bun in the folder of its installer", () => {
+    mkdirSync(join(dir, ".bun/bin"), { recursive: true });
+    symlinkSync(process.execPath, join(dir, ".bun/bin/bun"));
+    const run = nightly(dbPath, { PATH: CRON_PATH, HOME: dir });
+    expect(run.stderr.toString()).not.toContain("not found");
+    expect(run.exitCode).toBe(0);
+    expect(readdirSync(backups)).toHaveLength(1);
+  });
+
+  const systemBun = ["/usr/bin", "/bin", "/usr/local/bin", "/opt/homebrew/bin"].some((folder) =>
+    existsSync(join(folder, "bun")),
+  );
+  test.skipIf(systemBun)("without Bun it says so in one line and keeps the old copies", () => {
+    const run = nightly(dbPath, { PATH: CRON_PATH, HOME: dir });
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr.toString()).toMatch(/^No backup made: bun was not found.*\n$/);
     expect(readdirSync(backups)).toEqual(["invoice_20260101_030000.db"]);
   });
 });
