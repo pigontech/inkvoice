@@ -85,11 +85,19 @@ jobs:
         run: |
           status=0
           for pdf in samples/*.pdf; do
+            report="reports/$(basename "$pdf" .pdf)-mustang"
             if java -jar .validators/mustang.jar --action validate --source "$pdf" \
-                 --no-notices --disable-file-logging > "reports/$(basename "$pdf" .pdf)-mustang.xml"; then
+                 --no-notices --disable-file-logging > "$report.xml" 2> "$report.log"; then
               echo "valid: $pdf"
             else
+              cat "$report.log"
               echo "::error::Mustang rejected $pdf"
+              status=1
+            fi
+            # Only a warning to Mustang: the amount due it works out from
+            # quantity x net price and the VAT per rate is not the one in the file.
+            if grep -h "Arithmetical issue" "$report.xml" "$report.log"; then
+              echo "::error::The amounts of $pdf don't add up"
               status=1
             fi
           done

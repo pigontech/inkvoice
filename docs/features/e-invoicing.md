@@ -189,11 +189,12 @@ DELETE /api/v1/einvoices/inbox/:id
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
 service period, intra-EU supply, two pages, paid in advance, small prices, quantities with three
 decimals, prices including tax, the last instalment of a quote and its credit note, a receiver ID
-with its scheme) and checks them with:
+with its scheme, 200 lines) and checks them with:
 
 - the **KoSIT validator** with the **XRechnung 3.0.2 configuration**: XRechnung (UBL) and the
   ZUGFeRD XML (EN 16931, CII);
-- **Mustang**: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML, profile).
+- **Mustang**: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML, profile), and that
+  the amounts add up to the cent.
 
 To run the same check locally (Java 11+), download the versions pinned in the workflow, then:
 

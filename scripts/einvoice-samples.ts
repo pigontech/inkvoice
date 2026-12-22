@@ -431,6 +431,30 @@ for (const [name, body] of Object.entries({
   await emit(name, await invoice(await customer({ ...receiver, ...body }), standard));
 }
 
+// Many small lines: VAT rounded on every line would be 1.00 off here, and an
+// e-invoice with that is rejected (BR-S-09).
+const smallLines = (count: number, unit_price: number, tax: { tax_id: string; tax_rate: number }) =>
+  Array.from({ length: count }, (_, i) => ({
+    description: `Einzelbild ${i + 1}`,
+    quantity: 1,
+    unit_price,
+    unit: "piece",
+    ...tax,
+  }));
+const vat19 = { tax_id: T19, tax_rate: 19 };
+const vat7 = { tax_id: T7, tax_rate: 7 };
+const twoHundred = await invoice(zugferd, smallLines(200, 2.5, vat19));
+await emit("49-zugferd-200-lines", twoHundred);
+await emit("50-zugferd-200-lines-credit-note", await creditFor(twoHundred));
+await emit(
+  "51-xrechnung-200-lines-discount",
+  await invoice(xrechnung, [...smallLines(120, 2.5, vat19), ...smallLines(80, 3.49, vat7)], discount),
+);
+await emit(
+  "52-zugferd-tax-inclusive",
+  await invoice(zugferd, smallLines(200, 2.5, vat19), inclusive),
+);
+
 closeDatabase();
 for (const f of readdirSync(outDir)) if (f.startsWith("samples.db")) rmSync(join(outDir, f));
 console.log(`Wrote ${readdirSync(outDir).length} files to ${outDir}`);
