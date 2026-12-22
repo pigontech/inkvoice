@@ -49,7 +49,6 @@ const NAMES: Record<string, string | [string, string]> = {
   default_quote_notes: ["settings.quote_defaults", "settings.default_notes"],
   tax_label: "settings.tax_label",
   default_tax_id: "settings.default_tax",
-  tax_rounding_mode: "settings.tax_rounding_mode",
   prices_include_tax: "settings.prices_include_tax",
   einvoice_enabled: "settings.einvoice_enabled_label",
   einvoice_format: "settings.einvoice_section",

@@ -164,7 +164,6 @@ const ALLOWED_SETTINGS = new Set([
   "accent_color",
   "date_format",
   "number_format",
-  "tax_rounding_mode",
   "prices_include_tax",
   "peppol_endpoint_id",
   "peppol_scheme_id",

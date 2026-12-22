@@ -1537,15 +1537,6 @@ export default function Settings() {
                   </p>
                 </div>
               </div>
-              <FormField label={t("settings.tax_rounding_mode")}>
-                <NativeSelect
-                  value={settings.tax_rounding_mode || "line"}
-                  onChange={(e) => setSettings({ ...settings, tax_rounding_mode: e.target.value })}
-                >
-                  <option value="line">{t("settings.rounding_per_line")}</option>
-                  <option value="total">{t("settings.rounding_on_total")}</option>
-                </NativeSelect>
-              </FormField>
             </CardContent>
           </Card>
 
