@@ -5,6 +5,7 @@
 import { Upload } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { useTranslation } from "@/i18n";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -48,15 +50,21 @@ export default function CamtImportPage() {
   const numberFormat = useSettingsStore((s) => s.settings?.number_format);
   const [file, setFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
+  const confirmation = useConfirmationChoice();
   const [rows, setRows] = useState<ImportRow[] | null>(null);
 
   async function runImport() {
     if (!file) return;
     setImporting(true);
     try {
-      const result = await camtApi.importStatement(file);
+      const result = await camtApi.importStatement(file, confirmation.value);
       setRows(result.rows);
-      toast.success(t("camt_import.summary_paid", { count: result.paid }));
+      toast.success(t("camt_import.summary_paid", { count: result.paid }), {
+        description:
+          result.paid > 0 && confirmation.value
+            ? t("payment_confirmation.toast_background")
+            : undefined,
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -91,6 +99,12 @@ export default function CamtImportPage() {
             <Upload />
             {importing ? t("camt_import.importing") : t("camt_import.import")}
           </Button>
+          {confirmation.offered && (
+            <ConfirmationCheckbox
+              checked={confirmation.checked}
+              onChange={confirmation.setChecked}
+            />
+          )}
         </CardContent>
       </Card>
 

@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
@@ -12,10 +13,12 @@ import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/compon
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
+import { toastPayment } from "@/lib/payment-confirmation";
 import { formatCurrency, round2 } from "@/lib/utils";
 
 interface Props {
@@ -31,6 +34,8 @@ interface Props {
     days: number;
     issueDate: string;
   } | null;
+  /** Who the invoice's emails go to. */
+  recipients: string[];
   onSuccess: () => void;
 }
 
@@ -47,6 +52,7 @@ export function RecordPaymentDialog({
   balanceDue,
   currency,
   cashDiscount = null,
+  recipients,
   onSuccess,
 }: Props) {
   const { t } = useTranslation();
@@ -58,6 +64,9 @@ export function RecordPaymentDialog({
   const [applyDiscount, setApplyDiscount] = useState(false);
   const [loading, setLoading] = useState(false);
   const [amountError, setAmountError] = useState("");
+  // Customer credit used up is no money received.
+  const confirmation = useConfirmationChoice(recipients, method !== "credit");
+  const { reset: resetConfirmation } = confirmation;
   const { dirty, markSaved } = useDirty({ amount, paymentDate, reference, notes, applyDiscount });
 
   const discountInfo = useMemo(() => {
@@ -94,8 +103,9 @@ export function RecordPaymentDialog({
       setApplyDiscount(initial.applyDiscount);
       setAmountError("");
       markSaved(initial);
+      resetConfirmation();
     }
-  }, [open, balanceDue, markSaved]);
+  }, [open, balanceDue, markSaved, resetConfirmation]);
 
   const discountedAmount = discountEligible
     ? round2(Math.max(0, balanceDue - discountInfo.amount))
@@ -113,15 +123,16 @@ export function RecordPaymentDialog({
     }
     setLoading(true);
     try {
-      await api.recordPayment(invoiceId, {
+      const res = await api.recordPayment(invoiceId, {
         amount,
         payment_date: paymentDate,
         method,
         reference: reference || undefined,
         notes: notes || undefined,
         apply_cash_discount: applyDiscount ? true : undefined,
+        send_confirmation: confirmation.value,
       });
-      toast.success(t("record_payment.recorded"));
+      toastPayment(t("record_payment.recorded"), res.confirmation, t);
       onOpenChange(false);
       onSuccess();
     } catch (err: unknown) {
@@ -220,6 +231,13 @@ export function RecordPaymentDialog({
               placeholder={t("common.optional")}
             />
           </FormField>
+          {confirmation.offered && (
+            <ConfirmationCheckbox
+              recipients={recipients}
+              checked={confirmation.checked}
+              onChange={confirmation.setChecked}
+            />
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>

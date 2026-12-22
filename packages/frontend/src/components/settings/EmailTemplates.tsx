@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
 
-type EmailKind = "invoice" | "quote";
+type EmailKind = "invoice" | "quote" | "payment";
 
 /** The values each kind of email fills in, in the order the chips show them. */
 const VARIABLES: Record<EmailKind, string[]> = {
@@ -34,6 +34,20 @@ const VARIABLES: Record<EmailKind, string[]> = {
     "custom_message",
     "footer",
   ],
+  payment: [
+    "customer_name",
+    "company_name",
+    "from_name",
+    "invoice_number",
+    "amount_paid",
+    "payment_date",
+    "payment_method",
+    "amount_due",
+    "total",
+    "currency",
+    "public_url",
+    "footer",
+  ],
 };
 
 const LABELS: Record<
@@ -49,6 +63,11 @@ const LABELS: Record<
     tab: "settings.email_template_quote",
     subjectPlaceholder: "settings.quote_email_subject_default",
     bodyPlaceholder: "settings.quote_email_body_default",
+  },
+  payment: {
+    tab: "settings.email_template_payment",
+    subjectPlaceholder: "settings.payment_email_subject_default",
+    bodyPlaceholder: "settings.payment_email_body_default",
   },
 };
 

@@ -30,9 +30,10 @@ export interface ImportResult {
 }
 
 export const camtApi = {
-  importStatement: (file: File) => {
+  importStatement: (file: File, sendConfirmation?: boolean) => {
     const form = new FormData();
     form.append("file", file);
+    if (sendConfirmation !== undefined) form.append("send_confirmation", String(sendConfirmation));
     return pluginFetch<{ data: ImportResult }>(`${BASE}/import`, {
       method: "POST",
       body: form,

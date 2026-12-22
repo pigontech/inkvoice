@@ -12,6 +12,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type InvoiceCounts, type InvoiceStatus } from "@/api/client";
+import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { InvoiceNumber } from "@/components/invoices/InvoiceNumber";
 import { InvoiceAmount, InvoiceStatusCell } from "@/components/invoices/InvoiceStatus";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
@@ -44,6 +45,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
+import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
@@ -131,6 +133,7 @@ export default function Invoices() {
   const [tags, setTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [batchAction, setBatchAction] = useState<{ action: string; label: string } | null>(null);
+  const confirmation = useConfirmationChoice();
   const [batchLoading, setBatchLoading] = useState(false);
   const navigate = useNavigate();
   const { id } = useParams<{ id?: string }>();
@@ -297,12 +300,14 @@ export default function Invoices() {
     setBatchLoading(true);
     try {
       const ids = Array.from(selected);
+      const sendConfirmation = batchAction.action === "mark-paid" ? confirmation.value : undefined;
       const res = isTrash
         ? await api.batchTrashInvoices(ids, batchAction.action)
-        : await api.batchInvoices(ids, batchAction.action);
+        : await api.batchInvoices(ids, batchAction.action, sendConfirmation);
       if (res.data.succeeded > 0)
         toast.success(
           plural(`invoices.batch_done.${batchKey(batchAction.action)}`, res.data.succeeded),
+          { description: sendConfirmation && t("payment_confirmation.toast_background") },
         );
       if (res.data.failed > 0)
         toast.error(plural("invoices.batch_not_changed", res.data.failed), {
@@ -489,9 +494,10 @@ export default function Invoices() {
               <Button
                 size="xs"
                 variant="outline"
-                onClick={() =>
-                  setBatchAction({ action: "mark-paid", label: t("invoices.mark_paid") })
-                }
+                onClick={() => {
+                  confirmation.reset();
+                  setBatchAction({ action: "mark-paid", label: t("invoices.mark_paid") });
+                }}
               >
                 {t("invoices.mark_paid")}
               </Button>
@@ -850,7 +856,11 @@ export default function Invoices() {
         }
         onConfirm={executeBatch}
         loading={batchLoading}
-      />
+      >
+        {batchAction?.action === "mark-paid" && confirmation.offered && (
+          <ConfirmationCheckbox checked={confirmation.checked} onChange={confirmation.setChecked} />
+        )}
+      </ConfirmDialog>
       <CsvImportDialog
         resource="invoices"
         open={importOpen}

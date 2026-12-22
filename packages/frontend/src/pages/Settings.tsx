@@ -9,6 +9,7 @@ import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
 import { EmailTemplates } from "@/components/settings/EmailTemplates";
 import { NumberPatternField } from "@/components/settings/NumberPatternField";
+import { PaymentConfirmationsCard } from "@/components/settings/PaymentConfirmationsCard";
 import { KeysBadge, SetupBlock } from "@/components/settings/PaymentSetup";
 import { PrintedTextField } from "@/components/settings/PrintedTextField";
 import { StatementScheduleCard } from "@/components/settings/StatementScheduleCard";
@@ -2014,6 +2015,11 @@ export default function Settings() {
           <StatementScheduleCard
             settings={settings}
             saved={saved}
+            onChange={(values) => setSettings({ ...settings, ...values })}
+          />
+
+          <PaymentConfirmationsCard
+            settings={settings}
             onChange={(values) => setSettings({ ...settings, ...values })}
           />
 

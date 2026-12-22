@@ -24,6 +24,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { lineTaxRates, type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
+import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
 import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
@@ -58,11 +59,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { formatApiError } from "@/lib/format-api-error";
+import { toastPayment } from "@/lib/payment-confirmation";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -94,6 +97,7 @@ export default function InvoiceView({ onBack }: Props) {
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const confirmation = useConfirmationChoice(invoice?.recipients);
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [consolidateOpen, setConsolidateOpen] = useState(false);
   // How many drafts (up to two) the customer has, so Consolidate can say
@@ -206,8 +210,12 @@ export default function InvoiceView({ onBack }: Props) {
         toast.success(t("invoices.toast_voided", { number: invoice.invoice_number }));
         fetchInvoice();
       } else if (confirmAction.type === "mark-paid") {
-        await api.markPaid(id!);
-        toast.success(t("invoices.toast_marked_paid", { number: invoice.invoice_number }));
+        const res = await api.markPaid(id!, confirmation.value);
+        toastPayment(
+          t("invoices.toast_marked_paid", { number: invoice.invoice_number }),
+          res.confirmation,
+          t,
+        );
         fetchInvoice();
       } else if (confirmAction.type === "mark-complete") {
         await api.markComplete(id!);
@@ -227,6 +235,7 @@ export default function InvoiceView({ onBack }: Props) {
   };
 
   const handleMarkPaid = () => {
+    confirmation.reset();
     setConfirmAction({
       type: "mark-paid",
       title: t("invoices.mark_paid"),
@@ -806,7 +815,8 @@ export default function InvoiceView({ onBack }: Props) {
         total={invoice.total}
         amountPaid={invoice.amount_paid || 0}
         currency={invoice.currency}
-        onPaymentDeleted={fetchInvoice}
+        recipients={invoice.recipients}
+        onChanged={fetchInvoice}
       />
 
       {/* E-invoice (XRechnung / ZUGFeRD) */}
@@ -837,6 +847,7 @@ export default function InvoiceView({ onBack }: Props) {
               }
             : null
         }
+        recipients={invoice.recipients}
         onSuccess={fetchInvoice}
       />
 
@@ -909,7 +920,15 @@ export default function InvoiceView({ onBack }: Props) {
         }
         onConfirm={executeAction}
         loading={actionLoading}
-      />
+      >
+        {confirmAction?.type === "mark-paid" && confirmation.offered && (
+          <ConfirmationCheckbox
+            recipients={invoice.recipients}
+            checked={confirmation.checked}
+            onChange={confirmation.setChecked}
+          />
+        )}
+      </ConfirmDialog>
 
       {/* Preview Dialog (US5) */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>

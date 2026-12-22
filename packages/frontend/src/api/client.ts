@@ -1,4 +1,5 @@
 import type { EinvoiceIssue } from "@/lib/einvoice-issues";
+import type { PaymentConfirmation } from "@/lib/payment-confirmation";
 import type { ReleaseNotes } from "@/lib/release-notes";
 import type { SentStatement } from "@/lib/statement-log";
 import type { UpdateCheck } from "@/lib/update-check";
@@ -291,8 +292,12 @@ export const api = {
     request<{ success: boolean; data: any }>(`/invoices/${id}/unpublish`, { method: "POST" }),
   voidInvoice: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/void`, { method: "POST" }),
-  markPaid: (id: string) =>
-    request<{ success: boolean; data: any }>(`/invoices/${id}/mark-paid`, { method: "POST" }),
+  /** `sendConfirmation` emails the customer or not; left out, the setting decides. */
+  markPaid: (id: string, sendConfirmation?: boolean) =>
+    request<{ success: boolean; data: any; confirmation?: PaymentConfirmation | null }>(
+      `/invoices/${id}/mark-paid`,
+      { method: "POST", body: JSON.stringify({ send_confirmation: sendConfirmation }) },
+    ),
   markComplete: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/mark-complete`, { method: "POST" }),
   markSent: (id: string) =>
@@ -465,14 +470,16 @@ export const api = {
   listCreditNotes: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/credit-notes`),
   recordPayment: (id: string, data: any) =>
-    request<{ success: boolean; data: any }>(`/invoices/${id}/payments`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+    request<{ success: boolean; data: any; confirmation?: PaymentConfirmation | null }>(
+      `/invoices/${id}/payments`,
+      { method: "POST", body: JSON.stringify(data) },
+    ),
   listPayments: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/payments`),
   deletePayment: (invoiceId: string, paymentId: string) =>
     request(`/invoices/${invoiceId}/payments/${paymentId}`, { method: "DELETE" }),
+  sendPaymentConfirmation: (invoiceId: string, paymentId: string) =>
+    request(`/invoices/${invoiceId}/payments/${paymentId}/send-confirmation`, { method: "POST" }),
   getInvoiceEmailDraft: (id: string) =>
     request<{ success: boolean; data: EmailDraft }>(`/invoices/${id}/email-draft`, {
       method: "POST",
@@ -815,13 +822,13 @@ export const api = {
     }),
 
   // Batch operations
-  batchInvoices: (ids: string[], action: string) =>
+  batchInvoices: (ids: string[], action: string, sendConfirmation?: boolean) =>
     request<{
       success: boolean;
       data: { succeeded: number; failed: number; errors: { id: string; reason: string }[] };
     }>("/invoices/batch", {
       method: "POST",
-      body: JSON.stringify({ ids, action }),
+      body: JSON.stringify({ ids, action, send_confirmation: sendConfirmation }),
     }),
   batchCustomers: (ids: string[], action: string) =>
     request<{
