@@ -14,6 +14,7 @@ import { setPluginEnabled } from "../plugins/settings";
 import { attemptAutoBill, processAutoBillRetries } from "../services/auto-bill.service";
 import { createCustomer, getCustomer } from "../services/customer.service";
 import { saveMethod } from "../services/customer-payment-method.service";
+import { getStats } from "../services/dashboard.service";
 import { type OutgoingEmail, setFallbackMailSender } from "../services/email.service";
 import {
   createCreditNote,
@@ -574,6 +575,60 @@ describe("a bad debt", () => {
     expect(listed.data.items[0]).not.toHaveProperty("written_off_amount");
     const counts = await call("GET", `/invoices/counts?customer_id=${own}`);
     expect(counts.data.by_status).toMatchObject({ sent: 1, written_off: 1 });
+  });
+});
+
+describe("reports and exports", () => {
+  test("a bad debt leaves what is awaited and stays in the books", async () => {
+    const day = daysAgo(20);
+    const { id, invoice_number } = sentInvoice();
+    const raw = async (path: string) => {
+      const headers = { Authorization: `Bearer ${token}` };
+      const res = await app.request(`/api/v1/reports/${path}`, { headers });
+      expect([path, res.status]).toEqual([path, 200]);
+      return res.text();
+    };
+    const awaited = async () => {
+      const buckets = JSON.parse(await raw("aging")).data as { invoices: { id: string }[] }[];
+      const forecast = JSON.parse(await raw("cash-flow-forecast")).data as {
+        expected_invoiced: number;
+      }[];
+      return {
+        aging: buckets.some((b) => b.invoices.some((i) => i.id === id)),
+        forecast: forecast.reduce((sum, m) => sum + m.expected_invoiced, 0),
+        outstanding: getStats().total_outstanding,
+      };
+    };
+    const range = `date_from=${day}&date_to=${day}`;
+    const books = async () => [
+      await raw(`accounting-export/csv?dataset=invoices&${range}`),
+      // Without the header row, which has the time of the export.
+      (await raw(`accounting-export/datev?consultant_number=1001&client_number=1&${range}`))
+        .split("\r\n")
+        .slice(1),
+      JSON.parse(await raw(`tax-summary?${range}`)).data,
+      JSON.parse(await raw(`currency-breakdown?${range}`)).data,
+    ];
+    const [open, inBooks] = [await awaited(), await books()];
+    expect(open.aging).toBe(true);
+    expect(String(inBooks[0])).toContain(invoice_number);
+    expect(String(inBooks[1])).toContain(invoice_number);
+
+    await writeOff(id, "bad_debt", { date: daysAgo(3), note: NOTE });
+    expect(await awaited()).toEqual({
+      aging: false,
+      forecast: open.forecast - 1000,
+      outstanding: open.outstanding - 1000,
+    });
+    expect(await books()).toEqual(inBooks);
+    const csv = await raw(`written-off/csv?date_from=${daysAgo(3)}&date_to=${daysAgo(3)}`);
+    expect(csv.split(/\r?\n/).filter((line) => line.includes(invoice_number))).toEqual([
+      `${daysAgo(3)},${invoice_number},Ada Ltd,Bad debt,EUR,1000,0`,
+    ]);
+
+    await undo(id);
+    expect(await awaited()).toEqual(open);
+    expect(await books()).toEqual(inBooks);
   });
 });
 

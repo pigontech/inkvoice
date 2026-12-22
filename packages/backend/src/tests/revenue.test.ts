@@ -2,7 +2,8 @@
 // whatever its status is, unless it is a draft or voided. By customer and on
 // the customer page that is what was paid, by product the invoice's lines.
 // The dashboard and profit and loss count the total of settled invoices, less
-// the credit notes that are paid or helped to settle one.
+// the credit notes that are paid or helped to settle one. What was written off
+// is no revenue anywhere, and has a report of its own.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
@@ -27,8 +28,11 @@ import {
   getRevenueByCustomer,
   getRevenueByProduct,
   getTaxSummary,
+  getWrittenOff,
 } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
+import { undoWriteOff, writeOffInvoice } from "../services/write-off.service";
+import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-revenue.db";
@@ -335,5 +339,148 @@ describe("the dashboard and profit and loss", () => {
     pay(id, 400);
     settleInvoice(note);
     expect(taxable() - before).toBeCloseTo(400, 2);
+  });
+
+  describe("what was written off", () => {
+    const by = { id: null, name: "admin" };
+    const writeOff = (id: string, kind: "small_difference" | "bad_debt") =>
+      writeOffInvoice(id, { kind }, by);
+
+    test("a small difference comes off a paid invoice, and is back after undo", () => {
+      const { invoice, revenue } = settled("Bank fee");
+      const id = invoice();
+      pay(id, 990);
+      expect(revenue()).toEqual(all(0, 1000));
+      writeOff(id, "small_difference");
+      expect(revenue()).toEqual(all(990));
+      markComplete(id);
+      expect(revenue()).toEqual(all(990));
+      setStatus(id, "paid");
+      undoWriteOff(id, by);
+      expect(revenue()).toEqual(all(0, 1000));
+    });
+
+    test("of a bad debt only the part that was paid counts", () => {
+      const { invoice, revenue } = settled("Insolvent");
+      const [unpaid, part] = [invoice(), invoice()];
+      writeOff(unpaid, "bad_debt");
+      expect(revenue()).toEqual(all(0));
+      pay(part, 400);
+      writeOff(part, "bad_debt");
+      expect(revenue()).toEqual(all(400));
+      pay(part, 100);
+      expect(revenue()).toEqual(all(500));
+      pay(part, 500);
+      expect(revenue()).toEqual(all(1000));
+      undoWriteOff(unpaid, by);
+      expect(revenue()).toEqual(all(1000));
+    });
+
+    test("next to a credit note, which counts once, marked as paid or not", () => {
+      const { invoice, revenue } = settled("Credited and lost");
+      const [bad, small] = [invoice(), invoice()];
+      const badNote = credit(bad, 0.3);
+      pay(bad, 200);
+      writeOff(bad, "bad_debt");
+      expect(revenue()).toEqual(all(200, 1200 - 1000));
+      settleInvoice(badNote);
+      expect(revenue()).toEqual(all(200));
+      const smallNote = credit(small, 0.6);
+      pay(small, 390);
+      writeOff(small, "small_difference");
+      expect(revenue()).toEqual(all(590));
+      settleInvoice(smallNote);
+      expect(revenue()).toEqual(all(590));
+    });
+
+    test("nothing at all for a bad debt that was partly credited and never paid", () => {
+      const { invoice, revenue } = settled("Credited, never paid");
+      const id = invoice();
+      credit(id, 0.3);
+      writeOff(id, "bad_debt");
+      expect(revenue()).toEqual(all(0));
+    });
+
+    test("with a discount, in yen and in a second currency", () => {
+      const { invoice, revenue } = settled("Foreign loss");
+      const yen = invoice({ currency: "JPY", exchange_rate: 0.5 });
+      getDb().run("UPDATE invoices SET cash_discount_applied = 100 WHERE id = ?", [yen]);
+      pay(yen, 500);
+      writeOff(yen, "bad_debt");
+      // The discount is part of what an invoice counts with, as it was before.
+      expect(revenue()).toEqual(all(300));
+    });
+
+    test("by customer and on the customer page it is what was paid, as before", () => {
+      const { invoice, revenue } = scene("Paid part");
+      const id = invoice();
+      pay(id, 400);
+      const { product: _, ...before } = revenue();
+      writeOff(id, "bad_debt");
+      expect(revenue()).toEqual({ ...before, product: 400 });
+      expect(before).toEqual({ page: 400, customer: 400, invoices: 1, units: 1 });
+    });
+
+    test("the report has it on its own day with its tax, and the others name the sum", () => {
+      const { invoice } = settled("Two rates");
+      const on = "2025-03-14";
+      const range = { date_from: on, date_to: on };
+      const empty = { count: 0, amount: 0, tax: 0 };
+      expect(getWrittenOff(range)).toEqual({
+        base_currency: "EUR",
+        rows: [],
+        totals: { small_difference: empty, bad_debt: empty, all: empty },
+      });
+      // 1,000 at 20 % and 500 at 10 %: 250 of tax in 1,750.
+      const lines = {
+        issue_date: "2025-03-01",
+        items: [
+          { description: "Work", quantity: 1, unit_price: 1000, tax_rate: 20 },
+          { description: "Books", quantity: 1, unit_price: 500, tax_rate: 10 },
+        ],
+      };
+      const [bad, small] = [
+        invoice({ ...lines, currency: "USD", exchange_rate: 0.5 }),
+        invoice(lines),
+      ];
+      const issued = { date_from: "2025-03-01", date_to: "2025-03-01" };
+      const taxes = getTaxSummary(issued);
+      expect(taxes).toMatchObject({ totals: { tax_collected: 375 }, written_off_tax: 0 });
+      pay(bad, 875);
+      pay(small, 1743);
+      writeOffInvoice(bad, { kind: "bad_debt", date: on, note: "Insolvent" }, by);
+      writeOffInvoice(small, { kind: "small_difference", date: on }, by);
+
+      const report = getWrittenOff(range);
+      const rows = [
+        { id: small, kind: "small_difference", currency: "EUR", amount: 7, tax: 1 },
+        { id: bad, kind: "bad_debt", currency: "USD", amount: 875, tax: 125 },
+      ].map((row) => ({
+        ...row,
+        date: on,
+        customer_name: "Two rates",
+        invoice_number: getInvoice(row.id)!.invoice_number,
+      }));
+      expect(report.rows).toEqual(rows as typeof report.rows);
+      expect(report.totals).toEqual({
+        small_difference: { count: 1, amount: 7, tax: 1 },
+        bad_debt: { count: 1, amount: 437.5, tax: 62.5 },
+        all: { count: 2, amount: 444.5, tax: 63.5 },
+      });
+      // The tax of the invoices stays; what is lost of it belongs to the day of the write-off.
+      expect(getTaxSummary(issued)).toEqual(taxes);
+      expect(getTaxSummary(range)).toMatchObject({ rows: [], written_off_tax: 63.5 });
+      expect(getProfitAndLoss(range)).toMatchObject({ revenue: 0, net: 0, written_off: 444.5 });
+      const { revenue, net, written_off } = getProfitAndLoss(issued);
+      expect([revenue, net, written_off]).toEqual([875 * 0.5 + 1743, 875 * 0.5 + 1743, 0]);
+
+      for (const id of [bad, small]) undoWriteOff(id, by);
+      expect(getWrittenOff(range).rows).toEqual([]);
+      expect(getTaxSummary(range).written_off_tax).toBe(0);
+      expect(getProfitAndLoss(range).written_off).toBe(0);
+      writeOffInvoice(bad, { kind: "bad_debt", date: todayIso() }, by);
+      deleteInvoice(bad);
+      expect(getWrittenOff({}).rows.map((r) => r.id)).not.toContain(bad);
+    });
   });
 });

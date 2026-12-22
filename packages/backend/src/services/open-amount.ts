@@ -43,18 +43,29 @@ export const MONEY_CAME_IN = `(i.amount_paid > 0 AND i.status NOT IN ('draft', '
   AND (i.type = 'invoice' OR i.type IS NULL))`;
 
 /**
- * SQL for whether a document `i` counts in settled revenue, with its total and
- * on its own date: an invoice that is paid or complete, and a credit note that
- * is, or that helped to settle its invoice because payments and early-payment
- * discount alone do not cover it. It does not look at the trash for `i`.
+ * SQL for whether nothing more is expected on an invoice: it is paid or
+ * complete, or a part was paid and the rest is written off.
  */
-export const SETTLED = `(i.status IN ('paid', 'complete') OR (
+const CLOSED = (doc: string) => `(${doc}.status IN ('paid', 'complete')
+  OR (${doc}.status = 'written_off' AND ${doc}.amount_paid > 0))`;
+
+/**
+ * SQL for whether a document `i` counts in settled revenue, with KEPT_TOTAL and
+ * on its own date: an invoice nothing more is expected on, and a credit note
+ * that is paid or complete, or that helped to settle its invoice because
+ * payments, early-payment discount and write-off alone do not cover it. It does
+ * not look at the trash for `i`.
+ */
+export const SETTLED = `(${CLOSED("i")} OR (
   i.type = 'credit_note' AND i.status NOT IN ('draft', 'voided') AND EXISTS (
     SELECT 1 FROM invoices o
-    WHERE o.id = i.reference_invoice_id AND o.status IN ('paid', 'complete')
+    WHERE o.id = i.reference_invoice_id AND ${CLOSED("o")}
       AND o.deleted_at IS NULL
       AND o.total - COALESCE(o.amount_paid, 0) - COALESCE(o.cash_discount_applied, 0)
-          > ${NOTHING("o")})))`;
+          - o.written_off_amount > ${NOTHING("o")})))`;
+
+/** SQL for what a document `i` brings in: its total less what was written off, in its own currency. */
+export const KEPT_TOTAL = "(i.total - i.written_off_amount)";
 
 /** What is open on an invoice, in its own currency. */
 export function openAmount(

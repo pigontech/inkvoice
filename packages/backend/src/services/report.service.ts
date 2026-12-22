@@ -1,7 +1,9 @@
 import { getDb } from "../database/connection";
+import type { WriteOffKind } from "../types/invoice";
+import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
-import { MONEY_CAME_IN, OPEN_AMOUNT, SETTLED } from "./open-amount";
+import { KEPT_TOTAL, MONEY_CAME_IN, OPEN_AMOUNT, SETTLED } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
 interface DateRangeParams {
@@ -87,7 +89,8 @@ export function getTaxSummary(params: DateRangeParams) {
     { taxable_amount: -repeated, tax_collected: 0 },
   );
 
-  return { rows, totals };
+  // Tax is due when the invoice is issued, so a write-off leaves it above.
+  return { rows, totals, written_off_tax: getWrittenOff(params).totals.all.tax };
 }
 
 export function getAgingReport() {
@@ -210,7 +213,10 @@ export function getRevenueByProduct(params: DateRangeParams): {
 } {
   const db = getDb();
   // A credit note takes its lines off again when it counts on the dashboard
-  // and in profit and loss.
+  // and in profit and loss. What was written off comes off every line alike,
+  // while the quantity stays: it was sold.
+  const revenue = `SUM(ii.line_total * COALESCE(${KEPT_TOTAL} / NULLIF(i.total, 0), 1)
+                * COALESCE(i.exchange_rate, 1))`;
   const conditions = [
     `(${MONEY_CAME_IN} OR (i.type = 'credit_note' AND ${SETTLED}))`,
     "i.deleted_at IS NULL",
@@ -231,8 +237,8 @@ export function getRevenueByProduct(params: DateRangeParams): {
     .query(
       `SELECT COALESCE(p.name, ii.description) as product_name,
               SUM(ii.quantity) as quantity_sold,
-              SUM(ii.line_total * COALESCE(i.exchange_rate, 1)) as total_revenue,
-              ROUND(SUM(ii.line_total * COALESCE(i.exchange_rate, 1)) * 1.0 / SUM(ii.quantity), 2) as average_price
+              ${revenue} as total_revenue,
+              ROUND(${revenue} * 1.0 / SUM(ii.quantity), 2) as average_price
        FROM invoice_items ii
        JOIN invoices i ON ii.invoice_id = i.id
        LEFT JOIN products p ON ii.product_id = p.id
@@ -340,11 +346,14 @@ export function getProfitAndLoss(params: DateRangeParams): {
   revenue: number;
   expenses: number;
   net: number;
+  /** What was written off in the range. The revenue is already without it. */
+  written_off: number;
   months: ProfitLossMonthRow[];
 } {
   const db = getDb();
 
-  // Revenue: settled invoices less settled credit notes in range.
+  // Revenue: settled invoices less what was written off and settled credit
+  // notes in range.
   const revConditions = [SETTLED, "i.deleted_at IS NULL"];
   const revParams: string[] = [];
   if (params.date_from) {
@@ -358,7 +367,7 @@ export function getProfitAndLoss(params: DateRangeParams): {
   const revWhere = `WHERE ${revConditions.join(" AND ")}`;
   const revByMonth = db
     .query(
-      `SELECT strftime('%Y-%m', i.issue_date) as month, COALESCE(SUM(i.total * COALESCE(i.exchange_rate, 1)), 0) as value
+      `SELECT strftime('%Y-%m', i.issue_date) as month, COALESCE(SUM(${KEPT_TOTAL} * COALESCE(i.exchange_rate, 1)), 0) as value
        FROM invoices i ${revWhere} GROUP BY month`,
     )
     .all(...revParams) as { month: string; value: number }[];
@@ -393,7 +402,81 @@ export function getProfitAndLoss(params: DateRangeParams): {
 
   const revenue = months.reduce((sum, m) => sum + m.revenue, 0);
   const expenses = months.reduce((sum, m) => sum + m.expenses, 0);
-  return { base_currency: getBaseCurrency(), revenue, expenses, net: revenue - expenses, months };
+  return {
+    base_currency: getBaseCurrency(),
+    revenue,
+    expenses,
+    net: revenue - expenses,
+    written_off: getWrittenOff(params).totals.all.amount,
+    months,
+  };
+}
+
+export interface WrittenOffRow {
+  id: string;
+  /** The day it was written off, ISO date. */
+  date: string;
+  invoice_number: string;
+  customer_name: string;
+  kind: WriteOffKind;
+  currency: string;
+  amount: number;
+  /** The tax in the amount: the invoice's tax, in the share that was written off. */
+  tax: number;
+}
+
+export interface WrittenOffTotal {
+  count: number;
+  amount: number;
+  tax: number;
+}
+
+/**
+ * What was written off in the range, by the day of the write-off. Rows are in
+ * the invoice's currency, totals in the base currency.
+ */
+export function getWrittenOff(params: DateRangeParams): {
+  base_currency: string;
+  rows: WrittenOffRow[];
+  totals: Record<WriteOffKind | "all", WrittenOffTotal>;
+} {
+  const conditions = ["i.write_off_kind IS NOT NULL", "i.deleted_at IS NULL"];
+  const queryParams: string[] = [];
+  if (params.date_from) {
+    conditions.push("i.written_off_at >= ?");
+    queryParams.push(params.date_from);
+  }
+  if (params.date_to) {
+    conditions.push("i.written_off_at <= ?");
+    queryParams.push(params.date_to);
+  }
+  const found = getDb()
+    .query(
+      `SELECT i.id, i.written_off_at AS date, i.invoice_number, c.name AS customer_name,
+              i.write_off_kind AS kind, i.currency, i.written_off_amount AS amount,
+              i.written_off_amount * i.tax_total / i.total AS tax,
+              COALESCE(i.exchange_rate, 1) AS rate
+       FROM invoices i
+       JOIN customers c ON i.customer_id = c.id
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY i.written_off_at DESC, i.invoice_number DESC`,
+    )
+    .all(...queryParams) as (WrittenOffRow & { rate: number })[];
+
+  const totals = {
+    small_difference: { count: 0, amount: 0, tax: 0 },
+    bad_debt: { count: 0, amount: 0, tax: 0 },
+    all: { count: 0, amount: 0, tax: 0 },
+  };
+  const rows = found.map(({ rate, ...row }) => {
+    for (const total of [totals[row.kind], totals.all]) {
+      total.count++;
+      total.amount += row.amount * rate;
+      total.tax += row.tax * rate;
+    }
+    return { ...row, tax: round2(row.tax) };
+  });
+  return { base_currency: getBaseCurrency(), rows, totals };
 }
 
 export interface CurrencyBreakdownRow {

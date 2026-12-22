@@ -102,6 +102,37 @@ reports.get("/aging/csv", invoicesExport, (c) => {
   return c.body(buildCsv(rows, cols));
 });
 
+reports.get("/written-off", invoicesRead, (c) => {
+  const data = reportService.getWrittenOff({
+    date_from: c.req.query("date_from"),
+    date_to: c.req.query("date_to"),
+  });
+  return c.json({ success: true, data });
+});
+
+reports.get("/written-off/csv", invoicesExport, (c) => {
+  const data = reportService.getWrittenOff({
+    date_from: c.req.query("date_from"),
+    date_to: c.req.query("date_to"),
+  });
+  const cols: CsvColumn<(typeof data.rows)[number]>[] = [
+    { header: "Date", key: "date" },
+    { header: "Invoice #", key: "invoice_number" },
+    { header: "Customer", key: "customer_name" },
+    {
+      header: "Kind",
+      key: "kind",
+      formatter: (kind) => (kind === "bad_debt" ? "Bad debt" : "Small difference"),
+    },
+    { header: "Currency", key: "currency" },
+    { header: "Amount", key: "amount" },
+    { header: "Tax Part", key: "tax" },
+  ];
+  const headers = csvHeaders(`written-off-${todayIso()}.csv`);
+  for (const [k, v] of Object.entries(headers)) c.header(k, v);
+  return c.body(buildCsv(data.rows, cols));
+});
+
 reports.get("/revenue-by-customer", invoicesRead, (c) => {
   const data = reportService.getRevenueByCustomer({
     date_from: c.req.query("date_from"),
