@@ -295,7 +295,8 @@ Merge several draft invoices for one customer into a single consolidated draft:
 
 How it works:
 
-- **Line items** from each source are copied in order into the new draft; the merged subtotal, tax, and total are the exact sum of the sources. Existing draft discounts are not carried over, but you can apply a single discount when consolidating via the API.
+- **Line items** from each source are copied in order into the new draft; the merged subtotal, tax, and total are the exact sum of the sources. Existing draft discounts are not carried over, and the dialog says so when a selected draft has one. Enter a discount on the merged draft, or apply a single one when consolidating via the API.
+- **Language and payment terms** stay when all sources have the same. With different languages the merged draft is in the customer's language, and with different payment terms it has none.
 - **Source grouping** is preserved: the PDF and detail view group line items under their source invoice number, with a per-source subtotal row.
 - **Constraints**: sources must be drafts, belong to the same customer, and share a currency (mixing currencies is rejected).
 - The API route is `POST /api/v1/invoices/consolidate` with `{ customer_id, invoice_ids: string[], discount_type?, discount_value? }`; it returns the new consolidated draft.

@@ -400,6 +400,7 @@
     "consolidate_source_invoices": "Quellrechnungen (Entwürfe)",
     "no_drafts_to_consolidate": "Noch keine Entwürfe für diesen Kunden.",
     "consolidate_hint": "Wählen Sie mindestens zwei Entwürfe aus. Die zusammengeführte Rechnung gruppiert Positionen je Quelle im PDF.",
+    "consolidate_discount_lost": "Ein ausgewählter Entwurf hat einen Rabatt. Er wird nicht übernommen, geben Sie ihn in der zusammengeführten Rechnung erneut ein.",
     "consolidate_needs_two": "Erst ab zwei Entwürfen für diesen Kunden",
     "consolidated_from": "Konsolidiert aus",
     "invoice_count_one": "{{count}} Rechnung",

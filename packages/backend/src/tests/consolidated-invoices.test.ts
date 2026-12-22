@@ -122,6 +122,27 @@ describe("Consolidated invoices — backend", () => {
     ]);
   });
 
+  test("keeps the language and the payment terms the drafts share", async () => {
+    const merge = async (...drafts: Record<string, unknown>[]) => {
+      const ids: string[] = [];
+      for (const draft of drafts) ids.push((await createDraft(draft)).id);
+      const res = await consolidate({ customer_id: customerId, invoice_ids: ids });
+      const { locale, payment_terms } = ((await res.json()) as any).data;
+      return { locale, payment_terms };
+    };
+    const german = { locale: "de-DE", payment_terms: "Zahlbar in 14 Tagen" };
+    expect(await merge(german, german)).toEqual(german);
+    // Null is the customer's language.
+    expect(await merge(german, { ...german, locale: "fr-FR" })).toEqual({
+      ...german,
+      locale: null,
+    });
+    expect(await merge(german, { ...german, payment_terms: null })).toEqual({
+      ...german,
+      payment_terms: null,
+    });
+  });
+
   test("consolidated draft is editable and mark-sent assigns a number", async () => {
     const inv1 = await createDraft();
     const inv2 = await createDraft();

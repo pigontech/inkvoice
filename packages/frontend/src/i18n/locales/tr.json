@@ -400,6 +400,7 @@
     "consolidate_source_invoices": "Kaynak faturalar (taslaklar)",
     "no_drafts_to_consolidate": "Bu müşteri için henüz taslak yok.",
     "consolidate_hint": "En az iki taslak seçin. Birleştirilen fatura, satır öğelerini PDF'de kaynağa göre gruplar.",
+    "consolidate_discount_lost": "Seçilen taslaklardan birinde indirim var. İndirim aktarılmaz, birleştirilen faturaya yeniden girin.",
     "consolidate_needs_two": "Bu müşteri için en az iki taslak gerekir",
     "consolidated_from": "Şunlardan birleştirildi:",
     "invoice_count_one": "{{count}} fatura",

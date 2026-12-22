@@ -166,6 +166,11 @@ export function ConsolidateInvoiceDialog({
               )}
             </div>
             <p className="text-xs text-muted-foreground">{t("invoices.consolidate_hint")}</p>
+            {drafts.some((d) => selected.has(d.id) && d.discount_amount) && (
+              <p className="rounded-md bg-warning-soft p-3 text-xs text-warning">
+                {t("invoices.consolidate_discount_lost")}
+              </p>
+            )}
           </div>
         </div>
         <DialogFooter>

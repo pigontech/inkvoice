@@ -400,6 +400,7 @@
     "consolidate_source_invoices": "Facturas de origen (borradores)",
     "no_drafts_to_consolidate": "Aún no hay borradores para este cliente.",
     "consolidate_hint": "Seleccione al menos dos borradores. La factura consolidada agrupa las líneas por origen en el PDF.",
+    "consolidate_discount_lost": "Un borrador seleccionado tiene un descuento. No se traslada, así que vuelva a introducirlo en la factura consolidada.",
     "consolidate_needs_two": "Hacen falta dos borradores o más de este cliente",
     "consolidated_from": "Consolidada desde",
     "invoice_count_one": "{{count}} factura",

@@ -1323,6 +1323,10 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
     const total = round2(subtotal - discountAmount + taxTotal);
 
     const notes = `Consolidated from ${sources.map((s) => s.invoice_number).join(", ")}`;
+    // What every draft has stays. Without a language of its own the merged one
+    // speaks the customer's.
+    const shared = (field: "locale" | "payment_terms") =>
+      sources.every((s) => s[field] === sources[0][field]) ? sources[0][field] : null;
     // Whoever was to get one of the drafts gets the merged one.
     const emailTo = sources.some((s) => s.email_to)
       ? [...new Set(sources.flatMap((s) => s.recipients))].join(", ")
@@ -1331,8 +1335,8 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
     db.run(
       `INSERT INTO invoices (id, invoice_number, customer_id, status, type, issue_date,
        subtotal, tax_total, discount_type, discount_value, discount_amount, total,
-       notes, currency, exchange_rate, email_to)
-       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       notes, payment_terms, currency, exchange_rate, locale, email_to)
+       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         number,
@@ -1345,8 +1349,10 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
         discountAmount,
         total,
         notes,
+        shared("payment_terms"),
         currency,
         resolveExchangeRate(currency, sources[0].exchange_rate),
+        shared("locale"),
         emailTo,
       ],
     );
