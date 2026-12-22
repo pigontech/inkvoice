@@ -103,18 +103,25 @@ export function Header({ onToggleSidebar }: HeaderProps) {
                   return (
                     <li
                       key={item.href ?? `current-${item.label}`}
-                      className={cn("flex items-center gap-1.5", isLast ? "min-w-0" : "shrink-0")}
+                      // The page's name gives way first, but never as far as a few letters.
+                      className={cn(
+                        "flex items-center gap-1.5",
+                        isLast ? "min-w-20 shrink-[99]" : "min-w-0",
+                      )}
                     >
                       {index > 0 && <span aria-hidden="true">/</span>}
                       {isLast || !item.href ? (
                         <span
-                          className={cn(isLast && "truncate font-semibold text-foreground")}
+                          className={cn("truncate", isLast && "font-semibold text-foreground")}
                           aria-current={isLast ? "page" : undefined}
                         >
                           {item.label}
                         </span>
                       ) : (
-                        <Link to={item.href} className="transition-colors hover:text-foreground">
+                        <Link
+                          to={item.href}
+                          className="truncate transition-colors hover:text-foreground"
+                        >
                           {item.label}
                         </Link>
                       )}
@@ -135,7 +142,8 @@ export function Header({ onToggleSidebar }: HeaderProps) {
             </div>
           )}
 
-          <div className="ml-auto flex min-w-0 items-center gap-1.5">
+          {/* On a phone the path gives way, not the buttons; from md on the search box does too. */}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:min-w-0 md:shrink">
             <button
               type="button"
               onClick={() => openPalette(true)}
