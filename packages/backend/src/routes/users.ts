@@ -15,6 +15,7 @@ import { getEnv } from "../utils/env";
 import { HttpError } from "../utils/http-error";
 import { signToken } from "../utils/jwt";
 import { INVITE_TTL_MS, passwordResetAvailable, setPasswordLink } from "./auth";
+import { browserSessionOnly } from "./two-factor";
 
 const users = new Hono();
 
@@ -316,7 +317,7 @@ users.delete("/:id/device-sessions", (c) => {
 // For somebody who lost the phone and the recovery codes. Never for oneself:
 // that takes the password and a code (routes/two-factor.ts), which whoever
 // found a signed-in browser does not have.
-users.delete("/:id/two-factor", (c) => {
+users.delete("/:id/two-factor", browserSessionOnly, (c) => {
   const id = c.req.param("id");
   if (id === c.get("userId")) {
     return c.json(

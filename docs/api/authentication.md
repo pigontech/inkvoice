@@ -169,8 +169,9 @@ DELETE /api/v1/users/:id/two-factor
 
 Turns it off for somebody who lost the phone and the recovery codes. Owners and
 Admins only, and only an owner for an owner (`403`, `OWNER_ONLY`). Never for
-yourself (`403`, `OWN_ACCOUNT`). `GET /api/v1/users` has `two_factor` (`1` or `0`)
-for each user.
+yourself (`403`, `OWN_ACCOUNT`), and like the routes above only with a browser
+session (`403`, `BROWSER_SESSION_ONLY`). `GET /api/v1/users` has `two_factor`
+(`1` or `0`) for each user.
 
 ## API Tokens (for integrations)
 

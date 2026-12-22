@@ -1,4 +1,4 @@
-import { type Context, Hono, type Next } from "hono";
+import { type Context, Hono, type MiddlewareHandler, type Next } from "hono";
 import { z } from "zod";
 import { authMiddleware, currentSessionVersion } from "../middleware/auth";
 import { failureRateLimiter } from "../middleware/rate-limiter";
@@ -24,11 +24,11 @@ import { codeLocked, codeMetadata } from "./login-challenge";
 // A wrong password or code answers 403 here, not 401: the session is fine.
 const twoFactor = new Hono();
 
-twoFactor.use("*", authMiddleware);
-
-twoFactor.use("*", async (c: Context, next: Next) => {
-  // A token that leaked, or support looking at the account, must not be able
-  // to change how its owner signs in.
+/**
+ * A token that leaked, or support looking at the account, must not be able to
+ * change how somebody signs in.
+ */
+export const browserSessionOnly: MiddlewareHandler = async (c, next) => {
   if (c.get("apiToken") || c.get("deviceSession") || c.get("user").impersonator_id) {
     return c.json(
       {
@@ -39,6 +39,12 @@ twoFactor.use("*", async (c: Context, next: Next) => {
       403,
     );
   }
+  await next();
+};
+
+twoFactor.use("*", authMiddleware, browserSessionOnly);
+
+twoFactor.use("*", async (c: Context, next: Next) => {
   // Every visitor of a demo shares one account.
   if (getEnv().DEMO_MODE && c.req.method !== "GET") {
     return c.json(

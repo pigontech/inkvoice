@@ -461,9 +461,22 @@ describe("DELETE /users/:id/two-factor", () => {
     const res = await turnOff(other, other);
     expect(res.status).toBe(403);
     expect(res.body.code).toBe("OWN_ACCOUNT");
-    const apiToken = createToken(other.id, "integration", []).token;
-    expect((await turnOff({ ...other, bearer: apiToken }, other)).body.code).toBe("OWN_ACCOUNT");
     expect(twoFactorStatus(other.id).enabled).toBe(true);
+  });
+
+  test("no API token, device session or support session does it", async () => {
+    const user = await newUser();
+    await turnOn(user);
+    const bearers = [
+      createToken(owner.id, "integration", []).token,
+      createDeviceSession(owner.id, { name: "Phone", platform: "ios" }, null).token,
+      await session(owner, { is_admin: true, impersonator_id: "ops@example.com" }),
+    ];
+    for (const bearer of bearers) {
+      const res = await turnOff({ ...owner, bearer }, user);
+      expect([res.status, res.body.code]).toEqual([403, "BROWSER_SESSION_ONLY"]);
+    }
+    expect(twoFactorStatus(user.id).enabled).toBe(true);
   });
 
   test("other roles don't, and an unknown user is a 404", async () => {
