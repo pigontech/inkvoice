@@ -253,4 +253,30 @@ describe("partial credit notes", () => {
     restoreInvoice(inv.id);
     expect(createCreditNote(inv.id).success).toBe(true);
   });
+
+  test("a line named more than once is credited up to its invoiced quantity", () => {
+    const inv = sentInvoice();
+    const hosting = inv.items.find((i) => i.description === "Hosting")!;
+    const credit = (...quantities: number[]) =>
+      createCreditNote(inv.id, {
+        items: quantities.map((quantity) => ({ item_id: hosting.id, quantity })),
+      });
+    expect(credit(2, 2).success).toBe(false);
+    expect(credit(2, 2, 2).success).toBe(false);
+    expect(credit(1.5, 1).success).toBe(false);
+    const whole = credit(1, 1);
+    if (!whole.success) throw new Error(whole.error);
+    expect(whole.data.total).toBe(-120);
+  });
+
+  test("0.1 and 0.2 of an invoiced 0.3 are credited", () => {
+    const inv = sentInvoice({
+      items: [{ description: "Consulting", quantity: 0.3, unit_price: 100, tax_rate: 0 }],
+    });
+    const result = createCreditNote(inv.id, {
+      items: [0.1, 0.2].map((quantity) => ({ item_id: inv.items[0].id, quantity })),
+    });
+    if (!result.success) throw new Error(result.error);
+    expect(result.data.total).toBe(-30);
+  });
 });

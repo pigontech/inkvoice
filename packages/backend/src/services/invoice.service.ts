@@ -1641,11 +1641,16 @@ export function createCreditNote(
       return { success: false, error: "Choose at least one line to credit" };
     }
     const byId = new Map(source.items.map((item) => [item.id, item]));
+    // A line may be named more than once; its quantities count together.
+    const asked = new Map<string, number>();
     lines = [];
     for (const line of options.items) {
       const item = byId.get(line.item_id);
       if (!item) return { success: false, error: "A line to credit is not on this invoice" };
-      if (!(line.quantity > 0) || line.quantity > Math.abs(item.quantity)) {
+      const total = (asked.get(item.id) ?? 0) + line.quantity;
+      asked.set(item.id, total);
+      // The margin is for sums such as 0.1 + 0.2, which is a little over 0.3.
+      if (!(line.quantity > 0) || total > Math.abs(item.quantity) + 1e-9) {
         return {
           success: false,
           error: `The quantity to credit for "${item.description}" must be above 0 and at most ${Math.abs(item.quantity)}`,
