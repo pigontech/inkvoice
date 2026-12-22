@@ -14,6 +14,8 @@ import { useTranslation } from "@/i18n";
 import { type EinvoiceIssue, einvoiceIssueText } from "@/lib/einvoice-issues";
 import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
+import { formatFileSize } from "@/lib/receipt-file";
+import { getCurrentLocale } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
@@ -91,6 +93,9 @@ export function SendInvoiceDialog({
   // The document as a PDF, offered when the server has a renderer (the draft
   // names the file). It starts off when a ZUGFeRD PDF already goes along.
   const [attachPdf, setAttachPdf] = useState(false);
+  // The invoice's files for the customer, ticked until the user unticks them.
+  const [files, setFiles] = useState<NonNullable<EmailDraft["files"]>>([]);
+  const [leftOut, setLeftOut] = useState<string[]>([]);
   const [einvoiceErrors, setEinvoiceErrors] = useState<EinvoiceIssue[]>([]);
   // Why no e-invoice goes out at all (a line with a combined tax).
   const [einvoiceRefusal, setEinvoiceRefusal] = useState<EinvoiceIssue | null>(null);
@@ -135,6 +140,8 @@ export function SendInvoiceDialog({
     setBccError("");
     setAttachEinvoice(true);
     setAttachPdf(false);
+    setFiles([]);
+    setLeftOut([]);
     setDraft(null);
     markSaved(initial);
 
@@ -146,6 +153,7 @@ export function SendInvoiceDialog({
         if (cancelled) return;
         setDraft(r.data);
         setAttachPdf(!!r.data.pdf_file && r.data.einvoice_file?.type !== "pdf");
+        setFiles(r.data.files ?? []);
         setSubject(r.data.subject);
         setMessage(r.data.body);
         markSaved({ ...initial, subject: r.data.subject, message: r.data.body });
@@ -198,6 +206,9 @@ export function SendInvoiceDialog({
   const attachLabel = t("send_dialog.attach_einvoice", { format: formatName });
   const fileName = draft?.einvoice_file?.name ?? formatName;
   const pdfFile = draft?.pdf_file ?? null;
+  const chosenFiles = files.filter((file) => !leftOut.includes(file.id));
+  const nothingAttached =
+    !(pdfFile && attachPdf) && !(showEinvoice && attachEinvoice) && chosenFiles.length === 0;
   const globalBcc = draft?.global_bcc?.join(", ");
   const number = draft?.number || invoiceNumber;
 
@@ -248,12 +259,20 @@ export function SendInvoiceDialog({
           ...common,
           preview_number: draft?.number,
           attach_einvoice: attachEinvoice,
+          // Without the draft the user has seen no files: the server sends them all.
+          attachment_ids: draft ? chosenFiles.map((file) => file.id) : undefined,
         });
       }
       toast.success(type === "quote" ? t("send_dialog.quote_sent") : t("send_dialog.invoice_sent"));
       onOpenChange(false);
       onSuccess();
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.code === "ATTACHMENT_NOT_FOUND") {
+        toast.error(t("send_dialog.files_changed"));
+        const fresh = await api.getInvoiceEmailDraft(invoiceId).catch(() => null);
+        if (fresh) setFiles(fresh.data.files ?? []);
+        return;
+      }
       toast.error(
         err instanceof ApiError && err.code === "PDF_RENDER_FAILED"
           ? t("send_dialog.pdf_failed")
@@ -363,7 +382,7 @@ export function SendInvoiceDialog({
                   onRemove={() => setAttachEinvoice(false)}
                 />
               )}
-              {!(pdfFile && attachPdf) && !(showEinvoice && attachEinvoice) && (
+              {nothingAttached && (
                 <span className="text-xs text-muted-foreground">
                   {t("send_dialog.no_attachments")}
                 </span>
@@ -381,6 +400,32 @@ export function SendInvoiceDialog({
                 </Button>
               )}
             </div>
+            {files.length > 0 && (
+              <ul className="space-y-2 pt-1">
+                {files.map((file) => (
+                  <li key={file.id} className="flex items-start gap-2 text-xs">
+                    <Checkbox
+                      id={`attach-file-${file.id}`}
+                      checked={!leftOut.includes(file.id)}
+                      onCheckedChange={(checked) =>
+                        setLeftOut((ids) =>
+                          checked ? ids.filter((id) => id !== file.id) : [...ids, file.id],
+                        )
+                      }
+                    />
+                    <label
+                      htmlFor={`attach-file-${file.id}`}
+                      className="min-w-0 [overflow-wrap:anywhere]"
+                    >
+                      <span className="font-medium">{file.name}</span>{" "}
+                      <span className="whitespace-nowrap text-muted-foreground">
+                        {formatFileSize(file.size, getCurrentLocale())}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
           </FormField>
           {einvoiceWarning && (
             <div

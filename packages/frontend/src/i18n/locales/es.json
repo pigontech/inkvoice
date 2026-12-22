@@ -1534,7 +1534,10 @@
     "payment_processing_hint": "Un adeudo directo suele tardar unos 5 días hábiles. La factura aparecerá como pagada cuando tu banco lo confirme.",
     "save_payment_details": "Guardar mi tarjeta o cuenta bancaria para próximas facturas",
     "save_payment_consent": "Autorizas a {{company}} a cobrar en esta tarjeta o a adeudar en esta cuenta bancaria las próximas facturas. Puedes eliminarla cuando quieras desde tu portal de cliente.",
-    "download_pdf": "Descargar PDF"
+    "download_pdf": "Descargar PDF",
+    "files": "Archivos",
+    "download": "Descargar",
+    "download_file": "Descargar {{name}}"
   },
   "send_dialog": {
     "send_invoice": "Enviar factura {{number}}",
@@ -1575,7 +1578,8 @@
     "no_attachments": "Sin archivos adjuntos.",
     "remove_attachment": "Quitar {{name}}",
     "attach_pdf": "Adjuntar PDF",
-    "pdf_failed": "No se pudo crear el PDF. Inténtelo de nuevo, o quítelo y envíe el correo sin él."
+    "pdf_failed": "No se pudo crear el PDF. Inténtelo de nuevo, o quítelo y envíe el correo sin él.",
+    "files_changed": "Los archivos de esta factura han cambiado. Revise los adjuntos y vuelva a enviar."
   },
   "record_payment": {
     "title": "Registrar pago",
@@ -2219,6 +2223,35 @@
     "remove": "Quitar",
     "confirm_remove_title": "¿Quitar la marca de disputa?",
     "confirm_remove": "Los recordatorios, los recargos por demora y los cobros automáticos continúan. Los recordatorios cuyo día ya pasó no se envían con retraso."
+  },
+  "invoice_files": {
+    "title": "Archivos",
+    "add": "Añadir archivos",
+    "drop": "o suéltelos aquí",
+    "hint": "PDF, JPG, PNG o HEIC, hasta 10 MB cada uno.",
+    "left": "Espacio libre: {{size}}. Archivos disponibles: {{count}}.",
+    "customer_hint": "Los archivos para el cliente se envían con el correo de la factura, y el cliente puede abrirlos desde el enlace de la factura.",
+    "for_customer": "El cliente puede ver este archivo",
+    "internal": "Interno",
+    "actions": "Acciones para {{name}}",
+    "download": "Descargar",
+    "rename": "Cambiar nombre",
+    "rename_title": "Cambiar el nombre del archivo",
+    "name": "Nombre del archivo",
+    "name_hint": "La extensión {{ending}} no cambia.",
+    "delete_title": "¿Eliminar este archivo?",
+    "delete_description": "{{name}} se elimina de esta factura. Esta acción no se puede deshacer.",
+    "added": "Añadido a la factura",
+    "deleted": "Archivo eliminado",
+    "not_added": "No se añadió {{name}}. {{reason}}",
+    "wrong_type": "No es un archivo PDF, JPG, PNG o HEIC.",
+    "empty": "El archivo está vacío.",
+    "too_large": "Un archivo puede tener 10 MB como máximo.",
+    "no_space": "Ocupa {{size}} y quedan {{left}}. Los archivos de una factura pueden sumar 12 MB.",
+    "too_many": "Una factura puede tener 10 archivos como máximo.",
+    "invoice_first": "Rellene primero la factura. Los archivos se guardan con su borrador.",
+    "gone": "Este archivo ya no está en la factura.",
+    "load_failed": "No se pudieron cargar los archivos."
   },
   "date_picker": {
     "open_calendar": "Elegir fecha",

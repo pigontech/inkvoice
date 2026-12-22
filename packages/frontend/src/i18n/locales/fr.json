@@ -1534,7 +1534,10 @@
     "payment_processing_hint": "Un prélèvement prend en général environ 5 jours ouvrés. Cette facture apparaîtra comme payée dès que votre banque l'aura confirmé.",
     "save_payment_details": "Enregistrer ma carte ou mon compte bancaire pour les prochaines factures",
     "save_payment_consent": "Vous autorisez {{company}} à débiter cette carte ou à prélever ce compte bancaire pour les prochaines factures. Vous pouvez les supprimer à tout moment depuis votre portail client.",
-    "download_pdf": "Télécharger le PDF"
+    "download_pdf": "Télécharger le PDF",
+    "files": "Fichiers",
+    "download": "Télécharger",
+    "download_file": "Télécharger {{name}}"
   },
   "send_dialog": {
     "send_invoice": "Envoyer la facture {{number}}",
@@ -1575,7 +1578,8 @@
     "no_attachments": "Aucun fichier joint.",
     "remove_attachment": "Retirer {{name}}",
     "attach_pdf": "Joindre le PDF",
-    "pdf_failed": "Le PDF n'a pas pu être créé. Réessayez, ou retirez-le et envoyez l'e-mail sans lui."
+    "pdf_failed": "Le PDF n'a pas pu être créé. Réessayez, ou retirez-le et envoyez l'e-mail sans lui.",
+    "files_changed": "Les fichiers de cette facture ont changé. Vérifiez les pièces jointes et renvoyez l'e-mail."
   },
   "record_payment": {
     "title": "Enregistrer un paiement",
@@ -2219,6 +2223,35 @@
     "remove": "Retirer",
     "confirm_remove_title": "Retirer la marque « contestée » ?",
     "confirm_remove": "Les rappels, les pénalités de retard et les prélèvements automatiques reprennent. Les rappels dont le jour est passé ne sont pas envoyés après coup."
+  },
+  "invoice_files": {
+    "title": "Fichiers",
+    "add": "Ajouter des fichiers",
+    "drop": "ou déposez-les ici",
+    "hint": "PDF, JPG, PNG ou HEIC, jusqu'à 10 Mo chacun.",
+    "left": "Espace restant : {{size}}. Fichiers restants : {{count}}.",
+    "customer_hint": "Les fichiers destinés au client partent avec l'e-mail de la facture, et le client peut les ouvrir depuis le lien de la facture.",
+    "for_customer": "Le client peut voir ce fichier",
+    "internal": "Interne",
+    "actions": "Actions pour {{name}}",
+    "download": "Télécharger",
+    "rename": "Renommer",
+    "rename_title": "Renommer le fichier",
+    "name": "Nom du fichier",
+    "name_hint": "L'extension {{ending}} ne change pas.",
+    "delete_title": "Supprimer ce fichier ?",
+    "delete_description": "{{name}} est supprimé de cette facture. Cette action est irréversible.",
+    "added": "Ajouté à la facture",
+    "deleted": "Fichier supprimé",
+    "not_added": "{{name}} n'a pas été ajouté. {{reason}}",
+    "wrong_type": "Ce n'est pas un fichier PDF, JPG, PNG ou HEIC.",
+    "empty": "Le fichier est vide.",
+    "too_large": "Un fichier ne doit pas dépasser 10 Mo.",
+    "no_space": "Il fait {{size}}, et il reste {{left}}. Les fichiers d'une facture peuvent faire 12 Mo au total.",
+    "too_many": "Une facture peut avoir 10 fichiers au maximum.",
+    "invoice_first": "Remplissez d'abord la facture. Les fichiers sont conservés avec son brouillon.",
+    "gone": "Ce fichier n'est plus sur la facture.",
+    "load_failed": "Les fichiers n'ont pas pu être chargés."
   },
   "date_picker": {
     "open_calendar": "Choisir une date",

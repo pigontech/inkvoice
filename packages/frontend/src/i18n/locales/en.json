@@ -1534,7 +1534,10 @@
     "payment_processing_hint": "A direct debit usually takes about 5 business days. This invoice will show as paid once your bank confirms it.",
     "save_payment_details": "Save my card or bank account for future invoices",
     "save_payment_consent": "You authorise {{company}} to charge this card or debit this bank account for future invoices. You can remove it at any time from your customer portal.",
-    "download_pdf": "Download PDF"
+    "download_pdf": "Download PDF",
+    "files": "Files",
+    "download": "Download",
+    "download_file": "Download {{name}}"
   },
   "send_dialog": {
     "send_invoice": "Send invoice {{number}}",
@@ -1575,7 +1578,8 @@
     "no_attachments": "No files attached.",
     "remove_attachment": "Remove {{name}}",
     "attach_pdf": "Attach PDF",
-    "pdf_failed": "The PDF could not be made. Try again, or remove it and send the email without it."
+    "pdf_failed": "The PDF could not be made. Try again, or remove it and send the email without it.",
+    "files_changed": "The files on this invoice have changed. Check the attachments and send again."
   },
   "record_payment": {
     "title": "Record payment",
@@ -2219,6 +2223,35 @@
     "remove": "Remove",
     "confirm_remove_title": "Remove the dispute mark?",
     "confirm_remove": "Reminders, late fees and automatic charges continue. Reminders whose day has passed are not sent late."
+  },
+  "invoice_files": {
+    "title": "Files",
+    "add": "Add files",
+    "drop": "or drop them here",
+    "hint": "PDF, JPG, PNG or HEIC, up to 10 MB each.",
+    "left": "Space left: {{size}}. Files left: {{count}}.",
+    "customer_hint": "Files for the customer go out with the invoice email, and the customer can open them from the invoice link.",
+    "for_customer": "Customer can see this file",
+    "internal": "Internal",
+    "actions": "Actions for {{name}}",
+    "download": "Download",
+    "rename": "Rename",
+    "rename_title": "Rename file",
+    "name": "File name",
+    "name_hint": "The ending {{ending}} stays.",
+    "delete_title": "Delete this file?",
+    "delete_description": "{{name}} is deleted from this invoice. This cannot be undone.",
+    "added": "Added to the invoice",
+    "deleted": "File deleted",
+    "not_added": "{{name}} was not added. {{reason}}",
+    "wrong_type": "It is not a PDF, JPG, PNG or HEIC file.",
+    "empty": "The file is empty.",
+    "too_large": "A file can be 10 MB at most.",
+    "no_space": "It is {{size}}, and {{left}} is left. The files of an invoice can be 12 MB together.",
+    "too_many": "An invoice can have 10 files at most.",
+    "invoice_first": "Fill in the invoice first. Files are kept with its draft.",
+    "gone": "This file is no longer on the invoice.",
+    "load_failed": "The files could not be loaded."
   },
   "date_picker": {
     "open_calendar": "Choose date",

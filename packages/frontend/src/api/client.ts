@@ -1,4 +1,5 @@
 import type { EinvoiceIssue } from "@/lib/einvoice-issues";
+import type { CustomerFile, InvoiceFile } from "@/lib/invoice-files";
 import type { PaymentConfirmation } from "@/lib/payment-confirmation";
 import type { ReleaseNotes } from "@/lib/release-notes";
 import type { SentStatement } from "@/lib/statement-log";
@@ -183,6 +184,8 @@ export interface EmailDraft {
   einvoice_file?: { name: string; type: "pdf" | "xml" } | null;
   /** The document as a PDF, when the server has a renderer; null when it can't attach one. */
   pdf_file?: { name: string } | null;
+  /** Invoices only: the files for the customer. All go along unless `attachment_ids` names some. */
+  files?: { id: string; name: string; size: number }[];
   /** The global BCC setting the send will add; empty when none is set. */
   global_bcc?: string[];
 }
@@ -515,12 +518,38 @@ export const api = {
       reply_to?: string;
       attach_einvoice?: boolean;
       attach_pdf?: boolean;
+      attachment_ids?: string[];
     },
   ) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/send`, {
       method: "POST",
       body: JSON.stringify(data || {}),
     }),
+  listInvoiceFiles: (id: string) =>
+    request<{ success: boolean; data: InvoiceFile[] }>(`/invoices/${id}/attachments`),
+  /** Adds a photo or a PDF to an invoice. The customer may have it until `updateInvoiceFile` says no. */
+  addInvoiceFile: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ success: boolean; data: InvoiceFile }>(`/invoices/${id}/attachments`, {
+      method: "POST",
+      body: form,
+    });
+  },
+  updateInvoiceFile: (
+    id: string,
+    fileId: string,
+    change: { file_name?: string; for_customer?: boolean },
+  ) =>
+    request<{ success: boolean; data: InvoiceFile }>(`/invoices/${id}/attachments/${fileId}`, {
+      method: "PATCH",
+      body: JSON.stringify(change),
+    }),
+  deleteInvoiceFile: (id: string, fileId: string) =>
+    request<{ success: boolean }>(`/invoices/${id}/attachments/${fileId}`, { method: "DELETE" }),
+  /** An invoice's file: shown by the browser, or saved when `download` is set. */
+  invoiceFileUrl: (id: string, fileId: string, download = false) =>
+    `${API_BASE}/invoices/${id}/attachments/${fileId}${download ? "?download=1" : ""}`,
   testEmail: (to: string) =>
     request<{ success: boolean; data: any }>("/settings/test-email", {
       method: "POST",
@@ -1289,9 +1318,12 @@ export const api = {
           currency: string;
           issue_date: string;
           due_date: string | null;
+          files: CustomerFile[];
         }>;
       };
     }>(`/public/portal/${token}`),
+  portalFileUrl: (token: string, invoiceId: string, fileId: string) =>
+    `${API_BASE}/public/portal/${token}/invoices/${invoiceId}/attachments/${fileId}`,
   portalYearZipUrl: (token: string, year: number) =>
     `${API_BASE}/public/portal/${token}/invoices.zip?year=${year}`,
   getPortalInvoiceComments: (token: string, invoiceId: string) =>

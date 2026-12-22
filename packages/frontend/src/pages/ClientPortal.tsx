@@ -3,14 +3,16 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
+import type { CustomerFile } from "@/lib/invoice-files";
 import { getPortalPayHandler, portalBalance } from "@/lib/portal-payment";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 interface PortalCustomer {
   name: string;
@@ -26,6 +28,7 @@ interface PortalInvoice {
   currency: string;
   issue_date: string;
   due_date: string | null;
+  files: CustomerFile[];
 }
 
 interface PortalComment {
@@ -250,7 +253,7 @@ export default function ClientPortal() {
                   const balance = portalBalance(inv);
                   return (
                     <Fragment key={inv.id}>
-                      <tr className="border-b last:border-b-0">
+                      <tr className={cn("last:border-b-0", inv.files.length === 0 && "border-b")}>
                         <td className="px-4 py-3 font-mono text-xs">{inv.invoice_number}</td>
                         <td className="px-4 py-3">{formatDate(inv.issue_date)}</td>
                         <td className="px-4 py-3">
@@ -297,6 +300,18 @@ export default function ClientPortal() {
                           </div>
                         </td>
                       </tr>
+                      {token && inv.files.length > 0 && (
+                        <tr className="border-b last:border-b-0">
+                          <td colSpan={6} className="px-4 pb-4">
+                            {/* The table scrolls sideways on a phone; the files stay in view. */}
+                            <CustomerFiles
+                              files={inv.files}
+                              url={(file) => api.portalFileUrl(token, inv.id, file.id)}
+                              className="sticky left-4 w-[calc(100vw-4rem)] max-w-xl"
+                            />
+                          </td>
+                        </tr>
+                      )}
                       {open && (
                         <tr
                           id={`comments-${inv.id}`}

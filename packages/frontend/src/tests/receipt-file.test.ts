@@ -31,5 +31,11 @@ describe("formatFileSize", () => {
     expect(formatFileSize(870_400, "en-US")).toBe("850 KB");
     expect(formatFileSize(2_516_582, "en-US")).toBe("2.4 MB");
     expect(formatFileSize(2_516_582, "de-DE")).toBe("2,4 MB");
+    expect(formatFileSize(0, "en-US")).toBe("0 KB");
+  });
+
+  test("counts in octets in French", () => {
+    expect(formatFileSize(870_400, "fr-FR")).toBe("850 Ko");
+    expect(formatFileSize(2_516_582, "fr-FR")).toBe("2,4 Mo");
   });
 });

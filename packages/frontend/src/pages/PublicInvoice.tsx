@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
+import type { CustomerFile } from "@/lib/invoice-files";
 import { formatCurrency } from "@/lib/utils";
 
 async function readPreviewErrorMessage(
@@ -35,6 +37,7 @@ export default function PublicInvoice() {
   const [companyName, setCompanyName] = useState("");
   const [saveCard, setSaveCard] = useState(false);
   const [sepaOffered, setSepaOffered] = useState(false);
+  const [files, setFiles] = useState<CustomerFile[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +87,22 @@ export default function PublicInvoice() {
       cancelled = true;
     };
   }, [shareToken, t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFiles([]);
+    fetch(`/api/v1/public/invoices/${shareToken}/attachments`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled) setFiles(json?.data ?? []);
+      })
+      .catch(() => {
+        // The invoice is complete without its files.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shareToken]);
 
   if (error) {
     return (
@@ -143,6 +162,11 @@ export default function PublicInvoice() {
         className="w-full border-0"
         style={{ minHeight: "900px" }}
         title={t("public.invoice")}
+      />
+      <CustomerFiles
+        files={files}
+        url={(file) => `/api/v1/public/invoices/${shareToken}/attachments/${file.id}`}
+        className="pt-6"
       />
       {invoiceData?.payment_processing && invoiceData?.status !== "paid" && (
         <output className="mx-auto block max-w-md py-6 text-center text-sm text-muted-foreground">

@@ -29,9 +29,12 @@ export function receiptFileProblem(file: {
   return null;
 }
 
-/** A file size as people read it: "850 KB", "2.4 MB". */
+/** A file size as people read it: "850 KB", "2.4 MB". French counts in octets: "2,4 Mo". */
 export function formatFileSize(bytes: number, locale?: string): string {
+  const byte = locale?.startsWith("fr") ? "o" : "B";
   const kb = bytes / 1024;
-  if (kb < 1000) return `${Math.max(1, Math.round(kb)).toLocaleString(locale)} KB`;
-  return `${(kb / 1024).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`;
+  if (kb < 1000) {
+    return `${Math.max(bytes > 0 ? 1 : 0, Math.round(kb)).toLocaleString(locale)} K${byte}`;
+  }
+  return `${(kb / 1024).toLocaleString(locale, { maximumFractionDigits: 1 })} M${byte}`;
 }

@@ -31,6 +31,7 @@ import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoi
 import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import { DisputeDialog } from "@/components/invoices/DisputeDialog";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
+import { InvoiceFilesCard } from "@/components/invoices/InvoiceFilesCard";
 import { InvoiceNotices } from "@/components/invoices/InvoiceNotices";
 import { isDraftNumber, useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
 import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
@@ -890,6 +891,13 @@ export default function InvoiceView({ onBack }: Props) {
           </div>
         </CardContent>
       </Card>
+
+      <InvoiceFilesCard
+        key={id}
+        invoiceId={id!}
+        canEdit={can("invoices", "update") && !invoice.deleted_at}
+        titleClassName="text-sm"
+      />
 
       {/* Payment History */}
       <PaymentHistory

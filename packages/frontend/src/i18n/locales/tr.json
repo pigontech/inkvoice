@@ -1534,7 +1534,10 @@
     "payment_processing_hint": "Otomatik tahsilat genellikle yaklaşık 5 iş günü sürer. Bankanız onayladığında bu fatura ödendi olarak görünecek.",
     "save_payment_details": "Kartımı veya banka hesabımı sonraki faturalar için kaydet",
     "save_payment_consent": "{{company}} şirketine sonraki faturalar için bu karttan çekim yapma veya bu banka hesabından tahsilat yapma yetkisi verirsiniz. Müşteri portalınızdan istediğiniz zaman kaldırabilirsiniz.",
-    "download_pdf": "PDF indir"
+    "download_pdf": "PDF indir",
+    "files": "Dosyalar",
+    "download": "İndir",
+    "download_file": "{{name}} dosyasını indir"
   },
   "send_dialog": {
     "send_invoice": "Fatura gönder {{number}}",
@@ -1575,7 +1578,8 @@
     "no_attachments": "Ekli dosya yok.",
     "remove_attachment": "Kaldır: {{name}}",
     "attach_pdf": "PDF ekle",
-    "pdf_failed": "PDF oluşturulamadı. Tekrar deneyin ya da PDF'i kaldırıp e-postayı onsuz gönderin."
+    "pdf_failed": "PDF oluşturulamadı. Tekrar deneyin ya da PDF'i kaldırıp e-postayı onsuz gönderin.",
+    "files_changed": "Bu faturadaki dosyalar değişti. Ekleri kontrol edip yeniden gönderin."
   },
   "record_payment": {
     "title": "Ödeme kaydet",
@@ -2219,6 +2223,35 @@
     "remove": "Kaldır",
     "confirm_remove_title": "İtiraz işareti kaldırılsın mı?",
     "confirm_remove": "Hatırlatmalar, gecikme ücretleri ve otomatik tahsilatlar devam eder. Günü geçmiş hatırlatmalar sonradan gönderilmez."
+  },
+  "invoice_files": {
+    "title": "Dosyalar",
+    "add": "Dosya ekle",
+    "drop": "veya buraya bırakın",
+    "hint": "PDF, JPG, PNG veya HEIC, her biri en fazla 10 MB.",
+    "left": "Kalan alan: {{size}}. Kalan dosya hakkı: {{count}}.",
+    "customer_hint": "Müşteriye açık dosyalar fatura e-postasıyla gönderilir ve müşteri bunları fatura bağlantısından açabilir.",
+    "for_customer": "Müşteri bu dosyayı görebilir",
+    "internal": "Dahili",
+    "actions": "{{name}} için işlemler",
+    "download": "İndir",
+    "rename": "Yeniden adlandır",
+    "rename_title": "Dosyayı yeniden adlandır",
+    "name": "Dosya adı",
+    "name_hint": "{{ending}} uzantısı değişmez.",
+    "delete_title": "Bu dosya silinsin mi?",
+    "delete_description": "{{name}} bu faturadan silinir. Bu işlem geri alınamaz.",
+    "added": "Faturaya eklendi",
+    "deleted": "Dosya silindi",
+    "not_added": "{{name}} eklenmedi. {{reason}}",
+    "wrong_type": "PDF, JPG, PNG veya HEIC türünde bir dosya değil.",
+    "empty": "Dosya boş.",
+    "too_large": "Bir dosya en fazla 10 MB olabilir.",
+    "no_space": "Boyutu {{size}}, kalan alan ise {{left}}. Bir faturanın dosyaları toplam 12 MB olabilir.",
+    "too_many": "Bir faturada en fazla 10 dosya olabilir.",
+    "invoice_first": "Önce faturayı doldurun. Dosyalar faturanın taslağıyla birlikte saklanır.",
+    "gone": "Bu dosya artık faturada yok.",
+    "load_failed": "Dosyalar yüklenemedi."
   },
   "date_picker": {
     "open_calendar": "Tarih seç",

@@ -26,6 +26,7 @@ import {
   type TaxDef,
   type TemplateOption,
 } from "@/components/invoice-form/types";
+import { InvoiceFilesCard } from "@/components/invoices/InvoiceFilesCard";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
@@ -597,6 +598,24 @@ export default function InvoiceForm({ onSave }: Props) {
     }
   };
 
+  /** Files are kept with the draft, so the first one saves it like Send does. */
+  const saveDraftForFiles = async (): Promise<string | null> => {
+    if (savedIdRef.current) return savedIdRef.current;
+    if (!checkValid()) {
+      toast.error(t("invoice_files.invoice_first"));
+      return null;
+    }
+    try {
+      const saved = await save(true);
+      setLastSavedAt(Date.now());
+      setSaveStatus("saved");
+      return saved.id;
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+      return null;
+    }
+  };
+
   const handleDiscard = async () => {
     // A draft still being created goes to the trash too.
     if (createRef.current) await createRef.current.catch(() => null);
@@ -887,6 +906,12 @@ export default function InvoiceForm({ onSave }: Props) {
                 ? t("invoice_form.note_default_hint")
                 : undefined
             }
+          />
+
+          <InvoiceFilesCard
+            invoiceId={previewId}
+            canEdit={can("invoices", "update")}
+            saveDraft={saveDraftForFiles}
           />
 
           <MoreOptionsSection open={moreOpen} onOpenChange={setMoreOpen} summary={moreSummary}>

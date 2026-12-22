@@ -1534,7 +1534,10 @@
     "payment_processing_hint": "Eine Lastschrift dauert meist etwa 5 Werktage. Die Rechnung wird als bezahlt angezeigt, sobald Ihre Bank sie bestätigt.",
     "save_payment_details": "Karte oder Bankkonto für künftige Rechnungen speichern",
     "save_payment_consent": "Sie ermächtigen {{company}}, künftige Rechnungen von dieser Karte abzubuchen oder per Lastschrift von diesem Konto einzuziehen. Sie können die Angaben jederzeit in Ihrem Kundenportal entfernen.",
-    "download_pdf": "PDF herunterladen"
+    "download_pdf": "PDF herunterladen",
+    "files": "Dateien",
+    "download": "Herunterladen",
+    "download_file": "{{name}} herunterladen"
   },
   "send_dialog": {
     "send_invoice": "Rechnung {{number}} senden",
@@ -1575,7 +1578,8 @@
     "no_attachments": "Keine Dateien angehängt.",
     "remove_attachment": "{{name}} entfernen",
     "attach_pdf": "PDF anhängen",
-    "pdf_failed": "Das PDF konnte nicht erstellt werden. Versuchen Sie es erneut, oder entfernen Sie es und senden Sie die E-Mail ohne PDF."
+    "pdf_failed": "Das PDF konnte nicht erstellt werden. Versuchen Sie es erneut, oder entfernen Sie es und senden Sie die E-Mail ohne PDF.",
+    "files_changed": "Die Dateien dieser Rechnung haben sich geändert. Prüfen Sie die Anhänge und senden Sie erneut."
   },
   "record_payment": {
     "title": "Zahlung erfassen",
@@ -2219,6 +2223,35 @@
     "remove": "Entfernen",
     "confirm_remove_title": "Markierung als strittig entfernen?",
     "confirm_remove": "Erinnerungen, Verzugsgebühren und automatische Abbuchungen laufen weiter. Erinnerungen, deren Tag vorbei ist, werden nicht nachträglich gesendet."
+  },
+  "invoice_files": {
+    "title": "Dateien",
+    "add": "Dateien hinzufügen",
+    "drop": "oder hierher ziehen",
+    "hint": "PDF, JPG, PNG oder HEIC, jeweils bis 10 MB.",
+    "left": "Noch frei: {{size}}. Weitere Dateien möglich: {{count}}.",
+    "customer_hint": "Dateien für den Kunden werden mit der Rechnungs-E-Mail versendet, und der Kunde kann sie über den Rechnungslink öffnen.",
+    "for_customer": "Kunde kann diese Datei sehen",
+    "internal": "Intern",
+    "actions": "Aktionen für {{name}}",
+    "download": "Herunterladen",
+    "rename": "Umbenennen",
+    "rename_title": "Datei umbenennen",
+    "name": "Dateiname",
+    "name_hint": "Die Endung {{ending}} bleibt.",
+    "delete_title": "Diese Datei löschen?",
+    "delete_description": "{{name}} wird aus dieser Rechnung gelöscht. Dies kann nicht rückgängig gemacht werden.",
+    "added": "Zur Rechnung hinzugefügt",
+    "deleted": "Datei gelöscht",
+    "not_added": "{{name}} wurde nicht hinzugefügt. {{reason}}",
+    "wrong_type": "Das ist keine PDF-, JPG-, PNG- oder HEIC-Datei.",
+    "empty": "Die Datei ist leer.",
+    "too_large": "Eine Datei darf höchstens 10 MB groß sein.",
+    "no_space": "Sie ist {{size}} groß, frei sind noch {{left}}. Die Dateien einer Rechnung dürfen zusammen 12 MB groß sein.",
+    "too_many": "Eine Rechnung kann höchstens 10 Dateien haben.",
+    "invoice_first": "Füllen Sie zuerst die Rechnung aus. Dateien werden mit ihrem Entwurf gespeichert.",
+    "gone": "Diese Datei gehört nicht mehr zur Rechnung.",
+    "load_failed": "Die Dateien konnten nicht geladen werden."
   },
   "date_picker": {
     "open_calendar": "Datum wählen",
