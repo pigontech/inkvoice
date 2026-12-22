@@ -714,6 +714,8 @@
       "not_subject_tax_number": "KDV'ye tabi olmayan bir fatura (kategori O) USt-IdNr'nizi taşıyamaz, bu yüzden Steuernummer bilginiz gerekir (Ayarlar). [BR-O-02, BR-CO-26]",
       "intra_community_delivery": "AB içi teslim (kategori K) bir hizmet tarihi veya dönemi gerektirir. Teslim adresi olarak müşterinin adresi gönderilir. [BR-IC-11]",
       "multiple_taxes_per_line": "{{lines}}. satırda birleşik vergi var: e-fatura (XRechnung, ZUGFeRD, PEPPOL) satır başına tek bir KDV oranına izin verir, bu yüzden bu fatura için oluşturulamaz. Her satıra tek vergi verin ya da faturayı e-fatura olmadan gönderin. [BR-CO-04]",
+      "vat_rounding": "%{{rate}} oranındaki KDV {{stated}} görünüyor, e-faturada ise {{expected}} olmalı (oran çarpı net toplam). 1,00 veya daha büyük fark reddedilir. Fark, KDV'nin her satırda ayrı yuvarlanmasından gelir. Fatura hâlâ taslaksa açıp yeniden kaydedin. Kesilmişse e-fatura olmadan gönderin ya da tamamı için alacak dekontu düzenleyip yeni bir fatura kesin. [BR-S-09]",
+      "vat_rounding_credit_note": "%{{rate}} oranındaki KDV {{stated}} görünüyor, e-faturada ise {{expected}} olmalı (oran çarpı net toplam). 1,00 veya daha büyük fark reddedilir. Fark, KDV'nin her satırda ayrı yuvarlanmasından gelir. Alacak dekontu, kesilen tutarı tam olarak geri alsın diye faturasıyla aynı şekilde hesaplanır. E-fatura olmadan gönderin. [BR-S-09]",
       "en16931_totals": "Kayıtlı toplamlar EN 16931'in istediği şekilde tutmuyor (indirimli tutar üzerinden KDV). Yeniden hesaplamak için faturayı açıp tekrar kaydedin.",
       "xr_seller_city_postcode": "XRechnung için posta kodunuz ve şehriniz gerekli (Ayarlar → E-fatura). [BR-DE-3, BR-DE-4]",
       "xr_seller_phone": "XRechnung için telefon numaranız gerekli (Ayarlar). [BR-DE-6]",

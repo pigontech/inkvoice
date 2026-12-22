@@ -3,7 +3,7 @@ import { getDb } from "../database/connection";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { backupImportLimits } from "../services/backup-import.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
-import { combinedTaxIssue } from "../services/einvoice-validator.service";
+import { refusalIssue } from "../services/einvoice-validator.service";
 import {
   documentPdfFileName,
   documentPdfResponse,
@@ -458,7 +458,7 @@ publicRoutes.get("/invoices/:shareToken/xml/:profileId", (c) => {
 
   try {
     const data = buildXmlInvoiceData(invoice.id);
-    const refused = combinedTaxIssue(data);
+    const refused = refusalIssue(data, profileId);
     if (refused) {
       return c.json({ success: false, error: refused.message, code: refused.code }, 422);
     }

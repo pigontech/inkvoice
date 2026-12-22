@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { type EinvoiceIssue, einvoiceIssueText } from "@/lib/einvoice-issues";
+import { type EinvoiceIssue, einvoiceIssueText, isEinvoiceRefusal } from "@/lib/einvoice-issues";
 import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatFileSize } from "@/lib/receipt-file";
@@ -104,7 +104,7 @@ export function SendInvoiceDialog({
   const [files, setFiles] = useState<NonNullable<EmailDraft["files"]>>([]);
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const [einvoiceErrors, setEinvoiceErrors] = useState<EinvoiceIssue[]>([]);
-  // Why no e-invoice goes out at all (a line with a combined tax).
+  // Why no e-invoice goes out at all (such as a line with a combined tax).
   const [einvoiceRefusal, setEinvoiceRefusal] = useState<EinvoiceIssue | null>(null);
   // The file this email would carry (the format follows the customer, e.g. a
   // Leitweg-ID means XRechnung); null hides the option, nothing would attach.
@@ -193,7 +193,7 @@ export function SendInvoiceDialog({
         setEinvoiceFile(EINVOICE_FILE_KEYS[`${r.data.format}:${r.data.file}`] ?? null);
         setEinvoiceRefusal(
           r.data.file === null
-            ? (r.data.issues.find((i) => i.code === "multiple_taxes_per_line") ?? null)
+            ? (r.data.issues.find((i) => isEinvoiceRefusal(i.code)) ?? null)
             : null,
         );
       })

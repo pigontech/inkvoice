@@ -21,7 +21,7 @@ import {
   getEinvoiceXml,
   listEinvoiceRecords,
 } from "../services/einvoice.service";
-import { combinedTaxIssue } from "../services/einvoice-validator.service";
+import { refusalIssue } from "../services/einvoice-validator.service";
 import { attachmentDisposition } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
 import {
@@ -1198,7 +1198,7 @@ invoices.get("/:id/xml/:profileId", requirePermission("invoices", "read"), (c) =
 
   try {
     const data = buildXmlInvoiceData(id);
-    const refused = combinedTaxIssue(data);
+    const refused = refusalIssue(data, profileId);
     if (refused) {
       return c.json({ success: false, error: refused.message, code: refused.code }, 422);
     }

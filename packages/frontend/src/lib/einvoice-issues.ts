@@ -10,6 +10,12 @@ export interface EinvoiceIssue {
   params?: Record<string, string>;
 }
 
+/** The issues that stop an e-invoice from being made at all; the others only warn. */
+const REFUSALS = new Set(["multiple_taxes_per_line", "vat_rounding", "vat_rounding_credit_note"]);
+
+export const isEinvoiceRefusal = (code: string | null | undefined): boolean =>
+  !!code && REFUSALS.has(code);
+
 /**
  * The issue in the UI language (`einvoice.issue.<code>`), or the API's
  * English message for a code the app has no translation for.

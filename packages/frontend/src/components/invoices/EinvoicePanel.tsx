@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
-import { type EinvoiceIssue, einvoiceIssueText } from "@/lib/einvoice-issues";
+import { type EinvoiceIssue, einvoiceIssueText, isEinvoiceRefusal } from "@/lib/einvoice-issues";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatDate } from "@/lib/utils";
 
@@ -79,9 +79,9 @@ function EinvoicePanel({ invoiceId, draft = false }: Props) {
       );
       load();
     } catch (err) {
-      // No e-invoice can be made (a line with more than one tax): the check
-      // names the lines, in the UI language.
-      if (err instanceof ApiError && err.code === "multiple_taxes_per_line") {
+      // No e-invoice can be made (such as a line with more than one tax): the
+      // check says why with its values, so it reads in the UI language.
+      if (err instanceof ApiError && isEinvoiceRefusal(err.code)) {
         const refused = await api
           .checkEinvoice(invoiceId)
           .then((r) => r.data.issues.filter((issue) => issue.code === err.code))

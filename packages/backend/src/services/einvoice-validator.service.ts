@@ -1,5 +1,6 @@
+import { round2 } from "../utils/currency";
 import { hasValidCharacters, isEasCode, isPeppolCode } from "../utils/electronic-address";
-import { prepareEn16931 } from "../xml/en16931";
+import { percent, prepareEn16931 } from "../xml/en16931";
 import type { XmlInvoiceData } from "../xml/types";
 
 export type EinvoiceSeverity = "error" | "warning";
@@ -226,11 +227,54 @@ export function combinedTaxIssue(data: XmlInvoiceData): EinvoiceIssue | null {
   );
 }
 
+/**
+ * The error for an invoice whose VAT at a rate is too far from the rate times
+ * the taxable amount, or null. EN 16931 validators and the PEPPOL network
+ * reject a file that is 1.00 or more off (BR-S-09), Italy's SdI one that is
+ * more than a cent off (error 00421). Only invoices whose VAT was rounded line
+ * by line (tax_rounding "line"), or was entered or imported by hand, get there.
+ */
+export function vatRoundingIssue(data: XmlInvoiceData, profileId?: string): EinvoiceIssue | null {
+  const [limit, rule] = profileId === "fatturapa" ? [0.02, "SdI 00421"] : [1, "BR-S-09"];
+  const group = prepareEn16931(data).groups.find(
+    (g) => round2(Math.abs(g.tax - round2(g.taxable * (g.rate / 100)))) >= limit,
+  );
+  if (!group) return null;
+  const params = {
+    rate: percent(group.rate),
+    stated: group.tax.toFixed(2),
+    expected: round2(group.taxable * (group.rate / 100)).toFixed(2),
+  };
+  const reason = `The VAT at ${params.rate}% is ${params.stated}, but an e-invoice needs ${params.expected} (the rate times the net total), and a difference of ${limit.toFixed(2)} or more is rejected. It comes from rounding the VAT on every line.`;
+  if (data.type === "credit_note") {
+    return error(
+      "vat_rounding_credit_note",
+      `${reason} A credit note is calculated like its invoice, so that it reverses what was charged. Send it without the e-invoice. [${rule}]`,
+      params,
+    );
+  }
+  return error(
+    "vat_rounding",
+    `${reason} If the invoice is still a draft, open it and save it again. If it has been issued, send it without the e-invoice, or credit it in full and issue a new one. [${rule}]`,
+    params,
+  );
+}
+
+/**
+ * Why no e-invoice can be made for this invoice, whatever its other issues, or
+ * null. `profileId` is the XML profile, for the limits of its receivers.
+ */
+export function refusalIssue(data: XmlInvoiceData, profileId?: string): EinvoiceIssue | null {
+  // The VAT per rate assumes one rate per line.
+  return combinedTaxIssue(data) ?? vatRoundingIssue(data, profileId);
+}
+
 /** EN 16931 rules every format must meet (XRechnung, ZUGFeRD, PEPPOL). */
 function en16931Checks(data: XmlInvoiceData): EinvoiceIssue[] {
   const issues: EinvoiceIssue[] = [];
   const combined = combinedTaxIssue(data);
-  if (combined) issues.push(combined);
+  const refused = refusalIssue(data);
+  if (refused) issues.push(refused);
   const s = data.supplier;
   const c = data.customer;
   if (!s.country) {
