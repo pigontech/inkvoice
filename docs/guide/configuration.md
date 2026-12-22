@@ -53,6 +53,32 @@ runs.
 | `TRUST_PROXY` | `private` | Which forwarding header decides a client's address for rate limits. `private`: `X-Forwarded-For`, only when the connection comes from a loopback or private-network address (a reverse proxy on the same host or Docker network), and only the hop that proxy appended. `true`: the same from any peer (a proxy on another public host). `false`: the socket address only. `cloudflare`: `CF-Connecting-IP`, for an origin that only Cloudflare can reach |
 | `PUBLIC_BASE_URL` | — | The public https address. E-mailed invoice, quote, portal, password-reset and invite links, payment return URLs and the SSO redirect use it; **Settings → Public URL** is the fallback. Without either, links follow the browser only when its address names the host the request was sent to |
 
+### Two-factor authentication
+
+Nothing to configure: every user turns it on under **My account**
+([Two-Factor Authentication](/features/two-factor)). For whoever runs the
+server:
+
+- **The clock has to be right.** App codes change every 30 seconds, and Inkvoice
+  accepts the one before and the one after too. When the server's clock is off
+  by more than that, every code is refused. Docker containers use the clock of
+  the host, so turn on time synchronization (NTP) there.
+- **App codes depend on `JWT_SECRET`.** The keys in the database are encrypted
+  with it. After you change it, or restore a backup on a server with another
+  one, nobody's app codes work any more. Recovery codes still do. Whoever signs
+  in with one turns two-factor authentication off, with another recovery code,
+  and then on again.
+- **The only owner lost the phone and the recovery codes.** This turns it off
+  for one user, also while the app runs:
+
+  ```bash
+  docker exec --user bun inkvoice bun run packages/backend/src/scripts/disable-two-factor.ts <username>
+  ```
+
+  Without Docker, run `bun run two-factor:disable <username>` in the Inkvoice
+  folder. It reads the same `.env` as the app. With a name that does not exist it
+  lists the ones that do. The activity log keeps an entry.
+
 ## CORS
 
 | Variable | Default | Description |

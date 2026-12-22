@@ -37,6 +37,47 @@ Authenticate and receive a JWT token.
 
 The token is also set as an HTTP-only cookie.
 
+### Two-factor sign-in
+
+When the user has [two-factor authentication](/features/two-factor) on, a
+correct password answers `403` instead, without a cookie or a token:
+
+```json
+{
+  "success": false,
+  "error": "This account needs a code from your authenticator app. Update the Inkvoice app to enter it.",
+  "code": "TWO_FACTOR_REQUIRED",
+  "data": { "challenge": "q3V0...", "expires_in": 300 }
+}
+```
+
+Send the challenge back with a code:
+
+```
+POST /api/v1/auth/login/verify
+```
+
+```json
+{
+  "challenge": "q3V0...",
+  "code": "123456"
+}
+```
+
+`code` is the six-digit code from the authenticator app (spaces are ignored) or
+a recovery code (case, spaces and dashes are ignored). The response is that of
+the login, cookie included. After a recovery code it also has
+`data.recovery_codes_left`.
+
+| Status | `code` | Meaning |
+|--------|--------|---------|
+| `401` | `INVALID_CODE` | Wrong, or already used. Try again with the same challenge |
+| `410` | `CHALLENGE_EXPIRED` | Start again with the password: five minutes passed, this was the fifth wrong code, or the password or two-factor authentication changed meanwhile |
+| `429` | `CODE_LOCKED` | Ten wrong codes in a row. App codes are refused for the seconds in `Retry-After` and `data.retry_after`: 15 minutes, then twice as long each time, a day at most. A recovery code still works, with the same challenge |
+
+`auth.two_factor: true` in `GET /api/v1/public/config` says that the server knows
+this step.
+
 ## Logout
 
 ```
@@ -98,6 +139,39 @@ users and outgoing webhook routes. Backups, restore and wipe (`/export`) stay
 with owners, and only an owner can create, change, sign out or remove an
 owner's account; an Admin gets `403` with `"code": "OWNER_ONLY"`.
 
+## Two-Factor Authentication
+
+These routes manage two-factor authentication of the signed-in user. They need a
+browser session: API tokens, device sessions and support sessions get `403` with
+`"code": "BROWSER_SESSION_ONLY"`. In [demo mode](/guide/configuration#demo-mode)
+only the `GET` works.
+
+| Route | Body | `data` in the response |
+|-------|------|------------------------|
+| `GET /api/v1/auth/two-factor` | | `enabled`, `enabled_at`, `recovery_codes_left` |
+| `POST /api/v1/auth/two-factor/setup` | `password` | `secret`, `otpauth_url` and `qr_code` (an image as a data URI). Counts only once it is confirmed; asking again gives a new key |
+| `POST /api/v1/auth/two-factor/enable` | `code` | `recovery_codes` (ten, shown only here) and `session_token` |
+| `POST /api/v1/auth/two-factor/recovery-codes` | `password`, `code` | `recovery_codes`, which replace the old ones |
+| `POST /api/v1/auth/two-factor/disable` | `password`, `code` | |
+
+Turning it on ends the user's other browser sessions and all device sessions.
+`session_token` is the replacement for the browser that made the change, and is
+set as the cookie too. API tokens keep working.
+
+A wrong password or code answers `403` with `WRONG_PASSWORD` or `INVALID_CODE`,
+and `409` says that the state does not fit: `TWO_FACTOR_ON`, `TWO_FACTOR_OFF` or
+`SETUP_NOT_STARTED`. Wrong codes count towards the same `CODE_LOCKED` as when
+signing in.
+
+```
+DELETE /api/v1/users/:id/two-factor
+```
+
+Turns it off for somebody who lost the phone and the recovery codes. Owners and
+Admins only, and only an owner for an owner (`403`, `OWNER_ONLY`). Never for
+yourself (`403`, `OWN_ACCOUNT`). `GET /api/v1/users` has `two_factor` (`1` or `0`)
+for each user.
+
 ## API Tokens (for integrations)
 
 For scripts and automation tools (Zapier, Make, cron jobs) that can't run an
@@ -120,3 +194,7 @@ See [Integrations](/api/integrations) for the full token and polling workflow.
 ## Rate Limiting
 
 The login endpoint is rate-limited by default. After `RATE_LIMIT_MAX_ATTEMPTS` failed attempts within `RATE_LIMIT_WINDOW` seconds, further attempts are blocked.
+
+The code step of a two-factor sign-in has a limit of its own per address: 20
+refused codes within `RATE_LIMIT_WINDOW`. It comes on top of the lock per user
+above.

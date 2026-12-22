@@ -51,6 +51,7 @@ export default defineConfig({
           { text: "Online Payments", link: "/features/payments" },
           { text: "E-Invoicing (E-Rechnung)", link: "/features/e-invoicing" },
           { text: "Themes", link: "/features/themes" },
+          { text: "Two-Factor Authentication", link: "/features/two-factor" },
         ],
       },
       {

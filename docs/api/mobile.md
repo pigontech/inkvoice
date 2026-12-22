@@ -27,6 +27,7 @@ No authentication. Besides the fields the web login page uses, it reports:
       "password": true,
       "password_reset": false,
       "device_sessions": true,
+      "two_factor": true,
       "oidc": { "enabled": false, "label": null, "mobile": false },
       "oauth": []
     },
@@ -53,6 +54,7 @@ No authentication. Besides the fields the web login page uses, it reports:
 | `server.version` | The server's release version |
 | `server.api_level` | API contract level the app checks for compatibility (currently `1`) |
 | `auth.password_reset` | A forgotten password can be reset by email: mail can go out and reset links have an address (`PUBLIC_BASE_URL`). The sign-in page offers "Forgot password?" only then |
+| `auth.two_factor` | The server can ask for a [code after the password](#two-factor-sign-in). Absent on older servers |
 | `auth.oidc` | Whether SSO is configured, its button label, and whether the app can use it (`mobile`) |
 | `auth.oauth` | Extra sign-in providers a deployment adds (empty on a self-hosted server) |
 | `features` | Optional server features the app can turn on |
@@ -138,6 +140,34 @@ password and unknown user both return `401` with
 `{ "success": false, "error": "Invalid credentials", "code": "INVALID_CREDENTIALS" }`.
 Validation errors return `400`.
 
+### Two-factor sign-in
+
+When the user has [two-factor authentication](/features/two-factor) on, a correct
+password answers `403` with `"code": "TWO_FACTOR_REQUIRED"` and
+`data: { "challenge": "...", "expires_in": 300 }`. Send the challenge back with a
+code from the authenticator app or a recovery code, and the device again:
+
+```
+POST /api/v1/auth/device-sessions/verify
+```
+
+```json
+{
+  "challenge": "q3V0...",
+  "code": "123456",
+  "device": { "name": "Baris's iPhone", "platform": "ios" }
+}
+```
+
+The response is that of the sign-in above, with `data.recovery_codes_left` after a
+recovery code. The errors are those of the
+[browser sign-in](./authentication#two-factor-sign-in): `401` `INVALID_CODE`,
+`410` `CHALLENGE_EXPIRED` and `429` `CODE_LOCKED`.
+
+An app that does not know this step shows the server's text, which asks the user
+to update it. When a user turns two-factor authentication on, all their device
+sessions end.
+
 Send the token on every request:
 
 ```
@@ -147,7 +177,8 @@ Authorization: Bearer ink_dev_...
 A device session acts as its user (no API token scopes apply). It expires
 after `DEVICE_SESSION_IDLE_DAYS` (default 90) days without use; each use
 extends it. It stops working at once when revoked, when the user is
-deactivated, or when the user resets their password.
+deactivated, when the user resets their password, or when they turn on
+two-factor authentication.
 
 ## List my devices
 
