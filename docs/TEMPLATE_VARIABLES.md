@@ -26,7 +26,7 @@ These tokens are available to anything rendered by `pdf.service.ts` (the PDF rou
 | ---------------------- | --------------- | ------------------------------------------------------------------------------------------- |
 | `{{invoice_number}}`   | string          | The document number. For quotes, this contains the `quote_number` so the same template renders both. |
 | `{{issue_date}}`       | string          | Already locale-formatted (`Intl.DateTimeFormat` or `date_format` setting).                   |
-| `{{due_date}}`         | string \| null  | Locale-formatted. Empty for quotes (use `{{#due_date}}…{{/due_date}}` to hide when absent).  |
+| `{{due_date}}`         | string \| null  | Locale-formatted. For quotes, the date the quote is valid until. Empty when the document has none (use `{{#due_date}}…{{/due_date}}` to hide it). |
 | `{{status}}`           | string          | `draft`, `sent`, `paid`, `overdue`, `voided`, etc.                                          |
 | `{{document_title}}`   | string          | `Quote` for quotes; absent for invoices (defaults handled in template).                     |
 | `{{is_quote}}`         | boolean         | True only on quotes — handy for `{{#is_quote}}…{{/is_quote}}`.                              |

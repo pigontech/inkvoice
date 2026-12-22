@@ -294,7 +294,8 @@ HTML from `GET /api/v1/invoices/:id/preview` instead. A renderer failure is `502
 POST /api/v1/invoices/:id/duplicate
 ```
 
-Creates a new draft invoice with the same customer and line items.
+Creates a new draft invoice with the same customer and line items. It is issued
+today and due as many days later as the original was.
 
 ## Credit Note
 

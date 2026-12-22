@@ -39,7 +39,7 @@ Converting a quote to an invoice carries its tax-inclusive pricing, service date
 
 Once a quote is accepted, click **Convert to invoice**. A dialog offers two modes:
 
-- **Single invoice** — creates one draft invoice with the same customer, line items, and totals. The quote is linked to the resulting invoice for traceability.
+- **Single invoice** — creates one draft invoice with the same customer, line items, and totals. The quote is linked to the resulting invoice for traceability. The invoice starts with your default payment terms and their due date.
 - **Split into instalments** — creates several draft invoices that add up to the quote total (e.g. a deposit plus staged payments).
 
 ## Instalments

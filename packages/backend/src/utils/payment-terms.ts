@@ -1,3 +1,5 @@
+import { addDays } from "./cash-discount";
+
 /**
  * The payment-terms picker stores its presets as English text ("Due on
  * receipt", "Net 14"), so stored invoices, the API and the due-date
@@ -35,6 +37,12 @@ export function paymentTermsToDays(terms: string | null | undefined): number | n
   if (/^due on receipt$/i.test(trimmed)) return 0;
   const net = trimmed.match(/^net\s+(\d+)$/i);
   return net ? Number.parseInt(net[1], 10) : null;
+}
+
+/** The due date preset terms give a document issued on `issueDate`; null for custom terms. */
+export function dueDateFor(issueDate: string, terms: string | null | undefined): string | null {
+  const days = paymentTermsToDays(terms);
+  return days === null ? null : addDays(issueDate, days);
 }
 
 /**

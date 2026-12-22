@@ -10,7 +10,7 @@ import type {
   InvoiceWithItems,
 } from "../types/invoice";
 import { round2 } from "../utils/currency";
-import { todayIso } from "../utils/date";
+import { moveWithIssueDate, todayIso } from "../utils/date";
 import { invoiceRecipients } from "../utils/email-address";
 import { HttpError } from "../utils/http-error";
 import {
@@ -1074,12 +1074,16 @@ export function duplicateInvoice(id: string): InvoiceWithItems | null {
   const existing = getInvoice(id);
   if (!existing) return null;
 
-  // The service date is not copied: a duplicate bills a new supply.
+  // The service date is not copied: a duplicate bills a new supply. It is due
+  // as many days after today as the original was after its own issue date.
+  const today = todayIso();
   return createInvoice({
     customer_id: existing.customer_id,
     type: "invoice",
-    issue_date: todayIso(),
-    due_date: existing.due_date,
+    issue_date: today,
+    due_date: existing.due_date
+      ? moveWithIssueDate(existing.due_date, existing.issue_date, today)
+      : null,
     notes: existing.notes,
     payment_terms: existing.payment_terms,
     currency: existing.currency,

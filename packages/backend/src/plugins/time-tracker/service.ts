@@ -9,10 +9,9 @@ import { createInvoice } from "../../services/invoice.service";
 import { getAllSettings } from "../../services/settings.service";
 import { getDefaultTaxDefinition } from "../../services/tax.service";
 import type { InvoiceWithItems } from "../../types/invoice";
-import { addDays } from "../../utils/cash-discount";
 import { formatDateStr } from "../../utils/date";
 import { HttpError } from "../../utils/http-error";
-import { paymentTermsToDays } from "../../utils/payment-terms";
+import { dueDateFor } from "../../utils/payment-terms";
 
 export interface Actor {
   userId: string;
@@ -595,7 +594,6 @@ export function createInvoiceFromUnbilled(
 
   const issueDate = input.issue_date ?? nowIso().slice(0, 10);
   const terms = settings.default_payment_terms || null;
-  const dueDays = paymentTermsToDays(terms);
   const entryIds = rows.map((r) => r.id);
   const placeholders = entryIds.map(() => "?").join(", ");
   // The invoice and the billed flags land together or not at all, and the
@@ -605,7 +603,7 @@ export function createInvoiceFromUnbilled(
     const created = createInvoice({
       customer_id: input.customer_id,
       issue_date: issueDate,
-      due_date: dueDays !== null ? addDays(issueDate, dueDays) : null,
+      due_date: dueDateFor(issueDate, terms),
       ...service,
       payment_terms: terms,
       notes: settings.default_notes || null,

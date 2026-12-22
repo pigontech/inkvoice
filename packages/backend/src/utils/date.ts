@@ -7,6 +7,17 @@ export function todayIso(): string {
   return new Date().toISOString().split("T")[0];
 }
 
+/**
+ * A due or expiry date for a copy of a document: as many days after the copy's
+ * issue date as `date` was after the original's, and never before it.
+ */
+export function moveWithIssueDate(date: string, issued: string, reissued: string): string {
+  const day = 24 * 60 * 60 * 1000;
+  const days = Math.round((Date.parse(date) - Date.parse(issued)) / day);
+  if (!Number.isFinite(days)) return date;
+  return toIsoDate(new Date(Date.parse(reissued) + Math.max(0, days) * day));
+}
+
 /** Same as `todayIso` but for any `Date` instance. */
 export function toIsoDate(d: Date): string {
   return d.toISOString().split("T")[0];

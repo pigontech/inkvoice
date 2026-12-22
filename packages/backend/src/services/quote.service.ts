@@ -3,9 +3,10 @@ import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Quote, QuoteItem, QuoteStatus, QuoteWithItems } from "../types/quote";
 import { round2 } from "../utils/currency";
-import { todayIso } from "../utils/date";
+import { moveWithIssueDate, todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { generateQuoteNumber } from "../utils/invoice-number";
+import { dueDateFor } from "../utils/payment-terms";
 import {
   createInvoice,
   entryLines,
@@ -15,6 +16,7 @@ import {
   updateInvoice,
 } from "./invoice.service";
 import { documentTaxSummary, withLineTaxes } from "./line-taxes";
+import { getSetting } from "./settings.service";
 import { getTagsForItem, getTagsForItems, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
@@ -538,12 +540,16 @@ export function duplicateQuote(id: string): QuoteWithItems | null {
   const existing = getQuote(id);
   if (!existing) return null;
 
-  // The service date is not copied: a duplicate offers a new supply.
+  // The service date is not copied: a duplicate offers a new supply. It is
+  // valid for as long as the original was, counted from today.
+  const today = todayIso();
   const inclusive = !!existing.prices_include_tax;
   return createQuote({
     customer_id: existing.customer_id,
-    issue_date: todayIso(),
-    valid_until: existing.valid_until,
+    issue_date: today,
+    valid_until: existing.valid_until
+      ? moveWithIssueDate(existing.valid_until, existing.issue_date, today)
+      : null,
     notes: existing.notes,
     currency: existing.currency,
     locale: existing.locale,
@@ -577,10 +583,15 @@ export function convertToInvoice(
   // matches a quote still open for conversion, so converting it twice at
   // once yields one invoice; the other attempt rolls back.
   const inclusive = !!existing.prices_include_tax;
+  // A quote has no payment terms, so the invoice starts with the default ones.
+  const issueDate = todayIso();
+  const terms = getSetting("default_payment_terms") || null;
   const convert = db.transaction(() => {
     const invoice = createInvoice({
       customer_id: existing.customer_id,
-      issue_date: todayIso(),
+      issue_date: issueDate,
+      due_date: dueDateFor(issueDate, terms),
+      payment_terms: terms,
       service_date: existing.service_date,
       service_period_start: existing.service_period_start,
       service_period_end: existing.service_period_end,

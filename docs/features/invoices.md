@@ -97,7 +97,7 @@ can't be sent as an e-invoice
 | **Mark as Sent** | Manually mark as sent without emailing |
 | **Mark as Paid** | Record full payment |
 | **Record payment** | Record a partial payment |
-| **Duplicate** | Create a new draft with the same line items and customer |
+| **Duplicate** | Create a new draft with the same line items and customer, issued today with the same time to pay |
 | **Credit Note** | Generate a credit note from the invoice |
 | **Void** | Cancel the invoice |
 | **Download PDF** | Generate and download a PDF |
