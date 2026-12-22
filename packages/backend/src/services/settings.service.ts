@@ -17,6 +17,8 @@ const INTERNAL_SETTINGS = new Set([
   "update_check_cache",
   // Release notes for the What's new panel (see release-notes.service.ts).
   "release_notes_cache",
+  // The latest run of the statement schedule (see statement-schedule.service.ts).
+  "statement_last_run",
 ]);
 
 export function isInternalSetting(key: string): boolean {

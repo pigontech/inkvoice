@@ -196,8 +196,8 @@ export function createCustomer(data: CustomerInput): Customer & { tags: string[]
   const id = crypto.randomBytes(16).toString("hex");
 
   db.run(
-    `INSERT INTO customers (id, name, contact_person, email, extra_emails, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO customers (id, name, contact_person, email, extra_emails, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency, statement_auto)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       data.name!,
@@ -223,6 +223,7 @@ export function createCustomer(data: CustomerInput): Customer & { tags: string[]
       data.language || null,
       data.default_template_id || null,
       data.currency || null,
+      data.statement_auto ?? 1,
     ],
   );
 
@@ -240,12 +241,13 @@ export function updateCustomer(
 ): (Customer & { tags: string[] }) | null {
   const db = getDb();
   const existing = db
-    .query("SELECT id, contact_person, extra_emails FROM customers WHERE id = ?")
-    .get(id) as Pick<Customer, "id" | "contact_person" | "extra_emails"> | null;
+    .query("SELECT id, contact_person, extra_emails, statement_auto FROM customers WHERE id = ?")
+    .get(id) as Pick<Customer, "id" | "contact_person" | "extra_emails" | "statement_auto"> | null;
   if (!existing) return null;
 
-  // A client that does not send contact_person or extra_emails (a mobile app
-  // from before the fields) keeps the stored ones; an empty string clears them.
+  // A client that does not send contact_person, extra_emails or statement_auto
+  // (a mobile app from before the fields) keeps the stored ones; an empty
+  // string clears the first two.
   const contactPerson =
     data.contact_person === undefined ? existing.contact_person : data.contact_person || null;
   const extras = data.extra_emails === undefined ? existing.extra_emails : data.extra_emails;
@@ -255,7 +257,7 @@ export function updateCustomer(
      city = ?, state = ?, postal_code = ?, country = ?, tax_id = ?, tax_number = ?,
      einvoice_format = ?, leitweg_id = ?, einvoice_receiver_id = ?, einvoice_receiver_scheme = ?,
      siren = ?, siret = ?, notes = ?, language = ?, default_template_id = ?, currency = ?,
-     updated_at = datetime('now')
+     statement_auto = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [
       data.name!,
@@ -281,6 +283,7 @@ export function updateCustomer(
       data.language || null,
       data.default_template_id || null,
       data.currency || null,
+      data.statement_auto ?? existing.statement_auto,
       id,
     ],
   );

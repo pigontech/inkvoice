@@ -14,6 +14,11 @@ import {
   stripInternalSettings,
   updateSettings,
 } from "../services/settings.service";
+import {
+  nextRunAfterSave,
+  statementScheduleError,
+  statementScheduleStatus,
+} from "../services/statement-schedule.service";
 import { checkSepaSetup, isStripeConfigured } from "../services/stripe.service";
 import {
   getDefaultTaxDefinition,
@@ -136,6 +141,10 @@ const ALLOWED_SETTINGS = new Set([
   "late_fee_value",
   "late_fee_grace_days",
   "late_fee_frequency",
+  "statement_auto_enabled",
+  "statement_auto_frequency",
+  "statement_auto_day",
+  "statement_auto_filter",
   "stripe_enabled",
   "stripe_sepa_enabled",
   "paypal_enabled",
@@ -363,6 +372,17 @@ settings.put("/", async (c) => {
     }
   }
 
+  // The statement schedule emails customers, so all of it has to make sense
+  // together: the day is a weekday or a day of the month, by the frequency. The
+  // next run date is worked out here and never taken from the request.
+  if (Object.keys(filtered).some((key) => key.startsWith("statement_auto_"))) {
+    const after = { ...current, ...filtered };
+    const error = statementScheduleError(after);
+    if (error) return c.json({ success: false, error }, 400);
+    const nextRun = nextRunAfterSave(current, after);
+    if (nextRun !== undefined) filtered.statement_next_run_date = nextRun;
+  }
+
   // Not stored as sent: "Next number" for each sequence, checked against the
   // pattern this request saves. A value equal to the sequence it is already at
   // changes nothing.
@@ -538,6 +558,14 @@ settings.get("/number-preview", (c) => {
 
 settings.get("/update-check", async (c) => {
   return c.json({ success: true, data: await getUpdateCheck() });
+});
+
+// Who the statement schedule would reach now, for the choices in the form
+// (?frequency=weekly&filter=overdue), and how its latest run went.
+settings.get("/statement-schedule", (c) => {
+  const frequency = c.req.query("frequency");
+  const filter = c.req.query("filter");
+  return c.json({ success: true, data: statementScheduleStatus({ frequency, filter }) });
 });
 
 // What is still missing in the workspace's own Stripe account before SEPA

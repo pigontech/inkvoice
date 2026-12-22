@@ -37,6 +37,8 @@ export interface Customer {
   currency: string | null;
   /** When true, the customer can view their invoices via a per-customer portal URL. */
   portal_enabled: number;
+  /** 0 leaves the customer out of the statements that go out on a schedule. */
+  statement_auto: number;
   created_at: string;
   updated_at: string;
 }

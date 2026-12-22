@@ -9,6 +9,7 @@ import { startTransportWorker, stopTransportWorker } from "./einvoice-transport.
 import { markOverdueInvoices } from "./invoice.service";
 import { processAllDue } from "./recurring.service";
 import { processAllReminders } from "./reminder.service";
+import { processAllStatements } from "./statement-schedule.service";
 
 let intervalId: ReturnType<typeof setInterval> | null = null;
 let demoIntervalId: ReturnType<typeof setInterval> | null = null;
@@ -116,6 +117,18 @@ async function runScheduledTasks(): Promise<void> {
     }
   } catch (err) {
     logger.error({ err }, "Scheduler reminder error");
+  }
+
+  try {
+    const statements = await processAllStatements();
+    if (statements.sent > 0 || statements.errors > 0) {
+      logger.info(
+        { sent: statements.sent, errors: statements.errors },
+        "Scheduler: customer statements sent",
+      );
+    }
+  } catch (err) {
+    logger.error({ err }, "Scheduler statement error");
   }
 
   try {
