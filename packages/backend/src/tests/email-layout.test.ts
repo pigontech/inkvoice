@@ -4,6 +4,7 @@ import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import {
+  amountPanel,
   businessHeader,
   button,
   EMAIL_FOOTER_SLOT,
@@ -175,6 +176,12 @@ describe("the email layout", () => {
     );
   });
 
+  test("a statement line hides its empty amount on phones and names the balance there", () => {
+    const { html } = everyEmail().statement;
+    expect(html.match(/<td class="[^"]*ik-st0"[^>]*><\/td>/g)).toHaveLength(1);
+    expect(html).toMatch(/display:none;mso-hide:all;">Balance<\/span>1,200\.00<\/td>/);
+  });
+
   test("mail for a customer carries the business's name and footer, account mail the Inkvoice header", () => {
     const mail = everyEmail();
     expect(mail.invoice.html).toContain(">Northwind Studio</p>");
@@ -234,6 +241,11 @@ describe("the layout's pieces", () => {
     expect(button("Pay", "https://x.test/?a=1&b=2")).toContain(
       'href="https://x.test/?a=1&amp;b=2"',
     );
+  });
+
+  test("only an amount too wide for a phone gets smaller there", () => {
+    expect(amountPanel("Balance", "₺1.234.567,89", "")).not.toContain("ik-h1");
+    expect(amountPanel("Balance", "₺99.999.999,99", "")).toContain("ik-h1");
   });
 
   test("the mark comes from the server's public address, and is left out without one", () => {

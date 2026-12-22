@@ -166,7 +166,9 @@ export function amountPanel(
   space = 24,
 ): string {
   const radius = rows.length ? "8px 8px 0 0" : "8px";
-  const top = `<tr><td colspan="2" class="ik-mut" style="padding:18px 16px 16px;background-color:${C.muted};border-radius:${radius};"><p class="ik-t3" style="margin:0 0 4px;${LABEL}">${label}</p><p class="ik-t1" style="margin:0;font-size:32px;line-height:40px;font-weight:600;letter-spacing:-0.02em;color:${C.ink};font-variant-numeric:tabular-nums;">${amount}${unit ? `<span class="ik-t3" style="font-size:15px;font-weight:500;letter-spacing:0;color:${C.ink3};"> ${unit}</span>` : ""}</p></td></tr>`;
+  // An amount from 10 million up is too wide for a phone, so there it gets the heading's size.
+  const phone = amount.length > 13 ? " ik-h1" : "";
+  const top = `<tr><td colspan="2" class="ik-mut" style="padding:18px 16px 16px;background-color:${C.muted};border-radius:${radius};"><p class="ik-t3" style="margin:0 0 4px;${LABEL}">${label}</p><p class="ik-t1${phone}" style="margin:0;font-size:32px;line-height:40px;font-weight:600;letter-spacing:-0.02em;color:${C.ink};font-variant-numeric:tabular-nums;">${amount}${unit ? `<span class="ik-t3" style="font-size:15px;font-weight:500;letter-spacing:0;color:${C.ink3};"> ${unit}</span>` : ""}</p></td></tr>`;
   const border = `border-top:1px solid ${C.border};`;
   const body = rows
     .map(
@@ -301,14 +303,18 @@ export function statementTable(
         `<th class="ik-t3 ik-ln" style="padding:8px 6px;text-align:${i >= 3 ? "right" : "left"};font-family:${MONO};font-size:10px;line-height:14px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${C.ink3};${line}">${label}</th>`,
     )
     .join("");
-  const td = (html: string, opts: { right?: boolean; mono?: boolean; nowrap?: boolean } = {}) =>
-    `<td class="ik-t2 ik-ln" style="${cell}text-align:${opts.right ? "right" : "left"};color:${C.ink2};${line}${opts.mono ? `font-family:${MONO};font-size:12px;` : ""}${opts.nowrap ? "white-space:nowrap;" : ""}">${html}</td>`;
-  const total = (label: string, amount: string, last: boolean) =>
-    `<tr class="ik-ln"><td colspan="5" class="ik-t1 ik-ln ik-stl" style="${cell}font-weight:${last ? 700 : 600};color:${C.ink};${last ? "" : line}">${label}</td><td class="ik-t1 ik-ln" style="${cell}text-align:right;font-weight:${last ? 700 : 600};color:${C.ink};${last ? "" : line}">${amount}</td></tr>`;
+  const td = (html: string, cls: string, opts: { mono?: boolean; nowrap?: boolean } = {}) =>
+    `<td class="ik-t2 ik-ln ${cls}" style="${cell}text-align:left;color:${C.ink2};${line}${opts.mono ? `font-family:${MONO};font-size:12px;` : ""}${opts.nowrap ? "white-space:nowrap;" : ""}">${html}</td>`;
+  const amount = (html: string, cls = "") =>
+    `<td class="ik-t2 ik-ln ${html ? cls : "ik-st0"}" style="${cell}text-align:right;white-space:nowrap;color:${C.ink2};${line}">${html}</td>`;
+  const total = (label: string, value: string, last: boolean) =>
+    `<tr${last ? ' class="ik-ln"' : ""}><td colspan="5" class="ik-t1 ik-ln ik-stl" style="${cell}font-weight:${last ? 700 : 600};color:${C.ink};${last ? "" : line}">${label}</td><td class="ik-t1 ik-ln" style="${cell}text-align:right;white-space:nowrap;font-weight:${last ? 700 : 600};color:${C.ink};${last ? "" : line}">${value}</td></tr>`;
+  // Shown on phones only, where the headings are gone.
+  const balance = `<span class="ik-t3 ik-stn" style="display:none;mso-hide:all;">${head[5]}</span>`;
   const rows = lines
     .map(
       (l) =>
-        `<tr class="ik-ln">${td(l.date, { mono: true, nowrap: true })}${td(l.reference, { mono: true })}${td(l.description)}${td(l.charge, { right: true })}${td(l.credit, { right: true })}${td(l.balance, { right: true })}</tr>`,
+        `<tr class="ik-ln">${td(l.date, "ik-stl", { mono: true, nowrap: true })}${td(l.reference, "", { mono: true })}${td(l.description, "ik-stl")}${amount(l.charge)}${amount(l.credit)}${amount(balance + l.balance, "ik-stb")}</tr>`,
     )
     .join("");
   return `<table role="presentation" class="ik-ln ik-st" width="100%" cellpadding="0" cellspacing="0" border="0" style="${BOX}margin:0 0 ${space}px;"><thead><tr class="ik-mut" style="background-color:${C.muted};">${th}</tr></thead><tbody>${total(...opening, false)}${rows}${total(...closing, true)}</tbody></table>`;
@@ -379,11 +385,14 @@ const STYLE = [
   ":root{color-scheme:light dark;supported-color-schemes:light dark}",
   "body{margin:0;padding:0}",
   "@media (max-width:620px){.ik-wrap{padding:16px 8px 24px!important}.ik-pad{padding:24px 20px 12px!important}.ik-h1{font-size:22px!important;line-height:30px!important}.ik-lbl{width:104px!important}}",
-  // Six columns don't fit a phone: each row of a statement becomes two lines of three.
-  "@media (max-width:580px){.ik-st,.ik-st thead,.ik-st tbody,.ik-st tr{display:block!important}",
-  `.ik-st tbody tr{border-top:1px solid ${C.border}}`,
-  ".ik-st th,.ik-st td{display:inline-block!important;box-sizing:border-box!important;width:33.33%!important;padding:4px 6px!important;border:0!important}",
-  ".ik-st .ik-stl{width:66.66%!important}}",
+  // Six columns don't fit a phone. There a row of a statement is three lines, each with a
+  // text on the left and a value on the right: date and reference, description and amount, balance.
+  "@media (max-width:580px){.ik-st,.ik-st tbody,.ik-st tr,.ik-st td{display:block!important}",
+  ".ik-st thead,.ik-st .ik-st0{display:none!important}",
+  `.ik-st tr.ik-ln{border-top:1px solid ${C.border}}`,
+  ".ik-st td{padding:4px 6px!important;border:0!important;text-align:right!important}",
+  ".ik-st .ik-stl{float:left;clear:left;text-align:left!important}.ik-st .ik-stb{clear:left}",
+  `.ik-st .ik-stn{display:inline!important;float:left;color:${C.ink3}}}`,
   "@media (prefers-color-scheme:dark){",
   ".ik-bg{background-color:#0e1014!important}",
   ".ik-card{background-color:#171a20!important}",
