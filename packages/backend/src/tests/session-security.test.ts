@@ -239,6 +239,7 @@ describe("login limiter buckets", () => {
 
   afterAll(() => {
     process.env.RATE_LIMIT_ENABLED = "false";
+    delete process.env.RATE_LIMIT_MAX_ATTEMPTS;
     delete process.env.TRUST_PROXY;
     resetEnvCache();
   });
