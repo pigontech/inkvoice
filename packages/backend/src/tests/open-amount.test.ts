@@ -451,6 +451,17 @@ async function overdueHeard(invoiceId: string) {
 describe("overdue", () => {
   const late = () => sentInvoice({ issue_date: daysAgo(40), due_date: daysAgo(10) }).id;
 
+  test("a fully credited invoice does not become overdue, a partly credited one does", async () => {
+    const full = late();
+    credit(full, 10);
+    const part = late();
+    credit(part);
+    markOverdueInvoices();
+    await overdueHeard(part);
+    expect([status(full), status(part)]).toEqual(["sent", "overdue"]);
+    expect([heard("invoice.overdue", full), heard("invoice.overdue", part)]).toEqual([0, 1]);
+  });
+
   test("a partial payment keeps it overdue, and the webhook does not come again", async () => {
     const id = late();
     markOverdueInvoices();

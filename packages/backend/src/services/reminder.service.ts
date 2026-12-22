@@ -7,6 +7,7 @@ import { configuredPublicOrigin } from "../utils/public-origin";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { reminderEmail } from "./email-templates";
 import { bccForSend } from "./invoice-send.service";
+import { OPEN_AMOUNT } from "./open-amount";
 import { getAllSettings } from "./settings.service";
 
 export interface ReminderRule {
@@ -209,8 +210,8 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
     .all() as ReminderRule[];
   if (rules.length === 0) return { sent: 0, errors: 0 };
 
-  // Amounts and dates read as they do on the invoice PDF: the workspace
-  // formats, in the invoice's or the customer's language when one is set.
+  // Amounts and dates read as they do on the invoice PDF: in the invoice's or
+  // the customer's language when one is set, else in the workspace's formats.
   const settings = getAllSettings();
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
@@ -236,7 +237,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
       id: string;
       invoice_number: string;
       total: number;
-      amount_paid: number | null;
+      open_amount: number;
       due_date: string | null;
       first_viewed_at: string | null;
       share_token: string | null;
@@ -250,7 +251,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
     }
     const invoices = db
       .query(
-        `SELECT i.id, i.invoice_number, i.total, i.amount_paid, i.due_date, i.first_viewed_at, i.share_token, i.currency,
+        `SELECT i.id, i.invoice_number, i.total, ${OPEN_AMOUNT} AS open_amount, i.due_date, i.first_viewed_at, i.share_token, i.currency,
                 i.locale, i.email_to, c.name as customer_name, c.email as customer_email,
                 c.extra_emails as customer_extra_emails, c.language as customer_language
          FROM invoices i
@@ -258,6 +259,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
          WHERE i.status IN ('sent', 'partially_paid', 'overdue')
            AND i.deleted_at IS NULL
            AND i.due_date = ?
+           AND ${OPEN_AMOUNT} > 0
            AND (c.email IS NOT NULL OR i.email_to IS NOT NULL)
            ${viewFilter(rule.view_condition)}
            AND i.id NOT IN (SELECT invoice_id FROM reminder_log WHERE rule_id = ?)`,
@@ -275,14 +277,16 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
         // Simple template variable replacement
         let subject = rule.email_subject;
         let body = rule.email_body;
-        const locale = inv.locale || inv.customer_language || undefined;
+        const own = inv.locale || inv.customer_language || undefined;
+        const locale = own || settings.locale || undefined;
         const currency = inv.currency || settings.currency || "USD";
-        const money = (n: number) => formatCurrency(n, currency, numberFormat, locale);
+        const money = (n: number) =>
+          formatCurrency(n, currency, numberFormat, own || (numberFormat ? undefined : locale));
         const date = (d: string) => formatDateStr(d, dateFormat, locale);
         const vars: Record<string, string> = {
           "{{customer_name}}": inv.customer_name || "",
           "{{invoice_number}}": inv.invoice_number,
-          "{{amount_due}}": money(inv.total - (inv.amount_paid || 0)),
+          "{{amount_due}}": money(inv.open_amount),
           "{{due_date}}": inv.due_date ? date(inv.due_date) : "",
           "{{total}}": money(inv.total),
           "{{viewed_date}}": inv.first_viewed_at ? date(inv.first_viewed_at.slice(0, 10)) : "",

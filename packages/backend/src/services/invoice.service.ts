@@ -30,7 +30,7 @@ import { getBaseCurrency } from "./exchange-rate.service";
 import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
 import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } from "./line-taxes";
-import { openAmount } from "./open-amount";
+import { OPEN_AMOUNT, openAmount } from "./open-amount";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import {
   type Payment,
@@ -192,8 +192,9 @@ export function getLatestPeppolStatuses(invoiceIds: string[]): Map<string, strin
 }
 
 /**
- * Sent and partially paid invoices past their due date become overdue. Each
- * one fires invoice.overdue once, when it turns. Returns how many turned.
+ * Sent and partially paid invoices past their due date become overdue, unless
+ * nothing is open on them. Each one fires invoice.overdue once, when it turns.
+ * Returns how many turned.
  */
 export function markOverdueInvoices(): number {
   const db = getDb();
@@ -202,7 +203,7 @@ export function markOverdueInvoices(): number {
       `SELECT i.id, i.invoice_number, i.total, i.currency, i.due_date, c.name AS customer_name
        FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id
        WHERE i.status IN ('sent', 'partially_paid') AND i.due_date IS NOT NULL
-         AND i.due_date < ? AND i.deleted_at IS NULL`,
+         AND i.due_date < ? AND i.deleted_at IS NULL AND ${OPEN_AMOUNT} > 0`,
     )
     .all(todayIso()) as Array<{
     id: string;

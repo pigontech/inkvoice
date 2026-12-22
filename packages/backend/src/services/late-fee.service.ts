@@ -5,15 +5,27 @@ import { todayIso, toIsoDate } from "../utils/date";
 import { calculateInvoiceTotals, grossUnitPrice } from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
 import { lineTaxesOf } from "./line-taxes";
+import { CREDITED_AMOUNT, OPEN_AMOUNT } from "./open-amount";
 import { getAllSettings } from "./settings.service";
 
 interface EligibleInvoice {
   id: string;
-  total: number;
+  /** What a percentage is taken from. */
+  base: number;
+  language: string | null;
   discount_type: string | null;
   discount_value: number;
   prices_include_tax: number;
 }
+
+/** The fee's line on the invoice. */
+const FEE_LINE: Record<string, string> = {
+  en: "Late payment fee",
+  tr: "Gecikme ücreti",
+  es: "Recargo por demora",
+  de: "Verzugsgebühr",
+  fr: "Pénalité de retard",
+};
 
 /**
  * Auto-apply late payment fees to overdue invoices past their grace period.
@@ -25,10 +37,14 @@ interface EligibleInvoice {
  *   late_fee_grace_days number of days after due_date before a fee applies
  *   late_fee_frequency  "once" | "monthly"
  *
- * The fee is added as a non-taxable line item ("Late payment fee") and the
- * invoice totals are recomputed from its line items, so the balance due always
- * reflects it. "once" blocks further fees (`late_fee_blocked`); "monthly"
- * re-applies when `late_fee_next_date` is reached while still overdue.
+ * An invoice with nothing left open gets none. A percentage is taken from the
+ * total less issued credit notes; payments do not lower it.
+ *
+ * The fee is added as a non-taxable line item, in the language of the invoice,
+ * the customer or the workspace, and the invoice totals are recomputed from its
+ * line items, so the balance due always reflects it. "once" blocks further fees
+ * (`late_fee_blocked`); "monthly" re-applies when `late_fee_next_date` is
+ * reached while still overdue.
  * Idempotent: safe to call on every list/view.
  */
 export function applyLateFees(): number {
@@ -50,22 +66,25 @@ export function applyLateFees(): number {
 
   const eligible = db
     .query(
-      `SELECT id, total, discount_type, discount_value, prices_include_tax
-       FROM invoices
-       WHERE status = 'overdue'
-         AND deleted_at IS NULL
-         AND due_date IS NOT NULL
-         AND due_date <= ?
-         AND late_fee_blocked = 0
-         AND (late_fee_next_date IS NULL OR late_fee_next_date <= ?)`,
+      `SELECT i.id, i.total - ${CREDITED_AMOUNT} AS base, i.discount_type, i.discount_value,
+              i.prices_include_tax, COALESCE(NULLIF(i.locale, ''), c.language) AS language
+       FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
+       WHERE i.status = 'overdue'
+         AND i.deleted_at IS NULL
+         AND i.due_date IS NOT NULL
+         AND i.due_date <= ?
+         AND i.late_fee_blocked = 0
+         AND (i.late_fee_next_date IS NULL OR i.late_fee_next_date <= ?)
+         AND ${OPEN_AMOUNT} > 0`,
     )
     .all(graceDateStr, today) as EligibleInvoice[];
 
   let applied = 0;
   for (const inv of eligible) {
-    const base = inv.total;
-    const fee = type === "fixed" ? value : round2(base * (value / 100));
+    const fee = type === "fixed" ? value : round2(inv.base * (value / 100));
     if (fee <= 0) continue;
+    const language = (inv.language || s.locale || "en").slice(0, 2).toLowerCase();
+    const description = FEE_LINE[language] ?? FEE_LINE.en;
 
     db.transaction(() => {
       const feeId = crypto.randomBytes(16).toString("hex");
@@ -80,8 +99,8 @@ export function applyLateFees(): number {
       db.run(
         `INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price,
          unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-         VALUES (?, ?, NULL, 'Late payment fee', 1, ?, 'piece', NULL, 0, 0, ?, ?)`,
-        [feeId, inv.id, fee, fee, maxSort + 1],
+         VALUES (?, ?, NULL, ?, 1, ?, 'piece', NULL, 0, 0, ?, ?)`,
+        [feeId, inv.id, description, fee, fee, maxSort + 1],
       );
 
       const items = db
