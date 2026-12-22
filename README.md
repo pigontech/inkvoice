@@ -63,7 +63,7 @@ Inkvoice is open-source invoicing software under the MIT license that you host y
 - Plugins, such as the official Time Tracker
 
 **Deployment**
-- One container with one SQLite file, so a backup is a file copy (or a download from the app)
+- One container with one SQLite database: back it up with [one command](https://docs.inkvoice.app/guide/deployment#backups) while the app runs, or download it from the app
 - Guides for Docker, Docker Compose, Dokploy, Coolify, Unraid and Umbrel, with Nginx and Caddy examples
 - Dark mode and a responsive layout
 

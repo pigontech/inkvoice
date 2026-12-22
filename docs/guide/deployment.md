@@ -126,26 +126,56 @@ invoices.example.com {
 
 ## Backups
 
-The entire application state lives in a single SQLite file at `DATABASE_PATH` (default: `/app/data/invoice.db`). To back it up:
+All of your data lives in one SQLite database at `DATABASE_PATH` (default in the container: `/app/data/invoice.db`). While the app runs, the newest changes are in a second file next to it, `invoice.db-wal`, so a copy of `invoice.db` alone can miss them. Use the backup command instead. It writes a complete copy to a new file while the app runs, and never overwrites one.
+
+::: tip
+The command is in every version after 0.7.1. On an older one, download the database under **Settings → Data**, or [copy the files by hand](#copying-the-files-by-hand).
+:::
+
+With Docker, save this as `backup-inkvoice.sh` on the host:
 
 ```bash
-# Copy from a running container
-docker cp inkvoice:/app/data/invoice.db ./backup-$(date +%F).db
-
-# Or straight from the named volume. Plain `docker run` creates `invoice-data`;
-# Docker Compose prefixes it with the project name, so use `inkvoice_invoice-data`.
-# Check with: docker volume ls
-docker run --rm -v invoice-data:/data -v $(pwd):/backup \
-  alpine cp /data/invoice.db /backup/backup-$(date +%F).db
+#!/bin/sh
+set -eu
+file="inkvoice-$(date +%F-%H%M).db"
+trap 'docker exec inkvoice rm -f "/tmp/$file"' EXIT
+docker exec --user bun inkvoice bun run packages/backend/src/scripts/backup.ts "/tmp/$file"
+docker cp "inkvoice:/tmp/$file" "${1:-.}/"
 ```
 
-Schedule this with cron for automated backups. SQLite supports safe reads while the app is running.
+`inkvoice` is the name of the container. Docker Compose, Dokploy and Coolify pick another one, which `docker ps` shows. `sh backup-inkvoice.sh /srv/backups` puts the copy in that folder, and a line in the crontab of a user who may run `docker` does it every night:
+
+```
+15 3 * * * sh /srv/backup-inkvoice.sh /srv/backups
+```
+
+Without Docker, run this in the Inkvoice folder, with the same `DATABASE_PATH` as the app. Give the full path of the new file:
+
+```bash
+bun run backup "/srv/backups/inkvoice-$(date +%F).db"
+```
+
+The copy is the whole database, with everything the download in **Settings → Data** holds. Keep it as safe as the server: besides your customers' data it has the password hashes, the links that open invoices and the customer portal, and the addresses of your webhooks. What you set through environment variables, such as `JWT_SECRET` and the SMTP password, is not in it, so keep a copy of those too.
+
+### Copying the files by hand
+
+Stop the app first, then copy the whole data folder, so that `invoice.db`, `invoice.db-wal` and `invoice.db-shm` stay together:
+
+```bash
+# Plain `docker run` creates the volume `invoice-data`; Docker Compose prefixes
+# it with the project name, for example `inkvoice_invoice-data`.
+# Check with: docker volume ls
+docker stop inkvoice
+docker run --rm -v invoice-data:/data:ro -v "$(pwd)":/backup \
+  alpine cp -r /data "/backup/inkvoice-data-$(date +%F)"
+docker start inkvoice
+```
 
 ### Restore
 
 An owner can also download the database under **Settings → Data** and put it back there with **Restore from backup**, on the same install or on another one. A backup can be up to 500 MB. The current database stays in the data folder under the name `invoice.db.replaced-<date>`, so the disk needs room for both.
 
-A proxy in front has to let the whole file through. Nginx needs the `client_max_body_size` above; Caddy and Traefik have no limit unless you set one. Cloudflare takes at most 100 MB on its Free and Pro plans. For a larger database, stop the app, move `invoice.db`, `invoice.db-wal` and `invoice.db-shm` out of the data folder, copy the backup there as `invoice.db` and start the app again.
+A proxy in front has to let the whole file through. Nginx needs the `client_max_body_size` above; Caddy and Traefik have no limit unless you set one. Cloudflare takes at most 100 MB on its Free and Pro plans. For a larger database, stop the app, move `invoice.db`, `invoice.db-wal` and `invoice.db-shm` out of the data folder, copy the backup there as `invoice.db` and start the app again. If you copied the files by hand, put back all the ones that were there.
 
 ## Updating
 

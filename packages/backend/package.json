@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "NODE_ENV=development bun run --watch src/index.ts",
     "start": "bun run src/index.ts",
+    "backup": "bun run src/scripts/backup.ts",
     "test": "bun test"
   },
   "dependencies": {
