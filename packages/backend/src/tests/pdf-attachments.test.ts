@@ -306,7 +306,11 @@ describe("with Gotenberg", () => {
       expect((await post(`/api/v1/invoices/${first.id}/send`, {})).status).toBe(200);
       const number = getInvoice(first.id)!.invoice_number;
       expect(fileNames(sent[0])).toEqual([`${number}-zugferd.pdf`]);
-      expect(calls.length).toBe(0);
+      // The hybrid's visible layer goes through the renderer when one is
+      // configured; this fake answers with something unloadable, so the
+      // built-in layout comes out — but the template was rendered.
+      expect(calls.length).toBe(1);
+      expect(calls[0].html).toContain(number);
 
       sent.length = 0;
       const second = newInvoice();
@@ -314,6 +318,8 @@ describe("with Gotenberg", () => {
       expect(res.status).toBe(200);
       const secondNumber = getInvoice(second.id)!.invoice_number;
       expect(fileNames(sent[0])).toEqual([`${secondNumber}.pdf`, `${secondNumber}-zugferd.pdf`]);
+      // The plain PDF and the hybrid's visible layer each went to the renderer.
+      expect(calls.length).toBe(3);
     } finally {
       updateSettings({ einvoice_enabled: "false" });
     }

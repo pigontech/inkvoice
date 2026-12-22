@@ -27,8 +27,10 @@ import type { XmlInvoiceData } from "../xml/types";
 // Lightweight A4 renderer for the ZUGFeRD hybrid PDF. It embeds the Factur-X
 // CII XML as an associated file (PDF/A-3 "Alternative" relationship) while the
 // visible page stays simple (pdf-lib, no headless Chrome). The app's printable
-// HTML templates are deliberately untouched: this PDF is only produced per
-// customer when e-invoice emission is enabled.
+// HTML templates get their say through the optional template path: when a PDF
+// renderer is configured, the template-rendered invoice is stamped into the
+// hybrid instead (see stampRendererPdf and einvoice.service.ts); this layout
+// is the fallback whenever that path is unavailable or fails.
 // The file is PDF/A-3b, which ZUGFeRD and Factur-X require: the font is
 // embedded (a DejaVu Sans subset), an sRGB output intent is set, and the XMP
 // metadata carries the PDF/A identification plus the Factur-X extension schema
@@ -111,7 +113,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   pdf.setModificationDate(created);
 
   pdf.registerFontkit(fontkit);
-  const { font: ttf, icc } = assets();
+  const { font: ttf } = assets();
   const font = await pdf.embedFont(ttf, { subset: true });
   let page = pdf.addPage([PAGE_W, PAGE_H]);
   // Goes on at the top of a new page when the next `height` points don't fit.
@@ -320,18 +322,85 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   }
 
   // ---------- Embed Factur-X XML (PDF/A-3 associated file) ----------
-  const xmlFileName = input.xmlFileName || FACTURX_FILE_NAME;
+  await embedFacturXmlAndStampPdfA3(pdf, {
+    data,
+    facturXml,
+    xmlFileName: input.xmlFileName,
+    title,
+    subject,
+    created,
+  });
+
+  return { pdfBytes: await pdf.save(), pdfName: input.pdfName || `${data.invoice_number}.pdf` };
+}
+
+interface PdfA3Meta {
+  data: XmlInvoiceData;
+  /** Factur-X XML (CII) to embed as an associated file. */
+  facturXml: string;
+  /** Name used for the embedded file stream (default: factur-x.xml). */
+  xmlFileName?: string;
+  title: string;
+  subject: string;
+  created: Date;
+}
+
+/**
+ * Embeds the Factur-X XML as a PDF/A-3 associated file and stamps the PDF/A-3
+ * metadata (output intent, XMP with the Factur-X extension schema, trailer
+ * identifier). The built-in renderer draws its own pages and then calls this;
+ * the template path calls it on a renderer's output, so both end up as the
+ * same hybrid.
+ */
+async function embedFacturXmlAndStampPdfA3(pdf: PDFDocument, meta: PdfA3Meta): Promise<void> {
+  const { data, facturXml } = meta;
+  const isCredit = data.type === "credit_note";
+  const xmlFileName = meta.xmlFileName || FACTURX_FILE_NAME;
   await pdf.attach(utf8Bytes(facturXml), xmlFileName, {
     mimeType: "application/xml",
     description: `Factur-X ${isCredit ? "Gutschrift" : "Rechnung"} ${data.invoice_number}`,
-    creationDate: created,
-    modificationDate: created,
+    creationDate: meta.created,
+    modificationDate: meta.created,
     afRelationship: AFRelationship.Alternative,
   });
+  makePdfA3(pdf, {
+    title: meta.title,
+    subject: meta.subject,
+    created: meta.created,
+    icc: assets().icc,
+    xmlFileName,
+    fingerprint: facturXml,
+  });
+}
 
-  makePdfA3(pdf, { title, subject, created, icc, xmlFileName, fingerprint: facturXml });
-
-  return { pdfBytes: await pdf.save(), pdfName: input.pdfName || `${data.invoice_number}.pdf` };
+/**
+ * Stamps a renderer-produced PDF into the ZUGFeRD hybrid: the Factur-X XML as
+ * a PDF/A-3 associated file, the PDF/A-3 metadata, and a document info that
+ * tells the same story as the XMP. Throws when the renderer's output cannot
+ * be loaded as a PDF; the caller then falls back to the built-in renderer.
+ */
+export async function stampRendererPdf(input: {
+  data: XmlInvoiceData;
+  facturXml: string;
+  /** The visible layer: the renderer's PDF of the template-rendered invoice. */
+  pdfBytes: Uint8Array;
+  /** Name used for the embedded file stream (default: factur-x.xml). */
+  xmlFileName?: string;
+}): Promise<Uint8Array> {
+  const { data } = input;
+  const isCredit = data.type === "credit_note";
+  const created = new Date(Math.floor(Date.now() / 1000) * 1000);
+  const title = `${isCredit ? "Gutschrift" : "Rechnung"} ${data.invoice_number}`;
+  const subject = `${isCredit ? "Credit note" : "Invoice"} ${data.invoice_number}`;
+  const pdf = await PDFDocument.load(input.pdfBytes, { updateMetadata: false });
+  pdf.setTitle(title);
+  pdf.setSubject(subject);
+  pdf.setCreator("Inkvoice");
+  pdf.setProducer("Inkvoice");
+  pdf.setCreationDate(created);
+  pdf.setModificationDate(created);
+  await embedFacturXmlAndStampPdfA3(pdf, { ...input, title, subject, created });
+  return pdf.save();
 }
 
 // ---------- PDF/A-3b + Factur-X metadata ----------

@@ -887,7 +887,10 @@ invoices.post("/:id/einvoice/emit", requirePermission("invoices", "publish"), as
   }
 
   try {
-    const result = await emitEinvoice(id);
+    // The PDF stays out of the answer: as JSON its bytes take over ten times
+    // their size, and one a renderer printed can be many MB. Clients download
+    // it from /einvoices/:recordId/pdf.
+    const { pdf: _pdf, ...result } = await emitEinvoice(id);
     logActivity({
       action: "create",
       resource_type: "einvoice",
