@@ -23,6 +23,7 @@ import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { RecordTags } from "@/components/shared/RecordTags";
+import { SentRemindersCard } from "@/components/shared/SentRemindersCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -680,6 +681,8 @@ export default function QuoteView() {
           </div>
         </CardContent>
       </Card>
+
+      <SentRemindersCard about="quote" id={id!} />
 
       {quote.notes && (
         <Card>

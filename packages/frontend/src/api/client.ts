@@ -990,6 +990,8 @@ export const api = {
   deleteReminderRule: (id: string) => request(`/reminder-rules/${id}`, { method: "DELETE" }),
   getInvoiceReminders: (invoiceId: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${invoiceId}/reminders`),
+  getQuoteReminders: (quoteId: string) =>
+    request<{ success: boolean; data: any }>(`/quotes/${quoteId}/reminders`),
 
   // Reports
   getTaxSummary: (params?: Record<string, string>) => {

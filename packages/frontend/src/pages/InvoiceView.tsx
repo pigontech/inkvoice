@@ -37,6 +37,7 @@ import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
 import { RecordTags } from "@/components/shared/RecordTags";
+import { SentRemindersCard } from "@/components/shared/SentRemindersCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -837,6 +838,8 @@ export default function InvoiceView({ onBack }: Props) {
         recipients={invoice.recipients}
         onChanged={fetchInvoice}
       />
+
+      <SentRemindersCard about="invoice" id={id!} />
 
       {/* E-invoice (XRechnung / ZUGFeRD) */}
       {einvoiceEnabled && <EinvoicePanel invoiceId={id!} draft={invoice.status === "draft"} />}

@@ -22,6 +22,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
+import { usePlural } from "@/hooks/use-plural";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { addDaysIso, todayIso } from "@/lib/date";
@@ -31,8 +32,9 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 interface ReminderRule {
   id: string;
   name: string;
+  target: Target;
   days_offset: number;
-  type: "before_due" | "on_due" | "after_due";
+  type: "before_due" | "on_due" | "after_due" | "after_sent" | "before_expiry";
   view_condition: ViewCondition;
   email_subject: string;
   email_body: string;
@@ -45,7 +47,25 @@ interface ReminderRule {
 // client has or hasn't opened, so the wording can fit.
 type ViewCondition = "any" | "not_viewed" | "viewed";
 
+/** What a rule reminds about. It stays as created. */
+type Target = "invoice" | "quote";
+
 type RuleType = ReminderRule["type"];
+
+/** When a rule can send; the first one is what a new rule starts with. */
+const TYPES: Record<Target, RuleType[]> = {
+  invoice: ["before_due", "on_due", "after_due"],
+  quote: ["after_sent", "before_expiry"],
+};
+
+/** The keys of the default wording, which fits the timing. */
+const DEFAULT_TEXT: Record<RuleType, { subject: string; body: string }> = {
+  before_due: { subject: "default_subject", body: "default_body" },
+  on_due: { subject: "default_subject", body: "default_body" },
+  after_due: { subject: "default_subject_overdue", body: "default_body_overdue" },
+  after_sent: { subject: "default_subject_after_sent", body: "default_body_after_sent" },
+  before_expiry: { subject: "default_subject_before_expiry", body: "default_body_before_expiry" },
+};
 
 /** The workspace formats, so the preview shows amounts and dates as emails do. */
 export interface ReminderFormats {
@@ -56,6 +76,7 @@ export interface ReminderFormats {
 
 export function ReminderRulesCard({ formats = {} }: { formats?: ReminderFormats }) {
   const { t } = useTranslation();
+  const plural = usePlural();
   const [rules, setRules] = useState<ReminderRule[]>([]);
   const [editing, setEditing] = useState<ReminderRule | null>(null);
   const [creating, setCreating] = useState(false);
@@ -104,6 +125,9 @@ export function ReminderRulesCard({ formats = {} }: { formats?: ReminderFormats 
   };
 
   const offsetLabel = (rule: ReminderRule): string => {
+    if (rule.type === "after_sent" || rule.type === "before_expiry") {
+      return plural(`reminder_rules.days_${rule.type}`, rule.days_offset);
+    }
     if (rule.type === "on_due") return t("reminder_rules.on_due");
     if (rule.type === "before_due") {
       return t("reminder_rules.days_before_due", { days: String(rule.days_offset) });
@@ -116,6 +140,52 @@ export function ReminderRulesCard({ formats = {} }: { formats?: ReminderFormats 
     if (rule.view_condition === "viewed") return t("reminder_rules.audience_viewed_short");
     return null;
   };
+
+  const quoteRules = rules.filter((rule) => rule.target === "quote");
+
+  const list = (shown: ReminderRule[]) => (
+    <ul className="space-y-2">
+      {shown.map((rule) => (
+        <li
+          key={rule.id}
+          className="flex items-center justify-between gap-3 p-3 rounded-md border border-border bg-background/50"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium truncate">{rule.name}</span>
+              {!rule.is_active && (
+                <span className="text-[11px] text-muted-foreground border border-border rounded px-1 py-0.5">
+                  {t("common.inactive")}
+                </span>
+              )}
+            </div>
+            <div className="text-xs text-muted-foreground truncate">
+              {offsetLabel(rule)}
+              {audienceLabel(rule) ? ` · ${audienceLabel(rule)}` : ""} · {rule.email_subject}
+            </div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => setEditing(rule)}
+              aria-label={t("common.edit")}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => setDeletingId(rule.id)}
+              aria-label={t("common.delete")}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <>
@@ -133,48 +203,16 @@ export function ReminderRulesCard({ formats = {} }: { formats?: ReminderFormats 
           {rules.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("reminder_rules.empty")}</p>
           ) : (
-            <ul className="space-y-2">
-              {rules.map((rule) => (
-                <li
-                  key={rule.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-md border border-border bg-background/50"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium truncate">{rule.name}</span>
-                      {!rule.is_active && (
-                        <span className="text-[11px] text-muted-foreground border border-border rounded px-1 py-0.5">
-                          {t("common.inactive")}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-muted-foreground truncate">
-                      {offsetLabel(rule)}
-                      {audienceLabel(rule) ? ` · ${audienceLabel(rule)}` : ""} ·{" "}
-                      {rule.email_subject}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      onClick={() => setEditing(rule)}
-                      aria-label={t("common.edit")}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      onClick={() => setDeletingId(rule.id)}
-                      aria-label={t("common.delete")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-4">
+              {quoteRules.length < rules.length &&
+                list(rules.filter((rule) => rule.target !== "quote"))}
+              {quoteRules.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-medium text-muted-foreground">{t("quotes.title")}</h3>
+                  {list(quoteRules)}
+                </div>
+              )}
+            </div>
           )}
         </CardContent>
       </Card>
@@ -225,16 +263,13 @@ function ReminderRuleDialog({
   onSave: (data: Omit<ReminderRule, "id" | "created_at" | "updated_at">) => void | Promise<void>;
 }) {
   const { t } = useTranslation();
-  // The default wording, in the interface language: a reminder before or on
-  // the due date, or a notice once the invoice is overdue.
-  const defaults = (kind: RuleType) =>
-    kind === "after_due"
-      ? {
-          subject: t("reminder_rules.default_subject_overdue"),
-          body: t("reminder_rules.default_body_overdue"),
-        }
-      : { subject: t("reminder_rules.default_subject"), body: t("reminder_rules.default_body") };
+  // The default wording, in the interface language.
+  const defaults = (kind: RuleType) => ({
+    subject: t(`reminder_rules.${DEFAULT_TEXT[kind].subject}`),
+    body: t(`reminder_rules.${DEFAULT_TEXT[kind].body}`),
+  });
   const [name, setName] = useState(rule?.name ?? "");
+  const [target, setTarget] = useState<Target>(rule?.target ?? "invoice");
   const [type, setType] = useState<RuleType>(rule?.type ?? "before_due");
   const [days, setDays] = useState<number>(rule?.days_offset ?? 7);
   const [viewCondition, setViewCondition] = useState<ViewCondition>(rule?.view_condition ?? "any");
@@ -244,7 +279,7 @@ function ReminderRuleDialog({
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [active, setActive] = useState<boolean>(rule ? !!rule.is_active : true);
   const [saving, setSaving] = useState(false);
-  const { dirty } = useDirty({ name, type, days, viewCondition, subject, body, active });
+  const { dirty } = useDirty({ name, target, type, days, viewCondition, subject, body, active });
   const check = useFormValidation<{ name: string; subject: string; body: string }>({
     name: [required(t("validation.required", { field: t("reminder_rules.field_name") }))],
     subject: [required(t("validation.required", { field: t("reminder_rules.field_subject") }))],
@@ -259,6 +294,7 @@ function ReminderRuleDialog({
   useEffect(() => {
     const kind = rule?.type ?? "before_due";
     setName(rule?.name ?? "");
+    setTarget(rule?.target ?? "invoice");
     setType(kind);
     setDays(rule?.days_offset ?? 7);
     setViewCondition(rule?.view_condition ?? "any");
@@ -266,6 +302,11 @@ function ReminderRuleDialog({
     setBody(rule?.email_body ?? defaults(kind).body);
     setActive(rule ? !!rule.is_active : true);
   }, [rule, t]);
+
+  const changeTarget = (next: Target) => {
+    setTarget(next);
+    changeType(TYPES[next][0]);
+  };
 
   // Default wording that was not edited follows the timing, so an overdue
   // rule does not say "is due on".
@@ -284,14 +325,27 @@ function ReminderRuleDialog({
   const offset = type === "on_due" ? 0 : Math.max(1, Math.floor(days || 1));
   const dueDate = addDaysIso(today, type === "before_due" ? offset : -offset);
   const currency = formats.currency || "USD";
-  const sample: Record<string, string> = {
-    customer_name: t("reminder_rules.sample_customer"),
-    invoice_number: "INV-2026-0042",
-    amount_due: formatCurrency(750, currency, formats.number_format),
-    total: formatCurrency(1250, currency, formats.number_format),
-    due_date: formatDate(dueDate, formats.date_format),
-    viewed_date: formatDate(addDaysIso(today, -2), formats.date_format),
-  };
+  const customer_name = t("reminder_rules.sample_customer");
+  const total = formatCurrency(1250, currency, formats.number_format);
+  const sample: Record<string, string> =
+    target === "quote"
+      ? {
+          customer_name,
+          quote_number: "QT-2026-0007",
+          total,
+          valid_until: formatDate(
+            addDaysIso(today, type === "before_expiry" ? offset : 14),
+            formats.date_format,
+          ),
+        }
+      : {
+          customer_name,
+          invoice_number: "INV-2026-0042",
+          amount_due: formatCurrency(750, currency, formats.number_format),
+          due_date: formatDate(dueDate, formats.date_format),
+          total,
+          viewed_date: formatDate(addDaysIso(today, -2), formats.date_format),
+        };
   const fill = (text: string) =>
     text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => sample[key] ?? match);
 
@@ -301,9 +355,10 @@ function ReminderRuleDialog({
     try {
       await onSave({
         name: name.trim(),
+        target,
         type,
         days_offset: type === "on_due" ? 0 : Math.max(1, Math.floor(days || 1)),
-        view_condition: viewCondition,
+        view_condition: target === "quote" ? "any" : viewCondition,
         email_subject: subject.trim(),
         email_body: body,
         is_active: active ? 1 : 0,
@@ -322,6 +377,16 @@ function ReminderRuleDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
+          <FormField label={t("reminder_rules.field_target")}>
+            <NativeSelect
+              value={target}
+              onChange={(e) => changeTarget(e.target.value as Target)}
+              disabled={rule !== null}
+            >
+              <option value="invoice">{t("invoices.title")}</option>
+              <option value="quote">{t("quotes.title")}</option>
+            </NativeSelect>
+          </FormField>
           <FormField label={t("reminder_rules.field_name")} error={check.getError("name")} required>
             <Input
               value={name}
@@ -332,12 +397,14 @@ function ReminderRuleDialog({
               placeholder={t("reminder_rules.name_placeholder")}
             />
           </FormField>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[2fr_1fr] gap-3">
             <FormField label={t("reminder_rules.field_when")}>
               <NativeSelect value={type} onChange={(e) => changeType(e.target.value as RuleType)}>
-                <option value="before_due">{t("reminder_rules.before_due")}</option>
-                <option value="on_due">{t("reminder_rules.on_due")}</option>
-                <option value="after_due">{t("reminder_rules.after_due")}</option>
+                {TYPES[target].map((option) => (
+                  <option key={option} value={option}>
+                    {t(`reminder_rules.${option}`)}
+                  </option>
+                ))}
               </NativeSelect>
             </FormField>
             {type !== "on_due" && (
@@ -346,16 +413,18 @@ function ReminderRuleDialog({
               </FormField>
             )}
           </div>
-          <FormField label={t("reminder_rules.field_audience")}>
-            <NativeSelect
-              value={viewCondition}
-              onChange={(e) => setViewCondition(e.target.value as ViewCondition)}
-            >
-              <option value="any">{t("reminder_rules.audience_any")}</option>
-              <option value="not_viewed">{t("reminder_rules.audience_not_viewed")}</option>
-              <option value="viewed">{t("reminder_rules.audience_viewed")}</option>
-            </NativeSelect>
-          </FormField>
+          {target === "invoice" && (
+            <FormField label={t("reminder_rules.field_audience")}>
+              <NativeSelect
+                value={viewCondition}
+                onChange={(e) => setViewCondition(e.target.value as ViewCondition)}
+              >
+                <option value="any">{t("reminder_rules.audience_any")}</option>
+                <option value="not_viewed">{t("reminder_rules.audience_not_viewed")}</option>
+                <option value="viewed">{t("reminder_rules.audience_viewed")}</option>
+              </NativeSelect>
+            </FormField>
+          )}
           <FormField
             label={t("reminder_rules.field_subject")}
             error={check.getError("subject")}
@@ -384,14 +453,11 @@ function ReminderRuleDialog({
           </FormField>
           <FormField label={t("common.variables")} hint={t("common.tokens_hint")} group>
             <TokenChips
-              tokens={[
-                { token: "{{customer_name}}" },
-                { token: "{{invoice_number}}" },
-                { token: "{{amount_due}}" },
-                { token: "{{due_date}}" },
-                { token: "{{total}}" },
-                { token: "{{viewed_date}}", description: t("reminder_rules.viewed_date_token") },
-              ]}
+              tokens={Object.keys(sample).map((name) => ({
+                token: `{{${name}}}`,
+                description:
+                  name === "viewed_date" ? t("reminder_rules.viewed_date_token") : undefined,
+              }))}
               targets={[
                 {
                   ref: bodyRef,
