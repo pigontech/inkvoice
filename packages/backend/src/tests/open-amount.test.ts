@@ -565,6 +565,39 @@ describe("every total", () => {
     ]);
   });
 
+  test("the invoice list has the open amount of each invoice", async () => {
+    const customer_id = createCustomer({ name: "In The List" }).id;
+    const invoice = () => sentInvoice({ customer_id }).id;
+    const [whole, partly, both, full, yen] = [
+      invoice(),
+      invoice(),
+      invoice(),
+      invoice(),
+      sentInvoice({ customer_id, currency: "JPY" }).id,
+    ];
+    pay(partly, 150);
+    credit(both);
+    pay(both, 150);
+    const note = credit(full, 10);
+    pay(yen, 999.7);
+    const list = async (type: string) => {
+      const res = await call("GET", `/invoices?type=${type}&customer_id=${customer_id}`);
+      return Object.fromEntries(res.data.items.map((i: any) => [i.id, i.open_amount]));
+    };
+    expect(await list("invoice")).toEqual({
+      [whole]: 1000,
+      [partly]: 850,
+      [both]: 250,
+      [full]: 0,
+      [yen]: 0,
+    });
+    for (const id of [whole, partly, both, full, yen]) {
+      expect((await list("invoice"))[id]).toBe(open(id));
+    }
+    expect((await list("credit_note"))[note]).toBe(0);
+    expect((await call("GET", "/invoices?search=nobody")).data.items).toEqual([]);
+  });
+
   test("the aging export shows the open amount as the balance", async () => {
     const { id, invoice_number } = sentInvoice({ due_date: daysAgo(10) });
     credit(id);

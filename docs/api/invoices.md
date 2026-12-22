@@ -20,6 +20,8 @@ GET /api/v1/invoices
 | `page` | number | Page number |
 | `limit` | number | Items per page |
 
+Each invoice has its [`open_amount`](#get-invoice), `0` for a credit note.
+
 ## Count Invoices by Status
 
 ```

@@ -30,7 +30,7 @@ import { getBaseCurrency } from "./exchange-rate.service";
 import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
 import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } from "./line-taxes";
-import { OPEN_AMOUNT, openAmount } from "./open-amount";
+import { OPEN_AMOUNT, openAmount, openAmounts } from "./open-amount";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import {
   type Payment,
@@ -292,9 +292,9 @@ export function countInvoices(
   };
 }
 
-export function listInvoices(
-  params: InvoiceListParams,
-): PaginatedResponse<Invoice & { customer_name: string; tags: string[] }> {
+type InvoiceListItem = Invoice & { customer_name: string; open_amount: number; tags: string[] };
+
+export function listInvoices(params: InvoiceListParams): PaginatedResponse<InvoiceListItem> {
   const db = getDb();
 
   markOverdueInvoices();
@@ -326,20 +326,18 @@ export function listInvoices(
     )
     .all(...queryParams, limit, offset) as (Invoice & { customer_name: string })[];
 
-  const tags = getTagsForItems(
-    items.map((i) => i.id),
-    "invoice",
-  );
-  const taggedItems: (Invoice & { customer_name: string; tags: string[] })[] = items.map(
-    (item) => ({
-      ...item,
-      tags: tags.get(item.id) ?? [],
-    }),
-  );
+  const ids = items.map((i) => i.id);
+  const tags = getTagsForItems(ids, "invoice");
+  const open = openAmounts(ids);
+  const taggedItems: InvoiceListItem[] = items.map((item) => ({
+    ...item,
+    open_amount: open.get(item.id) ?? 0,
+    tags: tags.get(item.id) ?? [],
+  }));
 
   // Latest PEPPOL transmission state per invoice, for the list's network icon.
   if (items.length > 0) {
-    const byInvoice = getLatestPeppolStatuses(items.map((i) => i.id));
+    const byInvoice = getLatestPeppolStatuses(ids);
     for (const item of taggedItems) {
       (item as Invoice & { peppol_status?: string }).peppol_status = byInvoice.get(item.id);
     }

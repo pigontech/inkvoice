@@ -45,3 +45,13 @@ export function openAmount(
   const settled = (invoice.amount_paid || 0) + (invoice.cash_discount_applied || 0) + credited;
   return round2(outstandingBalance(invoice.total, settled, invoice.currency));
 }
+
+/** What is open on each of these invoices, in its own currency, by id. */
+export function openAmounts(invoiceIds: string[]): Map<string, number> {
+  if (invoiceIds.length === 0) return new Map();
+  const placeholders = invoiceIds.map(() => "?").join(",");
+  const rows = getDb()
+    .query(`SELECT i.id, ${OPEN_AMOUNT} AS open FROM invoices i WHERE i.id IN (${placeholders})`)
+    .all(...invoiceIds) as { id: string; open: number }[];
+  return new Map(rows.map((r) => [r.id, r.open]));
+}
