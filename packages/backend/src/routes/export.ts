@@ -1,7 +1,8 @@
 import { Database } from "bun:sqlite";
-import { existsSync, readFileSync, renameSync, rmSync, unlinkSync } from "node:fs";
+import { createReadStream, existsSync, openSync, renameSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
@@ -118,8 +119,19 @@ exportRoutes.get("/backup", (c) => {
  * `VACUUM INTO` so the backup is taken atomically without blocking writers
  * for long, and is a single-file copy that can be `cp`-ed back to disk to
  * restore.
+ *
+ * The copy is read from the disk while it is sent, so a database that files on
+ * invoices made large takes no memory. It loses its name as soon as it is open,
+ * and its space when the download has ended or was cut.
  */
 exportRoutes.get("/sqlite", (c) => {
+  const headers = {
+    "Content-Type": "application/octet-stream",
+    "Content-Disposition": `attachment; filename="inkvoice-${todayIso()}.db"`,
+  };
+  // Nobody reads the body of this one, so a copy would stay open.
+  if (c.req.method === "HEAD") return c.body(null, 200, headers);
+
   // Don't snapshot into the data dir — keep it in tmp so a stuck file can't
   // pollute the user's data directory if streaming fails.
   const tmpPath = join(tmpdir(), `inkvoice-snapshot-${process.pid}-${Date.now()}.db`);
@@ -133,11 +145,8 @@ exportRoutes.get("/sqlite", (c) => {
     }
     sanitizeSnapshot(tmpPath, c.get("user")?.sub ?? null);
 
-    const buf = readFileSync(tmpPath);
-
-    c.header("Content-Type", "application/octet-stream");
-    c.header("Content-Disposition", `attachment; filename="inkvoice-${todayIso()}.db"`);
-    return c.body(buf);
+    const copy = createReadStream(tmpPath, { fd: openSync(tmpPath, "r") });
+    return c.body(Readable.toWeb(copy) as unknown as ReadableStream, 200, headers);
   } catch (err) {
     return c.json(
       { success: false, error: err instanceof Error ? err.message : "Backup failed" },

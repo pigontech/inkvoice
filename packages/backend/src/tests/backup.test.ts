@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { once } from "node:events";
-import { existsSync, readdirSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { existsSync, fstatSync, readdirSync, readFileSync, rmSync, unlinkSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,6 +106,75 @@ describe("GET /export/sqlite", () => {
     const res = await app.request("/api/v1/export/sqlite");
     expect(res.status).toBe(401);
   });
+
+  describe("with a large database", () => {
+    /** Copies that still have a name, and those that are open without one. */
+    const named = () => readdirSync(tmpdir()).filter((f) => f.startsWith("inkvoice-snapshot-"));
+    const open = () =>
+      readdirSync("/dev/fd").filter((fd) => {
+        try {
+          const file = fstatSync(Number(fd));
+          return file.isFile() && file.nlink === 0 && file.size > 11 * MB;
+        } catch {
+          return false;
+        }
+      }).length;
+    const download = (init?: RequestInit) =>
+      app.request("/api/v1/export/sqlite", {
+        headers: { Authorization: `Bearer ${adminToken}` },
+        ...init,
+      });
+
+    beforeAll(() => {
+      getDb().run("INSERT INTO stored_files VALUES ('dl', 'application/pdf', ?, zeroblob(?))", [
+        11 * MB,
+        11 * MB,
+      ]);
+    });
+
+    afterAll(() => {
+      getDb().run("DELETE FROM stored_files");
+      getDb().run("VACUUM");
+    });
+
+    test("sends the copy in pieces, and it is gone when the download has ended", async () => {
+      const names = named();
+      const sizes: number[] = [];
+      for await (const piece of (await download()).body!) {
+        sizes.push(piece.length);
+        if (sizes.length === 1) expect([open(), named()]).toEqual([1, names]);
+      }
+      expect(sizes.reduce((sum, size) => sum + size, 0)).toBeGreaterThan(11 * MB);
+      expect(Math.max(...sizes)).toBeLessThan(MB);
+      await Bun.sleep(50);
+      expect(open()).toBe(0);
+    });
+
+    test("closes the copy when the download is cut", async () => {
+      const server = listen(app, { hostname: "127.0.0.1", port: 0 });
+      try {
+        const cut = new AbortController();
+        const res = await fetch(new URL("/api/v1/export/sqlite", server.url), {
+          headers: { Authorization: `Bearer ${adminToken}` },
+          signal: cut.signal,
+        });
+        await res.body!.getReader().read();
+        expect(open()).toBe(1);
+        cut.abort();
+        for (let i = 0; i < 100 && open() > 0; i++) await Bun.sleep(20);
+        expect(open()).toBe(0);
+      } finally {
+        await server.stop(true);
+      }
+    });
+
+    test("makes no copy for a HEAD request, which reads none", async () => {
+      const res = await download({ method: "HEAD" });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("application/octet-stream");
+      expect(open()).toBe(0);
+    });
+  });
 });
 
 describe("GET /export/backup", () => {
@@ -196,6 +265,7 @@ describe("GET /export/sqlite with a snapshot sanitizer", () => {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     expect(res.status).toBe(500);
+    expect(res.headers.get("content-disposition")).toBeNull();
     const head = new TextDecoder().decode(new Uint8Array(await res.arrayBuffer()).slice(0, 15));
     expect(head).not.toBe("SQLite format 3");
   });
