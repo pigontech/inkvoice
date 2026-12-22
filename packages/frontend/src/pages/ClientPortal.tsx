@@ -231,7 +231,7 @@ export default function ClientPortal() {
         {invoices.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">{t("portal.no_invoices")}</div>
         ) : (
-          <div className="rounded-lg border bg-card overflow-hidden">
+          <div className="rounded-lg border bg-card overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/50">
