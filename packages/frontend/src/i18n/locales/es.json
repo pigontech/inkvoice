@@ -2413,6 +2413,7 @@
     "error_browser": "Solo el titular de la cuenta puede gestionar esto, con la sesión iniciada en la aplicación web.",
     "error_demo": "Esto no se puede cambiar en la demo.",
     "error_changed": "Esto se cambió en otro lugar. Ahora ve el estado actual.",
+    "error_setup_over": "Esta configuración ha terminado y su clave ya no sirve. Elija «Activar» para obtener una nueva.",
     "user_turn_off": "Desactivar dos pasos",
     "user_off_title": "¿Desactivar la verificación en dos pasos de {{name}}?",
     "user_off_info": "Para quien ha perdido el teléfono y los códigos de recuperación. Bastará con su contraseña para iniciar sesión, así que asegúrese de que es realmente esa persona quien lo pide."

@@ -61,6 +61,7 @@ describe("twoFactorError", () => {
       refusal(403, "BROWSER_SESSION_ONLY"),
       refusal(403, "DEMO_TWO_FACTOR_OFF"),
       refusal(409, "TWO_FACTOR_ON"),
+      refusal(409, "SETUP_NOT_STARTED"),
       refusal(429),
     ].map((err) => twoFactorError(err, t));
     expect(new Set(texts).size).toBe(texts.length);

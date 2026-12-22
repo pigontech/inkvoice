@@ -2413,6 +2413,7 @@
     "error_browser": "Das kann nur die Person verwalten, der das Konto gehört, angemeldet in der Web-App.",
     "error_demo": "Das lässt sich in der Demo nicht ändern.",
     "error_changed": "Das wurde an anderer Stelle geändert. Sie sehen jetzt den aktuellen Stand.",
+    "error_setup_over": "Diese Einrichtung ist beendet, der Schlüssel gilt nicht mehr. Wählen Sie „Einschalten“, um einen neuen zu erhalten.",
     "user_turn_off": "Zwei-Faktor ausschalten",
     "user_off_title": "Zwei-Faktor-Authentifizierung für {{name}} ausschalten?",
     "user_off_info": "Für jemanden, der Telefon und Wiederherstellungscodes verloren hat. Zum Anmelden reicht dann das Passwort allein. Vergewissern Sie sich also, dass wirklich diese Person darum bittet."

@@ -149,7 +149,7 @@ only the `GET` works.
 | Route | Body | `data` in the response |
 |-------|------|------------------------|
 | `GET /api/v1/auth/two-factor` | | `enabled`, `enabled_at`, `recovery_codes_left` |
-| `POST /api/v1/auth/two-factor/setup` | `password` | `secret`, `otpauth_url` and `qr_code` (an image as a data URI). Counts only once it is confirmed; asking again gives a new key |
+| `POST /api/v1/auth/two-factor/setup` | `password` | `secret`, `otpauth_url` and `qr_code` (an image as a data URI). Counts only once it is confirmed, within 30 minutes and before the tenth wrong code; asking again gives a new key |
 | `POST /api/v1/auth/two-factor/enable` | `code` | `recovery_codes` (ten, shown only here) and `session_token` |
 | `POST /api/v1/auth/two-factor/recovery-codes` | `password`, `code` | `recovery_codes`, which replace the old ones |
 | `POST /api/v1/auth/two-factor/disable` | `password`, `code` | |
@@ -160,8 +160,8 @@ set as the cookie too. API tokens keep working.
 
 A wrong password or code answers `403` with `WRONG_PASSWORD` or `INVALID_CODE`,
 and `409` says that the state does not fit: `TWO_FACTOR_ON`, `TWO_FACTOR_OFF` or
-`SETUP_NOT_STARTED`. Wrong codes count towards the same `CODE_LOCKED` as when
-signing in.
+`SETUP_NOT_STARTED`, which also says that a setup has ended. Wrong codes count
+towards the same `CODE_LOCKED` as when signing in, except during the setup.
 
 ```
 DELETE /api/v1/users/:id/two-factor

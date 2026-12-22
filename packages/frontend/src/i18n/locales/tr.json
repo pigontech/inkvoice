@@ -2413,6 +2413,7 @@
     "error_browser": "Bunu yalnızca hesabın sahibi, web uygulamasına giriş yaparak yönetebilir.",
     "error_demo": "Bu, demoda değiştirilemez.",
     "error_changed": "Bu, başka bir yerde değiştirilmiş. Şimdi güncel durumu görüyorsunuz.",
+    "error_setup_over": "Bu kurulum sona erdi, anahtarı artık geçerli değil. Yenisini almak için “Aç” düğmesine basın.",
     "user_turn_off": "İki adımlı doğrulamayı kapat",
     "user_off_title": "{{name}} için iki adımlı doğrulama kapatılsın mı?",
     "user_off_info": "Telefonunu ve kurtarma kodlarını kaybeden biri içindir. Giriş için yalnızca şifresi yeterli olur, bu yüzden isteyenin gerçekten o kişi olduğundan emin olun."

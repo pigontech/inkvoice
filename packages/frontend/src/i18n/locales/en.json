@@ -2413,6 +2413,7 @@
     "error_browser": "Only the owner of the account can manage this, signed in to the web app.",
     "error_demo": "This can't be changed in the demo.",
     "error_changed": "This was changed somewhere else. You now see the current state.",
+    "error_setup_over": "This setup has ended and its key no longer works. Choose “Turn on” to get a new one.",
     "user_turn_off": "Turn off two-factor",
     "user_off_title": "Turn off two-factor authentication for {{name}}?",
     "user_off_info": "For somebody who lost their phone and recovery codes. Their password alone will be enough to sign in, so make sure the request really comes from them."

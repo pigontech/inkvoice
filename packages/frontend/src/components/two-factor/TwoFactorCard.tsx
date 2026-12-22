@@ -38,7 +38,7 @@ export function TwoFactorCard() {
     refresh();
   };
 
-  /** Turned on or off in another tab: close, and show how it is now. */
+  /** Turned on or off in another tab, or the setup ended: close, and show how it is now. */
   const onConflict = (err: unknown): boolean => {
     if (!(err instanceof ApiError) || err.status !== 409) return false;
     toast.error(twoFactorError(err, t));

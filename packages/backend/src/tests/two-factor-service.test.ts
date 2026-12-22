@@ -170,6 +170,43 @@ describe("turning it on", () => {
     expect(enableTwoFactor(other.id, appCode(second.secret)).ok).toBe(true);
   });
 
+  test("a setup ends after half an hour, and a new one starts over", async () => {
+    const other = await newUser();
+    const setup = startTwoFactorSetup(other)!;
+    wait(30 * MINUTE);
+    expect(enableTwoFactor(other.id, appCode(setup.secret))).toEqual({
+      ok: false,
+      reason: "not_started",
+    });
+    const again = startTwoFactorSetup(other)!;
+    wait(29 * MINUTE);
+    expect(enableTwoFactor(other.id, appCode(again.secret)).ok).toBe(true);
+  });
+
+  test("a setup ends with the tenth wrong code, and a new one counts from zero", async () => {
+    const other = await newUser();
+    const wrongTimes = (times: number) =>
+      Array.from({ length: times }, () => enableTwoFactor(other.id, "000"));
+    startTwoFactorSetup(other);
+    expect(wrongTimes(9)).toEqual(Array(9).fill({ ok: false, reason: "wrong" }));
+    const second = startTwoFactorSetup(other)!;
+    expect(wrongTimes(9)).toEqual(Array(9).fill({ ok: false, reason: "wrong" }));
+    expect(wrongTimes(1)).toEqual([{ ok: false, reason: "not_started" }]);
+    expect(enableTwoFactor(other.id, appCode(second.secret))).toEqual({
+      ok: false,
+      reason: "not_started",
+    });
+    expect(row("user_two_factor", other.id)).toEqual([]);
+  });
+
+  test("wrong codes of the setup don't count towards the lock", async () => {
+    const other = await newUser();
+    const setup = startTwoFactorSetup(other)!;
+    for (let i = 0; i < 9; i++) enableTwoFactor(other.id, "000");
+    expect(enableTwoFactor(other.id, appCode(setup.secret)).ok).toBe(true);
+    expect(checkTwoFactorCode(other.id, "000")).toEqual({ ok: false, reason: "wrong" });
+  });
+
   test("can't be started or confirmed again while it is on", () => {
     const before = row("user_two_factor");
     expect(startTwoFactorSetup(user)).toBeNull();

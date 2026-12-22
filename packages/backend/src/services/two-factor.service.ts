@@ -20,6 +20,9 @@ const RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const CHALLENGE_MAX_WRONG = 5;
 
+const SETUP_TTL_MS = 30 * 60 * 1000;
+const SETUP_MAX_WRONG = 10;
+
 const LOCK_AFTER_WRONG = 10;
 const FIRST_LOCK_MINUTES = 15;
 const LONGEST_LOCK_MINUTES = 24 * 60;
@@ -32,6 +35,7 @@ interface TwoFactorRow {
   failed_count: number;
   lock_count: number;
   locked_until: string | null;
+  created_at: string;
 }
 
 export type CodeCheck =
@@ -87,10 +91,15 @@ function openSecret(row: TwoFactorRow): Buffer | null {
 export function startTwoFactorSetup(user: { id: string; username: string }, host = "") {
   const secret = generateTotpSecret();
   const saved = getDb().run(
-    `INSERT INTO user_two_factor (user_id, secret) VALUES (?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET secret = excluded.secret, created_at = datetime('now')
+    `INSERT INTO user_two_factor (user_id, secret, created_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE
+     SET secret = excluded.secret, created_at = excluded.created_at, failed_count = 0
      WHERE enabled_at IS NULL`,
-    [user.id, encryptValue(secret.toString("hex"), secretPurpose(user.id))],
+    [
+      user.id,
+      encryptValue(secret.toString("hex"), secretPurpose(user.id)),
+      new Date().toISOString(),
+    ],
   );
   if (saved.changes === 0) return null;
   const url = otpauthUrl(secret, user.username, host);
@@ -98,8 +107,13 @@ export function startTwoFactorSetup(user: { id: string; username: string }, host
 }
 
 /**
- * Turns two-factor on with the first code from the app, and ends every other
- * way in that a password alone had opened: browser sessions and phones.
+ * Turns two-factor on with the first code from the app, and signs out every
+ * browser and phone, which a password alone had let in. API tokens stay: they
+ * belong to programs that can't enter a code, and their user can revoke them.
+ *
+ * A setup ends after half an hour or ten wrong codes. Else somebody at a
+ * signed-in browser could guess the code of one that was never finished, and
+ * get the recovery codes.
  */
 export function enableTwoFactor(
   userId: string,
@@ -109,18 +123,30 @@ export function enableTwoFactor(
   | { ok: false; reason: "not_started" | "already_on" | "wrong" } {
   const row = find(userId);
   if (row?.enabled_at) return { ok: false, reason: "already_on" };
-  const secret = row && openSecret(row);
+  if (!row || Date.now() - Date.parse(row.created_at) >= SETUP_TTL_MS) {
+    return { ok: false, reason: "not_started" };
+  }
+  const secret = openSecret(row);
   if (!secret) return { ok: false, reason: "not_started" };
-  const step = matchTotp(secret, normalize(code));
-  if (step === null) return { ok: false, reason: "wrong" };
 
   const db = getDb();
-  const recoveryCodes = db.transaction(() => {
-    db.run("UPDATE user_two_factor SET enabled_at = ?, last_used_step = ? WHERE user_id = ?", [
-      new Date().toISOString(),
-      step,
+  const step = matchTotp(secret, normalize(code));
+  if (step === null) {
+    if (row.failed_count + 1 >= SETUP_MAX_WRONG) {
+      db.run("DELETE FROM user_two_factor WHERE user_id = ?", [userId]);
+      return { ok: false, reason: "not_started" };
+    }
+    db.run("UPDATE user_two_factor SET failed_count = failed_count + 1 WHERE user_id = ?", [
       userId,
     ]);
+    return { ok: false, reason: "wrong" };
+  }
+
+  const recoveryCodes = db.transaction(() => {
+    db.run(
+      "UPDATE user_two_factor SET enabled_at = ?, last_used_step = ?, failed_count = 0 WHERE user_id = ?",
+      [new Date().toISOString(), step, userId],
+    );
     db.run("UPDATE users SET session_version = session_version + 1 WHERE id = ?", [userId]);
     revokeAllDeviceSessions(userId, "two_factor_enabled");
     return replaceRecoveryCodes(userId);

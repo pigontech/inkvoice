@@ -2413,6 +2413,7 @@
     "error_browser": "Seul le titulaire du compte peut gérer ceci, connecté à l'application web.",
     "error_demo": "Ceci ne peut pas être modifié dans la démo.",
     "error_changed": "Ceci a été modifié ailleurs. Vous voyez maintenant l'état actuel.",
+    "error_setup_over": "Cette configuration est terminée et sa clé n'est plus valable. Choisissez « Activer » pour en obtenir une nouvelle.",
     "user_turn_off": "Désactiver les deux facteurs",
     "user_off_title": "Désactiver l'authentification à deux facteurs de {{name}} ?",
     "user_off_info": "Pour une personne qui a perdu son téléphone et ses codes de récupération. Son mot de passe suffira pour se connecter, assurez-vous donc que c'est bien elle qui le demande."

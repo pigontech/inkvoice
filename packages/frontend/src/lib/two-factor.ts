@@ -56,8 +56,9 @@ export function twoFactorError(err: unknown, t: TFunction): string {
         return t("two_factor.error_demo");
       case "TWO_FACTOR_ON":
       case "TWO_FACTOR_OFF":
-      case "SETUP_NOT_STARTED":
         return t("two_factor.error_changed");
+      case "SETUP_NOT_STARTED":
+        return t("two_factor.error_setup_over");
     }
     if (err.status === 429) return t("two_factor.error_too_many");
   }
