@@ -124,6 +124,53 @@ it creates.
 | `default_quote_validity_days` | Days the quote is valid from its issue date, `1` to `365`. Empty for no end date. Anything else is rejected with `400`. |
 | `default_quote_notes` | The note the quote starts with. |
 
+### Automatic statements
+
+Emails customers their [account statement](./customers.md#account-statement) for
+the last full week, month or quarter.
+
+| Setting | Value |
+|---------|-------|
+| `statement_auto_enabled` | `"true"` or `"false"`. Off when never saved. |
+| `statement_auto_frequency` | `weekly`, `monthly` (the default) or `quarterly` |
+| `statement_auto_day` | The day they go out. For `weekly`, `1` (Monday) to `7`; otherwise the day of the month, `1` to `28`, which for `quarterly` is in the month after the quarter. `1` when never saved. |
+| `statement_auto_filter` | Who gets one: `open` (the default) for customers who owe something, `overdue` for those with an overdue invoice, `activity` for those with an invoice or a payment in the period |
+
+Any other value is rejected with `400`, and so is a day that does not fit the
+frequency. `statement_next_run_date` reports the next day they go out, or an
+empty string while the schedule is off. The server works it out, so a value sent
+here is ignored: it is always after today when the schedule is turned on or its
+day changes.
+
+```
+GET /api/v1/settings/statement-schedule
+```
+
+Reports who would get one if they went out now, when they go out next and how
+the latest run went. `frequency`, `day` and `filter` in the query try out other
+values without saving them.
+
+```json
+{
+  "success": true,
+  "data": {
+    "preview": { "from": "2026-11-01", "to": "2026-11-30", "customers": 12, "without_email": 1 },
+    "next_run": "2027-01-01",
+    "last_run": {
+      "date": "2026-12-01",
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "sent": 11,
+      "failed": 1,
+      "failed_customers": [{ "id": "9f1c...", "name": "Acme Corp" }]
+    }
+  }
+}
+```
+
+`last_run` is `null` before the first run, and `failed_customers` holds at most
+five.
+
 ## Tax Definitions
 
 ```

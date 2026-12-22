@@ -72,6 +72,9 @@ company and prints under the name on invoices, quotes and statements.
 `extra_emails` holds up to 10 more addresses, separated by commas. An invoice
 goes to the ones in its [`email_to`](./invoices.md#recipients). Leaving either
 field out of the body keeps the stored value; an empty string clears it.
+`statement_auto` (`true` or `false`, on for a new customer) says whether the
+customer gets [automatic statements](./settings.md#automatic-statements), and
+leaving it out keeps it too. It is returned as `1` or `0`.
 
 ## Delete Customer
 
@@ -111,7 +114,11 @@ With a PDF renderer (`features.pdf_download`), the same statement comes as a PDF
 `GET /api/v1/customers/:id/statement/pdf` with the same `from`/`to`; without one it answers
 `501`, as [an invoice's PDF](./invoices.md#download-pdf) does.
 
-Email the statement to the customer (inline HTML, no attachment):
+Its figures are those of the end of `to`: an invoice or a payment dated later
+does not count, in the aging summary either.
+
+Email the statement to the customer. The figures are in the email itself, and
+the PDF goes along when there is a renderer:
 
 ```
 POST /api/v1/customers/:id/statement/send
@@ -129,4 +136,40 @@ POST /api/v1/customers/:id/statement/send
 }
 ```
 
-Recipient defaults to the customer's email. Requires SMTP to be configured.
+Without `to_email` it goes to all of the customer's addresses: `email` as the
+recipient and `extra_emails` in CC. The addresses in the `email_bcc` setting get
+a hidden copy. It answers `400` when email is not set up or there is no address,
+and `502` when the mail server does not take it.
+
+### Sent Statements
+
+```
+GET /api/v1/customers/:id/statements
+```
+
+The last 20 statements emailed to the customer, by hand (`manual`) or by the
+schedule (`auto`), newest first:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "0c0f6a0be6a14b0f8f7f2f3f4f1d2a11",
+      "kind": "auto",
+      "period_from": "2026-11-01",
+      "period_to": "2026-11-30",
+      "sent_to": "billing@acme.com, office@acme.com",
+      "status": "sent",
+      "attempts": 1,
+      "error": null,
+      "created_at": "2026-12-01 06:00:00",
+      "sent_at": "2026-12-01 06:00:02"
+    }
+  ]
+}
+```
+
+`status` is `sending`, `sent` or `failed`, and `error` says why it failed. The
+error `interrupted` means the server stopped while sending, so the email may
+have arrived.

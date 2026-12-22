@@ -20,6 +20,7 @@ Manage your client directory. Each customer stores contact information and billi
 | **Leitweg-ID** | Official ID for public-sector (B2G) customers; forces XRechnung |
 | **Receiver ID / scheme** | E-invoice receiver identifier (XRechnung/PEPPOL), e.g. `DE:VAT`, `0204` |
 | **SIREN / SIRET** | French registration and establishment numbers, used for French e-invoicing |
+| **Automatic statements** | Whether the customer gets their statement when [statements go out on their own](#automatic-statements). On for every customer until you turn it off |
 | **Notes** | Internal notes about the customer |
 
 > E-invoice fields only appear in the form when the **E-invoice module** is enabled in Settings. See [E-Invoicing (E-Rechnung)](/features/e-invoicing). The German fields (Steuernummer, Leitweg-ID) show for customers in Germany and the French ones (SIREN, SIRET) for customers in France. A customer without a country gets the fields of your business's country, and a field that already holds a value always shows.
@@ -31,6 +32,42 @@ Clicking a customer shows:
 - Their full contact information
 - A summary of their invoice history (total invoiced, total paid, outstanding balance)
 - A list of all associated invoices
+- When their last account statement was emailed, for which period and to whom, and one that could not be sent
+
+## Account Statements
+
+**Statement** on a customer's page shows what they were charged and paid in a period, with the
+balance before and after it and how long the open part has been due. All of it is as of the last
+day of the period: an invoice or a payment dated later does not count.
+
+**Email statement** sends it to all of the customer's addresses, the main one as the recipient and
+the others in copy. When the server has a PDF renderer (see
+[PDF attachments](/guide/configuration#pdf-attachments)), the PDF goes along.
+
+### Automatic Statements
+
+Under **Settings > Reminders**, **Automatic statements** emails customers their statement for the
+last full week (Monday to Sunday), month or quarter, without anyone pressing send. It is off until
+you turn it on.
+
+- **How often** and the day: a day of the week, or a day of the month from 1 to 28. Quarterly
+  statements go out in the month after the quarter ends. The first ones go out on the next such
+  day, never on the day you turn it on.
+- **Who gets one**: customers who owe you money, only those with an overdue invoice, or everyone
+  with an invoice or a payment in the period. The first two leave out a customer who has paid
+  everything on the statement since.
+- Settings show how many customers would get one now, how many are left out because they have no
+  email address, and how the last run went.
+
+To leave a customer out, edit them and turn off **Automatic statements** under **Preferences**.
+
+Each customer gets a period once. If you already emailed them the statement for exactly that
+period, the schedule skips them. If the server was off on the day, they go out when it is back; after
+a longer break, only the latest period does. A long list goes out in batches of 100 an hour.
+
+An email that fails is tried again in the next two hourly runs. After that, the customer's page
+shows the error with a **Send again** button. If the server stopped while sending one, it is not
+sent again on its own, because it may have arrived.
 
 ## Batch Operations
 
