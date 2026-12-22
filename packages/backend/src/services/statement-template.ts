@@ -22,7 +22,7 @@ export const STATEMENT_TEMPLATE = `<!doctype html>
   table { width: 100%; border-collapse: collapse; }
   .txns th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #888; border-bottom: 2px solid #e5e5e5; padding: 8px 6px; }
   .txns td { padding: 8px 6px; border-bottom: 1px solid #f0f0f0; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .txns .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .row-opening td, .row-closing td { font-weight: 700; background: #fafafa; }
   .row-closing td { border-top: 2px solid #e5e5e5; font-size: 14px; }
   .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #888; margin: 28px 0 8px; }
