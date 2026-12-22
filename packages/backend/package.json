@@ -6,6 +6,7 @@
     "dev": "NODE_ENV=development bun --env-file=../../.env --env-file=.env --env-file=.env.local run --watch src/index.ts",
     "start": "bun --env-file=../../.env --env-file=.env --env-file=.env.local run src/index.ts",
     "backup": "bun --env-file=../../.env --env-file=.env --env-file=.env.local run src/scripts/backup.ts",
+    "db:reset": "bun --env-file=../../.env --env-file=.env --env-file=.env.local run ../../scripts/db-reset.ts",
     "test": "bun test"
   },
   "dependencies": {

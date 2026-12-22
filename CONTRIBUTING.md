@@ -21,7 +21,7 @@ bun run dev:frontend
 
 Default login: `admin` / `changeme` (or whatever you set in `.env`).
 
-The SQLite file lives at `./data/invoice.db` by default. Delete it any time and restart to wipe state. `bun run db:reset` re-seeds the dev DB with realistic demo data (5 customers, 25 invoices across statuses).
+The SQLite file lives at `packages/backend/data/invoice.db` by default: a relative `DATABASE_PATH` counts from `packages/backend`, where the app runs. Stop the server and delete the file, with the `-wal` and `-shm` files next to it, to start over. `bun run db:reset` deletes the same database, fills a new one with realistic demo data and prints its path.
 
 ## Running checks
 

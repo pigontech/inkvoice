@@ -6,11 +6,14 @@ import { runMigrations } from "../packages/backend/src/database/migrations";
 import { seed, seedDemoData } from "../packages/backend/src/database/seed";
 import "../packages/backend/src/plugins"; // registers official plugins so their migrations run
 import { runPluginMigrations } from "../packages/backend/src/plugins/runner";
+import { getEnv } from "../packages/backend/src/utils/env";
 
 // A dev tool: the throwaway admin/changeme login and dev JWT key are fine here.
 process.env.NODE_ENV ??= "development";
 
-const dbPath = process.env.DATABASE_PATH ?? resolve(import.meta.dir, "..", "data", "invoice.db");
+// Run it with `bun run db:reset`: that starts it in packages/backend with the
+// .env files of the app, so this is the database the app opens.
+const dbPath = resolve(getEnv().DATABASE_PATH);
 
 for (const suffix of ["", "-shm", "-wal"]) {
   const f = dbPath + suffix;
