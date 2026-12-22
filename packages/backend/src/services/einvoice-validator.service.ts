@@ -246,16 +246,22 @@ export function vatRoundingIssue(data: XmlInvoiceData, profileId?: string): Einv
     expected: round2(group.taxable * (group.rate / 100)).toFixed(2),
   };
   const reason = `The VAT at ${params.rate}% is ${params.stated}, but an e-invoice needs ${params.expected} (the rate times the net total), and a difference of ${limit.toFixed(2)} or more is rejected. It comes from rounding the VAT on every line.`;
+  // Where e-invoices are mandatory, the correction has to be one too, so sending
+  // without it is only for the sales that don't need one.
   if (data.type === "credit_note") {
+    const split =
+      limit === 1
+        ? " Otherwise, credit the lines in two or more credit notes, so that the difference in each stays below 1.00."
+        : "";
     return error(
       "vat_rounding_credit_note",
-      `${reason} A credit note is calculated like its invoice, so that it reverses what was charged. Send it without the e-invoice. [${rule}]`,
+      `${reason} A credit note is calculated like its invoice, so that it reverses what was charged. Send it without the e-invoice only if this sale doesn't need one.${split} [${rule}]`,
       params,
     );
   }
   return error(
     "vat_rounding",
-    `${reason} If the invoice is still a draft, open it and save it again. If it has been issued, send it without the e-invoice, or credit it in full and issue a new one. [${rule}]`,
+    `${reason} If the invoice is still a draft, open it and save it again. If it has been issued, correct it as your country's rules require, usually with a credit note for the full amount and a new invoice. Send it without the e-invoice only if this sale doesn't need one. [${rule}]`,
     params,
   );
 }

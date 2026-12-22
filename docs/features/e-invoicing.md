@@ -65,12 +65,14 @@ the e-invoice.
 
 **VAT adds up per rate.** The VAT of an e-invoice has to be the rate times the net total, and a
 difference of 1.00 or more is rejected. Invoices are calculated that way. Older ones had their VAT
-rounded on every line, which can add up to that much on a long invoice (about 170 lines or more):
+rounded on every line, which can add up to that much on a long invoice (about 160 lines or more):
 such an invoice gets no e-invoice, and the panel and the send dialog say why. Open a draft and save
-it again to fix it. An issued invoice keeps its amounts: send it without the e-invoice, or credit it
-in full and issue a new one. A credit note keeps the rounding of its invoice, so it gets no
-e-invoice either. With tax-inclusive prices the VAT is what the gross total contains, which can be a
-cent away from the rate times the net total. That is allowed.
+it again to fix it. An issued invoice keeps its amounts: correct it as your country's rules require,
+usually with a credit note for the full amount and a new invoice. A credit note keeps the rounding
+of its invoice, so it can get no e-invoice either: credit the lines in two or more credit notes, so
+that the difference in each stays below 1.00. Send either one without the e-invoice only if the sale
+doesn't need one. With tax-inclusive prices the VAT is what the gross total contains, which can be a
+cent away from the rate times the net total. E-invoice checks accept that.
 
 Missing or malformed fields do not block emission (sending over PEPPOL does block on errors);
 they are listed as errors and warnings in the e-invoice panel after **Create**. The send dialog
