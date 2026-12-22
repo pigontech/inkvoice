@@ -1,6 +1,6 @@
 import { todayIso } from "../../utils/date";
 import { getEnv } from "../../utils/env";
-import { logUnrecordedGatewayPayment, recordPayment } from "../payment.service";
+import { logUnrecordedGatewayPayment, PAYPAL_NOTE, recordPayment } from "../payment.service";
 import { BY_CLIENT, paymentMade } from "../payment-follow-up.service";
 import type { CheckoutContext, PaymentGateway, WebhookRequest, WebhookResult } from "./types";
 
@@ -184,7 +184,7 @@ export const paypalGateway: PaymentGateway = {
         payment_date: todayIso(),
         method: "card",
         reference: result.captureId,
-        notes: "Paid via PayPal",
+        notes: PAYPAL_NOTE,
       });
     } catch (err) {
       // Same capture id already booked (a redelivery that raced the first):
@@ -205,7 +205,7 @@ export const paypalGateway: PaymentGateway = {
       });
       return { handled: true, recorded: false };
     }
-    paymentMade({ invoiceId, settled: recorded.settled }, BY_CLIENT);
+    paymentMade({ invoiceId, payment: recorded.data, settled: recorded.settled }, BY_CLIENT);
     return { handled: true, recorded: true };
   },
 };

@@ -47,7 +47,8 @@ export function getAllSettings(): Record<string, string> {
 }
 
 // What everyone who works in the app needs from Settings: the currency, the
-// formats, and what a new invoice or quote starts with. GET /settings is for
+// formats, what a new invoice or quote starts with, and whether a recorded
+// payment emails the customer unless they say otherwise. GET /settings is for
 // owners and Admins, so the other roles read these. Documents print most of
 // them anyway; never add a credential or anything only an admin should see.
 const WORKSPACE_DEFAULTS = [
@@ -63,6 +64,7 @@ const WORKSPACE_DEFAULTS = [
   "default_notes",
   "default_quote_validity_days",
   "default_quote_notes",
+  "payment_confirmation_enabled",
 ] as const;
 
 /** The settings every signed-in user may read, as stored. */

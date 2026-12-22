@@ -154,7 +154,7 @@ function documentPreheader(
   return `${total} ${currency}${dateWords ? `, ${dateWords}` : ""}.${link ? " View it online." : ""}`;
 }
 
-type EmailKind = "invoice" | "quote";
+type EmailKind = "invoice" | "quote" | "payment";
 type RenderedEmail = { subject: string; html: string; text: string };
 
 /** The settings that hold a saved email template for each kind of email. */
@@ -163,6 +163,8 @@ export const EMAIL_TEMPLATE_KEYS = [
   "invoice_email_body",
   "quote_email_subject",
   "quote_email_body",
+  "payment_email_subject",
+  "payment_email_body",
 ] as const;
 
 // Saved subjects and bodies are plain-text templates: no HTML escaper (which
@@ -358,6 +360,229 @@ export function reminderEmail(ctx: ReminderEmailContext): RenderedEmail {
     .filter(Boolean)
     .join("\n\n");
   return { subject: ctx.subject, html, text };
+}
+
+interface PaymentTexts {
+  subject: string;
+  heading: string;
+  greeting: string;
+  thanks: string;
+  attached: string;
+  amount: string;
+  date: string;
+  method: string;
+  total: string;
+  discount: string;
+  open: string;
+  settled: string;
+  view_invoice: string;
+  /** The ways to pay, in the app's own words. One that says nothing, such as "other", is left out. */
+  methods: Record<string, string>;
+}
+
+/** The payment confirmation in each language, with {number} and {customer} to fill in. */
+export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
+  en: {
+    subject: "We received your payment for invoice {number}",
+    heading: "Payment received",
+    greeting: "Hi {customer},",
+    thanks: "Thank you. We received your payment for invoice {number}.",
+    attached: "The invoice is attached.",
+    amount: "Amount received",
+    date: "Date",
+    method: "Method",
+    total: "Invoice total",
+    discount: "Early payment discount",
+    open: "Still open",
+    settled: "The invoice is paid in full.",
+    view_invoice: "View invoice",
+    methods: {
+      bank_transfer: "Bank transfer",
+      cash: "Cash",
+      card: "Card",
+      check: "Check",
+      direct_debit: "Direct debit",
+      credit: "Customer credit",
+      paypal: "PayPal",
+    },
+  },
+  tr: {
+    subject: "{number} numaralı faturanın ödemesi alındı",
+    heading: "Ödemeniz alındı",
+    greeting: "Merhaba {customer},",
+    thanks: "Teşekkür ederiz. {number} numaralı fatura için ödemenizi aldık.",
+    attached: "Fatura ektedir.",
+    amount: "Alınan tutar",
+    date: "Tarih",
+    method: "Ödeme yöntemi",
+    total: "Fatura toplamı",
+    discount: "Erken ödeme indirimi",
+    open: "Kalan tutar",
+    settled: "Faturanın tamamı ödendi.",
+    view_invoice: "Faturayı görüntüle",
+    methods: {
+      bank_transfer: "Banka transferi",
+      cash: "Nakit",
+      card: "Kredi kartı",
+      check: "Çek",
+      direct_debit: "Otomatik ödeme",
+      credit: "Alacak bakiyesi",
+      paypal: "PayPal",
+    },
+  },
+  de: {
+    subject: "Ihre Zahlung zur Rechnung {number} ist eingegangen",
+    heading: "Zahlung eingegangen",
+    greeting: "Hallo {customer},",
+    thanks: "vielen Dank. Wir haben Ihre Zahlung zur Rechnung {number} erhalten.",
+    attached: "Die Rechnung liegt dieser E-Mail bei.",
+    amount: "Erhaltener Betrag",
+    date: "Datum",
+    method: "Zahlungsart",
+    total: "Rechnungsbetrag",
+    discount: "Skonto",
+    open: "Noch offen",
+    settled: "Die Rechnung ist vollständig bezahlt.",
+    view_invoice: "Rechnung ansehen",
+    methods: {
+      bank_transfer: "Überweisung",
+      cash: "Bar",
+      card: "Karte",
+      check: "Scheck",
+      direct_debit: "Lastschrift",
+      credit: "Guthaben",
+      paypal: "PayPal",
+    },
+  },
+  es: {
+    subject: "Hemos recibido su pago de la factura {number}",
+    heading: "Pago recibido",
+    greeting: "Hola, {customer}:",
+    thanks: "Gracias. Hemos recibido su pago de la factura {number}.",
+    attached: "Adjuntamos la factura.",
+    amount: "Importe recibido",
+    date: "Fecha",
+    method: "Forma de pago",
+    total: "Total de la factura",
+    discount: "Descuento por pronto pago",
+    open: "Pendiente",
+    settled: "La factura está pagada por completo.",
+    view_invoice: "Ver factura",
+    methods: {
+      bank_transfer: "Transferencia bancaria",
+      cash: "Efectivo",
+      card: "Tarjeta",
+      check: "Cheque",
+      direct_debit: "Adeudo directo",
+      credit: "Saldo a favor",
+      paypal: "PayPal",
+    },
+  },
+  fr: {
+    subject: "Nous avons bien reçu votre paiement de la facture {number}",
+    heading: "Paiement reçu",
+    greeting: "Bonjour {customer},",
+    thanks: "Merci. Nous avons bien reçu votre paiement pour la facture {number}.",
+    attached: "La facture est jointe à cet e-mail.",
+    amount: "Montant reçu",
+    date: "Date",
+    method: "Mode de paiement",
+    total: "Total de la facture",
+    discount: "Remise pour paiement anticipé",
+    open: "Reste à payer",
+    settled: "La facture est entièrement réglée.",
+    view_invoice: "Voir la facture",
+    methods: {
+      bank_transfer: "Virement bancaire",
+      cash: "Espèces",
+      card: "Carte",
+      check: "Chèque",
+      direct_debit: "Prélèvement",
+      credit: "Crédit client",
+      paypal: "PayPal",
+    },
+  },
+};
+
+interface PaymentConfirmationEmailContext {
+  company_name: string;
+  customer_name: string;
+  invoice_number: string;
+  /** Amounts and the date are formatted; an amount carries its currency. */
+  amount_paid: string;
+  payment_date: string;
+  /** A key of `PaymentTexts.methods`. */
+  method: string;
+  total: string;
+  /** The early-payment discount, when one was given. */
+  discount: string | null;
+  amount_due: string;
+  /** Nothing is left open. */
+  settled: boolean;
+  currency: string;
+  public_url: string | null;
+  /** The invoice's, the customer's or the workspace's language. */
+  locale?: string | null;
+}
+
+/**
+ * The email that tells a customer their payment arrived: the amount, when and
+ * how it came in, and what is still open. A subject and body saved as
+ * `payment_email_subject` and `payment_email_body` take its place.
+ */
+export function paymentConfirmationEmail(ctx: PaymentConfirmationEmailContext): RenderedEmail {
+  const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
+  const footer = getSetting("email_footer_text") || "";
+  const lang = emailLanguage(ctx.locale);
+  const L = PAYMENT_TEXTS[lang];
+  const values = { number: ctx.invoice_number, customer: ctx.customer_name };
+  const subject = fill(L.subject, values);
+  const method = L.methods[ctx.method] ?? "";
+  const rows = [
+    [L.date, ctx.payment_date],
+    [L.method, method],
+    [L.total, ctx.total],
+    [L.discount, ctx.discount],
+    [L.open, ctx.settled ? "" : ctx.amount_due],
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+  const outcome = ctx.settled ? L.settled : `${L.open}: ${ctx.amount_due}.`;
+  const words = [fill(L.greeting, values), fill(L.thanks, values)];
+
+  const html = emailDocument({
+    lang,
+    title: subject,
+    preheader: `${L.amount}: ${ctx.amount_paid}. ${outcome}`,
+    header: businessHeader(esc(fromName)),
+    body: [
+      eyebrow(esc(ctx.invoice_number)),
+      heading(esc(L.heading)),
+      ...words.map((text) => paragraph(esc(text))),
+      amountPanel(
+        esc(L.amount),
+        esc(ctx.amount_paid),
+        "",
+        rows.map(([label, value]) => [esc(label), esc(value)]),
+      ),
+      ctx.settled ? paragraph(esc(L.settled)) : "",
+      button(esc(L.view_invoice), ctx.public_url, { top: 0, space: 8 }),
+    ].join(""),
+    footer: businessFooter(footer),
+  });
+  const text = [
+    ...words,
+    [[L.amount, ctx.amount_paid], ...rows].map(([label, value]) => `${label}: ${value}`).join("\n"),
+    ctx.settled ? L.settled : "",
+    ctx.public_url ? `${L.view_invoice}: ${ctx.public_url}` : "",
+    footer ? `---\n${footer}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return withSavedTemplate(
+    "payment",
+    { subject, html, text },
+    { ...ctx, payment_method: method, from_name: fromName, footer },
+  );
 }
 
 interface StatementEmailContext {

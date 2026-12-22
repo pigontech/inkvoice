@@ -10,6 +10,7 @@ import { getDb } from "../../database/connection";
 import { recordPayment } from "../../services/payment.service";
 import {
   BY_SYSTEM,
+  type FollowUpOptions,
   type PaidBy,
   type PaymentMade,
   paymentMade,
@@ -60,6 +61,7 @@ const MAX_NUMBER_PARTS = 8;
 export function importCamt(
   xmlText: string,
   by: PaidBy = BY_SYSTEM,
+  followUp: FollowUpOptions = {},
 ): ImportResult | { error: string } {
   const parsed = parseCamt053(xmlText);
   if ("error" in parsed) return parsed;
@@ -68,7 +70,7 @@ export function importCamt(
   const invoices = payableInvoices();
   const made: PaymentMade[] = [];
   for (const txn of parsed.transactions) rows.push(importTransaction(txn, invoices, made));
-  paymentMade(made, by);
+  paymentMade(made, by, followUp);
   return { rows, paid: made.length };
 }
 
@@ -161,7 +163,7 @@ function importTransaction(
       reason: result.error,
     };
   }
-  made.push({ invoiceId: invoice.id, settled: result.settled });
+  made.push({ invoiceId: invoice.id, payment: result.data, settled: result.settled });
   invoice.balance = 0;
   return { ...base, status: "paid", invoice_number: invoice.invoice_number, reason: null };
 }

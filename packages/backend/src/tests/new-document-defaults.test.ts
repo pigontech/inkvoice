@@ -109,6 +109,8 @@ describe("GET /workspace-defaults", () => {
       "default_notes",
       "default_quote_validity_days",
       "default_quote_notes",
+      "payment_confirmation_enabled",
+      "email_configured",
     ]);
     expect(Object.keys(data).filter((key) => !allowed.has(key))).toEqual([]);
     expect((await read("/settings", "Accountant")).status).toBe(403);

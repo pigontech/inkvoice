@@ -136,6 +136,9 @@ const ALLOWED_SETTINGS = new Set([
   "invoice_email_body",
   "quote_email_subject",
   "quote_email_body",
+  "payment_confirmation_enabled",
+  "payment_email_subject",
+  "payment_email_body",
   "late_fee_enabled",
   "late_fee_type",
   "late_fee_value",
@@ -370,6 +373,13 @@ settings.put("/", async (c) => {
         400,
       );
     }
+  }
+
+  if (!["true", "false", undefined].includes(filtered.payment_confirmation_enabled)) {
+    return c.json(
+      { success: false, error: 'Setting "payment_confirmation_enabled" must be "true" or "false"' },
+      400,
+    );
   }
 
   // The statement schedule emails customers, so all of it has to make sense

@@ -31,6 +31,11 @@ import {
 import { invoiceEmailDraft, sendInvoiceEmail } from "../services/invoice-send.service";
 import { dispatchEvent } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
+import {
+  confirmPayment,
+  listConfirmations,
+  sendPaymentConfirmation,
+} from "../services/payment-confirmation.service";
 import { type PaidBy, type PaymentMade, paymentMade } from "../services/payment-follow-up.service";
 import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
@@ -53,6 +58,26 @@ const invoices = new Hono();
 
 /** The signed-in user, as the activity log names them. */
 const signedIn = (c: Context): PaidBy => ({ id: c.get("userId"), name: c.get("user")?.username });
+
+/**
+ * Whether to email the customer that their payment arrived. Left out, the
+ * workspace's setting decides. Asking for it needs what sending an invoice does.
+ */
+const sendConfirmation = z.boolean().optional();
+const maySendConfirmation = (c: Context, send: boolean | undefined) =>
+  !send || hasPermission(c.get("user"), "invoices", "publish");
+
+/**
+ * What follows one payment a person recorded, for the answer: how the
+ * confirmation they asked for went, or nothing when they didn't.
+ */
+async function followPayment(c: Context, made: PaymentMade, send: boolean | undefined) {
+  const origin = publicOrigin(c) || undefined;
+  // The one asked for is sent here, so that the answer can say how it went.
+  paymentMade(made, signedIn(c), { confirm: send === undefined ? undefined : false, origin });
+  if (!send) return {};
+  return { confirmation: made.payment && (await confirmPayment(made.payment, origin)) };
+}
 
 invoices.get("/", requirePermission("invoices", "read"), (c) => {
   const status = c.req.query("status");
@@ -140,6 +165,7 @@ invoices.post("/trash/batch", requirePermission("invoices", "delete"), async (c)
 const batchSchema = z.object({
   ids: z.array(z.string().min(1)).min(1),
   action: z.enum(["delete", "mark-paid", "mark-sent", "void"]),
+  send_confirmation: sendConfirmation,
 });
 
 // The same permission each action needs on its single-invoice route.
@@ -153,7 +179,11 @@ const BATCH_PERMISSION = {
 invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
   const body = await c.req.json();
   const parsed = batchSchema.parse(body);
-  if (!hasPermission(c.get("user"), "invoices", BATCH_PERMISSION[parsed.action])) {
+  const { action, send_confirmation } = parsed;
+  if (
+    !hasPermission(c.get("user"), "invoices", BATCH_PERMISSION[action]) ||
+    (action === "mark-paid" && !maySendConfirmation(c, send_confirmation))
+  ) {
     return c.json({ success: false, error: "Forbidden" }, 403);
   }
   const errors: { id: string; reason: string }[] = [];
@@ -170,10 +200,10 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
           errors.push({ id, reason: result.error || "Cannot delete" });
         }
       } else if (parsed.action === "mark-paid") {
-        const result = invoiceService.markPaid(id);
+        const result = invoiceService.settleInvoice(id);
         if (result) {
           succeeded++;
-          paid.push({ invoiceId: id, settled: true });
+          paid.push({ invoiceId: id, payment: result.payment, settled: true });
         } else {
           errors.push({ id, reason: "Invoice not found or cannot be marked paid" });
         }
@@ -196,7 +226,10 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
       errors.push({ id, reason: "Unexpected error" });
     }
   }
-  paymentMade(paid, signedIn(c));
+  paymentMade(paid, signedIn(c), {
+    confirm: send_confirmation,
+    origin: publicOrigin(c) || undefined,
+  });
 
   return c.json({ success: true, data: { succeeded, failed: errors.length, errors } });
 });
@@ -609,13 +642,23 @@ invoices.post("/:id/void", requirePermission("invoices", "void"), async (c) => {
   return c.json({ success: true, data: invoice });
 });
 
+const markPaidSchema = z.object({ send_confirmation: sendConfirmation });
+
 invoices.post("/:id/mark-paid", requirePermission("invoices", "update"), async (c) => {
-  const invoice = invoiceService.markPaid(c.req.param("id"));
-  if (!invoice) {
+  // The body is optional.
+  const body = await c.req.json().catch(() => null);
+  const { send_confirmation } = markPaidSchema.parse(body ?? {});
+  if (!maySendConfirmation(c, send_confirmation)) {
+    return c.json({ success: false, error: "Forbidden" }, 403);
+  }
+  const paid = invoiceService.settleInvoice(c.req.param("id"));
+  if (!paid) {
     return c.json({ success: false, error: "Invoice not found or cannot be marked paid" }, 404);
   }
-  paymentMade({ invoiceId: invoice.id, settled: true }, signedIn(c));
-  return c.json({ success: true, data: invoice });
+  const { invoice, payment } = paid;
+  const made = { invoiceId: invoice.id, payment, settled: true };
+  const followUp = await followPayment(c, made, send_confirmation);
+  return c.json({ success: true, data: invoice, ...followUp });
 });
 
 invoices.post("/:id/mark-complete", requirePermission("invoices", "update"), (c) => {
@@ -750,24 +793,49 @@ const paymentSchema = z.object({
   reference: z.string().max(255).optional(),
   notes: z.string().max(1000).optional(),
   apply_cash_discount: z.boolean().optional(),
+  send_confirmation: sendConfirmation,
 });
 
 invoices.post("/:id/payments", requirePermission("invoices", "update"), async (c) => {
   const body = await c.req.json();
-  const parsed = paymentSchema.parse(body);
+  const { send_confirmation, ...data } = paymentSchema.parse(body);
+  if (!maySendConfirmation(c, send_confirmation)) {
+    return c.json({ success: false, error: "Forbidden" }, 403);
+  }
   const invoiceId = c.req.param("id");
-  const result = paymentService.recordPayment(invoiceId, parsed);
+  const result = paymentService.recordPayment(invoiceId, data);
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
-  paymentMade({ invoiceId, settled: result.settled }, signedIn(c));
-  return c.json({ success: true, data: result.data }, 201);
+  const made = { invoiceId, payment: result.data, settled: result.settled };
+  const followUp = await followPayment(c, made, send_confirmation);
+  return c.json({ success: true, data: result.data, ...followUp }, 201);
 });
 
 invoices.get("/:id/payments", requirePermission("invoices", "read"), (c) => {
-  const payments = paymentService.listPayments(c.req.param("id"));
+  const id = c.req.param("id");
+  const confirmations = listConfirmations(id);
+  const payments = paymentService
+    .listPayments(id)
+    .map((payment) => ({ ...payment, confirmation: confirmations.get(payment.id) ?? null }));
   return c.json({ success: true, data: payments });
 });
+
+// Emails the customer that the payment arrived, later or once more.
+invoices.post(
+  "/:id/payments/:paymentId/send-confirmation",
+  requirePermission("invoices", "publish"),
+  async (c) => {
+    const paymentId = c.req.param("paymentId");
+    if (!paymentService.listPayments(c.req.param("id")).some((p) => p.id === paymentId)) {
+      return c.json({ success: false, error: "Payment not found" }, 404);
+    }
+    const origin = publicOrigin(c) || undefined;
+    const result = await sendPaymentConfirmation(paymentId, { asked: true, origin });
+    if (!result.success) return c.json({ success: false, error: result.error }, result.status);
+    return c.json({ success: true, data: { message: "Confirmation sent" } });
+  },
+);
 
 invoices.delete("/:id/payments/:paymentId", requirePermission("invoices", "update"), (c) => {
   const result = paymentService.deletePayment(c.req.param("paymentId"));

@@ -21,6 +21,9 @@ export interface Payment {
   created_at: string;
 }
 
+/** The note on a payment that came through PayPal, which is stored as a card payment. */
+export const PAYPAL_NOTE = "Paid via PayPal";
+
 export type RecordPaymentResult =
   | {
       success: true;

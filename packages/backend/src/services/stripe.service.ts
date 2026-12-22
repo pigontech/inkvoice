@@ -340,7 +340,7 @@ export function handlePaymentSuccess(session: Stripe.Checkout.Session): boolean 
     });
     return false;
   }
-  paymentMade({ invoiceId, settled: recorded.settled }, BY_CLIENT);
+  paymentMade({ invoiceId, payment: recorded.data, settled: recorded.settled }, BY_CLIENT);
   return true;
 }
 
@@ -565,7 +565,7 @@ export async function handlePaymentIntentEvent(
       });
       return false;
     }
-    paymentMade({ invoiceId, settled: recorded.settled }, BY_CLIENT);
+    paymentMade({ invoiceId, payment: recorded.data, settled: recorded.settled }, BY_CLIENT);
     return true;
   }
 

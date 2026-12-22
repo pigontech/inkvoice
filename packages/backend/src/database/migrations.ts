@@ -1417,6 +1417,25 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 48,
+    name: "payment_confirmations",
+    up: (db) => {
+      // The email that tells a customer a payment arrived. Its row is written
+      // before the email goes out, and a payment has one, so the same payment
+      // reported twice never sends two. created_at is when the latest try began.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS payment_confirmations (
+          payment_id TEXT PRIMARY KEY REFERENCES payments(id) ON DELETE CASCADE,
+          status TEXT NOT NULL CHECK(status IN ('sending', 'sent', 'failed')),
+          sent_to TEXT,
+          error TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          sent_at TEXT
+        );
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -375,7 +375,7 @@ export async function attemptAutoBill(
     }
 
     if (recorded.success) {
-      paymentMade({ invoiceId, settled: recorded.settled }, BY_SYSTEM);
+      paymentMade({ invoiceId, payment: recorded.data, settled: recorded.settled }, BY_SYSTEM);
     } else {
       // The card was charged but the invoice cannot take the payment. Give
       // this at least as much visibility as a decline: money actually left
@@ -575,7 +575,7 @@ export async function settleAutoBillIntent(
       );
       return false;
     }
-    paymentMade({ invoiceId, settled: recorded.settled }, BY_SYSTEM);
+    paymentMade({ invoiceId, payment: recorded.data, settled: recorded.settled }, BY_SYSTEM);
     return true;
   }
 

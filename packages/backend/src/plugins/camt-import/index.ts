@@ -4,7 +4,8 @@
 // permission's job, so the import needs nothing of its own.
 
 import { Hono } from "hono";
-import { requirePermission } from "../../middleware/auth";
+import { hasPermission, requirePermission } from "../../middleware/auth";
+import { publicOrigin } from "../../utils/public-origin";
 import { registerBackendPlugin } from "../registry";
 import { MAX_CAMT_BYTES } from "./camt-parser";
 import * as svc from "./service";
@@ -22,10 +23,19 @@ routes.post("/import", requirePermission("invoices", "update"), async (c) => {
   if (file.size > MAX_CAMT_BYTES) {
     return c.json({ success: false, error: "The file is too large to be a bank statement" }, 400);
   }
-  const result = svc.importCamt(await file.text(), {
-    id: c.get("userId"),
-    name: c.get("user")?.username,
-  });
+  // Left out, the workspace's setting decides about the confirmation emails.
+  const choice = form?.get("send_confirmation") ?? null;
+  if (choice !== null && choice !== "true" && choice !== "false") {
+    return c.json({ success: false, error: "send_confirmation must be true or false" }, 400);
+  }
+  if (choice === "true" && !hasPermission(c.get("user"), "invoices", "publish")) {
+    return c.json({ success: false, error: "Forbidden" }, 403);
+  }
+  const result = svc.importCamt(
+    await file.text(),
+    { id: c.get("userId"), name: c.get("user")?.username },
+    { confirm: choice === null ? undefined : choice === "true", origin: publicOrigin(c) },
+  );
   if ("error" in result) return c.json({ success: false, error: result.error }, 400);
   return c.json(ok(result));
 });
