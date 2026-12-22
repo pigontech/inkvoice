@@ -20,7 +20,7 @@ Open **Reports → Accounting export** and:
 ## Conventions
 
 - **Native amounts.** Figures are exported in each document's own currency, with a `Currency` column. QuickBooks/Xero perform any currency conversion on their side — there is no base-currency consolidation here.
-- **Discounts are in the lines.** A discount on the whole invoice is spread over its lines, so price, amount and tax of each line are what is left after it, and the lines add up to what the customer owes. There is no separate discount line: QuickBooks does not import negative lines, and Xero takes a discount only as a percentage of a line.
+- **Discounts are in the lines.** A discount on the whole invoice is spread over its lines, so price, amount and tax of each line are what is left after it, and the lines add up to what the customer owes. There is no separate discount line: QuickBooks does not import negative lines, and Xero takes a discount only as a percentage of a line. An invoice from before version 0.3.4 charged the tax on the amount before that discount. The Xero file has that tax, but QuickBooks works the tax out itself from the lines, so it comes to less there than on the invoice: correct it by hand.
 - **ISO dates.** Dates are `YYYY-MM-DD`. If your accounting organization expects a different date format, adjust it during import.
 
 ## Xero account codes & tax types
