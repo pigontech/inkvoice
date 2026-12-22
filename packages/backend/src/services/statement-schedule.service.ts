@@ -5,9 +5,10 @@ import { statementRecipients } from "../utils/email-address";
 import { isEmailConfigured } from "./email.service";
 import { OPEN_AMOUNT } from "./open-amount";
 import { advanceDate } from "./recurring.service";
+import { closeInterruptedSends } from "./send-log";
 import { getAllSettings, getSetting, updateSettings } from "./settings.service";
 import { DISCOUNT_DATE } from "./statement.service";
-import { closeInterruptedSends, MAY_RETRY, sendStatement } from "./statement-send.service";
+import { MAY_RETRY, sendStatement } from "./statement-send.service";
 
 // Statements that go out on their own: every week, month or quarter, on a day
 // the workspace picks, each customer gets the statement of the last full period.
@@ -230,7 +231,7 @@ export async function processAllStatements(
   budgetMs = Number.POSITIVE_INFINITY,
 ): Promise<{ sent: number; errors: number }> {
   const result = { sent: 0, errors: 0 };
-  closeInterruptedSends();
+  closeInterruptedSends("statement_log");
 
   const started = Date.now();
   const today = todayIso();

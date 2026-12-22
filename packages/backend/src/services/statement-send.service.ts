@@ -8,6 +8,7 @@ import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.servic
 import { statementDeliveryEmail } from "./email-templates";
 import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
 import { bccForSend, oneLine } from "./invoice-send.service";
+import { INTERRUPTED, MAX_ATTEMPTS, sendLogged } from "./send-log";
 import { buildStatementData, renderStatementHtml } from "./statement.service";
 
 export interface SendStatementOptions {
@@ -45,12 +46,6 @@ export interface SentStatement {
   sent_at: string | null;
 }
 
-/** The error of a send the server stopped in the middle of: the email may have gone out. */
-export const INTERRUPTED = "interrupted";
-
-/** How often the schedule tries a customer: once, and again on the next two runs. */
-const MAX_ATTEMPTS = 3;
-
 /**
  * SQL for a `statement_log` row `l` the schedule may try again. Any other row
  * for the period means the customer has the statement, is getting it, or may
@@ -58,9 +53,6 @@ const MAX_ATTEMPTS = 3;
  */
 export const MAY_RETRY = `(l.status = 'failed' AND l.error IS NOT '${INTERRUPTED}'
   AND (l.kind = 'manual' OR l.attempts < ${MAX_ATTEMPTS}))`;
-
-/** The rows this process is sending right now. */
-const inFlight = new Set<string>();
 
 /** The latest statements emailed to a customer, newest first. */
 export function listSentStatements(customerId: string): SentStatement[] {
@@ -99,21 +91,6 @@ function openLogRow(
     id: string;
   } | null;
   return row?.id ?? null;
-}
-
-/**
- * Closes the rows a stopped server left in "sending". Their emails may have
- * gone out, so they count as failed and are not sent again by themselves.
- */
-export function closeInterruptedSends(): void {
-  const db = getDb();
-  const open = db.query("SELECT id FROM statement_log WHERE status = 'sending'").all() as {
-    id: string;
-  }[];
-  for (const { id } of open) {
-    if (inFlight.has(id)) continue;
-    db.run("UPDATE statement_log SET status = 'failed', error = ? WHERE id = ?", [INTERRUPTED, id]);
-  }
 }
 
 /** The statement's email, with the PDF when a renderer is set up and works. */
@@ -164,8 +141,7 @@ export async function sendStatement(
   opts: SendStatementOptions,
 ): Promise<SendStatementResult> {
   const { from, to, kind = "manual" } = opts;
-  const db = getDb();
-  const customer = db
+  const customer = getDb()
     .query("SELECT name, email, extra_emails, statement_to FROM customers WHERE id = ?")
     .get(customerId) as Pick<Customer, "name" | "email" | "extra_emails" | "statement_to"> | null;
   if (!customer) return { success: false, error: "Customer not found", status: 404 };
@@ -182,37 +158,12 @@ export async function sendStatement(
   if (!logId) {
     return { success: false, error: "This statement has already been sent", status: 409 };
   }
-  inFlight.add(logId);
-  let ccDelivered = false;
-  try {
+  const result = await sendLogged("statement_log", logId, async () => {
     const email = await statementEmail(customerId, opts);
-    const result = await sendEmail({ to: first, cc, bcc: bccForSend(), ...email });
-    if (!result.success) {
-      const error = result.error || "Email could not be delivered";
-      if (error === "SMTP is not configured") {
-        // No server took it, so there is nothing to keep a record of.
-        db.run("DELETE FROM statement_log WHERE id = ?", [logId]);
-        return { success: false, error, status: 400 };
-      }
-      ccDelivered = !!result.cc_delivered;
-      throw new Error(error);
-    }
-  } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
-    // The customer's other addresses have it, so another try would send it to them twice.
-    db.run(
-      "UPDATE statement_log SET status = 'failed', error = ?, attempts = MAX(attempts, ?) WHERE id = ?",
-      [error, ccDelivered ? MAX_ATTEMPTS : 0, logId],
-    );
-    return { success: false, error, status: 502 };
-  } finally {
-    inFlight.delete(logId);
-  }
+    return sendEmail({ to: first, cc, bcc: bccForSend(), ...email });
+  });
+  if (!result.success) return result;
 
-  db.run(
-    "UPDATE statement_log SET status = 'sent', error = NULL, sent_at = datetime('now') WHERE id = ?",
-    [logId],
-  );
   logActivity({
     user_id: opts.user?.id,
     user_name: opts.user?.name ?? "System",

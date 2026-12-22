@@ -284,30 +284,95 @@ export function quoteDeliveryEmail(ctx: QuoteEmailContext): RenderedEmail {
   return withSavedTemplate("quote", bundled, { ...ctx, from_name: fromName, footer });
 }
 
-/** Reminder labels in the invoice's language: the rule's own text has no card. */
-const REMINDER_LABELS: Record<
-  string,
-  { amount_due: string; due_date: string; view_invoice: string }
-> = {
-  en: { amount_due: "Amount due", due_date: "Due date", view_invoice: "View invoice" },
+interface ReminderLabels {
+  /** The label over the amount. */
+  amount: string;
+  /** The label of the day under it. */
+  date: string;
+  /** The button text. */
+  view: string;
+}
+
+/** Reminder labels in the document's language: the rule's own text has no card. */
+const REMINDER_LABELS: Record<string, { invoice: ReminderLabels; quote: ReminderLabels }> = {
+  en: {
+    invoice: { amount: "Amount due", date: "Due date", view: "View invoice" },
+    quote: { amount: "Total", date: "Valid until", view: "View quote" },
+  },
   tr: {
-    amount_due: "Ödenecek tutar",
-    due_date: "Son ödeme tarihi",
-    view_invoice: "Faturayı görüntüle",
+    invoice: { amount: "Ödenecek tutar", date: "Son ödeme tarihi", view: "Faturayı görüntüle" },
+    quote: { amount: "Toplam", date: "Geçerlilik tarihi", view: "Teklifi görüntüle" },
   },
-  de: { amount_due: "Offener Betrag", due_date: "Fällig am", view_invoice: "Rechnung ansehen" },
+  de: {
+    invoice: { amount: "Offener Betrag", date: "Fällig am", view: "Rechnung ansehen" },
+    quote: { amount: "Gesamtbetrag", date: "Gültig bis", view: "Angebot ansehen" },
+  },
   es: {
-    amount_due: "Importe pendiente",
-    due_date: "Fecha de vencimiento",
-    view_invoice: "Ver factura",
+    invoice: { amount: "Importe pendiente", date: "Fecha de vencimiento", view: "Ver factura" },
+    quote: { amount: "Total", date: "Válido hasta", view: "Ver presupuesto" },
   },
-  fr: { amount_due: "Montant dû", due_date: "Date d'échéance", view_invoice: "Voir la facture" },
+  fr: {
+    invoice: { amount: "Montant dû", date: "Date d'échéance", view: "Voir la facture" },
+    quote: { amount: "Total", date: "Valable jusqu'au", view: "Voir le devis" },
+  },
 };
 
 /** The two-letter language of a locale such as "de-DE", when the emails speak it. */
 function emailLanguage(locale: string | null | undefined): string {
   const lang = (locale || "en").slice(0, 2).toLowerCase();
   return lang in REMINDER_LABELS ? lang : "en";
+}
+
+interface DocumentReminder {
+  company_name: string;
+  number: string;
+  /** The rule's subject and body with the document's values filled in. */
+  subject: string;
+  body: string;
+  /** Formatted with its currency. */
+  amount: string;
+  date: string | null;
+  public_url: string | null;
+  /** The document's or the customer's language. */
+  locale?: string | null;
+}
+
+/**
+ * A reminder about a document: the rule's own words, then the amount, the day
+ * it is due or valid until and a link to it, labelled in its language.
+ */
+function documentReminder(kind: "invoice" | "quote", ctx: DocumentReminder): RenderedEmail {
+  const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
+  const footer = getSetting("email_footer_text") || "";
+  const lang = emailLanguage(ctx.locale);
+  const L = REMINDER_LABELS[lang][kind];
+  const rows: Array<[string, string]> = ctx.date ? [[esc(L.date), esc(ctx.date)]] : [];
+  const body = [
+    eyebrow(esc(ctx.number)),
+    textParagraphs(ctx.body),
+    `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`,
+    amountPanel(esc(L.amount), esc(ctx.amount), "", rows, ctx.public_url ? 24 : 8),
+    button(esc(L.view), ctx.public_url, { top: 0, space: 8 }),
+  ].join("");
+  const html = emailDocument({
+    lang,
+    title: ctx.subject,
+    preheader: previewLine(ctx.body),
+    header: businessHeader(esc(fromName)),
+    body,
+    footer: businessFooter(footer),
+  });
+  const text = [
+    ctx.body.trim(),
+    [`${L.amount}: ${ctx.amount}`, ctx.date ? `${L.date}: ${ctx.date}` : ""]
+      .filter(Boolean)
+      .join("\n"),
+    ctx.public_url ? `${L.view}: ${ctx.public_url}` : "",
+    footer ? `---\n${footer}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject: ctx.subject, html, text };
 }
 
 interface ReminderEmailContext {
@@ -324,42 +389,30 @@ interface ReminderEmailContext {
   locale?: string | null;
 }
 
-/**
- * A payment reminder: the rule's own words, then the invoice's open amount,
- * its due date and a link to it, labelled in the invoice's language.
- */
+/** A payment reminder, with the invoice's open amount and its due date. */
 export function reminderEmail(ctx: ReminderEmailContext): RenderedEmail {
-  const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
-  const footer = getSetting("email_footer_text") || "";
-  const lang = emailLanguage(ctx.locale);
-  const L = REMINDER_LABELS[lang];
-  const rows: Array<[string, string]> = ctx.due_date ? [[esc(L.due_date), esc(ctx.due_date)]] : [];
-  const body = [
-    eyebrow(esc(ctx.invoice_number)),
-    textParagraphs(ctx.body),
-    `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`,
-    amountPanel(esc(L.amount_due), esc(ctx.amount_due), "", rows, ctx.public_url ? 24 : 8),
-    button(esc(L.view_invoice), ctx.public_url, { top: 0, space: 8 }),
-  ].join("");
-  const html = emailDocument({
-    lang,
-    title: ctx.subject,
-    preheader: previewLine(ctx.body),
-    header: businessHeader(esc(fromName)),
-    body,
-    footer: businessFooter(footer),
-  });
-  const text = [
-    ctx.body.trim(),
-    [`${L.amount_due}: ${ctx.amount_due}`, ctx.due_date ? `${L.due_date}: ${ctx.due_date}` : ""]
-      .filter(Boolean)
-      .join("\n"),
-    ctx.public_url ? `${L.view_invoice}: ${ctx.public_url}` : "",
-    footer ? `---\n${footer}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  return { subject: ctx.subject, html, text };
+  const { invoice_number: number, amount_due: amount, due_date: date } = ctx;
+  return documentReminder("invoice", { ...ctx, number, amount, date });
+}
+
+interface QuoteReminderEmailContext {
+  company_name: string;
+  quote_number: string;
+  /** The rule's subject and body with the quote's values filled in. */
+  subject: string;
+  body: string;
+  /** Formatted with its currency. */
+  total: string;
+  valid_until: string | null;
+  public_url: string | null;
+  /** The quote's, the customer's or the workspace's language. */
+  locale?: string | null;
+}
+
+/** A reminder about a quote nobody answered yet, with its total and last valid day. */
+export function quoteReminderEmail(ctx: QuoteReminderEmailContext): RenderedEmail {
+  const { quote_number: number, total: amount, valid_until: date } = ctx;
+  return documentReminder("quote", { ...ctx, number, amount, date });
 }
 
 interface PaymentTexts {

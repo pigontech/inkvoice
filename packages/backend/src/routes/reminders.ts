@@ -10,10 +10,14 @@ reminders.get("/", requirePermission("settings", "read"), (c) => {
   return c.json({ success: true, data: rules });
 });
 
+const { REMINDER_TYPES } = reminderService;
+
+// The service checks that the type and the days go with the target.
 const ruleSchema = z.object({
   name: z.string().min(1).max(255),
+  target: z.enum(["invoice", "quote"]).optional(),
   days_offset: z.number().int(),
-  type: z.enum(["before_due", "on_due", "after_due"]),
+  type: z.enum([...REMINDER_TYPES.invoice, ...REMINDER_TYPES.quote]),
   view_condition: z.enum(reminderService.REMINDER_VIEW_CONDITIONS).optional(),
   email_subject: z.string().min(1),
   email_body: z.string().min(1),

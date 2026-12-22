@@ -9,6 +9,7 @@ import { plainTextEmailHtml } from "../services/email-templates";
 import { isPdfRendererConfigured } from "../services/html-pdf.service";
 import { bccForSend, oneLine } from "../services/invoice-send.service";
 import * as quoteService from "../services/quote.service";
+import { listQuoteReminders } from "../services/quote-reminder.service";
 import {
   quoteEmail,
   quoteEmailDraft,
@@ -336,6 +337,10 @@ quotes.post("/:id/convert", requirePermission("invoices", "create"), (c) => {
   const quote = quoteService.getQuote(id);
   logQuoteActivity(c, "converted", { id, quote_number: quote?.quote_number });
   return c.json({ success: true, data: result.data }, 201);
+});
+
+quotes.get("/:id/reminders", requirePermission("invoices", "read"), (c) => {
+  return c.json({ success: true, data: listQuoteReminders(c.req.param("id")) });
 });
 
 const instalmentSchema = z.object({

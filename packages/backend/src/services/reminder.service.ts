@@ -3,6 +3,7 @@ import { getDb } from "../database/connection";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr, toIsoDate } from "../utils/date";
 import { invoiceRecipients } from "../utils/email-address";
+import { HttpError } from "../utils/http-error";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { reminderEmail } from "./email-templates";
@@ -13,6 +14,8 @@ import { getAllSettings } from "./settings.service";
 export interface ReminderRule {
   id: string;
   name: string;
+  /** What the rule reminds about. It stays as created. */
+  target: ReminderTarget;
   days_offset: number;
   type: string;
   view_condition: ReminderViewCondition;
@@ -22,6 +25,13 @@ export interface ReminderRule {
   created_at: string;
   updated_at: string;
 }
+
+/** When a rule sends, for each kind of document it can remind about. */
+export const REMINDER_TYPES = {
+  invoice: ["before_due", "on_due", "after_due"],
+  quote: ["after_sent", "before_expiry"],
+} as const;
+export type ReminderTarget = keyof typeof REMINDER_TYPES;
 
 /**
  * Which invoices a rule reminds about, by read receipt: every unpaid invoice,
@@ -52,6 +62,8 @@ export function getRule(id: string): ReminderRule | null {
 
 export interface ReminderRuleInput {
   name: string;
+  /** Left out, the rule is for invoices. */
+  target?: ReminderTarget;
   days_offset: number;
   type: string;
   view_condition?: ReminderViewCondition;
@@ -60,17 +72,40 @@ export interface ReminderRuleInput {
   is_active?: boolean;
 }
 
+/** Refuses a rule whose timing or condition does not go with what it reminds about. */
+function checkRule(
+  rule: Pick<ReminderRule, "target" | "type" | "days_offset" | "view_condition">,
+): void {
+  const types: readonly string[] = REMINDER_TYPES[rule.target];
+  if (!types.includes(rule.type)) {
+    throw new HttpError(
+      400,
+      `The type of a rule for ${rule.target}s must be one of: ${types.join(", ")}`,
+    );
+  }
+  if (rule.target !== "quote") return;
+  if (rule.days_offset < 1) {
+    throw new HttpError(400, "A rule for quotes needs days_offset to be 1 or more");
+  }
+  if (rule.view_condition !== "any") {
+    throw new HttpError(400, "view_condition is only for rules about invoices");
+  }
+}
+
 export function createRule(data: ReminderRuleInput): ReminderRule {
+  const { target = "invoice", view_condition = "any" } = data;
+  checkRule({ ...data, target, view_condition });
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
   db.run(
-    "INSERT INTO reminder_rules (id, name, days_offset, type, view_condition, email_subject, email_body, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO reminder_rules (id, name, target, days_offset, type, view_condition, email_subject, email_body, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
       id,
       data.name,
+      target,
       data.days_offset,
       data.type,
-      data.view_condition ?? "any",
+      view_condition,
       data.email_subject,
       data.email_body,
       data.is_active ? 1 : 0,
@@ -84,14 +119,21 @@ export function createRule(data: ReminderRuleInput): ReminderRule {
 export function updateRule(id: string, data: Partial<ReminderRuleInput>): ReminderRule | null {
   const existing = getRule(id);
   if (!existing) return null;
+  if (data.target && data.target !== existing.target) {
+    throw new HttpError(400, "What a rule reminds about cannot be changed. Create a new rule.");
+  }
+  const type = data.type ?? existing.type;
+  const days_offset = data.days_offset ?? existing.days_offset;
+  const view_condition = data.view_condition ?? existing.view_condition;
+  checkRule({ target: existing.target, type, days_offset, view_condition });
   const db = getDb();
   db.run(
     `UPDATE reminder_rules SET name = ?, days_offset = ?, type = ?, view_condition = ?, email_subject = ?, email_body = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?`,
     [
       data.name ?? existing.name,
-      data.days_offset ?? existing.days_offset,
-      data.type ?? existing.type,
-      data.view_condition ?? existing.view_condition,
+      days_offset,
+      type,
+      view_condition,
       data.email_subject ?? existing.email_subject,
       data.email_body ?? existing.email_body,
       data.is_active !== undefined ? (data.is_active ? 1 : 0) : existing.is_active,
@@ -201,12 +243,13 @@ export function getReminderLog(invoiceId: string) {
     .all(invoiceId);
 }
 
+/** Sends the reminders for invoices that are due today. The ones for quotes are in quote-reminder.service.ts. */
 export async function processAllReminders(): Promise<{ sent: number; errors: number }> {
   if (!(await isEmailConfigured())) return { sent: 0, errors: 0 };
 
   const db = getDb();
   const rules = db
-    .query("SELECT * FROM reminder_rules WHERE is_active = 1")
+    .query("SELECT * FROM reminder_rules WHERE is_active = 1 AND target = 'invoice'")
     .all() as ReminderRule[];
   if (rules.length === 0) return { sent: 0, errors: 0 };
 

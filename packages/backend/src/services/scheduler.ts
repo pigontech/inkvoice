@@ -8,6 +8,7 @@ import { logger } from "../utils/logger";
 import { startTransportWorker, stopTransportWorker } from "./einvoice-transport.service";
 import { markOverdueInvoices } from "./invoice.service";
 import { autoExpireQuotes } from "./quote.service";
+import { processQuoteReminders } from "./quote-reminder.service";
 import { processAllDue } from "./recurring.service";
 import { processAllReminders } from "./reminder.service";
 import { processAllStatements } from "./statement-schedule.service";
@@ -128,6 +129,18 @@ export async function runScheduledTasks(): Promise<void> {
     }
   } catch (err) {
     logger.error({ err }, "Scheduler reminder error");
+  }
+
+  try {
+    const reminders = await processQuoteReminders();
+    if (reminders.sent > 0 || reminders.errors > 0) {
+      logger.info(
+        { sent: reminders.sent, errors: reminders.errors },
+        "Scheduler: quote reminders sent",
+      );
+    }
+  } catch (err) {
+    logger.error({ err }, "Scheduler quote reminder error");
   }
 
   try {
