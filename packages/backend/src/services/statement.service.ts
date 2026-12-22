@@ -136,7 +136,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     aging_summary: "Yaşlandırma özeti (açık bakiye)",
     total_due: "Toplam borç",
     invoice: "Fatura",
-    credit_note: "İade faturası",
+    credit_note: "Alacak dekontu",
     payment: "Ödeme",
     early_payment_discount: "Erken ödeme indirimi",
     balance_adjustment: "Bakiye düzeltmesi",

@@ -1800,7 +1800,7 @@
     "action_voided": "Fatura iptal edildi",
     "action_completed": "Fatura tamamlandı",
     "action_portal_comment": "Yeni portal yorumu",
-    "action_create_credit_note": "İade faturası oluşturuldu",
+    "action_create_credit_note": "Alacak dekontu oluşturuldu",
     "action_update_permissions": "İzinler değişti"
   },
   "import": {
