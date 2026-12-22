@@ -165,6 +165,7 @@ describe("GET /api/v1/public/config server info", () => {
       password: true,
       password_reset: false,
       device_sessions: true,
+      two_factor: true,
       oidc: { enabled: false, label: null, mobile: false },
       oauth: [],
     });

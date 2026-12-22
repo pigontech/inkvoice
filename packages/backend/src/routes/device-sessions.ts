@@ -1,7 +1,7 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { authMiddleware } from "../middleware/auth";
-import { clientIp, rateLimiter } from "../middleware/rate-limiter";
+import { clientIp, codeRateLimiter, rateLimiter } from "../middleware/rate-limiter";
 import { logActivity } from "../services/activity.service";
 import { getCurrentUser, verifyCredentials } from "../services/auth.service";
 import {
@@ -9,6 +9,14 @@ import {
   listDeviceSessions,
   revokeDeviceSession,
 } from "../services/device-session.service";
+import { answerLoginChallenge, createLoginChallenge } from "../services/two-factor.service";
+import {
+  challengeAnswerSchema,
+  challengeRefused,
+  codeMetadata,
+  codesLeft,
+  twoFactorRequired,
+} from "./login-challenge";
 
 // Mounted at /api/v1/auth/device-sessions, i.e. before the global auth
 // middleware: sign-in is public, everything else opts into authMiddleware.
@@ -16,19 +24,23 @@ const deviceSessions = new Hono();
 
 const optionalText = z.string().max(100).nullish();
 
+const deviceSchema = z.object({
+  name: z.string().trim().min(1, "Device name is required").max(100),
+  platform: z.enum(["ios", "android", "browser"]),
+  model: optionalText,
+  os_version: optionalText,
+  app_version: optionalText,
+});
+
 const signInSchema = z.object({
   username: z.string().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
-  device: z.object({
-    name: z.string().trim().min(1, "Device name is required").max(100),
-    platform: z.enum(["ios", "android", "browser"]),
-    model: optionalText,
-    os_version: optionalText,
-    app_version: optionalText,
-  }),
+  device: deviceSchema,
 });
 
-function requestIp(c: Parameters<typeof clientIp>[0]): string | null {
+const verifySchema = challengeAnswerSchema.extend({ device: deviceSchema });
+
+function requestIp(c: Context): string | null {
   const ip = clientIp(c);
   return ip === "unknown" ? null : ip;
 }
@@ -51,19 +63,45 @@ deviceSessions.post("/", rateLimiter, async (c) => {
     );
   }
 
-  const { token, session } = createDeviceSession(user.id, parsed.device, requestIp(c));
+  const challenge = createLoginChallenge(user);
+  if (challenge) return twoFactorRequired(c, challenge);
 
+  return c.json({ success: true, data: signInDevice(c, user.id, parsed.device) }, 201);
+});
+
+// The second step, for a user with two-factor on.
+deviceSessions.post("/verify", codeRateLimiter, async (c) => {
+  const { challenge, code, device } = verifySchema.parse(await c.req.json().catch(() => ({})));
+  const answer = answerLoginChallenge(challenge, code);
+  if (!answer.ok) return challengeRefused(c, answer);
+
+  const data = signInDevice(c, answer.userId, device, codeMetadata(answer.check));
+  return c.json({ success: true, data: { ...data, ...codesLeft(answer.check) } }, 201);
+});
+
+function signInDevice(
+  c: Context,
+  userId: string,
+  device: z.infer<typeof deviceSchema>,
+  metadata: Record<string, unknown> = {},
+) {
+  const { token, session } = createDeviceSession(userId, device, requestIp(c));
+  const user = getCurrentUser(userId);
   logActivity({
-    user_id: user.id,
-    user_name: user.username,
+    user_id: userId,
+    user_name: user?.username,
     action: "login",
     resource_type: "user",
-    resource_id: user.id,
-    metadata: { method: "device_session", platform: session.platform, device: session.name },
+    resource_id: userId,
+    metadata: {
+      method: "device_session",
+      platform: session.platform,
+      device: session.name,
+      ...metadata,
+    },
   });
-
-  return c.json({ success: true, data: { token, session, user: getCurrentUser(user.id) } }, 201);
-});
+  return { token, session, user };
+}
 
 deviceSessions.get("/", authMiddleware, (c) => {
   const currentId = c.get("deviceSession")?.id;

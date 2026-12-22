@@ -12,6 +12,13 @@ interface RateLimitEntry {
 // commit to single-replica deployment; multi-replica would need Redis.
 const attempts = new Map<string, RateLimitEntry>();
 
+declare module "hono" {
+  interface ContextVariableMap {
+    /** Set by a route whose answer a failure limiter should ignore. */
+    rateLimitNeutral?: boolean;
+  }
+}
+
 // Cleanup expired entries every 5 minutes.
 setInterval(
   () => {
@@ -70,51 +77,64 @@ export function clientIp(c: Context): string {
 }
 
 /**
- * Login-specific limiter: increments on failure, resets on success. Uses
- * RATE_LIMIT_MAX_ATTEMPTS / RATE_LIMIT_WINDOW from env.
+ * Counts failures per IP: increments on a 4xx or 5xx answer, resets on success.
+ * `max` defaults to RATE_LIMIT_MAX_ATTEMPTS; the window is RATE_LIMIT_WINDOW.
  */
-export async function rateLimiter(c: Context, next: Next) {
-  const env = getEnv();
+export function failureRateLimiter(bucket: string, max?: number) {
+  return async (c: Context, next: Next) => {
+    const env = getEnv();
 
-  if (!env.RATE_LIMIT_ENABLED) {
+    if (!env.RATE_LIMIT_ENABLED) {
+      await next();
+      return;
+    }
+
+    const ip = clientIp(c);
+    const key = `${bucket}:${ip}`;
+    const now = Date.now();
+    const windowMs = env.RATE_LIMIT_WINDOW * 1000;
+
+    const entry = attempts.get(key);
+
+    if (entry) {
+      if (entry.resetAt <= now) {
+        attempts.delete(key);
+      } else if (entry.count >= (max ?? env.RATE_LIMIT_MAX_ATTEMPTS)) {
+        const retryAfter = Math.ceil((entry.resetAt - now) / 1000);
+        c.header("Retry-After", String(retryAfter));
+        return c.json(
+          { success: false, error: "Too many login attempts. Please try again later." },
+          429,
+        );
+      }
+    }
+
     await next();
-    return;
-  }
 
-  const ip = clientIp(c);
-  const key = `login:${ip}`;
-  const now = Date.now();
-  const windowMs = env.RATE_LIMIT_WINDOW * 1000;
+    if (c.get("rateLimitNeutral")) return;
 
-  const entry = attempts.get(key);
-
-  if (entry) {
-    if (entry.resetAt <= now) {
-      attempts.delete(key);
-    } else if (entry.count >= env.RATE_LIMIT_MAX_ATTEMPTS) {
-      const retryAfter = Math.ceil((entry.resetAt - now) / 1000);
-      c.header("Retry-After", String(retryAfter));
-      return c.json(
-        { success: false, error: "Too many login attempts. Please try again later." },
-        429,
-      );
-    }
-  }
-
-  await next();
-
-  // If login failed (non-2xx), increment counter; on success, clear.
-  if (c.res.status >= 400) {
-    const existing = attempts.get(key);
-    if (existing && existing.resetAt > now) {
-      existing.count++;
+    // If login failed (non-2xx), increment counter; on success, clear.
+    if (c.res.status >= 400) {
+      const existing = attempts.get(key);
+      if (existing && existing.resetAt > now) {
+        existing.count++;
+      } else {
+        attempts.set(key, { count: 1, resetAt: now + windowMs });
+      }
     } else {
-      attempts.set(key, { count: 1, resetAt: now + windowMs });
+      attempts.delete(key);
     }
-  } else {
-    attempts.delete(key);
-  }
+  };
 }
+
+/** The password step of signing in, in a browser or on a device. */
+export const rateLimiter = failureRateLimiter("login");
+
+/**
+ * The code step after it. Wide enough that somebody whose app codes are locked
+ * can still get in with a recovery code; the lock per user does the rest.
+ */
+export const codeRateLimiter = failureRateLimiter("login-code", 20);
 
 /**
  * Generic IP-based bucket limiter. Counts every request (regardless of

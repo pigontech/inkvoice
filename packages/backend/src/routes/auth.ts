@@ -1,20 +1,33 @@
 import crypto from "node:crypto";
 import { type Context, Hono } from "hono";
-import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { deleteCookie, getCookie } from "hono/cookie";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { authMiddleware, bumpSessionVersion, currentSessionVersion } from "../middleware/auth";
-import { bucketRateLimiter, rateLimiter } from "../middleware/rate-limiter";
+import { bucketRateLimiter, codeRateLimiter, rateLimiter } from "../middleware/rate-limiter";
 import { logActivity } from "../services/activity.service";
 import { revokeAllTokens } from "../services/api-token.service";
-import { getCurrentUser, login } from "../services/auth.service";
+import { getCurrentUser, verifyCredentials } from "../services/auth.service";
 import { revokeAllDeviceSessions } from "../services/device-session.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { passwordResetEmail } from "../services/email-templates";
 import { getSystemMailSender } from "../services/system-mail";
-import { getEnv } from "../utils/env";
+import {
+  answerLoginChallenge,
+  clearTwoFactorLock,
+  createLoginChallenge,
+} from "../services/two-factor.service";
+import { HttpError } from "../utils/http-error";
 import { type JWTPayload, verifyToken } from "../utils/jwt";
 import { hashPassword } from "../utils/password";
+import { startBrowserSession } from "../utils/session-cookie";
+import {
+  challengeAnswerSchema,
+  challengeRefused,
+  codeMetadata,
+  codesLeft,
+  twoFactorRequired,
+} from "./login-challenge";
 
 // Extension point: a deployment can override how password-reset links are
 // built (e.g. per-tenant subdomains). Returning null falls back to the
@@ -55,37 +68,64 @@ auth.post("/login", rateLimiter, async (c) => {
   const body = await c.req.json();
   const parsed = loginSchema.parse(body);
 
+  const user = await verifyCredentials(parsed.username, parsed.password);
+  if (!user) {
+    return c.json({ success: false, error: "Invalid credentials" }, 401);
+  }
+  const challenge = createLoginChallenge(user);
+  if (challenge) return twoFactorRequired(c, challenge);
+
+  return c.json({ success: true, data: await signInBrowser(c, user.id, user.session_version) });
+});
+
+// The second step, for a user with two-factor on.
+auth.post("/login/verify", codeRateLimiter, async (c) => {
+  const { challenge, code } = challengeAnswerSchema.parse(await c.req.json());
+  const answer = answerLoginChallenge(challenge, code);
+  if (!answer.ok) return challengeRefused(c, answer);
+
+  const data = await signInBrowser(
+    c,
+    answer.userId,
+    currentSessionVersion(answer.userId),
+    codeMetadata(answer.check),
+  );
+  return c.json({ success: true, data: { ...data, ...codesLeft(answer.check) } });
+});
+
+async function signInBrowser(
+  c: Context,
+  userId: string,
+  sessionVersion: number | undefined,
+  metadata?: Record<string, unknown>,
+) {
+  // The same shape as GET /auth/me, so the app knows what to offer from the
+  // first screen on.
+  const user = getCurrentUser(userId);
+  if (!user) throw new HttpError(401, "Invalid credentials");
+
   // A multi-tenant deployment's middleware sets c.get("tenant"). Bind the
   // issued token to that tenant so it can't be replayed against another
   // subdomain.
   const tenant = c.get("tenant") as { id: string } | undefined;
-  const result = await login(parsed.username, parsed.password, tenant?.id);
-  if (!result) {
-    return c.json({ success: false, error: "Invalid credentials" }, 401);
-  }
-
-  const env = getEnv();
-  // Strict locks the cookie to same-site requests, defeating CSRF on
-  // mutating endpoints. The auth cookie isn't read on cross-site links —
-  // bookmarks and direct navigations still work because Strict applies to
-  // top-level navigations the same way as Lax for already-set cookies.
-  setCookie(c, "session", result.token, {
-    httpOnly: true,
-    secure: env.COOKIE_SECURE,
-    sameSite: "Strict",
-    maxAge: env.SESSION_TTL,
-    path: "/",
+  const token = await startBrowserSession(c, {
+    sub: user.id,
+    username: user.username,
+    is_admin: user.is_admin,
+    tenant_id: tenant?.id,
+    sv: sessionVersion ?? 0,
   });
 
   logActivity({
-    user_id: result.user.id,
-    user_name: result.user.username,
+    user_id: user.id,
+    user_name: user.username,
     action: "login",
     resource_type: "user",
-    resource_id: result.user.id,
+    resource_id: user.id,
+    metadata,
   });
-  return c.json({ success: true, data: result });
-});
+  return { token, user };
+}
 
 auth.post("/logout", async (c) => {
   await endPresentedSession(c);
@@ -242,6 +282,8 @@ auth.post("/reset-password", bucketRateLimiter("reset-password", 10, 3600), asyn
     bumpSessionVersion(row.user_id);
     revokeAllDeviceSessions(row.user_id, "password_reset");
     revokeAllTokens(row.user_id);
+    // Two-factor stays on: an email account alone must not get past it.
+    clearTwoFactorLock(row.user_id);
   })();
 
   logActivity({

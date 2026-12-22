@@ -115,6 +115,8 @@ publicRoutes.get("/config", async (c) => {
       // A "Forgot password?" link only helps when the reset email can go out.
       password_reset: await passwordResetAvailable(),
       device_sessions: true,
+      // A password sign-in can answer 403 TWO_FACTOR_REQUIRED.
+      two_factor: true,
       oidc: {
         enabled: env.OIDC_ENABLED,
         label: env.OIDC_PROVIDER_NAME || null,

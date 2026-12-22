@@ -1,6 +1,5 @@
 import { getDb } from "../database/connection";
 import type { Action, Resource, User } from "../types/user";
-import { signToken } from "../utils/jwt";
 import { verifyPassword } from "../utils/password";
 import { ALL_ACTIONS, RESOURCES, roleAllows } from "../utils/permissions";
 
@@ -24,27 +23,6 @@ export async function verifyCredentials(username: string, password: string): Pro
     return null;
   }
   return user;
-}
-
-export async function login(username: string, password: string, tenantId?: string) {
-  const user = await verifyCredentials(username, password);
-  if (!user) {
-    return null;
-  }
-
-  const token = await signToken({
-    sub: user.id,
-    username: user.username,
-    is_admin: !!user.is_admin,
-    tenant_id: tenantId,
-    sv: user.session_version ?? 0,
-  });
-
-  // The same shape as GET /auth/me, so the app knows what to offer from the
-  // first screen on.
-  const current = getCurrentUser(user.id);
-  if (!current) return null;
-  return { token, user: current };
 }
 
 export function getCurrentUser(userId: string) {
