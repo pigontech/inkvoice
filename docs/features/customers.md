@@ -39,7 +39,9 @@ Clicking a customer shows:
 
 **Statement** on a customer's page shows what they were charged and paid in a period, with the
 balance before and after it and how long the open part has been due. All of it is as of the last
-day of the period: an invoice or a payment dated later does not count.
+day of the period: an invoice or a payment dated later does not count. A credit note lowers the
+open part of its invoice, and money in the customer's favor, such as an overpayment, comes off
+**Current**, so **Total due** always matches the closing balance.
 
 **Email statement** sends it to the customer's main address. A statement lists all of the
 customer's invoices for the period, so other addresses get one only when you tick them: edit the

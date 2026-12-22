@@ -82,8 +82,8 @@ interface PaymentRow {
 
 interface AgingRow {
   due_date: string | null;
-  total: number;
-  amount_paid: number;
+  /** What was still owed on the invoice, in its own currency. */
+  open: number;
   exchange_rate: number | null;
 }
 
@@ -237,7 +237,17 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
 export const DISCOUNT_DATE = `COALESCE(
   (SELECT MAX(p.payment_date) FROM payments p WHERE p.invoice_id = i.id), i.issue_date)`;
 
-function agingBuckets(rows: AgingRow[], asOf: string, labels: Record<string, string>) {
+/**
+ * Splits a balance by how long its invoices have been due. What the open
+ * invoices don't account for, such as an overpayment or a credit note on a paid
+ * invoice, goes into the first bucket, so the buckets always add up to `balance`.
+ */
+function agingBuckets(
+  rows: AgingRow[],
+  asOf: string,
+  labels: Record<string, string>,
+  balance: number,
+) {
   const buckets = [
     { key: "current", label: labels.current, raw: 0 },
     { key: "1-30", label: "1–30", raw: 0 },
@@ -246,14 +256,17 @@ function agingBuckets(rows: AgingRow[], asOf: string, labels: Record<string, str
     { key: "90+", label: "90+", raw: 0 },
   ];
   const asOfMs = new Date(asOf).getTime();
+  let rest = balance;
   for (const r of rows) {
-    const outstanding = (r.total - (r.amount_paid || 0)) * (r.exchange_rate || 1);
+    const outstanding = r.open * (r.exchange_rate || 1);
     if (outstanding <= 0) continue;
     const dueDate = r.due_date || asOf;
     const days = Math.floor((asOfMs - new Date(dueDate).getTime()) / (1000 * 60 * 60 * 24));
     const idx = days <= 0 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : days <= 90 ? 3 : 4;
     buckets[idx].raw += outstanding;
+    rest -= outstanding;
   }
+  buckets[0].raw += rest;
   return buckets;
 }
 
@@ -389,28 +402,24 @@ export function buildStatementData(
     };
   });
 
-  // Aging as of `to`, like the closing balance: invoices issued later are left
-  // out, and payments made later don't count yet. An invoice settled by now was
-  // still open then only if something was paid on it later. Otherwise nothing
-  // is owed on it, even where an early-payment discount left its total unpaid.
+  // Aging as of `to`, like the closing balance: only invoices, payments,
+  // discounts and credit notes dated up to then count.
   const agingRows = db
     .query(
-      `SELECT due_date, total, amount_paid - paid_later AS amount_paid, exchange_rate
-       FROM (
-         SELECT i.due_date, i.total, i.exchange_rate, i.status,
-                COALESCE(i.amount_paid, 0) AS amount_paid,
-                (SELECT COALESCE(SUM(p.amount), 0) FROM payments p
-                 WHERE p.invoice_id = i.id AND p.payment_date > ?) AS paid_later
-         FROM invoices i
-         WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.issue_date <= ?
-           AND i.status NOT IN ('draft', 'voided')
-           AND (i.type = 'invoice' OR i.type IS NULL)
-       )
-       WHERE status IN ('sent', 'partially_paid', 'overdue') OR paid_later > 0`,
+      `SELECT i.due_date, i.exchange_rate, i.total
+         - (SELECT COALESCE(SUM(p.amount), 0) FROM payments p
+            WHERE p.invoice_id = i.id AND p.payment_date <= $to)
+         - IIF(${DISCOUNT_DATE} <= $to, COALESCE(i.cash_discount_applied, 0), 0)
+         + (SELECT COALESCE(SUM(cn.total), 0) FROM invoices cn
+            WHERE cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
+              AND cn.deleted_at IS NULL AND cn.status NOT IN ('draft', 'voided')
+              AND cn.issue_date <= $to) AS open
+       FROM invoices i
+       WHERE i.customer_id = $customer AND i.deleted_at IS NULL AND i.issue_date <= $to
+         AND i.status NOT IN ('draft', 'voided') AND (i.type = 'invoice' OR i.type IS NULL)`,
     )
-    .all(to, customerId, to) as AgingRow[];
-  const buckets = agingBuckets(agingRows, to, labels);
-  const agingTotalRaw = buckets.reduce((s, b) => s + b.raw, 0);
+    .all({ $customer: customerId, $to: to }) as AgingRow[];
+  const buckets = agingBuckets(agingRows, to, labels, running);
 
   const addr = escapeLines([
     customer.address_line1,
@@ -446,8 +455,8 @@ export function buildStatementData(
     lines,
     has_lines: lines.length > 0,
     aging: buckets.map((b) => ({ label: b.label, amount: fmt(b.raw), raw: b.raw })),
-    aging_total: fmt(agingTotalRaw),
-    aging_total_raw: agingTotalRaw,
+    aging_total: fmt(running),
+    aging_total_raw: running,
     i18n: labels,
     lang,
   };

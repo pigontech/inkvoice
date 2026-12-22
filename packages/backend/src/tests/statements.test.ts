@@ -9,6 +9,7 @@ import { createCustomer } from "../services/customer.service";
 import { createInvoice, markSent } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
 import { buildStatementData } from "../services/statement.service";
+import { round2 } from "../utils/currency";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-statements.db";
@@ -27,12 +28,20 @@ function makeInvoice(
   customerId: string,
   issueDate: string,
   unitPrice: number,
-  opts: { type?: "invoice" | "credit_note"; currency?: string; exchange_rate?: number } = {},
+  opts: {
+    type?: "invoice" | "credit_note";
+    due_date?: string;
+    reference_invoice_id?: string;
+    currency?: string;
+    exchange_rate?: number;
+  } = {},
 ) {
   const inv = createInvoice({
     customer_id: customerId,
     issue_date: issueDate,
+    due_date: opts.due_date,
     type: opts.type ?? "invoice",
+    reference_invoice_id: opts.reference_invoice_id,
     currency: opts.currency ?? "USD",
     exchange_rate: opts.exchange_rate,
     items: [{ description: "Item", quantity: 1, unit_price: unitPrice }],
@@ -68,6 +77,18 @@ function settleWithDiscount(
   if (!paid.success) throw new Error(paid.error);
   return inv;
 }
+
+/** A customer's statement, whose aging always has to add up to its balance. */
+function statement(customerId: string, from: string, to: string) {
+  const data = buildStatementData(customerId, from, to);
+  if (!data) throw new Error("no data");
+  const aged = data.aging.reduce((sum, bucket) => sum + bucket.raw, 0);
+  expect(aged).toBeCloseTo(data.closing_balance_raw);
+  expect(data.aging_total).toBe(data.closing_balance);
+  return data;
+}
+
+const november = (customerId: string) => statement(customerId, "2026-11-01", "2026-11-30");
 
 beforeAll(async () => {
   process.env.DATABASE_PATH = TEST_DB;
@@ -106,10 +127,7 @@ describe("statement balance math", () => {
     makeInvoice(cust.id, "2026-03-05", 200); // in period (charge)
     makeInvoice(cust.id, "2026-03-10", -30, { type: "credit_note" }); // in period (credit)
 
-    const data = buildStatementData(cust.id, "2026-02-01", "2026-03-31");
-    expect(data).not.toBeNull();
-    if (!data) return;
-
+    const data = statement(cust.id, "2026-02-01", "2026-03-31");
     // Opening = the 2026-01-10 invoice of 100 (dated before the period).
     expect(data.opening_balance_raw).toBe(100);
     // Period: +200 invoice, -30 credit note. Closing = 100 + 200 - 30 = 270.
@@ -123,8 +141,7 @@ describe("statement balance math", () => {
     const inv = makeInvoice(cust.id, "2026-01-10", 100); // opening 100
     recordPayment(inv.id, { amount: 40, payment_date: "2026-02-15", method: "cash" });
 
-    const data = buildStatementData(cust.id, "2026-02-01", "2026-03-31");
-    if (!data) throw new Error("no data");
+    const data = statement(cust.id, "2026-02-01", "2026-03-31");
     expect(data.opening_balance_raw).toBe(100);
     // One payment line of -40 → closing 60.
     expect(data.lines.length).toBe(1);
@@ -136,9 +153,7 @@ describe("statement balance math", () => {
     makeInvoice(cust.id, "2026-01-10", 100);
     makeInvoice(cust.id, "2026-01-10", 200);
 
-    const data = buildStatementData(cust.id, "2026-01-01", "2026-12-31");
-    if (!data) throw new Error("no data");
-    expect(data.aging_total_raw).toBe(300);
+    expect(statement(cust.id, "2026-01-01", "2026-12-31").aging_total_raw).toBe(300);
   });
 
   test("multi-currency amounts are consolidated via exchange_rate", () => {
@@ -146,21 +161,13 @@ describe("statement balance math", () => {
     // 100 EUR at rate 2 → 200 in base currency.
     makeInvoice(cust.id, "2026-01-05", 100, { currency: "EUR", exchange_rate: 2 });
 
-    const data = buildStatementData(cust.id, "2026-01-01", "2026-12-31");
-    if (!data) throw new Error("no data");
-    expect(data.closing_balance_raw).toBe(200);
+    expect(statement(cust.id, "2026-01-01", "2026-12-31").closing_balance_raw).toBe(200);
   });
 
   test("returns null for an unknown customer", () => {
     expect(buildStatementData("does-not-exist", "2026-01-01", "2026-12-31")).toBeNull();
   });
 });
-
-const november = (customerId: string) => {
-  const data = buildStatementData(customerId, "2026-11-01", "2026-11-30");
-  if (!data) throw new Error("no data");
-  return data;
-};
 
 describe("an early-payment discount", () => {
   const rows = (customerId: string) =>
@@ -251,9 +258,9 @@ describe("aging as of the end of the period", () => {
     expect(data.aging_total_raw).toBe(150);
 
     // Counted up to a day after the payments, only what is open now is left.
-    const now = buildStatementData(cust.id, "2026-11-01", "2026-12-31");
-    expect(now?.closing_balance_raw).toBe(50);
-    expect(now?.aging_total_raw).toBe(50);
+    const now = statement(cust.id, "2026-11-01", "2026-12-31");
+    expect(now.closing_balance_raw).toBe(50);
+    expect(now.aging_total_raw).toBe(50);
   });
 
   test("an early-payment discount is not debt, and one taken later was not taken yet", () => {
@@ -265,6 +272,82 @@ describe("aging as of the end of the period", () => {
     settleWithDiscount(later.id, "2026-11-25", 100, "2026-12-02");
     expect(november(later.id).closing_balance_raw).toBe(100);
     expect(november(later.id).aging_total_raw).toBe(100);
+  });
+});
+
+describe("aging next to credit notes and overpayments", () => {
+  /** Current, 1 to 30, 31 to 60, 61 to 90 and over 90 days. */
+  const aging = (customerId: string) => november(customerId).aging.map((b) => round2(b.raw));
+
+  /** 100 due 20 days before the end of November, next to 40 due 46 days before it. */
+  function twoInvoices(name: string, opts: { currency?: string; exchange_rate?: number } = {}) {
+    const cust = createCustomer({ name });
+    const inv = makeInvoice(cust.id, "2026-11-02", 100, { due_date: "2026-11-10", ...opts });
+    makeInvoice(cust.id, "2026-10-01", 40, { due_date: "2026-10-15", ...opts });
+    const credit = (issueDate: string, amount: number) =>
+      makeInvoice(cust.id, issueDate, -amount, {
+        type: "credit_note",
+        reference_invoice_id: inv.id,
+        ...opts,
+      });
+    return { cust, inv, credit };
+  }
+
+  test("a credit note takes its amount off the invoice it belongs to", () => {
+    const full = twoInvoices("Full Credit Co");
+    full.credit("2026-11-20", 100);
+    expect(aging(full.cust.id)).toEqual([0, 0, 40, 0, 0]);
+
+    const partial = twoInvoices("Partial Credit Co");
+    partial.credit("2026-11-20", 30);
+    expect(aging(partial.cust.id)).toEqual([0, 70, 40, 0, 0]);
+  });
+
+  test("a credit note counts once it is sent, and not after it is voided or deleted", () => {
+    const { cust, credit } = twoInvoices("Unsent Credit Co");
+    const note = credit("2026-11-20", 30);
+    for (const change of ["status = 'draft'", "status = 'voided'", "deleted_at = '2026-11-21'"]) {
+      getDb().run(`UPDATE invoices SET ${change} WHERE id = ?`, [note.id]);
+      expect(aging(cust.id)).toEqual([0, 100, 40, 0, 0]);
+      getDb().run("UPDATE invoices SET status = 'sent', deleted_at = NULL WHERE id = ?", [note.id]);
+    }
+    expect(aging(cust.id)).toEqual([0, 70, 40, 0, 0]);
+  });
+
+  test("a credit note issued after the period does not count yet", () => {
+    const { cust, credit } = twoInvoices("Later Credit Co");
+    credit("2026-12-01", 100);
+    expect(aging(cust.id)).toEqual([0, 100, 40, 0, 0]);
+  });
+
+  test("a credit note on a paid invoice is money in the customer's favor", () => {
+    const { cust, inv, credit } = twoInvoices("Paid Credit Co");
+    recordPayment(inv.id, { amount: 100, payment_date: "2026-11-12" });
+    credit("2026-11-20", 25);
+    expect(aging(cust.id)).toEqual([-25, 0, 40, 0, 0]);
+  });
+
+  test("so is what was paid too much", () => {
+    const { cust, inv } = twoInvoices("Overpaid Co");
+    recordPayment(inv.id, { amount: 160, payment_date: "2026-11-12" });
+    expect(aging(cust.id)).toEqual([-60, 0, 40, 0, 0]);
+    expect(november(cust.id).closing_balance_raw).toBe(-20);
+  });
+
+  test("so is a credit note without an invoice", () => {
+    const { cust } = twoInvoices("Loose Credit Co");
+    makeInvoice(cust.id, "2026-11-20", -15, { type: "credit_note" });
+    expect(aging(cust.id)).toEqual([-15, 100, 40, 0, 0]);
+  });
+
+  test("in another currency everything goes by the invoice's rate", () => {
+    const { cust, inv, credit } = twoInvoices("Euro Credit Co", {
+      currency: "EUR",
+      exchange_rate: 1.1,
+    });
+    recordPayment(inv.id, { amount: 20, payment_date: "2026-11-12" });
+    credit("2026-11-20", 30);
+    expect(aging(cust.id)).toEqual([0, 55, 44, 0, 0]);
   });
 });
 
