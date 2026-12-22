@@ -29,7 +29,9 @@ GET /api/v1/reports/aging/csv
 ```
 
 Returns outstanding invoices grouped by age brackets (current, 1-30, 31-60, 61-90, 90+ days). Each
-invoice has its [`open_amount`](./invoices.md#get-invoice), and one with nothing open is left out.
+invoice has its [`open_amount`](./invoices.md#get-invoice), and one with nothing open is left out. A
+bracket is named by its `key` (`current`, `1-30`, `31-60`, `61-90`, `90+`); `label` is an English
+name for it.
 
 ## Revenue by Customer
 

@@ -119,13 +119,25 @@ export function getAgingReport() {
   }[];
 
   // Invoice rows keep their own currency; bucket totals are in the base currency.
-  type Bucket = { label: string; invoices: typeof invoices; count: number; total: number };
+  type Bucket = {
+    key: string;
+    label: string;
+    invoices: typeof invoices;
+    count: number;
+    total: number;
+  };
   const buckets: Record<string, Bucket> = {
-    current: { label: "Current (Not Yet Due)", invoices: [], count: 0, total: 0 },
-    "1-30": { label: "1-30 Days", invoices: [], count: 0, total: 0 },
-    "31-60": { label: "31-60 Days", invoices: [], count: 0, total: 0 },
-    "61-90": { label: "61-90 Days", invoices: [], count: 0, total: 0 },
-    "90+": { label: "90+ Days", invoices: [], count: 0, total: 0 },
+    current: {
+      key: "current",
+      label: "Current (Not Yet Due)",
+      invoices: [],
+      count: 0,
+      total: 0,
+    },
+    "1-30": { key: "1-30", label: "1-30 Days", invoices: [], count: 0, total: 0 },
+    "31-60": { key: "31-60", label: "31-60 Days", invoices: [], count: 0, total: 0 },
+    "61-90": { key: "61-90", label: "61-90 Days", invoices: [], count: 0, total: 0 },
+    "90+": { key: "90+", label: "90+ Days", invoices: [], count: 0, total: 0 },
   };
 
   for (const inv of invoices) {

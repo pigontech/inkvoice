@@ -180,6 +180,10 @@ export default function Reports() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  /** A group of the aging report: "current", or its days, such as "1-30". */
+  const agingLabel = (key: string) =>
+    key === "current" ? t("reports.aging_current") : t("reports.aging_days", { days: key });
+
   const fetchReport = useCallback(async () => {
     if (tab === "accounting-export") {
       // Download-only tab: no JSON report to fetch.
@@ -571,7 +575,9 @@ export default function Reports() {
             {data.map((bucket: any, i: number) => (
               <Card key={i}>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-xs text-muted-foreground">{bucket.label}</CardTitle>
+                  <CardTitle className="text-xs text-muted-foreground">
+                    {agingLabel(bucket.key)}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-xl font-bold tabular-nums">
@@ -589,7 +595,7 @@ export default function Reports() {
               bucket.invoices.length > 0 && (
                 <Card key={i}>
                   <CardHeader>
-                    <CardTitle className="text-sm">{bucket.label}</CardTitle>
+                    <CardTitle className="text-sm">{agingLabel(bucket.key)}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <Table>

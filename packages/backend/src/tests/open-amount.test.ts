@@ -555,6 +555,16 @@ describe("every total", () => {
     }
   });
 
+  test("the aging groups have a key next to their English name", () => {
+    expect(getAgingReport().map((bucket) => [bucket.key, bucket.label])).toEqual([
+      ["current", "Current (Not Yet Due)"],
+      ["1-30", "1-30 Days"],
+      ["31-60", "31-60 Days"],
+      ["61-90", "61-90 Days"],
+      ["90+", "90+ Days"],
+    ]);
+  });
+
   test("the aging export shows the open amount as the balance", async () => {
     const { id, invoice_number } = sentInvoice({ due_date: daysAgo(10) });
     credit(id);
