@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
+import { formatDate } from "@/lib/utils";
 import {
   blockedChipKey,
   CATEGORIES,
@@ -141,9 +142,7 @@ function SyncFooter({ provenance }: { provenance: CatalogProvenance }) {
   const origin = catalogOrigin(provenance);
   // The catalog's own build date, so a fresh fetch of stale data reads as
   // stale data rather than as freshness.
-  const published = provenance.publishedAt
-    ? new Date(provenance.publishedAt).toLocaleDateString()
-    : null;
+  const published = provenance.publishedAt ? formatDate(provenance.publishedAt) : null;
 
   // Off is not a dead end: the same footer offers the way back, or an install
   // that switched egress off could only restore it through the settings API.
