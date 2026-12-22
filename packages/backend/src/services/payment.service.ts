@@ -1,14 +1,16 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
+import type { Invoice } from "../types/invoice";
 import {
   type CashDiscountConfig,
   cashDiscountOn,
   hasCashDiscount,
   isWithinCashDiscountWindow,
 } from "../utils/cash-discount";
-import { outstandingBalance, round2 } from "../utils/currency";
+import { round2 } from "../utils/currency";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
+import { openAmount } from "./open-amount";
 
 export interface Payment {
   id: string;
@@ -33,44 +35,48 @@ export type RecordPaymentResult =
     }
   | { success: false; error: string };
 
-export function recalculateInvoicePayments(invoiceId: string): void {
+/**
+ * Brings what an invoice was paid and its status up to date, after its
+ * payments or its credit notes changed. Returns whether that settled it: it
+ * was not paid before and is now.
+ */
+export function recalculateInvoicePayments(invoiceId: string): boolean {
   const db = getDb();
   const row = db
     .query("SELECT COALESCE(SUM(amount), 0) as total_paid FROM payments WHERE invoice_id = ?")
     .get(invoiceId) as { total_paid: number };
 
   const invoice = db
-    .query("SELECT total, status, currency, cash_discount_applied FROM invoices WHERE id = ?")
-    .get(invoiceId) as {
-    total: number;
-    status: string;
-    currency: string;
-    cash_discount_applied: number;
-  } | null;
-  if (!invoice) return;
+    .query(
+      "SELECT id, total, status, currency, amount_paid, cash_discount_applied FROM invoices WHERE id = ?",
+    )
+    .get(invoiceId) as Pick<
+    Invoice,
+    "id" | "total" | "status" | "currency" | "amount_paid" | "cash_discount_applied"
+  > | null;
+  if (!invoice) return false;
 
   const amountPaid = round2(row.total_paid);
-  const discountApplied = round2(invoice.cash_discount_applied || 0);
-  // Settled once received cash plus any early-payment discount reaches the total.
-  const settled = amountPaid + discountApplied;
+  const open = openAmount({ ...invoice, amount_paid: amountPaid });
+  const moneyIn = amountPaid + (invoice.cash_discount_applied || 0) > 0;
   let newStatus = invoice.status;
 
   // Only auto-update status for non-draft, non-voided, non-complete invoices
   if (!["draft", "voided", "complete"].includes(invoice.status)) {
-    if (outstandingBalance(invoice.total, settled, invoice.currency) === 0) {
+    if (open === 0 && moneyIn) {
       newStatus = "paid";
-    } else if (amountPaid > 0) {
-      newStatus = "partially_paid";
-    } else {
-      // Revert to sent (or keep overdue if past due)
-      newStatus = invoice.status === "overdue" ? "overdue" : "sent";
+    } else if (open > 0 || invoice.amount_paid > 0) {
+      // Something is open, or the last payment is gone. Overdue stays overdue.
+      if (invoice.status !== "overdue") newStatus = moneyIn ? "partially_paid" : "sent";
     }
+    // Credited in full without a payment: the status stays.
   }
 
   db.run(
     "UPDATE invoices SET amount_paid = ?, status = ?, updated_at = datetime('now') WHERE id = ?",
     [amountPaid, newStatus, invoiceId],
   );
+  return newStatus === "paid" && invoice.status !== "paid";
 }
 
 export function recordPayment(
@@ -88,7 +94,7 @@ export function recordPayment(
 
   const invoice = db
     .query(
-      `SELECT id, status, total, amount_paid, issue_date, cash_discount_type,
+      `SELECT id, status, total, currency, amount_paid, issue_date, cash_discount_type,
               cash_discount_value, cash_discount_days, cash_discount_applied
        FROM invoices WHERE id = ? AND deleted_at IS NULL`,
     )
@@ -96,6 +102,7 @@ export function recordPayment(
     id: string;
     status: string;
     total: number;
+    currency: string;
     amount_paid: number;
     issue_date: string;
     cash_discount_type: string | null;
@@ -123,7 +130,7 @@ export function recordPayment(
       value: invoice.cash_discount_value,
       days: invoice.cash_discount_days,
     };
-    const balance = round2(invoice.total - invoice.amount_paid - invoice.cash_discount_applied);
+    const balance = openAmount(invoice);
     if (!hasCashDiscount(config)) {
       return { success: false, error: "This invoice has no early-payment discount" };
     }
@@ -163,17 +170,9 @@ export function recordPayment(
     ],
   );
 
-  recalculateInvoicePayments(invoiceId);
-
+  const settled = recalculateInvoicePayments(invoiceId);
   const payment = db.query("SELECT * FROM payments WHERE id = ?").get(id) as Payment;
-  const { status } = db.query("SELECT status FROM invoices WHERE id = ?").get(invoiceId) as {
-    status: string;
-  };
-  return {
-    success: true,
-    data: payment,
-    settled: invoice.status !== "paid" && status === "paid",
-  };
+  return { success: true, data: payment, settled };
 }
 
 /**

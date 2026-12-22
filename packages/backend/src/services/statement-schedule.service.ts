@@ -3,6 +3,7 @@ import type { Customer } from "../types/customer";
 import { todayIso, toIsoDate } from "../utils/date";
 import { statementRecipients } from "../utils/email-address";
 import { isEmailConfigured } from "./email.service";
+import { OPEN_AMOUNT } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 import { getAllSettings, getSetting, updateSettings } from "./settings.service";
 import { DISCOUNT_DATE } from "./statement.service";
@@ -156,16 +157,13 @@ const CLOSING_BALANCE = `(
      WHERE i.customer_id = c.id AND i.deleted_at IS NULL
        AND i.status NOT IN ('draft', 'voided') AND ${DISCOUNT_DATE} <= $to))`;
 
-/** An invoice on the statement that is still owed today, less what credit notes took off it. */
+/** An invoice on the statement that is still owed today. */
 const stillOwed = (condition = "") => `EXISTS (
   SELECT 1 FROM invoices i
   WHERE i.customer_id = c.id AND i.deleted_at IS NULL AND i.issue_date <= $to
     AND i.status IN ('sent', 'partially_paid', 'overdue')
     AND (i.type = 'invoice' OR i.type IS NULL) ${condition}
-    AND i.total - COALESCE(i.amount_paid, 0) + (
-      SELECT COALESCE(SUM(cn.total), 0) FROM invoices cn
-      WHERE cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
-        AND cn.status NOT IN ('draft', 'voided') AND cn.deleted_at IS NULL) > 0.005)`;
+    AND ${OPEN_AMOUNT} > 0)`;
 
 const FILTER_SQL: Record<StatementFilter, string> = {
   open: `${CLOSING_BALANCE} > 0.005 AND ${stillOwed()}`,

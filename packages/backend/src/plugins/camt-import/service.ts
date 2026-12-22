@@ -7,6 +7,7 @@
 // not match is recorded; it is only reported.
 
 import { getDb } from "../../database/connection";
+import { OPEN_AMOUNT } from "../../services/open-amount";
 import { recordPayment } from "../../services/payment.service";
 import {
   BY_SYSTEM,
@@ -15,7 +16,7 @@ import {
   type PaymentMade,
   paymentMade,
 } from "../../services/payment-follow-up.service";
-import { outstandingBalance, round2 } from "../../utils/currency";
+import { round2 } from "../../utils/currency";
 import { type CamtTransaction, parseCamt053 } from "./camt-parser";
 
 export type ImportRowStatus =
@@ -180,20 +181,16 @@ function keyOf(text: string, parts: RegExpExecArray[], from = 0, to = parts.leng
 function payableInvoices(): Map<string, OpenInvoice> {
   const rows = getDb()
     .query(
-      `SELECT id, invoice_number, currency, total, amount_paid + cash_discount_applied AS settled
-       FROM invoices
-       WHERE deleted_at IS NULL AND status NOT IN ('draft', 'voided', 'complete')
-         AND (type = 'invoice' OR type IS NULL)`,
+      `SELECT i.id, i.invoice_number, i.currency, ${OPEN_AMOUNT} AS balance
+       FROM invoices i
+       WHERE i.deleted_at IS NULL AND i.status NOT IN ('draft', 'voided', 'complete')
+         AND (i.type = 'invoice' OR i.type IS NULL)`,
     )
-    .all() as (Omit<OpenInvoice, "balance"> & { total: number; settled: number })[];
+    .all() as OpenInvoice[];
   const byNumber = new Map<string, OpenInvoice>();
-  for (const { total, settled, ...invoice } of rows) {
+  for (const invoice of rows) {
     const parts = partsOf(invoice.invoice_number);
-    if (!parts.length) continue;
-    byNumber.set(keyOf(invoice.invoice_number, parts), {
-      ...invoice,
-      balance: round2(outstandingBalance(total, settled, invoice.currency)),
-    });
+    if (parts.length) byNumber.set(keyOf(invoice.invoice_number, parts), invoice);
   }
   return byNumber;
 }

@@ -36,6 +36,8 @@ interface Props {
   payments: Payment[];
   total: number;
   amountPaid: number;
+  /** What is still open, less the credit notes and the early-payment discount too. */
+  openAmount: number;
   currency: string;
   /** Who the invoice's emails go to. */
   recipients: string[];
@@ -50,6 +52,7 @@ export function PaymentHistory({
   payments,
   total,
   amountPaid,
+  openAmount,
   currency,
   recipients,
   onChanged,
@@ -63,7 +66,6 @@ export function PaymentHistory({
   const [sending, setSending] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const balanceDue = total - amountPaid;
 
   const METHOD_LABELS: Record<string, string> = {
     bank_transfer: t("record_payment.method_bank"),
@@ -128,10 +130,10 @@ export function PaymentHistory({
           <span className="text-xs font-normal text-muted-foreground">
             {t("payment_history.paid")} {formatCurrency(amountPaid, currency)} /{" "}
             {formatCurrency(total, currency)}
-            {balanceDue > 0 && (
+            {openAmount > 0 && (
               <>
                 {" "}
-                &mdash; {t("payment_history.balance")} {formatCurrency(balanceDue, currency)}
+                &mdash; {t("payment_history.balance")} {formatCurrency(openAmount, currency)}
               </>
             )}
           </span>

@@ -149,7 +149,7 @@ invoices.post("/trash/batch", requirePermission("invoices", "delete"), async (c)
   for (const id of ids) {
     const result =
       parsed.action === "restore"
-        ? invoiceService.restoreInvoice(id)
+        ? invoiceService.restoreInvoice(id, signedIn(c))
         : invoiceService.permanentlyDeleteInvoice(id);
     if (result.success) {
       succeeded++;
@@ -208,7 +208,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
           errors.push({ id, reason: "Invoice not found or cannot be marked paid" });
         }
       } else if (parsed.action === "mark-sent") {
-        const result = invoiceService.markSent(id);
+        const result = invoiceService.markSent(id, signedIn(c));
         if (result) {
           succeeded++;
         } else {
@@ -678,7 +678,7 @@ invoices.post("/:id/mark-complete", requirePermission("invoices", "update"), (c)
 });
 
 invoices.post("/:id/mark-sent", requirePermission("invoices", "update"), async (c) => {
-  const invoice = invoiceService.markSent(c.req.param("id"));
+  const invoice = invoiceService.markSent(c.req.param("id"), signedIn(c));
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found or cannot be marked sent" }, 404);
   }
@@ -851,7 +851,7 @@ invoices.get("/:id/reminders", requirePermission("invoices", "read"), (c) => {
 });
 
 invoices.post("/:id/restore", requirePermission("invoices", "delete"), (c) => {
-  const result = invoiceService.restoreInvoice(c.req.param("id"));
+  const result = invoiceService.restoreInvoice(c.req.param("id"), signedIn(c));
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }

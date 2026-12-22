@@ -26,7 +26,6 @@ import {
 } from "../services/settings.service";
 import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stripe.service";
 import { companyAddressText } from "../utils/company-details";
-import { outstandingBalance } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { logger } from "../utils/logger";
@@ -226,11 +225,7 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
     return c.json({ success: false, error: "A payment for this invoice is processing" }, 409);
 
   // A credit note issued against the invoice lowers what may be charged for it.
-  const balanceDue = outstandingBalance(
-    invoice.total,
-    (invoice.amount_paid || 0) + invoiceService.creditedAmount(invoice.id),
-    invoice.currency,
-  );
+  const balanceDue = invoice.open_amount;
   if (balanceDue <= 0) return c.json({ success: false, error: "No balance due" }, 400);
 
   // The payer's browser returns to these URLs with the share token on them,

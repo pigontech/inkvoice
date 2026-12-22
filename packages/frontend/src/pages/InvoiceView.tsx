@@ -189,6 +189,12 @@ export default function InvoiceView({ onBack }: Props) {
     );
   }
 
+  // Payments, a discount or credit notes took something off the total.
+  const showBalance =
+    invoice.type !== "credit_note" &&
+    !["draft", "voided"].includes(invoice.status) &&
+    invoice.open_amount !== invoice.total;
+
   const executeAction = async () => {
     if (!confirmAction) return;
     setActionLoading(true);
@@ -509,7 +515,9 @@ export default function InvoiceView({ onBack }: Props) {
                     <ClipboardList className="h-4 w-4 mr-2" /> {t("invoices.duplicate_as_quote")}
                   </DropdownMenuItem>
                 )}
-                {["sent", "paid", "overdue", "complete"].includes(invoice.status) &&
+                {["sent", "partially_paid", "paid", "overdue", "complete"].includes(
+                  invoice.status,
+                ) &&
                   invoice.type !== "credit_note" &&
                   can("invoices", "create") && (
                     <DropdownMenuItem onClick={() => setCreditNoteOpen(true)}>
@@ -804,6 +812,14 @@ export default function InvoiceView({ onBack }: Props) {
                 {formatCurrency(invoice.total, invoice.currency)}
               </span>
             </div>
+            {showBalance && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">{t("invoices.balance_due")}</span>
+                <span className="tabular-nums">
+                  {formatCurrency(invoice.open_amount, invoice.currency)}
+                </span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -814,6 +830,7 @@ export default function InvoiceView({ onBack }: Props) {
         payments={payments}
         total={invoice.total}
         amountPaid={invoice.amount_paid || 0}
+        openAmount={invoice.open_amount}
         currency={invoice.currency}
         recipients={invoice.recipients}
         onChanged={fetchInvoice}
@@ -832,10 +849,7 @@ export default function InvoiceView({ onBack }: Props) {
         open={paymentDialogOpen}
         onOpenChange={setPaymentDialogOpen}
         invoiceId={id!}
-        balanceDue={Math.max(
-          0,
-          invoice.total - (invoice.amount_paid || 0) - (invoice.cash_discount_applied || 0),
-        )}
+        balanceDue={invoice.open_amount}
         currency={invoice.currency}
         cashDiscount={
           invoice.cash_discount_days > 0

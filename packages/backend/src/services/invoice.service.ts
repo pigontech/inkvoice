@@ -27,10 +27,16 @@ import {
 } from "../utils/tax-calculator";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { getBaseCurrency } from "./exchange-rate.service";
+import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
 import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } from "./line-taxes";
+import { openAmount } from "./open-amount";
 import { dispatchEvent } from "./outgoing-webhooks.service";
-import { type Payment, recordPayment as recordPaymentService } from "./payment.service";
+import {
+  type Payment,
+  recalculateInvoicePayments,
+  recordPayment as recordPaymentService,
+} from "./payment.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
@@ -426,6 +432,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
     ...invoice,
     items,
     tax_summary: documentTaxSummary(items, invoice.discount_amount),
+    open_amount: openAmount(invoice),
     consolidation,
     tags: getTagsForItem(id, "invoice"),
     recipients: invoiceRecipients(
@@ -743,28 +750,55 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
   return getInvoice(id)!;
 }
 
+/**
+ * An issued credit note came, went or came back, which changes what is open on
+ * its invoice: that may settle it, or open it again. A credit note that settles
+ * a partly paid invoice is announced as a payment would be.
+ */
+function creditNoteChanged(note: Pick<Invoice, "reference_invoice_id">, by: PaidBy): void {
+  const invoiceId = note.reference_invoice_id;
+  if (!invoiceId || !recalculateInvoicePayments(invoiceId)) return;
+  const inTrash = getDb()
+    .query("SELECT 1 FROM invoices WHERE id = ? AND deleted_at IS NOT NULL")
+    .get(invoiceId);
+  if (!inTrash) invoicesPaid([invoiceId], by);
+}
+
+/** Whether a document is a credit note that counts, once it is out of the trash. */
+const isIssuedCreditNote = (doc: Pick<Invoice, "type" | "status">) =>
+  doc.type === "credit_note" && doc.status !== "draft" && doc.status !== "voided";
+
 export function deleteInvoice(id: string): { success: boolean; error?: string } {
   const db = getDb();
   const existing = db
-    .query("SELECT id FROM invoices WHERE id = ? AND deleted_at IS NULL")
-    .get(id) as { id: string } | null;
+    .query(
+      "SELECT type, status, reference_invoice_id FROM invoices WHERE id = ? AND deleted_at IS NULL",
+    )
+    .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id"> | null;
   if (!existing) return { success: false, error: "Invoice not found" };
 
   db.run(
     "UPDATE invoices SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
     [id],
   );
+  if (isIssuedCreditNote(existing)) creditNoteChanged(existing, BY_SYSTEM);
   return { success: true };
 }
 
-export function restoreInvoice(id: string): { success: boolean; error?: string } {
+export function restoreInvoice(
+  id: string,
+  by: PaidBy = BY_SYSTEM,
+): { success: boolean; error?: string } {
   const db = getDb();
   const existing = db
-    .query("SELECT id FROM invoices WHERE id = ? AND deleted_at IS NOT NULL")
-    .get(id) as { id: string } | null;
+    .query(
+      "SELECT type, status, reference_invoice_id FROM invoices WHERE id = ? AND deleted_at IS NOT NULL",
+    )
+    .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id"> | null;
   if (!existing) return { success: false, error: "Invoice not found in trash" };
 
   db.run("UPDATE invoices SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ?", [id]);
+  if (isIssuedCreditNote(existing)) creditNoteChanged(existing, by);
   return { success: true };
 }
 
@@ -923,8 +957,10 @@ export function unpublishInvoice(id: string): InvoiceWithItems | null {
 export function voidInvoice(id: string): InvoiceWithItems | null {
   const db = getDb();
   const existing = db
-    .query("SELECT status FROM invoices WHERE id = ? AND deleted_at IS NULL")
-    .get(id) as { status: string } | null;
+    .query(
+      "SELECT type, status, reference_invoice_id FROM invoices WHERE id = ? AND deleted_at IS NULL",
+    )
+    .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id"> | null;
   if (!existing || !["sent", "paid", "partially_paid", "overdue"].includes(existing.status))
     return null;
 
@@ -932,6 +968,7 @@ export function voidInvoice(id: string): InvoiceWithItems | null {
     "UPDATE invoices SET status = 'voided', is_published = 0, updated_at = datetime('now') WHERE id = ?",
     [id],
   );
+  if (existing.type === "credit_note") creditNoteChanged(existing, BY_SYSTEM);
   return getInvoice(id);
 }
 
@@ -949,13 +986,17 @@ export function settleInvoice(
   const db = getDb();
   const existing = db
     .query(
-      "SELECT id, status, total, amount_paid FROM invoices WHERE id = ? AND deleted_at IS NULL",
+      `SELECT id, status, total, currency, amount_paid, cash_discount_applied
+       FROM invoices WHERE id = ? AND deleted_at IS NULL`,
     )
-    .get(id) as { id: string; status: string; total: number; amount_paid: number } | null;
+    .get(id) as Pick<
+    Invoice,
+    "id" | "status" | "total" | "currency" | "amount_paid" | "cash_discount_applied"
+  > | null;
   if (!existing || !["sent", "partially_paid", "overdue"].includes(existing.status)) return null;
 
   // Record a payment for the remaining balance
-  const balance = existing.total - (existing.amount_paid || 0);
+  const balance = openAmount(existing);
   let payment: Payment | null = null;
   if (balance > 0) {
     const recorded = recordPaymentService(id, {
@@ -1017,15 +1058,19 @@ export function finaliseForSending(id: string): InvoiceWithItems | null {
   return getInvoice(id);
 }
 
-export function markSent(id: string): InvoiceWithItems | null {
+export function markSent(id: string, by: PaidBy = BY_SYSTEM): InvoiceWithItems | null {
   const db = getDb();
   const existing = db
     .query(
-      `SELECT i.status, i.invoice_number, c.name AS customer_name
+      `SELECT i.status, i.type, i.reference_invoice_id, i.invoice_number, c.name AS customer_name
        FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id
        WHERE i.id = ? AND i.deleted_at IS NULL`,
     )
-    .get(id) as { status: string; invoice_number: string; customer_name: string | null } | null;
+    .get(id) as
+    | (Pick<Invoice, "status" | "type" | "reference_invoice_id" | "invoice_number"> & {
+        customer_name: string | null;
+      })
+    | null;
   if (!existing || existing.status !== "draft") return null;
 
   // Assign a real sequential number if currently using a draft placeholder
@@ -1075,6 +1120,8 @@ export function markSent(id: string): InvoiceWithItems | null {
       // Backfilling the log is best-effort; never block the send.
     }
   }
+
+  if (existing.type === "credit_note") creditNoteChanged(existing, by);
 
   // Automatic PEPPOL transmit when enabled and the customer is reachable.
   // Fire-and-forget: a transport failure must never fail the invoice send.
@@ -1321,10 +1368,11 @@ export function createCreditNote(
 ): { success: true; data: InvoiceWithItems } | { success: false; error: string } {
   const source = getInvoice(invoiceId);
   if (!source) return { success: false, error: "Invoice not found" };
-  if (!["sent", "paid", "overdue", "complete"].includes(source.status)) {
+  if (!["sent", "partially_paid", "paid", "overdue", "complete"].includes(source.status)) {
     return {
       success: false,
-      error: "Credit notes can only be created from sent, paid, overdue, or complete invoices",
+      error:
+        "Credit notes can only be created from sent, partially paid, paid, overdue, or complete invoices",
     };
   }
 
@@ -1402,22 +1450,6 @@ export function createCreditNote(
   });
 
   return { success: true, data: creditNote };
-}
-
-/**
- * How much the credit notes issued against an invoice take off what the
- * customer still owes it: every credit note past draft that is neither
- * voided nor in the trash. Credit note totals are negative; this is positive.
- */
-export function creditedAmount(invoiceId: string): number {
-  const row = getDb()
-    .query(
-      `SELECT COALESCE(SUM(total), 0) AS credited FROM invoices
-       WHERE reference_invoice_id = ? AND type = 'credit_note'
-         AND status NOT IN ('draft', 'voided') AND deleted_at IS NULL`,
-    )
-    .get(invoiceId) as { credited: number };
-  return Math.abs(row.credited);
 }
 
 export function listCreditNotes(invoiceId: string): (Invoice & { customer_name: string })[] {

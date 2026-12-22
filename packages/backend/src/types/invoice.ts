@@ -118,6 +118,8 @@ export interface InvoiceWithItems extends Invoice {
   tags: string[];
   /** Set when this invoice was produced by consolidating several drafts. */
   consolidation?: InvoiceConsolidation;
+  /** The total less payments, early-payment discount and issued credit notes (see `openAmount`). */
+  open_amount: number;
   /** Who its emails go to (see `invoiceRecipients`). */
   recipients: string[];
   customer?: {

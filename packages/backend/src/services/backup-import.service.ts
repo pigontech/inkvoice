@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
+import type { Invoice } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
@@ -21,6 +22,7 @@ import * as customerService from "./customer.service";
 import { getBaseCurrency } from "./exchange-rate.service";
 import * as expenseService from "./expense.service";
 import * as invoiceService from "./invoice.service";
+import { openAmount } from "./open-amount";
 import * as paymentService from "./payment.service";
 import * as productService from "./product.service";
 import * as quoteService from "./quote.service";
@@ -590,19 +592,22 @@ class ImportRun {
 
   private compareInvoice(inv: SourceInvoice, id: string, problem: DifferenceReason | null): void {
     const row = this.db
-      .query("SELECT total, amount_paid, status, currency, deleted_at FROM invoices WHERE id = ?")
-      .get(id) as {
-      total: number;
-      amount_paid: number;
-      status: string;
-      currency: string;
-      deleted_at: string | null;
-    };
+      .query(
+        `SELECT id, total, amount_paid, cash_discount_applied, status, currency, deleted_at
+         FROM invoices WHERE id = ?`,
+      )
+      .get(id) as Pick<
+      Invoice,
+      | "id"
+      | "total"
+      | "amount_paid"
+      | "cash_discount_applied"
+      | "status"
+      | "currency"
+      | "deleted_at"
+    >;
     const total = round2(row.total);
-    // A credit note owes nothing; an invoice owes less by its credit notes.
-    const open = inv.isCreditNote
-      ? 0
-      : round2(row.total - row.amount_paid - invoiceService.creditedAmount(id));
+    const open = openAmount(row);
     const paid = round2(inv.payments.reduce((s, p) => s + p.amount, 0));
     const credited = this.sourceCredited.get(inv.id) ?? 0;
     const reason =
@@ -720,7 +725,8 @@ class ImportRun {
 
   /**
    * Takes a new invoice out of draft by hand rather than markSent, which would
-   * also start a PEPPOL transmission, and records its payments. Nothing is emailed.
+   * also start a PEPPOL transmission, and records its payments. A credit note
+   * can settle its invoice. Nothing is emailed or announced.
    */
   private markIssued(inv: SourceInvoice, id: string): void {
     let status = inv.status;
@@ -750,6 +756,8 @@ class ImportRun {
         [id],
       );
     }
+    const credited = inv.creditFor && this.invoiceIds.get(inv.creditFor);
+    if (credited) paymentService.recalculateInvoicePayments(credited);
   }
 
   private paymentCount(invoiceId: string): number {

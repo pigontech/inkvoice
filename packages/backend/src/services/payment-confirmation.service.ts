@@ -1,12 +1,12 @@
 import { getDb } from "../database/connection";
 import type { InvoiceWithItems } from "../types/invoice";
 import { inBackground } from "../utils/background";
-import { formatCurrency, outstandingBalance } from "../utils/currency";
+import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { logger } from "../utils/logger";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { paymentConfirmationEmail } from "./email-templates";
-import { creditedAmount, getInvoice } from "./invoice.service";
+import { getInvoice } from "./invoice.service";
 import {
   bccForSend,
   invoiceAttachments,
@@ -255,11 +255,6 @@ function confirmationEmail(
   const numberFormat = settings.number_format || undefined;
   const money = (n: number) => formatCurrency(n, invoice.currency, numberFormat, locale);
   const discount = invoice.cash_discount_applied || 0;
-  const open = outstandingBalance(
-    invoice.total,
-    (invoice.amount_paid || 0) + discount + creditedAmount(invoice.id),
-    invoice.currency,
-  );
   const origin = resolvePublicOrigin(requestOrigin);
   const email = paymentConfirmationEmail({
     company_name: settings.company_name || "Inkvoice",
@@ -270,8 +265,8 @@ function confirmationEmail(
     method: emailMethod(payment),
     total: money(invoice.total),
     discount: discount > 0 ? money(discount) : null,
-    amount_due: money(open),
-    settled: open === 0,
+    amount_due: money(invoice.open_amount),
+    settled: invoice.open_amount === 0,
     attached,
     currency: invoice.currency,
     public_url:

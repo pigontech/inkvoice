@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
+import { formatCurrency } from "@/lib/utils";
 
 async function readPreviewErrorMessage(
   res: Response,
@@ -101,7 +102,7 @@ export default function PublicInvoice() {
     );
   }
 
-  const balanceDue = invoiceData ? invoiceData.total - (invoiceData.amount_paid || 0) : 0;
+  const balanceDue = invoiceData?.open_amount ?? 0;
 
   const handlePay = async (gateway: string) => {
     setPaying(gateway);
@@ -150,6 +151,13 @@ export default function PublicInvoice() {
           </span>
           {t("public.payment_processing_hint")}
         </output>
+      )}
+      {balanceDue > 0 && balanceDue !== invoiceData.total && (
+        <p className="pt-6 text-center font-medium tabular-nums">
+          {t("record_payment.balance_due", {
+            amount: formatCurrency(balanceDue, invoiceData.currency),
+          })}
+        </p>
       )}
       {paymentMethods.length > 0 &&
         balanceDue > 0 &&

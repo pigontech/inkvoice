@@ -1,12 +1,11 @@
 import crypto from "node:crypto";
 import type Stripe from "stripe";
 import { getDb } from "../database/connection";
-import { outstandingBalance } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
 import { forgetRevokedMethod, getDefaultMethod } from "./customer-payment-method.service";
-import { creditedAmount, getInvoice } from "./invoice.service";
+import { getInvoice } from "./invoice.service";
 import { sendInvoiceEmail } from "./invoice-send.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import { recordPayment } from "./payment.service";
@@ -226,11 +225,7 @@ export async function attemptAutoBill(
   }
 
   // Never charge a saved card for what a credit note already took off.
-  const balanceDue = outstandingBalance(
-    invoice.total,
-    (invoice.amount_paid || 0) + creditedAmount(invoice.id),
-    invoice.currency,
-  );
+  const balanceDue = invoice.open_amount;
   if (balanceDue <= 0) {
     return { status: "skipped", errorCode: "no_balance_due", emailedPaymentLink: false };
   }
@@ -332,9 +327,7 @@ export async function attemptAutoBill(
 
     if (!alreadyRecorded) {
       const fresh = getInvoice(invoiceId);
-      const freshBalance = fresh
-        ? outstandingBalance(fresh.total, fresh.amount_paid || 0, fresh.currency)
-        : balanceDue;
+      const freshBalance = fresh ? fresh.open_amount : balanceDue;
       if (freshBalance <= 0) {
         // The invoice was paid through another channel (for example the
         // customer paying the public invoice page) during the round trip to
