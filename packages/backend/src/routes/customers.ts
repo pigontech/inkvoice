@@ -4,7 +4,8 @@ import { requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
 import * as customerService from "../services/customer.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
-import { buildStatementData, renderStatementHtml } from "../services/statement.service";
+import { renderStatementHtml } from "../services/statement.service";
+import { listSentStatements, sendStatement } from "../services/statement-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
 import type { Customer } from "../types/customer";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
@@ -109,50 +110,27 @@ const statementSendSchema = z.object({
   message: z.string().max(2000).optional(),
 });
 
-// Email the statement to the customer (inline HTML; no attachment, matching the
-// app's link/HTML email model — there is no server-side PDF generation).
+// Email the statement to the customer, with the PDF when there is a renderer.
 customers.post("/:id/statement/send", requirePermission("customers", "publish"), async (c) => {
-  const id = c.req.param("id");
   const parsed = statementSendSchema.parse(await c.req.json().catch(() => ({})));
-  const { from, to } = statementRange(parsed.from, parsed.to);
-
-  const data = buildStatementData(id, from, to);
-  if (!data) return c.json({ success: false, error: "Customer not found" }, 404);
-
-  const recipient = parsed.to_email?.trim() || data.customer.email;
-  if (!recipient) return c.json({ success: false, error: "No recipient email address" }, 400);
-
-  const { isEmailConfigured, sendEmail } = await import("../services/email.service");
-  if (!(await isEmailConfigured())) {
-    return c.json({ success: false, error: "Email is not configured" }, 400);
-  }
-
-  const { statementDeliveryEmail } = await import("../services/email-templates");
-  const email = statementDeliveryEmail({
-    company_name: data.company.name || "Inkvoice",
-    customer_name: data.customer.name,
-    period_from: data.period.from,
-    period_to: data.period.to,
-    closing_balance: data.closing_balance,
-    opening_balance: data.opening_balance,
-    currency: data.currency,
-    lines: data.lines,
-    labels: data.i18n,
-    lang: data.lang,
-    custom_message: parsed.message,
+  const result = await sendStatement(c.req.param("id"), {
+    ...statementRange(parsed.from, parsed.to),
+    toEmail: parsed.to_email?.trim(),
+    subject: parsed.subject,
+    message: parsed.message,
+    user: { id: c.get("userId"), name: c.get("user")?.username },
   });
-
-  const result = await sendEmail({
-    to: recipient,
-    subject: parsed.subject || email.subject,
-    html: email.html,
-    text: email.text,
-  });
-  if (!result.success) {
-    const msg = result.error || "Email could not be delivered";
-    return c.json({ success: false, error: msg }, msg === "SMTP is not configured" ? 400 : 502);
-  }
+  if (!result.success) return c.json({ success: false, error: result.error }, result.status);
   return c.json({ success: true, data: { message: "Statement sent" } });
+});
+
+// The statements emailed to the customer, by hand or by the schedule.
+customers.get("/:id/statements", requirePermission("customers", "read"), (c) => {
+  const id = c.req.param("id");
+  if (!customerService.getCustomer(id)) {
+    return c.json({ success: false, error: "Customer not found" }, 404);
+  }
+  return c.json({ success: true, data: listSentStatements(id) });
 });
 
 const customerSchema = z.object({

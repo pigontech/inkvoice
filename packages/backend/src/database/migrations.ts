@@ -1384,6 +1384,36 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoices", "email_to", "TEXT");
     },
   },
+  {
+    version: 47,
+    name: "automatic_statements",
+    up: (db) => {
+      // Statements that go out on a schedule: a customer can be left out of it,
+      // and every statement sent, by the schedule or by hand, leaves a row. The
+      // schedule writes its row before it sends, and the unique index gives a
+      // customer one per period, so a second run finds it and sends nothing.
+      addColumnIfMissing(db, "customers", "statement_auto", "INTEGER NOT NULL DEFAULT 1");
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS statement_log (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL CHECK(kind IN ('auto', 'manual')),
+          period_from TEXT NOT NULL,
+          period_to TEXT NOT NULL,
+          sent_to TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('sending', 'sent', 'failed')),
+          attempts INTEGER NOT NULL DEFAULT 1,
+          error TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          sent_at TEXT
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_statement_log_auto
+          ON statement_log(customer_id, period_from, period_to) WHERE kind = 'auto';
+        CREATE INDEX IF NOT EXISTS idx_statement_log_customer
+          ON statement_log(customer_id, period_from, period_to);
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
