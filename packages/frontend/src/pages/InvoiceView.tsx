@@ -2,6 +2,7 @@ import {
   Ban,
   Braces,
   CheckCircle,
+  CircleMinus,
   ClipboardList,
   Clock,
   Copy,
@@ -11,6 +12,7 @@ import {
   Globe,
   Layers,
   Loader2,
+  MessageCircleWarning,
   MoreHorizontal,
   Pencil,
   Printer,
@@ -27,12 +29,16 @@ import { lineTaxRates, type TaxSummaryRow, taxSummaryLabel } from "@/components/
 import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
 import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
+import { DisputeDialog } from "@/components/invoices/DisputeDialog";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
+import { InvoiceNotices } from "@/components/invoices/InvoiceNotices";
 import { isDraftNumber, useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
+import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { TransmissionPanel } from "@/components/invoices/TransmissionPanel";
+import { WriteOffDialog } from "@/components/invoices/WriteOffDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
@@ -105,6 +111,8 @@ export default function InvoiceView({ onBack }: Props) {
   // up front that it needs two; null while unknown.
   const [customerDrafts, setCustomerDrafts] = useState<number | null>(null);
   const [creditNoteOpen, setCreditNoteOpen] = useState(false);
+  const [writeOffOpen, setWriteOffOpen] = useState(false);
+  const [disputeOpen, setDisputeOpen] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const printIframeRef = useRef<HTMLIFrameElement>(null);
@@ -195,6 +203,7 @@ export default function InvoiceView({ onBack }: Props) {
     invoice.type !== "credit_note" &&
     !["draft", "voided"].includes(invoice.status) &&
     invoice.open_amount !== invoice.total;
+  const isOpen = ["sent", "partially_paid", "overdue"].includes(invoice.status);
 
   const executeAction = async () => {
     if (!confirmAction) return;
@@ -215,6 +224,14 @@ export default function InvoiceView({ onBack }: Props) {
       } else if (confirmAction.type === "void") {
         await api.voidInvoice(id!);
         toast.success(t("invoices.toast_voided", { number: invoice.invoice_number }));
+        fetchInvoice();
+      } else if (confirmAction.type === "undo-write-off") {
+        await api.undoWriteOff(id!);
+        toast.success(t("invoices.toast_write_off_undone", { number: invoice.invoice_number }));
+        fetchInvoice();
+      } else if (confirmAction.type === "remove-dispute") {
+        await api.endDispute(id!);
+        toast.success(t("invoices.toast_dispute_removed", { number: invoice.invoice_number }));
         fetchInvoice();
       } else if (confirmAction.type === "mark-paid") {
         const res = await api.markPaid(id!, confirmation.value);
@@ -247,6 +264,22 @@ export default function InvoiceView({ onBack }: Props) {
       type: "mark-paid",
       title: t("invoices.mark_paid"),
       description: t("invoices.confirm_mark_paid"),
+    });
+  };
+
+  const handleUndoWriteOff = () => {
+    setConfirmAction({
+      type: "undo-write-off",
+      title: t("write_off.confirm_undo_title"),
+      description: t("write_off.confirm_undo"),
+    });
+  };
+
+  const handleRemoveDispute = () => {
+    setConfirmAction({
+      type: "remove-dispute",
+      title: t("dispute.confirm_remove_title"),
+      description: t("dispute.confirm_remove"),
     });
   };
 
@@ -376,6 +409,7 @@ export default function InvoiceView({ onBack }: Props) {
             <StatusBadge status={invoice.status}>
               {t(`invoices.status_${invoice.status}`)}
             </StatusBadge>
+            <DisputedBadge since={invoice.disputed_at} />
             {invoice.first_viewed_at && (
               <Badge
                 variant="secondary"
@@ -442,17 +476,17 @@ export default function InvoiceView({ onBack }: Props) {
                   <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
                 </Button>
               )}
-            {["sent", "partially_paid", "overdue"].includes(invoice.status) &&
-              can("invoices", "update") && (
-                <>
-                  <Button size="sm" variant="outline" onClick={() => setPaymentDialogOpen(true)}>
-                    {t("invoices.record_payment")}
-                  </Button>
-                  <Button size="sm" onClick={handleMarkPaid}>
-                    <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
-                  </Button>
-                </>
-              )}
+            {/* A bad debt can still be paid late. */}
+            {(isOpen || invoice.status === "written_off") && can("invoices", "update") && (
+              <Button size="sm" variant="outline" onClick={() => setPaymentDialogOpen(true)}>
+                {t("invoices.record_payment")}
+              </Button>
+            )}
+            {isOpen && can("invoices", "update") && (
+              <Button size="sm" onClick={handleMarkPaid}>
+                <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
+              </Button>
+            )}
             {invoice.status === "paid" && can("invoices", "update") && (
               <Button size="sm" variant="outline" onClick={handleMarkComplete}>
                 <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_complete")}
@@ -525,6 +559,28 @@ export default function InvoiceView({ onBack }: Props) {
                       <ReceiptText className="h-4 w-4 mr-2" /> {t("invoices.create_credit_note")}
                     </DropdownMenuItem>
                   )}
+                {isOpen &&
+                  invoice.type !== "credit_note" &&
+                  invoice.open_amount > 0 &&
+                  can("invoices", "void") && (
+                    <DropdownMenuItem onClick={() => setWriteOffOpen(true)}>
+                      <CircleMinus className="h-4 w-4 mr-2" /> {t("invoices.write_off")}
+                    </DropdownMenuItem>
+                  )}
+                {isOpen &&
+                  invoice.type !== "credit_note" &&
+                  !invoice.disputed_at &&
+                  can("invoices", "update") && (
+                    <DropdownMenuItem onClick={() => setDisputeOpen(true)}>
+                      <MessageCircleWarning className="h-4 w-4 mr-2" />{" "}
+                      {t("invoices.mark_disputed")}
+                    </DropdownMenuItem>
+                  )}
+                {invoice.disputed_at && can("invoices", "update") && (
+                  <DropdownMenuItem onClick={handleRemoveDispute}>
+                    <MessageCircleWarning className="h-4 w-4 mr-2" /> {t("invoices.remove_dispute")}
+                  </DropdownMenuItem>
+                )}
                 {invoice.status === "sent" && can("invoices", "void") && (
                   <DropdownMenuItem
                     onClick={() =>
@@ -538,7 +594,7 @@ export default function InvoiceView({ onBack }: Props) {
                     <Ban className="h-4 w-4 mr-2" /> {t("invoices.void")}
                   </DropdownMenuItem>
                 )}
-                {["sent", "partially_paid", "paid", "overdue", "complete"].includes(
+                {["sent", "partially_paid", "paid", "overdue", "complete", "written_off"].includes(
                   invoice.status,
                 ) &&
                   !invoice.is_published &&
@@ -596,6 +652,14 @@ export default function InvoiceView({ onBack }: Props) {
           suggestions={tagSuggestions}
         />
       </div>
+
+      <InvoiceNotices
+        invoice={invoice}
+        onUndoWriteOff={
+          invoice.status !== "complete" && can("invoices", "void") ? handleUndoWriteOff : undefined
+        }
+        onRemoveDispute={can("invoices", "update") ? handleRemoveDispute : undefined}
+      />
 
       {/* Public share link panel */}
       {!!invoice.is_published && invoice.share_token && (
@@ -928,6 +992,8 @@ export default function InvoiceView({ onBack }: Props) {
             delete: t("common.delete"),
             void: t("invoices.void"),
             unpublish: t("invoices.unpublish"),
+            "undo-write-off": t("write_off.undo"),
+            "remove-dispute": t("dispute.remove"),
           }[confirmAction?.type ?? ""] ?? t("common.confirm")
         }
         variant={
@@ -987,6 +1053,19 @@ export default function InvoiceView({ onBack }: Props) {
           onCreated={handleCreditNoteCreated}
         />
       )}
+
+      <WriteOffDialog
+        open={writeOffOpen}
+        onOpenChange={setWriteOffOpen}
+        invoice={invoice}
+        onSuccess={fetchInvoice}
+      />
+      <DisputeDialog
+        open={disputeOpen}
+        onOpenChange={setDisputeOpen}
+        invoice={invoice}
+        onSuccess={fetchInvoice}
+      />
 
       {/* Consolidate Drafts Dialog */}
       <ConsolidateInvoiceDialog

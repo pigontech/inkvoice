@@ -37,6 +37,8 @@ export interface InvoiceFilterPreset {
   date_from?: string;
   date_to?: string;
   search?: string;
+  /** Only invoices marked as disputed. */
+  disputed?: boolean;
 }
 
 export interface CurrentFilters {
@@ -44,6 +46,7 @@ export interface CurrentFilters {
   date_from?: string;
   date_to?: string;
   search?: string;
+  disputed?: boolean;
 }
 
 interface BuiltinPreset {
@@ -67,6 +70,11 @@ const BUILTIN_PRESETS: BuiltinPreset[] = [
     id: "_builtin_overdue",
     nameKey: "saved_filters.preset_overdue",
     resolve: () => ({ segment: "overdue" }),
+  },
+  {
+    id: "_builtin_disputed",
+    nameKey: "saved_filters.preset_disputed",
+    resolve: () => ({ segment: "all", disputed: true }),
   },
   {
     id: "_builtin_paid_this_month",
@@ -93,12 +101,13 @@ function presetsMatch(a: CurrentFilters, b: CurrentFilters): boolean {
     a.segment === b.segment &&
     (a.date_from || "") === (b.date_from || "") &&
     (a.date_to || "") === (b.date_to || "") &&
-    (a.search || "") === (b.search || "")
+    (a.search || "") === (b.search || "") &&
+    !!a.disputed === !!b.disputed
   );
 }
 
 function hasActiveFilters(f: CurrentFilters): boolean {
-  return f.segment !== "all" || !!f.date_from || !!f.date_to || !!f.search;
+  return f.segment !== "all" || !!f.date_from || !!f.date_to || !!f.search || !!f.disputed;
 }
 
 interface Props {
@@ -135,6 +144,7 @@ export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Prop
           date_from: p.date_from,
           date_to: p.date_to,
           search: p.search,
+          disputed: p.disputed,
         }),
       )?.id ?? null
     );
@@ -155,6 +165,7 @@ export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Prop
         date_from: current.date_from,
         date_to: current.date_to,
         search: current.search,
+        disputed: current.disputed,
       },
     ]);
     setDraftName("");
@@ -208,6 +219,7 @@ export function SavedFiltersMenu({ storageKey, current, onApply, compact }: Prop
                         date_from: p.date_from,
                         date_to: p.date_to,
                         search: p.search,
+                        disputed: p.disputed,
                       })
                     }
                     className="flex items-center gap-2 group"

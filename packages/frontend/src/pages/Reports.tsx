@@ -33,6 +33,7 @@ import { useSettingsStore } from "@/stores/settings.store";
 const REPORT_TABS = [
   "tax-summary",
   "aging",
+  "written-off",
   "revenue-customer",
   "revenue-product",
   "profit-loss",
@@ -205,6 +206,9 @@ export default function Reports() {
       } else if (tab === "aging") {
         const res = await api.getAgingReport();
         setData(res.data);
+      } else if (tab === "written-off") {
+        const res = await api.getWrittenOff(params);
+        setData(res.data);
       } else if (tab === "revenue-customer") {
         const res = await api.getRevenueByCustomer(params);
         setData(res.data);
@@ -324,6 +328,7 @@ export default function Reports() {
         <TabsList>
           <TabsTrigger value="tax-summary">{t("reports.tab_tax_summary")}</TabsTrigger>
           <TabsTrigger value="aging">{t("reports.tab_aging")}</TabsTrigger>
+          <TabsTrigger value="written-off">{t("reports.tab_written_off")}</TabsTrigger>
           <TabsTrigger value="revenue-customer">{t("reports.tab_revenue_customer")}</TabsTrigger>
           <TabsTrigger value="revenue-product">{t("reports.tab_revenue_product")}</TabsTrigger>
           <TabsTrigger value="profit-loss">{t("reports.tab_profit_loss")}</TabsTrigger>
@@ -565,6 +570,13 @@ export default function Reports() {
                   )}
               </TableBody>
             </Table>
+            {data.written_off_tax > 0 && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                {t("reports.written_off_tax_note", {
+                  amount: formatCurrency(data.written_off_tax, baseCurrency),
+                })}
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
@@ -630,6 +642,80 @@ export default function Reports() {
                 </Card>
               ),
           )}
+        </div>
+      )}
+
+      {!loading && tab === "written-off" && data?.rows && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {(
+              [
+                [t("write_off.small_difference"), data.totals.small_difference],
+                [t("write_off.bad_debt"), data.totals.bad_debt],
+                [t("common.total"), data.totals.all],
+              ] as const
+            ).map(([label, total]) => (
+              <Card key={label}>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs text-muted-foreground">{label}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xl font-bold tabular-nums">
+                    {formatCurrency(total.amount, data.base_currency)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("reports.written_off_total_detail", {
+                      count: total.count,
+                      tax: formatCurrency(total.tax, data.base_currency),
+                    })}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <CardContent className="pt-6">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("reports.written_off_date")}</TableHead>
+                    <TableHead>{t("reports.invoice_number")}</TableHead>
+                    <TableHead>{t("reports.customer")}</TableHead>
+                    <TableHead>{t("reports.written_off_kind")}</TableHead>
+                    <TableHead className="text-right">{t("reports.written_off_amount")}</TableHead>
+                    <TableHead className="text-right">{t("reports.written_off_tax")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.rows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                        {t("reports.no_written_off")}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {data.rows.map((r: any) => (
+                    <TableRow
+                      key={r.id}
+                      className="cursor-pointer hover:bg-accent/50"
+                      onClick={() => navigate(`/invoices/${r.id}`)}
+                    >
+                      <TableCell className="text-muted-foreground">{formatDate(r.date)}</TableCell>
+                      <TableCell className="font-medium">{r.invoice_number}</TableCell>
+                      <TableCell>{r.customer_name}</TableCell>
+                      <TableCell>{t(`write_off.${r.kind}`)}</TableCell>
+                      <TableCell className="text-right tabular-nums font-medium">
+                        {formatCurrency(r.amount, r.currency)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(r.tax, r.currency)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         </div>
       )}
 
@@ -758,6 +844,13 @@ export default function Reports() {
               </CardContent>
             </Card>
           </div>
+          {data.written_off > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t("reports.written_off_revenue_note", {
+                amount: formatCurrency(data.written_off, data.base_currency),
+              })}
+            </p>
+          )}
           <Card>
             <CardContent className="pt-6">
               <Table>

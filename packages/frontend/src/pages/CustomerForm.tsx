@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
@@ -811,9 +812,12 @@ export default function CustomerForm({ onSave }: Props) {
                             {formatCurrency(inv.total, inv.currency)}
                           </TableCell>
                           <TableCell>
-                            <StatusBadge status={inv.status}>
-                              {t(`invoices.status_${inv.status}`)}
-                            </StatusBadge>
+                            <div className="flex items-center gap-2">
+                              <StatusBadge status={inv.status}>
+                                {t(`invoices.status_${inv.status}`)}
+                              </StatusBadge>
+                              <DisputedBadge since={inv.disputed_at} />
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}

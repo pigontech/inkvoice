@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useTranslation } from "@/i18n";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 /** Whole days an overdue invoice is past its due date; 0 for any other invoice. */
 export function overdueDays(invoice: { status: string; due_date?: string | null }): number {
@@ -11,12 +11,26 @@ export function overdueDays(invoice: { status: string; due_date?: string | null 
   );
 }
 
-/** The status badge, and for an overdue invoice how long it is overdue. */
+/** The mark on an invoice the customer contests; nothing on any other. */
+export function DisputedBadge({ since }: { since?: string | null }) {
+  const { t } = useTranslation();
+  if (!since) return null;
+  return (
+    <StatusBadge
+      status="disputed"
+      title={t("invoices.disputed_since", { date: formatDate(since) })}
+    >
+      {t("invoices.disputed")}
+    </StatusBadge>
+  );
+}
+
+/** The status badge, whether it is disputed, and for an overdue invoice how long it is overdue. */
 export function InvoiceStatusCell({
   invoice,
   daysClassName,
 }: {
-  invoice: { status: string; due_date?: string | null };
+  invoice: { status: string; due_date?: string | null; disputed_at?: string | null };
   /** Classes for the days overdue, such as to leave them out where room is short. */
   daysClassName?: string;
 }) {
@@ -25,6 +39,7 @@ export function InvoiceStatusCell({
   return (
     <div className="flex items-center gap-2">
       <StatusBadge status={invoice.status}>{t(`invoices.status_${invoice.status}`)}</StatusBadge>
+      <DisputedBadge since={invoice.disputed_at} />
       {days > 0 && (
         <span className={cn("text-xs text-destructive tabular-nums", daysClassName)}>
           {t("invoices.days_overdue", { count: String(days) })}

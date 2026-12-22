@@ -3,6 +3,7 @@ import type { PaymentConfirmation } from "@/lib/payment-confirmation";
 import type { ReleaseNotes } from "@/lib/release-notes";
 import type { SentStatement } from "@/lib/statement-log";
 import type { UpdateCheck } from "@/lib/update-check";
+import type { WriteOffKind } from "@/lib/write-off";
 
 const API_BASE = "/api/v1";
 
@@ -126,6 +127,7 @@ export type InvoiceStatus =
   | "paid"
   | "partially_paid"
   | "overdue"
+  | "written_off"
   | "voided"
   | "complete";
 
@@ -292,6 +294,21 @@ export const api = {
     request<{ success: boolean; data: any }>(`/invoices/${id}/unpublish`, { method: "POST" }),
   voidInvoice: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/void`, { method: "POST" }),
+  /** Writes off all that is open; the server works out the amount. */
+  writeOffInvoice: (id: string, data: { kind: WriteOffKind; date?: string; note?: string }) =>
+    request<{ success: boolean; data: any }>(`/invoices/${id}/write-off`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  undoWriteOff: (id: string) =>
+    request<{ success: boolean; data: any }>(`/invoices/${id}/write-off`, { method: "DELETE" }),
+  disputeInvoice: (id: string, note?: string) =>
+    request<{ success: boolean; data: any }>(`/invoices/${id}/dispute`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+  endDispute: (id: string) =>
+    request<{ success: boolean; data: any }>(`/invoices/${id}/dispute`, { method: "DELETE" }),
   /** `sendConfirmation` emails the customer or not; left out, the setting decides. */
   markPaid: (id: string, sendConfirmation?: boolean) =>
     request<{ success: boolean; data: any; confirmation?: PaymentConfirmation | null }>(
@@ -999,6 +1016,10 @@ export const api = {
     return request<{ success: boolean; data: any }>(`/reports/tax-summary${query}`);
   },
   getAgingReport: () => request<{ success: boolean; data: any }>("/reports/aging"),
+  getWrittenOff: (params?: Record<string, string>) => {
+    const query = params ? `?${new URLSearchParams(params).toString()}` : "";
+    return request<{ success: boolean; data: any }>(`/reports/written-off${query}`);
+  },
   getRevenueByCustomer: (params?: Record<string, string>) => {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/reports/revenue-by-customer${query}`);

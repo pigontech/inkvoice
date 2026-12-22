@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerStatementDialog } from "@/components/customers/CustomerStatementDialog";
 import { SentStatementsCard } from "@/components/customers/SentStatementsCard";
+import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -276,9 +277,12 @@ export default function CustomerView() {
                           {formatCurrency(inv.total, inv.currency)}
                         </TableCell>
                         <TableCell>
-                          <StatusBadge status={inv.status}>
-                            {t(`invoices.status_${inv.status}`)}
-                          </StatusBadge>
+                          <div className="flex items-center gap-2">
+                            <StatusBadge status={inv.status}>
+                              {t(`invoices.status_${inv.status}`)}
+                            </StatusBadge>
+                            <DisputedBadge since={inv.disputed_at} />
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}

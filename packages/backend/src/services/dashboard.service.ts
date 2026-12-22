@@ -265,7 +265,7 @@ export function getRecentInvoices() {
   const rows = db
     .query(`
     SELECT i.id, i.invoice_number, i.status, i.total, i.issue_date, i.due_date, i.currency,
-           i.is_published, i.first_viewed_at, i.last_viewed_at,
+           i.is_published, i.first_viewed_at, i.last_viewed_at, i.disputed_at,
            c.name as customer_name
     FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id
     WHERE i.deleted_at IS NULL AND (i.type = 'invoice' OR i.type IS NULL)

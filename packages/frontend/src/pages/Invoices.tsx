@@ -76,6 +76,7 @@ const STATUS_TABS: { value: InvoiceStatus | "all"; labelKey: string; priority: n
   { value: "overdue", labelKey: "invoices.tab_overdue", priority: 1 },
   { value: "voided", labelKey: "invoices.tab_voided", priority: 6 },
   { value: "complete", labelKey: "invoices.tab_complete", priority: 7 },
+  { value: "written_off", labelKey: "invoices.tab_written_off", priority: 8 },
 ];
 
 /** The list filters other than status, as query parameters. */
@@ -84,6 +85,7 @@ function filterParams(filters: {
   customerId: string | null;
   dateRange: { from?: string; to?: string };
   tags: string[];
+  disputed: boolean;
 }): Record<string, string> {
   const params: Record<string, string> = {};
   if (filters.search) params.search = filters.search;
@@ -91,6 +93,7 @@ function filterParams(filters: {
   if (filters.dateRange.from) params.from = filters.dateRange.from;
   if (filters.dateRange.to) params.to = filters.dateRange.to;
   if (filters.tags.length > 0) params.tags = filters.tags.join(",");
+  if (filters.disputed) params.disputed = "true";
   return params;
 }
 
@@ -103,6 +106,7 @@ const INVOICE_LIST_SEGMENTS = new Set([
   "overdue",
   "voided",
   "complete",
+  "written_off",
   "credit_notes",
   "trash",
 ]);
@@ -131,6 +135,7 @@ export default function Invoices() {
   const [sort, setSort] = useState<SortState | null>(null);
   const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
   const [tags, setTags] = useState<string[]>([]);
+  const [disputed, setDisputed] = useState(false);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [batchAction, setBatchAction] = useState<{ action: string; label: string } | null>(null);
   const confirmation = useConfirmationChoice();
@@ -165,7 +170,7 @@ export default function Invoices() {
       const params: Record<string, string> = {
         page: String(page),
         limit: "20",
-        ...filterParams({ search, customerId: customerIdFilter, dateRange, tags }),
+        ...filterParams({ search, customerId: customerIdFilter, dateRange, tags, disputed }),
       };
       if (isCreditNotes) {
         params.type = "credit_note";
@@ -178,7 +183,17 @@ export default function Invoices() {
     setInvoices(res.data.items);
     setTotal(res.data.total);
     setLoadedView(statusFilter);
-  }, [page, search, statusFilter, customerIdFilter, isTrash, isCreditNotes, dateRange, tags]);
+  }, [
+    page,
+    search,
+    statusFilter,
+    customerIdFilter,
+    isTrash,
+    isCreditNotes,
+    dateRange,
+    tags,
+    disputed,
+  ]);
 
   // Fetch whenever the list comes into view, so it is fresh after an invoice
   // was opened and changed.
@@ -192,7 +207,9 @@ export default function Invoices() {
     if (!isList) return;
     let cancelled = false;
     api
-      .getInvoiceCounts(filterParams({ search, customerId: customerIdFilter, dateRange, tags }))
+      .getInvoiceCounts(
+        filterParams({ search, customerId: customerIdFilter, dateRange, tags, disputed }),
+      )
       .then((res) => {
         if (!cancelled) setCounts(res.data);
       })
@@ -202,7 +219,7 @@ export default function Invoices() {
     return () => {
       cancelled = true;
     };
-  }, [isList, search, customerIdFilter, dateRange, tags, countsVersion]);
+  }, [isList, search, customerIdFilter, dateRange, tags, disputed, countsVersion]);
   useEffect(() => {
     api.listTags().then((r) => setTagSuggestions(r.data.map((t) => t.name)));
   }, []);
@@ -329,13 +346,14 @@ export default function Invoices() {
     pathname: `/invoices/${segment}`,
     search: location.search,
   });
-  const hasFilters = !!customerIdFilter || dateActive || tags.length > 0 || !!search;
+  const hasFilters = !!customerIdFilter || dateActive || tags.length > 0 || !!search || disputed;
   // Until this view's rows arrive, the totals on screen are the last view's.
   const loaded = loadedView === statusFilter;
   const clearFilters = () => {
     setSearch("");
     setDateRange({});
     setTags([]);
+    setDisputed(false);
     setPage(1);
     if (customerIdFilter || customerNameFilter) navigate(`/invoices/${statusFilter}`);
   };
@@ -404,6 +422,7 @@ export default function Invoices() {
                 customerId: customerIdFilter,
                 dateRange,
                 tags,
+                disputed,
               });
               if (isCreditNotes) params.type = "credit_note";
               else if (statusFilter !== "all") params.status = statusFilter;
@@ -504,13 +523,24 @@ export default function Invoices() {
             </>
           )}
           {can("invoices", "void") && (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => setBatchAction({ action: "void", label: t("invoices.void") })}
-            >
-              {t("invoices.void")}
-            </Button>
+            <>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => setBatchAction({ action: "void", label: t("invoices.void") })}
+              >
+                {t("invoices.void")}
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  setBatchAction({ action: "write-off", label: t("invoices.write_off") })
+                }
+              >
+                {t("invoices.write_off")}
+              </Button>
+            </>
           )}
           {can("invoices", "delete") && (
             <Button
@@ -559,10 +589,12 @@ export default function Invoices() {
                 date_from: dateRange.from,
                 date_to: dateRange.to,
                 search: search || undefined,
+                disputed,
               }}
               onApply={(preset: CurrentFilters) => {
                 setSearch(preset.search ?? "");
                 setDateRange({ from: preset.date_from, to: preset.date_to });
+                setDisputed(!!preset.disputed);
                 setPage(1);
                 if (preset.segment !== statusFilter) {
                   navigate(`/invoices/${preset.segment}`);
@@ -606,6 +638,17 @@ export default function Invoices() {
                 removeLabel={t("common.remove_filter", { filter: t("invoices.issue_date") })}
                 onRemove={() => {
                   setDateRange({});
+                  setPage(1);
+                }}
+              />
+            )}
+            {disputed && (
+              <FilterChip
+                label={t("invoices.status")}
+                value={t("invoices.disputed")}
+                removeLabel={t("common.remove_filter", { filter: t("invoices.disputed") })}
+                onRemove={() => {
+                  setDisputed(false);
                   setPage(1);
                 }}
               />
@@ -844,6 +887,7 @@ export default function Invoices() {
             "mark-sent": t("invoices.batch_confirm.mark_sent"),
             "mark-paid": t("invoices.batch_confirm.mark_paid"),
             void: t("invoices.batch_confirm.void"),
+            "write-off": t("invoices.batch_confirm.write_off"),
           }[batchAction?.action ?? ""] ?? ""
         }
         confirmLabel={batchAction?.label || t("common.confirm")}

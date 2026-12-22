@@ -9,8 +9,11 @@ export const STATUS_COLORS: Record<string, string> = {
   paid: "bg-success-soft text-success",
   partially_paid: "bg-warning-soft text-warning",
   overdue: "bg-destructive-soft text-destructive",
+  written_off: "bg-muted text-secondary-foreground",
   voided: "bg-muted text-muted-foreground line-through",
   complete: "bg-done-soft text-done",
+  // a mark on an invoice, next to its status
+  disputed: "bg-warning-soft text-warning",
   // quotes
   accepted: "bg-success-soft text-success",
   rejected: "bg-destructive-soft text-destructive",

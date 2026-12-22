@@ -4,8 +4,10 @@ import {
   Check,
   CheckCheck,
   CircleAlert,
+  CircleMinus,
   Contrast,
   type LucideIcon,
+  MessageCircleWarning,
   Pause,
   Pencil,
   Repeat,
@@ -25,8 +27,10 @@ const STATUS_ICONS: Record<string, LucideIcon> = {
   paid: Check,
   partially_paid: Contrast,
   overdue: CircleAlert,
+  written_off: CircleMinus,
   voided: Ban,
   complete: CheckCheck,
+  disputed: MessageCircleWarning,
   accepted: Check,
   rejected: X,
   expired: Timer,
@@ -41,15 +45,18 @@ export function StatusBadge({
   status,
   children,
   className,
+  title,
 }: {
   status: string;
   children: ReactNode;
   className?: string;
+  title?: string;
 }) {
   const Icon = STATUS_ICONS[status];
   return (
     <Badge
       variant="secondary"
+      title={title}
       className={cn("gap-1 border-transparent pr-1.5 pl-[5px]", STATUS_COLORS[status], className)}
     >
       {Icon && <Icon aria-hidden="true" />}
