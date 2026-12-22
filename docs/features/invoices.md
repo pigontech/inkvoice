@@ -20,6 +20,10 @@ Voided  Overdue → Paid
 | **Paid** | Money came in and nothing is left open. |
 | **Overdue** | Past the due date with something left to pay, also after a partial payment. |
 | **Voided** | Invoice has been cancelled. Cannot be edited or paid. |
+| **Written off** | You no longer expect the rest, see [Writing Off](#writing-off). The customer still owes it. |
+
+An invoice can also carry the mark **Disputed** beside its status, see
+[Disputed Invoices](#disputed-invoices).
 
 ## Creating an Invoice
 
@@ -101,19 +105,71 @@ can't be sent as an e-invoice
 | **Duplicate** | Create a new draft with the same line items and customer, issued today with the same time to pay |
 | **Credit Note** | Generate a credit note from the invoice |
 | **Void** | Cancel the invoice |
+| **Write off** | Stop expecting what is still open, as a small difference or a bad debt |
+| **Mark as disputed** | Pause reminders, late fees and automatic charges while the customer contests the invoice |
 | **Download PDF** | Generate and download a PDF |
 
 ## Balance Due
 
 What is still open on an invoice is its total less the payments, the early-payment discount taken
-and the credit notes issued against it. The invoice page shows it as **Balance due** once it
-differs from the total, and the payment dialog, the invoice link, online payments, reminders and
-reports all use the same amount. The printed invoice and the e-invoice stay as they were issued.
+the credit notes issued against it and a [small difference](#writing-off) written off. The invoice
+page shows it as **Balance due** once it differs from the total, and the payment dialog, the invoice
+link, online payments, reminders and reports all use the same amount. The printed invoice and the
+e-invoice stay as they were issued.
 
 A credit note counts from the moment it is sent or marked as sent. A draft one changes nothing,
 and voiding one or moving it to the trash opens the amount again. You can also credit the rest of
 a partially paid invoice, and it then becomes **Paid**. An invoice credited in full before any
 payment keeps its status, with nothing left to pay.
+
+## Writing Off
+
+**Write off** in the invoice's menu closes an invoice whose rest you no longer expect. It covers all
+that is open, and you say which of the two it is:
+
+- **Small difference**: the customer paid, but a little is missing, such as a bank fee or a rounding.
+  The invoice becomes **Paid**. This one is picked for you when at most 5% of the total is open, and
+  it is off when nothing was paid at all. Deleting a payment of the invoice takes it back.
+- **Bad debt**: the money will not come, for example because the customer is insolvent. The invoice
+  becomes **Written off**. Its balance stays open, reminders, late fees and automatic charges stop,
+  and it leaves the outstanding amounts and the aging report.
+
+Pick the date it counts from and add a note if you like. The invoice shows the line with the date,
+the amount and the note, which only your team sees.
+
+A write-off is a mark in your books, not a waiver. The customer gets no message about it, and the
+invoice link, the customer portal and the PDF never call an invoice written off: a bad debt is shown
+there as unpaid, with what is still owed, and can still be paid online. When the customer no longer
+owes the money, create a credit note instead.
+
+Money can still come in on a bad debt. **Record payment** on it as usual: a part lowers what is
+written off, and the full amount makes the invoice **Paid**.
+
+**Undo** beside the line opens the invoice again, and it is overdue at once when its due date has
+passed. Undo a bad debt before you void the invoice, mark it as paid or create a credit note for it.
+
+Writing off needs the permission to void invoices. See
+[Reports](/features/reports#written-off) for what a write-off does to revenue and tax.
+
+## Disputed Invoices
+
+**Mark as disputed** in the menu is for an invoice the customer contests. It is a mark beside the
+status, not a status of its own: the invoice stays outstanding and counts in every report as before.
+While the mark is on:
+
+- Reminder rules send nothing about the invoice.
+- No late fee is added.
+- No automatic card or SEPA charge is made. A retry that comes due waits until the mark is gone.
+- The invoice is no reason to send an [automatic statement](./customers.md#automatic-statements). One
+  that goes out for another invoice still lists it.
+
+The customer does not see the mark or its note, and can still open and pay the invoice.
+
+**Remove** takes the mark off. Reminder rules whose day passed in the meantime do not fire late: only
+those with a day still to come do. Late fees wait for another grace period, one day at least. The
+mark also goes away on its own when the invoice is paid, written off or credited in full.
+
+**Saved filters** in the invoice list has **Disputed**, which lists every invoice with the mark.
 
 ## Sending by Email
 
@@ -153,8 +209,9 @@ delete it as you like. An install that was set up before this rule existed keeps
 and gets none added.
 
 Reminders only go out when email is set up, to customers that have an email address, and once per
-rule and invoice. Paid, voided and draft invoices are never reminded about, and neither are invoices
-a credit note has settled. The amount in a reminder is the [balance due](#balance-due).
+rule and invoice. Paid, voided, written-off, [disputed](#disputed-invoices) and draft invoices are
+never reminded about, and neither are invoices a credit note has settled. The amount in a reminder
+is the [balance due](#balance-due).
 
 The subject and text are sent as you wrote them. The labels around them, such as **Amount due** and
 **View invoice**, are in the language of the invoice, else of the customer, else of your
@@ -170,8 +227,9 @@ Rules can also remind customers about [quotes](./quotes.md#reminders) they have 
 With **Enable late fees** on (**Settings > Reminders**), an overdue invoice gets a fee as an extra
 line once the grace period is over, once or every month. The fee is a fixed amount or a percentage
 of the invoice total less its credit notes; payments do not lower it. An invoice with nothing left
-to pay gets no fee. The line is worded in the language of the invoice, else of the customer, else
-of your **Region** setting.
+to pay gets no fee, and neither does one that is written off or [disputed](#disputed-invoices). The
+line is worded in the language of the invoice, else of the customer, else of your **Region**
+setting.
 
 ## Early Payment Discount (Skonto)
 
@@ -197,6 +255,7 @@ Select multiple invoices to:
 - Delete drafts in bulk
 - Move to trash
 - Restore from trash
+- Write off as a bad debt, with today's date
 
 ## Consolidated Invoice
 
@@ -215,7 +274,7 @@ How it works:
 
 ## CSV Export
 
-Export your invoice list as a CSV file from the Invoices page. The export includes invoice number, customer, dates, status, and totals.
+Export your invoice list as a CSV file from the Invoices page. The export includes invoice number, customer, dates, status, totals, since when an invoice is disputed and what was written off on it.
 
 ## Import from Another App
 

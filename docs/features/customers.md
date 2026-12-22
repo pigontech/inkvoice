@@ -43,6 +43,11 @@ day of the period: an invoice or a payment dated later does not count. A credit 
 open part of its invoice, and money in the customer's favor, such as an overpayment, comes off
 **Current**, so **Total due** always matches the closing balance.
 
+A small difference you [wrote off](/features/invoices#writing-off) is on the statement as **Balance
+adjustment**, dated on the day of the write-off, so the balance closes. A bad debt is still owed: it
+stays open on the statement, without a word about the write-off, and so does a
+[disputed](/features/invoices#disputed-invoices) invoice.
+
 **Email statement** sends it to the customer's main address. A statement lists all of the
 customer's invoices for the period, so other addresses get one only when you tick them: edit the
 customer and choose under **Preferences > Send statements to**. When a ticked address is later
@@ -60,7 +65,8 @@ you turn it on.
   day, never on the day you turn it on.
 - **Who gets one**: customers who owe you money, only those with an overdue invoice, or everyone
   with an invoice or a payment in the period. The first two leave out a customer who has paid
-  everything on the statement since.
+  everything on the statement since. An invoice you wrote off as a bad debt or marked as disputed is
+  no reason to send one, but it is on a statement that goes out for another invoice.
 - Settings show how many customers would get one now, how many are left out because they have no
   address to send to, and how the last run went.
 

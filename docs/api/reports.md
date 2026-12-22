@@ -21,6 +21,9 @@ line with a [combined tax](/api/invoices#combined-taxes) counts in the row of
 each of its taxes, with its full net amount as the taxable amount; the totals
 count that amount once.
 
+A written-off invoice stays in the rows. `written_off_tax` is the tax in what was
+written off in the range, as in [Written Off](#written-off).
+
 ## Aging Report
 
 ```
@@ -32,6 +35,52 @@ Returns outstanding invoices grouped by age brackets (current, 1-30, 31-60, 61-9
 invoice has its [`open_amount`](./invoices.md#get-invoice), and one with nothing open is left out. A
 bracket is named by its `key` (`current`, `1-30`, `31-60`, `61-90`, `90+`); `label` is an English
 name for it.
+
+## Written Off
+
+```
+GET /api/v1/reports/written-off
+GET /api/v1/reports/written-off/csv
+```
+
+What was [written off](./invoices.md#write-off) in the range, by the date of the write-off, latest
+first.
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `date_from` | string | Start date (ISO 8601) |
+| `date_to` | string | End date (ISO 8601) |
+
+```json
+{
+  "success": true,
+  "data": {
+    "base_currency": "EUR",
+    "rows": [
+      {
+        "id": "invoice-uuid",
+        "date": "2026-12-22",
+        "invoice_number": "INV-2026-0042",
+        "customer_name": "Acme Widgets",
+        "kind": "bad_debt",
+        "currency": "EUR",
+        "amount": 600,
+        "tax": 100
+      }
+    ],
+    "totals": {
+      "small_difference": { "count": 0, "amount": 0, "tax": 0 },
+      "bad_debt": { "count": 1, "amount": 600, "tax": 100 },
+      "all": { "count": 1, "amount": 600, "tax": 100 }
+    }
+  }
+}
+```
+
+Rows are in the invoice's currency, totals in the base currency. `tax` is the invoice's tax in the
+share that was written off.
 
 ## Revenue by Customer
 
@@ -75,7 +124,7 @@ GET /api/v1/dashboard/stats
 
 Returns overview metrics in the base currency:
 
-- `total_revenue`: paid and completed invoices less credit notes, all time. A credit note counts once it is paid or completed, or when its invoice is and payments and early-payment discount alone do not cover it. The revenue chart and top customers count revenue the same way.
+- `total_revenue`: paid and completed invoices less credit notes and what was written off, all time. A `written_off` invoice counts once money came in on it. A credit note counts once it is paid or completed, or when its invoice is and payments, early-payment discount and write-off alone do not cover it. The revenue chart and top customers count revenue the same way.
 - `total_outstanding` and `total_overdue`: what is still open on unpaid invoices, less payments and credit notes, and the part of it past the due date.
 - `net_income` and `total_expenses` (`null` for a user who may not read expenses).
 - `total_invoices`, `invoice_counts` (by status) and `total_customers`.

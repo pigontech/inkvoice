@@ -13,6 +13,7 @@ Shows collected tax amounts grouped by tax rate over a date range. Useful for ta
 - Filter by date range
 - Grouped by tax definition (e.g., "VAT 20%", "GST 10%"); a combined tax such as GST + QST shows each of its taxes on its own row
 - Shows taxable amount and tax collected
+- An invoice you wrote off stays in it, because its tax was due when it was issued. A line below the table gives the tax in what was written off in the period. Whether that tax can be reclaimed depends on the country, so ask your accountant
 
 ### Aging Report
 
@@ -24,6 +25,19 @@ they are:
 - **31-60 days** — Moderately overdue
 - **61-90 days** — Significantly overdue
 - **90+ days** — Severely overdue
+
+### Written Off
+
+Lists what was [written off](/features/invoices#writing-off) in a date range, by the date of the
+write-off: the invoice, the customer, small difference or bad debt, the amount and the tax in it, in
+the invoice's currency. The totals for each kind are in your base currency.
+
+The tax in an amount is the invoice's tax in the same share: with half of an invoice written off, it
+is half of its tax.
+
+Revenue never includes written-off amounts, and they come off on the invoice's date, not on the date
+of the write-off. Profit and loss gives the total written off in the period as information and does
+not subtract it again.
 
 ### Revenue by Customer
 
@@ -37,13 +51,14 @@ paid or overdue. The revenue on a customer's page is counted the same way.
 Breaks down total revenue by product or service. Shows which offerings generate the most income.
 
 The lines of the same invoices count here, in full and before tax, also when only a part was paid.
+What was written off on an invoice comes off all of its lines in the same share.
 The lines of a credit note come off when it counts on the dashboard, see below.
 
 ## Dashboard
 
 The main dashboard provides at-a-glance metrics:
 
-- **Total revenue**: Sum of all paid and completed invoices with their full total, less credit notes. A credit note counts on its own date, once it is marked as paid or when it helped to settle its invoice, because the payments alone do not cover it. Partial payments are not in it, so it can differ from the revenue reports
+- **Total revenue**: Sum of all paid and completed invoices with their full total, less credit notes and what was written off. An invoice written off after a partial payment counts with the part that was paid. A credit note counts on its own date, once it is marked as paid or when it helped to settle its invoice, because the payments alone do not cover it. Partial payments are not in it, so it can differ from the revenue reports
 - **Outstanding**: What is still open (total less payments, early-payment discounts and credit notes) on sent, partially paid and overdue invoices
 - **Overdue**: The part of it past the due date
 - **Invoice counts**: By status

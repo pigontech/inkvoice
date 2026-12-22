@@ -10,13 +10,14 @@ GET /api/v1/invoices
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `status` | string | Filter by status (`draft`, `sent`, `paid`, `partially_paid`, `overdue`, `voided`, `complete`) |
+| `status` | string | Filter by status (`draft`, `sent`, `paid`, `partially_paid`, `overdue`, `voided`, `written_off`, `complete`) |
 | `type` | string | `invoice` (default), `credit_note` or `all` |
 | `customer_id` | string | Filter by customer |
 | `from` | string | Issued on or after this date (ISO 8601) |
 | `to` | string | Issued on or before this date (ISO 8601) |
 | `search` | string | Search in invoice number and customer name |
 | `tags` | string | Comma-separated tag names; matches invoices with any of them |
+| `disputed` | string | `true` for only the invoices marked as [disputed](#dispute) |
 | `page` | number | Page number |
 | `limit` | number | Items per page |
 
@@ -28,8 +29,8 @@ Each invoice has its [`open_amount`](#get-invoice), `0` for a credit note.
 GET /api/v1/invoices/counts
 ```
 
-Takes the list's `customer_id`, `from`, `to`, `search` and `tags` filters and
-returns how many invoices match them in each status, plus the size of the whole
+Takes the list's `customer_id`, `from`, `to`, `search`, `tags` and `disputed`
+filters and returns how many invoices match them in each status, plus the size of the whole
 list. A `status` in the query is ignored. Credit notes and the trash are not in
 `by_status`.
 
@@ -44,6 +45,7 @@ list. A `status` in the query is ignored. Credit notes and the trash are not in
       "partially_paid": 0,
       "overdue": 2,
       "voided": 0,
+      "written_off": 0,
       "complete": 0
     },
     "totals": { "invoices": 25, "credit_notes": 0 }
@@ -129,8 +131,12 @@ GET /api/v1/invoices/:id
 Returns the invoice with all line items, customer details, and payment history.
 
 `open_amount` is what is still open: the total less payments, the early-payment discount taken and
-issued credit notes, never below zero. `total` and `amount_paid` do not change with a credit note.
-The public invoice has it too.
+issued credit notes and a small difference written off, never below zero. `total` and `amount_paid`
+do not change with a credit note. The public invoice has it too.
+
+`write_off` is what was [written off](#write-off), or `null`. `disputed_at` is the day the invoice was
+marked as [disputed](#dispute), or `null`, and `dispute_note` the note. The list has them too, the
+public invoice does not.
 
 A credit note has the invoice it corrects as `reference_invoice_id` and `reference_invoice_number`.
 
@@ -190,11 +196,12 @@ POST /api/v1/invoices/:id/publish
 
 Publishes the invoice and generates a share token for the public link
 (`/api/v1/public/invoices/:shareToken`). Allowed for `sent`, `partially_paid`,
-`paid`, `overdue` and `complete` invoices; drafts and voided invoices cannot be
-published. A partly paid invoice's public page shows the payments received and
-the remaining balance, and online payment charges only that balance. Servers
-that support partly paid share links report `features.partial_share_links: true`
-in `GET /api/v1/public/config`.
+`paid`, `overdue`, `written_off` and `complete` invoices; drafts and voided
+invoices cannot be published. The public page of a `written_off` invoice gives
+the status it would have without the write-off. A partly paid invoice's public
+page shows the payments received and the remaining balance, and online payment
+charges only that balance. Servers that support partly paid share links report
+`features.partial_share_links: true` in `GET /api/v1/public/config`.
 
 ## Unpublish
 
@@ -211,6 +218,66 @@ POST /api/v1/invoices/:id/void
 ```
 
 Voids the invoice. Cannot be undone.
+
+## Write Off
+
+```
+POST /api/v1/invoices/:id/write-off
+DELETE /api/v1/invoices/:id/write-off
+```
+
+`POST` writes off all that is open on a `sent`, `partially_paid` or `overdue` invoice. It is a mark in
+the books, not a waiver, and the customer is not told. Both need the permission to void invoices and
+return the invoice.
+
+**Request Body:**
+
+```json
+{
+  "kind": "bad_debt",
+  "date": "2026-12-22",
+  "note": "Insolvent since November"
+}
+```
+
+- `kind` is `small_difference`, which needs a payment on the invoice and makes it `paid`, or
+  `bad_debt`, which makes it `written_off` and leaves its `open_amount` as it is.
+- `date` is the day it counts from, today when left out. It can't be in the future or before the
+  issue date.
+- `note` is optional, up to 500 characters.
+
+The server works out the amount. The invoice then has it as `write_off`:
+
+```json
+"write_off": {
+  "kind": "bad_debt",
+  "date": "2026-12-22",
+  "amount": 600,
+  "note": "Insolvent since November"
+}
+```
+
+A payment recorded later lowers `amount`, and one for all of it makes the invoice `paid` with
+`write_off` `null`.
+
+`DELETE` takes the write-off back: the invoice is `overdue`, `partially_paid` or `sent` again. A
+`written_off` invoice can't be voided, marked as paid or credited before that.
+
+## Dispute
+
+```
+POST /api/v1/invoices/:id/dispute
+DELETE /api/v1/invoices/:id/dispute
+```
+
+`POST` marks a `sent`, `partially_paid` or `overdue` invoice as disputed, with an optional
+`{ "note": "..." }` of up to 500 characters. On an invoice that is already marked it replaces the note
+and keeps the day. `DELETE` takes the mark off. Both need the permission to update invoices and return
+the invoice.
+
+The status stays as it is. While the mark is on, no reminder, late fee or automatic charge goes out
+for the invoice. Reminder rules whose day passed in the meantime do not fire late. The mark goes away
+on its own when the invoice is paid, written off or credited in full.
 
 ## Mark as Paid
 
@@ -431,6 +498,8 @@ Returns the next sequential invoice number based on your numbering pattern.
 GET /api/v1/invoices/export/csv
 ```
 
+Takes the list's filters. **Disputed Since** and **Written Off** are empty for an invoice without them.
+
 ## Import CSV
 
 ```
@@ -466,9 +535,10 @@ POST /api/v1/invoices/batch
 }
 ```
 
-`action` is `delete`, `mark-paid`, `mark-sent` or `void`. With `mark-paid`, `send_confirmation`
-decides as for [Record Payment](#record-payment) whether the customers get a payment confirmation.
-The emails go out in the background, one after the other.
+`action` is `delete`, `mark-paid`, `mark-sent`, `void` or `write-off`, which writes off as a bad
+debt with today's date. With `mark-paid`, `send_confirmation` decides as for [Record
+Payment](#record-payment) whether the customers get a payment confirmation. The emails go out in the
+background, one after the other.
 
 ## Trash
 

@@ -13,7 +13,7 @@ Open **Reports → Accounting export** and:
 
 ## What's exported
 
-- **Invoices** — finalized invoices (`sent`, `paid`, `partially paid`, `overdue`, `complete`), filtered by issue date, **one row per line item** grouped by invoice number. Drafts, voided invoices and credit notes are excluded.
+- **Invoices** — finalized invoices (`sent`, `paid`, `partially paid`, `overdue`, `written off`, `complete`), filtered by issue date, **one row per line item** grouped by invoice number. Drafts, voided invoices and credit notes are excluded.
 - **Payments** — recorded payments, filtered by payment date, as a **bank-statement-style CSV** you import to a bank/clearing account and reconcile against the invoices.
 - **Expenses** — expenses, filtered by expense date, mapped to **bills / purchases**.
 
