@@ -1,6 +1,8 @@
 // What counts as revenue: an invoice counts as soon as money came in on it,
 // whatever its status is, unless it is a draft or voided. By customer and on
 // the customer page that is what was paid, by product the invoice's lines.
+// The dashboard and profit and loss count the total of settled invoices, less
+// the credit notes that are paid or helped to settle one.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
@@ -8,17 +10,24 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createCustomer, getCustomer } from "../services/customer.service";
+import { getRevenueChart, getStats, getTopCustomersByRevenue } from "../services/dashboard.service";
 import {
   createCreditNote,
   createInvoice,
   deleteInvoice,
   finaliseForSending,
+  getInvoice,
   markComplete,
   settleInvoice,
   voidInvoice,
 } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
-import { getRevenueByCustomer, getRevenueByProduct } from "../services/report.service";
+import {
+  getProfitAndLoss,
+  getRevenueByCustomer,
+  getRevenueByProduct,
+  getTaxSummary,
+} from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -142,5 +151,189 @@ describe("credit notes", () => {
     expect(revenue()).toMatchObject({ ...paid, product: 0 });
     markComplete(note.data.id);
     expect(revenue()).toMatchObject({ ...paid, product: 0 });
+  });
+});
+
+describe("the dashboard and profit and loss", () => {
+  /** What one scene brings in, in every place that counts settled revenue. */
+  function settled(name: string) {
+    const counted = () => ({
+      stats: getStats().total_revenue,
+      trend: getStats().trends.total_revenue.reduce((sum, v) => sum + v, 0),
+      chart: getRevenueChart().reduce((sum, m) => sum + m.revenue, 0),
+      profitAndLoss: getProfitAndLoss({}).revenue,
+    });
+    const before = counted();
+    const { invoice } = scene(name);
+    const revenue = () => {
+      const now = counted();
+      const places = [
+        now.stats - before.stats,
+        now.trend - before.trend,
+        now.chart - before.chart,
+        now.profitAndLoss - before.profitAndLoss,
+        getTopCustomersByRevenue(1000).find((c) => c.name === name)?.total_revenue ?? 0,
+        getRevenueByProduct({}).rows.find((r) => r.product_name === `Work for ${name}`)
+          ?.total_revenue ?? 0,
+      ].map((v) => Math.round(v * 100) / 100);
+      return places;
+    };
+    // An invoice of this month, so that the chart has it in every year.
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      invoice: (extra = {}) => invoice({ issue_date: today, due_date: null, ...extra }),
+      revenue,
+    };
+  }
+  /** A sent credit note over part of an invoice's one line. */
+  function credit(id: string, share: number) {
+    const item = getInvoice(id)!.items[0]!;
+    const note = createCreditNote(id, { items: [{ item_id: item.id, quantity: share }] });
+    if (!note.success) throw new Error(note.error);
+    return finaliseForSending(note.data.id)!.id;
+  }
+  /** Dashboard, its trend and chart, profit and loss and top customers; then by product. */
+  const all = (amount: number, product = amount) => [
+    amount,
+    amount,
+    amount,
+    amount,
+    amount,
+    product,
+  ];
+
+  test("an invoice paid in full counts in full until its credit note is paid", () => {
+    const { invoice, revenue } = settled("Refund");
+    const id = invoice();
+    pay(id, 1000);
+    const note = credit(id, 0.6);
+    expect(revenue()).toEqual(all(1000));
+    settleInvoice(note);
+    expect(revenue()).toEqual(all(400));
+  });
+
+  test("a credit note that settled the invoice counts once, marked as paid or not", () => {
+    const { invoice, revenue } = settled("Settled by credit");
+    const id = invoice();
+    const note = credit(id, 0.6);
+    expect(revenue()).toEqual(all(0));
+    pay(id, 400);
+    expect(getInvoice(id)!.status).toBe("paid");
+    expect(revenue()).toEqual(all(400));
+    markComplete(id);
+    expect(revenue()).toEqual(all(400));
+    settleInvoice(note);
+    expect(revenue()).toEqual(all(400));
+  });
+
+  test("so does one that credits more than was open", () => {
+    const { invoice, revenue } = settled("Credited too much");
+    const id = invoice();
+    pay(id, 700);
+    const note = credit(id, 0.6);
+    expect(getInvoice(id)!.status).toBe("paid");
+    expect(revenue()).toEqual(all(400));
+    settleInvoice(note);
+    expect(revenue()).toEqual(all(400));
+  });
+
+  test("once it is voided or in the trash, the invoice is open again and counts nothing", () => {
+    const { invoice, revenue } = settled("Voided credit");
+    const [first, second] = [invoice(), invoice()];
+    const notes = [credit(first, 0.6), credit(second, 0.6)];
+    pay(first, 400);
+    pay(second, 400);
+    expect(revenue()).toEqual(all(800));
+    voidInvoice(notes[0]!);
+    // By product, a partly paid invoice counts with its lines in full.
+    expect(revenue()).toEqual(all(400, 1400));
+    deleteInvoice(notes[1]!);
+    expect(revenue()).toEqual(all(0, 2000));
+  });
+
+  test("nor does a credit note count for an invoice in the trash", () => {
+    const { invoice, revenue } = settled("Trashed invoice");
+    const id = invoice();
+    credit(id, 0.6);
+    pay(id, 400);
+    deleteInvoice(id);
+    expect(revenue()).toEqual(all(0));
+  });
+
+  test("two credit notes, one of them marked as paid", () => {
+    const { invoice, revenue } = settled("Two credits");
+    const id = invoice();
+    const [first] = [credit(id, 0.3), credit(id, 0.3)];
+    pay(id, 400);
+    expect(revenue()).toEqual(all(400));
+    settleInvoice(first);
+    expect(revenue()).toEqual(all(400));
+  });
+
+  test("an early-payment discount covers its part, so the credit note waits", () => {
+    const { invoice, revenue } = settled("Discount");
+    const id = invoice();
+    getDb().run("UPDATE invoices SET cash_discount_applied = 50 WHERE id = ?", [id]);
+    pay(id, 950);
+    credit(id, 0.6);
+    expect(getInvoice(id)!.status).toBe("paid");
+    expect(revenue()).toEqual(all(1000));
+  });
+
+  test("a second currency counts in the base currency, and a rest below its unit is none", () => {
+    const { invoice, revenue } = settled("Yen");
+    const id = invoice({ currency: "JPY", exchange_rate: 0.5 });
+    credit(id, 0.6);
+    pay(id, 400);
+    expect(revenue()).toEqual(all(200));
+    const rounded = invoice({ currency: "JPY", exchange_rate: 0.5 });
+    pay(rounded, 999.6);
+    credit(rounded, 0.6);
+    expect(revenue()).toEqual(all(700));
+  });
+
+  test("each document counts in the month of its own date", () => {
+    const { invoice } = settled("Months");
+    const month = (back: number) => {
+      const now = new Date();
+      return new Date(Date.UTC(now.getFullYear(), now.getMonth() - back, 1))
+        .toISOString()
+        .slice(0, 10);
+    };
+    const [last, current] = [month(1), month(0)];
+    const byMonth = () => {
+      const chart = getRevenueChart();
+      const trend = getStats().trends.total_revenue;
+      const report = getProfitAndLoss({}).months;
+      return [last, current].map((day, i) => [
+        chart.find((m) => m.month === day.slice(0, 7))?.revenue ?? 0,
+        trend[10 + i]!,
+        report.find((m) => m.month === day.slice(0, 7))?.revenue ?? 0,
+      ]);
+    };
+    const before = byMonth();
+    const id = invoice({ issue_date: last });
+    credit(id, 0.6);
+    pay(id, 400);
+    const change = byMonth().map((places, i) => places.map((v, k) => v - before[i]![k]!));
+    expect(change).toEqual([
+      [1000, 1000, 1000],
+      [-600, -600, -600],
+    ]);
+    // A range that ends before the credit note does not have it.
+    const range = { date_from: last, date_to: last };
+    expect(getProfitAndLoss(range).months.map((m) => m.month)).toEqual([last.slice(0, 7)]);
+  });
+
+  test("the tax summary goes by what was issued and does not change with a payment", () => {
+    const { invoice } = settled("Taxed");
+    const taxable = () => getTaxSummary({}).totals.taxable_amount;
+    const before = taxable();
+    const id = invoice();
+    const note = credit(id, 0.6);
+    expect(taxable() - before).toBeCloseTo(400, 2);
+    pay(id, 400);
+    settleInvoice(note);
+    expect(taxable() - before).toBeCloseTo(400, 2);
   });
 });

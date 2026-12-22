@@ -2,7 +2,7 @@ import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { getLatestPeppolStatuses } from "./invoice.service";
-import { OPEN_AMOUNT } from "./open-amount";
+import { OPEN_AMOUNT, SETTLED } from "./open-amount";
 
 /** YYYY-MM keys for the trailing 12 months ending at the current month. */
 function trailingMonthKeys(): string[] {
@@ -39,10 +39,10 @@ export function getStats() {
   // installs get a meaningful single total instead of summing raw amounts.
   const baseCurrency = getBaseCurrency();
 
-  // Revenue includes paid credit notes (negative totals subtract automatically)
+  // Revenue includes settled credit notes (negative totals subtract automatically)
   const revenue = db
     .query(
-      "SELECT COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as total FROM invoices WHERE status IN ('paid', 'complete') AND deleted_at IS NULL",
+      `SELECT COALESCE(SUM(i.total * COALESCE(i.exchange_rate, 1)), 0) as total FROM invoices i WHERE ${SETTLED} AND i.deleted_at IS NULL`,
     )
     .get() as { total: number };
 
@@ -98,10 +98,10 @@ export function getStats() {
   // (when did revenue spike? when did outstanding pile up?).
   const revenuePerMonth = db
     .query(
-      `SELECT strftime('%Y-%m', issue_date) as month, COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as value
-       FROM invoices
-       WHERE status IN ('paid', 'complete') AND deleted_at IS NULL
-         AND issue_date >= date('now', '-12 months')
+      `SELECT strftime('%Y-%m', i.issue_date) as month, COALESCE(SUM(i.total * COALESCE(i.exchange_rate, 1)), 0) as value
+       FROM invoices i
+       WHERE ${SETTLED} AND i.deleted_at IS NULL
+         AND i.issue_date >= date('now', '-12 months')
        GROUP BY month`,
     )
     .all() as { month: string; value: number }[];
@@ -188,11 +188,11 @@ export function getStats() {
 
 export function getRevenueChart(compareYoy = false) {
   const db = getDb();
-  // Include paid credit notes (negative totals subtract from revenue)
+  // Include settled credit notes (negative totals subtract from revenue)
   const rows = db
     .query(`
-    SELECT strftime('%Y-%m', issue_date) as month, COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as revenue
-    FROM invoices WHERE status IN ('paid', 'complete') AND deleted_at IS NULL AND issue_date >= date('now', '-12 months')
+    SELECT strftime('%Y-%m', i.issue_date) as month, COALESCE(SUM(i.total * COALESCE(i.exchange_rate, 1)), 0) as revenue
+    FROM invoices i WHERE ${SETTLED} AND i.deleted_at IS NULL AND i.issue_date >= date('now', '-12 months')
     GROUP BY month ORDER BY month
   `)
     .all() as { month: string; revenue: number }[];
@@ -212,10 +212,10 @@ export function getRevenueChart(compareYoy = false) {
   // month to the same calendar month one year earlier.
   const prevRows = db
     .query(`
-    SELECT strftime('%Y-%m', issue_date) as month, COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as revenue
-    FROM invoices WHERE status IN ('paid', 'complete') AND deleted_at IS NULL
-      AND issue_date >= date('now', '-24 months')
-      AND issue_date < date('now', '-12 months')
+    SELECT strftime('%Y-%m', i.issue_date) as month, COALESCE(SUM(i.total * COALESCE(i.exchange_rate, 1)), 0) as revenue
+    FROM invoices i WHERE ${SETTLED} AND i.deleted_at IS NULL
+      AND i.issue_date >= date('now', '-24 months')
+      AND i.issue_date < date('now', '-12 months')
     GROUP BY month
   `)
     .all() as { month: string; revenue: number }[];
@@ -230,7 +230,7 @@ export function getRevenueChart(compareYoy = false) {
 
 /**
  * The customers who brought in the most revenue, counted as the stat strip and
- * the chart count it: paid and completed invoices, less paid credit notes, in
+ * the chart count it: paid and completed invoices, less settled credit notes, in
  * the base currency. invoice_count is every invoice the customer has, the
  * list a click on the row opens.
  */
@@ -246,7 +246,7 @@ export function getTopCustomersByRevenue(limit = 5) {
        FROM customers c
        JOIN invoices i ON i.customer_id = c.id
        WHERE i.deleted_at IS NULL
-         AND i.status IN ('paid', 'complete')
+         AND ${SETTLED}
        GROUP BY c.id
        HAVING total_revenue > 0
        ORDER BY total_revenue DESC

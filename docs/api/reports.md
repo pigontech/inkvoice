@@ -57,7 +57,8 @@ GET /api/v1/reports/revenue-by-product
 GET /api/v1/reports/revenue-by-product/csv
 ```
 
-The lines of the same invoices, in full and before tax, less the lines of credit notes marked as paid.
+The lines of the same invoices, in full and before tax, less the lines of the credit notes that
+count in `total_revenue` [on the dashboard](#dashboard-stats).
 
 **Query Parameters:**
 
@@ -74,7 +75,7 @@ GET /api/v1/dashboard/stats
 
 Returns overview metrics in the base currency:
 
-- `total_revenue`: paid and completed invoices less paid credit notes, all time. The revenue chart and top customers count revenue the same way.
+- `total_revenue`: paid and completed invoices less credit notes, all time. A credit note counts once it is paid or completed, or when its invoice is and payments and early-payment discount alone do not cover it. The revenue chart and top customers count revenue the same way.
 - `total_outstanding` and `total_overdue`: what is still open on unpaid invoices, less payments and credit notes, and the part of it past the due date.
 - `net_income` and `total_expenses` (`null` for a user who may not read expenses).
 - `total_invoices`, `invoice_counts` (by status) and `total_customers`.

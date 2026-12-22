@@ -1,7 +1,7 @@
 import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
-import { MONEY_CAME_IN, OPEN_AMOUNT } from "./open-amount";
+import { MONEY_CAME_IN, OPEN_AMOUNT, SETTLED } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
 interface DateRangeParams {
@@ -209,10 +209,10 @@ export function getRevenueByProduct(params: DateRangeParams): {
   rows: ProductRevenueRow[];
 } {
   const db = getDb();
-  // A credit note takes its lines off again once it is marked as paid, as on
-  // the dashboard and in profit and loss.
+  // A credit note takes its lines off again when it counts on the dashboard
+  // and in profit and loss.
   const conditions = [
-    `(${MONEY_CAME_IN} OR (i.type = 'credit_note' AND i.status IN ('paid', 'complete')))`,
+    `(${MONEY_CAME_IN} OR (i.type = 'credit_note' AND ${SETTLED}))`,
     "i.deleted_at IS NULL",
   ];
   const queryParams: string[] = [];
@@ -344,22 +344,22 @@ export function getProfitAndLoss(params: DateRangeParams): {
 } {
   const db = getDb();
 
-  // Revenue: paid invoices (exclude credit notes via type filter) in range.
-  const revConditions = ["status IN ('paid', 'complete')", "deleted_at IS NULL"];
+  // Revenue: settled invoices less settled credit notes in range.
+  const revConditions = [SETTLED, "i.deleted_at IS NULL"];
   const revParams: string[] = [];
   if (params.date_from) {
-    revConditions.push("issue_date >= ?");
+    revConditions.push("i.issue_date >= ?");
     revParams.push(params.date_from);
   }
   if (params.date_to) {
-    revConditions.push("issue_date <= ?");
+    revConditions.push("i.issue_date <= ?");
     revParams.push(params.date_to);
   }
   const revWhere = `WHERE ${revConditions.join(" AND ")}`;
   const revByMonth = db
     .query(
-      `SELECT strftime('%Y-%m', issue_date) as month, COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as value
-       FROM invoices ${revWhere} GROUP BY month`,
+      `SELECT strftime('%Y-%m', i.issue_date) as month, COALESCE(SUM(i.total * COALESCE(i.exchange_rate, 1)), 0) as value
+       FROM invoices i ${revWhere} GROUP BY month`,
     )
     .all(...revParams) as { month: string; value: number }[];
 

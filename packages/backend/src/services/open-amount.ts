@@ -21,10 +21,12 @@ const NO_DECIMALS = Intl.supportedValuesOf("currency")
   .map((currency) => `'${currency}'`)
   .join(", ");
 
+/** SQL for the largest rest that still counts as nothing, in a document's currency. */
+const NOTHING = (doc: string) => `(IIF(${doc}.currency IN (${NO_DECIMALS}), 0.5, 0.005) + 1e-9)`;
+
 /** SQL for what is open on an invoice `i`, in its own currency: `openAmount` for queries. */
 export const OPEN_AMOUNT = `(
-  SELECT CASE WHEN rest <= IIF(i.currency IN (${NO_DECIMALS}), 0.5, 0.005) + 1e-9
-              THEN 0 ELSE ROUND(rest, 2) END
+  SELECT CASE WHEN rest <= ${NOTHING("i")} THEN 0 ELSE ROUND(rest, 2) END
   FROM (SELECT i.total - COALESCE(i.amount_paid, 0) - COALESCE(i.cash_discount_applied, 0)
                - ${CREDITED_AMOUNT} AS rest))`;
 
@@ -34,6 +36,20 @@ export const OPEN_AMOUNT = `(
  */
 export const MONEY_CAME_IN = `(i.amount_paid > 0 AND i.status NOT IN ('draft', 'voided')
   AND (i.type = 'invoice' OR i.type IS NULL))`;
+
+/**
+ * SQL for whether a document `i` counts in settled revenue, with its total and
+ * on its own date: an invoice that is paid or complete, and a credit note that
+ * is, or that helped to settle its invoice because payments and early-payment
+ * discount alone do not cover it. It does not look at the trash for `i`.
+ */
+export const SETTLED = `(i.status IN ('paid', 'complete') OR (
+  i.type = 'credit_note' AND i.status NOT IN ('draft', 'voided') AND EXISTS (
+    SELECT 1 FROM invoices o
+    WHERE o.id = i.reference_invoice_id AND o.status IN ('paid', 'complete')
+      AND o.deleted_at IS NULL
+      AND o.total - COALESCE(o.amount_paid, 0) - COALESCE(o.cash_discount_applied, 0)
+          > ${NOTHING("o")})))`;
 
 /** What is open on an invoice, in its own currency. */
 export function openAmount(
