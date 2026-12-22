@@ -185,7 +185,7 @@ function recoveryCodesLeft(userId: string): number {
   return row.n;
 }
 
-/** Forgets wrong codes and a lock: after a right code or a new password. */
+/** Forgets wrong codes and a lock: after a right code, or when an owner or Admin sets the password. */
 export function clearTwoFactorLock(userId: string): void {
   getDb().run(
     "UPDATE user_two_factor SET failed_count = 0, lock_count = 0, locked_until = NULL WHERE user_id = ?",

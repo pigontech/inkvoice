@@ -339,8 +339,8 @@ describe("limits per address", () => {
   });
 });
 
-test("a password reset by email leaves two-factor on, and ends a lock", async () => {
-  const { key } = turnOn();
+test("a password reset by email leaves two-factor on, and a lock too", async () => {
+  const { key, recoveryCodes } = turnOn();
   for (let i = 0; i < 10; i++) {
     await post("/auth/login/verify", { challenge: await getChallenge(), code: wrongCode(key) });
   }
@@ -355,9 +355,11 @@ test("a password reset by email leaves two-factor on, and ends a lock", async ()
   expect(reset.status).toBe(200);
   expect(reset.headers.get("set-cookie")).toBeNull();
 
-  const res = await post("/auth/login/verify", {
-    challenge: await getChallenge(),
-    code: appCode(key),
-  });
+  // Else whoever reads the mailbox gets ten more tries with every reset.
+  const challenge = await getChallenge();
+  const locked = await post("/auth/login/verify", { challenge, code: appCode(key) });
+  expect(locked.status).toBe(429);
+  expect(((await locked.json()) as any).code).toBe("CODE_LOCKED");
+  const res = await post("/auth/login/verify", { challenge, code: recoveryCodes[0] });
   expect(res.status).toBe(200);
 });

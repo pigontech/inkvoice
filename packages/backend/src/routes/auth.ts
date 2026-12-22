@@ -12,11 +12,7 @@ import { revokeAllDeviceSessions } from "../services/device-session.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { passwordResetEmail } from "../services/email-templates";
 import { getSystemMailSender } from "../services/system-mail";
-import {
-  answerLoginChallenge,
-  clearTwoFactorLock,
-  createLoginChallenge,
-} from "../services/two-factor.service";
+import { answerLoginChallenge, createLoginChallenge } from "../services/two-factor.service";
 import { HttpError } from "../utils/http-error";
 import { type JWTPayload, verifyToken } from "../utils/jwt";
 import { hashPassword } from "../utils/password";
@@ -282,8 +278,8 @@ auth.post("/reset-password", bucketRateLimiter("reset-password", 10, 3600), asyn
     bumpSessionVersion(row.user_id);
     revokeAllDeviceSessions(row.user_id, "password_reset");
     revokeAllTokens(row.user_id);
-    // Two-factor stays on: an email account alone must not get past it.
-    clearTwoFactorLock(row.user_id);
+    // Two-factor stays on, and so does a lock after wrong codes: an email
+    // account alone must not get past it. A recovery code works during a lock.
   })();
 
   logActivity({

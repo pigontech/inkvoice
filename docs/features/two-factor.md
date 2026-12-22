@@ -36,7 +36,7 @@ An owner can turn it off for somebody else: **Users**, edit the user, **Turn off
 
 If you are the only owner, somebody with access to the server runs the [command for that](/guide/configuration#two-factor-authentication).
 
-Resetting a forgotten password by email leaves two-factor authentication on.
+Resetting a forgotten password by email leaves two-factor authentication on, and doesn't shorten the wait after wrong codes. A recovery code works during that time.
 
 ## What it does not cover
 
