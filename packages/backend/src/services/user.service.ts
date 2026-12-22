@@ -4,6 +4,7 @@ import type { User } from "../types/user";
 import { HttpError } from "../utils/http-error";
 import { hashPassword } from "../utils/password";
 import { revokeAllDeviceSessions } from "./device-session.service";
+import { clearTwoFactorLock } from "./two-factor.service";
 
 /**
  * The password hash of an invited user who has not chosen a password yet.
@@ -141,6 +142,7 @@ export async function updateUser(
       // sessions end (session_version) and phones are signed out.
       db.run("UPDATE users SET session_version = session_version + 1 WHERE id = ?", [id]);
       revokeAllDeviceSessions(id, "password_changed");
+      clearTwoFactorLock(id);
     })();
   }
 

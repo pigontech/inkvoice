@@ -1524,6 +1524,43 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 52,
+    name: "two_factor",
+    up: (db) => {
+      // Codes from an authenticator app (services/two-factor.service.ts). The
+      // app's key is encrypted; recovery codes and challenges are kept as
+      // their SHA-256. enabled_at is null until the first code was confirmed.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS user_two_factor (
+          user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          secret TEXT NOT NULL,
+          enabled_at TEXT,
+          last_used_step INTEGER,
+          failed_count INTEGER NOT NULL DEFAULT 0,
+          lock_count INTEGER NOT NULL DEFAULT 0,
+          locked_until TEXT,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+        CREATE TABLE IF NOT EXISTS user_recovery_codes (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          code_hash TEXT NOT NULL,
+          used_at TEXT,
+          created_at TEXT DEFAULT (datetime('now')),
+          UNIQUE(user_id, code_hash)
+        );
+        CREATE TABLE IF NOT EXISTS login_challenges (
+          token_hash TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          session_version INTEGER NOT NULL,
+          failed_count INTEGER NOT NULL DEFAULT 0,
+          expires_at TEXT NOT NULL,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
