@@ -58,6 +58,15 @@ export function invoiceRecipients(
   return customer.email && withMain ? [customer.email, ...extras] : extras;
 }
 
+/** Who a customer's statements go to: the addresses picked for them, by the same rule. */
+export function statementRecipients(customer: {
+  email: string | null;
+  extra_emails: string | null;
+  statement_to: string | null;
+}): string[] {
+  return invoiceRecipients(customer, customer.statement_to);
+}
+
 /** A copy list (CC or BCC) a send request asks for, or the error to answer with. */
 function readCopyList(value: unknown, label: "CC" | "BCC"): { list: string[] } | { error: string } {
   if (value === undefined || value === null || value === "") return { list: [] };

@@ -1,6 +1,6 @@
-// Emailing a statement by hand: it reaches all of the customer's addresses and
-// the global BCC, carries the PDF when there is a renderer, and leaves a row in
-// the send log.
+// Emailing a statement by hand: it reaches the addresses picked for it and the
+// global BCC, carries the PDF when there is a renderer, and leaves a row in the
+// send log.
 
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
@@ -15,15 +15,18 @@ import {
   type SendEmailResult,
   setFallbackMailSender,
 } from "../services/email.service";
-import { createInvoice, markSent } from "../services/invoice.service";
+import { createInvoice, markSent, publishInvoice } from "../services/invoice.service";
 import { updateSettings } from "../services/settings.service";
-import { listSentStatements, statementRecipients } from "../services/statement-send.service";
+import { listSentStatements } from "../services/statement-send.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-statement-send.db";
 const previousSmtpHost = process.env.SMTP_HOST;
 const FAKE_PDF = new TextEncoder().encode("%PDF-1.7\n% fake statement\n%%EOF\n");
 const PERIOD = { from: "2026-11-01", to: "2026-11-30" };
+const MAIN = "office@client.example";
+const BOOKS = "books@client.example";
+const EVENTS = "events@client.example";
 let app: Hono;
 let token: string;
 let sent: OutgoingEmail[] = [];
@@ -48,8 +51,8 @@ function useRenderer(url: string | null) {
   resetEnvCache();
 }
 
-function newCustomer(data: { email?: string; extra_emails?: string; language?: string } = {}) {
-  const customer = createCustomer({ name: "Client Ltd", email: "office@client.example", ...data });
+function newCustomer(data: Parameters<typeof createCustomer>[0] = {}) {
+  const customer = createCustomer({ name: "Client Ltd", email: MAIN, ...data });
   const invoice = createInvoice({
     customer_id: customer.id,
     issue_date: "2026-11-10",
@@ -125,41 +128,82 @@ afterAll(() => {
 });
 
 describe("who a statement goes to", () => {
-  test("the main address first, then all the others", () => {
-    const main = "office@client.example";
-    const extra_emails = "books@client.example, events@client.example";
-    expect(statementRecipients({ email: main, extra_emails })).toEqual([
-      main,
-      "books@client.example",
-      "events@client.example",
-    ]);
-    expect(statementRecipients({ email: main, extra_emails: null })).toEqual([main]);
-    expect(statementRecipients({ email: null, extra_emails })).toEqual([
-      "books@client.example",
-      "events@client.example",
-    ]);
-    expect(statementRecipients({ email: null, extra_emails: null })).toEqual([]);
+  const save = async (id: string, body: Record<string, unknown>) => {
+    const res = await call("PUT", `/customers/${id}`, { name: "Client Ltd", email: MAIN, ...body });
+    expect(res.status).toBe(200);
+    return (await call("GET", `/customers/${id}`)).json.data;
+  };
+
+  test("the main address, or the ones picked for it", async () => {
+    const extra_emails = `${BOOKS}, ${EVENTS}`;
+    const { id } = newCustomer({ extra_emails });
+    expect((await call("GET", `/customers/${id}`)).json.data).toMatchObject({
+      statement_to: null,
+      statement_recipients: [MAIN],
+    });
+    const books = await save(id, { extra_emails, statement_to: BOOKS });
+    expect(books.statement_recipients).toEqual([BOOKS]);
+    await send(id);
+    expect(sent.map((m) => [m.to, m.cc])).toEqual([[BOOKS, []]]);
+    const both = await save(id, { extra_emails, statement_to: `${EVENTS}, ${MAIN}` });
+    expect(both.statement_recipients).toEqual([MAIN, EVENTS]);
+  });
+
+  test("the main one again once a picked address is removed", async () => {
+    const { id } = newCustomer({ extra_emails: `${BOOKS}, ${EVENTS}`, statement_to: BOOKS });
+    expect((await save(id, { extra_emails: EVENTS })).statement_recipients).toEqual([MAIN]);
+    await send(id);
+    expect(sent[0].to).toBe(MAIN);
+  });
+
+  test("a client that does not send the field keeps it, null and an empty text clear it", async () => {
+    const { id } = newCustomer({ extra_emails: BOOKS, statement_to: BOOKS });
+    expect((await save(id, {})).statement_to).toBe(BOOKS);
+    expect((await save(id, { statement_to: null })).statement_to).toBeNull();
+    await save(id, { statement_to: BOOKS });
+    expect((await save(id, { statement_to: "" })).statement_to).toBeNull();
+    const bad = await call("PUT", `/customers/${id}`, {
+      name: "Client Ltd",
+      statement_to: "books",
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  test("is not on the public link or in the customer portal", async () => {
+    const { id } = newCustomer({ extra_emails: BOOKS, statement_to: BOOKS });
+    const invoice = getDb().query("SELECT id FROM invoices WHERE customer_id = ?").get(id) as {
+      id: string;
+    };
+    const share_token = publishInvoice(invoice.id)?.share_token;
+    const portal = await call("POST", `/customers/${id}/portal`);
+    for (const path of [`invoices/${share_token}`, `portal/${portal.json.data.token}`]) {
+      const res = await app.request(`/api/v1/public/${path}`);
+      expect(res.status).toBe(200);
+      const body = await res.text();
+      expect(body).not.toContain("statement_");
+      expect(body).not.toContain(BOOKS);
+    }
   });
 });
 
 describe("sending a statement by hand", () => {
-  test("reaches the extra addresses and the global BCC", async () => {
+  test("reaches the picked addresses and the global BCC", async () => {
     updateSettings({ email_bcc: "archive@business.example" });
-    const { id } = newCustomer({ extra_emails: "books@client.example" });
+    const { id } = newCustomer({ extra_emails: BOOKS, statement_to: `${MAIN}, ${BOOKS}` });
     const res = await send(id);
     expect(res.status).toBe(200);
     expect(res.json.data.message).toBe("Statement sent");
 
     expect(sent.length).toBe(1);
-    expect(sent[0].to).toBe("office@client.example");
-    expect(sent[0].cc).toEqual(["books@client.example"]);
+    expect(sent[0].to).toBe(MAIN);
+    expect(sent[0].cc).toEqual([BOOKS]);
     expect(sent[0].bcc).toEqual(["archive@business.example"]);
     expect(sent[0].attachments).toEqual([]);
     expect(sent[0].html).toContain("$100.00");
   });
 
   test("an address in the request takes the place of the customer's", async () => {
-    const { id } = newCustomer({ extra_emails: "books@client.example" });
+    const { id } = newCustomer({ extra_emails: BOOKS, statement_to: `${MAIN}, ${BOOKS}` });
     expect((await send(id, { to_email: "accountant@else.example" })).status).toBe(200);
     expect(sent[0].to).toBe("accountant@else.example");
     expect(sent[0].cc).toEqual([]);
@@ -214,7 +258,7 @@ describe("sending a statement by hand", () => {
 
 describe("the send log", () => {
   test("lists what was sent and what failed, newest first", async () => {
-    const { id } = newCustomer({ extra_emails: "books@client.example" });
+    const { id } = newCustomer({ extra_emails: BOOKS, statement_to: `${MAIN}, ${BOOKS}` });
     reply = { success: false, error: "550 No such user" };
     await send(id);
     reply = { success: true };
@@ -227,7 +271,7 @@ describe("the send log", () => {
         kind: "manual",
         period_from: PERIOD.from,
         period_to: PERIOD.to,
-        sent_to: "office@client.example, books@client.example",
+        sent_to: `${MAIN}, ${BOOKS}`,
         status: "sent",
         error: null,
       },

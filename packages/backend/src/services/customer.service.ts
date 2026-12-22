@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Customer } from "../types/customer";
-import { parseAddressList } from "../utils/email-address";
+import { parseAddressList, statementRecipients } from "../utils/email-address";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 
 interface CustomerListParams {
@@ -138,6 +138,8 @@ export function getCustomer(id: string):
       last_invoice_date: string | null;
       available_credit: number;
       portal_token: string | null;
+      /** Where statements go: the picked addresses, or the main one. */
+      statement_recipients: string[];
       tags: string[];
     })
   | null {
@@ -180,6 +182,7 @@ export function getCustomer(id: string):
     tags: getTagsForItem(id, "customer"),
     available_credit: credit.available_credit,
     portal_token: portal?.token ?? null,
+    statement_recipients: statementRecipients(customer),
   };
 }
 
@@ -196,8 +199,8 @@ export function createCustomer(data: CustomerInput): Customer & { tags: string[]
   const id = crypto.randomBytes(16).toString("hex");
 
   db.run(
-    `INSERT INTO customers (id, name, contact_person, email, extra_emails, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency, statement_auto)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO customers (id, name, contact_person, email, extra_emails, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency, statement_auto, statement_to)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       data.name!,
@@ -224,6 +227,7 @@ export function createCustomer(data: CustomerInput): Customer & { tags: string[]
       data.default_template_id || null,
       data.currency || null,
       data.statement_auto ?? 1,
+      data.statement_to || null,
     ],
   );
 
@@ -241,23 +245,30 @@ export function updateCustomer(
 ): (Customer & { tags: string[] }) | null {
   const db = getDb();
   const existing = db
-    .query("SELECT id, contact_person, extra_emails, statement_auto FROM customers WHERE id = ?")
-    .get(id) as Pick<Customer, "id" | "contact_person" | "extra_emails" | "statement_auto"> | null;
+    .query(
+      "SELECT id, contact_person, extra_emails, statement_auto, statement_to FROM customers WHERE id = ?",
+    )
+    .get(id) as Pick<
+    Customer,
+    "id" | "contact_person" | "extra_emails" | "statement_auto" | "statement_to"
+  > | null;
   if (!existing) return null;
 
-  // A client that does not send contact_person, extra_emails or statement_auto
-  // (a mobile app from before the fields) keeps the stored ones; an empty
-  // string clears the first two.
+  // A client that does not send contact_person, extra_emails, statement_auto or
+  // statement_to (a mobile app from before the fields) keeps the stored ones;
+  // an empty string clears the texts.
   const contactPerson =
     data.contact_person === undefined ? existing.contact_person : data.contact_person || null;
   const extras = data.extra_emails === undefined ? existing.extra_emails : data.extra_emails;
+  const statementTo =
+    data.statement_to === undefined ? existing.statement_to : data.statement_to || null;
 
   db.run(
     `UPDATE customers SET name = ?, contact_person = ?, email = ?, extra_emails = ?, phone = ?, address_line1 = ?, address_line2 = ?,
      city = ?, state = ?, postal_code = ?, country = ?, tax_id = ?, tax_number = ?,
      einvoice_format = ?, leitweg_id = ?, einvoice_receiver_id = ?, einvoice_receiver_scheme = ?,
      siren = ?, siret = ?, notes = ?, language = ?, default_template_id = ?, currency = ?,
-     statement_auto = ?, updated_at = datetime('now')
+     statement_auto = ?, statement_to = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [
       data.name!,
@@ -284,6 +295,7 @@ export function updateCustomer(
       data.default_template_id || null,
       data.currency || null,
       data.statement_auto ?? existing.statement_auto,
+      statementTo,
       id,
     ],
   );

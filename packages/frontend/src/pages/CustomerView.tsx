@@ -152,7 +152,7 @@ export default function CustomerView() {
           open={statementOpen}
           onOpenChange={setStatementOpen}
           customerId={id}
-          customerEmails={emails}
+          recipients={customer.statement_recipients}
           onSent={loadStatementLog}
         />
       )}
@@ -192,7 +192,7 @@ export default function CustomerView() {
             <SentStatementsCard
               customerId={id}
               log={statementLog}
-              canSend={emails.length > 0}
+              canSend={customer.statement_recipients.length > 0}
               onSent={loadStatementLog}
             />
           )}

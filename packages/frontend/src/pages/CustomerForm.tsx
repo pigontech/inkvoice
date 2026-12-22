@@ -8,6 +8,7 @@ import { CountryCombobox } from "@/components/shared/CountryCombobox";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
+import { RecipientsField } from "@/components/shared/RecipientsField";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TagInput } from "@/components/shared/TagInput";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isEmail, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { MAX_EXTRA_EMAILS, parseAddressList } from "@/lib/email-list";
+import { MAX_EXTRA_EMAILS, parseAddressList, pickedAddresses } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { sumOutstanding } from "@/lib/outstanding";
@@ -125,6 +126,7 @@ export default function CustomerForm({ onSave }: Props) {
     default_template_id: "",
     currency: "",
     statement_auto: true,
+    statement_to: "",
     tags: [] as string[],
   });
 
@@ -200,6 +202,7 @@ export default function CustomerForm({ onSave }: Props) {
           default_template_id: d.default_template_id || "",
           currency: d.currency || "",
           statement_auto: d.statement_auto !== 0,
+          statement_to: d.statement_to || "",
           tags: d.tags || [],
         };
         setForm(loaded);
@@ -226,16 +229,20 @@ export default function CustomerForm({ onSave }: Props) {
     }
   }, [id, isEdit, markSaved]);
 
+  const statements = pickedAddresses(form.email, form.extra_emails, form.statement_to);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateAll(form)) return;
     setLoading(true);
+    const statementTo = statements.picked.join(", ");
+    const data = { ...form, statement_to: statementTo === form.email ? null : statementTo };
     try {
       if (isEdit) {
-        await api.updateCustomer(id, form);
+        await api.updateCustomer(id, data);
         toast.success(t("customers.customer_updated"));
       } else {
-        const res = await api.createCustomer(form);
+        const res = await api.createCustomer(data);
         if (res?.data?.id) markRowHighlight("customer", res.data.id);
         toast.success(t("customers.customer_created"));
       }
@@ -331,6 +338,16 @@ export default function CustomerForm({ onSave }: Props) {
               </span>
             </span>
           </label>
+
+          {statements.addresses.length > 1 && (
+            <RecipientsField
+              legend={t("customers.statement_to")}
+              hint={t("customers.statement_to_hint")}
+              addresses={statements.addresses}
+              value={statements.picked}
+              onChange={(picked) => setForm({ ...form, statement_to: picked.join(", ") })}
+            />
+          )}
         </CardContent>
       </Card>
 

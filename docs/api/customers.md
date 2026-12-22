@@ -41,6 +41,7 @@ POST /api/v1/customers
   "contact_person": "Jane Miller",
   "email": "billing@acme.com",
   "extra_emails": "events@acme.com, office@acme.com",
+  "statement_to": "billing@acme.com, office@acme.com",
   "phone": "+1-555-0123",
   "address_line1": "123 Business Ave",
   "address_line2": "Suite 456",
@@ -60,6 +61,8 @@ GET /api/v1/customers/:id
 ```
 
 Returns customer details with invoice summary (total invoiced, total paid, outstanding).
+`statement_recipients` lists the addresses a statement goes to now, worked out from
+`statement_to`.
 
 ## Update Customer
 
@@ -75,6 +78,11 @@ field out of the body keeps the stored value; an empty string clears it.
 `statement_auto` (`true` or `false`, on for a new customer) says whether the
 customer gets [automatic statements](./settings.md#automatic-statements), and
 leaving it out keeps it too. It is returned as `1` or `0`.
+
+`statement_to` holds the customer's addresses that get their
+[statements](#account-statement), separated by commas. Leaving it out keeps the
+stored ones; `null` or an empty string goes back to the main address. A picked
+address the customer no longer has gives way to the main one.
 
 ## Delete Customer
 
@@ -136,8 +144,8 @@ POST /api/v1/customers/:id/statement/send
 }
 ```
 
-Without `to_email` it goes to all of the customer's addresses: `email` as the
-recipient and `extra_emails` in CC. The addresses in the `email_bcc` setting get
+Without `to_email` it goes to the customer's `statement_recipients`: the first as
+the recipient and the others in CC. The addresses in the `email_bcc` setting get
 a hidden copy. It answers `400` when email is not set up or there is no address,
 and `502` when the mail server does not take it.
 

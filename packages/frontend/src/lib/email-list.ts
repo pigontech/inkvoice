@@ -28,3 +28,25 @@ export function parseAddressList(value: string): string[] | null {
   }
   return list;
 }
+
+/**
+ * A customer's addresses while they are being typed, the main one first, and
+ * the ones `picks` stands for. As on the server, that is the main one when none
+ * is picked, and a picked one that is gone gives way to it.
+ */
+export function pickedAddresses(
+  email: string,
+  extraEmails: string,
+  picks: string,
+): { addresses: string[]; picked: string[] } {
+  // Unfinished ones are left out.
+  const typed = (value: string) => value.split(/[\s,;]+/).filter((part) => parseAddressList(part));
+  const main = typed(email).join();
+  const addresses = parseAddressList([main, ...typed(extraEmails)].join()) ?? [];
+
+  const wanted = (parseAddressList(picks) ?? []).map((a) => a.toLowerCase());
+  const found = addresses.filter((a) => wanted.includes(a.toLowerCase()));
+  const withMain = found.length === 0 || found.length < wanted.length;
+  const picked = addresses.filter((a) => found.includes(a) || (withMain && a === main));
+  return { addresses, picked };
+}

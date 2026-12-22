@@ -168,6 +168,16 @@ const customerSchema = z.object({
     .union([z.boolean(), z.literal(0), z.literal(1)])
     .transform(Number)
     .optional(),
+  // Which of the customer's addresses statements go to. On update, an omitted
+  // field keeps the stored ones and null goes back to the main address.
+  statement_to: z
+    .string()
+    .max(3000)
+    .refine(
+      (value) => isAddressList(value, MAX_EXTRA_EMAILS + 1),
+      `Enter up to ${MAX_EXTRA_EMAILS + 1} email addresses, separated by commas`,
+    )
+    .nullish(),
   tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
 });
 

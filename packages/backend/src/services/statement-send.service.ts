@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
-import { invoiceRecipients } from "../utils/email-address";
+import { statementRecipients } from "../utils/email-address";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
 import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.service";
@@ -14,7 +14,7 @@ export interface SendStatementOptions {
   /** The period, both days included (YYYY-MM-DD). */
   from: string;
   to: string;
-  /** Left out, the email goes to all of the customer's addresses: the main one as To, the others as CC. */
+  /** Left out, the email goes to the customer's addresses picked for statements: the first as To, the others as CC. */
   toEmail?: string;
   subject?: string;
   /** A note above the figures. */
@@ -61,12 +61,6 @@ export const MAY_RETRY = `(l.status = 'failed' AND l.error IS NOT '${INTERRUPTED
 
 /** The rows this process is sending right now. */
 const inFlight = new Set<string>();
-
-/** Where a customer's statement goes: the main address first, then all the others. */
-export function statementRecipients(customer: Pick<Customer, "email" | "extra_emails">): string[] {
-  const all = [customer.email, customer.extra_emails].filter(Boolean).join(",");
-  return invoiceRecipients(customer, all);
-}
 
 /** The latest statements emailed to a customer, newest first. */
 export function listSentStatements(customerId: string): SentStatement[] {
@@ -172,8 +166,8 @@ export async function sendStatement(
   const { from, to, kind = "manual" } = opts;
   const db = getDb();
   const customer = db
-    .query("SELECT name, email, extra_emails FROM customers WHERE id = ?")
-    .get(customerId) as Pick<Customer, "name" | "email" | "extra_emails"> | null;
+    .query("SELECT name, email, extra_emails, statement_to FROM customers WHERE id = ?")
+    .get(customerId) as Pick<Customer, "name" | "email" | "extra_emails" | "statement_to"> | null;
   if (!customer) return { success: false, error: "Customer not found", status: 404 };
 
   const recipients = opts.toEmail ? [opts.toEmail] : statementRecipients(customer);

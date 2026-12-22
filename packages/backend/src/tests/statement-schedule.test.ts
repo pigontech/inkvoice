@@ -286,6 +286,7 @@ describe("who gets a statement", () => {
     schedule();
     owing("Owes", { extra_emails: "books@client.example" });
     owing("Nowhere", { email: "" });
+    owing("Nonepicked", { email: "", extra_emails: "books@none.example" });
     owing("Optedout", { statement_auto: 0 });
     customer("Empty");
     const settled = owing("Settled");
@@ -307,10 +308,20 @@ describe("who gets a statement", () => {
       updateSettings({ email_bcc: "" });
     }
     expect(sent[0].to).toBe("owes@client.example");
-    expect(sent[0].cc).toEqual(["books@client.example"]);
+    expect(sent[0].cc).toEqual([]);
     expect(sent[0].bcc).toEqual(["archive@business.example"]);
     expect(sent[0].subject).toContain("2026-11-01 to 2026-11-30");
     expect(nextRun()).toBe("2027-01-01");
+  });
+
+  test("at the addresses picked for statements, also without a main one", async () => {
+    schedule();
+    const extra_emails = "books@client.example, events@client.example";
+    owing("Picked", { extra_emails, statement_to: "books@client.example" });
+    owing("Nomain", { email: "", extra_emails, statement_to: "events@client.example" });
+    await processAllStatements();
+    expect(reached()).toEqual(["books", "events"]);
+    expect(sent.flatMap((m) => m.cc)).toEqual([]);
   });
 
   test("open: not when everything on the statement has been paid since", async () => {
@@ -531,7 +542,10 @@ describe("when sending fails", () => {
 
   test("one that reached the customer's other addresses is not sent to them again", async () => {
     schedule();
-    const { id } = owing("Half", { extra_emails: "books@client.example" });
+    const { id } = owing("Half", {
+      extra_emails: "books@client.example",
+      statement_to: "half@client.example, books@client.example",
+    });
     answer = () => ({ success: false, error: "The mail server refused", cc_delivered: true });
     expect(await processAllStatements()).toEqual({ sent: 0, errors: 1 });
     expect(nextRun()).toBe("2027-01-01");

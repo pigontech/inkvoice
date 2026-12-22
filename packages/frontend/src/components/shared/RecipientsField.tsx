@@ -1,23 +1,29 @@
 import { useId } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { useTranslation } from "@/i18n";
 
 interface RecipientsFieldProps {
+  legend: string;
+  hint: string;
   /** All of the customer's addresses, the main one first. */
   addresses: string[];
-  /** The ones the invoice goes to. */
+  /** The ones the email goes to. */
   value: string[];
   onChange: (value: string[]) => void;
 }
 
-/** Which of a customer's addresses an invoice goes to. The last ticked one stays ticked. */
-export function RecipientsField({ addresses, value, onChange }: RecipientsFieldProps) {
-  const { t } = useTranslation();
+/** Which of a customer's addresses an email goes to. The last ticked one stays ticked. */
+export function RecipientsField({
+  legend,
+  hint,
+  addresses,
+  value,
+  onChange,
+}: RecipientsFieldProps) {
   const id = useId();
   return (
-    <fieldset className="mt-3 space-y-2">
-      <legend className="text-xs font-medium">{t("invoice_form.send_to")}</legend>
+    <fieldset className="space-y-2">
+      <legend className="text-xs font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         {addresses.map((address, i) => {
           const checked = value.includes(address);
@@ -38,7 +44,7 @@ export function RecipientsField({ addresses, value, onChange }: RecipientsFieldP
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">{t("invoice_form.send_to_hint")}</p>
+      <p className="text-xs text-muted-foreground">{hint}</p>
     </fieldset>
   );
 }

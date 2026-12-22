@@ -11,7 +11,6 @@ import { useFormShortcuts, useLineItems, usePreviousLines } from "@/components/i
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
 import { CATALOG_PAGE, type CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LineItemsEditor } from "@/components/invoice-form/LineItemsEditor";
-import { RecipientsField } from "@/components/invoice-form/RecipientsField";
 import {
   ServiceDateField,
   serviceDatesError,
@@ -35,6 +34,7 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
 import { isPresetTerms, paymentTermsToDays } from "@/components/shared/PaymentTermsPicker";
+import { RecipientsField } from "@/components/shared/RecipientsField";
 import type { SaveStatus } from "@/components/shared/SaveStatusIndicator";
 import { TagInput } from "@/components/shared/TagInput";
 import { Button } from "@/components/ui/button";
@@ -710,11 +710,15 @@ export default function InvoiceForm({ onSave }: Props) {
             chips={customerChips}
           >
             {!changingCustomer && extraEmails.length > 0 && (
-              <RecipientsField
-                addresses={[...mainEmail, ...extraEmails]}
-                value={recipients}
-                onChange={(email_to) => setForm((f) => ({ ...f, email_to }))}
-              />
+              <div className="mt-3">
+                <RecipientsField
+                  legend={t("invoice_form.send_to")}
+                  hint={t("invoice_form.send_to_hint")}
+                  addresses={[...mainEmail, ...extraEmails]}
+                  value={recipients}
+                  onChange={(email_to) => setForm((f) => ({ ...f, email_to }))}
+                />
+              </div>
             )}
             {(availableCredit > 0 || peppolUnreachable) && (
               <div className="mt-3 space-y-2">

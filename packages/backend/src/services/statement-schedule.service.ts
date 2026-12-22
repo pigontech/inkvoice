@@ -1,15 +1,11 @@
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
 import { todayIso, toIsoDate } from "../utils/date";
+import { statementRecipients } from "../utils/email-address";
 import { isEmailConfigured } from "./email.service";
 import { advanceDate } from "./recurring.service";
 import { getAllSettings, getSetting, updateSettings } from "./settings.service";
-import {
-  closeInterruptedSends,
-  MAY_RETRY,
-  sendStatement,
-  statementRecipients,
-} from "./statement-send.service";
+import { closeInterruptedSends, MAY_RETRY, sendStatement } from "./statement-send.service";
 
 // Statements that go out on their own: every week, month or quarter, on a day
 // the workspace picks, each customer gets the statement of the last full period.
@@ -180,7 +176,7 @@ const FILTER_SQL: Record<StatementFilter, string> = {
         AND i.status != 'voided' AND p.payment_date BETWEEN $from AND $to))`,
 };
 
-type Recipient = Pick<Customer, "id" | "email" | "extra_emails">;
+type Recipient = Pick<Customer, "id" | "email" | "extra_emails" | "statement_to">;
 
 /** The customers a filter picks for a period, without the ones who opted out. */
 function matchingCustomers(
@@ -191,7 +187,7 @@ function matchingCustomers(
 ): Recipient[] {
   return getDb()
     .query(
-      `SELECT c.id, c.email, c.extra_emails FROM customers c
+      `SELECT c.id, c.email, c.extra_emails, c.statement_to FROM customers c
        WHERE c.statement_auto = 1 AND ${FILTER_SQL[filter]} ${condition}`,
     )
     .all({ $from: period.from, $to: period.to, $today: todayIso(), ...params }) as Recipient[];

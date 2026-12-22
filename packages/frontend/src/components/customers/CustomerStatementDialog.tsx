@@ -36,14 +36,14 @@ export function CustomerStatementDialog({
   open,
   onOpenChange,
   customerId,
-  customerEmails,
+  recipients,
   onSent,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   customerId: string;
-  /** All the addresses the statement goes to, the main one first. */
-  customerEmails: string[];
+  /** The addresses the statement goes to. */
+  recipients: string[];
   /** A send went through or failed, and is in the customer's log. */
   onSent?: () => void;
 }) {
@@ -225,8 +225,8 @@ export function CustomerStatementDialog({
 
         {canEmail && (
           <p className="text-xs text-muted-foreground">
-            {customerEmails.length > 0
-              ? t("statements.email_to", { email: customerEmails.join(", ") })
+            {recipients.length > 0
+              ? t("statements.email_to", { email: recipients.join(", ") })
               : t("statements.no_email")}
           </p>
         )}
@@ -242,10 +242,7 @@ export function CustomerStatementDialog({
             </Button>
           )}
           {canEmail && (
-            <Button
-              onClick={handleEmail}
-              disabled={sending || customerEmails.length === 0 || !valid}
-            >
+            <Button onClick={handleEmail} disabled={sending || recipients.length === 0 || !valid}>
               <Mail className="h-4 w-4" />
               {sending ? t("common.loading") : t("statements.email")}
             </Button>

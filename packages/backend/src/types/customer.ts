@@ -39,6 +39,8 @@ export interface Customer {
   portal_enabled: number;
   /** 0 leaves the customer out of the statements that go out on a schedule. */
   statement_auto: number;
+  /** The addresses statements go to, separated by commas; null means the main one. */
+  statement_to: string | null;
   created_at: string;
   updated_at: string;
 }

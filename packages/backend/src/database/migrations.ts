@@ -1393,6 +1393,9 @@ const MIGRATIONS: Migration[] = [
       // schedule writes its row before it sends, and the unique index gives a
       // customer one per period, so a second run finds it and sends nothing.
       addColumnIfMissing(db, "customers", "statement_auto", "INTEGER NOT NULL DEFAULT 1");
+      // Which of the customer's addresses statements go to, as a list like
+      // invoices.email_to; NULL means the main one.
+      addColumnIfMissing(db, "customers", "statement_to", "TEXT");
       db.exec(`
         CREATE TABLE IF NOT EXISTS statement_log (
           id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
