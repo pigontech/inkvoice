@@ -10,6 +10,7 @@ import {
 } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
+import { OPEN_AMOUNT } from "../services/open-amount";
 import {
   getGateway,
   isGatewayEnabled,
@@ -446,16 +447,18 @@ publicRoutes.get("/portal/:token", (c) => {
   // Get all non-draft, non-deleted invoices for this customer
   const invoices = db
     .query(
-      `SELECT id, invoice_number, status, total, currency, issue_date, due_date
-       FROM invoices
-       WHERE customer_id = ? AND deleted_at IS NULL AND status != 'draft'
-       ORDER BY issue_date DESC`,
+      `SELECT i.id, i.invoice_number, i.status, i.total, ${OPEN_AMOUNT} AS open_amount, i.currency,
+              i.issue_date, i.due_date
+       FROM invoices i
+       WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status != 'draft'
+       ORDER BY i.issue_date DESC`,
     )
     .all(portalToken.customer_id) as Array<{
     id: string;
     invoice_number: string;
     status: string;
     total: number;
+    open_amount: number;
     currency: string;
     issue_date: string;
     due_date: string | null;

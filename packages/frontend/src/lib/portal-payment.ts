@@ -10,6 +10,16 @@ export interface PortalPayRequest {
   description: string;
 }
 
+/** What the customer still owes on an invoice, or null when it is settled, voided or a credit note. */
+export function portalBalance(invoice: {
+  status: string;
+  total: number;
+  open_amount: number;
+}): number | null {
+  const open = ["sent", "overdue", "partially_paid"].includes(invoice.status);
+  return open && invoice.total > 0 ? invoice.open_amount : null;
+}
+
 /** Returns the checkout redirect URL, or null when no session could be created. */
 export type PortalPayHandler = (req: PortalPayRequest) => Promise<{ url: string } | null>;
 

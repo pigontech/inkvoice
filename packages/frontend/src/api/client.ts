@@ -1262,6 +1262,7 @@ export const api = {
           invoice_number: string;
           status: string;
           total: number;
+          open_amount: number;
           currency: string;
           issue_date: string;
           due_date: string | null;

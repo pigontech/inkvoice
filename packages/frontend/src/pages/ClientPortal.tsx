@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
-import { getPortalPayHandler } from "@/lib/portal-payment";
+import { getPortalPayHandler, portalBalance } from "@/lib/portal-payment";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface PortalCustomer {
@@ -22,6 +22,7 @@ interface PortalInvoice {
   invoice_number: string;
   status: string;
   total: number;
+  open_amount: number;
   currency: string;
   issue_date: string;
   due_date: string | null;
@@ -150,7 +151,7 @@ export default function ClientPortal() {
     try {
       const res = await payHandler({
         invoice_id: invoice.id,
-        amount: invoice.total,
+        amount: invoice.open_amount,
         currency: invoice.currency,
         description: `Invoice ${invoice.invoice_number}`,
       });
@@ -246,6 +247,7 @@ export default function ClientPortal() {
                 {invoices.map((inv) => {
                   const open = openCommentsId === inv.id;
                   const comments = commentsByInvoice[inv.id] || [];
+                  const balance = portalBalance(inv);
                   return (
                     <Fragment key={inv.id}>
                       <tr className="border-b last:border-b-0">
@@ -256,11 +258,18 @@ export default function ClientPortal() {
                         </td>
                         <td className="px-4 py-3">
                           <StatusBadge status={inv.status}>
-                            {inv.status.replace("_", " ")}
+                            {t(`invoices.status_${inv.status}`)}
                           </StatusBadge>
                         </td>
                         <td className="px-4 py-3 text-right font-medium">
                           {formatCurrency(inv.total, inv.currency)}
+                          {balance !== null && balance !== inv.total && (
+                            <span className="block text-xs font-normal text-muted-foreground">
+                              {t("record_payment.balance_due", {
+                                amount: formatCurrency(balance, inv.currency),
+                              })}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-2 justify-end">
@@ -274,19 +283,17 @@ export default function ClientPortal() {
                               <MessageSquare className="h-3.5 w-3.5" />
                               {comments.length > 0 ? comments.length : t("portal.ask_question")}
                             </Button>
-                            {stripeEnabled &&
-                              payHandler &&
-                              ["sent", "overdue", "partially_paid"].includes(inv.status) && (
-                                <Button
-                                  size="sm"
-                                  onClick={() => handlePay(inv)}
-                                  disabled={payingId === inv.id}
-                                >
-                                  {payingId === inv.id
-                                    ? t("public.redirecting")
-                                    : t("portal.pay_now")}
-                                </Button>
-                              )}
+                            {stripeEnabled && payHandler && balance !== null && balance > 0 && (
+                              <Button
+                                size="sm"
+                                onClick={() => handlePay(inv)}
+                                disabled={payingId === inv.id}
+                              >
+                                {payingId === inv.id
+                                  ? t("public.redirecting")
+                                  : t("portal.pay_now")}
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>

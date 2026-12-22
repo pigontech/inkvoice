@@ -120,6 +120,33 @@ describe("portal access toggle", () => {
   });
 });
 
+describe("portal invoices", () => {
+  test("each has what is still open, less payments and credit notes", async () => {
+    const list = async () => {
+      const res = await app.request(`/api/v1/public/portal/${portalToken}`);
+      const { data } = (await res.json()) as any;
+      return data.invoices.map((i: any) => [i.total, i.open_amount]);
+    };
+    expect(await list()).toEqual([
+      [100, 100],
+      [100, 100],
+    ]);
+    await authed(`/api/v1/invoices/${invoiceId}/payments`, {
+      method: "POST",
+      body: JSON.stringify({ amount: 30, payment_date: "2026-02-20" }),
+    });
+    const note = await authed(`/api/v1/invoices/${invoice2Id}/credit-note`, { method: "POST" });
+    const noteId = ((await note.json()) as any).data.id;
+    await authed(`/api/v1/invoices/${noteId}/mark-sent`, { method: "POST" });
+    // Newest first: the credit note, the invoice it credits in full, the one partly paid.
+    expect(await list()).toEqual([
+      [-100, 0],
+      [100, 0],
+      [100, 70],
+    ]);
+  });
+});
+
 describe("portal year-zip download", () => {
   test("returns a non-empty zip for a year with invoices", async () => {
     const res = await app.request(`/api/v1/public/portal/${portalToken}/invoices.zip?year=2026`);
