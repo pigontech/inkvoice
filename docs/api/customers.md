@@ -61,6 +61,8 @@ GET /api/v1/customers/:id
 ```
 
 Returns customer details with invoice summary (total invoiced, total paid, outstanding).
+`outstanding` is what is still open on all of the customer's invoices, less payments,
+early-payment discounts and credit notes, in the base currency.
 `statement_recipients` lists the addresses a statement goes to now, worked out from
 `statement_to`.
 

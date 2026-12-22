@@ -16,7 +16,8 @@ Shows collected tax amounts grouped by tax rate over a date range. Useful for ta
 
 ### Aging Report
 
-Shows outstanding invoices grouped by how overdue they are:
+Shows what is still open on your invoices, less payments and credit notes, grouped by how overdue
+they are:
 
 - **Current** — Not yet due
 - **1-30 days** — Slightly overdue
@@ -36,9 +37,9 @@ Breaks down total revenue by product or service. Shows which offerings generate 
 
 The main dashboard provides at-a-glance metrics:
 
-- **Total revenue** — Sum of all paid invoices
-- **Outstanding** — Amount still due (total minus payments received) on sent, partially paid and overdue invoices
-- **Overdue** — Sum of overdue invoices
-- **Invoice counts** — By status
-- **Revenue chart** — Monthly revenue over time
-- **Recent invoices** — Latest invoice activity
+- **Total revenue**: Sum of all paid invoices
+- **Outstanding**: What is still open (total less payments, early-payment discounts and credit notes) on sent, partially paid and overdue invoices
+- **Overdue**: The part of it past the due date
+- **Invoice counts**: By status
+- **Revenue chart**: Monthly revenue over time
+- **Recent invoices**: Latest invoice activity

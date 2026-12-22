@@ -126,6 +126,10 @@ GET /api/v1/invoices/:id
 
 Returns the invoice with all line items, customer details, and payment history.
 
+`open_amount` is what is still open: the total less payments, the early-payment discount taken and
+issued credit notes, never below zero. `total` and `amount_paid` do not change with a credit note.
+The public invoice has it too.
+
 Each line has `taxes`: every tax it carries, as `{ tax_id, tax_name, tax_rate,
 tax_amount }`. That is one entry for a line with one tax, one per tax for a
 combined tax, and none for a line without tax. `tax_summary` lists the
@@ -311,10 +315,10 @@ today and due as many days later as the original was.
 POST /api/v1/invoices/:id/credit-note
 ```
 
-Generates a draft credit note from a sent, paid, overdue or complete invoice. With no body it
-reverses every line. To credit part of the invoice, list the lines and how much of each to credit
-(at most the invoiced quantity); a fixed document discount shrinks with the credited share.
-An optional reason goes into the credit note's notes, under the invoice reference.
+Generates a draft credit note from a sent, partially paid, paid, overdue or complete invoice. With
+no body it reverses every line. To credit part of the invoice, list the lines and how much of each
+to credit (at most the invoiced quantity); a fixed document discount shrinks with the credited
+share. An optional reason goes into the credit note's notes, under the invoice reference.
 
 **Request Body (optional):**
 

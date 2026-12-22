@@ -28,7 +28,8 @@ GET /api/v1/reports/aging
 GET /api/v1/reports/aging/csv
 ```
 
-Returns outstanding invoices grouped by age brackets (current, 1-30, 31-60, 61-90, 90+ days).
+Returns outstanding invoices grouped by age brackets (current, 1-30, 31-60, 61-90, 90+ days). Each
+invoice has its [`open_amount`](./invoices.md#get-invoice), and one with nothing open is left out.
 
 ## Revenue by Customer
 
@@ -67,7 +68,7 @@ GET /api/v1/dashboard/stats
 Returns overview metrics in the base currency:
 
 - `total_revenue`: paid and completed invoices less paid credit notes, all time. The revenue chart and top customers count revenue the same way.
-- `total_outstanding` and `total_overdue`: what is still due on unpaid invoices, and the part of it past the due date.
+- `total_outstanding` and `total_overdue`: what is still open on unpaid invoices, less payments and credit notes, and the part of it past the due date.
 - `net_income` and `total_expenses` (`null` for a user who may not read expenses).
 - `total_invoices`, `invoice_counts` (by status) and `total_customers`.
 - `trends`: twelve monthly values ending with the current month for `total_revenue`, `total_outstanding`, `total_invoices`, `total_customers` and `net_income` (revenue less expenses; `null` without expense access).

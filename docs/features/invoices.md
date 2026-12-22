@@ -16,8 +16,9 @@ Voided  Overdue → Paid
 |--------|-------------|
 | **Draft** | Invoice is being created or edited. Not visible to the customer. |
 | **Sent** | Invoice has been published and optionally emailed to the customer. |
-| **Paid** | Invoice has been fully paid. |
-| **Overdue** | Past the due date and not yet paid. |
+| **Partially paid** | A part has been paid and the rest is not due yet. |
+| **Paid** | Money came in and nothing is left open. |
+| **Overdue** | Past the due date with something left to pay, also after a partial payment. |
 | **Voided** | Invoice has been cancelled. Cannot be edited or paid. |
 
 ## Creating an Invoice
@@ -95,12 +96,24 @@ can't be sent as an e-invoice
 | **Publish** | Generates a share token and makes the invoice available via public link |
 | **Send** | Emails the invoice to the customer (requires SMTP configuration) |
 | **Mark as Sent** | Manually mark as sent without emailing |
-| **Mark as Paid** | Record full payment |
+| **Mark as Paid** | Record a payment of what is still open |
 | **Record payment** | Record a partial payment |
 | **Duplicate** | Create a new draft with the same line items and customer, issued today with the same time to pay |
 | **Credit Note** | Generate a credit note from the invoice |
 | **Void** | Cancel the invoice |
 | **Download PDF** | Generate and download a PDF |
+
+## Balance Due
+
+What is still open on an invoice is its total less the payments, the early-payment discount taken
+and the credit notes issued against it. The invoice page shows it as **Balance due** once it
+differs from the total, and the payment dialog, the invoice link, online payments, reminders and
+reports all use the same amount. The printed invoice and the e-invoice stay as they were issued.
+
+A credit note counts from the moment it is sent or marked as sent. A draft one changes nothing,
+and voiding one or moving it to the trash opens the amount again. You can also credit the rest of
+a partially paid invoice, and it then becomes **Paid**. An invoice credited in full before any
+payment keeps its status, with nothing left to pay.
 
 ## Sending by Email
 
@@ -140,7 +153,20 @@ delete it as you like. An install that was set up before this rule existed keeps
 and gets none added.
 
 Reminders only go out when email is set up, to customers that have an email address, and once per
-rule and invoice. Paid, voided and draft invoices are never reminded about.
+rule and invoice. Paid, voided and draft invoices are never reminded about, and neither are invoices
+a credit note has settled. The amount in a reminder is the [balance due](#balance-due).
+
+The subject and text are sent as you wrote them. The labels around them, such as **Amount due** and
+**View invoice**, are in the language of the invoice, else of the customer, else of your
+**Region** setting.
+
+## Late Fees
+
+With **Enable late fees** on (**Settings > Reminders**), an overdue invoice gets a fee as an extra
+line once the grace period is over, once or every month. The fee is a fixed amount or a percentage
+of the invoice total less its credit notes; payments do not lower it. An invoice with nothing left
+to pay gets no fee. The line is worded in the language of the invoice, else of the customer, else
+of your **Region** setting.
 
 ## Early Payment Discount (Skonto)
 
