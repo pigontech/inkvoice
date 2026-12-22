@@ -339,7 +339,7 @@ export default function CustomerForm({ onSave }: Props) {
             </span>
           </label>
 
-          {statements.addresses.length > 1 && (
+          {statements.addresses.some((address) => address !== form.email) && (
             <RecipientsField
               legend={t("customers.statement_to")}
               hint={t("customers.statement_to_hint")}

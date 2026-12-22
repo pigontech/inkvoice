@@ -540,7 +540,7 @@
     "print": "Drucken / Als PDF speichern",
     "email": "Auszug per E-Mail senden",
     "email_to": "Wird per E-Mail an {{email}} gesendet",
-    "no_email": "Für diesen Kunden ist keine E-Mail hinterlegt.",
+    "no_email": "Keine Adresse für den Versand. Bearbeiten Sie den Kunden, um eine E-Mail-Adresse hinzuzufügen oder unter Voreinstellungen eine auszuwählen.",
     "sent": "Kontoauszug gesendet",
     "auto_title": "Automatische Kontoauszüge",
     "auto_description": "Kontoauszüge für die letzte volle Woche, den letzten Monat oder das letzte Quartal, die automatisch per E-Mail verschickt werden.",

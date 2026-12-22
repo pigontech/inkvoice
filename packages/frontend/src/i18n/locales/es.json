@@ -540,7 +540,7 @@
     "print": "Imprimir / Guardar PDF",
     "email": "Enviar extracto por correo",
     "email_to": "Se enviará por correo a {{email}}",
-    "no_email": "Este cliente no tiene correo electrónico registrado.",
+    "no_email": "No hay ninguna dirección de envío. Edite el cliente para añadir un correo electrónico o elegir uno en Preferencias.",
     "sent": "Extracto enviado",
     "auto_title": "Extractos automáticos",
     "auto_description": "Extractos de cuenta de la última semana, mes o trimestre completos que se envían solos por correo.",

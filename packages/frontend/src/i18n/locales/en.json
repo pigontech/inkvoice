@@ -540,7 +540,7 @@
     "print": "Print or save as PDF",
     "email": "Email statement",
     "email_to": "Will be emailed to {{email}}",
-    "no_email": "No email on file for this customer.",
+    "no_email": "No address to send to. Edit the customer to add an email address or pick one under Preferences.",
     "sent": "Statement sent",
     "auto_title": "Automatic statements",
     "auto_description": "Account statements for the last full week, month or quarter that go out by email on their own.",

@@ -540,7 +540,7 @@
     "print": "Yazdır / PDF kaydet",
     "email": "Özeti e-postala",
     "email_to": "{{email}} adresine gönderilecek",
-    "no_email": "Bu müşteri için kayıtlı e-posta yok.",
+    "no_email": "Gönderilecek adres yok. Müşteriyi düzenleyip bir e-posta adresi ekleyin ya da Tercihler bölümünde bir adres seçin.",
     "sent": "Hesap özeti gönderildi",
     "auto_title": "Otomatik hesap özetleri",
     "auto_description": "Son tam haftanın, ayın veya çeyreğin hesap özeti, e-postayla kendiliğinden gönderilir.",

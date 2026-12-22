@@ -21,7 +21,7 @@ Manage your client directory. Each customer stores contact information and billi
 | **Receiver ID / scheme** | E-invoice receiver identifier (XRechnung/PEPPOL), e.g. `DE:VAT`, `0204` |
 | **SIREN / SIRET** | French registration and establishment numbers, used for French e-invoicing |
 | **Automatic statements** | Whether the customer gets their statement when [statements go out on their own](#automatic-statements). On for every customer until you turn it off |
-| **Send statements to** | Which of the customer's addresses get their statements. Shows once there is more than one address |
+| **Send statements to** | Which of the customer's addresses get their statements. Shows once the customer has an address besides the main one |
 | **Notes** | Internal notes about the customer |
 
 > E-invoice fields only appear in the form when the **E-invoice module** is enabled in Settings. See [E-Invoicing (E-Rechnung)](/features/e-invoicing). The German fields (Steuernummer, Leitweg-ID) show for customers in Germany and the French ones (SIREN, SIRET) for customers in France. A customer without a country gets the fields of your business's country, and a field that already holds a value always shows.

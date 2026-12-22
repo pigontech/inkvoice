@@ -540,7 +540,7 @@
     "print": "Imprimer / Enregistrer en PDF",
     "email": "Envoyer le relevé par e-mail",
     "email_to": "Sera envoyé à {{email}}",
-    "no_email": "Aucun e-mail enregistré pour ce client.",
+    "no_email": "Aucune adresse d'envoi. Modifiez le client pour ajouter une adresse e-mail ou en choisir une sous Préférences.",
     "sent": "Relevé envoyé",
     "auto_title": "Relevés automatiques",
     "auto_description": "Relevés de compte de la dernière semaine, du dernier mois ou du dernier trimestre complet, envoyés automatiquement par e-mail.",
