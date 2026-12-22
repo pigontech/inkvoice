@@ -133,10 +133,12 @@ customers.get("/:id/statements", requirePermission("customers", "read"), (c) => 
   return c.json({ success: true, data: listSentStatements(id) });
 });
 
+// Every text can be null, which clears it like an empty string: GET returns
+// null for an empty field, and what GET returns can go back in a PUT.
 const customerSchema = z.object({
   name: z.string().min(1).max(255),
-  contact_person: z.string().max(255).optional().or(z.literal("")),
-  email: z.string().email().optional().or(z.literal("")),
+  contact_person: z.string().max(255).nullish(),
+  email: z.string().email().or(z.literal("")).nullish(),
   extra_emails: z
     .string()
     .max(3000)
@@ -145,25 +147,25 @@ const customerSchema = z.object({
       `Enter up to ${MAX_EXTRA_EMAILS} email addresses, separated by commas`,
     )
     .nullish(),
-  phone: z.string().max(50).optional().or(z.literal("")),
-  address_line1: z.string().max(255).optional().or(z.literal("")),
-  address_line2: z.string().max(255).optional().or(z.literal("")),
-  city: z.string().max(100).optional().or(z.literal("")),
-  state: z.string().max(100).optional().or(z.literal("")),
-  postal_code: z.string().max(20).optional().or(z.literal("")),
-  country: z.string().max(2).optional().or(z.literal("")),
-  tax_id: z.string().max(50).optional().or(z.literal("")),
-  tax_number: z.string().max(50).optional().or(z.literal("")),
-  einvoice_format: z.enum(["", "zugferd", "xrechnung", "peppol", "auto"]).optional(),
-  leitweg_id: z.string().max(80).optional().or(z.literal("")),
-  einvoice_receiver_id: z.string().max(200).optional().or(z.literal("")),
-  einvoice_receiver_scheme: z.string().max(50).optional().or(z.literal("")),
-  siren: z.string().max(9).optional().or(z.literal("")),
-  siret: z.string().max(14).optional().or(z.literal("")),
-  notes: z.string().max(2000).optional().or(z.literal("")),
-  language: z.string().max(35).optional().or(z.literal("")),
-  default_template_id: z.string().max(64).optional().nullable().or(z.literal("")),
-  currency: z.string().max(3).optional().or(z.literal("")),
+  phone: z.string().max(50).nullish(),
+  address_line1: z.string().max(255).nullish(),
+  address_line2: z.string().max(255).nullish(),
+  city: z.string().max(100).nullish(),
+  state: z.string().max(100).nullish(),
+  postal_code: z.string().max(20).nullish(),
+  country: z.string().max(2).nullish(),
+  tax_id: z.string().max(50).nullish(),
+  tax_number: z.string().max(50).nullish(),
+  einvoice_format: z.enum(["", "zugferd", "xrechnung", "peppol", "auto"]).nullish(),
+  leitweg_id: z.string().max(80).nullish(),
+  einvoice_receiver_id: z.string().max(200).nullish(),
+  einvoice_receiver_scheme: z.string().max(50).nullish(),
+  siren: z.string().max(9).nullish(),
+  siret: z.string().max(14).nullish(),
+  notes: z.string().max(2000).nullish(),
+  language: z.string().max(35).nullish(),
+  default_template_id: z.string().max(64).nullish(),
+  currency: z.string().max(3).nullish(),
   statement_auto: z
     .union([z.boolean(), z.literal(0), z.literal(1)])
     .transform(Number)

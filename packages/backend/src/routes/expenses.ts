@@ -217,18 +217,18 @@ expenses.get("/:id", requirePermission("expenses", "read"), (c) => {
 
 const expenseSchema = z
   .object({
-    vendor: z.string().max(255).optional().or(z.literal("")),
-    category: z.string().max(100).optional().or(z.literal("")),
-    description: z.string().max(1000).optional().or(z.literal("")),
+    vendor: z.string().max(255).nullish(),
+    category: z.string().max(100).nullish(),
+    description: z.string().max(1000).nullish(),
     expense_date: z.string().min(1),
     amount: z.number().positive(),
     tax_id: z.string().optional().nullable(),
     currency: z.string().max(3).optional(),
     exchange_rate: z.number().positive().optional(),
-    receipt_reference: z.string().max(500).optional().or(z.literal("")),
+    receipt_reference: z.string().max(500).nullish(),
     customer_id: z.string().optional().nullable(),
     is_billable: z.number().min(0).max(1).optional(),
-    notes: z.string().max(2000).optional().or(z.literal("")),
+    notes: z.string().max(2000).nullish(),
   })
   // Billing an expense on means billing someone.
   .refine((v) => v.is_billable !== 1 || !!v.customer_id, {

@@ -72,7 +72,8 @@ early-payment discounts and credit notes, in the base currency.
 PUT /api/v1/customers/:id
 ```
 
-Takes the same body as create. `contact_person` is the person to address at a
+Takes the same body as create, and what `GET` returns can go back as it is:
+`null` counts as an empty string. `contact_person` is the person to address at a
 company and prints under the name on invoices, quotes and statements.
 `extra_emails` holds up to 10 more addresses, separated by commas. An invoice
 goes to the ones in its [`email_to`](./invoices.md#recipients). Leaving either

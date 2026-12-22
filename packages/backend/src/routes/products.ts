@@ -338,8 +338,8 @@ products.get("/:id", requirePermission("products", "read"), (c) => {
 
 const productSchema = z.object({
   name: z.string().min(1).max(255),
-  description: z.string().max(1000).optional().or(z.literal("")),
-  sku: z.string().max(50).optional().or(z.literal("")),
+  description: z.string().max(1000).nullish(),
+  sku: z.string().max(50).nullish(),
   unit_price: z.number().min(0),
   unit: z.string().max(20).optional(),
   category: z.string().max(100).optional(),
