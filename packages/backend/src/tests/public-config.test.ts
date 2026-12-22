@@ -170,7 +170,7 @@ describe("GET /api/v1/public/config server info", () => {
     });
     expect(data.features).toEqual({
       push: false,
-      attachments: false,
+      attachments: true,
       idempotency: false,
       receipt_upload: true,
       backup_import: true,

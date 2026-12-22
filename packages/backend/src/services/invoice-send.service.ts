@@ -9,6 +9,7 @@ import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.servic
 import { invoiceDeliveryEmail, plainTextEmailHtml } from "./email-templates";
 import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
 import * as invoiceService from "./invoice.service";
+import { getAttachmentContent, listCustomerFiles } from "./invoice-attachment.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import { renderInvoiceHtml } from "./pdf.service";
 import { getAllSettings } from "./settings.service";
@@ -47,13 +48,23 @@ export interface SendInvoiceOptions {
    * failure only drops it. Asked for with true, a failure stops the send.
    */
   attachPdf?: boolean;
+  /**
+   * The invoice's files to send along, by id. Left out, every file for the
+   * customer goes; an internal one never does, not even when it is named.
+   */
+  attachmentIds?: string[];
   /** Request origin when there is one. The scheduler has no request. */
   origin?: string;
 }
 
 export type SendInvoiceResult =
   | { success: true }
-  | { success: false; error: string; status: 400 | 404 | 502; code?: "PDF_RENDER_FAILED" };
+  | {
+      success: false;
+      error: string;
+      status: 400 | 404 | 502;
+      code?: "PDF_RENDER_FAILED" | "ATTACHMENT_NOT_FOUND";
+    };
 
 /**
  * The global BCC list from Settings > Email (`email_bcc`). Saving checks it, so
@@ -140,6 +151,8 @@ export interface InvoiceEmailDraft {
   einvoice_file: { name: string; type: "pdf" | "xml" } | null;
   /** The invoice as a PDF, when a renderer is set up; null when the email can't carry one. */
   pdf_file: { name: string } | null;
+  /** The invoice's files for the customer. All go along unless the send names some. */
+  files: { id: string; name: string; size: number }[];
   /** The global BCC setting the send will add; empty when none is set. */
   global_bcc: string[];
 }
@@ -189,6 +202,11 @@ export function invoiceEmailDraft(
     body: email.text,
     einvoice_file: einvoiceFile,
     pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(number) } : null,
+    files: listCustomerFiles(invoice.id).map(({ id, file_name, size }) => ({
+      id,
+      name: file_name,
+      size,
+    })),
     global_bcc: globalBcc(),
   };
 }
@@ -206,6 +224,17 @@ export async function sendInvoiceEmail(
 
   const [to, ...others] = opts.to ? [opts.to] : invoice.recipients;
   if (!to) return { success: false, error: "No recipient email address", status: 400 };
+
+  // Checked before anything changes: a draft gets its number below.
+  const files = listCustomerFiles(invoice.id);
+  if (opts.attachmentIds?.some((id) => !files.some((file) => file.id === id))) {
+    return {
+      success: false,
+      error: "A chosen file is not one of the invoice's files for the customer",
+      status: 400,
+      code: "ATTACHMENT_NOT_FOUND",
+    };
+  }
 
   const finalised = invoiceService.finaliseForSending(invoice.id) ?? invoice;
   const number = finalised.invoice_number;
@@ -236,8 +265,8 @@ export async function sendInvoiceEmail(
   const subject = oneLine(opts.subject || "");
   const body = opts.body?.trim() ? withNumber(opts.body.trim()) : null;
 
-  const attachments = await invoiceAttachments(finalised.id, number, settings, opts);
-  if (!attachments) {
+  const brought = await invoiceAttachments(finalised.id, number, settings, opts);
+  if (!brought) {
     return {
       success: false,
       error: "The invoice PDF could not be made",
@@ -255,7 +284,7 @@ export async function sendInvoiceEmail(
     text: body ?? email.text,
     from: opts.from?.trim() || undefined,
     replyTo: opts.replyTo?.trim() || undefined,
-    attachments,
+    attachments: brought.attachments,
   });
 
   if (!result.success) {
@@ -276,17 +305,44 @@ export async function sendInvoiceEmail(
   return { success: true };
 }
 
+/** What an email that brings the invoice carries. */
+export interface InvoiceAttachments {
+  attachments: NonNullable<OutgoingEmail["attachments"]>;
+  /** Whether the invoice itself is among them, as a PDF or an e-invoice. */
+  withInvoice: boolean;
+}
+
+/** `name`, or "name (2)" and so on when another attachment of the email has it. */
+function uniqueName(name: string, taken: string[]): string {
+  const used = new Set(taken.map((other) => other.toLowerCase()));
+  const dot = name.lastIndexOf(".");
+  let unique = name;
+  for (let n = 2; used.has(unique.toLowerCase()); n++) {
+    unique = `${name.slice(0, dot)} (${n})${name.slice(dot)}`;
+  }
+  return unique;
+}
+
 /**
- * The files an email brings the invoice in: the e-invoice when the workspace
- * uses them, and the PDF when a renderer is set up. Null when a PDF asked for
- * with `attachPdf` could not be made; any other failure only leaves a file out.
+ * The files an email brings the invoice in: the PDF when a renderer is set up,
+ * the e-invoice when the workspace uses them, and after them the invoice's
+ * files for the customer. Null when a PDF asked for with `attachPdf` could not
+ * be made; any other failure only leaves a file out.
  */
 export async function invoiceAttachments(
   invoiceId: string,
   number: string,
   settings: Record<string, string>,
-  opts: Pick<SendInvoiceOptions, "attachEinvoice" | "skipInvalidEinvoice" | "attachPdf">,
-): Promise<NonNullable<OutgoingEmail["attachments"]> | null> {
+  opts: Pick<
+    SendInvoiceOptions,
+    "attachEinvoice" | "skipInvalidEinvoice" | "attachPdf" | "attachmentIds"
+  >,
+): Promise<InvoiceAttachments | null> {
+  // Read before the waits below, so that the email has what was there to choose.
+  const files = listCustomerFiles(invoiceId)
+    .filter((file) => opts.attachmentIds?.includes(file.id) ?? true)
+    .flatMap((file) => getAttachmentContent(invoiceId, file.id, { forCustomer: true }) ?? []);
+
   // E-invoice delivery: attach the ZUGFeRD hybrid PDF (or XRechnung XML) when
   // the workspace uses e-invoicing. Errors must not block the plain email.
   const attachments: NonNullable<OutgoingEmail["attachments"]> = [];
@@ -339,5 +395,17 @@ export async function invoiceAttachments(
       if (opts.attachPdf) return null;
     }
   }
-  return attachments;
+
+  const withInvoice = attachments.length > 0;
+  for (const file of files) {
+    attachments.push({
+      filename: uniqueName(
+        file.file_name,
+        attachments.map((attachment) => attachment.filename),
+      ),
+      content: file.content,
+      contentType: file.content_type,
+    });
+  }
+  return { attachments, withInvoice };
 }

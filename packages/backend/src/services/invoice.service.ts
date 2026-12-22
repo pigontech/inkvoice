@@ -28,6 +28,7 @@ import {
 } from "../utils/tax-calculator";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { getBaseCurrency } from "./exchange-rate.service";
+import { removeInvoiceAttachments } from "./invoice-attachment.service";
 import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
 import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } from "./line-taxes";
@@ -870,6 +871,7 @@ export function permanentlyDeleteInvoice(id: string): { success: boolean; error?
     );
     db.run("DELETE FROM reminder_log WHERE invoice_id = ?", [id]);
     db.run("DELETE FROM payments WHERE invoice_id = ?", [id]);
+    removeInvoiceAttachments(id);
     db.run("DELETE FROM invoices WHERE id = ?", [id]);
     removeItemTags(id, "invoice");
   })();

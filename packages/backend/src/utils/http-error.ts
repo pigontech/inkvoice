@@ -19,6 +19,11 @@ export type ErrorCode =
   | "PDF_RENDER_FAILED"
   | "BACKUP_UNREADABLE"
   | "IMPORT_DIFFERS"
+  | "FILE_TYPE_NOT_ALLOWED"
+  | "FILE_TOO_LARGE"
+  | "FILES_TOO_LARGE"
+  | "TOO_MANY_FILES"
+  | "ATTACHMENT_NOT_FOUND"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {

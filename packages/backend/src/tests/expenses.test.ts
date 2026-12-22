@@ -5,8 +5,8 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { sniffReceiptType } from "../services/expense.service";
 import { resetEnvCache } from "../utils/env";
+import { sniffUploadType } from "../utils/uploaded-file";
 
 const TEST_DB = "./data/test-expenses.db";
 let app: Hono;
@@ -342,15 +342,15 @@ describe("Expense receipts", () => {
     expect(row.c).toBe(0);
   });
 
-  test("sniffReceiptType recognises each accepted format", () => {
-    expect(sniffReceiptType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
-    expect(sniffReceiptType(PNG)).toBe("image/png");
-    expect(sniffReceiptType(PDF)).toBe("application/pdf");
+  test("sniffUploadType recognises each accepted format", () => {
+    expect(sniffUploadType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(sniffUploadType(PNG)).toBe("image/png");
+    expect(sniffUploadType(PDF)).toBe("application/pdf");
     const heic = new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode("ftypheic")]);
-    expect(sniffReceiptType(heic)).toBe("image/heic");
+    expect(sniffUploadType(heic)).toBe("image/heic");
     const mp4 = new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode("ftypisom")]);
-    expect(sniffReceiptType(mp4)).toBeNull();
-    expect(sniffReceiptType(new TextEncoder().encode("GIF89a"))).toBeNull();
+    expect(sniffUploadType(mp4)).toBeNull();
+    expect(sniffUploadType(new TextEncoder().encode("GIF89a"))).toBeNull();
   });
 });
 

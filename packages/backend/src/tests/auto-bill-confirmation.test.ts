@@ -15,6 +15,7 @@ import { createCustomer } from "../services/customer.service";
 import { saveMethod } from "../services/customer-payment-method.service";
 import { type OutgoingEmail, setFallbackMailSender } from "../services/email.service";
 import { createInvoice, getInvoice } from "../services/invoice.service";
+import { addAttachment } from "../services/invoice-attachment.service";
 import { createRecurring, generateInvoice } from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
 import {
@@ -129,7 +130,7 @@ function charge(status: "succeeded" | "processing" | "declined"): string {
 }
 
 /** Runs a profile with Auto-bill, and Auto-send or not, and returns its new invoice's id. */
-async function generate(autoSend: boolean, methodType = "card") {
+async function generate(autoSend: boolean, methodType = "card", files: string[] = []) {
   const customer = createCustomer({ name: "Ada Ltd", email: "ada@client.example" });
   saveMethod({
     customerId: customer.id,
@@ -144,6 +145,9 @@ async function generate(autoSend: boolean, methodType = "card") {
     currency: "EUR",
     items: [{ description: "Retainer", quantity: 1, unit_price: 400 }],
   });
+  for (const name of files) {
+    addAttachment(template.id, { name, bytes: FAKE_PDF }, { forCustomer: !name.includes("own") });
+  }
   const profile = createRecurring({
     customer_id: customer.id,
     template_invoice_id: template.id,
@@ -257,6 +261,35 @@ test("without a renderer or an e-invoice there is no file, and the email doesn't
   await generate(true);
   expect(mails()).toEqual([["confirmation", []]]);
   expect(sent[0].text).not.toContain("attached");
+});
+
+test("the invoice's files for the customer come along, and are not taken for the invoice", async () => {
+  const files = ["Timesheet.pdf", "own-costs.pdf"];
+  const attached = () => sent.map((email) => (email.attachments ?? []).map((a) => a.filename));
+  charge("succeeded");
+  const { id } = await generate(true, "card", files);
+  expect(attached()).toEqual([[`${getInvoice(id)!.invoice_number}.pdf`, "Timesheet.pdf"]]);
+  expect(sent[0].text).toContain("The invoice is attached.");
+
+  sent = [];
+  useRenderer(false);
+  charge("succeeded");
+  await generate(true, "card", files);
+  expect(attached()).toEqual([["Timesheet.pdf"]]);
+  expect(sent[0].text).not.toContain("attached");
+
+  // A failed charge emails the invoice, with its files; the confirmation later doesn't.
+  sent = [];
+  updateSettings({ payment_confirmation_enabled: "true" });
+  charge("declined");
+  const late = await generate(true, "card", files);
+  charge("succeeded");
+  await attemptAutoBill(late.id, { recurringId: late.recurringId, attemptNo: 2 });
+  await backgroundDone();
+  expect(mails()).toEqual([
+    ["invoice", PDF],
+    ["confirmation", []],
+  ]);
 });
 
 test("sent by hand, it brings the invoice nobody emailed", async () => {

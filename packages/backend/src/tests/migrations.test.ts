@@ -303,8 +303,30 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 50", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(50);
+  test("migrations reach version 51", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(51);
+  });
+
+  test("version 51 adds the invoice files to an install that has invoices", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      DROP TABLE document_attachments;
+      DROP TABLE stored_files;
+      INSERT INTO customers (id, name) VALUES ('c-1', 'Customer');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date)
+        VALUES ('i-1', 'INV-1', 'c-1', '2026-12-01');
+      DELETE FROM schema_migrations WHERE version >= 51;
+    `);
+    runWith(db, () => runMigrations());
+    db.exec(`
+      INSERT INTO stored_files (sha256, content_type, size, content)
+        VALUES ('abc', 'application/pdf', 1, x'25');
+      INSERT INTO document_attachments (document_type, document_id, file_sha256, file_name)
+        VALUES ('invoice', 'i-1', 'abc', 'a.pdf');
+    `);
+    expect(db.query("SELECT for_customer, created_by FROM document_attachments").all()).toEqual([
+      { for_customer: 1, created_by: null },
+    ]);
   });
 
   test("version 50 leaves existing invoices as they were, neither written off nor disputed", () => {

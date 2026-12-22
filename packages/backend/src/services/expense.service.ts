@@ -4,6 +4,12 @@ import type { PaginatedResponse } from "../types/common";
 import type { Expense } from "../types/expense";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
+import {
+  cleanFileName,
+  MAX_UPLOAD_BYTES,
+  sniffUploadType,
+  UPLOAD_EXTENSIONS,
+} from "../utils/uploaded-file";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { createInvoice } from "./invoice.service";
 
@@ -350,81 +356,6 @@ export function deleteExpense(id: string): { success: boolean; error?: string } 
 // Receipts: one uploaded file (photo or PDF) per expense, stored as a BLOB.
 // ---------------------------------------------------------------------------
 
-export const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
-
-export const RECEIPT_CONTENT_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/heic",
-  "application/pdf",
-] as const;
-
-export type ReceiptContentType = (typeof RECEIPT_CONTENT_TYPES)[number];
-
-const HEIC_BRANDS = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1"]);
-
-/**
- * Identify a receipt by its leading bytes rather than trusting the declared
- * Content-Type, so a renamed HTML or SVG file can never be stored and served
- * back as a "receipt". Returns null for anything that is not one of the
- * accepted formats.
- */
-export function sniffReceiptType(bytes: Uint8Array): ReceiptContentType | null {
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "image/jpeg";
-  }
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a
-  ) {
-    return "image/png";
-  }
-  if (
-    bytes.length >= 5 &&
-    bytes[0] === 0x25 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x44 &&
-    bytes[3] === 0x46 &&
-    bytes[4] === 0x2d
-  ) {
-    return "application/pdf";
-  }
-  // ISO-BMFF: [size:4]["ftyp"][major brand:4]
-  if (bytes.length >= 12) {
-    const box = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
-    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
-    if (box === "ftyp" && HEIC_BRANDS.has(brand)) return "image/heic";
-  }
-  return null;
-}
-
-function safeReceiptFileName(name: string | undefined, type: ReceiptContentType): string {
-  const ext: Record<ReceiptContentType, string> = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/heic": "heic",
-    "application/pdf": "pdf",
-  };
-  // Keep a readable name but drop path parts, control and quote characters.
-  const last = (name || "").split(/[\\/]/).pop() ?? "";
-  const base = Array.from(last)
-    .filter((ch) => {
-      const code = ch.charCodeAt(0);
-      return code >= 0x20 && code !== 0x7f && ch !== '"';
-    })
-    .join("")
-    .trim()
-    .slice(0, 200);
-  return base || `receipt.${ext[type]}`;
-}
-
 export function getExpenseReceiptMeta(expenseId: string): ExpenseReceiptMeta | null {
   return getDb()
     .query(
@@ -461,10 +392,10 @@ export function saveExpenseReceipt(
   const expense = db.query("SELECT id FROM expenses WHERE id = ?").get(expenseId);
   if (!expense) return { success: false, status: 404, error: "Expense not found" };
   if (file.bytes.length === 0) return { success: false, status: 400, error: "File is empty" };
-  if (file.bytes.length > MAX_RECEIPT_BYTES) {
+  if (file.bytes.length > MAX_UPLOAD_BYTES) {
     return { success: false, status: 413, error: "Receipt must be 10 MB or smaller" };
   }
-  const type = sniffReceiptType(file.bytes);
+  const type = sniffUploadType(file.bytes);
   if (!type) {
     return {
       success: false,
@@ -472,7 +403,8 @@ export function saveExpenseReceipt(
       error: "Unsupported file type. Allowed: JPEG, PNG, HEIC, PDF",
     };
   }
-  const fileName = safeReceiptFileName(file.name, type);
+  const fileName =
+    cleanFileName(file.name).slice(0, 200) || `receipt.${UPLOAD_EXTENSIONS[type][0]}`;
 
   db.transaction(() => {
     db.run(

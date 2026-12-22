@@ -157,19 +157,19 @@ export async function sendPaymentConfirmation(
   }
   try {
     const billed = autoBilled(payment);
-    const attachments =
+    const brought =
       billed && !billed.invoiceSent
         ? await invoiceAttachments(invoice.id, invoice.invoice_number, getAllSettings(), {
             skipInvalidEinvoice: true,
           })
         : null;
-    const email = confirmationEmail(payment, invoice, !!attachments?.length, opts.origin);
+    const email = confirmationEmail(payment, invoice, !!brought?.withInvoice, opts.origin);
     const result = await sendEmail({
       to,
       cc,
       bcc: bccForSend(),
       ...email,
-      attachments: attachments ?? undefined,
+      attachments: brought?.attachments,
     });
     if (!result.success) throw new Error(result.error || "Email could not be delivered");
   } catch (err) {

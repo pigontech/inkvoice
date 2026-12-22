@@ -23,6 +23,15 @@ import { combinedTaxIssue } from "../services/einvoice-validator.service";
 import { attachmentDisposition } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
 import {
+  addAttachment,
+  deleteAttachment,
+  fileTooLarge,
+  getAttachmentContent,
+  type InvoiceAttachment,
+  listAttachments,
+  updateAttachment,
+} from "../services/invoice-attachment.service";
+import {
   INVOICE_IMPORT_FIELDS,
   planInvoiceImport,
   REQUIRED_INVOICE_IMPORT_FIELDS,
@@ -53,6 +62,7 @@ import { HttpError } from "../utils/http-error";
 import { isDraftNumber } from "../utils/invoice-number";
 import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
+import { MAX_UPLOAD_BYTES, readUpload, uploadResponse } from "../utils/uploaded-file";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile, listProfiles } from "../xml/profile-registry";
 
@@ -808,6 +818,10 @@ invoices.post("/:id/send", requirePermission("invoices", "publish"), async (c) =
   if ("error" in cc) return c.json({ success: false, error: cc.error }, 400);
   const bcc = readBcc(input.bcc);
   if ("error" in bcc) return c.json({ success: false, error: bcc.error }, 400);
+  const attachmentIds = z.array(z.string()).optional().safeParse(input.attachment_ids);
+  if (!attachmentIds.success) {
+    return c.json({ success: false, error: "attachment_ids must be a list of file ids" }, 400);
+  }
   const result = await sendInvoiceEmail(c.req.param("id"), {
     to: text("to"),
     cc: cc.cc,
@@ -820,6 +834,7 @@ invoices.post("/:id/send", requirePermission("invoices", "publish"), async (c) =
     replyTo: text("reply_to"),
     attachEinvoice: input.attach_einvoice !== false,
     attachPdf: typeof input.attach_pdf === "boolean" ? input.attach_pdf : undefined,
+    attachmentIds: attachmentIds.data,
     origin: publicOrigin(c) || undefined,
   });
 
@@ -830,6 +845,90 @@ invoices.post("/:id/send", requirePermission("invoices", "publish"), async (c) =
     );
   }
   return c.json({ success: true, data: { message: "Invoice sent" } });
+});
+
+// Files on an invoice. They can change in every status: a paid invoice may
+// still get the delivery note it was missing.
+function logAttachment(
+  c: Context,
+  action: "file_added" | "file_changed" | "file_removed",
+  attachment: InvoiceAttachment,
+) {
+  const id = c.req.param("id") as string;
+  const by = signedIn(c);
+  logActivity({
+    user_id: by.id,
+    user_name: by.name,
+    action,
+    resource_type: "invoice",
+    resource_id: id,
+    metadata: {
+      invoice_number: invoiceService.getInvoice(id)?.invoice_number,
+      file: attachment.file_name,
+      for_customer: attachment.for_customer,
+    },
+  });
+}
+
+invoices.get("/:id/attachments", requirePermission("invoices", "read"), (c) => {
+  const id = c.req.param("id");
+  if (!invoiceService.getInvoice(id)) {
+    return c.json({ success: false, error: "Invoice not found" }, 404);
+  }
+  return c.json({ success: true, data: listAttachments(id) });
+});
+
+// multipart/form-data with the file in `file`. `for_customer` is on unless it
+// is false; anything unclear is refused, since it decides who gets the file.
+invoices.post("/:id/attachments", requirePermission("invoices", "update"), async (c) => {
+  const id = c.req.param("id");
+  if (!invoiceService.getInvoice(id)) {
+    return c.json({ success: false, error: "Invoice not found" }, 404);
+  }
+  const { file, form } = await readUpload(c, "file");
+  const forCustomer = z.enum(["true", "1", "false", "0"]).default("true").parse(form.for_customer);
+  if (file.size > MAX_UPLOAD_BYTES) throw fileTooLarge();
+  const attachment = addAttachment(
+    id,
+    { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) },
+    {
+      forCustomer: forCustomer === "true" || forCustomer === "1",
+      createdBy: signedIn(c).name,
+    },
+  );
+  logAttachment(c, "file_added", attachment);
+  return c.json({ success: true, data: attachment }, 201);
+});
+
+const attachmentChangeSchema = z.object({
+  file_name: z.string().trim().min(1).max(255).optional(),
+  for_customer: z.boolean().optional(),
+});
+
+invoices.patch(
+  "/:id/attachments/:attachmentId",
+  requirePermission("invoices", "update"),
+  async (c) => {
+    const change = attachmentChangeSchema.parse(await c.req.json());
+    const { id, attachmentId } = c.req.param();
+    const attachment = updateAttachment(id, attachmentId, change);
+    logAttachment(c, "file_changed", attachment);
+    return c.json({ success: true, data: attachment });
+  },
+);
+
+// Shown in the browser by default; `?download=1` asks it to save the file.
+invoices.get("/:id/attachments/:attachmentId", requirePermission("invoices", "read"), (c) => {
+  const { id, attachmentId } = c.req.param();
+  const file = invoiceService.getInvoice(id) && getAttachmentContent(id, attachmentId);
+  if (!file) return c.json({ success: false, error: "File not found" }, 404);
+  return uploadResponse(c, file, !!c.req.query("download"));
+});
+
+invoices.delete("/:id/attachments/:attachmentId", requirePermission("invoices", "update"), (c) => {
+  const { id, attachmentId } = c.req.param();
+  logAttachment(c, "file_removed", deleteAttachment(id, attachmentId));
+  return c.json({ success: true });
 });
 
 // Payment routes

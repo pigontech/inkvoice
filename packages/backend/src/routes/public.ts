@@ -9,6 +9,7 @@ import {
   isPdfRendererConfigured,
 } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
+import { getAttachmentContent, listCustomerFiles } from "../services/invoice-attachment.service";
 import { BY_CLIENT } from "../services/invoice-paid";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import { OPEN_AMOUNT } from "../services/open-amount";
@@ -35,6 +36,7 @@ import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { statusForCustomer } from "../utils/invoice-status";
 import { logger } from "../utils/logger";
 import { publicOrigin } from "../utils/public-origin";
+import { uploadResponse } from "../utils/uploaded-file";
 import { isLikelyBot } from "../utils/user-agent";
 import { APP_VERSION } from "../utils/version";
 import { buildXmlInvoiceData } from "../xml/build-data";
@@ -123,7 +125,8 @@ publicRoutes.get("/config", async (c) => {
     },
     features: {
       push: false,
-      attachments: false,
+      // Files on invoices: /api/v1/invoices/:id/attachments.
+      attachments: true,
       idempotency: false,
       // POST/GET/DELETE /api/v1/expenses/:id/receipt
       receipt_upload: true,
@@ -359,6 +362,24 @@ publicRoutes.get("/invoices/:shareToken/pdf", publicPdfLimit, async (c) => {
   return documentPdfResponse(html, documentPdfFileName(invoice.invoice_number));
 });
 
+// The invoice's files for the customer. They are always saved, never shown,
+// so that nothing uploaded opens as a page of this site.
+const publicFileLimit = bucketRateLimiter("public-file", 20, 60);
+
+publicRoutes.get("/invoices/:shareToken/attachments", (c) => {
+  const invoice = invoiceService.getInvoiceByShareToken(c.req.param("shareToken"));
+  if (!invoice) return c.json({ success: false, error: "Invoice not found" }, 404);
+  return c.json({ success: true, data: listCustomerFiles(invoice.id) });
+});
+
+publicRoutes.get("/invoices/:shareToken/attachments/:attachmentId", publicFileLimit, (c) => {
+  const { shareToken, attachmentId } = c.req.param() as Record<string, string>;
+  const invoice = invoiceService.getInvoiceByShareToken(shareToken);
+  const file = invoice && getAttachmentContent(invoice.id, attachmentId, { forCustomer: true });
+  if (!file) return c.json({ success: false, error: "File not found" }, 404);
+  return uploadResponse(c, file, true);
+});
+
 publicRoutes.get("/quotes/:shareToken/pdf", publicPdfLimit, async (c) => {
   const quote = quoteService.getQuoteByShareToken(c.req.param("shareToken") ?? "");
   if (!quote) return c.json({ success: false, error: "Quote not found" }, 404);
@@ -471,7 +492,8 @@ publicRoutes.get("/portal/:token", (c) => {
   const rows = db
     .query(
       `SELECT i.id, i.invoice_number, i.status, i.total, i.amount_paid,
-              ${OPEN_AMOUNT} AS open_amount, i.currency, i.issue_date, i.due_date
+              ${OPEN_AMOUNT} AS open_amount, i.currency, i.issue_date, i.due_date,
+              i.is_published
        FROM invoices i
        WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status != 'draft'
        ORDER BY i.issue_date DESC`,
@@ -486,10 +508,14 @@ publicRoutes.get("/portal/:token", (c) => {
     currency: string;
     issue_date: string;
     due_date: string | null;
+    is_published: number;
   }>;
-  const invoices = rows.map(({ amount_paid, ...invoice }) => ({
+  const invoices = rows.map(({ amount_paid, is_published, ...invoice }) => ({
     ...invoice,
     status: statusForCustomer({ ...invoice, amount_paid }),
+    files: hasPublicFiles({ status: invoice.status, is_published })
+      ? listCustomerFiles(invoice.id)
+      : [],
   }));
 
   // Whether an online "Pay now" session can be offered for these invoices.
@@ -611,6 +637,30 @@ publicRoutes.get("/portal/:token/invoices.zip", async (c) => {
     },
   });
 });
+
+/** The portal gives an invoice's files while its public link does: published, and not voided. */
+function hasPublicFiles(invoice: { status: string; is_published: number }): boolean {
+  return invoice.is_published === 1 && invoiceService.SHAREABLE_STATUSES.includes(invoice.status);
+}
+
+publicRoutes.get(
+  "/portal/:token/invoices/:invoiceId/attachments/:attachmentId",
+  publicFileLimit,
+  (c) => {
+    const { token, invoiceId, attachmentId } = c.req.param() as Record<string, string>;
+    const customer = resolvePortalCustomer(token);
+    if (!customer) {
+      return c.json({ success: false, error: "Portal link not found or expired" }, 404);
+    }
+    const invoice = invoiceService.getInvoice(invoiceId);
+    const file =
+      invoice?.customer_id === customer.id && !invoice.deleted_at && hasPublicFiles(invoice)
+        ? getAttachmentContent(invoiceId, attachmentId, { forCustomer: true })
+        : null;
+    if (!file) return c.json({ success: false, error: "File not found" }, 404);
+    return uploadResponse(c, file, true);
+  },
+);
 
 // --- Invoice comment threads ---
 

@@ -290,6 +290,10 @@ describe("POST /export/wipe", () => {
     const db = getDb();
     db.run("INSERT INTO customers (id, name) VALUES ('to-wipe', 'Wipe Me')");
     db.run("INSERT INTO products (id, name, unit_price) VALUES ('p-wipe', 'Test Product', 10)");
+    db.run("INSERT INTO stored_files VALUES ('abc', 'application/pdf', 1, x'25')");
+    db.run(
+      "INSERT INTO document_attachments (document_type, document_id, file_sha256, file_name) VALUES ('invoice', 'i', 'abc', 'a.pdf')",
+    );
 
     const before = db.query("SELECT COUNT(*) as c FROM customers").get() as { c: number };
     expect(before.c).toBeGreaterThan(0);
@@ -310,6 +314,9 @@ describe("POST /export/wipe", () => {
     expect(customersAfter.c).toBe(0);
     expect(productsAfter.c).toBe(0);
     expect(usersAfter.c).toBeGreaterThan(0);
+    for (const table of ["stored_files", "document_attachments"]) {
+      expect(db.query(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+    }
   });
 
   test("also removes credentials and saved payment methods (INK-012)", async () => {

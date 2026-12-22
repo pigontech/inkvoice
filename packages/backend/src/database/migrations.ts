@@ -1492,6 +1492,38 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoices", "dispute_note", "TEXT");
     },
   },
+  {
+    version: 51,
+    name: "invoice_files",
+    up: (db) => {
+      // The files of an invoice, in the database like the expense receipts.
+      // The same bytes are stored once however many invoices carry them, as
+      // the invoices of a recurring one do; the last row using them takes
+      // them along (services/invoice-attachment.service.ts).
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS stored_files (
+          sha256 TEXT PRIMARY KEY,
+          content_type TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          content BLOB NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS document_attachments (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          document_type TEXT NOT NULL,
+          document_id TEXT NOT NULL,
+          file_sha256 TEXT NOT NULL REFERENCES stored_files(sha256),
+          file_name TEXT NOT NULL,
+          for_customer INTEGER NOT NULL DEFAULT 1,
+          created_by TEXT,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_document_attachments_document
+          ON document_attachments(document_type, document_id);
+        CREATE INDEX IF NOT EXISTS idx_document_attachments_file
+          ON document_attachments(file_sha256);
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -111,18 +111,20 @@ export function createApp(options?: CreateAppOptions): Hono {
     return c.text("404 Not Found", 404);
   });
 
-  // Request body size limit (10MB). An expense receipt upload may carry a
-  // full 10 MB file, so it gets 1 MB of headroom for the multipart framing;
+  // Request body size limit (10MB). An expense receipt or an invoice's file may
+  // be a full 10 MB, so an upload gets 1 MB of headroom for the multipart framing;
   // the route itself enforces the 10 MB file limit. bodyLimit counts the
   // bytes as they are read, so a chunked body without Content-Length is
   // capped too, not just one that declares its size.
   const tooLarge = (c: Context) => c.json({ success: false, error: "Request too large" }, 413);
-  const receiptBodyLimit = bodyLimit({ maxSize: 11 * 1024 * 1024, onError: tooLarge });
+  const uploadBodyLimit = bodyLimit({ maxSize: 11 * 1024 * 1024, onError: tooLarge });
   const defaultBodyLimit = bodyLimit({ maxSize: 10 * 1024 * 1024, onError: tooLarge });
   // A Crater or InvoiceShelf backup zip may be up to 100 MB (the route checks it).
   const backupBodyLimit = bodyLimit({ maxSize: 101 * 1024 * 1024, onError: tooLarge });
   app.use("*", (c: Context, next: Next) => {
-    if (/^\/api\/v1\/expenses\/[^/]+\/receipt$/.test(c.req.path)) return receiptBodyLimit(c, next);
+    if (/^\/api\/v1\/(expenses\/[^/]+\/receipt|invoices\/[^/]+\/attachments)$/.test(c.req.path)) {
+      return uploadBodyLimit(c, next);
+    }
     if (/^\/api\/v1\/invoices\/import\/backup(\/preview)?$/.test(c.req.path)) {
       return backupBodyLimit(c, next);
     }

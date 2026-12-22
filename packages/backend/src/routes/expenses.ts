@@ -6,6 +6,7 @@ import * as expenseService from "../services/expense.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
+import { MAX_UPLOAD_BYTES, readUpload, uploadResponse } from "../utils/uploaded-file";
 
 const expenses = new Hono();
 
@@ -300,17 +301,8 @@ expenses.post("/:id/receipt", requirePermission("expenses", "update"), async (c)
   if (!expenseService.getExpense(id)) {
     return c.json({ success: false, error: "Expense not found" }, 404);
   }
-  let body: Record<string, unknown>;
-  try {
-    body = await c.req.parseBody();
-  } catch {
-    return c.json({ success: false, error: "Expected a multipart/form-data upload" }, 400);
-  }
-  const file = body.file ?? body.receipt;
-  if (!file || !(file instanceof File)) {
-    return c.json({ success: false, error: "No file provided (multipart field 'file')" }, 400);
-  }
-  if (file.size > expenseService.MAX_RECEIPT_BYTES) {
+  const { file } = await readUpload(c, "file", "receipt");
+  if (file.size > MAX_UPLOAD_BYTES) {
     return c.json({ success: false, error: "Receipt must be 10 MB or smaller" }, 413);
   }
   const result = expenseService.saveExpenseReceipt(id, {
@@ -336,26 +328,7 @@ expenses.post("/:id/receipt", requirePermission("expenses", "update"), async (c)
 expenses.get("/:id/receipt", requirePermission("expenses", "read"), (c) => {
   const receipt = expenseService.getExpenseReceipt(c.req.param("id"));
   if (!receipt) return c.json({ success: false, error: "Receipt not found" }, 404);
-  const disposition = c.req.query("download") ? "attachment" : "inline";
-  const asciiName = receipt.file_name.replace(/[^\x20-\x7e]/g, "_");
-  // c.header (not c.body's header argument) so these replace the app-wide
-  // CSP the security middleware already set.
-  c.header("Content-Type", receipt.content_type);
-  c.header("Content-Length", String(receipt.size));
-  c.header(
-    "Content-Disposition",
-    `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(receipt.file_name)}`,
-  );
-  // Browsers' PDF viewers do not run in a sandboxed document, so a PDF shown
-  // inline goes without `sandbox`. It still cannot run as a page: the type is
-  // the one read from the file's bytes, and nosniff holds the browser to it.
-  const inlinePdf = disposition === "inline" && receipt.content_type === "application/pdf";
-  c.header(
-    "Content-Security-Policy",
-    inlinePdf ? "default-src 'none'" : "default-src 'none'; sandbox",
-  );
-  c.header("Cache-Control", "private, no-store");
-  return c.body(receipt.content);
+  return uploadResponse(c, receipt, !!c.req.query("download"));
 });
 
 expenses.delete("/:id/receipt", requirePermission("expenses", "update"), (c) => {

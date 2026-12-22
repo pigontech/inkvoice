@@ -4,6 +4,7 @@ import { todayIso, toIsoDate } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
 import { copyLines, createInvoice, finaliseForSending, getInvoice } from "./invoice.service";
+import { copyAttachments } from "./invoice-attachment.service";
 import { sendInvoiceEmail } from "./invoice-send.service";
 
 export interface RecurringInvoice {
@@ -293,7 +294,7 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
     );
     if (claim.changes !== 1) return null;
     // Without the service date: each run bills a new supply.
-    return createInvoice({
+    const invoice = createInvoice({
       customer_id: recurring.customer_id,
       issue_date: today,
       due_date: template.due_date
@@ -314,6 +315,8 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
       tags: template.tags,
       items: copyLines(template),
     });
+    copyAttachments(template.id, invoice.id);
+    return invoice;
   })();
   if (!newInvoice) return null;
 
