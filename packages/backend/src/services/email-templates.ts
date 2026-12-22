@@ -519,6 +519,8 @@ interface PaymentConfirmationEmailContext {
   amount_due: string;
   /** Nothing is left open. */
   settled: boolean;
+  /** The email carries the invoice. */
+  attached: boolean;
   currency: string;
   public_url: string | null;
   /** The invoice's, the customer's or the workspace's language. */
@@ -546,7 +548,8 @@ export function paymentConfirmationEmail(ctx: PaymentConfirmationEmailContext): 
     [L.open, ctx.settled ? "" : ctx.amount_due],
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const outcome = ctx.settled ? L.settled : `${L.open}: ${ctx.amount_due}.`;
-  const words = [fill(L.greeting, values), fill(L.thanks, values)];
+  const thanks = fill(L.thanks, values);
+  const words = [fill(L.greeting, values), ctx.attached ? `${thanks} ${L.attached}` : thanks];
 
   const html = emailDocument({
     lang,

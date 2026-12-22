@@ -544,7 +544,7 @@ export async function settleAutoBillIntent(
   if (type === "payment_intent.succeeded") {
     if (attempt) {
       db.run(
-        "UPDATE auto_bill_attempts SET status = 'succeeded' WHERE invoice_id = ? AND attempt_no = ?",
+        "UPDATE auto_bill_attempts SET status = 'succeeded', settled_at = datetime('now') WHERE invoice_id = ? AND attempt_no = ?",
         [invoiceId, attempt.attempt_no],
       );
     }

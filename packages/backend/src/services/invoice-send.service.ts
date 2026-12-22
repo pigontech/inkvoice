@@ -5,7 +5,7 @@ import { generateInvoiceNumber, isDraftNumber } from "../utils/invoice-number";
 import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import { checkEinvoice, emitEinvoice } from "./einvoice.service";
-import { isEmailConfigured, sendEmail } from "./email.service";
+import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.service";
 import { invoiceDeliveryEmail, plainTextEmailHtml } from "./email-templates";
 import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
 import * as invoiceService from "./invoice.service";
@@ -236,68 +236,14 @@ export async function sendInvoiceEmail(
   const subject = oneLine(opts.subject || "");
   const body = opts.body?.trim() ? withNumber(opts.body.trim()) : null;
 
-  // E-invoice delivery: attach the ZUGFeRD hybrid PDF (or XRechnung XML) when
-  // the workspace uses e-invoicing. Errors must not block the plain email.
-  const attachments: Array<{
-    filename: string;
-    content: Buffer | Uint8Array;
-    contentType: string;
-  }> = [];
-  const wantEinvoice = shouldAttachEinvoice(settings, opts);
-  if (wantEinvoice) {
-    try {
-      const errors = opts.skipInvalidEinvoice
-        ? checkEinvoice(finalised.id).issues.filter((i) => i.severity === "error")
-        : [];
-      if (errors.length > 0) {
-        logger.warn(
-          { invoiceId: finalised.id, issues: errors.map((i) => i.code) },
-          "E-invoice left out of a scheduled email because it has errors. Fix them and send the invoice again.",
-        );
-      } else {
-        const emitted = await emitEinvoice(finalised.id);
-        if (emitted.pdf) {
-          attachments.push({
-            filename: einvoiceFileName(number, emitted.format, true),
-            content: emitted.pdf,
-            contentType: "application/pdf",
-          });
-        } else {
-          attachments.push({
-            filename: einvoiceFileName(number, emitted.format, false),
-            content: Buffer.from(emitted.xml, "utf-8"),
-            contentType: "application/xml",
-          });
-        }
-      }
-    } catch (err: any) {
-      logger.warn(`E-invoice emission failed for invoice ${finalised.id}: ${err.message}`);
-    }
-  }
-
-  // The invoice as its template prints it. By default it goes along unless
-  // the ZUGFeRD PDF already does, since that one is a PDF of the invoice too.
-  const wantPdf = opts.attachPdf ?? !attachments.some((a) => a.contentType === "application/pdf");
-  if (wantPdf && isPdfRendererConfigured()) {
-    try {
-      const html = renderInvoiceHtml(finalised.id);
-      if (!html) throw new Error("No template to print the invoice with");
-      attachments.unshift({
-        filename: documentPdfFileName(number),
-        content: await htmlToPdf(html),
-        contentType: "application/pdf",
-      });
-    } catch (err) {
-      logger.warn({ err, invoiceId: finalised.id }, "The invoice PDF could not be made");
-      if (opts.attachPdf) {
-        return {
-          success: false,
-          error: "The invoice PDF could not be made",
-          status: 502,
-          code: "PDF_RENDER_FAILED",
-        };
-      }
-    }
+  const attachments = await invoiceAttachments(finalised.id, number, settings, opts);
+  if (!attachments) {
+    return {
+      success: false,
+      error: "The invoice PDF could not be made",
+      status: 502,
+      code: "PDF_RENDER_FAILED",
+    };
   }
 
   const result = await sendEmail({
@@ -328,4 +274,70 @@ export async function sendInvoiceEmail(
     customer_name: (finalised as { customer_name?: string }).customer_name ?? null,
   });
   return { success: true };
+}
+
+/**
+ * The files an email brings the invoice in: the e-invoice when the workspace
+ * uses them, and the PDF when a renderer is set up. Null when a PDF asked for
+ * with `attachPdf` could not be made; any other failure only leaves a file out.
+ */
+export async function invoiceAttachments(
+  invoiceId: string,
+  number: string,
+  settings: Record<string, string>,
+  opts: Pick<SendInvoiceOptions, "attachEinvoice" | "skipInvalidEinvoice" | "attachPdf">,
+): Promise<NonNullable<OutgoingEmail["attachments"]> | null> {
+  // E-invoice delivery: attach the ZUGFeRD hybrid PDF (or XRechnung XML) when
+  // the workspace uses e-invoicing. Errors must not block the plain email.
+  const attachments: NonNullable<OutgoingEmail["attachments"]> = [];
+  const wantEinvoice = shouldAttachEinvoice(settings, opts);
+  if (wantEinvoice) {
+    try {
+      const errors = opts.skipInvalidEinvoice
+        ? checkEinvoice(invoiceId).issues.filter((i) => i.severity === "error")
+        : [];
+      if (errors.length > 0) {
+        logger.warn(
+          { invoiceId, issues: errors.map((i) => i.code) },
+          "E-invoice left out of a scheduled email because it has errors. Fix them and send the invoice again.",
+        );
+      } else {
+        const emitted = await emitEinvoice(invoiceId);
+        if (emitted.pdf) {
+          attachments.push({
+            filename: einvoiceFileName(number, emitted.format, true),
+            content: emitted.pdf,
+            contentType: "application/pdf",
+          });
+        } else {
+          attachments.push({
+            filename: einvoiceFileName(number, emitted.format, false),
+            content: Buffer.from(emitted.xml, "utf-8"),
+            contentType: "application/xml",
+          });
+        }
+      }
+    } catch (err: any) {
+      logger.warn(`E-invoice emission failed for invoice ${invoiceId}: ${err.message}`);
+    }
+  }
+
+  // The invoice as its template prints it. By default it goes along unless
+  // the ZUGFeRD PDF already does, since that one is a PDF of the invoice too.
+  const wantPdf = opts.attachPdf ?? !attachments.some((a) => a.contentType === "application/pdf");
+  if (wantPdf && isPdfRendererConfigured()) {
+    try {
+      const html = renderInvoiceHtml(invoiceId);
+      if (!html) throw new Error("No template to print the invoice with");
+      attachments.unshift({
+        filename: documentPdfFileName(number),
+        content: await htmlToPdf(html),
+        contentType: "application/pdf",
+      });
+    } catch (err) {
+      logger.warn({ err, invoiceId }, "The invoice PDF could not be made");
+      if (opts.attachPdf) return null;
+    }
+  }
+  return attachments;
 }

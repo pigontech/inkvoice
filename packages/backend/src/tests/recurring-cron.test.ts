@@ -5,6 +5,7 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { saveMethod } from "../services/customer-payment-method.service";
+import { type OutgoingEmail, setFallbackMailSender } from "../services/email.service";
 import { createInvoice, getInvoice } from "../services/invoice.service";
 import {
   createRecurring,
@@ -14,6 +15,7 @@ import {
 } from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
 import { setStripeClientResolver, setStripeConfiguredChecker } from "../services/stripe.service";
+import { backgroundDone } from "../utils/background";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-recurring-cron.db";
@@ -302,36 +304,38 @@ describe("auto_bill and auto_send together", () => {
   // static top-level import, and calls it directly (not through a namespace
   // object). Bun's mock.module hot-swaps that live binding in place, so a
   // plain mock.module call before invoking generateInvoice is enough, no
-  // dynamic re-import is required here. We still capture the original
-  // function values up front (before any mock.module call touches the
-  // module's exports) so we can restore the exact real implementation
-  // afterwards, since other tests in this file rely on the real,
-  // unconfigured-email behaviour of sendInvoiceEmail.
+  // dynamic re-import is required here. We still copy the original exports up
+  // front (before any mock.module call touches them) so we can restore the
+  // exact real implementation afterwards, since other tests in this file rely
+  // on the real, unconfigured-email behaviour of sendInvoiceEmail.
   async function withMockedSendInvoiceEmail<T>(
     stub: (invoiceId: string) => Promise<{ success: boolean }>,
     fn: () => Promise<T>,
   ): Promise<T> {
-    const real = await import("../services/invoice-send.service");
-    const originalSendInvoiceEmail = real.sendInvoiceEmail;
-    const originalResolvePublicOrigin = real.resolvePublicOrigin;
-
-    mock.module("../services/invoice-send.service", () => ({
-      sendInvoiceEmail: stub,
-      resolvePublicOrigin: originalResolvePublicOrigin,
-    }));
+    const real = { ...(await import("../services/invoice-send.service")) };
+    mock.module("../services/invoice-send.service", () => ({ ...real, sendInvoiceEmail: stub }));
 
     try {
       return await fn();
     } finally {
-      mock.module("../services/invoice-send.service", () => ({
-        sendInvoiceEmail: originalSendInvoiceEmail,
-        resolvePublicOrigin: originalResolvePublicOrigin,
-      }));
+      mock.module("../services/invoice-send.service", () => real);
     }
   }
 
-  test("a successful charge on a profile with both flags on leaves the invoice paid and sends no email", async () => {
+  // This used to say that the customer gets no email at all: charged, and told
+  // nothing, although Auto-send promises to email the invoice. The payment
+  // confirmation goes out in its place now and brings the invoice with it (see
+  // auto-bill-confirmation.test.ts), so the invoice email itself still doesn't.
+  test("a successful charge on a profile with both flags on leaves the invoice paid and sends the confirmation, not the invoice email", async () => {
     const calls: string[] = [];
+    const sent: OutgoingEmail[] = [];
+    setFallbackMailSender({
+      isAvailable: async () => true,
+      send: async (message) => {
+        sent.push(message);
+        return { success: true };
+      },
+    });
 
     await withMockedSendInvoiceEmail(
       async (invoiceId: string) => {
@@ -350,6 +354,7 @@ describe("auto_bill and auto_send together", () => {
 
         try {
           const custId = makeCustomer("Both Flags, Charge Succeeds");
+          getDb().run("UPDATE customers SET email = 'both@client.example' WHERE id = ?", [custId]);
           saveMethod({
             customerId: custId,
             gatewayCustomerId: "cus_both_succeed",
@@ -373,11 +378,19 @@ describe("auto_bill and auto_send together", () => {
           });
 
           const invoiceId = await generateInvoice(rec.id);
+          await backgroundDone();
           const generated = getInvoice(invoiceId!)!;
           expect(generated.status).toBe("paid");
           expect(calls.length).toBe(0);
+          expect(sent.map((m) => [m.to, m.subject])).toEqual([
+            [
+              "both@client.example",
+              `We received your payment for invoice ${generated.invoice_number}`,
+            ],
+          ]);
         } finally {
           setStripeClientResolver(null);
+          setFallbackMailSender(null);
         }
       },
     );

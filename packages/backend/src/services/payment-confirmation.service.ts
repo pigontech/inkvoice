@@ -7,7 +7,12 @@ import { logger } from "../utils/logger";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { paymentConfirmationEmail } from "./email-templates";
 import { creditedAmount, getInvoice } from "./invoice.service";
-import { bccForSend, oneLine, resolvePublicOrigin } from "./invoice-send.service";
+import {
+  bccForSend,
+  invoiceAttachments,
+  oneLine,
+  resolvePublicOrigin,
+} from "./invoice-send.service";
 import { PAYPAL_NOTE, type Payment } from "./payment.service";
 import { getAllSettings, getSetting } from "./settings.service";
 
@@ -62,11 +67,39 @@ export function listConfirmations(invoiceId: string): Map<string, PaymentConfirm
 }
 
 /**
+ * For a payment auto-bill took, what the customer has seen of the invoice.
+ * With Auto-send on, the email waits for the first charge and goes out when
+ * that doesn't succeed at once. Otherwise nobody emailed it.
+ */
+function autoBilled(payment: Payment): { autoSend: boolean; invoiceSent: boolean } | null {
+  const attempt = getDb()
+    .query(
+      `SELECT a.attempt_no, a.settled_at, r.auto_send FROM auto_bill_attempts a
+       LEFT JOIN recurring_invoices r ON r.id = a.recurring_id
+       WHERE a.invoice_id = ? AND a.gateway_reference = ?`,
+    )
+    .get(payment.invoice_id, payment.reference) as {
+    attempt_no: number;
+    settled_at: string | null;
+    auto_send: number | null;
+  } | null;
+  if (!attempt) return null;
+  const autoSend = attempt.auto_send === 1;
+  const atOnce = attempt.attempt_no === 1 && !attempt.settled_at;
+  return { autoSend, invoiceSent: autoSend && !atOnce };
+}
+
+/**
  * Whether a payment gets its confirmation without anybody asking: the
- * workspace turned them on, and money came in. Customer credit used up is none.
+ * workspace turned them on, and money came in, which customer credit used up
+ * is not. With Auto-send on, an invoice that auto-bill charged at once has no
+ * other email, so there the confirmation always goes out and brings it.
  */
 export function confirmsByItself(payment: Payment): boolean {
-  return payment.method !== "credit" && getSetting("payment_confirmation_enabled") === "true";
+  if (payment.method === "credit") return false;
+  if (getSetting("payment_confirmation_enabled") === "true") return true;
+  const billed = autoBilled(payment);
+  return !!billed?.autoSend && !billed.invoiceSent;
 }
 
 /**
@@ -123,8 +156,21 @@ export async function sendPaymentConfirmation(
     return { success: false, error, status: 409 };
   }
   try {
-    const email = confirmationEmail(payment, invoice, opts.origin);
-    const result = await sendEmail({ to, cc, bcc: bccForSend(), ...email });
+    const billed = autoBilled(payment);
+    const attachments =
+      billed && !billed.invoiceSent
+        ? await invoiceAttachments(invoice.id, invoice.invoice_number, getAllSettings(), {
+            skipInvalidEinvoice: true,
+          })
+        : null;
+    const email = confirmationEmail(payment, invoice, !!attachments?.length, opts.origin);
+    const result = await sendEmail({
+      to,
+      cc,
+      bcc: bccForSend(),
+      ...email,
+      attachments: attachments ?? undefined,
+    });
     if (!result.success) throw new Error(result.error || "Email could not be delivered");
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
@@ -198,7 +244,12 @@ function emailMethod(payment: Payment): string {
 }
 
 /** The email, with amounts and dates as the invoice prints them. */
-function confirmationEmail(payment: Payment, invoice: InvoiceWithItems, requestOrigin?: string) {
+function confirmationEmail(
+  payment: Payment,
+  invoice: InvoiceWithItems,
+  attached: boolean,
+  requestOrigin?: string,
+) {
   const settings = getAllSettings();
   const locale = invoice.locale || invoice.customer?.language || undefined;
   const numberFormat = settings.number_format || undefined;
@@ -221,6 +272,7 @@ function confirmationEmail(payment: Payment, invoice: InvoiceWithItems, requestO
     discount: discount > 0 ? money(discount) : null,
     amount_due: money(open),
     settled: open === 0,
+    attached,
     currency: invoice.currency,
     public_url:
       invoice.is_published && invoice.share_token && origin

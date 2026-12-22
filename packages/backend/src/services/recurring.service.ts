@@ -326,8 +326,9 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
 
   finaliseForSending(newInvoice.id);
 
-  // Charge before emailing: a successful charge means the customer receives a
-  // paid invoice rather than a request for money they have already paid.
+  // Charge before emailing: after a successful charge the customer gets the
+  // payment confirmation, which brings the invoice, rather than a request for
+  // money they have already paid.
   let charged = false;
   let autoBillEmailed = false;
   if (recurring.auto_bill === 1) {

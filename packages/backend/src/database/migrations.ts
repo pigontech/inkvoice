@@ -1434,6 +1434,9 @@ const MIGRATIONS: Migration[] = [
           sent_at TEXT
         );
       `);
+      // When a charge that was left processing went through, such as a SEPA
+      // debit. NULL for one that succeeded at once.
+      addColumnIfMissing(db, "auto_bill_attempts", "settled_at", "TEXT");
     },
   },
 ];
