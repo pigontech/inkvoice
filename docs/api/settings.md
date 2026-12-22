@@ -168,8 +168,9 @@ values without saving them.
 }
 ```
 
-`last_run` is `null` before the first run, and `failed_customers` holds at most
-five.
+`without_email` counts the customers who are left out because there is no address
+to send to. `last_run` is `null` before the first run, and `failed_customers`
+holds at most five.
 
 ## Tax Definitions
 

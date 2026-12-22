@@ -62,7 +62,7 @@ you turn it on.
   with an invoice or a payment in the period. The first two leave out a customer who has paid
   everything on the statement since.
 - Settings show how many customers would get one now, how many are left out because they have no
-  email address, and how the last run went.
+  address to send to, and how the last run went.
 
 To leave a customer out, edit them and turn off **Automatic statements** under **Preferences**.
 

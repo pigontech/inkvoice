@@ -652,14 +652,15 @@ describe("what Settings shows", () => {
   const status = async (query = "") =>
     (await call("GET", `/settings/statement-schedule${query}`)).json.data;
 
-  test("how many customers the choices would reach, and how many have no address", async () => {
+  test("how many customers the choices would reach, and how many have no address to send to", async () => {
     owing("Late");
     owing("Nowhere", { email: "" });
+    owing("Unpicked", { email: "", extra_emails: "office@unpicked.test" });
     owing("Optedout", { statement_auto: 0 });
     const notYet = customer("Notyet");
     invoice(notYet.id, "2026-11-10", 100, { due_date: "2026-12-24" });
     expect(await status()).toEqual({
-      preview: { from: "2026-11-01", to: "2026-11-30", customers: 2, without_email: 1 },
+      preview: { from: "2026-11-01", to: "2026-11-30", customers: 2, without_email: 2 },
       next_run: "2027-01-01",
       last_run: null,
     });
