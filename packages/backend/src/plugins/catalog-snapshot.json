@@ -35,6 +35,40 @@
       "versions": []
     },
     {
+      "id": "camt-import",
+      "name": "Bank Statement Import",
+      "tagline": "Record the payments from your bank statement on your invoices.",
+      "description": "Upload a CAMT.053 statement, the XML file that banks in Europe offer for\ndownload. A payment that names the invoice number and pays exactly what is\nopen is recorded with its date. Everything else is listed with the reason.\n\nOff until an admin turns it on. The file itself is not stored.\n",
+      "category": "billing",
+      "status": "available",
+      "availability": "both",
+      "requires_feature": null,
+      "icon": "FileCheck",
+      "docs": "https://github.com/pigontech/inkvoice/blob/main/docs/features/plugins.md",
+      "source": "https://github.com/pigontech/inkvoice/tree/main/packages/backend/src/plugins/camt-import",
+      "screenshots": [],
+      "latest": {
+        "version": "1.1.0",
+        "min_app": "0.7.2",
+        "released": "2026-12-22",
+        "changelog": "Can email each customer a payment confirmation, and takes credit notes off what is open."
+      },
+      "versions": [
+        {
+          "version": "1.1.0",
+          "min_app": "0.7.2",
+          "released": "2026-12-22",
+          "changelog": "Can email each customer a payment confirmation, and takes credit notes off what is open."
+        },
+        {
+          "version": "1.0.0",
+          "min_app": "0.7.0",
+          "released": "2026-12-19",
+          "changelog": "Reads CAMT.053 statements and records the payments that match an invoice exactly."
+        }
+      ]
+    },
+    {
       "id": "france",
       "name": "France Managed Delivery",
       "tagline": "Delivery of French e-invoices through an approved platform (planned).",
