@@ -130,7 +130,6 @@ const ALLOWED_SETTINGS = new Set([
   "email_reply_to",
   "email_bcc",
   "email_footer_text",
-  "email_attach_pdf",
   "notify_on_invoice_view",
   "notify_on_quote_answer",
   "notify_on_auto_bill_failure",
