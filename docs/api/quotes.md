@@ -20,7 +20,8 @@ GET /api/v1/quotes
 | `limit` | number | Items per page |
 
 Draft and sent quotes whose `valid_until` date has passed are marked `expired`
-before the list is read.
+before the list is read, and once an hour by the server. The date has passed when
+the day has ended in every time zone, 12 hours after midnight UTC.
 
 ## Count Quotes by Status
 
@@ -95,6 +96,11 @@ invoices.
 ```
 GET /api/v1/quotes/:id
 ```
+
+`sent_at` is when the quote was last emailed or marked as sent (UTC), and
+`sent_to` the To and Cc addresses of that email, separated by commas. Both are
+`null` for a quote that never went out, and `sent_to` also for one that was marked
+as sent without an email. The public quote has no `sent_to`.
 
 ## Update Quote
 
@@ -174,6 +180,54 @@ POST /api/v1/quotes/:id/accept
 ```
 POST /api/v1/quotes/:id/reject
 ```
+
+Accepting and rejecting fire the `quote.accepted` and `quote.rejected`
+[webhooks](./integrations.md#webhooks-push-instead-of-poll).
+
+## Answer as the Customer
+
+```
+POST /api/v1/public/quotes/:shareToken/accept   (no sign-in)
+POST /api/v1/public/quotes/:shareToken/reject   (no sign-in)
+```
+
+What the buttons on the quote's page call. They fire the same webhooks and email
+the company address, unless `notify_on_quote_answer` is off (see
+[Settings](./settings.md#notifications-about-quotes)). After the quote's last valid day they are refused
+with `400` and `code: "QUOTE_EXPIRED"`.
+
+## Reminders Sent
+
+```
+GET /api/v1/quotes/:id/reminders
+```
+
+The reminders the [reminder rules](./settings.md#reminder-rules) sent about the
+quote, newest first:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "5d0c...",
+      "rule_id": "a81e...",
+      "rule_name": "Follow up on the quote",
+      "for_date": "2026-12-22",
+      "sent_to": "emma@example.com, accounts@example.com",
+      "status": "sent",
+      "attempts": 1,
+      "error": null,
+      "created_at": "2026-12-22 09:00:02",
+      "sent_at": "2026-12-22 09:00:03"
+    }
+  ]
+}
+```
+
+`status` is `sending`, `sent` or `failed`, with the reason in `error`. `for_date` is
+the day an `after_sent` rule sent on, or the last valid day a `before_expiry` rule
+was about.
 
 ## Duplicate
 

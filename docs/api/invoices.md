@@ -407,6 +407,16 @@ being sent, `502` when the email could not be delivered.
 DELETE /api/v1/invoices/:id/payments/:paymentId
 ```
 
+## Reminders Sent
+
+```
+GET /api/v1/invoices/:id/reminders
+```
+
+The reminders the [reminder rules](./settings.md#reminder-rules) sent about the invoice, newest
+first, each with `rule_name`, `sent_at`, `status` (`sent` or `failed`) and, for a failed one, the
+reason in `error_message`.
+
 ## Next Invoice Number
 
 ```

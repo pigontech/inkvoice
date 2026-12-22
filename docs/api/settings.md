@@ -126,6 +126,12 @@ it creates.
 | `default_quote_validity_days` | Days the quote is valid from its issue date, `1` to `365`. Empty for no end date. Anything else is rejected with `400`. |
 | `default_quote_notes` | The note the quote starts with. |
 
+### Notifications about quotes
+
+| Setting | Value |
+|---------|-------|
+| `notify_on_quote_answer` | `"false"` to get no email at the company address when a customer [accepts or rejects a quote](../features/quotes.md#when-a-customer-answers). On when never saved. |
+
 ### Payment confirmations
 
 | Setting | Value |
@@ -180,6 +186,42 @@ values without saving them.
 `without_email` counts the customers who are left out because there is no address
 to send to. `last_run` is `null` before the first run, and `failed_customers`
 holds at most five.
+
+## Reminder Rules
+
+```
+GET    /api/v1/reminder-rules
+POST   /api/v1/reminder-rules
+PUT    /api/v1/reminder-rules/:id
+DELETE /api/v1/reminder-rules/:id
+```
+
+The rules that email customers about [invoices](../features/invoices.md#payment-reminders)
+and [quotes](../features/quotes.md#reminders) on their own.
+
+```json
+{
+  "name": "Follow up on the quote",
+  "target": "quote",
+  "type": "after_sent",
+  "days_offset": 5,
+  "email_subject": "Your quote {{quote_number}}",
+  "email_body": "Hi {{customer_name}},\n\nDo you have any questions about our quote?",
+  "is_active": true
+}
+```
+
+| Field | Value |
+|-------|-------|
+| `target` | `invoice` (when left out) or `quote`. It can't be changed later. |
+| `type` | For invoices `before_due`, `on_due` or `after_due`, for quotes `after_sent` or `before_expiry`. A type of the other target is rejected with `400`. |
+| `days_offset` | How many days before or after. `1` or more for quotes. Ignored for `on_due`. |
+| `view_condition` | Invoices only: `any` (when left out), `not_viewed` or `viewed`, by whether the customer has opened the invoice. |
+| `email_subject`, `email_body` | Plain text. Invoices fill in <code v-pre>{{customer_name}}</code>, <code v-pre>{{invoice_number}}</code>, <code v-pre>{{amount_due}}</code>, <code v-pre>{{due_date}}</code>, <code v-pre>{{total}}</code> and <code v-pre>{{viewed_date}}</code>, quotes <code v-pre>{{customer_name}}</code>, <code v-pre>{{quote_number}}</code>, <code v-pre>{{total}}</code> and <code v-pre>{{valid_until}}</code>. |
+| `is_active` | Off when left out on create. |
+
+`PUT` takes any of these fields and keeps the rest. Deleting a rule also deletes
+the record of the reminders it sent.
 
 ## Tax Definitions
 

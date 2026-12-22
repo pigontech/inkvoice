@@ -7,7 +7,7 @@ Send quotes (estimates) to potential clients before creating an invoice.
 ```
 Draft → Sent → Accepted → Converted to Invoice
                  ↓
-              Rejected
+              Rejected or expired
 ```
 
 ### Statuses
@@ -18,6 +18,8 @@ Draft → Sent → Accepted → Converted to Invoice
 | **Sent** | Quote has been published and optionally emailed |
 | **Accepted** | Client accepted the quote |
 | **Rejected** | Client declined the quote |
+| **Expired** | The last valid day is over and nobody answered |
+| **Converted** | An invoice was made from the quote |
 
 ## Creating a Quote
 
@@ -34,6 +36,45 @@ number (leave it empty for the next number in your sequence), the service date o
 currency, language, template and tags.
 
 Converting a quote to an invoice carries its tax-inclusive pricing, service date and tags over.
+
+## Expiry
+
+A draft or sent quote expires when its **Valid until** day is over. That day counts until it has
+ended everywhere in the world, 12 hours after midnight UTC, so a customer in New York can still
+accept in the evening. After that the quote's link says that it has expired and asks the customer
+to request a new one, and it can no longer be accepted or rejected there. A quote without an end
+date never expires.
+
+## Reminders
+
+A reminder rule can email customers about quotes they have not answered yet. Under
+**Settings > Reminders**, click **Add rule** and set **Remind about** to **Quotes**. A rule sends
+
+- **After it was sent**: a number of days after the quote was last emailed to the customer or marked
+  as sent. Send the quote again and the days count from then, and the rule reminds again.
+- **Before it expires**: a number of days before its last valid day. Quotes without an end date get
+  none.
+
+Each rule has its own subject and text, and can use the customer's name, the quote number, the total
+and the last valid day. The email has a button that opens the quote, where the customer can accept
+it. The button needs your public address (`PUBLIC_BASE_URL`, or **Public URL** in the settings).
+
+A new install has no rule for quotes. With one in place, reminders go to the addresses the quote was
+sent to, or to the customer's main address when it was not emailed from Inkvoice. They stop as soon
+as the quote is accepted, rejected, converted or expired. A quote gets no reminder on the day it was
+sent, and a rule does not make up for a day the server was off. When an email fails, the server tries
+again up to two more times on that day.
+
+**Reminders** on the quote's page lists the ones that went out, with the date, the rule and the
+addresses, and those that failed with the reason. Deleting a rule removes its entries from the list.
+
+## When a Customer Answers
+
+When a customer accepts or rejects a quote on its page, the bell in the header shows it and opens the
+quote, and an email goes to your company address. Turn that email off under
+**Settings > Email > Notifications**. Answers that you or your team enter in Inkvoice show in the bell
+too, but send no email. For other tools there are the `quote.accepted` and `quote.rejected`
+[webhooks](/api/integrations#webhooks-push-instead-of-poll).
 
 ## Converting to Invoice
 

@@ -132,7 +132,7 @@ is later removed from the customer, the main one takes its place.
   text, with its web addresses as links; text you leave alone keeps the template's layout.
 - **Cc** sends copies to up to 10 more addresses, separated by commas, and **Bcc** does the same
   without showing them to the customer. Addresses under **Settings > Email > BCC email** get a
-  hidden copy of every invoice, quote, statement, payment confirmation and payment reminder. An
+  hidden copy of every invoice, quote, statement, payment confirmation and reminder. An
   invoice's copy holds the customer's link, so opening it there counts as a view.
 - **Attachments** lists the files the email carries, and each one can be removed for this
   email. With e-invoicing on, that is the e-invoice. When the server has a PDF renderer (see
@@ -159,6 +159,11 @@ a credit note has settled. The amount in a reminder is the [balance due](#balanc
 The subject and text are sent as you wrote them. The labels around them, such as **Amount due** and
 **View invoice**, are in the language of the invoice, else of the customer, else of your
 **Region** setting.
+
+**Reminders** on the invoice's page lists the ones that went out, with the date and the rule, and
+those that failed with the reason. Deleting a rule removes its entries from the list.
+
+Rules can also remind customers about [quotes](./quotes.md#reminders) they have not answered.
 
 ## Late Fees
 

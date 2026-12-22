@@ -104,6 +104,8 @@ Outgoing webhooks**. Each webhook picks the events it wants:
 | `invoice.overdue` | An invoice with something left to pay passes its due date (checked hourly and whenever invoices are listed) |
 | `invoice.voided` | An invoice is voided |
 | `invoice.auto_bill_failed` | An automatic card or SEPA charge fails |
+| `quote.accepted` | A quote is accepted, by the customer or in Inkvoice |
+| `quote.rejected` | A quote is rejected, by the customer or in Inkvoice |
 | `einvoice.transmitted` | An e-invoice is handed to the e-invoicing network |
 | `einvoice.delivered` | The network confirms delivery |
 | `einvoice.rejected` | The recipient or the network rejects the e-invoice |
