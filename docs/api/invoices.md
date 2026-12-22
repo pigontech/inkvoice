@@ -401,11 +401,14 @@ GET /api/v1/invoices/:id/attachments
       "created_by": "ada",
       "created_at": "2026-06-30 16:20:00"
     }
-  ]
+  ],
+  "recurring": false
 }
 ```
 
-A file with `for_customer: false` is internal: no email, share link or portal has it.
+A file with `for_customer: false` is internal: no email, share link or portal has it. `recurring` is
+`true` while an active or paused [recurring invoice](/features/recurring) repeats this invoice, which
+brings its files to every new one.
 
 ### Add
 

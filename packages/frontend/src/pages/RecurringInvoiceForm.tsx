@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
@@ -38,6 +39,7 @@ export default function RecurringInvoiceForm() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const plural = usePlural();
+  const numberLabel = useInvoiceNumberLabel();
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
   // The chosen customer's invoices, and whose they are once loaded.
@@ -46,6 +48,9 @@ export default function RecurringInvoiceForm() {
   // A saved schedule's template, kept as an option when it belongs to
   // another customer (schedules made before the list was filtered).
   const [savedTemplate, setSavedTemplate] = useState<TemplateOption | null>(null);
+  // Names of the files the customer gets with the chosen invoice, and so with
+  // every invoice the schedule makes from it.
+  const [files, setFiles] = useState<string[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [templateInvoiceId, setTemplateInvoiceId] = useState("");
   const [frequency, setFrequency] = useState("monthly");
@@ -99,6 +104,27 @@ export default function RecurringInvoiceForm() {
       cancelled = true;
     };
   }, [customerId]);
+
+  // Read again when the tab comes back: the link to change them opens another.
+  useEffect(() => {
+    setFiles([]);
+    if (!templateInvoiceId) return;
+    let cancelled = false;
+    const load = () =>
+      api
+        .listInvoiceFiles(templateInvoiceId)
+        .then((r) => {
+          if (cancelled) return;
+          setFiles(r.data.filter((file) => file.for_customer).map((file) => file.file_name));
+        })
+        .catch(() => {});
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", load);
+    };
+  }, [templateInvoiceId]);
 
   // Auto-bill needs a saved card on the selected customer. Re-check whenever
   // the customer changes, and drop the toggle back off if the new customer
@@ -172,6 +198,7 @@ export default function RecurringInvoiceForm() {
     !invoices.some((inv) => inv.id === savedTemplate.id)
       ? [savedTemplate, ...invoices]
       : invoices;
+  const template = templates.find((inv) => inv.id === templateInvoiceId);
   const noInvoices = !!customerId && invoicesFor === customerId && templates.length === 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -268,6 +295,23 @@ export default function RecurringInvoiceForm() {
               ))}
             </NativeSelect>
           </FormField>
+
+          {template && files.length > 0 && (
+            <p
+              className="rounded-md bg-muted/60 px-3 py-2 text-xs [overflow-wrap:anywhere] text-muted-foreground"
+              aria-live="polite"
+            >
+              {plural("recurring.files", files.length, { files: files.join(", ") })}
+              <br />
+              <Link
+                to={`/invoices/${template.id}`}
+                target="_blank"
+                className="font-medium text-primary hover:underline"
+              >
+                {t("recurring.files_change", { number: numberLabel(template.invoice_number) })}
+              </Link>
+            </p>
+          )}
 
           <FormField label={t("recurring.repeat_every")} group>
             <div className="flex gap-2">

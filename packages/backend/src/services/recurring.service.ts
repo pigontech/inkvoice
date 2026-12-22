@@ -4,7 +4,7 @@ import { todayIso, toIsoDate } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
 import { copyLines, createInvoice, finaliseForSending, getInvoice } from "./invoice.service";
-import { copyAttachments } from "./invoice-attachment.service";
+import { copyAttachments, listCustomerFiles } from "./invoice-attachment.service";
 import { sendInvoiceEmail } from "./invoice-send.service";
 
 export interface RecurringInvoice {
@@ -24,6 +24,13 @@ export interface RecurringInvoice {
   updated_at: string;
 }
 
+/** A schedule as the app shows it. */
+export interface RecurringProfile extends RecurringInvoice {
+  customer_name: string;
+  /** Names of the files the customer gets with every new invoice: the ones on the invoice it repeats. */
+  files: string[];
+}
+
 interface CreateRecurringData {
   customer_id: string;
   template_invoice_id: string;
@@ -35,9 +42,7 @@ interface CreateRecurringData {
   auto_bill?: boolean;
 }
 
-export function listRecurring(params?: {
-  status?: string;
-}): (RecurringInvoice & { customer_name: string })[] {
+export function listRecurring(params?: { status?: string }): RecurringProfile[] {
   const db = getDb();
   const conditions: string[] = [];
   const queryParams: string[] = [];
@@ -48,23 +53,38 @@ export function listRecurring(params?: {
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-  return db
+  const rows = db
     .query(
       `SELECT r.*, c.name as customer_name FROM recurring_invoices r
        LEFT JOIN customers c ON r.customer_id = c.id
        ${where} ORDER BY r.next_run_date ASC`,
     )
-    .all(...queryParams) as (RecurringInvoice & { customer_name: string })[];
+    .all(...queryParams) as Omit<RecurringProfile, "files">[];
+  return rows.map(withFiles);
 }
 
-export function getRecurring(id: string): (RecurringInvoice & { customer_name: string }) | null {
+export function getRecurring(id: string): RecurringProfile | null {
   const db = getDb();
-  return db
+  const row = db
     .query(
       `SELECT r.*, c.name as customer_name FROM recurring_invoices r
        LEFT JOIN customers c ON r.customer_id = c.id WHERE r.id = ?`,
     )
-    .get(id) as (RecurringInvoice & { customer_name: string }) | null;
+    .get(id) as Omit<RecurringProfile, "files"> | null;
+  return row && withFiles(row);
+}
+
+function withFiles(row: Omit<RecurringProfile, "files">): RecurringProfile {
+  return { ...row, files: listCustomerFiles(row.template_invoice_id).map((f) => f.file_name) };
+}
+
+/** Will a schedule, also a paused one, make new invoices from this one? */
+export function isRepeated(invoiceId: string): boolean {
+  return !!getDb()
+    .query(
+      "SELECT 1 FROM recurring_invoices WHERE template_invoice_id = ? AND status IN ('active', 'paused')",
+    )
+    .get(invoiceId);
 }
 
 function invalid(field: string, message: string): HttpError {
@@ -96,9 +116,7 @@ function checkEndDate(nextRunDate: string, endDate: string | null | undefined): 
   }
 }
 
-export function createRecurring(
-  data: CreateRecurringData,
-): RecurringInvoice & { customer_name: string } {
+export function createRecurring(data: CreateRecurringData): RecurringProfile {
   checkReferences(data);
   checkEndDate(data.next_run_date, data.end_date);
   const db = getDb();
@@ -126,7 +144,7 @@ export function createRecurring(
 export function updateRecurring(
   id: string,
   data: Partial<CreateRecurringData>,
-): (RecurringInvoice & { customer_name: string }) | null {
+): RecurringProfile | null {
   const existing = getRecurring(id);
   if (!existing) return null;
   checkReferences(data);

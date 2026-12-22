@@ -5,6 +5,7 @@ import {
   Loader2,
   MoreHorizontal,
   Pencil,
+  Repeat,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -57,6 +58,7 @@ interface Props {
 export function InvoiceFilesCard({ invoiceId, canEdit, saveDraft, titleClassName }: Props) {
   const { t } = useTranslation();
   const [files, setFiles] = useState<InvoiceFile[]>([]);
+  const [repeated, setRepeated] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [adding, setAdding] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -73,6 +75,7 @@ export function InvoiceFilesCard({ invoiceId, canEdit, saveDraft, titleClassName
       const res = await api.listInvoiceFiles(id);
       if (thisLoad !== lastLoad.current) return;
       setFiles(res.data);
+      setRepeated(!!res.recurring);
       setState("ready");
     } catch {
       if (thisLoad === lastLoad.current) setState("failed");
@@ -81,6 +84,7 @@ export function InvoiceFilesCard({ invoiceId, canEdit, saveDraft, titleClassName
 
   useEffect(() => {
     setFiles([]);
+    setRepeated(false);
     if (!invoiceId) {
       setState("ready");
       return;
@@ -210,6 +214,12 @@ export function InvoiceFilesCard({ invoiceId, canEdit, saveDraft, titleClassName
               {t("common.retry")}
             </Button>
           </div>
+        )}
+        {repeated && (
+          <p className="flex items-start gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+            <Repeat className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            {t("invoice_files.repeated")}
+          </p>
         )}
         {invoiceId && files.length > 0 && (
           <ul className="divide-y divide-border">

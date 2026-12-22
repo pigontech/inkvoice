@@ -525,8 +525,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data || {}),
     }),
+  /** `recurring` says that a schedule repeats the invoice, and its files with it. */
   listInvoiceFiles: (id: string) =>
-    request<{ success: boolean; data: InvoiceFile[] }>(`/invoices/${id}/attachments`),
+    request<{ success: boolean; data: InvoiceFile[]; recurring?: boolean }>(
+      `/invoices/${id}/attachments`,
+    ),
   /** Adds a photo or a PDF to an invoice. The customer may have it until `updateInvoiceFile` says no. */
   addInvoiceFile: (id: string, file: File) => {
     const form = new FormData();

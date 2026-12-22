@@ -31,7 +31,12 @@ import {
   type InvoiceAttachment,
   listAttachments,
 } from "../services/invoice-attachment.service";
-import { createRecurring, generateInvoice } from "../services/recurring.service";
+import {
+  createRecurring,
+  generateInvoice,
+  listRecurring,
+  updateRecurring,
+} from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 import { signToken } from "../utils/jwt";
@@ -409,6 +414,37 @@ describe("the bytes", () => {
       expect(permanentlyDeleteInvoice(id).success).toBe(true);
       expect(storedFiles()).toBe(i === 3 ? before : before + 2);
     }
+  });
+
+  test("the list says while a schedule repeats the invoice, and the schedule names what the customer gets", async () => {
+    const [template, other] = [newInvoice(), newInvoice()];
+    add(template, "Timesheet.pdf");
+    add(template, "Costs.pdf", false);
+    add(template, 'Terms "A".pdf');
+    const repeats = async (id: string) =>
+      (await json(await call("GET", `/invoices/${id}/attachments`))).recurring;
+    expect(await repeats(template)).toBe(false);
+
+    const schedule = createRecurring({
+      customer_id: customerId,
+      template_invoice_id: template,
+      frequency: "monthly",
+      next_run_date: "2026-10-01",
+    });
+    expect(schedule.files).toEqual(["Timesheet.pdf", "Terms A.pdf"]);
+    expect(await repeats(template)).toBe(true);
+    // The invoices it makes are copies, nothing repeats them.
+    expect(await repeats((await generateInvoice(schedule.id))!)).toBe(false);
+
+    await call("POST", `/recurring-invoices/${schedule.id}/pause`);
+    expect(await repeats(template)).toBe(true);
+    updateRecurring(schedule.id, { template_invoice_id: other });
+    expect([await repeats(template), await repeats(other)]).toEqual([false, true]);
+    expect(listRecurring().find((r) => r.id === schedule.id)!.files).toEqual([]);
+
+    // Deleting a schedule that has made invoices ends it.
+    await call("DELETE", `/recurring-invoices/${schedule.id}`);
+    expect(await repeats(other)).toBe(false);
   });
 
   test("a duplicate, a credit note and a consolidated invoice start without files", () => {

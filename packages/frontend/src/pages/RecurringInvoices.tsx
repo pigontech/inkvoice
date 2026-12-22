@@ -1,6 +1,6 @@
 import { Pause, Pencil, Play, Plus, RefreshCw, Repeat, SearchX, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -261,7 +261,20 @@ export default function RecurringInvoices() {
             )}
             {shown.map((item: any) => (
               <TableRow key={item.id}>
-                <TableCell className="font-medium">{item.customer_name}</TableCell>
+                <TableCell>
+                  <span className="font-medium">{item.customer_name}</span>
+                  {item.status !== "completed" && item.files?.length > 0 && (
+                    <Link
+                      to={`/invoices/${item.template_invoice_id}`}
+                      title={item.files.join(", ")}
+                      className="mt-0.5 line-clamp-3 max-w-72 min-w-56 text-xs [overflow-wrap:anywhere] whitespace-normal text-muted-foreground underline-offset-4 hover:underline"
+                    >
+                      {plural("recurring.files", item.files.length, {
+                        files: item.files.join(", "),
+                      })}
+                    </Link>
+                  )}
+                </TableCell>
                 <TableCell>{frequencyLabel(item)}</TableCell>
                 <TableCell className="text-muted-foreground">
                   {item.status === "completed" ? "-" : formatDate(item.next_run_date)}

@@ -49,6 +49,7 @@ import {
 import { type PaidBy, type PaymentMade, paymentMade } from "../services/payment-follow-up.service";
 import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
+import { isRepeated } from "../services/recurring.service";
 import { getReminderLog } from "../services/reminder.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
 import { undoWriteOff, writeOffInvoice } from "../services/write-off.service";
@@ -875,7 +876,8 @@ invoices.get("/:id/attachments", requirePermission("invoices", "read"), (c) => {
   if (!invoiceService.getInvoice(id)) {
     return c.json({ success: false, error: "Invoice not found" }, 404);
   }
-  return c.json({ success: true, data: listAttachments(id) });
+  // A recurring invoice takes the files of the invoice it repeats along every time.
+  return c.json({ success: true, data: listAttachments(id), recurring: isRepeated(id) });
 });
 
 // multipart/form-data with the file in `file`. `for_customer` is on unless it

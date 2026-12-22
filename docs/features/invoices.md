@@ -110,8 +110,9 @@ phone you can take a photo. The first file on a new invoice saves it as a draft.
 You can add and change files at any time, also after the invoice was sent. The customer sees a file
 you add later on the invoice link at once, but gets no email about it.
 
-A [recurring invoice](./recurring.md) brings the files of its template along. A duplicate, a credit
-note and a consolidated invoice start without files.
+A [recurring invoice](./recurring.md) brings the files of its template along every time, and the card
+says so on an invoice that is repeated. A duplicate, a credit note and a consolidated invoice start
+without files.
 
 Files are stored in the database, so they are part of the SQLite backup. The JSON export, the CSV
 export and the customer portal's yearly download leave them out. An invoice in the trash keeps its
