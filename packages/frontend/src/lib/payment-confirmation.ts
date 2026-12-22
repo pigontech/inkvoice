@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { sendError } from "@/lib/send-error";
 import { INTERRUPTED } from "@/lib/statement-log";
 
 /** The email that told a customer their payment arrived, as the API reports it. */
@@ -6,7 +7,7 @@ export interface PaymentConfirmation {
   status: "sending" | "sent" | "failed";
   /** The addresses, separated by commas. */
   sent_to: string | null;
-  /** What the mail server said, or `INTERRUPTED`. */
+  /** What the mail server said, a reason of our own (`sendError` has both), or `INTERRUPTED`. */
   error: string | null;
   /** When it last went out, also when a later try failed. */
   sent_at: string | null;
@@ -22,7 +23,7 @@ export function confirmationError(
 ): string {
   return error === INTERRUPTED
     ? t("payment_confirmation.log_interrupted")
-    : t(key, { error: error ?? "" });
+    : t(key, { error: sendError(error ?? "", t) });
 }
 
 /**

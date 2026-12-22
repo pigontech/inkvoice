@@ -1898,6 +1898,12 @@
     "edit_text": "E-posta metnini düzenle",
     "no_email_setup": "E-posta henüz ayarlanmadı, bu yüzden onay e-postası gönderilmez."
   },
+  "send_error": {
+    "no_recipient": "Gönderilecek e-posta adresi yok",
+    "not_configured": "E-posta ayarlanmadı",
+    "not_delivered": "E-posta teslim edilemedi",
+    "refused": "Posta sunucusu {{to}} adresini reddetti"
+  },
   "a11y": {
     "skip_to_content": "İçeriğe atla",
     "remove_item": "Öğeyi kaldır",

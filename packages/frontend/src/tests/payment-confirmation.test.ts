@@ -58,6 +58,12 @@ describe("toastPayment", () => {
     ]);
   });
 
+  test("one of our own reasons is in the user's language", () => {
+    const error = "No recipient email address";
+    toastPayment("Recorded", { ...confirmation, status: "failed", error }, t);
+    expect(calls[0].description).toBe("payment_confirmation.toast_failed send_error.no_recipient");
+  });
+
   test("an interrupted one has its own words instead of the code", () => {
     toastPayment("Recorded", { ...confirmation, status: "failed", error: "interrupted" }, t);
     expect(calls[0].description).toBe("payment_confirmation.log_interrupted");

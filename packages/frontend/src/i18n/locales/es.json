@@ -1898,6 +1898,12 @@
     "edit_text": "Editar el texto del correo",
     "no_email_setup": "El correo aún no está configurado, así que no se envía ninguna confirmación."
   },
+  "send_error": {
+    "no_recipient": "No hay ninguna dirección de correo a la que enviar",
+    "not_configured": "El correo no está configurado",
+    "not_delivered": "No se pudo entregar el correo",
+    "refused": "El servidor de correo rechazó {{to}}"
+  },
   "a11y": {
     "skip_to_content": "Saltar al contenido",
     "remove_item": "Quitar concepto",

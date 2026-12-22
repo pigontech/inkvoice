@@ -1898,6 +1898,12 @@
     "edit_text": "Edit the email text",
     "no_email_setup": "Email is not set up yet, so no confirmations go out."
   },
+  "send_error": {
+    "no_recipient": "No email address to send to",
+    "not_configured": "Email is not set up",
+    "not_delivered": "The email could not be delivered",
+    "refused": "The mail server refused {{to}}"
+  },
   "a11y": {
     "skip_to_content": "Skip to content",
     "remove_item": "Remove item",

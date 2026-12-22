@@ -8,6 +8,7 @@ import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
+import { sendError } from "@/lib/send-error";
 import { INTERRUPTED, type SentStatement, unsentStatement } from "@/lib/statement-log";
 import { formatDate } from "@/lib/utils";
 
@@ -68,7 +69,7 @@ export function SentStatementsCard({
               )}
             </p>
             {failed.error && failed.error !== INTERRUPTED && (
-              <p className="text-xs break-words">{failed.error}</p>
+              <p className="text-xs break-words">{sendError(failed.error, t)}</p>
             )}
             {canEmail && (
               <Button
