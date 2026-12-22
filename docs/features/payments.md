@@ -82,6 +82,22 @@ Customer opens invoice link
 
 Online payments through the public invoice link always pay the full outstanding amount. For partial payments, use the **Record payment** action from the invoice detail page in the admin UI.
 
+## Payment Confirmations
+
+Inkvoice can email the customer when a payment arrives: what you received, when and how, and what is still open. It is off until you tick **Email customers when a payment arrives** under **Settings → Reminders**, and needs [outgoing email](/guide/configuration).
+
+- **Payments you record** start with the box **Email a confirmation to** ticked when the setting is on, and you can change it for each payment. The same box is in the **Mark paid** dialog, in **Mark paid** for several invoices and on the bank import page. It shows only when email is set up, the customer has an address and your role may send invoices.
+- **Online payments** and payments taken by **Auto-bill** follow the setting. A payment gets one automatic confirmation, even when Stripe or PayPal reports it twice.
+- **Customer credit** used on an invoice is no money received, so the box starts unticked for it and nothing goes out on its own.
+
+The confirmation goes to the addresses the invoice goes to, in the invoice's language, with a button that opens the invoice when it is published. The payment's reference and notes are yours and never in it. You can write your own subject and text under **Settings → Email → Email templates**.
+
+The payment history on the invoice shows under each payment when its confirmation went out and to whom, or why it didn't. The mail button next to a payment sends it, also a second time. An email that fails never undoes the payment. When three in a row fail while several invoices are marked paid at once, Inkvoice stops and leaves the rest for you to send by hand.
+
+It carries no attachment, with one exception: when Auto-bill charged an invoice that never went out by email, the confirmation brings the invoice. With **Auto-send** on too, that email goes out even while the setting is off (see [Recurring Invoices](./recurring.md#how-it-works)).
+
+Stripe can email its own receipt to customers (in the Stripe Dashboard, under the customer email settings). With both on, a customer who pays online gets two emails.
+
 ## Saved Cards and Auto-Billing
 
 This is currently a Stripe-only capability, PayPal checkout does not support it.
@@ -105,7 +121,7 @@ Some charges cannot succeed without the customer present, most commonly a bank r
 ### Environment variables and settings
 
 - `PUBLIC_BASE_URL`: the public URL Inkvoice uses to build the payment link it emails a customer after a failed or non-retryable auto-bill charge. Set this to your instance's public URL if it is not already configured for outgoing email links generally.
-- `notify_on_auto_bill_failure`: a business setting (off by default) that, when enabled, also emails the company's own address on a terminal (non-retryable) failed or unrecorded auto-bill charge, in addition to the customer's payment-link email. A soft decline with retries still pending does not notify. A successful charge does not notify anyone either, only a terminal failure does.
+- `notify_on_auto_bill_failure`: a business setting (off by default) that, when enabled, also emails the company's own address on a terminal (non-retryable) failed or unrecorded auto-bill charge, in addition to the customer's payment-link email. A soft decline with retries still pending does not notify. A successful charge does not email you either: it shows in the notifications, and the customer gets a [payment confirmation](#payment-confirmations) when those are on.
 
 ### SEPA Direct Debit
 

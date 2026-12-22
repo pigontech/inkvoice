@@ -210,7 +210,15 @@ Voids the invoice. Cannot be undone.
 POST /api/v1/invoices/:id/mark-paid
 ```
 
-Marks the invoice as fully paid.
+Marks the invoice as fully paid. A payment for the open amount, dated today, is recorded.
+
+**Request Body (optional):**
+
+```json
+{ "send_confirmation": true }
+```
+
+`send_confirmation` works as for [Record Payment](#record-payment).
 
 ## Mark as Sent
 
@@ -330,15 +338,59 @@ POST /api/v1/invoices/:id/payments
   "amount": 500.00,
   "method": "bank_transfer",
   "reference": "TXN-12345",
-  "date": "2026-01-20"
+  "payment_date": "2026-01-20",
+  "send_confirmation": true
 }
 ```
+
+`method` is `bank_transfer`, `cash`, `card`, `check`, `credit` (customer credit used on the
+invoice) or `other`.
+
+`send_confirmation` decides whether the customer gets a
+[payment confirmation](../features/payments.md#payment-confirmations) by email:
+
+- Left out, the `payment_confirmation_enabled` setting decides, and the email goes out in the
+  background.
+- `false` sends nothing.
+- `true` sends it whatever the setting says. It needs the permission to publish invoices too, or
+  the request is refused with `403` and nothing is recorded. The answer waits up to 8 seconds for
+  the email and says how it went in `confirmation`, next to `data`:
+
+```json
+{
+  "success": true,
+  "data": { "id": "9f8e7d", "amount": 500, "method": "bank_transfer" },
+  "confirmation": {
+    "status": "sent",
+    "sent_to": "ada@example.com",
+    "error": null,
+    "sent_at": "2026-01-20 09:12:44"
+  }
+}
+```
+
+`status` is `sent`, `failed` with the reason in `error`, or `sending` when it takes longer. The
+payment stays recorded in every case.
 
 ## List Payments
 
 ```
 GET /api/v1/invoices/:id/payments
 ```
+
+Each payment has its `confirmation` as above, or `null` when none was sent. A `failed` one with the
+error `interrupted` was being sent when the server stopped, so it may have arrived.
+
+## Send Payment Confirmation
+
+```
+POST /api/v1/invoices/:id/payments/:paymentId/send-confirmation
+```
+
+Emails the customer that this payment arrived, also when it was sent before. Needs the permission
+to publish invoices. `400` when email is not set up, the customer has no address or the document
+is a credit note, `404` when the invoice has no such payment, `409` while this confirmation is
+being sent, `502` when the email could not be delivered.
 
 ## Delete Payment
 
@@ -394,6 +446,10 @@ POST /api/v1/invoices/batch
   "ids": ["uuid-1", "uuid-2"]
 }
 ```
+
+`action` is `delete`, `mark-paid`, `mark-sent` or `void`. With `mark-paid`, `send_confirmation`
+decides as for [Record Payment](#record-payment) whether the customers get a payment confirmation.
+The emails go out in the background, one after the other.
 
 ## Trash
 

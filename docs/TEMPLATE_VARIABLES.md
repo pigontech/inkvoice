@@ -148,9 +148,10 @@ Only present when `pdf_qr_code_enabled` is on, the document is published (has a 
 
 ## Email templates
 
-Emails are rendered in `services/email-templates.ts`. The invoice and quote emails can be
-rewritten under **Settings > Email > Email templates** (settings `invoice_email_subject`,
-`invoice_email_body`, `quote_email_subject`, `quote_email_body`). Saved text is a plain-text
+Emails are rendered in `services/email-templates.ts`. The invoice, quote and payment
+confirmation emails can be rewritten under **Settings > Email > Email templates** (settings
+`invoice_email_subject`, `invoice_email_body`, `quote_email_subject`, `quote_email_body`,
+`payment_email_subject`, `payment_email_body`). Saved text is a plain-text
 Mustache template: a blank subject or body keeps the built-in one, web addresses in the body become
 links, and a template that does not parse is refused when you save it.
 
@@ -173,6 +174,23 @@ links, and a template that does not parse is refused when you save it.
 
 The same tokens, with `quote_number` for `invoice_number` and `valid_until` (pre-formatted, may be
 `null`) for `due_date`.
+
+### Payment confirmation email, sent when a payment arrives
+
+| Token                  | Notes                                                                |
+| ---------------------- | -------------------------------------------------------------------- |
+| `company_name`         | Your company name.                                                   |
+| `from_name`            | The `email_from_name` setting, falling back to the company name.     |
+| `customer_name`        |                                                                      |
+| `invoice_number`       |                                                                      |
+| `amount_paid`          | This payment, as a pre-formatted currency string.                    |
+| `payment_date`         | Pre-formatted.                                                       |
+| `payment_method`       | In the email's language, such as "Bank transfer". Empty for "Other". |
+| `amount_due`           | What is still open, as a pre-formatted currency string.              |
+| `total`                | The invoice total, as a pre-formatted currency string.               |
+| `currency`             |                                                                      |
+| `public_url`           | Public share link (only present if invoice is published).            |
+| `footer`               | The `email_footer_text` setting.                                     |
 
 The built-in emails add the footer from the `email_footer_text` setting if set; a saved body
 includes it only where it uses `{{footer}}`.

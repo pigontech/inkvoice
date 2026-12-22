@@ -26,8 +26,10 @@ For every signed-in user, whatever their role: the settings a new invoice or
 quote starts with, as stored. It returns `currency`, `base_currency`,
 `exchange_rate_auto_fetch`, `locale`, `date_format`, `number_format`,
 `fiscal_year_start_month`, `prices_include_tax`, `default_payment_terms`,
-`default_notes`, `default_quote_validity_days` and `default_quote_notes`. One
-that was never set is left out.
+`default_notes`, `default_quote_validity_days`, `default_quote_notes` and
+`payment_confirmation_enabled`. One that was never set is left out.
+`email_configured` (`"true"` or `"false"`) says whether the server can send
+email.
 
 ## Update Settings
 
@@ -123,6 +125,13 @@ it creates.
 |---------|-------|
 | `default_quote_validity_days` | Days the quote is valid from its issue date, `1` to `365`. Empty for no end date. Anything else is rejected with `400`. |
 | `default_quote_notes` | The note the quote starts with. |
+
+### Payment confirmations
+
+| Setting | Value |
+|---------|-------|
+| `payment_confirmation_enabled` | `"true"` to email customers a [payment confirmation](../features/payments.md#payment-confirmations) when a payment arrives, or `"false"`. Off when never saved. Anything else is rejected with `400`. |
+| `payment_email_subject`, `payment_email_body` | Your own text for it, see [template variables](../TEMPLATE_VARIABLES.md#payment-confirmation-email-sent-when-a-payment-arrives). Empty for the built-in one. |
 
 ### Automatic statements
 

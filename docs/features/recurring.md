@@ -27,8 +27,9 @@ A profile left at its defaults (both Auto-send and Auto-bill off) only ever prod
 
 Turning on either toggle finalises the generated invoice right away (it is numbered, marked sent, and gets a shareable link), then:
 
-- With **Auto-bill** on, Inkvoice attempts to charge the customer's default saved card for the full balance. A successful charge marks the invoice paid. A failed charge (declined, requires authentication, no usable saved card, or the gateway cannot currently auto-bill) leaves the invoice as sent and emails the customer a payment link so they can pay by hand, and notifies you the same way. See Online Payments for the retry schedule that applies to a temporary decline.
+- With **Auto-bill** on, Inkvoice attempts to charge the customer's default saved card for the full balance. A successful charge marks the invoice paid, and the customer gets a [payment confirmation](./payments.md#payment-confirmations) with the invoice attached if you turned confirmations on. A failed charge (declined, requires authentication, no usable saved card, or the gateway cannot currently auto-bill) leaves the invoice as sent and emails the customer a payment link so they can pay by hand, and notifies you the same way. See Online Payments for the retry schedule that applies to a temporary decline.
 - With **Auto-send** on, the invoice is emailed to the customer as a normal delivery, unless Auto-bill already emailed a payment link for the same invoice on a failed charge. That way the customer is never emailed twice for the same event.
+- With both on and a charge that succeeds at once, the customer gets one email: the payment confirmation, with the invoice attached. It goes out even when payment confirmations are off in Settings, because it is the only email that brings the invoice. When the charge doesn't succeed at once (a declined card that is tried again, or a SEPA debit that settles days later), the invoice is emailed first, and the later payment is confirmed only if confirmations are on.
 
 ## Managing Recurring Invoices
 

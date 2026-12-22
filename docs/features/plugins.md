@@ -81,6 +81,8 @@ turns it on under **Settings → Plugins**; it then adds **Bank import** to the 
   several that match, a different amount (a part of it, or one payment for
   several invoices) or a different currency. Outgoing and pending bookings and
   returned payments are left out.
+- Tick **Email a confirmation to each customer** to send every customer whose
+  payment was recorded a [payment confirmation](./payments.md#payment-confirmations).
 - Importing the same file again records nothing twice.
 - Needs the permission to edit invoices. Files can be up to 5 MB.
 
