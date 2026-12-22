@@ -4,6 +4,7 @@ import { runPluginMigrations } from "../plugins/runner";
 import { createCustomer, enableCustomerPortal } from "../services/customer.service";
 import { createExpense, saveExpenseReceipt } from "../services/expense.service";
 import { createInvoice, getInvoice } from "../services/invoice.service";
+import { addAttachment } from "../services/invoice-attachment.service";
 import { recordPayment } from "../services/payment.service";
 import { convertQuoteToInvoices, convertToInvoice, createQuote } from "../services/quote.service";
 import { createRecurring } from "../services/recurring.service";
@@ -17,11 +18,11 @@ import { getDb } from "./connection";
  * The sample workspace behind DEMO_MODE, `bun run db:reset` and "Load sample
  * data". It aims to put something on every screen: twelve months of invoices
  * in several currencies and every status, payments in full, in part and with
- * an early-payment discount, a credit note, quotes in every status (one
- * converted into deposit and balance invoices), recurring invoices, reminder
- * rules that follow read receipts, expenses with receipts, tags, time
- * tracking, customer e-invoice profiles, GST and QST as one combined tax, a
- * portal, comments, extra users and an activity trail.
+ * an early-payment discount, a credit note, a file for a customer, quotes in
+ * every status (one converted into deposit and balance invoices), recurring
+ * invoices, reminder rules that follow read receipts, expenses with receipts,
+ * tags, time tracking, customer e-invoice profiles, GST and QST as one combined
+ * tax, a portal, comments, extra users and an activity trail.
  *
  * Every date is relative to today, so the dashboard always shows a live
  * business. Everything is deterministic except ids and tokens. Customer
@@ -703,9 +704,10 @@ const REMINDER_RULES = [
   },
 ];
 
-/** A one-page PDF receipt, small enough to store with the expense. */
-function receiptPdf(vendor: string, amount: string, date: string): Uint8Array {
-  const text = `BT /F1 14 Tf 72 720 Td (${vendor}) Tj 0 -24 Td /F1 11 Tf (Receipt  ${date}) Tj 0 -18 Td (Total  ${amount}) Tj ET`;
+/** A one-page PDF with a title and lines of plain ASCII, small enough to store with an expense or an invoice. */
+function smallPdf(title: string, ...lines: string[]): Uint8Array {
+  const body = lines.map((line, i) => `0 -${i === 0 ? 24 : 18} Td (${line}) Tj`).join(" ");
+  const text = `BT /F1 14 Tf 72 720 Td (${title}) Tj /F1 11 Tf ${body} ET`;
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -983,6 +985,27 @@ function seedAll(): Record<string, number> {
     "UPDATE invoices SET status = 'sent', is_published = 1, share_token = ?, created_at = ? WHERE id = ?",
     [hex(), stamp(-12, 15), creditNote.id],
   );
+
+  // The hours behind the Berlin invoice, for the customer: in the email, on the
+  // public page and in their portal.
+  const timesheet = addAttachment(
+    berlinOpen,
+    {
+      name: "Timesheet.pdf",
+      bytes: smallPdf(
+        "Timesheet  Berlin Consulting GmbH",
+        `${day(-26)}  Consulting: requirements workshop  4 h`,
+        `${day(-24)}  Consulting: roadmap  2 h`,
+        `${day(-22)}  Content writing  4 h`,
+        "Total  10 h",
+      ),
+    },
+    { forCustomer: true, createdBy: admin?.username },
+  );
+  db.run("UPDATE document_attachments SET created_at = ? WHERE id = ?", [
+    stamp(-19, 9, 40),
+    timesheet.id,
+  ]);
 
   // Customer question on the open Lumière invoice, with the reply.
   const lumiereOpen = invoiceIds["lumiere:sent"];
@@ -1455,10 +1478,10 @@ function seedAll(): Record<string, number> {
     if (e.receipt) {
       saveExpenseReceipt(created.id, {
         name: `${e.vendor.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-receipt.pdf`,
-        bytes: receiptPdf(
+        bytes: smallPdf(
           e.vendor,
-          `${e.currency ?? "USD"} ${created.total.toFixed(2)}`,
-          day(-e.ago),
+          `Receipt  ${day(-e.ago)}`,
+          `Total  ${e.currency ?? "USD"} ${created.total.toFixed(2)}`,
         ),
       });
     }

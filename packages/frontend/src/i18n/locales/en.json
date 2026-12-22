@@ -2233,6 +2233,7 @@
     "drop": "or drop them here",
     "hint": "PDF, JPG, PNG or HEIC, up to 10 MB each.",
     "left": "Space left: {{size}}. Files left: {{count}}.",
+    "demo": "You can't add files in the demo, because anybody could open them. In your own Inkvoice you can add PDF, JPG, PNG and HEIC files.",
     "customer_hint": "Files for the customer go out with the invoice email, and the customer can open them from the invoice link.",
     "repeated": "A recurring invoice repeats this invoice. Its files go along with every new one.",
     "for_customer": "Customer can see this file",

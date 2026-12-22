@@ -432,6 +432,7 @@ paths, quotes and control characters, and gets the ending of its type when it ha
 | `400` | `FILE_TYPE_NOT_ALLOWED` | Not a JPEG, PNG, HEIC or PDF |
 | `400` | `TOO_MANY_FILES` | The invoice has 10 files |
 | `400` | | No file, an empty file, or a `for_customer` that is not a yes or no |
+| `403` | `DEMO_UPLOADS_OFF` | The server runs in [demo mode](/guide/configuration#demo-mode) |
 | `404` | | Invoice not found, or in the trash |
 | `413` | `FILE_TOO_LARGE` | Larger than 10 MB |
 | `413` | `FILES_TOO_LARGE` | More than 12 MB with the invoice's other files |

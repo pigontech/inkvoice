@@ -2233,6 +2233,7 @@
     "drop": "ou déposez-les ici",
     "hint": "PDF, JPG, PNG ou HEIC, jusqu'à 10 Mo chacun.",
     "left": "Espace restant : {{size}}. Fichiers restants : {{count}}.",
+    "demo": "Vous ne pouvez pas ajouter de fichiers dans la démo, car tout le monde pourrait les ouvrir. Dans votre propre Inkvoice, vous pouvez ajouter des fichiers PDF, JPG, PNG et HEIC.",
     "customer_hint": "Les fichiers destinés au client partent avec l'e-mail de la facture, et le client peut les ouvrir depuis le lien de la facture.",
     "repeated": "Une facture récurrente répète cette facture. Ses fichiers accompagnent chaque nouvelle facture.",
     "for_customer": "Le client peut voir ce fichier",

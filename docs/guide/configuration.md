@@ -222,3 +222,7 @@ The login page only ever advertises the literal `demo` / `demo` pair. If you set
 your own `ADMIN_PASS` alongside `DEMO_MODE=true`, no credentials are shown, so
 enabling demo mode on an instance that holds real data can never publish its
 password.
+
+Visitors can't add files to an invoice, because all of them share one account
+and a file would be open to anybody with the invoice link until the next reset.
+The sample data has an invoice with a file, so they still see how it looks.

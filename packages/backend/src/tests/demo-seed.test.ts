@@ -231,6 +231,18 @@ describe("demo dataset coverage", () => {
     expect(one("SELECT COUNT(*) AS n FROM reminder_log")).toBeGreaterThan(0);
     expect(one("SELECT COUNT(*) AS n FROM expenses")).toBeGreaterThanOrEqual(15);
     expect(one("SELECT COUNT(*) AS n FROM expense_receipts")).toBeGreaterThan(0);
+    // One file for the customer, where all three places show it: an open
+    // invoice with a share link, of a customer with a portal.
+    expect(
+      one(
+        `SELECT COUNT(*) AS n FROM document_attachments a
+           JOIN invoices i ON i.id = a.document_id
+           JOIN customers c ON c.id = i.customer_id
+         WHERE a.for_customer = 1 AND i.status = 'sent' AND i.is_published = 1
+           AND c.portal_enabled = 1`,
+      ),
+    ).toBe(1);
+    expect(one("SELECT COUNT(*) AS n FROM document_attachments")).toBe(1);
     expect(one("SELECT COUNT(*) AS n FROM item_tags")).toBeGreaterThan(0);
     expect(one("SELECT COUNT(*) AS n FROM invoice_comments")).toBe(2);
     // The Québec customer is billed GST and QST as one combined tax, each on

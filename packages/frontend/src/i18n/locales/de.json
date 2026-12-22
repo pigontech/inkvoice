@@ -2233,6 +2233,7 @@
     "drop": "oder hierher ziehen",
     "hint": "PDF, JPG, PNG oder HEIC, jeweils bis 10 MB.",
     "left": "Noch frei: {{size}}. Weitere Dateien möglich: {{count}}.",
+    "demo": "In der Demo können Sie keine Dateien hinzufügen, weil jeder sie öffnen könnte. In Ihrem eigenen Inkvoice können Sie PDF-, JPG-, PNG- und HEIC-Dateien hinzufügen.",
     "customer_hint": "Dateien für den Kunden werden mit der Rechnungs-E-Mail versendet, und der Kunde kann sie über den Rechnungslink öffnen.",
     "repeated": "Eine wiederkehrende Rechnung wiederholt diese Rechnung. Die Dateien hier gehen mit jeder neuen mit.",
     "for_customer": "Kunde kann diese Datei sehen",

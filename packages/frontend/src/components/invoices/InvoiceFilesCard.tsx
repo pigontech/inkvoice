@@ -37,6 +37,7 @@ import {
 } from "@/lib/invoice-files";
 import { formatFileSize, RECEIPT_ACCEPT } from "@/lib/receipt-file";
 import { cn, formatDate, getCurrentLocale } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
   /** Null while a new invoice has no draft yet. */
@@ -57,6 +58,8 @@ interface Props {
  */
 export function InvoiceFilesCard({ invoiceId, canEdit, saveDraft, titleClassName }: Props) {
   const { t } = useTranslation();
+  const isDemo = useSettingsStore((s) => s.settings.demo_mode === "true");
+  const canAdd = canEdit && !isDemo;
   const [files, setFiles] = useState<InvoiceFile[]>([]);
   const [repeated, setRepeated] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -183,7 +186,7 @@ export function InvoiceFilesCard({ invoiceId, canEdit, saveDraft, titleClassName
   return (
     <Card
       onDragOver={(e) => {
-        if (!canEdit || !e.dataTransfer.types.includes("Files")) return;
+        if (!canAdd || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
         setDragging(true);
@@ -192,7 +195,7 @@ export function InvoiceFilesCard({ invoiceId, canEdit, saveDraft, titleClassName
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
       }}
       onDrop={(e) => {
-        if (!canEdit || !e.dataTransfer.types.includes("Files")) return;
+        if (!canAdd || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
         setDragging(false);
         add(Array.from(e.dataTransfer.files));
@@ -239,45 +242,51 @@ export function InvoiceFilesCard({ invoiceId, canEdit, saveDraft, titleClassName
         )}
         {canEdit && state !== "failed" && (
           <>
-            <div
-              className={cn(
-                "rounded-md border border-dashed border-border-strong p-3 transition-colors",
-                dragging && "border-primary bg-primary/5",
-              )}
-            >
-              <input
-                ref={input}
-                type="file"
-                multiple
-                accept={RECEIPT_ACCEPT}
-                className="hidden"
-                onChange={(e) => {
-                  const picked = Array.from(e.target.files ?? []);
-                  // Cleared so choosing the same file again still fires.
-                  e.target.value = "";
-                  add(picked);
-                }}
-              />
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={adding || state === "loading" || room.files === 0}
-                  onClick={() => input.current?.click()}
-                >
-                  {adding ? <Loader2 className="animate-spin" /> : <Upload />}
-                  {t("invoice_files.add")}
-                </Button>
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  {t("invoice_files.drop")}
-                </span>
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t("invoice_files.hint")}{" "}
-                {t("invoice_files.left", { size: size(room.bytes), count: room.files })}
+            {isDemo ? (
+              <p className="rounded-md border border-dashed border-border-strong p-3 text-xs text-muted-foreground">
+                {t("invoice_files.demo")}
               </p>
-            </div>
+            ) : (
+              <div
+                className={cn(
+                  "rounded-md border border-dashed border-border-strong p-3 transition-colors",
+                  dragging && "border-primary bg-primary/5",
+                )}
+              >
+                <input
+                  ref={input}
+                  type="file"
+                  multiple
+                  accept={RECEIPT_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    const picked = Array.from(e.target.files ?? []);
+                    // Cleared so choosing the same file again still fires.
+                    e.target.value = "";
+                    add(picked);
+                  }}
+                />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={adding || state === "loading" || room.files === 0}
+                    onClick={() => input.current?.click()}
+                  >
+                    {adding ? <Loader2 className="animate-spin" /> : <Upload />}
+                    {t("invoice_files.add")}
+                  </Button>
+                  <span className="hidden text-xs text-muted-foreground sm:inline">
+                    {t("invoice_files.drop")}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t("invoice_files.hint")}{" "}
+                  {t("invoice_files.left", { size: size(room.bytes), count: room.files })}
+                </p>
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">{t("invoice_files.customer_hint")}</p>
           </>
         )}

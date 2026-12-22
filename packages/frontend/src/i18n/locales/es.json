@@ -2233,6 +2233,7 @@
     "drop": "o suéltelos aquí",
     "hint": "PDF, JPG, PNG o HEIC, hasta 10 MB cada uno.",
     "left": "Espacio libre: {{size}}. Archivos disponibles: {{count}}.",
+    "demo": "En la demo no puede añadir archivos, porque cualquiera podría abrirlos. En su propio Inkvoice puede añadir archivos PDF, JPG, PNG y HEIC.",
     "customer_hint": "Los archivos para el cliente se envían con el correo de la factura, y el cliente puede abrirlos desde el enlace de la factura.",
     "repeated": "Una factura recurrente repite esta factura. Sus archivos acompañan a cada factura nueva.",
     "for_customer": "El cliente puede ver este archivo",

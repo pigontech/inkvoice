@@ -58,6 +58,7 @@ import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
 import { isAddressList, MAX_EXTRA_EMAILS, readBcc, readCc } from "../utils/email-address";
+import { getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { HttpError } from "../utils/http-error";
 import { isDraftNumber } from "../utils/invoice-number";
@@ -883,6 +884,11 @@ invoices.get("/:id/attachments", requirePermission("invoices", "read"), (c) => {
 // multipart/form-data with the file in `file`. `for_customer` is on unless it
 // is false; anything unclear is refused, since it decides who gets the file.
 invoices.post("/:id/attachments", requirePermission("invoices", "update"), async (c) => {
+  // Every visitor of a demo has the same account, so anybody could put a file
+  // behind a public link of its domain, where it would stay until the reset.
+  if (getEnv().DEMO_MODE) {
+    throw new HttpError(403, "The demo takes no files", undefined, "DEMO_UPLOADS_OFF");
+  }
   const id = c.req.param("id");
   if (!invoiceService.getInvoice(id)) {
     return c.json({ success: false, error: "Invoice not found" }, 404);

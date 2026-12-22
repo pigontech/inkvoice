@@ -283,6 +283,27 @@ describe("adding a file", () => {
   });
 });
 
+test("in the demo nobody adds a file, and the ones that are there still open", async () => {
+  const { id, token } = publicInvoice();
+  add(id, "Timesheet.pdf");
+  process.env.DEMO_MODE = "true";
+  resetEnvCache();
+  try {
+    const res = await upload(id, pdf(), "mine.pdf");
+    expect(res.status).toBe(403);
+    expect(await json(res)).toMatchObject({ success: false, code: "DEMO_UPLOADS_OFF" });
+    expect(names(listAttachments(id))).toEqual(["Timesheet.pdf"]);
+    const { data } = await json(
+      await call("GET", `/public/invoices/${token}/attachments`, undefined, null),
+    );
+    expect(names(data)).toEqual(["Timesheet.pdf"]);
+  } finally {
+    delete process.env.DEMO_MODE;
+    resetEnvCache();
+  }
+  expect((await upload(id, pdf(), "mine.pdf")).status).toBe(201);
+});
+
 describe("a file on the invoice", () => {
   test("opens in the browser or is saved, as a receipt is", async () => {
     const id = newInvoice();

@@ -2233,6 +2233,7 @@
     "drop": "veya buraya bırakın",
     "hint": "PDF, JPG, PNG veya HEIC, her biri en fazla 10 MB.",
     "left": "Kalan alan: {{size}}. Kalan dosya hakkı: {{count}}.",
+    "demo": "Demoda dosya ekleyemezsiniz, çünkü eklenen dosyaları herkes açabilir. Kendi Inkvoice'unuza PDF, JPG, PNG ve HEIC dosyaları ekleyebilirsiniz.",
     "customer_hint": "Müşteriye açık dosyalar fatura e-postasıyla gönderilir ve müşteri bunları fatura bağlantısından açabilir.",
     "repeated": "Bu fatura, tekrarlanan bir faturanın şablonu. Dosyaları her yeni faturaya da eklenir.",
     "for_customer": "Müşteri bu dosyayı görebilir",

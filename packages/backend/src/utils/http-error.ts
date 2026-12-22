@@ -24,6 +24,7 @@ export type ErrorCode =
   | "FILES_TOO_LARGE"
   | "TOO_MANY_FILES"
   | "ATTACHMENT_NOT_FOUND"
+  | "DEMO_UPLOADS_OFF"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {

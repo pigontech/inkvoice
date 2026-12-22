@@ -20,6 +20,8 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("common.error_forbidden");
       case "DEMO_ACCOUNT_LOCKED":
         return t("common.error_demo_account_locked");
+      case "DEMO_UPLOADS_OFF":
+        return t("invoice_files.demo");
       case "ATTACHMENT_NOT_FOUND":
         return t("invoice_files.gone");
       case "PAYLOAD_TOO_LARGE":
