@@ -140,6 +140,18 @@ password and unknown user both return `401` with
 `{ "success": false, "error": "Invalid credentials", "code": "INVALID_CREDENTIALS" }`.
 Validation errors return `400`.
 
+Send the token on every request:
+
+```
+Authorization: Bearer ink_dev_...
+```
+
+A device session acts as its user (no API token scopes apply). It expires
+after `DEVICE_SESSION_IDLE_DAYS` (default 90) days without use; each use
+extends it. It stops working at once when revoked, when the user is
+deactivated, when the user resets their password, or when they turn on
+two-factor authentication.
+
 ### Two-factor sign-in
 
 When the user has [two-factor authentication](/features/two-factor) on, a correct
@@ -167,18 +179,6 @@ recovery code. The errors are those of the
 An app that does not know this step shows the server's text, which asks the user
 to update it. When a user turns two-factor authentication on, all their device
 sessions end.
-
-Send the token on every request:
-
-```
-Authorization: Bearer ink_dev_...
-```
-
-A device session acts as its user (no API token scopes apply). It expires
-after `DEVICE_SESSION_IDLE_DAYS` (default 90) days without use; each use
-extends it. It stops working at once when revoked, when the user is
-deactivated, when the user resets their password, or when they turn on
-two-factor authentication.
 
 ## List my devices
 
