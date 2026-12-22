@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
+import { type ActivityEntry, activityActor, activityMetadata } from "@/lib/activity";
 import { serverTime } from "@/lib/date";
 import { formatRelativeTime } from "@/lib/format-relative";
 import {
@@ -21,32 +22,12 @@ import {
   notificationPath,
 } from "@/lib/notifications";
 
-interface ActivityItem {
-  id: string;
-  user_id: string | null;
-  user_name: string | null;
-  action: string;
-  resource_type: string;
-  resource_id: string | null;
-  metadata: string | null;
-  created_at: string;
-}
-
 const POLL_INTERVAL = 60_000;
-
-function parseMeta(raw: string | null): Record<string, unknown> {
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
 
 export function NotificationsDropdown() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [items, setItems] = useState<ActivityItem[]>([]);
+  const [items, setItems] = useState<ActivityEntry[]>([]);
   // Persist per-user "last read" timestamp so the unread badge survives reloads.
   const [lastReadAt, setLastReadAt] = usePersistentState<string>(
     "inkvoice-notifications-last-read",
@@ -118,7 +99,7 @@ export function NotificationsDropdown() {
           </div>
         ) : (
           items.map((item) => {
-            const meta = parseMeta(item.metadata);
+            const meta = activityMetadata(item);
             const unread = isUnread(item.created_at, lastReadAt);
             const path = notificationPath(item);
             const number = meta.invoice_number ?? meta.quote_number;
@@ -146,7 +127,7 @@ export function NotificationsDropdown() {
                     </div>
                   )}
                   <div className="text-[11px] text-muted-foreground mt-0.5">
-                    {item.user_name ? `${item.user_name} · ` : ""}
+                    {item.user_name ? `${activityActor(item, t)} · ` : ""}
                     {formatRelativeTime(serverTime(item.created_at), t)}
                   </div>
                 </div>

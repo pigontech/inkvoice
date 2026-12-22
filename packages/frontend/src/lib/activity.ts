@@ -1,0 +1,110 @@
+import type { TFunction } from "@/i18n";
+import { serverTime } from "@/lib/date";
+import { formatCurrency, formatDate, formatNumber, getCurrentLocale } from "@/lib/utils";
+
+export interface ActivityEntry {
+  id: string;
+  user_id: string | null;
+  user_name: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  metadata: string | null;
+  created_at: string;
+}
+
+type Metadata = Record<string, unknown>;
+
+export function activityMetadata(entry: Pick<ActivityEntry, "metadata">): Metadata {
+  if (!entry.metadata) return {};
+  try {
+    return (JSON.parse(entry.metadata) as Metadata | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** "write_off_undone" as "Write off undone", for what has no text of its own. */
+function words(value: string): string {
+  const text = value.replace(/[-_]+/g, " ").trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The kind of record an entry is about, such as "Invoice". */
+export function activityKind(resourceType: string, t: TFunction): string {
+  const key = `activity.kind.${resourceType}`;
+  const text = t(key);
+  return text === key ? words(resourceType) : text;
+}
+
+/** What happened, such as "Invoice sent". An action without a text is named from its code. */
+export function activityLabel(
+  { action, resource_type }: Pick<ActivityEntry, "action" | "resource_type">,
+  t: TFunction,
+): string {
+  const key = `activity.log.${resource_type}_${action}`;
+  const text = t(key);
+  return text === key ? `${activityKind(resource_type, t)}: ${words(action)}` : text;
+}
+
+/**
+ * Who did it. The server writes "Client" and "System" in English where no user
+ * did it; a user of that name keeps it, and so does a customer in the portal.
+ */
+export function activityActor(
+  { user_id, user_name }: Pick<ActivityEntry, "user_id" | "user_name">,
+  t: TFunction,
+): string {
+  if (!user_id && user_name === "Client") return t("activity.actor_client");
+  if (!user_name || (!user_id && user_name === "System")) return t("activity.actor_system");
+  return user_name;
+}
+
+/** What names the record: its number or name, or the start of its id when the entry has neither. */
+function recordName(entry: ActivityEntry, meta: Metadata): string | null {
+  const names = [
+    meta.invoice_number,
+    meta.quote_number,
+    meta.customer_name,
+    meta.product_name,
+    meta.vendor,
+    meta.target_username,
+    meta.fileName,
+    meta.identifier,
+  ];
+  const name = names.find((n): n is string => typeof n === "string" && n !== "");
+  if (name) return name;
+  // A user's own entry, such as a sign-in, already names them.
+  if (entry.resource_type === "user") return null;
+  return entry.resource_id?.slice(0, 8) ?? null;
+}
+
+/** The record an entry is about and what else it says, such as "INV-0012 · contract.pdf". */
+export function activityDetail(
+  entry: ActivityEntry,
+  plural: (key: string, count: number) => string,
+): string {
+  const meta = activityMetadata(entry);
+  const parts = [recordName(entry, meta)];
+  const { currency, from, to, amount, file, count, created, invoices } = meta;
+  const rate = (value: number) => formatNumber(value, { maximumFractionDigits: 6 });
+  if (typeof file === "string") parts.push(file);
+  if (typeof currency === "string" && typeof to === "number") {
+    parts.push(`${currency} ${typeof from === "number" ? `${rate(from)} → ` : ""}${rate(to)}`);
+  } else if (typeof currency === "string" && typeof amount === "number") {
+    parts.push(formatCurrency(amount, currency));
+  }
+  const number = [count, created, invoices].find((n) => typeof n === "number");
+  if (entry.resource_type === "invoice" && typeof number === "number") {
+    parts.push(plural("invoices.invoice_count", number));
+  }
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** When it happened, in the date format from Settings and the time of the interface language. */
+export function activityTime(createdAt: string): string {
+  const at = new Date(serverTime(createdAt));
+  if (Number.isNaN(at.getTime())) return createdAt;
+  const time = at.toLocaleTimeString(getCurrentLocale(), { hour: "2-digit", minute: "2-digit" });
+  return `${formatDate(at.toISOString())} ${time}`;
+}

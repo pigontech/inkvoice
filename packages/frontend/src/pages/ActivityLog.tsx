@@ -8,28 +8,17 @@ import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
+import {
+  type ActivityEntry,
+  activityActor,
+  activityDetail,
+  activityKind,
+  activityLabel,
+  activityTime,
+} from "@/lib/activity";
 import { formatApiError } from "@/lib/format-api-error";
-
-function formatAction(entry: any): string {
-  const meta = entry.metadata ? JSON.parse(entry.metadata) : {};
-  const user = entry.user_name || "System";
-  const resource = entry.resource_type;
-  const id =
-    meta.invoice_number ||
-    meta.quote_number ||
-    meta.customer_name ||
-    meta.product_name ||
-    entry.resource_id?.slice(0, 8) ||
-    "";
-
-  return `${user} ${entry.action} ${resource} ${id}`.trim();
-}
-
-function formatTime(dateStr: string): string {
-  const d = new Date(dateStr);
-  return d.toLocaleString();
-}
 
 const RESOURCE_COLORS: Record<string, string> = {
   invoice: "border-transparent bg-info-soft text-info",
@@ -55,8 +44,9 @@ const RESOURCE_TABS = [
 
 export default function ActivityLog() {
   const { t } = useTranslation();
+  const plural = usePlural();
   const navigate = useNavigate();
-  const [entries, setEntries] = useState<any[]>([]);
+  const [entries, setEntries] = useState<ActivityEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [resourceFilter, setResourceFilter] = useState("all");
@@ -85,7 +75,7 @@ export default function ActivityLog() {
 
   const totalPages = Math.ceil(total / 50);
 
-  const handleClick = (entry: any) => {
+  const handleClick = (entry: ActivityEntry) => {
     if (entry.resource_id) {
       const routes: Record<string, string> = {
         invoice: `/invoices/${entry.resource_id}`,
@@ -148,24 +138,33 @@ export default function ActivityLog() {
           />
         ) : (
           <div className="space-y-0.5">
-            {entries.map((entry: any) => (
-              <div
-                key={entry.id}
-                className="flex items-center gap-3 py-2 px-3 rounded-md hover:bg-accent/50 cursor-pointer transition-colors"
-                onClick={() => handleClick(entry)}
-              >
-                <Badge
-                  variant="secondary"
-                  className={`text-[10px] min-w-[70px] justify-center ${RESOURCE_COLORS[entry.resource_type] || ""}`}
+            {entries.map((entry) => {
+              const detail = activityDetail(entry, plural);
+              return (
+                <div
+                  key={entry.id}
+                  className="flex items-center gap-3 py-2 px-3 rounded-md hover:bg-accent/50 cursor-pointer transition-colors"
+                  onClick={() => handleClick(entry)}
                 >
-                  {entry.resource_type}
-                </Badge>
-                <span className="text-sm flex-1">{formatAction(entry)}</span>
-                <span className="text-xs text-muted-foreground whitespace-nowrap">
-                  {formatTime(entry.created_at)}
-                </span>
-              </div>
-            ))}
+                  <Badge
+                    variant="secondary"
+                    className={`text-[10px] min-w-[70px] shrink-0 justify-center ${RESOURCE_COLORS[entry.resource_type] || ""}`}
+                  >
+                    {activityKind(entry.resource_type, t)}
+                  </Badge>
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="text-sm sm:flex-1 min-w-0 wrap-anywhere">
+                      {activityLabel(entry, t)}
+                      {detail && ` · ${detail}`}
+                      <span className="text-muted-foreground"> · {activityActor(entry, t)}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                      {activityTime(entry.created_at)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
