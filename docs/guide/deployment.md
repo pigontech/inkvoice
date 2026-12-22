@@ -149,7 +149,7 @@ docker cp "inkvoice:/tmp/$file" "${1:-.}/"
 15 3 * * * sh /srv/backup-inkvoice.sh /srv/backups
 ```
 
-Without Docker, run this in the Inkvoice folder, with the same `DATABASE_PATH` as the app. Give the full path of the new file:
+Without Docker, run this in the Inkvoice folder. It reads the same `.env` as the app; if you set `DATABASE_PATH` somewhere else, such as in a systemd unit, set it here too. Give the full path of the new file:
 
 ```bash
 bun run backup "/srv/backups/inkvoice-$(date +%F).db"

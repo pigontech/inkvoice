@@ -25,7 +25,11 @@ change the password under **Users**.
 |----------|---------|-------------|
 | `DATABASE_PATH` | `./data/invoice.db` | Path to the SQLite database file |
 
-The database is created automatically on first run. Back it up by copying this file.
+The database is created automatically on first run. Without Docker, a relative
+path counts from `packages/backend`, so the default is
+`packages/backend/data/invoice.db`. Back it up with the
+[backup command](./deployment#backups), not by copying this file while the app
+runs.
 
 ## Server
 

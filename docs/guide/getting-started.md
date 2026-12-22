@@ -85,7 +85,9 @@ bun install
 cp .env.example .env
 ```
 
-Edit `.env` with your settings. See [Configuration](./configuration) for all options.
+Edit `.env` with your settings. `bun run start` needs at least `JWT_SECRET` and
+`ADMIN_PASS`. A variable set in the shell wins over the file. See
+[Configuration](./configuration) for all options.
 
 ### 4. Start the development server
 
