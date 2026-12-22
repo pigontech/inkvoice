@@ -86,6 +86,20 @@ turns it on under **Settings → Plugins**; it then adds **Bank import** to the 
 - Importing the same file again records nothing twice.
 - Needs the permission to edit invoices. Files can be up to 5 MB.
 
+## Planned plugins
+
+The catalog also lists plugins that are **planned**: they are not built yet, so
+they have no switch. If you would use one, open it and click **I want this**, or
+vote on [inkvoice.app/plugins](https://inkvoice.app/plugins). The votes help us
+decide what to build next.
+
+| Plugin | What it would do |
+|---|---|
+| Accounts Payable | Vendors, bills and purchase orders alongside what you invoice. |
+| Bank Statement Matching | MT940 and OFX files as well as CAMT.053, and a list to match unclear payments by hand. |
+| Mac Timer | Start and stop your timer from the menu bar of your Mac. |
+| Mollie Payments | iDEAL, Bancontact and card payments with your own Mollie account. |
+
 ## API
 
 Plugin endpoints live under `/api/v1/plugins/<plugin-id>/...` and require
