@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -59,7 +59,6 @@ export default function ExpenseForm({ onSave }: Props) {
   const baseCurrency = useSettingsStore(
     (s) => s.settings.base_currency || s.settings.currency || "USD",
   );
-  const autoFetchRates = useSettingsStore((s) => s.settings.exchange_rate_auto_fetch === "true");
   const isEdit = !!id && id !== "new";
   const can = useCan();
   // Without update rights the expense opens read-only: same page, no saving.
@@ -110,6 +109,22 @@ export default function ExpenseForm({ onSave }: Props) {
     ],
   });
 
+  // A foreign currency starts with the rate the server knows for it: today's or
+  // the one used last. Until it answers, another currency can be picked or a
+  // rate typed in, and those stay.
+  const suggestRate = useCallback(async (currency: string) => {
+    // Without an answer it stays 1, and the field says what that means.
+    const rate = await api.getSuggestedRate(currency).then(
+      (r) => r.data.rate,
+      () => null,
+    );
+    if (rate === null) return null;
+    setForm((f) =>
+      f.currency === currency && f.exchange_rate === 1 ? { ...f, exchange_rate: rate } : f,
+    );
+    return rate;
+  }, []);
+
   useEffect(() => {
     api.listTaxDefinitions().then((r) => setTaxDefs(r.data));
     api
@@ -142,10 +157,15 @@ export default function ExpenseForm({ onSave }: Props) {
         markSaved(loaded);
         setReceipt(d.receipt ?? null);
       });
+    } else if (defaultCurrency !== baseCurrency) {
+      // The form starts with it, so it is no change to save.
+      suggestRate(defaultCurrency).then((rate) => {
+        if (rate !== null) markSaved({ ...savedForm.current, exchange_rate: rate });
+      });
     }
     // defaultCurrency intentionally only seeds the initial new-expense form.
     // biome-ignore lint/correctness/useExhaustiveDependencies: seed-once on mount/id
-  }, [id, isEdit, markSaved]);
+  }, [id, isEdit, markSaved, suggestRate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -255,23 +275,11 @@ export default function ExpenseForm({ onSave }: Props) {
     onChange(field as any, newForm as any);
   };
 
+  // Every currency has a rate of its own, so the old one never stays.
   const handleCurrencyChange = (code: string) => {
-    const isBase = code.toUpperCase() === baseCurrency.toUpperCase();
-    setForm((f) => ({ ...f, currency: code, exchange_rate: isBase ? 1 : f.exchange_rate }));
-    if (autoFetchRates && !isBase) {
-      api
-        .getExchangeRate(code, baseCurrency)
-        .then((res) => {
-          if (res.data.rate != null) {
-            setForm((f) =>
-              f.currency === code ? { ...f, exchange_rate: res.data.rate as number } : f,
-            );
-          }
-        })
-        .catch(() => {
-          /* offline — keep manual entry */
-        });
-    }
+    if (code === form.currency) return;
+    setForm((f) => ({ ...f, currency: code, exchange_rate: 1 }));
+    if (code.toUpperCase() !== baseCurrency.toUpperCase()) suggestRate(code);
   };
 
   // Categories used before first, then the defaults not used yet.

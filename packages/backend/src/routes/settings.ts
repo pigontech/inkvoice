@@ -5,6 +5,7 @@ import { getDb } from "../database/connection";
 import { seedDemoData } from "../database/seed";
 import { isEmailConfigured, sendEmail, testConnection } from "../services/email.service";
 import { EMAIL_TEMPLATE_KEYS } from "../services/email-templates";
+import { loadRates } from "../services/exchange-rate.service";
 import { getGateway } from "../services/payment-gateways/registry";
 import { createDefaultRule } from "../services/reminder.service";
 import { resetDemoData } from "../services/scheduler";
@@ -419,6 +420,10 @@ settings.put("/", async (c) => {
   }
 
   updateSettings(filtered);
+  // Automatic rates start with today's, not after the scheduler's next run.
+  if (filtered.exchange_rate_auto_fetch === "true" && current.exchange_rate_auto_fetch !== "true") {
+    void loadRates();
+  }
   // The first-run setup just finished: the workspace gets its first reminder
   // rule now, when the language it works in is known.
   if (filtered.onboarding_completed === "true" && current.onboarding_completed !== "true") {

@@ -19,7 +19,8 @@ interface Props {
 
 /**
  * Manual exchange-rate entry with a one-click ECB fetch. Renders nothing when
- * the row is already in the base currency (rate is implicitly 1).
+ * the row is already in the base currency (rate is implicitly 1). In any other
+ * a rate of 1 means that nobody has given one yet, and the field says so.
  */
 export function ExchangeRateField({ fromCurrency, baseCurrency, rate, onChange, amount }: Props) {
   const { t } = useTranslation();
@@ -65,12 +66,19 @@ export function ExchangeRateField({ fromCurrency, baseCurrency, rate, onChange, 
           {t("invoices.fetch_rate")}
         </Button>
       </div>
-      {amount != null && amount > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-          {t("invoices.base_equivalent", {
-            amount: formatCurrency(amount * (rate || 0), baseCurrency),
-          })}
+      {rate === 1 ? (
+        <p className="mt-1 text-xs text-warning">
+          {t("invoices.rate_one_to_one", { from: fromCurrency })}
         </p>
+      ) : (
+        amount != null &&
+        amount > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+            {t("invoices.base_equivalent", {
+              amount: formatCurrency(amount * (rate || 0), baseCurrency),
+            })}
+          </p>
+        )
       )}
     </FormField>
   );

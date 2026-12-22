@@ -148,7 +148,6 @@ export default function InvoiceForm({ onSave }: Props) {
   const baseCurrency = useSettingsStore(
     (s) => s.settings.base_currency || s.settings.currency || "USD",
   );
-  const autoFetchRates = useSettingsStore((s) => s.settings.exchange_rate_auto_fetch === "true");
 
   const [touched, setTouched] = useState<Set<string>>(new Set());
 
@@ -232,6 +231,23 @@ export default function InvoiceForm({ onSave }: Props) {
       });
   }, [fetchCustomers]);
 
+  // A foreign currency starts with the rate the server knows for it: today's or
+  // the one used last. Until it answers, another currency can be picked or a
+  // rate typed in, and those stay.
+  const suggestRate = useCallback((currency: string) => {
+    api
+      .getSuggestedRate(currency)
+      .then(({ data: { rate } }) => {
+        if (rate === null) return;
+        setForm((f) =>
+          f.currency === currency && f.exchange_rate === 1 ? { ...f, exchange_rate: rate } : f,
+        );
+      })
+      .catch(() => {
+        // It stays 1, and the field says what that means.
+      });
+  }, []);
+
   // The invoice itself: account defaults for a new one, the stored one when editing.
   useEffect(() => {
     if (!isEdit) {
@@ -266,6 +282,8 @@ export default function InvoiceForm({ onSave }: Props) {
               prices_include_tax: r.data.prices_include_tax === "true",
             };
           });
+          const currency = r.data.currency || "USD";
+          if (currency !== (r.data.base_currency || currency)) suggestRate(currency);
         });
       }
       return;
@@ -324,7 +342,7 @@ export default function InvoiceForm({ onSave }: Props) {
       }, 0);
       setEditLoaded(true);
     });
-  }, [id, isEdit, navigate, t, setItems, loadItems]);
+  }, [id, isEdit, navigate, t, setItems, loadItems, suggestRate]);
 
   // Details of the chosen customer: what the invoice inherits, credit and PEPPOL warnings.
   useEffect(() => {
@@ -442,26 +460,11 @@ export default function InvoiceForm({ onSave }: Props) {
   );
   const money = (amount: number) => formatCurrency(amount, form.currency);
 
-  // Currency change resets the rate to 1 for the base currency, and (when
-  // auto-fetch is enabled) pulls a live rate for foreign currencies. The guard
-  // `f.currency === code` avoids a stale async response clobbering a newer pick.
+  // Every currency has a rate of its own, so the old one never stays.
   const handleCurrencyChange = (code: string) => {
-    const isBase = code.toUpperCase() === baseCurrency.toUpperCase();
-    setForm((f) => ({ ...f, currency: code, exchange_rate: isBase ? 1 : f.exchange_rate }));
-    if (autoFetchRates && !isBase) {
-      api
-        .getExchangeRate(code, baseCurrency)
-        .then((res) => {
-          if (res.data.rate != null) {
-            setForm((f) =>
-              f.currency === code ? { ...f, exchange_rate: res.data.rate as number } : f,
-            );
-          }
-        })
-        .catch(() => {
-          /* offline — keep manual entry */
-        });
-    }
+    if (code === form.currency) return;
+    setForm((f) => ({ ...f, currency: code, exchange_rate: 1 }));
+    if (code.toUpperCase() !== baseCurrency.toUpperCase()) suggestRate(code);
   };
 
   const handleCustomerChange = (customerId: string, picked?: CustomerOption | null) => {
@@ -655,7 +658,10 @@ export default function InvoiceForm({ onSave }: Props) {
     if (!isDraftNumber) parts.push(form.invoice_number);
     const serviceDates = serviceDatesSummary(form, t);
     if (serviceDates) parts.push(serviceDates);
-    if (form.currency.toUpperCase() !== baseCurrency.toUpperCase()) parts.push(form.currency);
+    if (form.currency.toUpperCase() !== baseCurrency.toUpperCase()) {
+      // The rate is in this section, so the closed one says when it's missing.
+      parts.push(form.exchange_rate === 1 ? `${form.currency} 1:1` : form.currency);
+    }
     if (form.locale) parts.push(localeName(form.locale));
     const template = templates.find((tp) => tp.id === form.template_id);
     if (template) parts.push(template.name);

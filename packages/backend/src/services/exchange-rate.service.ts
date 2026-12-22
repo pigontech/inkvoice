@@ -1,3 +1,4 @@
+import { getDb } from "../database/connection";
 import { logger } from "../utils/logger";
 import { getSetting } from "./settings.service";
 
@@ -10,7 +11,7 @@ export function getBaseCurrency(): string {
   return getSetting("base_currency") || getSetting("currency") || "USD";
 }
 
-/** Whether the UI should auto-fetch a rate when a foreign currency is picked. */
+/** Whether documents in a foreign currency start with today's rate from the ECB. */
 export function isAutoFetchEnabled(): boolean {
   return getSetting("exchange_rate_auto_fetch") === "true";
 }
@@ -105,6 +106,64 @@ export async function fetchRate(from: string, to: string): Promise<number | null
   const eurRates = await getEurRates();
   if (!eurRates) return null;
   return crossRate(eurRates, from, to);
+}
+
+/**
+ * Gets today's rates into memory, so that knownRate() has them. Does nothing
+ * when automatic rates are off: no request leaves such an install by itself.
+ */
+export async function loadRates(): Promise<void> {
+  if (isAutoFetchEnabled()) await getEurRates();
+}
+
+/**
+ * The rate to start a document in `currency` with, as far as it is known
+ * without asking the network (invoices are created inside transactions): 1 in
+ * the reporting currency, today's rate when rates are fetched automatically,
+ * else the rate of the newest invoice or expense in that currency. A rate of 1
+ * there means that nobody ever gave one. Null when there is none.
+ */
+export function knownRate(currency: string): number | null {
+  const from = currency.toUpperCase();
+  const base = getBaseCurrency().toUpperCase();
+  if (from === base) return 1;
+  const today = isAutoFetchEnabled() && cache ? crossRate(cache.rates, from, base) : null;
+  if (today) return today;
+  const last = getDb()
+    .query(
+      `SELECT exchange_rate FROM (
+         SELECT * FROM (
+           SELECT exchange_rate, issue_date AS date, created_at FROM invoices
+           WHERE currency = ?1 COLLATE NOCASE AND exchange_rate > 0 AND exchange_rate != 1
+             AND deleted_at IS NULL AND (type = 'invoice' OR type IS NULL)
+           ORDER BY issue_date DESC, created_at DESC LIMIT 1)
+         UNION ALL
+         SELECT * FROM (
+           SELECT exchange_rate, expense_date AS date, created_at FROM expenses
+           WHERE currency = ?1 COLLATE NOCASE AND exchange_rate > 0 AND exchange_rate != 1
+           ORDER BY expense_date DESC, created_at DESC LIMIT 1))
+       ORDER BY date DESC, created_at DESC LIMIT 1`,
+    )
+    .get(from) as { exchange_rate: number } | null;
+  return last?.exchange_rate ?? null;
+}
+
+/**
+ * Rate to store on an invoice or expense: 1 when it's in the reporting
+ * currency (so single-currency installs are always exactly consolidated), the
+ * given one as it is, else the one `stored` with it while its currency stays
+ * the same, else the known one. 1 when nobody knows.
+ */
+export function resolveExchangeRate(
+  currency: string | undefined,
+  given: number | undefined,
+  stored?: { currency: string | null; exchange_rate: number | null },
+): number {
+  const cur = (currency || "USD").toUpperCase();
+  if (cur === getBaseCurrency().toUpperCase()) return 1;
+  if (given && given > 0) return given;
+  if (stored?.exchange_rate && stored.currency?.toUpperCase() === cur) return stored.exchange_rate;
+  return knownRate(cur) ?? 1;
 }
 
 /** Test seam: drop the cached table so tests start from a known state. */

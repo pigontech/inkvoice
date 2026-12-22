@@ -25,6 +25,8 @@ A background scheduler checks for due recurring invoices and automatically creat
 
 Monthly and yearly schedules keep their day of the month. Where a month is shorter, the invoice is made on its last day instead, and later invoices follow that new day: a schedule on the 31st runs on 28 February, then on 28 March.
 
+An invoice in a foreign currency gets the exchange rate of its own day when **Auto-fetch rates** is on in **Settings → General**. Otherwise it takes the rate you used last for that currency. See [Several currencies](./reports.md#several-currencies).
+
 A profile left at its defaults (both Auto-send and Auto-bill off) only ever produces a draft, exactly as before. You review, edit, and publish it like any other invoice, nothing is sent or charged without you taking an action.
 
 Turning on either toggle finalises the generated invoice right away (it is numbered, marked sent, and gets a shareable link), then:

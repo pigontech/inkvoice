@@ -110,6 +110,22 @@ PEPPOL and FatturaPA allow one VAT rate per line: the e-invoice check reports
 the error `multiple_taxes_per_line` (with the line numbers in `params.lines`),
 and emitting an e-invoice or downloading its XML answers `422` with that `code`.
 
+### Exchange rate
+
+`exchange_rate` is what one unit of the invoice's currency is worth in the
+reporting currency (**Settings → General**). It only counts in reports and
+accounting exports, and is always `1` in the reporting currency. A rate you send
+is stored as it is. Without one the invoice starts with today's rate of the
+European Central Bank when **Auto-fetch rates** is on in Settings, else with the
+rate of the newest invoice or expense in that currency, else with `1`.
+
+```
+GET /api/v1/exchange-rate/suggested?from=USD
+```
+
+returns that rate as `{ "from": "USD", "to": "EUR", "rate": 0.9 }`, with `null`
+when there is none yet. It needs a token without scopes.
+
 ### Recipients
 
 `email_to` says which of the customer's addresses (`email` and `extra_emails`)
@@ -173,6 +189,9 @@ rates.
 The cash-discount fields (`cash_discount_type`, `cash_discount_value`,
 `cash_discount_days`) are optional on update: a field left out of the body
 keeps its stored value, and `null` clears it.
+
+Without `exchange_rate` the invoice keeps its [rate](#exchange-rate) while the
+currency stays the same, and gets the new currency's when it changes.
 
 The service date (date of supply) is `service_date`, or a period from
 `service_period_start` to `service_period_end` (ISO dates; a period needs both

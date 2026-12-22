@@ -1081,6 +1081,12 @@ export const api = {
       data: { from: string; to: string; rate: number | null };
     }>(`/exchange-rate?${q}`);
   },
+  /** The rate a new document in `from` starts with. Null when nobody knows one. */
+  getSuggestedRate: (from: string) =>
+    request<{
+      success: boolean;
+      data: { from: string; to: string; rate: number | null };
+    }>(`/exchange-rate/suggested?from=${encodeURIComponent(from)}`),
   reportCsvUrl: (report: string, params?: Record<string, string>) => {
     const filtered = params
       ? Object.fromEntries(Object.entries(params).filter(([, v]) => v))

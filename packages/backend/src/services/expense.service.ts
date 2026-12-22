@@ -10,15 +10,8 @@ import {
   sniffUploadType,
   UPLOAD_EXTENSIONS,
 } from "../utils/uploaded-file";
-import { getBaseCurrency } from "./exchange-rate.service";
+import { resolveExchangeRate } from "./exchange-rate.service";
 import { createInvoice } from "./invoice.service";
-
-/** Force rate to 1 when the expense is already in the base currency. */
-function resolveExchangeRate(currency: string | undefined, provided: number | undefined): number {
-  const cur = (currency || "USD").toUpperCase();
-  if (cur === getBaseCurrency().toUpperCase()) return 1;
-  return provided && provided > 0 ? provided : 1;
-}
 
 interface ExpenseListParams {
   category?: string;
@@ -295,10 +288,9 @@ export function createExpense(data: Partial<Expense>): Expense {
 
 export function updateExpense(id: string, data: Partial<Expense>): Expense | null {
   const db = getDb();
-  const existing = db.query("SELECT id, receipt_reference FROM expenses WHERE id = ?").get(id) as {
-    id: string;
-    receipt_reference: string | null;
-  } | null;
+  const existing = db
+    .query("SELECT id, receipt_reference, currency, exchange_rate FROM expenses WHERE id = ?")
+    .get(id) as Pick<Expense, "id" | "receipt_reference" | "currency" | "exchange_rate"> | null;
   if (!existing) return null;
 
   // A client that does not send receipt_reference (the mobile app edits an
@@ -327,7 +319,7 @@ export function updateExpense(id: string, data: Partial<Expense>): Expense | nul
       tax_amount,
       total,
       data.currency || "USD",
-      resolveExchangeRate(data.currency, data.exchange_rate),
+      resolveExchangeRate(data.currency, data.exchange_rate, existing),
       receiptReference,
       data.customer_id || null,
       data.is_billable ?? 0,

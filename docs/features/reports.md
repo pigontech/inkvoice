@@ -56,6 +56,16 @@ covers all of it.
 What was written off on an invoice comes off all of its lines in the same share.
 The lines of a credit note come off when it counts on the dashboard, see below.
 
+## Several Currencies
+
+Reports, the dashboard and the accounting exports add everything up in one currency, the **Reporting currency** in **Settings → General**. Every invoice and expense in another currency keeps the exchange rate it was made with, so a report about last year does not change with today's rates.
+
+A new document starts with a rate, however it is made: in the form, from a quote, from tracked time, by a recurring schedule, by an import or over the API.
+
+- With **Auto-fetch rates** on, it is today's reference rate of the European Central Bank. Inkvoice asks for the rates when it starts and then every hour
+- With it off, or when the bank does not publish the currency, it is the rate of your newest invoice or expense in that currency. Nothing is fetched on its own
+- When there is none yet, it is 1, and reports count the amount 1:1. The form tells you so
+
 ## Dashboard
 
 The main dashboard provides at-a-glance metrics:

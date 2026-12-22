@@ -1,5 +1,10 @@
 import { Hono } from "hono";
-import { fetchRate, getBaseCurrency } from "../services/exchange-rate.service";
+import {
+  fetchRate,
+  getBaseCurrency,
+  knownRate,
+  loadRates,
+} from "../services/exchange-rate.service";
 
 const exchangeRate = new Hono();
 
@@ -14,6 +19,20 @@ exchangeRate.get("/", async (c) => {
   }
   const rate = await fetchRate(from, to);
   return c.json({ success: true, data: { from, to, rate } });
+});
+
+// The rate a new invoice or expense in `from` starts with: today's when
+// automatic rates are on, else the one used last. Null when nobody knows one.
+exchangeRate.get("/suggested", async (c) => {
+  const from = (c.req.query("from") || "").toUpperCase();
+  if (!/^[A-Z]{3}$/.test(from)) {
+    return c.json({ success: false, error: "Invalid currency code" }, 400);
+  }
+  await loadRates();
+  return c.json({
+    success: true,
+    data: { from, to: getBaseCurrency().toUpperCase(), rate: knownRate(from) },
+  });
 });
 
 export { exchangeRate };

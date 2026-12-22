@@ -27,7 +27,7 @@ import {
   priceLine,
 } from "../utils/tax-calculator";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
-import { getBaseCurrency } from "./exchange-rate.service";
+import { resolveExchangeRate } from "./exchange-rate.service";
 import { removeInvoiceAttachments } from "./invoice-attachment.service";
 import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
@@ -44,17 +44,6 @@ import {
 import { getSetting } from "./settings.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
-
-/**
- * Rate to store on an invoice: forced to 1 when it's already in the base
- * currency (so single-currency installs are always exactly consolidated),
- * otherwise the caller-supplied rate (manual or fetched), defaulting to 1.
- */
-function resolveExchangeRate(currency: string | undefined, provided: number | undefined): number {
-  const cur = (currency || "USD").toUpperCase();
-  if (cur === getBaseCurrency().toUpperCase()) return 1;
-  return provided && provided > 0 ? provided : 1;
-}
 
 interface InvoiceFilterParams {
   status?: string;
@@ -650,11 +639,14 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
   const existing = db
     .query(
       `SELECT id, status, email_to, cash_discount_type, cash_discount_value, cash_discount_days,
-       service_date, service_period_start, service_period_end FROM invoices WHERE id = ?`,
+       service_date, service_period_start, service_period_end, currency, exchange_rate
+       FROM invoices WHERE id = ?`,
     )
     .get(id) as {
     id: string;
     status: string;
+    currency: string;
+    exchange_rate: number;
     email_to: string | null;
     cash_discount_type: string | null;
     cash_discount_value: number;
@@ -727,7 +719,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         data.notes || null,
         data.payment_terms || null,
         data.currency || "USD",
-        resolveExchangeRate(data.currency, data.exchange_rate),
+        resolveExchangeRate(data.currency, data.exchange_rate, existing),
         data.locale || null,
         data.template_id || null,
         emailTo,

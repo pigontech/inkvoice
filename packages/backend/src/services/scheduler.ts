@@ -6,6 +6,7 @@ import { runPluginMigrations } from "../plugins/runner";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
 import { startTransportWorker, stopTransportWorker } from "./einvoice-transport.service";
+import { loadRates } from "./exchange-rate.service";
 import { markOverdueInvoices } from "./invoice.service";
 import { autoExpireQuotes } from "./quote.service";
 import { processQuoteReminders } from "./quote-reminder.service";
@@ -92,6 +93,9 @@ export async function resetDemoData(): Promise<void> {
 
 /** One run of everything the scheduler does. */
 export async function runScheduledTasks(): Promise<void> {
+  // First, so the invoices below in a foreign currency get today's rate.
+  await loadRates();
+
   try {
     const recurring = await processAllDue();
     if (recurring.generated > 0 || recurring.errors > 0) {

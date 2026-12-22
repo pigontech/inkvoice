@@ -55,6 +55,10 @@ added on top to give `tax_amount` and `total`. A billable expense
 (`is_billable: 1`) needs a `customer_id`; without one the request fails with
 `400`. The CSV import applies the same amount rule.
 
+`exchange_rate` is optional and works as on
+[invoices](/api/invoices#exchange-rate). On `PUT`, leaving it out keeps the
+stored rate while the currency stays the same.
+
 ## Suggestions
 
 ```
