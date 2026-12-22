@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
@@ -1573,7 +1573,16 @@ function backupDatabase(): void {
     .replace(/:/g, "-")
     .replace(/\.\d{3}Z$/, "");
   const backupPath = `${dbPath}.backup-${timestamp}`;
-  copyFileSync(dbPath, backupPath);
+  // After a crash the newest changes are still in the -wal file, so they move
+  // into the main one before it is copied. That takes no time after a normal
+  // stop. Something else reading the database keeps them where they are.
+  const checkpoint = getDb().query("PRAGMA wal_checkpoint(TRUNCATE)").get() as { busy: number };
+  if (checkpoint.busy) {
+    rmSync(backupPath, { force: true });
+    getDb().exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}'`);
+  } else {
+    copyFileSync(dbPath, backupPath);
+  }
   logger.info({ backupPath }, "Database backup created");
 
   const dir = dirname(dbPath);
