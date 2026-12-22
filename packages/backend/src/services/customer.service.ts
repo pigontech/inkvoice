@@ -3,7 +3,7 @@ import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Customer } from "../types/customer";
 import { parseAddressList, statementRecipients } from "../utils/email-address";
-import { OPEN_AMOUNT } from "./open-amount";
+import { MONEY_CAME_IN, OPEN_AMOUNT } from "./open-amount";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 
 interface CustomerListParams {
@@ -155,8 +155,7 @@ export function getCustomer(id: string):
   const stats = db
     .query(`
     SELECT COUNT(*) as invoice_count,
-           COALESCE(SUM(CASE WHEN status IN ('paid', 'partially_paid')
-                              AND (type = 'invoice' OR type IS NULL)
+           COALESCE(SUM(CASE WHEN ${MONEY_CAME_IN}
                              THEN amount_paid * COALESCE(exchange_rate, 1) END), 0) as total_revenue,
            MAX(issue_date) as last_invoice_date,
            COALESCE(SUM(CASE WHEN status IN ('sent', 'partially_paid', 'overdue')

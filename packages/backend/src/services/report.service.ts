@@ -1,7 +1,7 @@
 import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
-import { OPEN_AMOUNT } from "./open-amount";
+import { MONEY_CAME_IN, OPEN_AMOUNT } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
 interface DateRangeParams {
@@ -152,11 +152,7 @@ export function getAgingReport() {
 
 export function getRevenueByCustomer(params: DateRangeParams) {
   const db = getDb();
-  const conditions = [
-    "i.status IN ('paid', 'partially_paid')",
-    "i.deleted_at IS NULL",
-    "(i.type = 'invoice' OR i.type IS NULL)",
-  ];
+  const conditions = [MONEY_CAME_IN, "i.deleted_at IS NULL"];
   const queryParams: string[] = [];
 
   if (params.date_from) {
@@ -201,7 +197,12 @@ export function getRevenueByProduct(params: DateRangeParams): {
   rows: ProductRevenueRow[];
 } {
   const db = getDb();
-  const conditions = ["i.status IN ('paid', 'partially_paid')", "i.deleted_at IS NULL"];
+  // A credit note takes its lines off again once it is marked as paid, as on
+  // the dashboard and in profit and loss.
+  const conditions = [
+    `(${MONEY_CAME_IN} OR (i.type = 'credit_note' AND i.status IN ('paid', 'complete')))`,
+    "i.deleted_at IS NULL",
+  ];
   const queryParams: string[] = [];
 
   if (params.date_from) {

@@ -28,6 +28,13 @@ export const OPEN_AMOUNT = `(
   FROM (SELECT i.total - COALESCE(i.amount_paid, 0) - COALESCE(i.cash_discount_applied, 0)
                - ${CREDITED_AMOUNT} AS rest))`;
 
+/**
+ * SQL for whether an invoice `i` counts as revenue: money came in on it,
+ * whatever its status is, unless it is a draft or voided.
+ */
+export const MONEY_CAME_IN = `(i.amount_paid > 0 AND i.status NOT IN ('draft', 'voided')
+  AND (i.type = 'invoice' OR i.type IS NULL))`;
+
 /** What is open on an invoice, in its own currency. */
 export function openAmount(
   invoice: Pick<Invoice, "id" | "total" | "amount_paid" | "cash_discount_applied" | "currency">,

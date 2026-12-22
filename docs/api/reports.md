@@ -38,6 +38,9 @@ GET /api/v1/reports/revenue-by-customer
 GET /api/v1/reports/revenue-by-customer/csv
 ```
 
+What was paid on each customer's invoices, in the base currency. An invoice counts once money came in,
+whatever its status is, unless it is a draft or voided.
+
 **Query Parameters:**
 
 | Parameter | Type | Description |
@@ -51,6 +54,8 @@ GET /api/v1/reports/revenue-by-customer/csv
 GET /api/v1/reports/revenue-by-product
 GET /api/v1/reports/revenue-by-product/csv
 ```
+
+The lines of the same invoices, in full and before tax, less the lines of credit notes marked as paid.
 
 **Query Parameters:**
 

@@ -29,15 +29,21 @@ they are:
 
 Breaks down total revenue by customer over a date range. Shows which clients contribute the most to your business.
 
+An invoice counts as soon as money came in on it, with the amount paid, also while it is partially
+paid or overdue. The revenue on a customer's page is counted the same way.
+
 ### Revenue by Product
 
 Breaks down total revenue by product or service. Shows which offerings generate the most income.
+
+The lines of the same invoices count here, in full and before tax, also when only a part was paid.
+The lines of a credit note come off once it is marked as paid.
 
 ## Dashboard
 
 The main dashboard provides at-a-glance metrics:
 
-- **Total revenue**: Sum of all paid invoices
+- **Total revenue**: Sum of all paid and completed invoices with their full total, less credit notes marked as paid. Partial payments are not in it, so it can differ from the revenue reports
 - **Outstanding**: What is still open (total less payments, early-payment discounts and credit notes) on sent, partially paid and overdue invoices
 - **Overdue**: The part of it past the due date
 - **Invoice counts**: By status
