@@ -74,7 +74,7 @@ Inkvoice creates XRechnung 3.0 (UBL) and ZUGFeRD / Factur-X (EN 16931 profile, P
 - Every change to the e-invoice code is checked in CI with the official KoSIT validator (XRechnung configuration 3.0.2) and Mustang. The run of 12 December 2026 accepted 28 of 28 sample files, and all 14 hybrid PDFs were valid.
 - Covered by the CI samples: 19 % and 7 % VAT, zero rated, exempt, export, not subject to VAT, intra-EU supplies of goods (delivered to the customer's address), reverse charge, Kleinunternehmer (§ 19 UStG), document discounts, credit notes, and a service date or service period.
 - Customers with a Leitweg-ID get XRechnung automatically. The e-invoice is attached to the invoice email, and the send dialog warns when it misses something.
-- The hybrid PDF's visible layer is the invoice's template when a PDF renderer (`PDF_RENDERER_URL`) is configured, so ZUGFeRD files carry your branding; without a renderer — or when it fails — the built-in layout is used.
+- With a PDF renderer configured (`PDF_RENDERER_URL`), the hybrid PDF shows your invoice template. Without one, or if it fails, Inkvoice uses its built-in layout. The CI check covers the built-in layout.
 - Received XRechnung and ZUGFeRD XML files and ZUGFeRD / Factur-X PDFs can be imported into an inbox.
 
 The validators check the file format. They are not a legal or tax certification. Details: [e-invoicing docs](https://docs.inkvoice.app/features/e-invoicing).

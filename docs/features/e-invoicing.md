@@ -116,7 +116,8 @@ GET  /api/v1/invoices/:id/einvoices/:recordId/pdf
 DELETE /api/v1/invoices/:id/einvoices/:recordId
 ```
 
-Emit returns the validation `issues`, each with a stable `code`, an English `message` and,
+Emit returns the new record's `id`, its `xml` and the validation `issues`. Download the hybrid PDF
+from `GET …/einvoices/:recordId/pdf`. Each issue has a stable `code`, an English `message` and,
 when the message quotes a value, `params` holding those values. The app shows each issue in
 the user's language by its code. `GET …/einvoice/check` returns the same issues without
 creating an e-invoice, plus the format and the file an email would attach:

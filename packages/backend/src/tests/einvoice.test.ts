@@ -141,12 +141,12 @@ describe("E-invoice emission", () => {
     expect(data.xml).toContain("CrossIndustryInvoice");
     expect(data.xml).toContain("Muster GmbH");
     expect(data.xml).toContain("DE123456789");
-    expect(data.pdf).toBeTruthy();
 
-    // JSON transport encodes the byte array as an index-keyed object.
-    const pdfArr = Array.isArray(data.pdf) ? data.pdf : Object.values(data.pdf);
-    const pdfText = new TextDecoder().decode(new Uint8Array(pdfArr as number[]));
-    expect(pdfText.includes("%PDF-")).toBe(true);
+    // The PDF's bytes are not in the JSON, they are downloaded from the record.
+    expect(data).not.toHaveProperty("pdf");
+    const pdf = await authed(`/api/v1/invoices/${invoiceId}/einvoices/${data.id}/pdf`);
+    expect(pdf.status).toBe(200);
+    expect((await pdf.text()).startsWith("%PDF-")).toBe(true);
     expect(data.issues.filter((i: any) => i.severity === "error")).toEqual([]);
     // EN 16931 profile, CII schema order: postcode first in addresses
     expect(data.xml).toContain("<ram:ID>urn:cen.eu:en16931:2017</ram:ID>");
@@ -164,7 +164,9 @@ describe("E-invoice emission", () => {
     expect(data.xml).toContain("Invoice");
     expect(data.xml).toContain("urn:oasis:names:specification:ubl");
     expect(data.xml).toContain("04011000-1234512345-06");
-    expect(data.pdf).toBeNull();
+    // XRechnung is an XML document, its record has no PDF.
+    const pdf = await authed(`/api/v1/invoices/${govInvoiceId}/einvoices/${data.id}/pdf`);
+    expect(pdf.status).toBe(404);
     // The XRechnung 3.0 CustomizationID the KoSIT validator matches on
     expect(data.xml).toContain(
       "<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>",
