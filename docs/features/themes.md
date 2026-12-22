@@ -1,6 +1,6 @@
 # Themes
 
-Inkvoice comes in three color themes. Both have a light and a dark version.
+Inkvoice comes in three color themes. All have a light and a dark version.
 
 | Theme | Look |
 |-------|------|
@@ -33,7 +33,7 @@ Your own choice is saved in the browser you made it in, so another browser or de
 
 ## Light and dark
 
-Light, dark and automatic (follow the operating system) is a separate switch at the bottom of the sidebar. It works the same with both themes.
+Light, dark and automatic (follow the operating system) is a separate switch at the bottom of the sidebar. It works the same with all themes.
 
 ## How a browser decides
 
