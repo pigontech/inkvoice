@@ -107,9 +107,10 @@ POST /api/v1/customers/batch
 ## Account Statement
 
 Generate a per-customer account statement (opening balance, invoices, payments,
-credit notes, running + closing balance, and an aging summary) as print-ready
-HTML — the same "print to PDF" model used for invoices. Amounts are consolidated
-into the business base currency via each document's exchange rate.
+early-payment discounts, credit notes, running + closing balance, and an aging
+summary) as print-ready HTML, the same "print to PDF" model used for invoices.
+Amounts are consolidated into the business base currency via each document's
+exchange rate.
 
 ```
 GET /api/v1/customers/:id/statement?from=YYYY-MM-DD&to=YYYY-MM-DD

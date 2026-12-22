@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import type { Hono } from "hono";
 import { createApp } from "../app";
-import { closeDatabase, initDatabase } from "../database/connection";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
@@ -38,6 +38,34 @@ function makeInvoice(
     items: [{ description: "Item", quantity: 1, unit_price: unitPrice }],
   });
   markSent(inv.id);
+  return inv;
+}
+
+/** An invoice settled on a day with its 2 % early-payment discount. */
+function settleWithDiscount(
+  customerId: string,
+  issueDate: string,
+  unitPrice: number,
+  paidOn: string,
+  opts: { currency?: string; exchange_rate?: number } = {},
+) {
+  const inv = createInvoice({
+    customer_id: customerId,
+    issue_date: issueDate,
+    currency: opts.currency ?? "USD",
+    exchange_rate: opts.exchange_rate,
+    cash_discount_type: "percentage",
+    cash_discount_value: 2,
+    cash_discount_days: 10,
+    items: [{ description: "Item", quantity: 1, unit_price: unitPrice }],
+  });
+  markSent(inv.id);
+  const paid = recordPayment(inv.id, {
+    amount: unitPrice * 0.98,
+    payment_date: paidOn,
+    apply_cash_discount: true,
+  });
+  if (!paid.success) throw new Error(paid.error);
   return inv;
 }
 
@@ -128,13 +156,76 @@ describe("statement balance math", () => {
   });
 });
 
-describe("aging as of the end of the period", () => {
-  const november = (customerId: string) => {
-    const data = buildStatementData(customerId, "2026-11-01", "2026-11-30");
-    if (!data) throw new Error("no data");
-    return data;
-  };
+const november = (customerId: string) => {
+  const data = buildStatementData(customerId, "2026-11-01", "2026-11-30");
+  if (!data) throw new Error("no data");
+  return data;
+};
 
+describe("an early-payment discount", () => {
+  const rows = (customerId: string) =>
+    november(customerId).lines.map((l) => [l.raw_date, l.description, l.credit, l.balance]);
+
+  test("is a line of its own, right after the payment it came with", () => {
+    const cust = createCustomer({ name: "Discount Lines Co" });
+    settleWithDiscount(cust.id, "2026-11-10", 100, "2026-11-15");
+    const other = makeInvoice(cust.id, "2026-11-10", 50);
+    recordPayment(other.id, { amount: 50, payment_date: "2026-11-15" });
+
+    expect(rows(cust.id)).toEqual([
+      ["2026-11-10", "Invoice", "", "$100.00"],
+      ["2026-11-10", "Invoice", "", "$150.00"],
+      ["2026-11-15", "Payment", "$98.00", "$52.00"],
+      ["2026-11-15", "Early payment discount", "$2.00", "$50.00"],
+      ["2026-11-15", "Payment", "$50.00", "$0.00"],
+    ]);
+    expect(november(cust.id).closing_balance_raw).toBe(0);
+  });
+
+  test("counts in the opening balance when it was taken before the period", () => {
+    const cust = createCustomer({ name: "Discount Before Co" });
+    settleWithDiscount(cust.id, "2026-10-20", 1190, "2026-10-28");
+    const data = november(cust.id);
+    expect(data.has_lines).toBe(false);
+    expect(data.opening_balance_raw).toBeCloseTo(0);
+    // Not "-$0.00".
+    expect(data.opening_balance).toBe("$0.00");
+    expect(data.closing_balance).toBe("$0.00");
+  });
+
+  test("is not taken yet when it comes after the period", () => {
+    const cust = createCustomer({ name: "Discount After Co" });
+    settleWithDiscount(cust.id, "2026-11-25", 100, "2026-12-02");
+    expect(rows(cust.id)).toEqual([["2026-11-25", "Invoice", "", "$100.00"]]);
+    expect(november(cust.id).closing_balance_raw).toBe(100);
+  });
+
+  test("is in the base currency by its invoice's rate", () => {
+    const cust = createCustomer({ name: "Discount Euro Co", language: "de-DE" });
+    settleWithDiscount(cust.id, "2026-11-10", 100, "2026-11-15", {
+      currency: "EUR",
+      exchange_rate: 1.5,
+    });
+    const discount = november(cust.id).lines[2];
+    expect(discount.description).toBe("Skonto");
+    expect(discount.credit).toContain("3,00");
+    expect(november(cust.id).closing_balance_raw).toBeCloseTo(0);
+  });
+
+  test("is dated like the invoice when its payment is gone, and leaves with a voided one", () => {
+    const cust = createCustomer({ name: "Discount Undated Co" });
+    const inv = settleWithDiscount(cust.id, "2026-11-10", 100, "2026-11-15");
+    getDb().run("DELETE FROM payments WHERE invoice_id = ?", [inv.id]);
+    expect(rows(cust.id)).toEqual([
+      ["2026-11-10", "Invoice", "", "$100.00"],
+      ["2026-11-10", "Early payment discount", "$2.00", "$98.00"],
+    ]);
+    getDb().run("UPDATE invoices SET status = 'voided' WHERE id = ?", [inv.id]);
+    expect(rows(cust.id)).toEqual([]);
+  });
+});
+
+describe("aging as of the end of the period", () => {
   test("an invoice issued after the period is left out", () => {
     const cust = createCustomer({ name: "Later Invoice Co" });
     makeInvoice(cust.id, "2026-11-10", 100);
@@ -166,30 +257,12 @@ describe("aging as of the end of the period", () => {
   });
 
   test("an early-payment discount is not debt, and one taken later was not taken yet", () => {
-    const discounted = (customerId: string, paidOn: string) => {
-      const inv = createInvoice({
-        customer_id: customerId,
-        issue_date: "2026-11-25",
-        currency: "USD",
-        cash_discount_type: "percentage",
-        cash_discount_value: 2,
-        cash_discount_days: 10,
-        items: [{ description: "Item", quantity: 1, unit_price: 100 }],
-      });
-      markSent(inv.id);
-      const paid = recordPayment(inv.id, {
-        amount: 98,
-        payment_date: paidOn,
-        apply_cash_discount: true,
-      });
-      expect(paid.success).toBe(true);
-    };
     const inTime = createCustomer({ name: "Discount Co" });
-    discounted(inTime.id, "2026-11-28");
+    settleWithDiscount(inTime.id, "2026-11-25", 100, "2026-11-28");
     expect(november(inTime.id).aging_total_raw).toBe(0);
 
     const later = createCustomer({ name: "Later Discount Co" });
-    discounted(later.id, "2026-12-02");
+    settleWithDiscount(later.id, "2026-11-25", 100, "2026-12-02");
     expect(november(later.id).closing_balance_raw).toBe(100);
     expect(november(later.id).aging_total_raw).toBe(100);
   });

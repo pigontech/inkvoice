@@ -2,7 +2,7 @@ import Mustache from "mustache";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
 import { companyAddressText } from "../utils/company-details";
-import { formatCurrency } from "../utils/currency";
+import { formatCurrency, round2 } from "../utils/currency";
 import { formatDateStr, todayIso } from "../utils/date";
 import { escapeLines, escapeMultiline, withDocumentCsp } from "../utils/html";
 import { getAllSettings } from "./settings.service";
@@ -72,7 +72,9 @@ interface DocRow {
 }
 
 interface PaymentRow {
-  payment_date: string;
+  /** Which label the line gets. */
+  kind: "payment" | "early_payment_discount";
+  date: string;
   amount: number;
   invoice_number: string;
   exchange_rate: number | null;
@@ -106,6 +108,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     invoice: "Invoice",
     credit_note: "Credit note",
     payment: "Payment",
+    early_payment_discount: "Early payment discount",
     current: "Current",
     footer_note:
       "This statement reflects activity for the selected period. Please contact us with any questions.",
@@ -133,6 +136,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     invoice: "Fatura",
     credit_note: "İade faturası",
     payment: "Ödeme",
+    early_payment_discount: "Erken ödeme indirimi",
     current: "Güncel",
     footer_note:
       "Bu özet seçilen dönemdeki hareketleri gösterir. Sorularınız için bizimle iletişime geçin.",
@@ -160,6 +164,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     invoice: "Factura",
     credit_note: "Nota de crédito",
     payment: "Pago",
+    early_payment_discount: "Descuento por pronto pago",
     current: "No vencido",
     footer_note:
       "Este extracto refleja los movimientos del período seleccionado. Contáctenos si tiene alguna pregunta.",
@@ -187,6 +192,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     invoice: "Rechnung",
     credit_note: "Gutschrift",
     payment: "Zahlung",
+    early_payment_discount: "Skonto",
     current: "Nicht fällig",
     footer_note:
       "Dieser Auszug zeigt die Bewegungen im ausgewählten Zeitraum. Bei Fragen kontaktieren Sie uns bitte.",
@@ -214,6 +220,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     invoice: "Facture",
     credit_note: "Avoir",
     payment: "Paiement",
+    early_payment_discount: "Remise pour paiement anticipé",
     current: "Non échu",
     footer_note:
       "Ce relevé reflète l'activité de la période sélectionnée. N'hésitez pas à nous contacter pour toute question.",
@@ -222,6 +229,13 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     period_range: "du {from} au {to}",
   },
 };
+
+/**
+ * SQL for the day an invoice `i` got its early-payment discount. The discount
+ * has no date of its own: it comes with the latest payment.
+ */
+export const DISCOUNT_DATE = `COALESCE(
+  (SELECT MAX(p.payment_date) FROM payments p WHERE p.invoice_id = i.id), i.issue_date)`;
 
 function agingBuckets(rows: AgingRow[], asOf: string, labels: Record<string, string>) {
   const buckets = [
@@ -266,7 +280,8 @@ export function buildStatementData(
   const langPrefix = (localeOverride || "en").slice(0, 2).toLowerCase();
   const lang = (langPrefix in LABELS ? langPrefix : "en") as keyof typeof LABELS;
   const labels = LABELS[lang];
-  const fmt = (n: number) => formatCurrency(n, currency, numberFormat, localeOverride);
+  // Rounded first, so the rest of a sum that comes to nothing is not "-$0.00".
+  const fmt = (n: number) => formatCurrency(round2(n), currency, numberFormat, localeOverride);
   const fdate = (d: string) => formatDateStr(d, dateFormat, localeOverride);
 
   // Documents (invoices + credit notes), excluding drafts and voided. Credit
@@ -282,15 +297,27 @@ export function buildStatementData(
     )
     .all(customerId) as DocRow[];
 
+  // What was paid, and right after an invoice's latest payment the discount it
+  // was settled with.
   const payments = db
     .query(
-      `SELECT p.payment_date, p.amount, i.invoice_number, i.exchange_rate
+      `SELECT 'payment' AS kind, p.payment_date AS date, p.amount, i.invoice_number,
+              i.exchange_rate, p.rowid AS position
        FROM payments p
        JOIN invoices i ON p.invoice_id = i.id
-       WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status != 'voided'
-       ORDER BY p.payment_date ASC, p.created_at ASC`,
+       WHERE i.customer_id = $customer AND i.deleted_at IS NULL AND i.status != 'voided'
+       UNION ALL
+       SELECT 'early_payment_discount', ${DISCOUNT_DATE}, i.cash_discount_applied,
+              i.invoice_number, i.exchange_rate, p.rowid
+       FROM invoices i
+       LEFT JOIN payments p ON p.rowid = (
+         SELECT l.rowid FROM payments l WHERE l.invoice_id = i.id
+         ORDER BY l.payment_date DESC, l.rowid DESC LIMIT 1)
+       WHERE i.customer_id = $customer AND i.deleted_at IS NULL
+         AND i.status NOT IN ('draft', 'voided') AND i.cash_discount_applied > 0
+       ORDER BY date, position, kind DESC`,
     )
-    .all(customerId) as PaymentRow[];
+    .all({ $customer: customerId }) as PaymentRow[];
 
   // Opening balance = everything dated strictly before `from`.
   let opening = 0;
@@ -298,7 +325,7 @@ export function buildStatementData(
     if (d.issue_date < from) opening += d.total * (d.exchange_rate || 1);
   }
   for (const p of payments) {
-    if (p.payment_date < from) opening -= p.amount * (p.exchange_rate || 1);
+    if (p.date < from) opening -= p.amount * (p.exchange_rate || 1);
   }
 
   // Period transactions, merged and date-sorted (documents before payments on
@@ -328,13 +355,13 @@ export function buildStatementData(
     });
   }
   for (const p of payments) {
-    if (p.payment_date < from || p.payment_date > to) continue;
+    if (p.date < from || p.date > to) continue;
     const base = p.amount * (p.exchange_rate || 1);
     txns.push({
-      raw_date: p.payment_date,
+      raw_date: p.date,
       sort: 1,
       reference: p.invoice_number,
-      description: labels.payment,
+      description: labels[p.kind],
       delta: -base,
       isCharge: false,
       isPayment: true,
@@ -348,7 +375,7 @@ export function buildStatementData(
   const lines: StatementLine[] = txns.map((tx) => {
     running += tx.delta;
     // Charge column shows positive debits; the credit column shows the absolute
-    // value of payments and credit notes (both reduce the balance).
+    // value of payments, discounts and credit notes (all reduce the balance).
     const charge = tx.isCharge ? fmt(tx.delta) : "";
     const credit = !tx.isCharge ? fmt(Math.abs(tx.delta)) : "";
     return {

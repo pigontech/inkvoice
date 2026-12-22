@@ -91,6 +91,21 @@ function invoice(customerId: string, issue_date: string, amount = 100, extra = {
   return inv;
 }
 
+/** An invoice of 100 settled in November with its discount of 2. */
+function settleWithDiscount(customerId: string) {
+  const inv = invoice(customerId, "2026-11-10", 100, {
+    cash_discount_type: "amount",
+    cash_discount_value: 2,
+    cash_discount_days: 10,
+  });
+  const paid = recordPayment(inv.id, {
+    amount: 98,
+    payment_date: "2026-11-12",
+    apply_cash_discount: true,
+  });
+  if (!paid.success) throw new Error(paid.error);
+}
+
 /** A customer with 100 open since 10 November. */
 function owing(name: string, data: Parameters<typeof createCustomer>[0] = {}) {
   const c = customer(name, data);
@@ -342,6 +357,14 @@ describe("who gets a statement", () => {
     expect(reached()).toEqual(["owes"]);
   });
 
+  test("open: not when the rest was the early-payment discount", async () => {
+    schedule();
+    settleWithDiscount(customer("Discounted").id);
+    await processAllStatements();
+    expect(sent).toEqual([]);
+    expect(nextRun()).toBe("2027-01-01");
+  });
+
   test("overdue: only with an invoice past its due date today", async () => {
     schedule({ statement_auto_filter: "overdue" });
     owing("Late");
@@ -381,8 +404,14 @@ describe("who gets a statement", () => {
       amount: 90,
       payment_date: "2026-11-12",
     });
+    // Only the discount makes this balance zero: the open invoice is made up for
+    // by a credit note that names no invoice.
+    const discounted = customer("Discounted");
+    settleWithDiscount(discounted.id);
+    invoice(discounted.id, "2026-11-11", 30);
+    invoice(discounted.id, "2026-11-12", -30, { type: "credit_note" });
     await processAllStatements();
-    for (const c of [euro, overpaid]) {
+    for (const c of [euro, overpaid, discounted]) {
       const closing = buildStatementData(c.id, "2026-11-01", "2026-11-30")?.closing_balance_raw;
       expect(listSentStatements(c.id).length).toBe((closing ?? 0) > 0 ? 1 : 0);
     }
