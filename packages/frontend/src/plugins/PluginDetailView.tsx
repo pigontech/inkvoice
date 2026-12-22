@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import {
   blockedChipKey,
@@ -43,6 +44,7 @@ function httpsOnly(url: string | undefined | null): string | null {
 
 export function PluginDetailView({ pluginId }: { pluginId: string }) {
   const { t } = useTranslation();
+  const plural = usePlural();
   const entries = useLocalizedEntries();
   const provenance = usePluginsStore((s) => s.provenance);
   const loaded = usePluginsStore((s) => s.loaded);
@@ -188,7 +190,7 @@ export function PluginDetailView({ pluginId }: { pluginId: string }) {
 
         {canVote(entry, egressEnabled) && (
           <div className="flex items-center justify-between border rounded-lg p-3">
-            <span className="text-sm">{t("plugins.votes_count", { count: entry.votes })}</span>
+            <span className="text-sm">{plural("plugins.votes_count", entry.votes)}</span>
             <Button size="sm" disabled={voting} onClick={() => void sendVote()}>
               <ThumbsUp className="h-4 w-4" />
               {t("plugins.vote_button")}
