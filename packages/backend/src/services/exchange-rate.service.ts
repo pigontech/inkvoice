@@ -11,6 +11,20 @@ export function getBaseCurrency(): string {
   return getSetting("base_currency") || getSetting("currency") || "USD";
 }
 
+/**
+ * The currency of a new document that names none: the customer's own, else the
+ * one the workspace bills in, else USD. An expense gives no customer: what it
+ * cost was paid to a vendor, whoever it is billed on to.
+ */
+export function newDocumentCurrency(customerId?: string | null): string {
+  const customer = customerId
+    ? (getDb().query("SELECT currency FROM customers WHERE id = ?").get(customerId) as {
+        currency: string | null;
+      } | null)
+    : null;
+  return customer?.currency || getSetting("currency") || "USD";
+}
+
 /** Whether documents in a foreign currency start with today's rate from the ECB. */
 export function isAutoFetchEnabled(): boolean {
   return getSetting("exchange_rate_auto_fetch") === "true";
@@ -155,11 +169,11 @@ export function knownRate(currency: string): number | null {
  * the same, else the known one. 1 when nobody knows.
  */
 export function resolveExchangeRate(
-  currency: string | undefined,
+  currency: string,
   given: number | undefined,
   stored?: { currency: string | null; exchange_rate: number | null },
 ): number {
-  const cur = (currency || "USD").toUpperCase();
+  const cur = currency.toUpperCase();
   if (cur === getBaseCurrency().toUpperCase()) return 1;
   if (given && given > 0) return given;
   if (stored?.exchange_rate && stored.currency?.toUpperCase() === cur) return stored.exchange_rate;

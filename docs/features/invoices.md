@@ -323,6 +323,7 @@ How the import works:
 - **Numbers, dates and status stay as they were.** Paid and partly paid invoices get a payment for the amount paid, dated on the paid date (or the due date). Cancelled, reversed and written-off invoices are imported as void, drafts as drafts, and everything else as sent.
 - **Nothing is sent or charged.** No email goes out, no e-invoice is transmitted, and late fees are never added to imported invoices. Payment reminders still follow your reminder rules for invoices that fall due after the import.
 - **Customers are matched by name**, ignoring case, and created when missing.
+- **Invoices without a currency** in the file get the customer's, or your workspace's when the customer has none.
 - **Safe to repeat.** An invoice number that already exists is skipped.
 - **Totals are checked.** An invoice whose line items don't add up to the total in the file is not imported and is listed with both amounts. Credit notes (negative amounts) are not imported.
 - Amounts may use either decimal separator (`1,234.50` or `1.234,50`). For dates like `03/04/2026`, the day/month order is read from the file, or from your date format setting when every date in the file is ambiguous.

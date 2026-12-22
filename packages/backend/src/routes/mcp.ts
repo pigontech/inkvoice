@@ -91,7 +91,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "create_invoice",
     title: "Create an invoice",
     description:
-      "Create a draft invoice for a customer. Find the customer with list_customers first. The issue date defaults to today; the due date and currency follow the workspace defaults when left out. Nothing is sent until send_invoice.",
+      "Create a draft invoice for a customer. Find the customer with list_customers first. The issue date defaults to today; the due date follows the workspace defaults when left out, the currency is then the customer's or else the workspace's. Nothing is sent until send_invoice.",
     inputSchema: {
       type: "object",
       properties: {

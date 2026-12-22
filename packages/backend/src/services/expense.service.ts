@@ -10,7 +10,7 @@ import {
   sniffUploadType,
   UPLOAD_EXTENSIONS,
 } from "../utils/uploaded-file";
-import { resolveExchangeRate } from "./exchange-rate.service";
+import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
 import { createInvoice } from "./invoice.service";
 
 interface ExpenseListParams {
@@ -258,6 +258,7 @@ export function createExpense(data: Partial<Expense>): Expense {
   const id = crypto.randomBytes(16).toString("hex");
   const amount = data.amount ?? 0;
   const { tax_id, tax_rate, tax_amount, total } = deriveTotals(amount, data.tax_id || null);
+  const currency = data.currency || newDocumentCurrency();
 
   db.run(
     `INSERT INTO expenses (id, vendor, category, description, expense_date, amount, tax_id,
@@ -274,8 +275,8 @@ export function createExpense(data: Partial<Expense>): Expense {
       tax_rate,
       tax_amount,
       total,
-      data.currency || "USD",
-      resolveExchangeRate(data.currency, data.exchange_rate),
+      currency,
+      resolveExchangeRate(currency, data.exchange_rate),
       data.receipt_reference || null,
       data.customer_id || null,
       data.is_billable ?? 0,
@@ -299,6 +300,8 @@ export function updateExpense(id: string, data: Partial<Expense>): Expense | nul
     data.receipt_reference === undefined
       ? existing.receipt_reference
       : data.receipt_reference || null;
+  // The same for the currency.
+  const currency = data.currency || existing.currency;
 
   const amount = data.amount ?? 0;
   const { tax_id, tax_rate, tax_amount, total } = deriveTotals(amount, data.tax_id || null);
@@ -318,8 +321,8 @@ export function updateExpense(id: string, data: Partial<Expense>): Expense | nul
       tax_rate,
       tax_amount,
       total,
-      data.currency || "USD",
-      resolveExchangeRate(data.currency, data.exchange_rate, existing),
+      currency,
+      resolveExchangeRate(currency, data.exchange_rate, existing),
       receiptReference,
       data.customer_id || null,
       data.is_billable ?? 0,

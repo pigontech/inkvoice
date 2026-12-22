@@ -7,6 +7,7 @@ import { earliestToday, moveWithIssueDate, todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { generateQuoteNumber } from "../utils/invoice-number";
 import { dueDateFor } from "../utils/payment-terms";
+import { newDocumentCurrency } from "./exchange-rate.service";
 import {
   createInvoice,
   entryLines,
@@ -358,7 +359,7 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
         totals.discount_amount,
         totals.total,
         data.notes || null,
-        data.currency || "USD",
+        data.currency || newDocumentCurrency(data.customer_id),
         data.locale || null,
         data.template_id || null,
         inclusive ? 1 : 0,
@@ -378,20 +379,21 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
   const db = getDb();
   const existing = db
     .query(
-      `SELECT id, status, quote_number, service_date, service_period_start, service_period_end
+      `SELECT id, status, quote_number, currency, service_date, service_period_start, service_period_end
        FROM quotes WHERE id = ? AND deleted_at IS NULL`,
     )
     .get(id) as {
     id: string;
     status: string;
     quote_number: string;
+    currency: string;
     service_date: string | null;
     service_period_start: string | null;
     service_period_end: string | null;
   } | null;
   if (!existing || existing.status !== "draft") return null;
 
-  // A body without a number keeps the stored one.
+  // A body without a number keeps the stored one, as one without a currency does.
   const quoteNumber = data.quote_number?.trim() || existing.quote_number;
 
   // The service date fields are replaced together, as on invoices: a body
@@ -434,7 +436,7 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
         totals.discount_amount,
         totals.total,
         data.notes || null,
-        data.currency || "USD",
+        data.currency || existing.currency,
         data.locale || null,
         data.template_id || null,
         inclusive ? 1 : 0,

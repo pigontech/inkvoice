@@ -96,6 +96,9 @@ placeholder and gets its number when it is sent. A number another invoice
 already has (one in the trash included) is refused with `409` and
 `code: "CONFLICT"`, with the error under `errors.invoice_number`.
 
+`currency` is optional: without it the invoice is in the customer's currency, or
+in the workspace's when the customer has none.
+
 Set `"prices_include_tax": true` when the unit prices are gross (tax
 included). The tax is then taken out of each line, so the invoice total is the
 gross amount sent, and the lines are stored and returned with their net unit
@@ -221,7 +224,8 @@ The cash-discount fields (`cash_discount_type`, `cash_discount_value`,
 `cash_discount_days`) are optional on update: a field left out of the body
 keeps its stored value, and `null` clears it.
 
-Without `exchange_rate` the invoice keeps its [rate](#exchange-rate) while the
+Without `currency` the invoice keeps its currency, also when the customer changes.
+Without `exchange_rate` it keeps its [rate](#exchange-rate) while the
 currency stays the same, and gets the new currency's when it changes.
 
 The service date (date of supply) is `service_date`, or a period from
@@ -669,7 +673,7 @@ POST /api/v1/invoices/import/preview   (multipart, field "csv")
 POST /api/v1/invoices/import
 ```
 
-The preview returns the headers, five sample rows and a `suggested_mapping` (column index to field). The import takes `{ csv, mapping, dry_run }`; run it with `dry_run: true` first. Fields: `invoice_number`, `customer_name` and `issue_date` (required), `customer_email`, `due_date`, `status`, `currency`, `description`, `quantity`, `unit_price`, `tax_rate`, `subtotal`, `tax`, `total`, `amount_paid`, `paid_date`, `notes`. Needs permission to create invoices and customers. See [Import from another app](/features/invoices#import-from-another-app).
+The preview returns the headers, five sample rows and a `suggested_mapping` (column index to field). The import takes `{ csv, mapping, dry_run }`; run it with `dry_run: true` first. Fields: `invoice_number`, `customer_name` and `issue_date` (required), `customer_email`, `due_date`, `status`, `currency`, `description`, `quantity`, `unit_price`, `tax_rate`, `subtotal`, `tax`, `total`, `amount_paid`, `paid_date`, `notes`. A row without a `currency` gets the customer's, or the workspace's when the customer has none. Needs permission to create invoices and customers. See [Import from another app](/features/invoices#import-from-another-app).
 
 ## Import a Crater or InvoiceShelf backup
 

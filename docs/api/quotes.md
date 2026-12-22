@@ -84,6 +84,9 @@ quote number pattern. A number another quote already has (one in the trash
 included) is refused with `409` and `code: "CONFLICT"`, with the error under
 `errors.quote_number`.
 
+`currency` is optional: without it the quote is in the customer's currency, or in
+the workspace's when the customer has none.
+
 Unit prices are net unless the body sets `prices_include_tax: true`; the lines
 are stored net either way, as on invoices.
 
@@ -109,8 +112,8 @@ PUT /api/v1/quotes/:id
 ```
 
 Same body as create. Only draft quotes can be edited. A body without
-`quote_number` keeps the stored number, and one without any of the service date
-fields keeps the stored dates. A body built from `GET` (which returns net
+`quote_number` or `currency` keeps the stored one, and one without any of the
+service date fields keeps the stored dates. A body built from `GET` (which returns net
 prices) can be sent back as it is; to keep a quote tax-inclusive, send the gross
 unit prices with `prices_include_tax: true`.
 

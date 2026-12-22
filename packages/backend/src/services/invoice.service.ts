@@ -27,7 +27,7 @@ import {
   priceLine,
 } from "../utils/tax-calculator";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
-import { resolveExchangeRate } from "./exchange-rate.service";
+import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
 import { removeInvoiceAttachments } from "./invoice-attachment.service";
 import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
@@ -566,6 +566,7 @@ function assertInvoiceNumberFree(invoiceNumber: string): void {
 export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
   const db = getDb();
   const ownNumber = data.invoice_number?.trim();
+  const currency = data.currency || newDocumentCurrency(data.customer_id);
 
   // Wrap in transaction for atomicity (prevents invoice number race condition)
   const id = db.transaction(() => {
@@ -607,8 +608,8 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
         totals.total,
         data.notes || null,
         data.payment_terms || null,
-        data.currency || "USD",
-        resolveExchangeRate(data.currency, data.exchange_rate),
+        currency,
+        resolveExchangeRate(currency, data.exchange_rate),
         data.locale || null,
         data.template_id || null,
         data.email_to || null,
@@ -699,8 +700,9 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
     data.cash_discount_days === undefined
       ? existing.cash_discount_days
       : (data.cash_discount_days ?? 0);
-  // The same goes for the addresses picked for it.
+  // The same goes for the addresses picked for it, and for the currency.
   const emailTo = data.email_to === undefined ? existing.email_to : data.email_to || null;
+  const currency = data.currency || existing.currency;
 
   // Wrap in transaction for atomicity
   db.transaction(() => {
@@ -735,8 +737,8 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         totals.total,
         data.notes || null,
         data.payment_terms || null,
-        data.currency || "USD",
-        resolveExchangeRate(data.currency, data.exchange_rate, existing),
+        currency,
+        resolveExchangeRate(currency, data.exchange_rate, existing),
         data.locale || null,
         data.template_id || null,
         emailTo,

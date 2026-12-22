@@ -538,12 +538,11 @@ export function createInvoiceFromUnbilled(
   const days = dayFormat(input.time_zone);
   const dayOf = (time: number) => (time > 0 ? days.format(time) : null);
 
-  // The draft starts from the same defaults as a new invoice in the form: the
-  // customer's own currency, else the default currency.
+  // The draft starts from the same defaults as a new invoice in the form.
   const settings = getAllSettings();
   const customer = db
-    .query("SELECT currency, language FROM customers WHERE id = ?")
-    .get(input.customer_id) as { currency: string | null; language: string | null } | null;
+    .query("SELECT language FROM customers WHERE id = ?")
+    .get(input.customer_id) as { language: string | null } | null;
   const defaultTax = getDefaultTaxDefinition();
 
   // Group by project + effective rate so distinct rates bill as separate lines.
@@ -607,7 +606,6 @@ export function createInvoiceFromUnbilled(
       ...service,
       payment_terms: terms,
       notes: settings.default_notes || null,
-      currency: customer?.currency || settings.currency || "USD",
       prices_include_tax: settings.prices_include_tax === "true",
       items,
     });
