@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { DatePicker } from "@/components/shared/DatePicker";
+import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCan } from "@/hooks/use-can";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { toLocalIsoDate } from "@/lib/date";
 import {
@@ -143,6 +146,8 @@ function DateRangePicker({
 
 export default function Reports() {
   const { t } = useTranslation();
+  const plural = usePlural();
+  const can = useCan();
   const navigate = useNavigate();
   const { tab: tabParam } = useParams<{ tab: string }>();
   const tab: ReportTab = isReportTab(tabParam) ? tabParam : "tax-summary";
@@ -178,6 +183,9 @@ export default function Reports() {
   const [aeSalesAccount, setAeSalesAccount] = useState("200");
   const [aeExpenseAccount, setAeExpenseAccount] = useState("400");
   const [data, setData] = useState<any>(null);
+  // The currency whose invoices without a rate get one.
+  const [rateFor, setRateFor] = useState("");
+  const [rateOpen, setRateOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -245,6 +253,9 @@ export default function Reports() {
       navigate("/reports/tax-summary", { replace: true });
     }
   }, [tabParam, navigate]);
+
+  const unrated: { currency: string; unrated_count: number }[] =
+    tab === "currency-breakdown" ? (data?.rows ?? []).filter((r: any) => r.unrated_count > 0) : [];
 
   const csvReport =
     tab === "revenue-customer"
@@ -941,6 +952,34 @@ export default function Reports() {
       {!loading && tab === "currency-breakdown" && data && (
         <Card>
           <CardContent className="pt-6">
+            {unrated.length > 0 && (
+              <div className="mb-4 space-y-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+                {unrated.map((r) => (
+                  <div
+                    key={r.currency}
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+                  >
+                    <span>
+                      {plural("reports.unrated", r.unrated_count, { currency: r.currency })}
+                    </span>
+                    {can("invoices", "update") && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="text-foreground"
+                        onClick={() => {
+                          setRateFor(r.currency);
+                          setRateOpen(true);
+                        }}
+                      >
+                        {t("reports.set_rate")}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             <Table>
               <TableHeader>
                 <TableRow>
@@ -1097,6 +1136,26 @@ export default function Reports() {
           </Card>
         </div>
       )}
+
+      <ExchangeRateDialog
+        open={rateOpen}
+        onOpenChange={setRateOpen}
+        title={t("reports.set_rate_title", { currency: rateFor })}
+        description={t("reports.set_rate_hint", { currency: rateFor })}
+        currency={rateFor}
+        baseCurrency={baseCurrency}
+        rate={1}
+        onSave={async (rate) => {
+          const { data: result } = await api.setMissingRates({
+            currency: rateFor,
+            exchange_rate: rate,
+            date_from: dateFrom || undefined,
+            date_to: dateTo || undefined,
+          });
+          toast.success(plural("reports.toast_rates_set", result.updated));
+          fetchReport();
+        }}
+      />
     </div>
   );
 }

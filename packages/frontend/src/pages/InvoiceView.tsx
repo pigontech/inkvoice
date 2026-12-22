@@ -42,6 +42,7 @@ import { TransmissionPanel } from "@/components/invoices/TransmissionPanel";
 import { WriteOffDialog } from "@/components/invoices/WriteOffDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
 import { paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
 import { RecordTags } from "@/components/shared/RecordTags";
 import { SentRemindersCard } from "@/components/shared/SentRemindersCard";
@@ -75,7 +76,7 @@ import { isInvoiceFormEditable } from "@/lib/constants";
 import { formatApiError } from "@/lib/format-api-error";
 import { toastPayment } from "@/lib/payment-confirmation";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
@@ -89,6 +90,9 @@ export default function InvoiceView({ onBack }: Props) {
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
   const franceEnabled = useSettingsStore((s) => s.settings.france_enabled === "true");
+  const baseCurrency = useSettingsStore(
+    (s) => s.settings.base_currency || s.settings.currency || "USD",
+  );
   const can = useCan();
   const { id } = useParams();
   const navigate = useNavigate();
@@ -114,6 +118,7 @@ export default function InvoiceView({ onBack }: Props) {
   const [creditNoteOpen, setCreditNoteOpen] = useState(false);
   const [writeOffOpen, setWriteOffOpen] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
+  const [rateOpen, setRateOpen] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const printIframeRef = useRef<HTMLIFrameElement>(null);
@@ -147,6 +152,10 @@ export default function InvoiceView({ onBack }: Props) {
   useEffect(() => {
     api.listTags().then((r) => setTagSuggestions(r.data.map((t) => t.name)));
   }, []);
+
+  // A credit note follows its invoice.
+  const canChangeRate =
+    can("invoices", "update") && !invoice?.deleted_at && !invoice?.reference_invoice_id;
 
   const canConsolidate =
     invoice?.status === "draft" && invoice.type === "invoice" && can("invoices", "create");
@@ -762,6 +771,29 @@ export default function InvoiceView({ onBack }: Props) {
               <span className="text-muted-foreground">{t("invoices.currency")}</span>
               <span>{invoice.currency}</span>
             </div>
+            {invoice.currency.toUpperCase() !== baseCurrency.toUpperCase() && (
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">{t("invoices.exchange_rate")}</span>
+                <span className="flex flex-wrap justify-end gap-x-3">
+                  <span
+                    className={cn("tabular-nums", invoice.exchange_rate === 1 && "text-warning")}
+                  >
+                    1 {invoice.currency} ={" "}
+                    {formatNumber(invoice.exchange_rate, { maximumFractionDigits: 6 })}{" "}
+                    {baseCurrency}
+                  </span>
+                  {canChangeRate && (
+                    <button
+                      type="button"
+                      className="font-medium text-primary hover:underline"
+                      onClick={() => setRateOpen(true)}
+                    >
+                      {t("invoices.change_rate")}
+                    </button>
+                  )}
+                </span>
+              </div>
+            )}
             {invoice.payment_terms && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("invoices.payment_terms")}</span>
@@ -1068,6 +1100,22 @@ export default function InvoiceView({ onBack }: Props) {
         invoice={invoice}
         onSuccess={fetchInvoice}
       />
+      <ExchangeRateDialog
+        open={rateOpen}
+        onOpenChange={setRateOpen}
+        title={t("invoices.exchange_rate")}
+        description={t("invoices.change_rate_hint", { number: invoice.invoice_number })}
+        currency={invoice.currency}
+        baseCurrency={baseCurrency}
+        rate={invoice.exchange_rate}
+        amount={invoice.total}
+        onSave={async (rate) => {
+          await api.setInvoiceRate(id!, rate);
+          toast.success(t("invoices.toast_rate_changed", { number: invoice.invoice_number }));
+          fetchInvoice();
+        }}
+      />
+
       <DisputeDialog
         open={disputeOpen}
         onOpenChange={setDisputeOpen}

@@ -6,7 +6,7 @@ import { getBaseCurrency } from "./exchange-rate.service";
 import { KEPT_TOTAL, MONEY_CAME_IN, OPEN_AMOUNT, SETTLED } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
-interface DateRangeParams {
+export interface DateRangeParams {
   date_from?: string;
   date_to?: string;
 }
@@ -485,7 +485,31 @@ export interface CurrencyBreakdownRow {
   base_total: number;
   /** Effective blended rate (base_total / native_total); 1 for the base currency. */
   exchange_rate: number;
+  /** How many of them count 1:1 because they have no rate; 0 for the base currency. */
+  unrated_count: number;
 }
+
+/** The invoices the breakdown by currency counts, as a WHERE clause. */
+export function issuedInvoices(period: DateRangeParams): { where: string; params: string[] } {
+  const conditions = [
+    "status NOT IN ('draft', 'voided')",
+    "deleted_at IS NULL",
+    "(type = 'invoice' OR type IS NULL)",
+  ];
+  const params: string[] = [];
+  if (period.date_from) {
+    conditions.push("issue_date >= ?");
+    params.push(period.date_from);
+  }
+  if (period.date_to) {
+    conditions.push("issue_date <= ?");
+    params.push(period.date_to);
+  }
+  return { where: `WHERE ${conditions.join(" AND ")}`, params };
+}
+
+/** An invoice in another currency counts 1:1 until someone gives it a rate. */
+export const UNRATED = "COALESCE(exchange_rate, 1) = 1";
 
 /**
  * Exposure across currencies: issued (non-draft, non-voided) invoices grouped
@@ -499,28 +523,15 @@ export function getCurrencyBreakdown(params: DateRangeParams): {
   base_total: number;
 } {
   const db = getDb();
-  const conditions = [
-    "status NOT IN ('draft', 'voided')",
-    "deleted_at IS NULL",
-    "(type = 'invoice' OR type IS NULL)",
-  ];
-  const queryParams: string[] = [];
-  if (params.date_from) {
-    conditions.push("issue_date >= ?");
-    queryParams.push(params.date_from);
-  }
-  if (params.date_to) {
-    conditions.push("issue_date <= ?");
-    queryParams.push(params.date_to);
-  }
-
-  const where = `WHERE ${conditions.join(" AND ")}`;
+  const base = getBaseCurrency();
+  const { where, params: queryParams } = issuedInvoices(params);
   const raw = db
     .query(
       `SELECT COALESCE(currency, 'USD') as currency,
               COUNT(*) as invoice_count,
               COALESCE(SUM(total), 0) as native_total,
-              COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as base_total
+              COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as base_total,
+              SUM(${UNRATED}) as unrated_count
        FROM invoices ${where}
        GROUP BY COALESCE(currency, 'USD')
        ORDER BY base_total DESC`,
@@ -529,10 +540,11 @@ export function getCurrencyBreakdown(params: DateRangeParams): {
 
   const rows: CurrencyBreakdownRow[] = raw.map((r) => ({
     ...r,
+    unrated_count: r.currency.toUpperCase() === base.toUpperCase() ? 0 : r.unrated_count,
     exchange_rate: r.native_total ? Math.round((r.base_total / r.native_total) * 1e6) / 1e6 : 1,
   }));
   const base_total = rows.reduce((sum, r) => sum + r.base_total, 0);
-  return { base_currency: getBaseCurrency(), rows, base_total };
+  return { base_currency: base, rows, base_total };
 }
 
 export interface CashFlowForecastRow {

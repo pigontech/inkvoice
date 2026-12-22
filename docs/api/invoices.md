@@ -126,6 +126,32 @@ GET /api/v1/exchange-rate/suggested?from=USD
 returns that rate as `{ "from": "USD", "to": "EUR", "rate": 0.9 }`, with `null`
 when there is none yet. It needs a token without scopes.
 
+The rate can change in every status, because it is on no document:
+
+```
+PUT /api/v1/invoices/:id/exchange-rate
+```
+
+```json
+{ "exchange_rate": 0.9 }
+```
+
+The invoice's credit notes get the same rate; a credit note has none of its own
+and answers `400`, as does an invoice in the reporting currency.
+
+```
+PUT /api/v1/invoices/exchange-rate
+```
+
+```json
+{ "currency": "USD", "exchange_rate": 0.9, "date_from": "2026-01-01", "date_to": "2026-12-31" }
+```
+
+gives one rate to the invoices in a currency that count 1:1, the ones behind
+`unrated_count` in the [report by currency](/api/reports#by-currency). The dates
+are optional. Returns how many it `updated`. Both need permission to update
+invoices.
+
 ### Recipients
 
 `email_to` says which of the customer's addresses (`email` and `extra_emails`)

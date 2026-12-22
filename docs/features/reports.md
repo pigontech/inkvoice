@@ -56,6 +56,12 @@ covers all of it.
 What was written off on an invoice comes off all of its lines in the same share.
 The lines of a credit note come off when it counts on the dashboard, see below.
 
+### By Currency
+
+Shows how much you invoiced in each currency and what that is in the reporting currency, see [Several currencies](#several-currencies).
+
+When invoices of the period have no rate, a line above the table says how many count 1:1. **Set a rate** gives all of them the same one. For rates that differ by month, choose a month as the period and repeat.
+
 ## Several Currencies
 
 Reports, the dashboard and the accounting exports add everything up in one currency, the **Reporting currency** in **Settings → General**. Every invoice and expense in another currency keeps the exchange rate it was made with, so a report about last year does not change with today's rates.
@@ -65,6 +71,8 @@ A new document starts with a rate, however it is made: in the form, from a quote
 - With **Auto-fetch rates** on, it is today's reference rate of the European Central Bank. Inkvoice asks for the rates when it starts and then every hour
 - With it off, or when the bank does not publish the currency, it is the rate of your newest invoice or expense in that currency. Nothing is fetched on its own
 - When there is none yet, it is 1, and reports count the amount 1:1. The form tells you so
+
+To correct a rate later, open the invoice and click **Change** next to **Exchange rate**. That works in every status, also on a paid invoice: the rate is on no document, so the invoice, its PDF and its e-invoice stay as they are and only reports and accounting exports change. The credit notes of the invoice get the same rate, and the activity log keeps the old one.
 
 ## Dashboard
 

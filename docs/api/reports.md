@@ -117,6 +117,46 @@ count there.
 | `from_date` | string | Start date (ISO 8601) |
 | `to_date` | string | End date (ISO 8601) |
 
+## By Currency
+
+```
+GET /api/v1/reports/currency-breakdown
+GET /api/v1/reports/currency-breakdown/csv
+```
+
+Issued invoices, without drafts and voided ones, grouped by their currency.
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `date_from` | string | Start date (ISO 8601) |
+| `date_to` | string | End date (ISO 8601) |
+
+```json
+{
+  "success": true,
+  "data": {
+    "base_currency": "EUR",
+    "rows": [
+      {
+        "currency": "USD",
+        "invoice_count": 14,
+        "native_total": 21000,
+        "base_total": 20700,
+        "exchange_rate": 0.985714,
+        "unrated_count": 12
+      }
+    ],
+    "base_total": 20700
+  }
+}
+```
+
+`exchange_rate` is the average over the row. `unrated_count` is how many of its
+invoices have no [rate](/api/invoices#exchange-rate) and therefore count 1:1; it
+is `0` in the base currency.
+
 ## Dashboard Stats
 
 ```

@@ -39,6 +39,7 @@ import {
   runInvoiceImport,
   suggestInvoiceImportMapping,
 } from "../services/invoice-import.service";
+import { setInvoiceRate, setMissingRates } from "../services/invoice-rate.service";
 import { invoiceEmailDraft, sendInvoiceEmail } from "../services/invoice-send.service";
 import { dispatchEvent } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
@@ -254,6 +255,23 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
   });
 
   return c.json({ success: true, data: { succeeded, failed: errors.length, errors } });
+});
+
+const rateSchema = z.object({ exchange_rate: z.number().positive() });
+
+const missingRatesSchema = rateSchema.extend({
+  currency: z.string().trim().length(3),
+  date_from: z.iso.date().optional(),
+  date_to: z.iso.date().optional(),
+});
+
+// One rate for all invoices that count 1:1 in Reports, By currency.
+invoices.put("/exchange-rate", requirePermission("invoices", "update"), async (c) => {
+  const { currency, exchange_rate, ...period } = missingRatesSchema.parse(
+    await c.req.json().catch(() => null),
+  );
+  const updated = setMissingRates(currency, exchange_rate, period, signedIn(c));
+  return c.json({ success: true, data: { updated } });
 });
 
 // CSV export — before parameterized routes
@@ -623,6 +641,12 @@ invoices.put("/:id", requirePermission("invoices", "update"), async (c) => {
 
 // Replace the tags on an invoice. Unlike PUT /:id this is allowed on any
 // status (a sent/paid invoice's tags stay editable) and is a full replace.
+invoices.put("/:id/exchange-rate", requirePermission("invoices", "update"), async (c) => {
+  const { exchange_rate } = rateSchema.parse(await c.req.json().catch(() => null));
+  const data = setInvoiceRate(c.req.param("id"), exchange_rate, signedIn(c));
+  return c.json({ success: true, data });
+});
+
 invoices.put("/:id/tags", requirePermission("invoices", "update"), async (c) => {
   const body = await c.req.json();
   const parsed = tagListSchema.parse(body);

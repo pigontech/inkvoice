@@ -305,6 +305,22 @@ export const api = {
     }),
   undoWriteOff: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/write-off`, { method: "DELETE" }),
+  setInvoiceRate: (id: string, exchangeRate: number) =>
+    request<{ success: boolean; data: any }>(`/invoices/${id}/exchange-rate`, {
+      method: "PUT",
+      body: JSON.stringify({ exchange_rate: exchangeRate }),
+    }),
+  /** One rate for the invoices in a currency that count 1:1 in Reports, By currency. */
+  setMissingRates: (body: {
+    currency: string;
+    exchange_rate: number;
+    date_from?: string;
+    date_to?: string;
+  }) =>
+    request<{ success: boolean; data: { updated: number } }>("/invoices/exchange-rate", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
   disputeInvoice: (id: string, note?: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/dispute`, {
       method: "POST",
