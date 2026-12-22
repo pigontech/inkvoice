@@ -12,6 +12,11 @@ export const PALETTES = [
   // `swatch` is [ground, accent], fixed colors that picture the palette in the picker.
   { id: "classic", labelKey: "header.palette_classic", swatch: ["#f9fafc", "#2571ec"] },
   { id: "highlighter", labelKey: "header.palette_highlighter", swatch: ["#f3f2ef", "#fad622"] },
+  {
+    id: "classic-high-contrast",
+    labelKey: "header.palette_classic_high_contrast",
+    swatch: ["#eaeef4", "#2571ec"],
+  },
 ] as const;
 
 export type Palette = (typeof PALETTES)[number]["id"];

@@ -69,6 +69,13 @@ describe("resolvePalette", () => {
     expect(resolvePalette(null, "highlighter")).toBe("highlighter");
   });
 
+  test("Classic (Higher Contrast) is selectable, per browser and for the install", () => {
+    expect(PALETTES.map((p) => p.id)).toContain("classic-high-contrast");
+    expect(resolvePalette("classic-high-contrast", null)).toBe("classic-high-contrast");
+    expect(resolvePalette(null, "classic-high-contrast")).toBe("classic-high-contrast");
+    expect(resolvePalette("classic", "classic-high-contrast")).toBe("classic");
+  });
+
   test("the install default applies when the browser has no pick", () => {
     expect(resolvePalette(null, "classic")).toBe("classic");
     expect(resolvePalette(null, "highlighter")).toBe("highlighter");

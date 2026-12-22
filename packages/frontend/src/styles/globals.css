@@ -476,3 +476,123 @@
 .cm-editor.cm-focused {
   outline: none;
 }
+
+/* Classic (Higher Contrast) theme, light: the Classic blue on a slate-tinted ground, with
+   clearer borders and darker secondary text, so panels, rows and inputs stand
+   apart. The fills and accent stay Classic's. Optional: picked per browser or
+   for the install; see hooks/use-palette.ts. */
+:root[data-palette="classic-high-contrast"] {
+  --background: #eaeef4;
+  --foreground: #020307;
+  --card: #ffffff;
+  --card-foreground: #020307;
+  --popover: #ffffff;
+  --popover-foreground: #020307;
+  --primary: #1a5ccb;
+  --primary-foreground: #ffffff;
+  --brand: #2571ec;
+  --brand-foreground: #ffffff;
+  --brand-hover: #1664de;
+  --brand-edge: #1664de;
+  --brand-soft: #e8f1ff;
+  --brand-tint: #ccdffe;
+  --secondary: #edf0f6;
+  --secondary-foreground: #2e333c;
+  --muted: #edf0f6;
+  --muted-foreground: #3d4452;
+  --accent: #e0e6ef;
+  --accent-foreground: #020307;
+  --destructive: #bf000f;
+  --destructive-soft: #ffe2e2;
+  --success: #056548;
+  --success-soft: #d0fae5;
+  --warning: #974400;
+  --warning-soft: #fef3c6;
+  --info: #1447e6;
+  --info-soft: #dbeafe;
+  --done: #432dd7;
+  --done-soft: #e0e7ff;
+  --border: #bcc5d3;
+  --border-strong: #8f9aac;
+  --input: #8f9aac;
+  --ring: #2571ec;
+  --chart-1: #2571ec;
+  --chart-2: oklch(0.65 0.18 160);
+  --chart-3: oklch(0.60 0.20 300);
+  --chart-4: oklch(0.70 0.16 80);
+  --chart-5: oklch(0.60 0.20 25);
+  --chart-bar: #768096;
+  --chart-bar-2: #bdc4d3;
+  --chart-now: #2571ec;
+  --chart-now-edge: #1664de;
+  --chart-grid: #d3d9e3;
+  --chart-axis: #adb1b9;
+  --chart-track: #e4e8f0;
+  --radius: 0.375rem;
+  --sidebar: #d9dfe9;
+  --sidebar-foreground: #020307;
+  --sidebar-primary: #2571ec;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #c4cede;
+  --sidebar-accent-foreground: #020307;
+  --sidebar-border: #b3bccb;
+  --sidebar-ring: #2571ec;
+}
+
+/* Classic (Higher Contrast) theme, dark: a deeper navy ground, lighter panels and borders. */
+.dark[data-palette="classic-high-contrast"] {
+  --background: #0a0e17;
+  --foreground: #eef1f7;
+  --card: #182133;
+  --card-foreground: #eef1f7;
+  --popover: #222d44;
+  --popover-foreground: #eef1f7;
+  --primary: #74a9ff;
+  --primary-foreground: #020307;
+  --brand: #2571ec;
+  --brand-foreground: #ffffff;
+  --brand-hover: #3480fc;
+  --brand-edge: #3480fc;
+  --brand-soft: #05193a;
+  --brand-tint: #0b2b5f;
+  --secondary: #222d44;
+  --secondary-foreground: #cdd4e0;
+  --muted: #222d44;
+  --muted-foreground: #aab4c6;
+  --accent: #28344f;
+  --accent-foreground: #eef1f7;
+  --destructive: #ff8588;
+  --destructive-soft: #28090f;
+  --success: #17d295;
+  --success-soft: #021a19;
+  --warning: #f9bc12;
+  --warning-soft: #261109;
+  --info: #57a2ff;
+  --info-soft: #0a1332;
+  --done: #7e88fd;
+  --done-soft: #100f2f;
+  --border: #3a4763;
+  --border-strong: #5a6a8c;
+  --input: #5a6a8c;
+  --ring: #74a9ff;
+  --chart-1: #5896fd;
+  --chart-2: oklch(0.72 0.18 160);
+  --chart-3: oklch(0.66 0.20 300);
+  --chart-4: oklch(0.76 0.15 80);
+  --chart-5: oklch(0.68 0.18 25);
+  --chart-bar: #6a758a;
+  --chart-bar-2: #353d4d;
+  --chart-now: #5896fd;
+  --chart-now-edge: #5896fd;
+  --chart-grid: #2c374f;
+  --chart-axis: #5a6a8c;
+  --chart-track: #2c374f;
+  --sidebar: #121a2a;
+  --sidebar-foreground: #eef1f7;
+  --sidebar-primary: #2571ec;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #2e3b58;
+  --sidebar-accent-foreground: #eef1f7;
+  --sidebar-border: #3a4763;
+  --sidebar-ring: #5896fd;
+}

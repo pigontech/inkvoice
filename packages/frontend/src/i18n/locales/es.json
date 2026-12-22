@@ -110,6 +110,7 @@
     "theme": "Tema",
     "palette_install": "Predeterminado ({{name}})",
     "palette_highlighter": "Highlighter",
+    "palette_classic_high_contrast": "Clásico (más contraste)",
     "palette_classic": "Clásico"
   },
   "update": {
