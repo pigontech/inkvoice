@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError } from "zod";
 import { type ErrorCode, HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
+import { requestLanguage } from "../utils/request-language";
 import { captureException } from "../utils/sentry";
 
 function zodClientSummary(issues: ZodError["issues"]): string {
@@ -43,7 +44,7 @@ export function errorHandler(err: Error, c: Context) {
     return c.json(
       {
         success: false,
-        error: err.message,
+        error: err.texts ? err.texts[requestLanguage(c)] : err.message,
         ...(err.code ? { code: err.code } : {}),
         ...(err.errors ? { errors: err.errors } : {}),
         ...(err.data ? { data: err.data } : {}),

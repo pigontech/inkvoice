@@ -469,8 +469,8 @@ export const api = {
       `/invoices/${id}/mark-paid`,
       { method: "POST", body: JSON.stringify({ send_confirmation: sendConfirmation }) },
     ),
-  /** Marks a credit note as paid, with the day its money went back to the customer and how. */
-  markRefunded: (id: string, refundedOn: string, method: string) =>
+  /** Marks a credit note as paid, with the day its money went back to the customer and how, if known. */
+  markRefunded: (id: string, refundedOn: string, method?: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/mark-paid`, {
       method: "POST",
       body: JSON.stringify({ refunded_on: refundedOn, refund_method: method }),

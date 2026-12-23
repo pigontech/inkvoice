@@ -102,6 +102,14 @@ Customer opens invoice link
 
 Online payments through the public invoice link always pay everything that is still open, less an early payment discount that can still be taken. For partial payments, use the **Record payment** action from the invoice detail page in the admin UI.
 
+## Cash
+
+Inkvoice is not a cash register. Record cash in your till or cash book first.
+
+Companies in Germany can't choose **Cash** as the method of a payment or a refund, because software that records cash sales there needs a certified security device (TSE). Once an invoice is fully paid, mark it as paid, and once a credit note is fully refunded, mark it as refunded. What was recorded as cash before stays as it is, and so do the payments that come over from [another app](../guide/migrate-from-crater.md).
+
+If no country is set, Inkvoice also refuses **Cash** when your region is Germany or your VAT ID starts with DE. If your business is elsewhere, set its country under **Settings → Business**.
+
 ## Early Payment Discount
 
 While an invoice offers an [early payment discount](./invoices.md#early-payment-discount-skonto), Stripe and PayPal take the reduced amount. The invoice link and the customer portal show both amounts and the last day.

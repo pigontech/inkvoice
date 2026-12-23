@@ -12,10 +12,12 @@ import { round2 } from "../utils/currency";
 import { HttpError } from "../utils/http-error";
 import { openStatus } from "../utils/invoice-status";
 import { logger } from "../utils/logger";
+import { refuseCash } from "../utils/payment-methods";
 import { logActivity } from "./activity.service";
 import { discountOffer, toPay } from "./discount-offer";
 import type { PaidBy } from "./invoice-paid";
 import { OPEN_AMOUNT, openAmount } from "./open-amount";
+import { getAllSettings } from "./settings.service";
 
 export interface Payment {
   id: string;
@@ -157,6 +159,8 @@ interface PaymentInput {
   /** The card fee on top of the amount, set for a gateway's payment only. */
   surcharge_amount?: number;
   surcharge_cards?: CardFeeCards;
+  /** Set for the history another app kept, which comes over as it was: no request may set it. */
+  imported?: boolean;
 }
 
 /** What a payment comes to, and the early-payment discount that goes with it. */
@@ -313,6 +317,7 @@ function bookPayment(
     };
   }
   if (data.amount <= 0) return { success: false, error: "Payment amount must be greater than 0" };
+  if (data.method === "cash" && !data.imported) refuseCash(getAllSettings());
 
   const booking = bookingFor(invoice);
   if (typeof booking === "string") return { success: false, error: booking };

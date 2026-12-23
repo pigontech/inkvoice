@@ -27,6 +27,7 @@ import { listCustomFields, updateCustomField } from "../services/custom-fields.s
 import { createWebhook } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
 import { generateInvoice, resumeRecurring } from "../services/recurring.service";
+import { updateSettings } from "../services/settings.service";
 import { getTaxComponents } from "../services/tax.service";
 import { resetEnvCache } from "../utils/env";
 import { buildZip } from "../utils/zip";
@@ -647,6 +648,33 @@ describe("synthetic backups", () => {
         .query("SELECT method, reference FROM payments WHERE invoice_id = ?")
         .get(invoiceRow("SYN3-1")!.id),
     ).toEqual({ method: "cash", reference: "SYN3-PAY1" });
+  });
+
+  test("a business in Germany, which can't record cash, keeps the cash payments of its old app", async () => {
+    updateSettings({ company_country: "DE" });
+    const zip = backup(CRATER_MIGRATIONS, {
+      invoices: [inv(1, "SYN-DE-1", { sub: 7500, total: 7500, due: 0 })],
+      invoice_items: [line(1, 1, 1, 7500)],
+      payments: [
+        {
+          id: 1,
+          payment_number: "SYN-DE-PAY1",
+          payment_date: "2026-11-10",
+          amount: 7500,
+          invoice_id: 1,
+          payment_method_id: 1,
+          customer_id: 1,
+          company_id: 1,
+        },
+      ],
+    });
+    expect((await post("", zip)).status).toBe(200);
+    updateSettings({ company_country: "" });
+    expect(
+      getDb()
+        .query("SELECT method FROM payments WHERE invoice_id = ?")
+        .get(invoiceRow("SYN-DE-1")!.id),
+    ).toEqual({ method: "cash" });
   });
 
   test("InvoiceShelf 3.x: a payment on a credit note is left out, with a warning", async () => {

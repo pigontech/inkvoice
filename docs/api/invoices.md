@@ -487,7 +487,8 @@ On a credit note this says that the money went back to the customer. No payment 
 ```
 
 `refund_method` is `bank_transfer`, `cash`, `card`, `check` or `other`, and `null` on the credit note when it
-is left out.
+is left out. `cash` is refused for a business in Germany, as for [a payment](#record-payment), with the code
+`NO_CASH_REFUND`.
 
 `refunded_on` is refused with `400` when it is in the future, before the credit note's own date, or a
 day on which the customer had less credit than what goes back, and on an invoice. With nothing to pay
@@ -974,6 +975,11 @@ invoice) or `other`. One by `credit` lowers what is open like any other, but it 
 in: revenue by customer and the accounting exports leave it out, and the
 [statement](./customers.md#account-statement) has it only as far as the customer had no credit.
 
+`cash` is refused with `400` and `NO_CASH` when the business is in Germany, and with
+`CASH_NEEDS_COUNTRY` when its country is not set but its region or VAT ID is German.
+[Why](../features/payments.md#cash). `error` says what to do instead, in the language the user picked for
+the app or else the one in `Accept-Language`.
+
 `apply_cash_discount: true` takes the early-payment discount: `amount` has to be what settles the
 invoice with it, and `payment_date` no later than the last day, else `400`. Without the field, a payment
 of exactly the reduced amount that the invoice [offers](#get-invoice), dated up to the last day, takes
@@ -1030,7 +1036,8 @@ POST /api/v1/invoices/group-payments
 ```
 
 The invoices must be open invoices of one customer in one currency, and each amount must be above 0
-and no more than the invoice's balance. Nothing is saved when one is refused (`400`, or `409` and
+and no more than the invoice's balance. `method` is as for [a single payment](#record-payment), also for
+`cash`. Nothing is saved when one is refused (`400`, or `409` and
 `PAYMENT_REFERENCE_TAKEN` with the `invoice_number` in `data` when an invoice has a payment with
 this reference already). One payment is
 saved per invoice and they share a `payment_group_id`; with a single allocation it is an ordinary

@@ -1,3 +1,5 @@
+import type { UI_LANGUAGES } from "../types/user";
+
 /**
  * Stable, machine-readable identifiers for common error categories. Routes are
  * free to ignore this and just throw with `(status, message)`, but using a code
@@ -58,6 +60,9 @@ export type ErrorCode =
   | "ENTRY_GONE"
   | "ALREADY_EXISTS"
   | "STILL_USED"
+  | "NO_CASH"
+  | "NO_CASH_REFUND"
+  | "CASH_NEEDS_COUNTRY"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {
@@ -66,6 +71,8 @@ export class HttpError extends Error {
   readonly code?: ErrorCode;
   /** What the client needs to say it in its own words, such as an amount. */
   readonly data?: Record<string, unknown>;
+  /** The message in every language of the app, for clients that show it as it is. */
+  readonly texts?: Record<(typeof UI_LANGUAGES)[number], string>;
 
   constructor(
     status: number,
@@ -73,6 +80,7 @@ export class HttpError extends Error {
     errors?: Record<string, string[]>,
     code?: ErrorCode,
     data?: Record<string, unknown>,
+    texts?: Record<(typeof UI_LANGUAGES)[number], string>,
   ) {
     super(message);
     this.name = "HttpError";
@@ -80,5 +88,6 @@ export class HttpError extends Error {
     this.errors = errors;
     this.code = code;
     this.data = data;
+    this.texts = texts;
   }
 }

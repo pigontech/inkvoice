@@ -93,6 +93,12 @@ export function formatApiError(err: unknown, t: TFunction): string {
         });
       case "CARD_FEE_CONFIRM":
         return t("card_fee.error_confirm");
+      case "NO_CASH":
+        return t("record_payment.no_cash");
+      case "NO_CASH_REFUND":
+        return t("refund.no_cash");
+      case "CASH_NEEDS_COUNTRY":
+        return t("record_payment.cash_needs_country");
       case "PAYLOAD_TOO_LARGE":
         return t("common.error_request_too_large");
       case "INTERNAL_ERROR":

@@ -984,6 +984,7 @@ class ImportRun {
         method: mapPaymentMethod(p.method),
         reference: p.number ?? undefined,
         notes: withFields(p.notes, fieldLines(p.customFields)) ?? "Imported",
+        imported: true,
       });
       if (!paid.success) {
         // The message is logged, the invoice's number only answered.

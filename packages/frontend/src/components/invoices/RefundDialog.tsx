@@ -76,7 +76,7 @@ export function RefundDialog({ open, onOpenChange, creditNote, onSuccess }: Prop
   const handleSubmit = async () => {
     setSaving(true);
     try {
-      await api.markRefunded(creditNote.id, date, method);
+      await api.markRefunded(creditNote.id, date, method || undefined);
       toast.success(t("refund.toast", { number: creditNote.invoice_number }));
       onOpenChange(false);
       onSuccess();
@@ -110,7 +110,7 @@ export function RefundDialog({ open, onOpenChange, creditNote, onSuccess }: Prop
               onChange={setDate}
             />
           </FormField>
-          <PaymentMethodField value={method} onChange={setMethod} withoutCredit />
+          <PaymentMethodField value={method} onChange={setMethod} withoutCredit refund />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>

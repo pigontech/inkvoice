@@ -23,6 +23,7 @@ import {
   isDraftNumber,
 } from "../utils/invoice-number";
 import { isItem, type LineKind, storableLines } from "../utils/line-kinds";
+import { refuseCash } from "../utils/payment-methods";
 import {
   grossUnitPrice,
   type InvoiceTotals,
@@ -63,7 +64,7 @@ import {
 } from "./payment.service";
 import { openedByPortalLink } from "./portal.service";
 import { isRepeated } from "./recurring.service";
-import { getSetting } from "./settings.service";
+import { getAllSettings, getSetting } from "./settings.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
@@ -1289,6 +1290,7 @@ export function settleInvoice(
   if ((refundedOn || refundMethod) && !isCreditNote) {
     throw new HttpError(400, "Only a credit note has a refund date and method");
   }
+  if (refundMethod === "cash") refuseCash(getAllSettings(), true);
 
   // Record a payment for the remaining balance
   const balance = openAmount(existing);
