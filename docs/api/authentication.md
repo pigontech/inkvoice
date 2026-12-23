@@ -17,6 +17,8 @@ Authenticate and receive a JWT token.
 }
 ```
 
+`username` can also be the user's email address, unless another active user has the same one.
+
 **Response:**
 
 ```json

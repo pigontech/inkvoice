@@ -2,11 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import type { Hono } from "hono";
 import { createApp } from "../app";
-import { closeDatabase, initDatabase } from "../database/connection";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { resetEnvCache } from "../utils/env";
 import { signToken, verifyToken } from "../utils/jwt";
+import { hashPassword } from "../utils/password";
 
 const TEST_DB = "./data/test-auth.db";
 let app: Hono;
@@ -126,5 +127,53 @@ describe("Auth", () => {
     const res = await app.request("/health");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("x-frame-options")).toBe("DENY");
+  });
+});
+
+describe("signing in with an email address", () => {
+  const signIn = async (username: string, password: string, path = "/api/v1/auth/login") => {
+    const res = await app.request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password, device: { name: "Phone", platform: "ios" } }),
+    });
+    const body = (await res.json()) as { data?: { user: { username: string } } };
+    return body.data?.user.username ?? res.status;
+  };
+  const addUser = async (username: string, email: string | null, active = 1) =>
+    getDb().run(
+      "INSERT INTO users (username, email, password_hash, is_active) VALUES (?, ?, ?, ?)",
+      [username, email, await hashPassword(`${username}-password`), active],
+    );
+
+  test("works for one user with that address, in any case", async () => {
+    await addUser("sam", "sam@example.com");
+    expect(await signIn("sam", "sam-password")).toBe("sam");
+    expect(await signIn("sam@example.com", "sam-password")).toBe("sam");
+    expect(await signIn(" Sam@Example.com ", "sam-password")).toBe("sam");
+    expect(await signIn("sam@example.com", "sam-password", "/api/v1/auth/device-sessions")).toBe(
+      "sam",
+    );
+    expect(await signIn("sam@example.com", "wrong")).toBe(401);
+  });
+
+  test("a username that is an address comes before another user's address", async () => {
+    await addUser("office@example.com", "someone@example.com");
+    await addUser("kim", "office@example.com");
+    expect(await signIn("office@example.com", "office@example.com-password")).toBe(
+      "office@example.com",
+    );
+    expect(await signIn("office@example.com", "kim-password")).toBe(401);
+  });
+
+  test("an address of several users belongs to nobody, one of an inactive user doesn't count", async () => {
+    await addUser("ali", "team@example.com");
+    await addUser("old", "team@example.com", 0);
+    expect(await signIn("team@example.com", "ali-password")).toBe("ali");
+    expect(await signIn("team@example.com", "old-password")).toBe(401);
+    await addUser("eda", "team@example.com");
+    expect(await signIn("team@example.com", "ali-password")).toBe(401);
+    expect(await signIn("team@example.com", "eda-password")).toBe(401);
+    expect(await signIn("ali", "ali-password")).toBe("ali");
   });
 });
