@@ -100,7 +100,8 @@ function wantsHybridPdf(format: EinvoiceFormat, settings: Record<string, string>
  * configured PDF renderer when there is one, so the ZUGFeRD file carries the
  * workspace's branding. The built-in pdf-lib layout is the default and the
  * fallback — e-invoicing never depends on the optional renderer, which may be
- * unreachable or hand back something unusable.
+ * unreachable or hand back something unusable. Either way it says what the XML
+ * says, so a payment or credit note after the invoice date is not on it.
  */
 async function buildHybridPdf(
   invoiceId: string,
@@ -109,7 +110,7 @@ async function buildHybridPdf(
 ): Promise<Uint8Array> {
   if (isPdfRendererConfigured()) {
     try {
-      const html = renderInvoiceHtml(invoiceId);
+      const html = renderInvoiceHtml(invoiceId, { asIssued: true });
       if (html) {
         return await stampRendererPdf({
           data,

@@ -455,6 +455,14 @@ await emit(
   await invoice(zugferd, smallLines(200, 2.5, vat19), inclusive),
 );
 
+// Paid after the invoice date: the amount due stays what it was.
+const paidLater = await invoice(zugferd, standard);
+await api("POST", `/api/v1/invoices/${paidLater}/payments`, {
+  amount: 500,
+  payment_date: "2026-11-10",
+});
+await emit("53-zugferd-paid-later", paidLater);
+
 closeDatabase();
 for (const f of readdirSync(outDir)) if (f.startsWith("samples.db")) rmSync(join(outDir, f));
 console.log(`Wrote ${readdirSync(outDir).length} files to ${outDir}`);

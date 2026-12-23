@@ -283,6 +283,27 @@ export function logUnrecordedGatewayPayment(details: {
   });
 }
 
+/**
+ * What was paid on an invoice when it was issued: the payments dated up to the
+ * invoice date, and the early-payment discount when no later payment can have
+ * brought it. An e-invoice says this in both of its parts, whatever came after.
+ */
+export function paidAtIssue(
+  invoice: Pick<Invoice, "id" | "issue_date" | "total" | "amount_paid" | "cash_discount_applied">,
+): Pick<Invoice, "amount_paid" | "cash_discount_applied"> & { payments: Payment[] } {
+  const payments = getDb()
+    .query(
+      `SELECT * FROM payments WHERE invoice_id = ? AND date(payment_date) <= date(?)
+       ORDER BY payment_date DESC, created_at DESC`,
+    )
+    .all(invoice.id, invoice.issue_date) as Payment[];
+  const paid = round2(payments.reduce((sum, p) => sum + p.amount, 0));
+  const discount = paid === invoice.amount_paid ? invoice.cash_discount_applied || 0 : 0;
+  // More than the total is the customer's credit and no part of this invoice.
+  const most = Math.max(0, round2(invoice.total - discount));
+  return { payments, amount_paid: Math.min(paid, most), cash_discount_applied: discount };
+}
+
 export function listPayments(invoiceId: string): Payment[] {
   const db = getDb();
   return db

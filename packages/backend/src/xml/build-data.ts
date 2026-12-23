@@ -1,6 +1,8 @@
 import { getDb } from "../database/connection";
 import { correctedInvoice } from "../services/invoice.service";
+import { paidAtIssue } from "../services/payment.service";
 import { getAllSettings } from "../services/settings.service";
+import type { Invoice } from "../types/invoice";
 import { companyBankText } from "../utils/company-details";
 import { round2 } from "../utils/currency";
 import { electronicAddress } from "../utils/electronic-address";
@@ -191,23 +193,11 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
   };
 }
 
-/**
- * What the customer had paid when the invoice was issued (BT-113): payments
- * dated up to the invoice date. Later ones stay out, so a document made again
- * after the customer paid still says what the one they received says.
- */
+/** What the customer had paid when the invoice was issued (BT-113). */
 function prepaidAmount(invoice: Record<string, unknown>): number {
   if (invoice.type === "credit_note") return 0;
-  const { paid } = getDb()
-    .query(
-      `SELECT COALESCE(SUM(amount), 0) AS paid FROM payments
-       WHERE invoice_id = ? AND date(payment_date) <= date(?)`,
-    )
-    .get(String(invoice.id), String(invoice.issue_date)) as { paid: number };
-  let prepaid = round2(paid);
-  // With no later payment, an early-payment discount was granted with these.
-  if (prepaid === invoice.amount_paid) prepaid += Number(invoice.cash_discount_applied) || 0;
-  return Math.min(round2(prepaid), Math.max(0, Number(invoice.total) || 0));
+  const { amount_paid, cash_discount_applied } = paidAtIssue(invoice as unknown as Invoice);
+  return round2(amount_paid + (cash_discount_applied || 0));
 }
 
 /** EN 16931 VAT category by rate (German 7 % is standard rated, "S"). */

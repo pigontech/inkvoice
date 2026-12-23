@@ -1,7 +1,12 @@
 import Mustache from "mustache";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
-import type { InvoiceConsolidation, InvoiceConsolidationSource, LineTax } from "../types/invoice";
+import type {
+  InvoiceConsolidation,
+  InvoiceConsolidationSource,
+  InvoiceWithItems,
+  LineTax,
+} from "../types/invoice";
 import { cashDiscountDeadline, cashDiscountOn, hasCashDiscount } from "../utils/cash-discount";
 import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
 import { formatCurrency, round2 } from "../utils/currency";
@@ -16,7 +21,7 @@ import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
-import { listPayments } from "./payment.service";
+import { listPayments, type Payment, paidAtIssue } from "./payment.service";
 import { getQuote } from "./quote.service";
 import { getAllSettings } from "./settings.service";
 import { getDefaultTemplate, getTemplate } from "./template.service";
@@ -250,9 +255,27 @@ function linesByDraft<T extends PrintedLine>(
   return [...groups].map(([heading, own]) => ({ heading, lines: own }));
 }
 
-export function buildInvoiceContext(invoiceId: string) {
-  const invoice = getInvoice(invoiceId);
-  if (!invoice) return null;
+/**
+ * An invoice as it went out: paid is what was paid by its date, and nothing
+ * that came later is on it.
+ */
+function atIssue(invoice: InvoiceWithItems): InvoiceWithItems & { payments: Payment[] } {
+  const paid = paidAtIssue(invoice);
+  const settled = paid.amount_paid + (paid.cash_discount_applied || 0);
+  const open = Math.max(0, round2(invoice.total - settled));
+  let status = invoice.status;
+  if (status !== "draft" && status !== "voided") {
+    status = settled <= 0 ? "sent" : open > 0 ? "partially_paid" : "paid";
+  }
+  // The code to pay with asks for what is open today, or it isn't there.
+  const open_amount = open === invoice.open_amount ? open : 0;
+  return { ...invoice, ...paid, status, write_off: null, open_amount };
+}
+
+export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boolean } = {}) {
+  const live = getInvoice(invoiceId);
+  if (!live) return null;
+  const invoice = options.asIssued ? atIssue(live) : { ...live, payments: listPayments(invoiceId) };
   const namesTaxes = invoice.items.some(hasCombinedTax);
 
   const settings = getAllSettings();
@@ -273,7 +296,6 @@ export function buildInvoiceContext(invoiceId: string) {
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
 
-  const payments = listPayments(invoiceId);
   const amountPaid = invoice.amount_paid || 0;
   const cashDiscountApplied = invoice.cash_discount_applied || 0;
   // A small difference written off is not asked for any more; a bad debt is.
@@ -431,7 +453,7 @@ export function buildInvoiceContext(invoiceId: string) {
       numberFormat,
       localeOverride,
     ),
-    payments: payments.map((p) => ({
+    payments: invoice.payments.map((p) => ({
       payment_date: formatDateStr(p.payment_date, dateFormat, localeOverride),
       method: p.method,
       reference: p.reference,
@@ -454,8 +476,12 @@ function injectPrintStyles(html: string): string {
   return `${styles}${html}`;
 }
 
-export function renderInvoiceHtml(invoiceId: string): string | null {
-  const context = buildInvoiceContext(invoiceId);
+/** The invoice as its template prints it: as it stands today, or `asIssued`. */
+export function renderInvoiceHtml(
+  invoiceId: string,
+  options: { asIssued?: boolean } = {},
+): string | null {
+  const context = buildInvoiceContext(invoiceId, options);
   if (!context) return null;
 
   const invoice = getInvoice(invoiceId);

@@ -118,8 +118,9 @@ What the output contains:
   date or a period: a date is sent as the actual delivery date (BT-72), a period as the
   invoicing period (BG-14). The hybrid PDF prints it too.
 - **Payments** dated up to the invoice date are sent as already paid (BT-113) and taken off the
-  amount due (BT-115), in the hybrid PDF too. A payment with a later date does not change the
-  amount due.
+  amount due (BT-115). What comes later, a payment, a credit note or a write-off, changes neither.
+  The page of the hybrid PDF says the same as its XML, also when your template prints it, so it
+  shows the invoice as it was issued. The plain invoice and the invoice link show later payments.
 
 ### Via API
 
@@ -198,7 +199,7 @@ DELETE /api/v1/einvoices/inbox/:id
 `.github/workflows/einvoice-conformance.yml` generates a set of German sample invoices with
 `scripts/einvoice-samples.ts` (19 %, 19 % + 7 %, discount, reverse charge, credit note,
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
-service period, intra-EU supply, two pages, paid in advance, small prices, quantities with three
+service period, intra-EU supply, two pages, paid in advance, paid later, small prices, quantities with three
 decimals, prices including tax, the last instalment of a quote and its credit note, a receiver ID
 with its scheme, 200 lines) and checks them with:
 
