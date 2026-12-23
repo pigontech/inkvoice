@@ -220,6 +220,22 @@ describe("suggested mapping", () => {
     });
   });
 
+  test("the invoices sheet of Akaunting's export", () => {
+    const headers =
+      "invoice_number,order_number,status,invoiced_at,due_at,amount,discount_type,discount_rate,currency_code,contact_name,contact_email,notes";
+    expect(suggestInvoiceImportMapping(headers.split(","))).toEqual({
+      "0": "invoice_number",
+      "2": "status",
+      "3": "issue_date",
+      "4": "due_date",
+      "5": "total",
+      "8": "currency",
+      "9": "customer_name",
+      "10": "customer_email",
+      "11": "notes",
+    });
+  });
+
   test("generic names, each field to one column", () => {
     const headers = [
       "Invoice #",

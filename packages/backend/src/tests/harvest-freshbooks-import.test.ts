@@ -600,6 +600,18 @@ describe("customers", () => {
     expect(customers().some((c) => c.name === "Ida Kessler" && c.email === "i@k.test")).toBe(true);
   });
 
+  test("the customers sheet of Akaunting's export", async () => {
+    const csv = file(
+      "name,email,tax_number,phone,address,country,state,zip_code,city,website,currency_code",
+      // Akaunting puts an apostrophe before a cell that starts with a plus.
+      ["Nordwind GmbH", "", "DE1", "'+49 40 1", "Hafenstr. 1", "Germany", "", "20457", "Hamburg"],
+    );
+    expect((await importFiles("customers", csv)).done.created).toBe(1);
+    expect(customers()).toMatchObject([
+      { tax_id: "DE1", phone: "+49 40 1", postal_code: "20457", city: "Hamburg", country: "DE" },
+    ]);
+  });
+
   test("two customers with one name stay two", async () => {
     const csv = [
       "name,email,city",

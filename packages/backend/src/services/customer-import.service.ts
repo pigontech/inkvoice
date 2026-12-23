@@ -144,7 +144,8 @@ export function planCustomerImport(
     const data: Partial<Record<CustomerImportField, string>> = {};
     headers.forEach((_, col) => {
       const field = mapping[String(col)];
-      const value = (cells[col] ?? "").trim();
+      // Exports put an apostrophe before what a spreadsheet would run: "'+49 40 1".
+      const value = (cells[col] ?? "").trim().replace(/^'(?=[=+@-])/, "");
       if (field && value && data[field] === undefined) data[field] = value;
     });
     // Row +2 because the header is row 1 and i starts at 0.
