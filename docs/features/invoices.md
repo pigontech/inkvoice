@@ -125,7 +125,7 @@ files, and they go when it is deleted for good.
 | **Publish** | Generates a share token and makes the invoice available via public link |
 | **Send** | Emails the invoice to the customer (requires SMTP configuration) |
 | **Mark as Sent** | Manually mark as sent without emailing |
-| **Mark as Paid** | Record a payment of what is still open. With nothing open, as after a credit note of the whole total, only the status changes |
+| **Mark as Paid** | Record a payment of what is still open. With nothing open, as after a credit note of the whole total, only the status changes. On a credit note, see [Credit notes and refunds](#credit-notes-and-refunds) |
 | **Record payment** | Record a partial payment, while something is open |
 | **Duplicate** | Create a new draft with the same line items and customer, issued today with the same time to pay |
 | **Credit Note** | Generate a credit note from the invoice |
@@ -147,6 +147,25 @@ and voiding one or moving it to the trash opens the amount again. You can also c
 a partially paid invoice, and it then becomes **Paid**. An invoice credited in full before any
 payment keeps its status, with nothing left to pay. When you delete a payment of a completed
 invoice and something is open after it, the invoice is open again too.
+
+## Credit Notes and Refunds
+
+A credit note lowers its invoice first. What the invoice did not need, because the customer had
+already paid, is credit of the customer. You see it on the customer's page, and there are two ways
+it goes:
+
+- **Used on another invoice**: record a payment there with the method **Credit**.
+- **Paid back**: send the money, then open the credit note and click **Mark as refunded**. The dialog
+  names the amount and asks for the day. Inkvoice sends no money itself.
+
+The amount is what the customer can still get for this credit note: its total, but not more than
+what the invoice was paid too much, nor than the credit the customer has left. After it, the credit
+note is **Paid** and says how much went back and when. The refund is on the
+[account statement](/features/customers#account-statements).
+
+A credit note with nothing to pay back has **Mark paid** instead, which only changes its status.
+Marking several at once records each refund with today's date. A credit note takes no payment of its
+own.
 
 ## Writing Off
 

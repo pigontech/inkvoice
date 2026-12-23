@@ -422,6 +422,8 @@
       "mark_sent_other": "¿Marcar {{count}} facturas como enviadas?",
       "mark_paid_one": "¿Marcar {{count}} factura como pagada?",
       "mark_paid_other": "¿Marcar {{count}} facturas como pagadas?",
+      "refund_one": "¿Marcar {{count}} nota de crédito como pagada?",
+      "refund_other": "¿Marcar {{count}} notas de crédito como pagadas?",
       "void_one": "¿Anular {{count}} factura?",
       "void_other": "¿Anular {{count}} facturas?",
       "write_off_one": "¿Dar de baja {{count}} factura?",
@@ -438,6 +440,8 @@
       "mark_sent_other": "{{count}} facturas marcadas como enviadas",
       "mark_paid_one": "{{count}} factura marcada como pagada",
       "mark_paid_other": "{{count}} facturas marcadas como pagadas",
+      "refund_one": "{{count}} nota de crédito marcada como pagada",
+      "refund_other": "{{count}} notas de crédito marcadas como pagadas",
       "void_one": "{{count}} factura anulada",
       "void_other": "{{count}} facturas anuladas",
       "write_off_one": "{{count}} factura dada de baja",
@@ -454,6 +458,7 @@
     "batch_confirm": {
       "mark_sent": "Cada borrador seleccionado recibe su número de factura y el estado Enviada. No se envía ningún correo.",
       "mark_paid": "Se registra en cada factura seleccionada un pago por el importe pendiente con la fecha de hoy.",
+      "refund": "En cada nota de crédito seleccionada se registra, con la fecha de hoy, lo que se devuelve al cliente. Si el importe se descontó de una factura o se usó en otra, no se devuelve nada y solo cambia el estado.",
       "void": "Las facturas anuladas se conservan en el registro, pero dejan de contar como pendientes de pago.",
       "write_off": "El importe pendiente de cada factura seleccionada se da de baja como deuda incobrable con la fecha de hoy. Se detienen los recordatorios y los recargos por demora, y las facturas dejan de contar como pendientes de cobro. Los clientes no reciben ningún mensaje y siguen debiendo el dinero."
     }
@@ -1970,6 +1975,7 @@
     "backup_warn_missing_receipt": "Recibos de gastos que no están en el zip y no se importan: {{count}}.",
     "backup_warn_merged_customers": "Los clientes con el mismo nombre pasan a ser un solo cliente: {{detail}}",
     "backup_warn_draft_with_payments": "Los borradores de factura con pagos se importan como enviados: {{detail}}",
+    "backup_warn_credit_note_payments": "Los pagos de notas de crédito no se importan. Si el dinero se devolvió al cliente, marque estas notas de crédito como pagadas: {{detail}}",
     "backup_warn_subdaily_frequency": "Las programaciones que se repiten más de una vez al día se repiten a diario en Inkvoice: {{detail}}",
     "backup_warn_recurring_count_limit": "Inkvoice termina una programación en una fecha, no tras un número de facturas. Estas reciben una fecha de fin que deja el mismo número de facturas: {{detail}}",
     "backup_warn_receipt_skipped": "Se omiten los recibos que no son JPEG, PNG, HEIC o PDF de hasta 10 MB: {{detail}}",
@@ -2290,6 +2296,13 @@
     "reason_placeholder": "Por ejemplo: devolución de mercancía o corrección de precio",
     "reason_hint": "Se imprime en la nota de crédito, bajo la referencia de la factura.",
     "total": "Total de la nota de crédito"
+  },
+  "refund": {
+    "mark": "Marcar como reembolsada",
+    "description": "Se registra que se han devuelto {{amount}} al cliente por {{number}}. Inkvoice no envía dinero.",
+    "date": "Fecha del reembolso",
+    "line": "{{amount}} reembolsados al cliente el {{date}}",
+    "toast": "{{number}} marcada como reembolsada"
   },
   "write_off": {
     "title": "Dar de baja la factura",

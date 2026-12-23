@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Customer } from "../types/customer";
+import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { parseAddressList, statementRecipients } from "../utils/email-address";
 import { freeCredit } from "./customer-account";
@@ -180,7 +181,7 @@ export function getCustomer(id: string):
     ...customer,
     ...stats,
     tags: getTagsForItem(id, "customer"),
-    available_credit: freeCredit(id, todayIso()),
+    available_credit: round2(freeCredit(id, todayIso())),
     portal_token: portal?.token ?? null,
     statement_recipients: statementRecipients(customer),
   };

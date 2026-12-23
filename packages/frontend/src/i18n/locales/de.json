@@ -422,6 +422,8 @@
       "mark_sent_other": "{{count}} Rechnungen als versendet markieren?",
       "mark_paid_one": "{{count}} Rechnung als bezahlt markieren?",
       "mark_paid_other": "{{count}} Rechnungen als bezahlt markieren?",
+      "refund_one": "{{count}} Gutschrift als bezahlt markieren?",
+      "refund_other": "{{count}} Gutschriften als bezahlt markieren?",
       "void_one": "{{count}} Rechnung stornieren?",
       "void_other": "{{count}} Rechnungen stornieren?",
       "write_off_one": "{{count}} Rechnung ausbuchen?",
@@ -438,6 +440,8 @@
       "mark_sent_other": "{{count}} Rechnungen als versendet markiert",
       "mark_paid_one": "{{count}} Rechnung als bezahlt markiert",
       "mark_paid_other": "{{count}} Rechnungen als bezahlt markiert",
+      "refund_one": "{{count}} Gutschrift als bezahlt markiert",
+      "refund_other": "{{count}} Gutschriften als bezahlt markiert",
       "void_one": "{{count}} Rechnung storniert",
       "void_other": "{{count}} Rechnungen storniert",
       "write_off_one": "{{count}} Rechnung ausgebucht",
@@ -454,6 +458,7 @@
     "batch_confirm": {
       "mark_sent": "Jeder ausgewählte Entwurf erhält seine Rechnungsnummer und den Status Versendet. Es wird keine E-Mail verschickt.",
       "mark_paid": "Für jede ausgewählte Rechnung wird eine Zahlung über den offenen Betrag mit dem heutigen Datum erfasst.",
+      "refund": "Für jede ausgewählte Gutschrift wird mit dem heutigen Datum erfasst, was an den Kunden zurückgeht. Wurde der Betrag mit einer Rechnung verrechnet, geht nichts zurück, und nur der Status ändert sich.",
       "void": "Stornierte Rechnungen bleiben erhalten, gelten aber nicht mehr als offen.",
       "write_off": "Der offene Betrag jeder ausgewählten Rechnung wird mit dem heutigen Datum als Forderungsausfall ausgebucht. Erinnerungen und Verzugsgebühren enden, und die Rechnungen zählen nicht mehr als ausstehend. Die Kunden erhalten keine Nachricht und schulden den Betrag weiterhin."
     }
@@ -1970,6 +1975,7 @@
     "backup_warn_missing_receipt": "Ausgabenbelege, die nicht in der ZIP liegen und daher nicht importiert werden: {{count}}.",
     "backup_warn_merged_customers": "Kunden mit gleichem Namen werden zu einem Kunden: {{detail}}",
     "backup_warn_draft_with_payments": "Rechnungsentwürfe mit Zahlungen werden als versendet importiert: {{detail}}",
+    "backup_warn_credit_note_payments": "Zahlungen auf Gutschriften werden nicht importiert. Wenn das Geld an den Kunden zurückging, markieren Sie diese Gutschriften als bezahlt: {{detail}}",
     "backup_warn_subdaily_frequency": "Zeitpläne, die sich mehrmals am Tag wiederholen, laufen in Inkvoice täglich: {{detail}}",
     "backup_warn_recurring_count_limit": "Inkvoice beendet einen Zeitplan an einem Datum, nicht nach einer Anzahl von Rechnungen. Diese bekommen ein Enddatum, mit dem die Anzahl gleich bleibt: {{detail}}",
     "backup_warn_receipt_skipped": "Belege, die kein JPEG, PNG, HEIC oder PDF bis 10 MB sind, werden ausgelassen: {{detail}}",
@@ -2290,6 +2296,13 @@
     "reason_placeholder": "Zum Beispiel: Warenrücksendung oder Preiskorrektur",
     "reason_hint": "Wird auf der Gutschrift unter dem Rechnungsbezug gedruckt.",
     "total": "Gutschriftsbetrag"
+  },
+  "refund": {
+    "mark": "Als erstattet markieren",
+    "description": "Damit erfassen Sie, dass {{amount}} für {{number}} an den Kunden zurückgegangen sind. Inkvoice überweist selbst kein Geld.",
+    "date": "Datum der Rückerstattung",
+    "line": "{{amount}} am {{date}} an den Kunden zurückerstattet",
+    "toast": "{{number}} als erstattet markiert"
   },
   "write_off": {
     "title": "Rechnung ausbuchen",

@@ -188,8 +188,8 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
   }
 
   const settings = getAllSettings();
-  // Tags are the business's own labels, a write-off, a dispute and the rate its
-  // reports use are its own affair, and the link may reach someone who
+  // Tags are the business's own labels, a write-off, a dispute, a refund and the
+  // rate its reports use are its own affair, and the link may reach someone who
   // shouldn't see the customer's other addresses.
   const {
     tags: _tags,
@@ -198,6 +198,9 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
     write_off: _writeOff,
     disputed_at: _disputedAt,
     dispute_note: _disputeNote,
+    refunded_amount: _refundedAmount,
+    refunded_on: _refundedOn,
+    refundable_amount: _refundableAmount,
     exchange_rate: _exchangeRate,
     ...publicInvoice
   } = invoice;

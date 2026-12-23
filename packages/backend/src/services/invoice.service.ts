@@ -26,6 +26,7 @@ import {
   netUnitPrice,
   priceLine,
 } from "../utils/tax-calculator";
+import { refundableAmount, refundFor } from "./credit-note-refund";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
 import { removeInvoiceAttachments } from "./invoice-attachment.service";
@@ -461,6 +462,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
     items,
     tax_summary: documentTaxSummary(items, invoice.discount_amount),
     open_amount: openAmount(invoice),
+    refundable_amount: refundableAmount(invoice),
     consolidation,
     tags: getTagsForItem(id, "invoice"),
     recipients: invoiceRecipients(
@@ -1037,36 +1039,35 @@ export function markPaid(id: string): InvoiceWithItems | null {
 
 /**
  * Marks an invoice paid and also returns the payment recorded for what was
- * left open, which is null when nothing was.
+ * left open, which is null when nothing was. On a credit note it records what
+ * went back to the customer instead, on a day that can be given.
  */
 export function settleInvoice(
   id: string,
+  refundedOn?: string,
 ): { invoice: InvoiceWithItems; payment: Payment | null } | null {
   const db = getDb();
   const existing = db
-    .query(
-      `SELECT id, status, total, currency, amount_paid, cash_discount_applied, write_off_kind,
-              written_off_amount
-       FROM invoices WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .get(id) as Pick<
-    Invoice,
-    | "id"
-    | "status"
-    | "total"
-    | "currency"
-    | "amount_paid"
-    | "cash_discount_applied"
-    | "write_off_kind"
-    | "written_off_amount"
-  > | null;
+    .query("SELECT * FROM invoices WHERE id = ? AND deleted_at IS NULL")
+    .get(id) as Invoice | null;
   if (existing?.status === "written_off") throw new HttpError(400, UNDO_WRITE_OFF_FIRST);
   if (!existing || !["sent", "partially_paid", "overdue"].includes(existing.status)) return null;
+  const isCreditNote = existing.type === "credit_note";
+  if (refundedOn && !isCreditNote) {
+    throw new HttpError(400, "Only a credit note has a refund date");
+  }
 
   // Record a payment for the remaining balance
   const balance = openAmount(existing);
   let payment: Payment | null = null;
-  if (balance > 0) {
+  if (isCreditNote) {
+    const refund = refundFor(existing, refundedOn);
+    db.run(
+      `UPDATE invoices SET status = 'paid', refunded_amount = ?, refunded_on = ?,
+         updated_at = datetime('now'), ${NO_DISPUTE} WHERE id = ?`,
+      [refund.amount, refund.day, id],
+    );
+  } else if (balance > 0) {
     const recorded = recordPaymentService(id, {
       amount: balance,
       payment_date: todayIso(),

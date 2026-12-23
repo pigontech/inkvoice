@@ -37,6 +37,7 @@ import { isDraftNumber, useInvoiceNumberLabel } from "@/components/invoices/Invo
 import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
+import { RefundDialog } from "@/components/invoices/RefundDialog";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { TransmissionPanel } from "@/components/invoices/TransmissionPanel";
 import { WriteOffDialog } from "@/components/invoices/WriteOffDialog";
@@ -116,6 +117,7 @@ export default function InvoiceView({ onBack }: Props) {
   // up front that it needs two; null while unknown.
   const [customerDrafts, setCustomerDrafts] = useState<number | null>(null);
   const [creditNoteOpen, setCreditNoteOpen] = useState(false);
+  const [refundOpen, setRefundOpen] = useState(false);
   const [writeOffOpen, setWriteOffOpen] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
@@ -494,11 +496,18 @@ export default function InvoiceView({ onBack }: Props) {
                   {t("invoices.record_payment")}
                 </Button>
               )}
-            {isOpen && can("invoices", "update") && (
-              <Button size="sm" onClick={handleMarkPaid}>
-                <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
-              </Button>
-            )}
+            {isOpen &&
+              can("invoices", "update") &&
+              // A credit note with something to pay back asks when that went back.
+              (invoice.refundable_amount > 0 ? (
+                <Button size="sm" onClick={() => setRefundOpen(true)}>
+                  <CheckCircle className="h-4 w-4 mr-1" /> {t("refund.mark")}
+                </Button>
+              ) : (
+                <Button size="sm" onClick={handleMarkPaid}>
+                  <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
+                </Button>
+              ))}
             {invoice.status === "paid" && can("invoices", "update") && (
               <Button size="sm" variant="outline" onClick={handleMarkComplete}>
                 <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_complete")}
@@ -955,6 +964,13 @@ export default function InvoiceView({ onBack }: Props) {
       {(peppolEnabled || franceEnabled) && (
         <TransmissionPanel invoiceId={id!} draft={invoice.status === "draft"} />
       )}
+
+      <RefundDialog
+        open={refundOpen}
+        onOpenChange={setRefundOpen}
+        creditNote={invoice}
+        onSuccess={fetchInvoice}
+      />
 
       {/* Record Payment Dialog */}
       <RecordPaymentDialog

@@ -130,13 +130,14 @@ export function recordPayment(
 
   const invoice = db
     .query(
-      `SELECT id, status, total, currency, amount_paid, issue_date, cash_discount_type,
+      `SELECT id, type, status, total, currency, amount_paid, issue_date, cash_discount_type,
               cash_discount_value, cash_discount_days, cash_discount_applied, write_off_kind,
               written_off_amount
        FROM invoices WHERE id = ? AND deleted_at IS NULL`,
     )
     .get(invoiceId) as {
     id: string;
+    type: Invoice["type"];
     status: string;
     total: number;
     currency: string;
@@ -151,6 +152,13 @@ export function recordPayment(
   } | null;
 
   if (!invoice) return { success: false, error: "Invoice not found" };
+  if (invoice.type === "credit_note") {
+    return {
+      success: false,
+      error:
+        "A credit note takes no payment. Mark it as paid once the money went back to the customer.",
+    };
+  }
   if (["draft", "voided", "complete"].includes(invoice.status)) {
     return {
       success: false,
@@ -316,6 +324,13 @@ export function deletePayment(
   }
   recalculateInvoicePayments(payment.invoice_id);
   reopenComplete(payment.invoice_id);
+  // A credit note can have payments from before refunds were kept. Without
+  // them it is open again, and nothing went back.
+  db.run(
+    `UPDATE invoices SET refunded_amount = 0, refunded_on = NULL
+     WHERE id = ? AND type = 'credit_note' AND status = 'sent'`,
+    [payment.invoice_id],
+  );
 
   return { success: true, invoiceId: payment.invoice_id };
 }

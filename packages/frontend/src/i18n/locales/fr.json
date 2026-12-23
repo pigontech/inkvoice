@@ -422,6 +422,8 @@
       "mark_sent_other": "Marquer {{count}} factures comme envoyées ?",
       "mark_paid_one": "Marquer {{count}} facture comme payée ?",
       "mark_paid_other": "Marquer {{count}} factures comme payées ?",
+      "refund_one": "Marquer {{count}} avoir comme payé ?",
+      "refund_other": "Marquer {{count}} avoirs comme payés ?",
       "void_one": "Annuler {{count}} facture ?",
       "void_other": "Annuler {{count}} factures ?",
       "write_off_one": "Passer {{count}} facture en perte ?",
@@ -438,6 +440,8 @@
       "mark_sent_other": "{{count}} factures marquées comme envoyées",
       "mark_paid_one": "{{count}} facture marquée comme payée",
       "mark_paid_other": "{{count}} factures marquées comme payées",
+      "refund_one": "{{count}} avoir marqué comme payé",
+      "refund_other": "{{count}} avoirs marqués comme payés",
       "void_one": "{{count}} facture annulée",
       "void_other": "{{count}} factures annulées",
       "write_off_one": "{{count}} facture passée en perte",
@@ -454,6 +458,7 @@
     "batch_confirm": {
       "mark_sent": "Chaque brouillon sélectionné reçoit son numéro de facture et le statut Envoyée. Aucun e-mail n'est envoyé.",
       "mark_paid": "Un paiement du montant restant, daté d'aujourd'hui, est enregistré sur chaque facture sélectionnée.",
+      "refund": "Pour chaque avoir sélectionné, ce qui est rendu au client est enregistré à la date d'aujourd'hui. Si le montant a été déduit d'une facture ou utilisé sur une autre, rien n'est rendu et seul le statut change.",
       "void": "Les factures annulées restent enregistrées mais ne sont plus considérées comme dues.",
       "write_off": "Le montant restant de chaque facture sélectionnée est passé en perte comme créance irrécouvrable, à la date d'aujourd'hui. Les rappels et les pénalités de retard s'arrêtent, et les factures ne comptent plus dans l'encours. Les clients ne reçoivent aucun message et doivent toujours l'argent."
     }
@@ -1970,6 +1975,7 @@
     "backup_warn_missing_receipt": "Justificatifs de dépenses absents du zip, non importés : {{count}}.",
     "backup_warn_merged_customers": "Les clients portant le même nom deviennent un seul client : {{detail}}",
     "backup_warn_draft_with_payments": "Les brouillons de facture avec paiements sont importés comme envoyés : {{detail}}",
+    "backup_warn_credit_note_payments": "Les paiements sur des avoirs ne sont pas importés. Si l'argent a été rendu au client, marquez ces avoirs comme payés : {{detail}}",
     "backup_warn_subdaily_frequency": "Les planifications répétées plusieurs fois par jour deviennent quotidiennes dans Inkvoice : {{detail}}",
     "backup_warn_recurring_count_limit": "Inkvoice termine une planification à une date, pas après un nombre de factures. Celles-ci reçoivent une date de fin qui laisse le même nombre de factures : {{detail}}",
     "backup_warn_receipt_skipped": "Les justificatifs qui ne sont pas un JPEG, PNG, HEIC ou PDF de 10 Mo maximum sont ignorés : {{detail}}",
@@ -2290,6 +2296,13 @@
     "reason_placeholder": "Par exemple : retour de marchandise ou correction de prix",
     "reason_hint": "Imprimé sur l'avoir, sous la référence de la facture.",
     "total": "Total de l'avoir"
+  },
+  "refund": {
+    "mark": "Marquer comme remboursé",
+    "description": "Ceci enregistre que {{amount}} ont été rendus au client pour {{number}}. Inkvoice n'envoie pas d'argent.",
+    "date": "Date du remboursement",
+    "line": "{{amount}} remboursés au client le {{date}}",
+    "toast": "{{number}} marqué comme remboursé"
   },
   "write_off": {
     "title": "Passer la facture en perte",

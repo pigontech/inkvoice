@@ -51,6 +51,9 @@ export interface Invoice {
   /** Since when the customer contests the invoice (ISO date), null when they don't. */
   disputed_at: string | null;
   dispute_note: string | null;
+  /** On a credit note: what went back to the customer, and the day it did (ISO date). */
+  refunded_amount: number;
+  refunded_on: string | null;
   total: number;
   amount_paid: number;
   notes: string | null;
@@ -153,6 +156,8 @@ export interface InvoiceWithItems extends WithWriteOff {
    * off and issued credit notes (see `openAmount`).
    */
   open_amount: number;
+  /** What marking a credit note as paid now records as paid back (see `refundableAmount`). */
+  refundable_amount: number;
   /** The number of the invoice a credit note corrects. */
   reference_invoice_number: string | null;
   /** Who its emails go to (see `invoiceRecipients`). */

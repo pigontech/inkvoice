@@ -422,6 +422,8 @@
       "mark_sent_other": "{{count}} fatura gönderildi olarak işaretlensin mi?",
       "mark_paid_one": "{{count}} fatura ödendi olarak işaretlensin mi?",
       "mark_paid_other": "{{count}} fatura ödendi olarak işaretlensin mi?",
+      "refund_one": "{{count}} alacak dekontu ödendi olarak işaretlensin mi?",
+      "refund_other": "{{count}} alacak dekontu ödendi olarak işaretlensin mi?",
       "void_one": "{{count}} fatura iptal edilsin mi?",
       "void_other": "{{count}} fatura iptal edilsin mi?",
       "write_off_one": "{{count}} fatura kayıttan düşülsün mü?",
@@ -438,6 +440,8 @@
       "mark_sent_other": "{{count}} fatura gönderildi olarak işaretlendi",
       "mark_paid_one": "{{count}} fatura ödendi olarak işaretlendi",
       "mark_paid_other": "{{count}} fatura ödendi olarak işaretlendi",
+      "refund_one": "{{count}} alacak dekontu ödendi olarak işaretlendi",
+      "refund_other": "{{count}} alacak dekontu ödendi olarak işaretlendi",
       "void_one": "{{count}} fatura iptal edildi",
       "void_other": "{{count}} fatura iptal edildi",
       "write_off_one": "{{count}} fatura kayıttan düşüldü",
@@ -454,6 +458,7 @@
     "batch_confirm": {
       "mark_sent": "Seçilen her taslak fatura numarasını ve Gönderildi durumunu alır. E-posta gönderilmez.",
       "mark_paid": "Seçilen her faturaya, açık tutar için bugün tarihli bir ödeme kaydedilir.",
+      "refund": "Seçilen her alacak dekontu için müşteriye geri ödenen tutar bugünün tarihiyle kaydedilir. Tutar bir faturaya sayıldıysa veya bir faturada kullanıldıysa geri ödeme olmaz, yalnızca durum değişir.",
       "void": "İptal edilen faturalar kayıtlarda kalır ancak artık borç olarak sayılmaz.",
       "write_off": "Seçilen her faturanın açık tutarı, bugünün tarihiyle tahsil edilemeyen alacak olarak kayıttan düşülür. Hatırlatmalar ve gecikme ücretleri durur, faturalar artık açık bakiyeye sayılmaz. Müşterilere mesaj gitmez ve borçları devam eder."
     }
@@ -1970,6 +1975,7 @@
     "backup_warn_missing_receipt": "Zip dosyasında olmadığı için içe aktarılmayan gider fişleri: {{count}}.",
     "backup_warn_merged_customers": "Aynı adlı müşteriler tek müşteri olur: {{detail}}",
     "backup_warn_draft_with_payments": "Ödemesi olan taslak faturalar gönderilmiş olarak içe aktarılır: {{detail}}",
+    "backup_warn_credit_note_payments": "Alacak dekontlarındaki ödemeler içe aktarılmaz. Para müşteriye geri gittiyse bu alacak dekontlarını ödendi olarak işaretleyin: {{detail}}",
     "backup_warn_subdaily_frequency": "Günde birden fazla tekrarlanan zamanlamalar Inkvoice'ta her gün tekrarlanır: {{detail}}",
     "backup_warn_recurring_count_limit": "Inkvoice bir zamanlamayı fatura sayısına göre değil, bir tarihte bitirir. Bunlara aynı sayıda fatura kalacak şekilde bir bitiş tarihi verilir: {{detail}}",
     "backup_warn_receipt_skipped": "JPEG, PNG, HEIC veya en fazla 10 MB PDF olmayan fişler dışarıda bırakılır: {{detail}}",
@@ -2290,6 +2296,13 @@
     "reason_placeholder": "Örneğin: iade edilen ürünler veya fiyat düzeltmesi",
     "reason_hint": "Alacak dekontunda fatura referansının altında yazdırılır.",
     "total": "Alacak dekontu toplamı"
+  },
+  "refund": {
+    "mark": "Geri ödendi işaretle",
+    "description": "{{number}} için müşteriye {{amount}} geri ödendiği kaydedilir. Inkvoice kendisi para göndermez.",
+    "date": "Geri ödeme tarihi",
+    "line": "{{amount}}, {{date}} tarihinde müşteriye geri ödendi",
+    "toast": "{{number}} geri ödendi olarak işaretlendi"
   },
   "write_off": {
     "title": "Faturayı kayıttan düş",

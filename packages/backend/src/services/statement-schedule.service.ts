@@ -157,13 +157,16 @@ const CLOSING_BALANCE = `(
   - (SELECT COALESCE(SUM(p.amount * ${RATE}), 0) FROM payments p
      JOIN invoices i ON p.invoice_id = i.id
      WHERE i.customer_id = c.id AND i.deleted_at IS NULL
-       AND i.status != 'voided' AND p.payment_date <= $to)
+       AND i.status != 'voided' AND i.type IS NOT 'credit_note' AND p.payment_date <= $to)
   - (SELECT COALESCE(SUM(i.cash_discount_applied * ${RATE}), 0) FROM invoices i
      WHERE i.customer_id = c.id AND i.deleted_at IS NULL
        AND i.status NOT IN ('draft', 'voided') AND ${DISCOUNT_DATE} <= $to)
   - (SELECT COALESCE(SUM(${SMALL_DIFFERENCE} * ${RATE}), 0) FROM invoices i
      WHERE i.customer_id = c.id AND i.deleted_at IS NULL
-       AND i.status NOT IN ('draft', 'voided') AND i.written_off_at <= $to))`;
+       AND i.status NOT IN ('draft', 'voided') AND i.written_off_at <= $to)
+  + (SELECT COALESCE(SUM(i.refunded_amount * ${RATE}), 0) FROM invoices i
+     WHERE i.customer_id = c.id AND i.deleted_at IS NULL
+       AND i.status NOT IN ('draft', 'voided') AND i.refunded_on <= $to))`;
 
 /**
  * Whether a customer used credit on an invoice. How much of it lowers the
@@ -173,7 +176,7 @@ const CLOSING_BALANCE = `(
 const USED_CREDIT = `EXISTS (
   SELECT 1 FROM payments p JOIN invoices i ON p.invoice_id = i.id
   WHERE i.customer_id = c.id AND i.deleted_at IS NULL AND i.status != 'voided'
-    AND p.method = 'credit' AND p.payment_date <= $to)`;
+    AND i.type IS NOT 'credit_note' AND p.method = 'credit' AND p.payment_date <= $to)`;
 
 const OWES = `(${USED_CREDIT} OR ${CLOSING_BALANCE} > 0.005)`;
 
@@ -199,11 +202,12 @@ const FILTER_SQL: Record<StatementFilter, string> = {
       SELECT 1 FROM invoices i
       WHERE i.customer_id = c.id AND i.deleted_at IS NULL
         AND i.status NOT IN ('draft', 'voided') AND ${GIVES_REASON}
-        AND i.issue_date BETWEEN $from AND $to)
+        AND (i.issue_date BETWEEN $from AND $to OR i.refunded_on BETWEEN $from AND $to))
     OR EXISTS (
       SELECT 1 FROM payments p JOIN invoices i ON p.invoice_id = i.id
       WHERE i.customer_id = c.id AND i.deleted_at IS NULL
-        AND i.status != 'voided' AND ${GIVES_REASON} AND p.method IS NOT 'credit'
+        AND i.status != 'voided' AND i.type IS NOT 'credit_note' AND ${GIVES_REASON}
+        AND p.method IS NOT 'credit'
         AND p.payment_date BETWEEN $from AND $to))`,
 };
 

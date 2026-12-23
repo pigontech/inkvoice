@@ -303,8 +303,107 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 53", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(53);
+  test("migrations reach version 54", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(54);
+  });
+
+  test("version 54 puts on paid credit notes what the customer had too much, and when it went back", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      ALTER TABLE invoices DROP COLUMN refunded_amount;
+      ALTER TABLE invoices DROP COLUMN refunded_on;
+      DELETE FROM schema_migrations WHERE version >= 54;
+    `);
+    const customer = (id: string) =>
+      db.run("INSERT INTO customers (id, name) VALUES (?, ?)", [id, id]);
+    /** An invoice, or a credit note when its total is negative. */
+    const document = (id: string, customerId: string, total: number, extra: object = {}) => {
+      const row = {
+        id,
+        invoice_number: id,
+        customer_id: customerId,
+        type: total < 0 ? "credit_note" : "invoice",
+        status: "paid",
+        issue_date: "2026-03-01",
+        updated_at: "2026-06-30 12:00:00",
+        total,
+        ...extra,
+      };
+      db.run(
+        `INSERT INTO invoices (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => "?")})`,
+        Object.values(row),
+      );
+    };
+    const pay = (id: string, amount: number, date: string, method = "bank_transfer") => {
+      db.run(
+        "INSERT INTO payments (id, invoice_id, amount, payment_date, method) VALUES (?, ?, ?, ?, ?)",
+        [crypto.randomUUID(), id, amount, date, method],
+      );
+      db.run("UPDATE invoices SET amount_paid = amount_paid + ? WHERE id = ?", [amount, id]);
+    };
+    const logPaid = (id: string, at: string) =>
+      db.run(
+        `INSERT INTO activity_log (id, action, resource_type, resource_id, created_at)
+         VALUES (?, 'paid', 'invoice', ?, ?)`,
+        [crypto.randomUUID(), id, at],
+      );
+
+    // Paid and credited in full, marked as paid by hand: the day from the log.
+    customer("full");
+    document("I1", "full", 100);
+    pay("I1", 100, "2026-03-02");
+    document("C1", "full", -100, { reference_invoice_id: "I1", issue_date: "2026-03-10" });
+    logPaid("C1", "2026-03-12 09:00:00");
+    // Never paid, so the invoice needed all of it.
+    customer("needed");
+    document("I2", "needed", 100, { status: "sent" });
+    document("C2", "needed", -100, { reference_invoice_id: "I2" });
+    logPaid("C2", "2026-03-12 09:00:00");
+    // Two credit notes share the 50 the invoice has too much. Nothing in the
+    // log, so the day is that of the last change, but not before its own.
+    customer("shared");
+    document("I3", "shared", 100);
+    pay("I3", 50, "2026-03-02");
+    document("C4", "shared", -60, { reference_invoice_id: "I3", issue_date: "2026-07-02" });
+    document("C3", "shared", -40, {
+      reference_invoice_id: "I3",
+      issue_date: "2026-03-10",
+      status: "complete",
+    });
+    // Used on another invoice, all but 20 of it.
+    customer("used");
+    document("C5", "used", -100, { exchange_rate: 0.5 });
+    document("I5", "used", 200, { status: "partially_paid" });
+    pay("I5", 40, "2026-04-02", "credit");
+    // A payment on the credit note says when.
+    customer("payment");
+    document("I6", "payment", 80);
+    pay("I6", 80, "2026-03-02");
+    document("C6", "payment", -80, { reference_invoice_id: "I6", issue_date: "2026-03-10" });
+    pay("C6", 30, "2026-03-20");
+    pay("C6", 50, "2026-03-15", "credit");
+    logPaid("C6", "2026-04-01 09:00:00");
+    // Still open, voided or in the trash: nothing.
+    customer("other");
+    document("C7", "other", -10, { status: "sent" });
+    document("C8", "other", -10, { status: "voided" });
+    document("C9", "other", -10, { deleted_at: "2026-03-03" });
+
+    runWith(db, () => runMigrations());
+    expect(
+      db
+        .query(
+          `SELECT id, refunded_amount, refunded_on FROM invoices
+           WHERE refunded_amount != 0 OR refunded_on IS NOT NULL ORDER BY id`,
+        )
+        .values(),
+    ).toEqual([
+      ["C1", 100, "2026-03-12"],
+      ["C3", 40, "2026-06-30"],
+      ["C4", 10, "2026-07-02"],
+      ["C5", 20, "2026-06-30"],
+      ["C6", 80, "2026-03-20"],
+    ]);
   });
 
   test("version 51 adds the invoice files to an install that has invoices", () => {

@@ -1,5 +1,4 @@
 import { getDb } from "../database/connection";
-import { round2 } from "../utils/currency";
 import { SMALL_DIFFERENCE } from "./open-amount";
 
 // A customer's account: everything that moves the balance, in the order of the
@@ -14,9 +13,18 @@ import { SMALL_DIFFERENCE } from "./open-amount";
 // not free. The rest of the payment has no source in Inkvoice and lowers the
 // balance, as credit taken over from another tool does. So the balance is
 // always what is open on the invoices less the free credit.
+//
+// What went back to the customer for a credit note takes free credit too. A
+// payment on a credit note, which could be recorded once, is not on the account.
 
 export interface AccountEntry {
-  kind: "invoice" | "credit_note" | "payment" | "early_payment_discount" | "balance_adjustment";
+  kind:
+    | "invoice"
+    | "credit_note"
+    | "payment"
+    | "early_payment_discount"
+    | "balance_adjustment"
+    | "refund";
   date: string;
   /** The number of the document, or of the invoice it is about. */
   number: string;
@@ -33,7 +41,7 @@ interface AccountRow {
   /** In the document's currency, with the sign it has on the balance. */
   amount: number;
   exchange_rate: number | null;
-  /** The invoice it is about; null for a credit note that has none. */
+  /** The invoice it is about; null for a refund, and for a credit note that has none. */
   invoice_id: string | null;
   by_credit: number;
 }
@@ -52,8 +60,9 @@ const LATEST_PAYMENT = `p.rowid = (
 
 // Drafts and voided documents are not on the account. Of one day the documents
 // come first, then what was paid, and right after an invoice's latest payment
-// the discount it was settled with. A small difference written off closes the
-// balance on its own date. A bad debt is still owed, so it is not here.
+// the discount it was settled with, and last what was paid back. A small
+// difference written off closes the balance on its own date. A bad debt is
+// still owed, so it is not here.
 const ACCOUNT = `
   SELECT IIF(i.type = 'credit_note', 'credit_note', 'invoice') AS kind, i.issue_date AS date,
          i.invoice_number AS number, i.total AS amount, i.exchange_rate,
@@ -70,6 +79,7 @@ const ACCOUNT = `
   FROM payments p
   JOIN invoices i ON p.invoice_id = i.id
   WHERE i.customer_id = $customer AND i.deleted_at IS NULL AND i.status != 'voided'
+    AND i.type IS NOT 'credit_note'
   UNION ALL
   SELECT 'early_payment_discount', ${DISCOUNT_DATE}, i.invoice_number, -i.cash_discount_applied,
          i.exchange_rate, i.id, 0, 1, NULL, p.rowid
@@ -84,6 +94,12 @@ const ACCOUNT = `
   LEFT JOIN payments p ON ${LATEST_PAYMENT}
   WHERE i.customer_id = $customer AND i.deleted_at IS NULL
     AND i.status NOT IN ('draft', 'voided') AND ${SMALL_DIFFERENCE} > 0
+  UNION ALL
+  SELECT 'refund', i.refunded_on, i.invoice_number, i.refunded_amount, i.exchange_rate, NULL, 0, 2,
+         NULL, i.rowid
+  FROM invoices i
+  WHERE i.customer_id = $customer AND i.deleted_at IS NULL
+    AND i.status NOT IN ('draft', 'voided') AND i.refunded_amount > 0
   ORDER BY date, step, created_at, position, kind DESC`;
 
 /** Everything on a customer's account, oldest first. */
@@ -135,5 +151,5 @@ export function freeCredit(customerId: string, day: string): number {
   const entries = customerAccount(customerId);
   const now = entries.findLast((entry) => entry.date <= day)?.free ?? 0;
   const later = entries.filter((entry) => entry.date > day).map((entry) => entry.free);
-  return Math.max(0, round2(Math.min(now, ...later)));
+  return Math.max(0, Math.min(now, ...later));
 }

@@ -189,6 +189,11 @@ marked as [disputed](#dispute), or `null`, and `dispute_note` the note. The list
 public invoice does not.
 
 A credit note has the invoice it corrects as `reference_invoice_id` and `reference_invoice_number`.
+`refunded_amount` is what went back to the customer for it, in its currency, and `refunded_on` the day,
+or `0` and `null`. `refundable_amount` is what [marking it as paid](#mark-as-paid) would record now: its
+total, but not more than what its invoice has too much and its other credit notes did not pay back, nor
+than the credit the customer has left. All three are `0` or `null` on an invoice. The list has the first
+two, the public invoice has none of them.
 
 Each line has `taxes`: every tax it carries, as `{ tax_id, tax_name, tax_rate,
 tax_amount }`. That is one entry for a line with one tax, one per tax for a
@@ -349,6 +354,17 @@ open, only the status changes.
 ```
 
 `send_confirmation` works as for [Record Payment](#record-payment).
+
+On a credit note this says that the money went back to the customer. No payment is recorded. Its
+`refundable_amount` becomes the `refunded_amount`, with today's date or the one in the body:
+
+```json
+{ "refunded_on": "2026-01-22" }
+```
+
+`refunded_on` is refused with `400` when it is in the future, before the credit note's own date, or a
+day on which the customer had less credit than what goes back, and on an invoice. With nothing to pay
+back, only the status changes.
 
 ## Mark as Sent
 
@@ -589,6 +605,9 @@ invoice) or `other`. One by `credit` lowers what is open like any other, but it 
 in: revenue by customer and the accounting exports leave it out, and the
 [statement](./customers.md#account-statement) has it only as far as the customer had no credit.
 
+A payment for a credit note is refused with `400`. [Mark it as paid](#mark-as-paid) once the money went
+back to the customer.
+
 `send_confirmation` decides whether the customer gets a
 [payment confirmation](../features/payments.md#payment-confirmations) by email:
 
@@ -712,7 +731,8 @@ POST /api/v1/invoices/batch
 `action` is `delete`, `mark-paid`, `mark-sent`, `void` or `write-off`, which writes off as a bad
 debt with today's date. With `mark-paid`, `send_confirmation` decides as for [Record
 Payment](#record-payment) whether the customers get a payment confirmation. The emails go out in the
-background, one after the other.
+background, one after the other. Credit notes marked as paid get their
+[refund](#mark-as-paid) with today's date.
 
 ## Trash
 

@@ -96,6 +96,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     payment: "Payment",
     early_payment_discount: "Early payment discount",
     balance_adjustment: "Balance adjustment",
+    refund: "Refund",
     current: "Current",
     footer_note:
       "This statement reflects activity for the selected period. Please contact us with any questions.",
@@ -125,6 +126,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     payment: "Ödeme",
     early_payment_discount: "Erken ödeme indirimi",
     balance_adjustment: "Bakiye düzeltmesi",
+    refund: "Geri ödeme",
     current: "Güncel",
     footer_note:
       "Bu özet seçilen dönemdeki hareketleri gösterir. Sorularınız için bizimle iletişime geçin.",
@@ -154,6 +156,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     payment: "Pago",
     early_payment_discount: "Descuento por pronto pago",
     balance_adjustment: "Ajuste de saldo",
+    refund: "Reembolso",
     current: "No vencido",
     footer_note:
       "Este extracto refleja los movimientos del período seleccionado. Contáctenos si tiene alguna pregunta.",
@@ -183,6 +186,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     payment: "Zahlung",
     early_payment_discount: "Skonto",
     balance_adjustment: "Ausgleich Restbetrag",
+    refund: "Rückerstattung",
     current: "Nicht fällig",
     footer_note:
       "Dieser Auszug zeigt die Bewegungen im ausgewählten Zeitraum. Bei Fragen kontaktieren Sie uns bitte.",
@@ -212,6 +216,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     payment: "Paiement",
     early_payment_discount: "Remise pour paiement anticipé",
     balance_adjustment: "Ajustement du solde",
+    refund: "Remboursement",
     current: "Non échu",
     footer_note:
       "Ce relevé reflète l'activité de la période sélectionnée. N'hésitez pas à nous contacter pour toute question.",
@@ -295,9 +300,10 @@ export function buildStatementData(
     }
     // Credit the customer had was only moved to an invoice.
     if (entry.kind === "payment" && entry.change === 0) continue;
-    // Charge column shows positive debits; the credit column shows the absolute
-    // value of payments, discounts, write-offs and credit notes (all reduce the balance).
-    const isCharge = entry.kind === "invoice";
+    // Charge column shows positive debits, a refund among them; the credit column
+    // shows the absolute value of payments, discounts, write-offs and credit notes
+    // (all reduce the balance).
+    const isCharge = entry.kind === "invoice" || entry.kind === "refund";
     lines.push({
       raw_date: entry.date,
       date: fdate(entry.date),

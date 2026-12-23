@@ -155,6 +155,9 @@ export default function Invoices() {
   const statusFilter = id && INVOICE_LIST_SEGMENTS.has(id) ? id : "all";
   const isTrash = statusFilter === "trash";
   const isCreditNotes = statusFilter === "credit_notes";
+  // Marked as paid, a credit note gets what goes back to the customer, no payment.
+  const isRefund = isCreditNotes && batchAction?.action === "mark-paid";
+  const batchText = isRefund ? "refund" : batchKey(batchAction?.action ?? "");
 
   const customerIdFilter = searchParams.get("customer_id");
   const customerNameFilter = searchParams.get("customer_name");
@@ -317,15 +320,15 @@ export default function Invoices() {
     setBatchLoading(true);
     try {
       const ids = Array.from(selected);
-      const sendConfirmation = batchAction.action === "mark-paid" ? confirmation.value : undefined;
+      const sendConfirmation =
+        batchAction.action === "mark-paid" && !isRefund ? confirmation.value : undefined;
       const res = isTrash
         ? await api.batchTrashInvoices(ids, batchAction.action)
         : await api.batchInvoices(ids, batchAction.action, sendConfirmation);
       if (res.data.succeeded > 0)
-        toast.success(
-          plural(`invoices.batch_done.${batchKey(batchAction.action)}`, res.data.succeeded),
-          { description: sendConfirmation && t("payment_confirmation.toast_background") },
-        );
+        toast.success(plural(`invoices.batch_done.${batchText}`, res.data.succeeded), {
+          description: sendConfirmation && t("payment_confirmation.toast_background"),
+        });
       if (res.data.failed > 0)
         toast.error(plural("invoices.batch_not_changed", res.data.failed), {
           description: res.data.errors[0]?.reason,
@@ -874,18 +877,14 @@ export default function Invoices() {
         onOpenChange={(open) => {
           if (!open) setBatchAction(null);
         }}
-        title={
-          batchAction
-            ? plural(`invoices.batch_title.${batchKey(batchAction.action)}`, selected.size)
-            : ""
-        }
+        title={batchAction ? plural(`invoices.batch_title.${batchText}`, selected.size) : ""}
         description={
           {
             delete: t("invoices.confirm_delete"),
             "permanent-delete": t("invoices.confirm_permanent_delete"),
             restore: t("invoices.confirm_restore"),
             "mark-sent": t("invoices.batch_confirm.mark_sent"),
-            "mark-paid": t("invoices.batch_confirm.mark_paid"),
+            "mark-paid": t(`invoices.batch_confirm.${isRefund ? "refund" : "mark_paid"}`),
             void: t("invoices.batch_confirm.void"),
             "write-off": t("invoices.batch_confirm.write_off"),
           }[batchAction?.action ?? ""] ?? ""
@@ -901,7 +900,7 @@ export default function Invoices() {
         onConfirm={executeBatch}
         loading={batchLoading}
       >
-        {batchAction?.action === "mark-paid" && confirmation.offered && (
+        {batchAction?.action === "mark-paid" && !isRefund && confirmation.offered && (
           <ConfirmationCheckbox checked={confirmation.checked} onChange={confirmation.setChecked} />
         )}
       </ConfirmDialog>

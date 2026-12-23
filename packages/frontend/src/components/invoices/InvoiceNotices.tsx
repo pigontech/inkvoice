@@ -1,4 +1,4 @@
-import { CircleMinus, MessageCircleWarning } from "lucide-react";
+import { CircleMinus, MessageCircleWarning, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
@@ -11,6 +11,8 @@ interface Props {
     write_off: { kind: WriteOffKind; date: string; amount: number; note: string | null } | null;
     disputed_at: string | null;
     dispute_note: string | null;
+    refunded_amount: number;
+    refunded_on: string | null;
   };
   /** Left out when the user may not undo it. */
   onUndoWriteOff?: () => void;
@@ -18,7 +20,10 @@ interface Props {
   onRemoveDispute?: () => void;
 }
 
-/** What the business noted on an invoice for itself: that it is written off, or disputed. */
+/**
+ * What the business noted on an invoice for itself: that it is written off, or
+ * disputed, or that the money for a credit note went back to the customer.
+ */
 export function InvoiceNotices({ invoice, onUndoWriteOff, onRemoveDispute }: Props) {
   const { t } = useTranslation();
   const writeOff = invoice.write_off;
@@ -46,6 +51,18 @@ export function InvoiceNotices({ invoice, onUndoWriteOff, onRemoveDispute }: Pro
         >
           {t("invoices.disputed_since", { date: formatDate(invoice.disputed_at) })}.{" "}
           {t("dispute.paused")}
+        </Notice>
+      )}
+      {invoice.refunded_on && (
+        <Notice
+          icon={<Undo2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+          className="border-border bg-muted"
+          note={null}
+        >
+          {t("refund.line", {
+            amount: formatCurrency(invoice.refunded_amount, invoice.currency),
+            date: formatDate(invoice.refunded_on),
+          })}
         </Notice>
       )}
     </>

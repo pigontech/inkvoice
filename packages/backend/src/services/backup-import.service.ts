@@ -152,6 +152,7 @@ export interface ImportWarning {
     | "base_currency"
     | "merged_customers"
     | "draft_with_payments"
+    | "credit_note_payments"
     | "subdaily_frequency"
     | "recurring_count_limit"
     | "receipt_skipped"
@@ -820,7 +821,9 @@ class ImportRun {
     this.db.run("UPDATE invoices SET status = 'sent', updated_at = datetime('now') WHERE id = ?", [
       id,
     ]);
-    for (const p of inv.payments) {
+    // A credit note takes no payment here. Marking it as paid says what went back.
+    if (inv.isCreditNote && inv.payments.length > 0) this.warn("credit_note_payments", inv.number);
+    for (const p of inv.isCreditNote ? [] : inv.payments) {
       if (p.amount <= 0) continue;
       const paid = paymentService.recordPayment(id, {
         amount: p.amount,

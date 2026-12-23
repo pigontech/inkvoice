@@ -620,6 +620,41 @@ describe("synthetic backups", () => {
     ).toEqual({ method: "cash", reference: "SYN3-PAY1" });
   });
 
+  test("InvoiceShelf 3.x: a payment on a credit note is left out, with a warning", async () => {
+    const zip = backup(IS3_MIGRATIONS, {
+      invoices: [
+        inv(1, "SYN3-7", { sub: 8000, total: 8000, due: 8000 }),
+        inv(
+          2,
+          "SYN3-CN7",
+          { sub: -3000, total: -3000, due: 0 },
+          { type: "CREDIT_NOTE", status: "SENT" },
+        ),
+      ],
+      invoice_items: [line(1, 1, 1, 8000), line(2, 2, 1, -3000)],
+      customer_payments: [
+        {
+          id: 1,
+          payment_number: "SYN3-PAY7",
+          payment_date: "2026-11-10",
+          amount: 3000,
+          payment_method_id: 1,
+          company_id: 1,
+        },
+      ],
+      customer_payment_allocations: [{ id: 1, payment_id: 1, invoice_id: 2, amount: 3000 }],
+    });
+    const p = (await post("/preview", zip)).body.data;
+    expect(p.warnings).toContainEqual({
+      code: "credit_note_payments",
+      count: 1,
+      detail: "SYN3-CN7",
+    });
+    expect(p.counts).toMatchObject({ source: { payments: 1 }, inkvoice: { payments: 0 } });
+    expect((await post("", zip)).status).toBe(200);
+    expect(invoiceRow("SYN3-CN7")).toMatchObject({ status: "sent", amount_paid: 0 });
+  });
+
   test("custom fields on a payment go into its notes", async () => {
     const zip = backup(CRATER_MIGRATIONS, {
       invoices: [inv(1, "SYN5-1", { sub: 4000, total: 4000, due: 0 })],

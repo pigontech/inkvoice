@@ -29,11 +29,14 @@ const NO_DECIMALS = Intl.supportedValuesOf("currency")
 /** SQL for the largest rest that still counts as nothing, in a document's currency. */
 const NOTHING = (doc: string) => `(IIF(${doc}.currency IN (${NO_DECIMALS}), 0.5, 0.005) + 1e-9)`;
 
+/** SQL for what is left of an invoice `i`, in its own currency; below zero is what it has too much. */
+export const REST = `(i.total - COALESCE(i.amount_paid, 0) - COALESCE(i.cash_discount_applied, 0)
+  - ${SMALL_DIFFERENCE} - ${CREDITED_AMOUNT})`;
+
 /** SQL for what is open on an invoice `i`, in its own currency: `openAmount` for queries. */
 export const OPEN_AMOUNT = `(
   SELECT CASE WHEN rest <= ${NOTHING("i")} THEN 0 ELSE ROUND(rest, 2) END
-  FROM (SELECT i.total - COALESCE(i.amount_paid, 0) - COALESCE(i.cash_discount_applied, 0)
-               - ${SMALL_DIFFERENCE} - ${CREDITED_AMOUNT} AS rest))`;
+  FROM (SELECT ${REST} AS rest))`;
 
 /**
  * SQL for whether an invoice `i` counts as revenue: something was paid on it,

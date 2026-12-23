@@ -1586,6 +1586,93 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 54,
+    name: "credit_note_refunds",
+    up: (db) => {
+      // What went back to the customer for a credit note, in its currency, and
+      // on which day. Marking one as paid kept neither until now.
+      addColumnIfMissing(db, "invoices", "refunded_amount", "REAL NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "invoices", "refunded_on", "TEXT");
+
+      // So the paid ones get what the customer had too much then: what their
+      // invoice did not need, as far as other credit notes did not pay it back
+      // and the customer did not use it on another invoice. The day is that of
+      // a payment on it, or the one it was marked as paid on.
+      const notes = db
+        .query(
+          `SELECT n.id, n.customer_id, o.id AS invoice_id, -n.total AS total,
+                  COALESCE(NULLIF(n.exchange_rate, 0), 1) AS rate,
+                  MAX(n.issue_date, date(COALESCE(
+                    (SELECT MAX(date(p.payment_date)) FROM payments p WHERE p.invoice_id = n.id),
+                    (SELECT MAX(a.created_at) FROM activity_log a
+                     WHERE a.resource_type = 'invoice' AND a.action = 'paid' AND a.resource_id = n.id),
+                    n.updated_at, n.issue_date))) AS day
+           FROM invoices n
+           LEFT JOIN invoices o ON o.id = n.reference_invoice_id
+             AND o.customer_id = n.customer_id AND o.deleted_at IS NULL AND o.status != 'voided'
+           WHERE n.type = 'credit_note' AND n.status IN ('paid', 'complete')
+             AND n.deleted_at IS NULL
+           ORDER BY n.issue_date, n.created_at, n.rowid`,
+        )
+        .all() as {
+        id: string;
+        customer_id: string;
+        invoice_id: string | null;
+        total: number;
+        rate: number;
+        day: string | null;
+      }[];
+
+      /** What each invoice has too much, in its own currency. */
+      const tooMuch = new Map<string, number>();
+      /** The credit each customer has not used, in the base currency. */
+      const free = new Map<string, number>();
+      const documents = db.query(
+        `SELECT i.id, i.type, COALESCE(NULLIF(i.exchange_rate, 0), 1) AS rate,
+                IIF(i.type = 'credit_note', -i.total,
+                  COALESCE(i.amount_paid, 0) + COALESCE(i.cash_discount_applied, 0)
+                  + IIF(i.write_off_kind = 'small_difference', i.written_off_amount, 0)
+                  + (SELECT COALESCE(SUM(-cn.total), 0) FROM invoices cn
+                     WHERE cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
+                       AND cn.status NOT IN ('draft', 'voided') AND cn.deleted_at IS NULL)
+                  - i.total) AS credit,
+                (SELECT COALESCE(SUM(p.amount), 0) FROM payments p
+                 WHERE p.invoice_id = i.id AND p.method = 'credit' AND i.type IS NOT 'credit_note') AS used
+         FROM invoices i
+         LEFT JOIN invoices o ON o.id = i.reference_invoice_id
+           AND o.customer_id = i.customer_id AND o.deleted_at IS NULL AND o.status != 'voided'
+         WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status NOT IN ('draft', 'voided')
+           AND (i.type IS NOT 'credit_note' OR o.id IS NULL)`,
+      );
+      for (const customerId of new Set(notes.map((note) => note.customer_id))) {
+        let credit = 0;
+        for (const doc of documents.all(customerId) as {
+          id: string;
+          rate: number;
+          credit: number;
+          used: number;
+        }[]) {
+          tooMuch.set(doc.id, doc.credit);
+          credit += (Math.max(0, doc.credit) - doc.used) * doc.rate;
+        }
+        free.set(customerId, credit);
+      }
+
+      const save = db.query(
+        "UPDATE invoices SET refunded_amount = ?, refunded_on = ? WHERE id = ?",
+      );
+      for (const { id, customer_id, invoice_id, total, rate, day } of notes) {
+        const rest = invoice_id ? (tooMuch.get(invoice_id) ?? 0) : total;
+        const credit = free.get(customer_id) ?? 0;
+        const amount = Math.round(Math.min(total, rest, credit / rate) * 100) / 100;
+        if (!(amount > 0)) continue;
+        save.run(amount, day, id);
+        if (invoice_id) tooMuch.set(invoice_id, rest - amount);
+        free.set(customer_id, credit - amount * rate);
+      }
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

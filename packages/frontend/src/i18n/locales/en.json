@@ -422,6 +422,8 @@
       "mark_sent_other": "Mark {{count}} invoices as sent?",
       "mark_paid_one": "Mark {{count}} invoice as paid?",
       "mark_paid_other": "Mark {{count}} invoices as paid?",
+      "refund_one": "Mark {{count}} credit note as paid?",
+      "refund_other": "Mark {{count}} credit notes as paid?",
       "void_one": "Void {{count}} invoice?",
       "void_other": "Void {{count}} invoices?",
       "write_off_one": "Write off {{count}} invoice?",
@@ -438,6 +440,8 @@
       "mark_sent_other": "{{count}} invoices marked as sent",
       "mark_paid_one": "{{count}} invoice marked as paid",
       "mark_paid_other": "{{count}} invoices marked as paid",
+      "refund_one": "{{count}} credit note marked as paid",
+      "refund_other": "{{count}} credit notes marked as paid",
       "void_one": "{{count}} invoice voided",
       "void_other": "{{count}} invoices voided",
       "write_off_one": "{{count}} invoice written off",
@@ -454,6 +458,7 @@
     "batch_confirm": {
       "mark_sent": "Each selected draft gets its invoice number and the status Sent. No email goes out.",
       "mark_paid": "A payment for the open amount, dated today, is recorded on each selected invoice.",
+      "refund": "For each selected credit note, what goes back to the customer is recorded with today's date. Where an invoice needed the amount or used it, nothing goes back and only the status changes.",
       "void": "Voided invoices stay on record but no longer count as owed.",
       "write_off": "What is open on each selected invoice is written off as a bad debt, dated today. Reminders and late fees stop, and the invoices no longer count as outstanding. The customers get no message and still owe the money."
     }
@@ -1970,6 +1975,7 @@
     "backup_warn_missing_receipt": "Expense receipts that are not in the zip, so not imported: {{count}}.",
     "backup_warn_merged_customers": "Customers with the same name become one customer: {{detail}}",
     "backup_warn_draft_with_payments": "Draft invoices with payments are imported as sent: {{detail}}",
+    "backup_warn_credit_note_payments": "Payments on credit notes are not imported. If the money went back to the customer, mark these credit notes as paid: {{detail}}",
     "backup_warn_subdaily_frequency": "Schedules that repeat more than once a day repeat daily in Inkvoice: {{detail}}",
     "backup_warn_recurring_count_limit": "Inkvoice ends a schedule on a date, not after a number of invoices. These get an end date that leaves the same number: {{detail}}",
     "backup_warn_receipt_skipped": "Receipts that are not a JPEG, PNG, HEIC or PDF of up to 10 MB are left out: {{detail}}",
@@ -2290,6 +2296,13 @@
     "reason_placeholder": "For example: returned goods or a price correction",
     "reason_hint": "Printed on the credit note, under the invoice reference.",
     "total": "Credit note total"
+  },
+  "refund": {
+    "mark": "Mark as refunded",
+    "description": "This records that {{amount}} went back to the customer for {{number}}. Inkvoice sends no money itself.",
+    "date": "Refund date",
+    "line": "{{amount}} refunded to the customer on {{date}}",
+    "toast": "{{number}} marked as refunded"
   },
   "write_off": {
     "title": "Write off invoice",
