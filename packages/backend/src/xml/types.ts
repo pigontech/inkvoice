@@ -15,7 +15,10 @@ export interface XmlInvoiceData {
   date_format?: string | null;
   type: "invoice" | "credit_note";
   notes: string | null;
+  /** With the offer of an early-payment discount, in the words of the paper. */
   payment_terms: string | null;
+  /** That offer as data. */
+  early_payment?: XmlEarlyPayment | null;
 
   subtotal: number;
   tax_total: number;
@@ -90,6 +93,18 @@ export interface XmlInvoiceData {
 
   items: XmlLineItem[];
   tax_breakdown: XmlTaxBreakdown[];
+}
+
+export interface XmlEarlyPayment {
+  /** The sentence on the paper. */
+  text: string;
+  /** Days after the invoice date; `until` is the last day. */
+  days: number;
+  until: string;
+  /** Null for a fixed amount. */
+  percentage: number | null;
+  full_amount: number;
+  reduced_amount: number;
 }
 
 export interface XmlLineItem {

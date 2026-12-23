@@ -9,8 +9,8 @@ import { FacturxZugferdProfile } from "../xml/profiles/facturx-zugferd";
 import { FatturaPaProfile } from "../xml/profiles/fatturapa";
 import { UblPeppolProfile } from "../xml/profiles/ubl-peppol";
 import { XRechnungProfile } from "../xml/profiles/xrechnung";
-import type { XmlInvoiceData, XmlLineItem } from "../xml/types";
-import { ublNote, ublPaymentTerms } from "../xml/ubl-text";
+import type { XmlEarlyPayment, XmlInvoiceData, XmlLineItem } from "../xml/types";
+import { paymentTerms, ublNote, ublPaymentTerms } from "../xml/ubl-text";
 
 // Unit tests for the EN 16931 layer behind XRechnung and ZUGFeRD. The full
 // check against the official KoSIT validator runs in CI
@@ -352,6 +352,60 @@ describe("XML", () => {
         expect(refusedTerms(terms)).toBe(true);
         expect(refusedTerms(ublPaymentTerms(terms))).toBe(false);
       }
+    });
+
+    test("an offered early payment discount comes last, as XRechnung wants it", () => {
+      const early: XmlEarlyPayment = {
+        text: "2 % Skonto, wenn Sie bis zum 12.11.2026 zahlen: 116,62 € statt 119,00 €",
+        days: 10,
+        until: "2026-11-12",
+        percentage: 2,
+        full_amount: 119,
+        reduced_amount: 116.62,
+      };
+      const offering = (over: Partial<XmlEarlyPayment> = {}, data: Partial<XmlInvoiceData> = {}) =>
+        invoice({ payment_terms: early.text, early_payment: { ...early, ...over }, ...data });
+      const skonto = "#SKONTO#TAGE=10#PROZENT=2.00#\n";
+      expect(paymentTerms(offering())).toBe(`${early.text}\n${skonto}`);
+      expect(paymentTerms(offering({ percentage: 2.25 }))).toContain("#PROZENT=2.25#\n");
+      // The seller's own words before it lose their "#", ours keeps it.
+      const typed = offering({}, { payment_terms: `#1: 30 Tage\n#2: netto\n${early.text}` });
+      expect(ublPaymentTerms(paymentTerms(typed)!)).toBe(
+        `- #1: 30 Tage\n- #2: netto\n${early.text}\n${skonto}`,
+      );
+      expect(refusedTerms(ublPaymentTerms(paymentTerms(typed)!))).toBe(false);
+      // Named when it is not the amount due: paid on the invoice date, before it was issued.
+      expect(paymentTerms(offering({}, { prepaid_amount: 19 }))).toContain(
+        "#PROZENT=2.00#BASISBETRAG=119.00#\n",
+      );
+
+      // No line for a fixed amount, a third decimal, another country or next to a typed one.
+      const swiss = { ...invoice().customer, country: "CH" };
+      const own = `#SKONTO#TAGE=7#PROZENT=3.00#\n${early.text}`;
+      for (const data of [
+        offering({ percentage: null }),
+        offering({ percentage: 2.125 }),
+        offering({}, { customer: swiss }),
+        offering({}, { payment_terms: own }),
+      ]) {
+        expect(paymentTerms(data)).toBe(data.payment_terms);
+      }
+
+      const { supplier, customer } = offering();
+      const german = offering({}, { supplier, customer: { ...customer, country: "DE" } });
+      const xr = new XRechnungProfile().generateXml(german);
+      expect(xr).toContain(`<cac:PaymentTerms><cbc:Note>${early.text}\n${skonto}</cbc:Note>`);
+      expect(xr).toContain(">119.00</cbc:PayableAmount>");
+      expect(new UblPeppolProfile().generateXml(german)).toContain(
+        `<cac:PaymentTerms><cbc:Note>${early.text}\n${skonto}</cbc:Note>`,
+      );
+      expect(new FacturxZugferdProfile().generateXml(german)).toContain(
+        `<ram:Description>${early.text}\n${skonto}</ram:Description>`,
+      );
+      const it = new FatturaPaProfile().generateXml(offering({ percentage: null }));
+      expect(it).toMatch(
+        /<ImportoPagamento>119\.00<\/ImportoPagamento>\s*<ScontoPagamentoAnticipato>2\.38<\/ScontoPagamentoAnticipato>\s*<DataLimitePagamentoAnticipato>2026-11-12<\/DataLimitePagamentoAnticipato>\s*<\/DettaglioPagamento>/,
+      );
     });
 
     test("XRechnung and PEPPOL use both, ZUGFeRD sends the texts as they are", () => {

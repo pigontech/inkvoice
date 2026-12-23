@@ -9,7 +9,7 @@ import {
   prepareEn16931,
 } from "../en16931";
 import type { XmlInvoiceData } from "../types";
-import { ublNote, ublPaymentTerms } from "../ubl-text";
+import { paymentTerms, ublNote, ublPaymentTerms } from "../ubl-text";
 
 // XRechnung 3.0 (UBL 2.1), the German CIUS of EN 16931. Element order follows
 // the UBL 2.1 schema; the business rules (BR-DE-*) are checked by the KoSIT
@@ -195,9 +195,10 @@ export class XRechnungProfile implements XmlProfile {
       L.push(`    </cac:PayeeFinancialAccount>`);
     }
     L.push(`  </cac:PaymentMeans>`);
-    if (data.payment_terms) {
+    const terms = paymentTerms(data);
+    if (terms) {
       L.push(
-        `  <cac:PaymentTerms><cbc:Note>${esc(ublPaymentTerms(data.payment_terms))}</cbc:Note></cac:PaymentTerms>`,
+        `  <cac:PaymentTerms><cbc:Note>${esc(ublPaymentTerms(terms))}</cbc:Note></cac:PaymentTerms>`,
       );
     }
 

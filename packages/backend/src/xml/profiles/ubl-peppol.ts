@@ -1,7 +1,7 @@
 import type { XmlProfile } from "../base-profile";
 import { decimal, decimalLimits, esc, quantityAndPrice } from "../en16931";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "../types";
-import { ublNote, ublPaymentTerms } from "../ubl-text";
+import { paymentTerms, ublNote, ublPaymentTerms } from "../ubl-text";
 
 function amt(n: number): string {
   return n.toFixed(2);
@@ -160,9 +160,10 @@ export class UblPeppolProfile implements XmlProfile {
     }
 
     // Payment terms
-    if (data.payment_terms) {
+    const terms = paymentTerms(data);
+    if (terms) {
       lines.push(
-        `  <cac:PaymentTerms><cbc:Note>${esc(ublPaymentTerms(data.payment_terms))}</cbc:Note></cac:PaymentTerms>`,
+        `  <cac:PaymentTerms><cbc:Note>${esc(ublPaymentTerms(terms))}</cbc:Note></cac:PaymentTerms>`,
       );
     }
 

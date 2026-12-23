@@ -430,6 +430,8 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
   // Between two German companies Peppol asks for a contact and payment
   // details (DE-R-001, -005, -006, -007).
   const german = [d.supplier.country, d.customer.country].every((c) => c?.toUpperCase() === "DE");
+  // The request has no payment terms, and the customer has to know of a discount.
+  const note = [d.notes, d.early_payment?.text].filter(Boolean).join("\n");
   return {
     company_id: companyId,
     idempotency_key: ctx.transmissionId,
@@ -489,7 +491,7 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
           reference: d.invoice_number,
         }
       : undefined,
-    note: d.notes ? ublNote(d.notes) : undefined,
+    note: note ? ublNote(note) : undefined,
     // Only for an invoice already paid in part or in full; it is the total otherwise.
     amount_due: doc.prepaid ? doc.due : undefined,
   };

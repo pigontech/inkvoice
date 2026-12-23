@@ -524,6 +524,67 @@ await other(
   ),
 );
 
+// The discount an invoice offers for paying early: the sentence of the paper in
+// the payment terms, between two German parties also the line of XRechnung
+// (BR-DE-18). An offer has to run when the invoice is issued, so these are
+// dated today.
+const day = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const early = {
+  issue_date: day(0),
+  due_date: day(30),
+  payment_terms: "Net 30",
+  cash_discount_type: "percentage",
+  cash_discount_value: 2,
+  cash_discount_days: 10,
+};
+const fixedEarly = { ...early, cash_discount_type: "amount", cash_discount_value: 20 };
+for (const [n, format, to] of [[61, "xrechnung", xrechnung], [70, "zugferd", zugferd]] as const) {
+  const send = (i: number, name: string, id: string) => emit(`${n + i}-${format}-early-${name}`, id);
+  const offered = await invoice(to, standard, early);
+  await send(0, "payment", offered);
+  await send(1, "payment-no-terms", await invoice(to, standard, { ...early, payment_terms: "" }));
+  await send(2, "payment-19-and-7", await invoice(to, mixed, { ...early, cash_discount_value: 2.25 }));
+  await send(3, "payment-fixed-amount", await invoice(to, standard, fixedEarly));
+  await send(4, "payment-hash-terms", await invoice(to, standard, { ...early, ...hashTerms }));
+  await send(5, "payment-credit-note", await creditFor(offered));
+  // Paid in part on the day of the invoice: the discount is still one of the whole amount.
+  const prepaid = await invoice(to, standard, early);
+  await api("POST", `/api/v1/invoices/${prepaid}/payments`, {
+    amount: 500,
+    payment_date: day(0),
+  });
+  await send(6, "payment-prepaid", prepaid);
+  const abroad = { einvoice_format: format };
+  const austrian = await customer({ ...euBuyer, ...abroad });
+  await send(7, "payment-austrian-buyer", await invoice(austrian, reverseCharge, early));
+  const french = {
+    ...euBuyer,
+    name: "Client Lyon SARL",
+    country: "FR",
+    tax_id: "FR61954506077",
+    city: "Lyon",
+    postal_code: "69001",
+  };
+  await send(
+    8,
+    "payment-french-buyer",
+    await invoice(await customer({ ...french, ...abroad }), reverseCharge, { ...early, locale: "fr" }),
+  );
+}
+await other("ubl-peppol", "79-early-payment", await invoice(peppolBuyer, standard, early));
+const italianBuyer = await customer({
+  ...italian,
+  address_line1: "Via Roma 1",
+  postal_code: "00185",
+});
+await other("fatturapa", "80-early-payment", await invoice(italianBuyer, standard, early));
+await other(
+  "fatturapa",
+  "81-early-payment-fixed-amount",
+  await invoice(italianBuyer, standard, fixedEarly),
+);
+
 closeDatabase();
 for (const f of readdirSync(outDir)) if (f.startsWith("samples.db")) rmSync(join(outDir, f));
 console.log(`Wrote ${readdirSync(outDir).length} files to ${outDir}`);

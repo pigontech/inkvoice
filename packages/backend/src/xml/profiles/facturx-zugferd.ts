@@ -1,6 +1,7 @@
 import type { XmlProfile } from "../base-profile";
 import { amt, cleanIban, decimal, esc, percent, prepareEn16931 } from "../en16931";
 import type { XmlInvoiceData } from "../types";
+import { paymentTerms } from "../ubl-text";
 
 // Factur-X 1.0 / ZUGFeRD 2.x, profile EN 16931 (COMFORT): UN/CEFACT Cross
 // Industry Invoice D16B. Used as the XML embedded in the ZUGFeRD PDF/A-3
@@ -276,10 +277,11 @@ export class FacturxZugferdProfile implements XmlProfile {
       L.push(`        </ram:CategoryTradeTax>`);
       L.push(`      </ram:SpecifiedTradeAllowanceCharge>`);
     }
-    if (data.payment_terms || data.due_date) {
+    const terms = paymentTerms(data);
+    if (terms || data.due_date) {
       L.push(`      <ram:SpecifiedTradePaymentTerms>`);
-      if (data.payment_terms) {
-        L.push(`        <ram:Description>${esc(data.payment_terms)}</ram:Description>`);
+      if (terms) {
+        L.push(`        <ram:Description>${esc(terms)}</ram:Description>`);
       }
       if (data.due_date) {
         L.push(

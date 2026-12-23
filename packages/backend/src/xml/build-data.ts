@@ -1,5 +1,6 @@
 import { getDb } from "../database/connection";
-import { documentLocale } from "../services/document-words";
+import { discountOffer } from "../services/discount-offer";
+import { documentFormats, documentLocale, earlyPaymentOffer } from "../services/document-words";
 import { correctedInvoice } from "../services/invoice.service";
 import { paidAtIssue } from "../services/payment.service";
 import { getAllSettings } from "../services/settings.service";
@@ -116,6 +117,27 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     settings,
   );
 
+  const currency = (invoice.currency as string) || "EUR";
+  const offering = invoice as unknown as Invoice & Parameters<typeof discountOffer>[0];
+  const offer = discountOffer(offering);
+  const early_payment = offer && {
+    text: earlyPaymentOffer(
+      offering,
+      offer,
+      locale,
+      documentFormats(currency, settings, localeOverride),
+    ),
+    days: offering.cash_discount_days,
+    until: offer.until,
+    percentage: offering.cash_discount_type === "amount" ? null : offering.cash_discount_value,
+    full_amount: offer.full_amount,
+    reduced_amount: offer.reduced_amount,
+  };
+  const terms = [
+    localizePaymentTerms(invoice.payment_terms as string | null, locale),
+    early_payment?.text,
+  ].filter(Boolean);
+
   return {
     invoice_number: String(invoice.invoice_number),
     issue_date: String(invoice.issue_date),
@@ -128,7 +150,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
             end: String(invoice.service_period_end),
           }
         : null,
-    currency: (invoice.currency as string) || "EUR",
+    currency,
     // Explicit invoice or customer locale overrides number_format; when neither
     // is set, leave locale null unless settings.number_format is absent.
     locale: localeOverride ?? (!settings.number_format && settings.locale ? settings.locale : null),
@@ -137,7 +159,8 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     type: (invoice.type as "invoice" | "credit_note") || "invoice",
     notes: (invoice.notes as string) || null,
     // In the invoice's language, chosen as for the PDF.
-    payment_terms: localizePaymentTerms(invoice.payment_terms as string | null, locale),
+    payment_terms: terms.join("\n") || null,
+    early_payment,
     subtotal: Number(invoice.subtotal) || 0,
     tax_total: Number(invoice.tax_total) || 0,
     discount_amount: Number(invoice.discount_amount) || 0,

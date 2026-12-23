@@ -1,4 +1,7 @@
-import { xmlText } from "./en16931";
+import { round2 } from "../utils/currency";
+import { countryCode } from "../utils/tax-name";
+import { amt, xmlText } from "./en16931";
+import type { XmlInvoiceData } from "./types";
 
 // Two UBL texts in which the validators read a "#" as the start of a code.
 // ZUGFeRD/Factur-X has elements for both, so there the texts stay as they are.
@@ -40,6 +43,34 @@ export function ublNote(note: string): string {
 
 /** An early payment discount as XRechnung wants it, on a line of its own. */
 const SKONTO = /^#SKONTO#TAGE=\d+#PROZENT=\d+\.\d{2}(#BASISBETRAG=-?\d+\.\d{2})?#$/;
+
+/**
+ * The payment terms of an e-invoice. Between two German parties a discount in
+ * percent also gets the line that software reads it from. TAGE counts from the
+ * invoice date, and the percentage is one of the amount due unless a base is
+ * named. There is no such line for a fixed amount or a third decimal, and none
+ * next to one that the seller typed.
+ */
+export function paymentTerms(data: XmlInvoiceData): string | null {
+  const { payment_terms: terms, early_payment: early } = data;
+  const percentage = early?.percentage;
+  if (
+    !terms ||
+    !early ||
+    !percentage ||
+    round2(percentage) !== percentage ||
+    countryCode(data.supplier.country) !== "DE" ||
+    countryCode(data.customer.country) !== "DE" ||
+    asRead(terms)
+      .split("\n")
+      .some((line) => SKONTO.test(line.trim()))
+  ) {
+    return terms;
+  }
+  const full = amt(early.full_amount);
+  const base = full === amt(data.total - (data.prepaid_amount ?? 0)) ? "" : `#BASISBETRAG=${full}`;
+  return `${terms}\n#SKONTO#TAGE=${early.days}#PROZENT=${amt(percentage)}${base}#\n`;
+}
 
 /**
  * The payment terms for UBL. Between two German parties a line that starts with

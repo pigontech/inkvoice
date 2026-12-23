@@ -161,6 +161,15 @@ export class FatturaPaProfile implements XmlProfile {
         lines.push(`        <DataScadenzaPagamento>${data.due_date}</DataScadenzaPagamento>`);
       }
       lines.push(`        <ImportoPagamento>${amt(due)}</ImportoPagamento>`);
+      if (data.early_payment) {
+        const { full_amount, reduced_amount, until } = data.early_payment;
+        lines.push(
+          `        <ScontoPagamentoAnticipato>${amt(full_amount - reduced_amount)}</ScontoPagamentoAnticipato>`,
+        );
+        lines.push(
+          `        <DataLimitePagamentoAnticipato>${until}</DataLimitePagamentoAnticipato>`,
+        );
+      }
       lines.push(`      </DettaglioPagamento>`);
       lines.push(`    </DatiPagamento>`);
     }
