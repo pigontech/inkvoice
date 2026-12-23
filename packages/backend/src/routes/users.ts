@@ -252,8 +252,17 @@ users.put("/:id", async (c) => {
   // A new password ends the user's browser sessions, the one making this
   // request included. When admins change their own password from a browser,
   // hand that browser a fresh session so saving the form does not sign them out.
+  // An impersonation token gets none: the new session would be the account's own,
+  // without the mark and for the full SESSION_TTL. It has no `sv`, so it goes on
+  // until it expires.
   const session = c.get("user");
-  if (parsed.password && id === c.get("userId") && !c.get("apiToken") && !c.get("deviceSession")) {
+  if (
+    parsed.password &&
+    id === c.get("userId") &&
+    !c.get("apiToken") &&
+    !c.get("deviceSession") &&
+    !session.impersonator_id
+  ) {
     const env = getEnv();
     const token = await signToken({
       sub: session.sub,

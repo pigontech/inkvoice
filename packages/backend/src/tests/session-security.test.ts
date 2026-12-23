@@ -167,6 +167,39 @@ describe("session JWTs follow the user row", () => {
     ).toBe(200);
   });
 
+  test("an impersonation token that changes the account's password gets no session of its own", async () => {
+    const owner = await addUser("impersonated", "Owner");
+    const own = await login("impersonated", owner.password);
+    const token = await signToken({
+      sub: owner.id,
+      username: "impersonated",
+      is_admin: true,
+      impersonator_id: "ops@example.com",
+      impersonation_reason: "ticket 1234",
+    });
+    const res = await call(`/api/v1/users/${owner.id}`, {
+      method: "PUT",
+      bearer: token,
+      body: { password: "set-while-impersonating-1" },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { session_token?: string } };
+    expect(body.data.session_token).toBeUndefined();
+    expect(res.headers.get("set-cookie")).toBeNull();
+
+    // The same token goes on, and still says who is behind it.
+    const me = await call("/api/v1/auth/me", { bearer: token });
+    expect(me.status).toBe(200);
+    expect(((await me.json()) as { data: { impersonation: unknown } }).data.impersonation).toEqual({
+      impersonator_id: "ops@example.com",
+      reason: "ticket 1234",
+    });
+
+    // The password did change, which ended the account's own session.
+    expect((await call("/api/v1/auth/me", { bearer: own })).status).toBe(401);
+    await login("impersonated", "set-while-impersonating-1");
+  });
+
   test("logout ends a JWT copied out of the login response", async () => {
     const user = await addUser("logs-out", "Viewer");
     const copied = await login("logs-out", user.password);
