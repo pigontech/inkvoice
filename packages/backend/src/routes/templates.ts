@@ -189,10 +189,12 @@ function getSampleContext(html: string) {
   });
   const date = (day: string) => formatDateStr(day, settings.date_format || undefined);
   const money = (amount: number) => formatCurrency(amount, "USD", settings.number_format);
+  const paymentTerms = localizePaymentTerms("Net 30", locale);
   const lines = [
     {
       is_item: true,
       description: "Web Design",
+      description_html: "Web Design",
       quantity: 1,
       unit: localizeUnit("piece", locale),
       formatted_unit_price: money(1500),
@@ -204,6 +206,7 @@ function getSampleContext(html: string) {
     {
       is_item: true,
       description: "Support",
+      description_html: "Support",
       quantity: 12,
       unit: localizeUnit("hour", locale),
       formatted_unit_price: money(25),
@@ -254,8 +257,10 @@ function getSampleContext(html: string) {
       { name: "VAT", label: texts.taxTitle("", 10), rate: 10, formatted_amount: money(180) },
     ],
     formatted_total: money(1980),
-    payment_terms: localizePaymentTerms("Net 30", locale),
+    payment_terms: paymentTerms,
+    payment_terms_html: paymentTerms,
     notes: "Thank you for your business!",
+    notes_html: "Thank you for your business!",
     qr: {
       url: "https://invoices.example.com/public/invoice/sample",
       image: qrToDataUri("https://invoices.example.com/public/invoice/sample"),

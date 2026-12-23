@@ -133,6 +133,7 @@ const ALLOWED_SETTINGS = new Set([
   "default_notes",
   "default_quote_validity_days",
   "default_quote_notes",
+  "markdown_enabled",
   "locale",
   "email_from_name",
   "email_reply_to",

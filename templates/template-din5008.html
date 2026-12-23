@@ -358,6 +358,16 @@
       .footer .nowrap {
         white-space: nowrap;
       }
+
+      /* What Markdown adds to a text. */
+      ul,
+      ol {
+        margin: 1mm 0;
+        padding-left: 5mm;
+      }
+      a {
+        color: inherit;
+      }
     </style>
     </head>
     <body>
@@ -455,23 +465,23 @@
                     {{#lines}}
                     {{#is_heading}}
                     <tr class="group-header">
-                        <td colspan="6">{{description}}</td>
+                        <td colspan="6">{{{description_html}}}</td>
                     </tr>
                     {{/is_heading}}
                     {{#is_text}}
                     <tr class="line-text">
-                        <td colspan="6">{{description}}</td>
+                        <td colspan="6">{{{description_html}}}</td>
                     </tr>
                     {{/is_text}}
                     {{#is_subtotal}}
                     <tr class="group-subtotal">
-                        <td colspan="5" class="description">{{description}}</td>
+                        <td colspan="5" class="description">{{{description_html}}}</td>
                         <td class="num">{{formatted_line_total}}</td>
                     </tr>
                     {{/is_subtotal}}
                     {{#is_item}}
                     <tr>
-                        <td class="description">{{description}}</td>
+                        <td class="description">{{{description_html}}}</td>
                         <td class="center">{{tax_label}}</td>
                         <td class="num">{{formatted_unit_price}}</td>
                         <td class="num">{{quantity}}</td>
@@ -489,7 +499,7 @@
                     {{#payment_terms}}
                     <div class="payment-terms-line">
                         <strong>{{labels.payment_terms}}{{labels.colon}}</strong> &nbsp;
-                        {{payment_terms}}
+                        {{{payment_terms_html}}}
                     </div>
                     {{/payment_terms}}
                     {{#company.bank_details}}
@@ -616,7 +626,7 @@
             <div style="margin-top: 4mm; font-size: 9pt; color: #444">
                 <h4
                     style="font-weight: bold; color: #333; margin-bottom: 1mm">{{labels.notes}}{{labels.colon}}</h4>
-                <p style="white-space: pre-line">{{notes}}</p>
+                <div style="white-space: pre-line">{{{notes_html}}}</div>
             </div>
             {{/notes}}
 

@@ -198,10 +198,10 @@ describe.each(BUILTIN_TEMPLATES)("$name", ({ file }) => {
     const notes = "Thank you.\nPlease name the number.\n\nSee you soon";
     getDb().run("UPDATE invoices SET notes = ? WHERE id = ?", [`\n${notes}\n\n`, id]);
     const html = Mustache.render(readTemplateFile(file), buildInvoiceContext(id));
-    const element = html.match(/<(?:p|div)([^>]*)>(Thank you\.[^<]*)</)!;
+    const element = html.match(/<div([^>]*)>(Thank you\.[^<]*)</)!;
     expect(element[2]).toBe(notes);
     // Minimal says it in its styles, the others at the element.
-    expect(`${element[1]}${html.match(/\.footer \.notes p \{[^}]*\}/)}`).toContain(
+    expect(`${element[1]}${html.match(/\.footer \.note-text \{[^}]*\}/)}`).toContain(
       "white-space: pre-line",
     );
   });

@@ -23,6 +23,7 @@ import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { countryCode } from "../utils/tax-name";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
+import { textHtml } from "./document-text";
 import {
   type DocumentKind,
   documentFormats,
@@ -284,9 +285,15 @@ const kindFlags = (kind: LineKind) => ({
  * template that doesn't know the kinds prints its text and leaves the rest of
  * the row blank. There a subtotal has its amount where a line has its total.
  */
-const otherLine = (kind: Exclude<LineKind, "item">, description: string, amount = "") => ({
+const otherLine = (
+  kind: Exclude<LineKind, "item">,
+  description: string,
+  markdown: boolean,
+  amount = "",
+) => ({
   ...kindFlags(kind),
   description,
+  description_html: textHtml(description, markdown),
   quantity: "",
   unit: "",
   unit_price: "",
@@ -301,7 +308,7 @@ const otherLine = (kind: Exclude<LineKind, "item">, description: string, amount 
 
 /** Prints lines that belong together: a subtotal adds up those above it. */
 function linePrinter(
-  document: Pick<InvoiceWithItems | QuoteWithItems, "items" | "prices_include_tax">,
+  document: Pick<InvoiceWithItems | QuoteWithItems, "items" | "prices_include_tax" | "markdown">,
   {
     locale,
     texts,
@@ -315,17 +322,19 @@ function linePrinter(
   },
 ) {
   const namesTaxes = document.items.some(hasCombinedTax);
+  const markdown = !!document.markdown;
   return (lines: (typeof document.items)[number][]) => {
     const subtotals = subtotalAmounts(lines, (line) => line.line_total);
     return lines.map((line, i) => {
       if (line.kind === "subtotal") {
         const text = isSubtotalText(line.description) ? texts.labels.subtotal : line.description;
-        return otherLine("subtotal", text, money(subtotals[i] ?? 0));
+        return otherLine("subtotal", text, markdown, money(subtotals[i] ?? 0));
       }
-      if (line.kind !== "item") return otherLine(line.kind, line.description);
+      if (line.kind !== "item") return otherLine(line.kind, line.description, markdown);
       return {
         ...kindFlags("item"),
         description: line.description,
+        description_html: textHtml(line.description, markdown),
         quantity: line.quantity,
         unit: localizeUnit(line.unit, locale),
         unit_price: line.unit_price,
@@ -336,6 +345,12 @@ function linePrinter(
       };
     });
   };
+}
+
+/** The notes. The templates keep their lines, empty ones too. */
+function printedNotes(document: Pick<InvoiceWithItems | QuoteWithItems, "notes" | "markdown">) {
+  const notes = document.notes?.trim();
+  return { notes, notes_html: textHtml(notes ?? "", !!document.markdown) };
 }
 
 type PrintedLine = Pick<
@@ -428,6 +443,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
   );
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
+  const paymentTerms = localizePaymentTerms(invoice.payment_terms, locale);
 
   const amountPaid = invoice.amount_paid || 0;
   const cashDiscountApplied = invoice.cash_discount_applied || 0;
@@ -485,9 +501,9 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
   const lines = byDraft
     ? [
         ...byDraft.sources.flatMap((draft) => [
-          otherLine("heading", draft.invoice_number),
+          otherLine("heading", draft.invoice_number, false),
           ...draft.items,
-          otherLine("subtotal", texts.labels.subtotal, draft.formatted_subtotal),
+          otherLine("subtotal", texts.labels.subtotal, false, draft.formatted_subtotal),
         ]),
         ...byDraft.late_fees,
       ]
@@ -621,8 +637,9 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       reference: p.reference,
       formatted_amount: formatCurrency(p.amount, currency, numberFormat, localeOverride),
     })),
-    payment_terms: localizePaymentTerms(invoice.payment_terms, locale),
-    notes: invoice.notes?.trim(), // the templates keep its lines, empty ones too
+    payment_terms: paymentTerms,
+    payment_terms_html: textHtml(paymentTerms ?? "", !!invoice.markdown),
+    ...printedNotes(invoice),
     currency,
   };
 }
@@ -760,7 +777,7 @@ export function buildQuoteContext(quoteId: string) {
     ),
     tax_registrations: taxRegistrations(quote.items, texts.registration),
     formatted_total: formatCurrency(quote.total, currency, numberFormat, localeOverride),
-    notes: quote.notes?.trim(),
+    ...printedNotes(quote),
     currency,
   };
 }

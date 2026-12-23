@@ -27,6 +27,8 @@ export interface Quote {
   issued_locale: string | null;
   /** 1 when that was the workspace's language, as neither it nor the customer had one. */
   issued_locale_is_region: number;
+  /** Whether its texts are Markdown (0 or 1), as Settings had it when it went out; null until then. */
+  markdown: number | null;
   template_id: string | null;
   /** Entered prices include tax; lines are stored net (as on invoices). */
   prices_include_tax: number;

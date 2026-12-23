@@ -263,12 +263,11 @@
         letter-spacing: 0.02em;
       }
 
-      .footer .notes p,
       .footer .bank p {
         margin: 0;
       }
 
-      .footer .notes p {
+      .footer .note-text {
         white-space: pre-line;
       }
 
@@ -276,6 +275,16 @@
         font-size: 8.5pt;
         color: #888;
         margin-top: 6mm;
+      }
+
+      /* What Markdown adds to a text. */
+      ul,
+      ol {
+        margin: 1mm 0;
+        padding-left: 5mm;
+      }
+      a {
+        color: inherit;
       }
     </style>
   </head>
@@ -357,24 +366,24 @@
             {{#lines}}
             {{#is_heading}}
             <tr class="group-header">
-              <td class="description" colspan="4">{{description}}</td>
+              <td class="description" colspan="4">{{{description_html}}}</td>
             </tr>
             {{/is_heading}}
             {{#is_text}}
             <tr class="line-text">
-              <td colspan="4">{{description}}</td>
+              <td colspan="4">{{{description_html}}}</td>
             </tr>
             {{/is_text}}
             {{#is_subtotal}}
             <tr class="group-subtotal">
-              <td class="description" colspan="3">{{description}}</td>
+              <td class="description" colspan="3">{{{description_html}}}</td>
               <td class="num">{{formatted_line_total}}</td>
             </tr>
             {{/is_subtotal}}
             {{#is_item}}
             <tr>
               <td class="description">
-                <span class="item-text">{{description}}</span>
+                <div class="item-text">{{{description_html}}}</div>
                 {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_text}}{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>
@@ -490,7 +499,7 @@
         {{#payment_terms}}
         <div class="col">
           <div class="label">{{labels.payment_terms}}</div>
-          <div>{{payment_terms}}</div>
+          <div>{{{payment_terms_html}}}</div>
         </div>
         {{/payment_terms}}
         {{#company.bank_details}}
@@ -512,7 +521,7 @@
         {{#notes}}
         <div class="col notes">
           <div class="label">{{labels.notes}}</div>
-          <p>{{notes}}</p>
+          <div class="note-text">{{{notes_html}}}</div>
         </div>
         {{/notes}}
         {{#qr}}

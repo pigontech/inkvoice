@@ -2,6 +2,7 @@ import { getDb } from "../database/connection";
 import type { WriteOffKind } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
+import { plainText } from "./document-text";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { copyTotal, getInvoice } from "./invoice.service";
 import { invoiceLines } from "./line-shares.service";
@@ -194,6 +195,11 @@ export interface ProductRevenueRow {
   monthly_quantities: number[];
 }
 
+interface NamedLine {
+  product_name: string;
+  markdown: number;
+}
+
 export function getRevenueByProduct(params: DateRangeParams): {
   months: string[];
   rows: ProductRevenueRow[];
@@ -227,9 +233,12 @@ export function getRevenueByProduct(params: DateRangeParams): {
   }
 
   const where = `WHERE ${conditions.join(" AND ")}`;
+  // A line without a product goes by its words, which may be Markdown.
+  const name = `COALESCE(p.name, ii.description) as product_name,
+              p.name IS NULL AND i.markdown as markdown`;
   const aggregates = db
     .query(
-      `SELECT COALESCE(p.name, ii.description) as product_name,
+      `SELECT ${name},
               ${quantity} as quantity_sold,
               ${revenue} as total_revenue,
               COALESCE(ROUND(${revenue} * 1.0 / ${quantity}, 2), 0) as average_price
@@ -237,25 +246,39 @@ export function getRevenueByProduct(params: DateRangeParams): {
        JOIN invoices i ON ii.invoice_id = i.id
        LEFT JOIN products p ON ii.product_id = p.id
        ${where}
-       GROUP BY COALESCE(p.name, ii.description)
+       GROUP BY COALESCE(p.name, ii.description), markdown
        ORDER BY total_revenue DESC`,
     )
-    .all(...queryParams) as Omit<ProductRevenueRow, "monthly_quantities">[];
+    .all(...queryParams) as (Omit<ProductRevenueRow, "monthly_quantities"> & NamedLine)[];
+
+  // The same words with Markdown signs and without them are one row.
+  const products = new Map<string, Omit<ProductRevenueRow, "monthly_quantities">>();
+  for (const { markdown, ...row } of aggregates) {
+    const product_name = plainText(row.product_name, !!markdown);
+    const same = products.get(product_name);
+    if (!same) {
+      products.set(product_name, { ...row, product_name });
+      continue;
+    }
+    same.quantity_sold += row.quantity_sold;
+    same.total_revenue += row.total_revenue;
+    same.average_price = same.quantity_sold ? round2(same.total_revenue / same.quantity_sold) : 0;
+  }
 
   // Build month bucket labels covering the requested range. If range is open-ended,
   // anchor on the actual data so callers don't get a misleading empty axis.
   const monthly = db
     .query(
-      `SELECT COALESCE(p.name, ii.description) as product_name,
+      `SELECT ${name},
               strftime('%Y-%m', i.issue_date) as month,
               ${quantity} as quantity
        FROM invoice_items ii
        JOIN invoices i ON ii.invoice_id = i.id
        LEFT JOIN products p ON ii.product_id = p.id
        ${where}
-       GROUP BY product_name, month`,
+       GROUP BY product_name, markdown, month`,
     )
-    .all(...queryParams) as { product_name: string; month: string; quantity: number }[];
+    .all(...queryParams) as (NamedLine & { month: string; quantity: number })[];
 
   const monthBoundsFrom = params.date_from
     ? new Date(`${params.date_from}T00:00:00`)
@@ -278,14 +301,18 @@ export function getRevenueByProduct(params: DateRangeParams): {
 
   const byProductMonth = new Map<string, Map<string, number>>();
   for (const m of monthly) {
-    if (!byProductMonth.has(m.product_name)) byProductMonth.set(m.product_name, new Map());
-    byProductMonth.get(m.product_name)!.set(m.month, m.quantity);
+    const product = plainText(m.product_name, !!m.markdown);
+    if (!byProductMonth.has(product)) byProductMonth.set(product, new Map());
+    const quantities = byProductMonth.get(product)!;
+    quantities.set(m.month, (quantities.get(m.month) ?? 0) + m.quantity);
   }
 
-  const rows: ProductRevenueRow[] = aggregates.map((agg) => ({
-    ...agg,
-    monthly_quantities: months.map((m) => byProductMonth.get(agg.product_name)?.get(m) ?? 0),
-  }));
+  const rows: ProductRevenueRow[] = [...products.values()]
+    .sort((a, b) => b.total_revenue - a.total_revenue)
+    .map((product) => ({
+      ...product,
+      monthly_quantities: months.map((m) => byProductMonth.get(product.product_name)?.get(m) ?? 0),
+    }));
 
   return { months, rows };
 }

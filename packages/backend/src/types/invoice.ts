@@ -96,6 +96,8 @@ export interface Invoice {
   issued_locale: string | null;
   /** 1 when that was the workspace's language, as neither it nor the customer had one. */
   issued_locale_is_region: number;
+  /** Whether its texts are Markdown (0 or 1), as Settings had it when it went out; null until then. */
+  markdown: number | null;
   template_id: string | null;
   /** The customer's addresses picked for this invoice; null means the main one. */
   email_to: string | null;

@@ -437,7 +437,8 @@ export function runInvoiceImport(plan: ImportPlan): {
   const findCustomer = db.prepare("SELECT id FROM customers WHERE lower(name) = lower(?) LIMIT 1");
   const markImported = db.prepare(
     // late_fee_blocked: a fee for lateness in the other app is not ours to add.
-    "UPDATE invoices SET status = ?, late_fee_blocked = 1, updated_at = datetime('now') WHERE id = ?",
+    // markdown: the other app printed the texts as they are.
+    "UPDATE invoices SET status = ?, late_fee_blocked = 1, markdown = 0, updated_at = datetime('now') WHERE id = ?",
   );
 
   for (const inv of plan.invoices) {

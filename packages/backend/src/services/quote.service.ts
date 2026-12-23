@@ -10,6 +10,7 @@ import { generateQuoteNumber } from "../utils/invoice-number";
 import type { LineKind } from "../utils/line-kinds";
 import { dueDateFor } from "../utils/payment-terms";
 import { type StoredTaxLine, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
+import { usesMarkdown } from "./document-text";
 import { newDocumentCurrency } from "./exchange-rate.service";
 import {
   copyLines,
@@ -293,6 +294,7 @@ export function getQuote(id: string): QuoteWithItems | null {
 
   return {
     ...quote,
+    markdown: Number(usesMarkdown(quote)),
     items,
     tax_summary: documentTaxSummary(items, quote.discount_amount),
     tags: getTagsForItem(id, "quote"),
@@ -443,7 +445,7 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
        subtotal = ?, tax_total = ?, discount_type = ?, discount_value = ?,
        discount_amount = ?, total = ?, notes = ?,
        currency = ?, locale = ?, template_id = ?, prices_include_tax = ?,
-       issued_locale = NULL, updated_at = datetime('now') WHERE id = ?`,
+       issued_locale = NULL, markdown = NULL, updated_at = datetime('now') WHERE id = ?`,
       [
         quoteNumber,
         data.customer_id,

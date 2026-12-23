@@ -1,6 +1,7 @@
 import { getDb } from "../database/connection";
 import { round2 } from "../utils/currency";
 import type { LineShare } from "../utils/line-shares";
+import { plainText } from "./document-text";
 import { invoiceLines } from "./line-shares.service";
 
 /**
@@ -77,6 +78,7 @@ export function getInvoiceExportRows(params: AccountingDateRange): InvoiceExport
         i.currency,
         COALESCE(i.exchange_rate, 1) as exchange_rate,
         i.notes,
+        i.markdown,
         c.name as customer_name,
         c.email as customer_email,
         c.address_line1 as customer_address1,
@@ -98,16 +100,22 @@ export function getInvoiceExportRows(params: AccountingDateRange): InvoiceExport
        ${where}
        ORDER BY i.issue_date, i.invoice_number, ii.sort_order, ii.created_at`,
     )
-    .all(...queryParams) as (InvoiceExportRow & { id: string; discount_amount: number })[];
+    .all(...queryParams) as (InvoiceExportRow & {
+    id: string;
+    discount_amount: number;
+    markdown: number;
+  })[];
 
   const shares = new Map<string, LineShare>();
   for (const { lines } of invoiceLines(where, queryParams)) {
     for (const line of lines) shares.set(line.id, line.share);
   }
-  return rows.map(({ id, discount_amount, ...row }) => {
+  return rows.map(({ id, discount_amount, markdown, ...row }) => {
     const share = shares.get(id)!;
     return {
       ...row,
+      notes: row.notes && plainText(row.notes, !!markdown),
+      item_description: plainText(row.item_description, !!markdown),
       unit_price: discount_amount && row.quantity ? share.net / row.quantity : row.unit_price,
       line_total: share.net,
       tax_amount: round2(share.taxes.reduce((sum, tax) => sum + tax, 0)),

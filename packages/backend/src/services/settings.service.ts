@@ -65,6 +65,7 @@ const WORKSPACE_DEFAULTS = [
   "default_notes",
   "default_quote_validity_days",
   "default_quote_notes",
+  "markdown_enabled",
   "payment_confirmation_enabled",
   "company_country",
 ] as const;

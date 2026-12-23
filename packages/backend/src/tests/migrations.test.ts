@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 62", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(62);
+  test("migrations reach version 63", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(63);
   });
 
   describe("version 54", () => {
@@ -592,6 +592,41 @@ describe("schema migration runner", () => {
     expect(db.query("SELECT copies_cash_discount FROM recurring_invoices").all()).toEqual([
       { copies_cash_discount: 0 },
     ]);
+  });
+
+  test("version 63 leaves what went out before as it is, and gives the rest the setting", () => {
+    runWith(db, () => runMigrations());
+    for (const table of ["invoices", "quotes"]) {
+      for (const event of ["insert", "update"]) db.exec(`DROP TRIGGER ${table}_markdown_${event}`);
+      db.exec(`ALTER TABLE ${table} DROP COLUMN markdown`);
+    }
+    db.exec(`
+      DELETE FROM schema_migrations WHERE version >= 63;
+      INSERT INTO customers (id, name) VALUES ('c-1', 'Customer');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date, status) VALUES
+        ('sent', 'INV-1', 'c-1', '2026-12-01', 'sent'), ('draft', 'INV-2', 'c-1', '2026-12-01', 'draft'),
+        ('later', 'INV-3', 'c-1', '2026-12-01', 'draft');
+      INSERT INTO quotes (id, quote_number, customer_id, issue_date, status, is_published) VALUES
+        ('public', 'Q-1', 'c-1', '2026-12-01', 'draft', 1), ('draft', 'Q-2', 'c-1', '2026-12-01', 'draft', 0);
+    `);
+    runWith(db, () => runMigrations());
+    const markdown = (table: string) =>
+      Object.fromEntries(db.query(`SELECT id, markdown FROM ${table} ORDER BY id`).values());
+    expect(markdown("invoices")).toEqual({ draft: null, later: null, sent: 0 });
+    expect(markdown("quotes")).toEqual({ draft: null, public: 0 });
+
+    // Without the setting, then with it, and nothing changes after that.
+    db.exec(`
+      UPDATE invoices SET status = 'sent' WHERE id = 'draft';
+      INSERT INTO settings (key, value) VALUES ('markdown_enabled', 'true');
+      UPDATE invoices SET status = 'paid';
+      UPDATE quotes SET is_published = 1;
+      UPDATE settings SET value = 'false' WHERE key = 'markdown_enabled';
+      UPDATE invoices SET status = 'sent';
+      UPDATE quotes SET markdown = NULL WHERE id = 'public';
+    `);
+    expect(markdown("invoices")).toEqual({ draft: 0, later: 1, sent: 0 });
+    expect(markdown("quotes")).toEqual({ draft: 1, public: 0 });
   });
 
   test("version 61 makes no invoice from before offer its early-payment discount", () => {

@@ -1872,6 +1872,39 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 63,
+    name: "markdown_in_documents",
+    up: (db) => {
+      // Whether the texts of a document are read as Markdown. It takes the
+      // setting when it goes out and keeps it, like its language (see 59).
+      // NULL until then, 0 for what went out before there was a setting.
+      const issued = {
+        invoices: { when: "status <> 'draft'", columns: "status" },
+        quotes: {
+          when: "(status <> 'draft' OR is_published = 1)",
+          columns: "status, is_published, markdown",
+        },
+      };
+      for (const [table, { when, columns }] of Object.entries(issued)) {
+        addColumnIfMissing(db, table, "markdown", "INTEGER");
+        db.exec(`UPDATE ${table} SET markdown = 0 WHERE ${when} AND markdown IS NULL`);
+        for (const [name, event] of [
+          ["insert", "INSERT"],
+          ["update", `UPDATE OF ${columns}`],
+        ]) {
+          db.exec(`
+            CREATE TRIGGER IF NOT EXISTS ${table}_markdown_${name} AFTER ${event} ON ${table}
+            WHEN NEW.markdown IS NULL AND ${when.replace(/status|is_published/g, "NEW.$&")} BEGIN
+              UPDATE ${table} SET markdown = EXISTS (
+                SELECT 1 FROM settings WHERE key = 'markdown_enabled' AND value = 'true'
+              ) WHERE id = NEW.id;
+            END;
+          `);
+        }
+      }
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -32,6 +32,7 @@ import { logActivity } from "./activity.service";
 import { refuseOverCredit } from "./credit-note-limit";
 import { refundableAmount, refundFor } from "./credit-note-refund";
 import { discountOffer, storeDiscountOffer } from "./discount-offer";
+import { usesMarkdown } from "./document-text";
 import { subtotalText } from "./document-words";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
@@ -474,6 +475,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
 
   return {
     ...withWriteOff(invoice),
+    markdown: Number(usesMarkdown(invoice)),
     items,
     tax_summary: documentTaxSummary(items, invoice.discount_amount),
     open_amount: openAmount(invoice),

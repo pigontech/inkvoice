@@ -1,5 +1,6 @@
 import { getDb } from "../database/connection";
 import { discountOffer } from "../services/discount-offer";
+import { plainText, usesMarkdown } from "../services/document-text";
 import { documentFormats, documentLocale, earlyPaymentOffer } from "../services/document-words";
 import { correctedInvoice } from "../services/invoice.service";
 import { paidAtIssue } from "../services/payment.service";
@@ -55,10 +56,12 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     ).map((row) => [row.id, row.n]),
   );
 
+  const markdown = usesMarkdown(invoice as unknown as Invoice);
+
   // Before the VAT is grouped: a line that is no item has no rate.
   const items: XmlLineItem[] = rawItems.filter(isItem).map((it: any) => ({
     id: it.id,
-    description: it.description,
+    description: plainText(it.description, markdown),
     quantity: it.quantity,
     unit_price: it.unit_price,
     unit: it.unit || "piece",
@@ -79,7 +82,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       const amount = subtotals[i];
       between.push({
         kind: it.kind,
-        text: it.description,
+        text: plainText(it.description, markdown),
         after: above,
         ...(amount !== null && { amount }),
       });
@@ -152,7 +155,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     reduced_amount: offer.reduced_amount,
   };
   const terms = [
-    localizePaymentTerms(invoice.payment_terms as string | null, locale),
+    plainText(localizePaymentTerms(invoice.payment_terms as string | null, locale) ?? "", markdown),
     early_payment?.text,
   ].filter(Boolean);
 
@@ -175,7 +178,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     number_format: settings.number_format || null,
     date_format: settings.date_format || null,
     type: (invoice.type as "invoice" | "credit_note") || "invoice",
-    notes: (invoice.notes as string) || null,
+    notes: plainText((invoice.notes as string) || "", markdown) || null,
     // In the invoice's language, chosen as for the PDF.
     payment_terms: terms.join("\n") || null,
     early_payment,
