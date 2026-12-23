@@ -282,6 +282,9 @@ export default function OnboardingWizard() {
             </Button>
           )}
         </div>
+
+        {/* On every step: skipping the setup creates the reminder too. */}
+        <p className="text-xs text-muted-foreground">{t("settings.onboarding_reminder_hint")}</p>
       </div>
     </div>
   );

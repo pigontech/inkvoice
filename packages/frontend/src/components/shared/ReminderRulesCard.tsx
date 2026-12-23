@@ -371,7 +371,10 @@ function ReminderRuleDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <FormField label={t("reminder_rules.field_target")}>
+          <FormField
+            label={t("reminder_rules.field_target")}
+            hint={target === "quote" ? t("reminder_rules.target_quote_hint") : undefined}
+          >
             <NativeSelect
               value={target}
               onChange={(e) => changeTarget(e.target.value as Target)}
