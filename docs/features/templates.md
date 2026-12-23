@@ -10,8 +10,8 @@ They are printed in the customer's language: English, German, French, Spanish or
 for any other. A document's own language comes first, then the customer's, then the one of your
 **Region** setting. DIN 5008 is a German layout: it is in German when neither the document nor the
 customer has a language. The tax has the name it has in your country, such as VAT, GST or sales tax. To
-have another one, such as IGIC, type it under **Settings → Tax → Tax label**. Item texts, notes and terms
-you typed stay as you wrote them, or are formatted when you turned on
+have another one, type it under **Settings → Tax → Tax label**. Item texts, notes and terms you typed
+stay as you wrote them, or are formatted when you turned on
 [Markdown](./invoices.md#bold-links-and-lists).
 
 An issued invoice keeps the language it went out in, also when you change the customer's later. A quote
