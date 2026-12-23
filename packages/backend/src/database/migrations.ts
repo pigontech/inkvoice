@@ -1561,6 +1561,31 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 53,
+    name: "search_index_only_on_text_changes",
+    up: (db) => {
+      // Finding a row's old entry reads the whole search index, and every
+      // payment, status change and view of an invoice did that. Now only a
+      // change to the text that is searched does.
+      if (!tableExists(db, "search_index")) return;
+      const texts = {
+        customer: ["name", "email", "notes"],
+        product: ["name", "description", "sku"],
+        invoice: ["invoice_number", "notes", "payment_terms"],
+      };
+      for (const [kind, columns] of Object.entries(texts)) {
+        const body = columns.map((column) => `COALESCE(NEW.${column}, '')`).join(" || ' ' || ");
+        db.exec(`
+          DROP TRIGGER IF EXISTS ${kind}s_fts_update;
+          CREATE TRIGGER ${kind}s_fts_update AFTER UPDATE OF ${columns.join(", ")} ON ${kind}s BEGIN
+            DELETE FROM search_index WHERE kind = '${kind}' AND id = OLD.id;
+            INSERT INTO search_index(kind, id, body) VALUES ('${kind}', NEW.id, ${body});
+          END;
+        `);
+      }
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

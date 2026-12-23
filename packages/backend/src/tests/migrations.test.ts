@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 52", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(52);
+  test("migrations reach version 53", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(53);
   });
 
   test("version 51 adds the invoice files to an install that has invoices", () => {
