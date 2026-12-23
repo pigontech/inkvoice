@@ -1025,6 +1025,7 @@
     "auto_bill": "Cobrar automáticamente la tarjeta guardada",
     "auto_bill_help": "Cuando este perfil se ejecute, se cobrará a la tarjeta guardada del cliente. Si el envío automático está activado, tras un cobro correcto recibirá una confirmación de pago con la factura. Si el cobro falla, se le enviará un enlace de pago por correo electrónico.",
     "auto_bill_no_card": "Este cliente aún no tiene una tarjeta guardada. Podrá guardar una la próxima vez que pague una factura.",
+    "auto_bill_no_discount": "Las facturas que se cobran automáticamente no ofrecen el descuento por pronto pago de esta factura.",
     "select_customer": "Seleccione un cliente…",
     "select_invoice": "Seleccione una factura…",
     "select_customer_error": "Seleccione un cliente",

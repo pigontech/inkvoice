@@ -26,6 +26,8 @@ interface TemplateOption {
   total: number;
   currency: string;
   issue_date: string;
+  /** Set when it offers a discount for paying early. */
+  cash_discount_type: string | null;
 }
 
 const UNITS: Record<RunFrequency, string> = {
@@ -386,6 +388,9 @@ export default function RecurringInvoiceForm() {
               </label>
               <p className="text-xs text-muted-foreground mt-1 pl-6">
                 {hasSavedMethod ? t("recurring.auto_bill_help") : t("recurring.auto_bill_no_card")}
+                {autoBill &&
+                  template?.cash_discount_type &&
+                  ` ${t("recurring.auto_bill_no_discount")}`}
               </p>
             </div>
           )}

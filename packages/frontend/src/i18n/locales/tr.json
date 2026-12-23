@@ -1025,6 +1025,7 @@
     "auto_bill": "Kayıtlı kartı otomatik olarak tahsil et",
     "auto_bill_help": "Bu profil çalıştığında müşterinin kayıtlı kartından tahsilat yapılır. Otomatik gönderim açıksa, başarılı tahsilattan sonra müşteriye faturayla birlikte bir ödeme onayı gönderilir. Tahsilat başarısız olursa müşteriye e-posta ile ödeme bağlantısı gönderilir.",
     "auto_bill_no_card": "Bu müşterinin henüz kayıtlı kartı yok. Bir sonraki fatura ödemesinde kart kaydedebilirler.",
+    "auto_bill_no_discount": "Otomatik tahsil edilen faturalarda bu faturanın erken ödeme indirimi sunulmaz.",
     "select_customer": "Müşteri seçin…",
     "select_invoice": "Fatura seçin…",
     "select_customer_error": "Bir müşteri seçin",

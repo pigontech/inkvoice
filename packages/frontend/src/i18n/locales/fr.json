@@ -1025,6 +1025,7 @@
     "auto_bill": "Prélever automatiquement la carte enregistrée",
     "auto_bill_help": "Lorsque ce profil se déclenche, la carte enregistrée du client est prélevée. Si l'envoi automatique est activé, un prélèvement réussi lui envoie une confirmation de paiement avec la facture. En cas d'échec, un lien de paiement lui est envoyé par e-mail.",
     "auto_bill_no_card": "Ce client n'a pas encore de carte enregistrée. Il pourra en enregistrer une lors de son prochain paiement de facture.",
+    "auto_bill_no_discount": "Les factures prélevées automatiquement ne proposent pas l'escompte de cette facture.",
     "select_customer": "Sélectionner un client…",
     "select_invoice": "Sélectionner une facture…",
     "select_customer_error": "Sélectionnez un client",

@@ -1025,6 +1025,7 @@
     "auto_bill": "Charge the saved card automatically",
     "auto_bill_help": "When this profile fires, charge the customer's saved card. If auto-send is on, a successful charge sends them a payment confirmation with the invoice. If the charge fails they are emailed a payment link.",
     "auto_bill_no_card": "This customer has no saved card yet. They can save one when they next pay an invoice.",
+    "auto_bill_no_discount": "The early-payment discount of this invoice is not offered on invoices that are charged automatically.",
     "select_customer": "Select a customer…",
     "select_invoice": "Select an invoice…",
     "select_customer_error": "Select a customer",
