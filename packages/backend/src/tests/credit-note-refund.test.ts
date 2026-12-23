@@ -381,6 +381,43 @@ describe("where a refund shows", () => {
     });
   });
 
+  test("the files for the accountant have the money going out", async () => {
+    const note = credited();
+    await markPaid(note, { refunded_on: "2026-04-05" });
+    const number = getInvoice(note)!.invoice_number;
+    const { name } = getCustomer(customerId)!;
+    const file = async (path: string) => {
+      const res = await app.request(`/api/v1/reports/accounting-export/${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(res.status).toBe(200);
+      return (await res.text()).split(/\r?\n/).filter((line) => line.includes(number));
+    };
+    const april = "dataset=payments&date_from=2026-04-01&date_to=2026-04-30";
+    expect(await file(`csv?${april}&format=quickbooks`)).toEqual([
+      `2026-04-05,${name} - Refund ${number},-119.00`,
+    ]);
+    expect(await file(`csv?${april}&format=xero`)).toEqual([
+      `2026-04-05,-119.00,${name},Refund ${number},${number}`,
+    ]);
+    const [booking, ...more] = await file(
+      `datev?${april}&consultant_number=29098&client_number=55003`,
+    );
+    expect(more).toEqual([]);
+    expect(booking!.split(";").slice(0, 10)).toEqual([
+      "119,00",
+      '"H"',
+      '"EUR"',
+      "",
+      "",
+      "",
+      "1200",
+      "10000",
+      "",
+      "0504",
+    ]);
+  });
+
   test("not on the page the customer sees", async () => {
     const note = credited();
     const { share_token } = publishInvoice(note)!;

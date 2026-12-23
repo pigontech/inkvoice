@@ -172,11 +172,15 @@ export function getExpenseLayout(
 
 // --- payments (bank statement / bank transactions) ----------------------
 
+/** What a payment is for: "Invoice INV-1", or "Refund CN-1" when a credit note was paid back. */
+const paidFor = (row: PaymentExportRow): string =>
+  `${row.kind === "refund" ? "Refund" : "Invoice"} ${row.invoice_number}`;
+
 const xeroPaymentColumns: CsvColumn<PaymentExportRow>[] = [
   { header: "Date", key: "payment_date" },
   { header: "Amount", key: "amount", formatter: money },
   { header: "Payee", key: "customer_name" },
-  { header: "Description", key: "invoice_number", formatter: (v) => `Invoice ${v ?? ""}`.trim() },
+  { header: "Description", key: "invoice_number", formatter: (_v, row) => paidFor(row) },
   {
     header: "Reference",
     key: "reference",
@@ -191,7 +195,7 @@ const qboPaymentColumns: CsvColumn<PaymentExportRow>[] = [
     key: "invoice_number",
     formatter: (_v, row) => {
       const ref = row.reference ? ` (${row.reference})` : "";
-      return `${row.customer_name ?? "Customer"} - Invoice ${row.invoice_number}${ref}`;
+      return `${row.customer_name ?? "Customer"} - ${paidFor(row)}${ref}`;
     },
   },
   { header: "Amount", key: "amount", formatter: money },

@@ -116,51 +116,56 @@ export function getInvoiceExportRows(params: AccountingDateRange): InvoiceExport
 }
 
 /**
- * One row per payment that came in (currency inherited from the invoice). One
- * by credit is no money on a bank account, so it is left out.
+ * SQL for the money that moved: every payment that came in and every credit
+ * note that was paid back, each in its document's currency.
+ */
+export const MONEY_MOVED = `
+  SELECT 'payment' AS kind, p.payment_date, p.amount, p.method, p.reference, p.notes,
+         i.invoice_number, i.currency, COALESCE(i.exchange_rate, 1) AS rate, c.name AS customer_name
+  FROM payments p
+  JOIN invoices i ON p.invoice_id = i.id
+  LEFT JOIN customers c ON i.customer_id = c.id
+  WHERE i.deleted_at IS NULL AND i.type IS NOT 'credit_note' AND p.method IS NOT 'credit'
+  UNION ALL
+  SELECT 'refund', i.refunded_on, -i.refunded_amount, NULL, NULL, NULL,
+         i.invoice_number, i.currency, COALESCE(i.exchange_rate, 1), c.name
+  FROM invoices i
+  LEFT JOIN customers c ON i.customer_id = c.id
+  WHERE i.deleted_at IS NULL AND i.refunded_amount > 0`;
+
+/**
+ * One row per payment that came in, and one with a negative amount per credit
+ * note that was paid back (currency inherited from the document). A payment by
+ * credit is no money on a bank account, so it is left out.
  */
 export interface PaymentExportRow {
+  kind: "payment" | "refund";
   payment_date: string;
   amount: number;
   customer_name: string | null;
+  /** The number of the invoice, or of the credit note paid back. */
   invoice_number: string;
-  method: string;
+  method: string | null;
   reference: string | null;
   notes: string | null;
   currency: string;
 }
 
 export function getPaymentExportRows(params: AccountingDateRange): PaymentExportRow[] {
-  const db = getDb();
-  const conditions = ["i.deleted_at IS NULL", "p.method IS NOT 'credit'"];
+  const conditions: string[] = [];
   const queryParams: string[] = [];
   if (params.date_from) {
-    conditions.push("p.payment_date >= ?");
+    conditions.push("payment_date >= ?");
     queryParams.push(params.date_from);
   }
   if (params.date_to) {
-    conditions.push("p.payment_date <= ?");
+    conditions.push("payment_date <= ?");
     queryParams.push(params.date_to);
   }
-  const where = `WHERE ${conditions.join(" AND ")}`;
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  return db
-    .query(
-      `SELECT
-        p.payment_date,
-        p.amount,
-        p.method,
-        p.reference,
-        p.notes,
-        i.invoice_number,
-        i.currency,
-        c.name as customer_name
-       FROM payments p
-       JOIN invoices i ON p.invoice_id = i.id
-       LEFT JOIN customers c ON i.customer_id = c.id
-       ${where}
-       ORDER BY p.payment_date, i.invoice_number`,
-    )
+  return getDb()
+    .query(`SELECT * FROM (${MONEY_MOVED}) ${where} ORDER BY payment_date, invoice_number`)
     .all(...queryParams) as PaymentExportRow[];
 }
 

@@ -14,7 +14,7 @@ Open **Reports → Accounting export** and:
 ## What's exported
 
 - **Invoices** — finalized invoices (`sent`, `paid`, `partially paid`, `overdue`, `written off`, `complete`), filtered by issue date, **one row per line item** grouped by invoice number. Drafts, voided invoices and credit notes are excluded.
-- **Payments** — recorded payments, filtered by payment date, as a **bank-statement-style CSV** you import to a bank/clearing account and reconcile against the invoices. A payment by credit is no money on the account, so it is left out: apply that credit to the invoice in your ledger.
+- **Payments** — recorded payments, filtered by payment date, as a **bank-statement-style CSV** you import to a bank/clearing account and reconcile against the invoices. A payment by credit is no money on the account, so it is left out: apply that credit to the invoice in your ledger. A credit note that was [paid back](/features/invoices#credit-notes-and-refunds) has a row with a negative amount.
 - **Expenses** — expenses, filtered by expense date, mapped to **bills / purchases**.
 
 ## Conventions
@@ -77,7 +77,7 @@ Xero does not import a line amount, it multiplies quantity and unit price. So `U
 | Date | Payment date |
 | Amount | Payment amount |
 | Payee | Customer name |
-| Description | `Invoice <number>` |
+| Description | `Invoice <number>`, or `Refund <number>` for a credit note that was paid back |
 | Reference | Payment reference (falls back to invoice number) |
 
 ### Payments → QuickBooks Online (Bank Transactions)
@@ -85,7 +85,7 @@ Xero does not import a line amount, it multiplies quantity and unit price. So `U
 | QuickBooks column | Inkvoice field |
 |---|---|
 | Date | Payment date |
-| Description | `<Customer> - Invoice <number> (reference)` |
+| Description | `<Customer> - Invoice <number> (reference)`, or `<Customer> - Refund <number>` for a credit note that was paid back |
 | Amount | Payment amount |
 
 ### Expenses → Xero (Bills / Purchases)
@@ -146,7 +146,7 @@ Ask your advisor for these numbers. They are kept in your browser, so you enter 
 ### What it contains
 
 - **Invoices:** invoices and credit notes past draft, by issue date, voided invoices left out. Each invoice is booked gross from the debtor account (Soll) to a revenue account, one booking per tax rate; a credit note books the same way on the Haben side. The invoice number goes to Belegfeld 1, the service date to Leistungsdatum and the due date to Fälligkeit.
-- **Payments:** recorded payments by payment date, booked from the bank account to the debtor account, with the invoice number in Belegfeld 1 so DATEV can clear the open item. A payment by credit is left out, since nothing reached the bank: your advisor clears the invoice against the credit note.
+- **Payments:** recorded payments by payment date, booked from the bank account to the debtor account, with the invoice number in Belegfeld 1 so DATEV can clear the open item. A payment by credit is left out, since nothing reached the bank: your advisor clears the invoice against the credit note. What was [paid back](/features/invoices#credit-notes-and-refunds) for a credit note is booked the other way round, on the Haben side of the bank account, with the number of the credit note.
 - Expenses are not exported to DATEV: your advisor books them from the receipts.
 
 ### Revenue accounts

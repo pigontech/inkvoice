@@ -1,6 +1,7 @@
 import { getDb } from "../database/connection";
 import { round2 } from "../utils/currency";
 import { HttpError } from "../utils/http-error";
+import { MONEY_MOVED } from "./accounting-export.service";
 import { DATEV_BUCHUNGSSTAPEL_COLUMNS } from "./datev-columns";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { getAllSettings } from "./settings.service";
@@ -278,21 +279,16 @@ function invoiceBookings(opts: DatevOptions, kleinunternehmer: boolean): Booking
 function paymentBookings(opts: DatevOptions): Booking[] {
   const rows = getDb()
     .query(
-      `SELECT p.amount, p.payment_date, i.invoice_number, COALESCE(i.exchange_rate, 1) AS rate,
-              c.name AS customer
-       FROM payments p
-       JOIN invoices i ON i.id = p.invoice_id
-       LEFT JOIN customers c ON c.id = i.customer_id
-       WHERE i.deleted_at IS NULL AND p.method IS NOT 'credit'
-         AND p.payment_date >= ? AND p.payment_date <= ?
-       ORDER BY p.payment_date, i.invoice_number`,
+      `SELECT amount, payment_date, invoice_number, rate, customer_name FROM (${MONEY_MOVED})
+       WHERE payment_date >= ? AND payment_date <= ?
+       ORDER BY payment_date, invoice_number`,
     )
     .all(opts.from, opts.to) as {
     amount: number;
     payment_date: string;
     invoice_number: string;
     rate: number;
-    customer: string | null;
+    customer_name: string | null;
   }[];
   const out: Booking[] = [];
   for (const p of rows) {
@@ -305,7 +301,7 @@ function paymentBookings(opts: DatevOptions): Booking[] {
       contra: opts.debtorAccount,
       date: p.payment_date,
       reference: p.invoice_number,
-      text: p.customer ?? "",
+      text: p.customer_name ?? "",
     });
   }
   return out;
