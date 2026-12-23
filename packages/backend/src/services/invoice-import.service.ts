@@ -1,15 +1,20 @@
 import { getDb } from "../database/connection";
-import { round2 } from "../utils/currency";
+import { suggestMapping } from "../utils/csv-mapping";
+import { currencyCode, round2 } from "../utils/currency";
+import { calculateInvoiceTotals } from "../utils/tax-calculator";
 import * as customerService from "./customer.service";
 import * as invoiceService from "./invoice.service";
+import { knownInvoiceExport } from "./invoice-import-formats";
+import { BY_SYSTEM } from "./invoice-paid";
 import * as paymentService from "./payment.service";
 import { getAllSettings } from "./settings.service";
+import { writeOffInvoice } from "./write-off.service";
 
 // Import invoice history from another invoicing app's CSV export. The caller
-// maps CSV columns to the fields below (the preview suggests a mapping from
-// the header names Harvest, FreshBooks, Wave and Invoice Ninja use). A file
-// may hold one row per invoice or one row per line item: rows that share an
-// invoice number become one invoice.
+// maps CSV columns to the fields below (the preview suggests a mapping: the
+// exact one for Harvest and FreshBooks, else from the header names Wave,
+// Invoice Ninja and others use). A file may hold one row per invoice or one
+// row per line item: rows that share an invoice number become one invoice.
 //
 // Imported invoices keep their original number, dates and status. Nothing is
 // emailed and no webhook fires. An invoice number that already exists is
@@ -23,14 +28,23 @@ export const INVOICE_IMPORT_FIELDS = [
   "due_date",
   "status",
   "currency",
+  "item_name",
   "description",
   "quantity",
   "unit_price",
   "tax_rate",
+  "line_discount",
+  "line_discount_percent",
+  "line_tax",
+  "line_tax_2",
+  "line_total",
   "subtotal",
+  "discount",
   "tax",
+  "tax_2",
   "total",
   "amount_paid",
+  "balance",
   "paid_date",
   "notes",
 ] as const;
@@ -63,9 +77,17 @@ export interface PlannedInvoice {
   currency: string | null;
   notes: string | null;
   items: PlannedItem[];
+  discount: Discount | null;
   total: number;
   amount_paid: number;
   paid_date: string | null;
+  /** The other app closed it without the money: the open rest is a bad debt. */
+  written_off: boolean;
+}
+
+interface Discount {
+  type: "percentage" | "amount";
+  value: number;
 }
 
 export interface ImportPlan {
@@ -73,14 +95,16 @@ export interface ImportPlan {
   skipped_existing: string[];
   errors: { row: number; reason: string }[];
   new_customers: number;
+  /** Partly paid in the file, which does not say how much: they come in as unpaid. */
+  paid_amount_unknown: string[];
 }
 
 // ---- Suggested mapping ---------------------------------------------------
 
 // Header names, lowercased with punctuation folded to spaces. Invoice Ninja
 // v5's names come from its export code (app/Export/CSV); Harvest's and
-// FreshBooks' columns are not published, so their likely names are covered
-// by the common ones. The person checks the mapping before importing.
+// FreshBooks' are in invoice-import-formats.ts. The person checks the mapping
+// before importing.
 const HEADER_ALIASES: Record<InvoiceImportField, string[]> = {
   invoice_number: [
     "invoice invoice number",
@@ -101,48 +125,34 @@ const HEADER_ALIASES: Record<InvoiceImportField, string[]> = {
     "create date",
     "date",
   ],
-  due_date: ["invoice due date", "due date", "due"],
+  due_date: ["invoice due date", "due date", "date due", "due"],
   status: ["invoice status", "status"],
   currency: ["client currency", "currency code", "currency"],
+  item_name: ["item name"],
   description: ["item notes", "item description", "line description", "description", "item"],
   quantity: ["item quantity", "quantity", "qty", "hours"],
   unit_price: ["item cost", "item unit price", "unit price", "rate", "price"],
   tax_rate: ["item tax rate 1", "item tax rate", "tax rate"],
+  line_discount: ["line discount"],
+  line_discount_percent: ["line discount percent"],
+  line_tax: ["line tax"],
+  line_tax_2: ["line tax 2"],
+  line_total: ["line total"],
   subtotal: ["invoice subtotal", "subtotal", "sub total", "net amount"],
+  discount: ["discount"],
   tax: ["invoice tax amount", "tax amount", "taxes", "tax total", "tax"],
+  tax_2: ["tax 2"],
   total: ["invoice amount", "invoice total", "amount invoiced", "total amount", "total", "amount"],
   amount_paid: ["invoice paid to date", "paid to date", "amount paid", "paid amount", "paid"],
+  balance: ["balance"],
   paid_date: ["paid date", "date paid", "payment date", "paid at"],
   notes: ["invoice public notes", "notes", "subject", "memo"],
 };
 
-const normHeader = (h: string) =>
-  h
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
 /** Column index to field, for headers that match a known name. Each field
  *  goes to one column, and each column gets the field it names most exactly. */
 export function suggestInvoiceImportMapping(headers: string[]): Record<string, InvoiceImportField> {
-  const normalized = headers.map(normHeader);
-  const out: Record<string, InvoiceImportField> = {};
-  const taken = new Set<InvoiceImportField>();
-  // Rank every (column, field) match by alias position, best first.
-  const matches: { col: number; field: InvoiceImportField; rank: number }[] = [];
-  normalized.forEach((h, col) => {
-    for (const field of INVOICE_IMPORT_FIELDS) {
-      const rank = HEADER_ALIASES[field].indexOf(h);
-      if (rank >= 0) matches.push({ col, field, rank });
-    }
-  });
-  matches.sort((a, b) => a.rank - b.rank || a.col - b.col);
-  for (const m of matches) {
-    if (taken.has(m.field) || out[String(m.col)]) continue;
-    out[String(m.col)] = m.field;
-    taken.add(m.field);
-  }
-  return out;
+  return knownInvoiceExport(headers) ?? suggestMapping(headers, HEADER_ALIASES);
 }
 
 // ---- Value parsing -------------------------------------------------------
@@ -244,11 +254,117 @@ export function mapStatus(raw: string | undefined): PlannedInvoice["status"] | n
   if (/draft/.test(s)) return "draft";
   if (/partial/.test(s)) return "partially_paid";
   if (/void|cancel|deleted|writ(e|ten)[- ]?off|reversed/.test(s)) return "void";
-  if (/^paid|fully paid|^closed$|^complete/.test(s)) return "paid";
+  if (/^(auto-?)?paid|fully paid|^closed$|^complete/.test(s)) return "paid";
   return "sent";
 }
 
+// ---- Amounts -------------------------------------------------------------
+
+const roundTo = (n: number, decimals: number) => Number(n.toFixed(decimals));
+
+/** An amount and the taxes on it, each rounded to the cent. */
+interface TaxedAmount {
+  net: number;
+  taxes: number[];
+}
+
+const amountsOf = (...cells: (string | undefined)[]) =>
+  cells.map((c) => parseAmount(c) ?? 0).filter((amount) => amount !== 0);
+
+const sumOf = (amounts: number[]) => round2(amounts.reduce((sum, amount) => sum + amount, 0));
+
+/**
+ * Finds the tax rate behind an amount of tax. A small line fits many rates (3
+ * cents on 0.50 may be 5, 6 or 7 %), so the rates of the file's larger amounts
+ * come first, then the roundest one. Two taxes on one line become one rate.
+ */
+function taxRateFinder(amounts: TaxedAmount[]): (amount: TaxedAmount) => number {
+  const known: number[] = [];
+  const find = (net: number, tax: number): number => {
+    if (net <= 0 || tax <= 0) return 0;
+    const fits = (rate: number) => Math.abs((net * rate) / 100 - tax) <= 0.005 + 1e-6;
+    const exact = (tax / net) * 100;
+    // Steps of 0.025 cover the rates with three decimals: 9.975 % and 8.875 %.
+    const rounded = [1, 0.5, 0.1, 0.025, 0.01, 0.001, 0.0001].map((step) =>
+      roundTo(Math.round(exact / step) * step, 4),
+    );
+    const rate = known.find(fits) ?? rounded.find(fits) ?? rounded[6];
+    return rate > 100 ? 0 : rate;
+  };
+  for (const { net, taxes } of [...amounts].sort((a, b) => b.net - a.net)) {
+    for (const tax of taxes) {
+      const rate = find(net, tax);
+      if (rate > 0 && !known.includes(rate)) known.push(rate);
+    }
+  }
+  return ({ net, taxes }) =>
+    roundTo(
+      taxes.reduce((sum, tax) => sum + find(net, tax), 0),
+      4,
+    );
+}
+
+/** One row's line item, before its tax rate is known. */
+interface ReadLine {
+  description: string;
+  quantity: number;
+  unit_price: number;
+  gross: number;
+  /** What its own discount leaves of `gross`. */
+  net: number;
+  percent: number;
+  tax_rate: number | null;
+  taxes: number[];
+  /** The total in the file, with or without the tax. */
+  total: number | null;
+}
+
+/** The line item on a row, null when the row has none, or what is wrong with it. */
+function readLine(data: Row): ReadLine | string | null {
+  const price = parseAmount(data.unit_price);
+  const text = [data.item_name, data.description].filter(Boolean).join("\n");
+  if (price === null) return text ? `Line "${text}" has no unit price` : null;
+  const quantity = parseAmount(data.quantity) ?? 1;
+  const gross = round2(quantity * price);
+  const percent = parseAmount(data.line_discount_percent) ?? 0;
+  const discount = Math.abs(parseAmount(data.line_discount) ?? 0);
+  return {
+    description: text || "Item",
+    quantity,
+    unit_price: price,
+    gross,
+    net: round2(gross * (1 - percent / 100) - discount),
+    percent,
+    tax_rate: parseAmount(data.tax_rate),
+    taxes: amountsOf(data.line_tax, data.line_tax_2),
+    total: parseAmount(data.line_total),
+  };
+}
+
+/** Lines and a discount as createInvoice takes them, and the total they come to. */
+interface Priced {
+  items: PlannedItem[];
+  discount: Discount | null;
+  computed: number;
+}
+
+function priced(items: PlannedItem[], discount: Discount | null): Priced {
+  const { total } = calculateInvoiceTotals(items, discount?.type, discount?.value);
+  return { items, discount, computed: total };
+}
+
+/** How far the lines may be from the file's total: another app rounds in its own way. */
+const tolerance = (total: number) => 0.05 + Math.abs(total) * 0.001;
+
 // ---- Planning ------------------------------------------------------------
+
+/** An invoice's own net and tax, from a file that has no line items. */
+function headerTax(data: Row): TaxedAmount | null {
+  const taxes = amountsOf(data.tax, data.tax_2);
+  const total = parseAmount(data.total);
+  const net = total !== null ? round2(total - sumOf(taxes)) : parseAmount(data.subtotal);
+  return taxes.length > 0 && net !== null ? { net, taxes } : null;
+}
 
 export function planInvoiceImport(
   headers: string[],
@@ -286,6 +402,18 @@ export function planInvoiceImport(
     else groups.set(number, [rec]);
   }
 
+  // The tax rates behind the amounts, over the whole file.
+  const lineOf = new Map<Row, ReturnType<typeof readLine>>();
+  const taxed: TaxedAmount[] = [];
+  for (const { data } of records) {
+    const line = readLine(data);
+    lineOf.set(data, line);
+    if (line && typeof line !== "string" && line.tax_rate === null) taxed.push(line);
+    const totals = headerTax(data);
+    if (totals) taxed.push(totals);
+  }
+  const rateOf = taxRateFinder(taxed);
+
   const db = getDb();
   const numberExists = db.prepare(
     "SELECT 1 FROM invoices WHERE invoice_number = ? AND deleted_at IS NULL",
@@ -297,6 +425,7 @@ export function planInvoiceImport(
   const invoices: PlannedInvoice[] = [];
   const skipped: string[] = [];
   const newCustomers = new Set<string>();
+  const paidAmountUnknown: string[] = [];
 
   for (const [number, recs] of groups) {
     const first = recs[0];
@@ -319,6 +448,21 @@ export function planInvoiceImport(
       continue;
     }
 
+    const other = recs.find(
+      (r) => r.data.customer_name && r.data.customer_name.toLowerCase() !== customer.toLowerCase(),
+    );
+    if (other) {
+      fail(`The number belongs to two customers, ${customer} and ${other.data.customer_name}`);
+      continue;
+    }
+    const currency = head.currency
+      ? (currencyCode(head.currency) ?? currencyCode(head.currency.slice(0, 3)))
+      : null;
+    if (head.currency && !currency) {
+      fail(`Unknown currency "${head.currency}"`);
+      continue;
+    }
+
     // Invoice-level money: the first row that has it.
     const pick = (f: InvoiceImportField) => {
       for (const r of recs) {
@@ -329,63 +473,102 @@ export function planInvoiceImport(
     };
     const total = pick("total");
     const subtotal = pick("subtotal");
-    const tax = pick("tax");
+    const discount = Math.abs(pick("discount") ?? 0);
 
     // Line items: rows with a description or a unit price.
-    const items: PlannedItem[] = [];
-    let itemError: string | null = null;
-    recs.forEach((r) => {
-      const price = parseAmount(r.data.unit_price);
-      if (price === null && !r.data.description) return;
-      const qty = parseAmount(r.data.quantity) ?? 1;
-      if (price === null) {
-        itemError = `Line "${r.data.description}" has no unit price`;
-        return;
-      }
-      items.push({
-        description: r.data.description || "Item",
-        quantity: qty,
-        unit_price: price,
-        tax_rate: parseAmount(r.data.tax_rate) ?? 0,
-      });
-    });
-    if (itemError) {
-      fail(itemError);
+    const read = recs.map((r) => lineOf.get(r.data) ?? null).filter((l) => l !== null);
+    const broken = read.find((l) => typeof l === "string");
+    if (broken) {
+      fail(broken);
       continue;
     }
+    const lines = read.filter((l) => typeof l !== "string");
 
-    if (items.length === 0) {
+    // The ways to read the amounts; the one that comes to the file's total counts.
+    const ways: Priced[] = [];
+    if (lines.length === 0) {
       // No lines in the file: one line carries the amount, with the tax rate
       // worked out from the subtotal and tax when both are there.
-      const net = subtotal ?? (total !== null && tax !== null ? total - tax : total);
+      const taxes = headerTax(head);
+      const net = subtotal ?? taxes?.net ?? total;
       if (net === null) {
         fail("No line items and no total");
         continue;
       }
-      const rate = tax !== null && net > 0 ? round2((tax / net) * 100) : 0;
-      items.push({
-        description: head.description || `Invoice ${number}`,
+      const line = (off: number): PlannedItem => ({
+        description: head.item_name || head.description || `Invoice ${number}`,
         quantity: 1,
         unit_price: round2(net),
-        tax_rate: rate > 100 ? 0 : rate,
+        tax_rate: taxes ? rateOf({ ...taxes, net: round2(net - off) }) : 0,
       });
+      ways.push(priced([line(0)], null));
+      if (discount > 0) ways.push(priced([line(discount)], { type: "amount", value: discount }));
+    } else {
+      const gross = lines.reduce((sum, l) => sum + l.gross, 0);
+      const ownDiscounts = lines.some((l) => l.net !== l.gross);
+      const item = (l: ReadLine, unitPrice: number, net: number): PlannedItem => ({
+        description: l.description,
+        quantity: l.quantity,
+        unit_price: unitPrice,
+        tax_rate: l.tax_rate ?? rateOf({ ...l, net }),
+      });
+      if (discount > 0 && gross > 0) {
+        // The discount on the whole invoice, which the lines may each name a part of.
+        const share = (l: ReadLine) =>
+          ownDiscounts ? l.net : round2(l.gross * (1 - discount / gross));
+        ways.push(
+          priced(
+            lines.map((l) => item(l, l.unit_price, share(l))),
+            { type: "amount", value: discount },
+          ),
+        );
+      }
+      const percent = lines[0].percent;
+      if (percent > 0 && lines.every((l) => l.percent === percent)) {
+        ways.push(
+          priced(
+            lines.map((l) => item(l, l.unit_price, l.net)),
+            { type: "percentage", value: percent },
+          ),
+        );
+      }
+      // Lines have no discount here: one of their own lowers the unit price.
+      const lowered = (l: ReadLine) =>
+        l.net === l.gross || l.quantity === 0 ? l.unit_price : l.net / l.quantity;
+      ways.push(
+        priced(
+          lines.map((l) => item(l, lowered(l), l.net)),
+          null,
+        ),
+      );
     }
 
-    const computed = round2(
-      items.reduce((s, i) => s + i.quantity * i.unit_price * (1 + i.tax_rate / 100), 0),
-    );
-    if (items.some((i) => i.unit_price < 0 || i.quantity < 0)) {
+    // The total of a file that has one for each line: with the tax, or before it.
+    const totals: number[] = [];
+    if (total !== null) totals.push(total);
+    else if (lines.some((l) => l.total !== null)) {
+      const sum = lines.reduce((s, l) => s + (l.total ?? 0), 0);
+      totals.push(round2(sum), round2(sum + sumOf(lines.flatMap((l) => l.taxes))));
+    }
+    let best = { way: ways[0], total: totals[0] ?? ways[0].computed };
+    const off = (b: typeof best) => Math.abs(round2(b.way.computed - b.total));
+    for (const way of ways) {
+      for (const t of totals) if (off({ way, total: t }) < off(best)) best = { way, total: t };
+    }
+    const { items, computed } = best.way;
+    if (computed < 0) {
       fail("Negative amounts (credit notes) are not imported");
       continue;
     }
-    if (total !== null && Math.abs(computed - total) > 0.05 + total * 0.001) {
-      fail(`Line items add up to ${computed}, but the total is ${total}`);
+    if (off(best) > tolerance(best.total)) {
+      fail(`Line items add up to ${computed}, but the total is ${best.total}`);
       continue;
     }
 
     const paidAmount = pick("amount_paid");
     let status = mapStatus(head.status) ?? "sent";
-    const invoiceTotal = total ?? computed;
+    const invoiceTotal = best.total;
+    const balance = pick("balance");
     if (paidAmount !== null && status !== "void" && status !== "draft") {
       if (paidAmount >= invoiceTotal - 0.005 && invoiceTotal > 0) status = "paid";
       else if (paidAmount > 0) status = "partially_paid";
@@ -396,6 +579,7 @@ export function planInvoiceImport(
       if (!paidAmount || paidAmount <= 0) {
         // A "partial" status with no amount column: record nothing paid.
         status = "sent";
+        paidAmountUnknown.push(number);
       } else amountPaid = paidAmount;
     }
 
@@ -410,16 +594,29 @@ export function planInvoiceImport(
       issue_date: issueDate,
       due_date: parseDate(head.due_date, order),
       status,
-      currency: head.currency ? head.currency.toUpperCase().slice(0, 3) : null,
+      currency,
       notes: head.notes || null,
       items,
+      discount: best.way.discount,
       total: invoiceTotal,
       amount_paid: round2(amountPaid),
       paid_date: parseDate(head.paid_date, order),
+      // Nothing is open any more, and it was not all paid.
+      written_off:
+        balance === 0 &&
+        paidAmount !== null &&
+        (status === "sent" || status === "partially_paid") &&
+        invoiceTotal > 0,
     });
   }
 
-  return { invoices, skipped_existing: skipped, errors, new_customers: newCustomers.size };
+  return {
+    invoices,
+    skipped_existing: skipped,
+    errors,
+    new_customers: newCustomers.size,
+    paid_amount_unknown: paidAmountUnknown,
+  };
 }
 
 // ---- Writing -------------------------------------------------------------
@@ -438,6 +635,10 @@ export function runInvoiceImport(plan: ImportPlan): {
   const markImported = db.prepare(
     // late_fee_blocked: a fee for lateness in the other app is not ours to add.
     "UPDATE invoices SET status = ?, late_fee_blocked = 1, updated_at = datetime('now') WHERE id = ?",
+  );
+
+  const takeCents = db.prepare(
+    "UPDATE invoices SET tax_total = round(tax_total + ?, 2), total = ? WHERE id = ?",
   );
 
   for (const inv of plan.invoices) {
@@ -466,8 +667,17 @@ export function runInvoiceImport(plan: ImportPlan): {
           due_date: inv.due_date,
           currency: inv.currency ?? undefined,
           notes: inv.notes,
+          discount_type: inv.discount?.type,
+          discount_value: inv.discount?.value,
           items: inv.items.map((i, n) => ({ ...i, sort_order: n })),
         });
+        // The other app may have rounded the tax its own way. A cent for each
+        // line is rounding, and the invoice keeps the total the customer got.
+        const cents = round2(inv.total - invoice.total);
+        if (cents && invoice.tax_total > 0 && Math.abs(cents) <= 0.01 * inv.items.length) {
+          takeCents.run(cents, inv.total, invoice.id);
+          invoice.total = inv.total;
+        }
         if (inv.status === "draft") return;
 
         // Out of draft by hand rather than markSent, which would also start
@@ -476,13 +686,18 @@ export function runInvoiceImport(plan: ImportPlan): {
         markImported.run("sent", invoice.id);
         if (inv.amount_paid > 0) {
           const paid = paymentService.recordPayment(invoice.id, {
-            amount: Math.min(inv.amount_paid, invoice.total),
+            amount:
+              inv.status === "paid" ? invoice.total : Math.min(inv.amount_paid, invoice.total),
             payment_date: inv.paid_date ?? inv.due_date ?? inv.issue_date,
             notes: "Imported",
           });
           if (!paid.success) throw new Error(paid.error);
         }
         if (inv.status === "void") markImported.run("voided", invoice.id);
+        if (inv.written_off) {
+          const date = inv.paid_date ?? inv.issue_date;
+          writeOffInvoice(invoice.id, { kind: "bad_debt", date, note: "Imported" }, BY_SYSTEM);
+        }
         invoiceService.markImportedOverdue(invoice.id);
       })();
       created++;

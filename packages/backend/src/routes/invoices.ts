@@ -40,6 +40,7 @@ import {
   runInvoiceImport,
   suggestInvoiceImportMapping,
 } from "../services/invoice-import.service";
+import { joinHarvestFiles } from "../services/invoice-import-formats";
 import {
   listMessages,
   MAX_MESSAGE_LENGTH,
@@ -65,7 +66,7 @@ import { undoWriteOff, writeOffInvoice } from "../services/write-off.service";
 import type { Invoice, InvoiceWithItems } from "../types/invoice";
 import { inBackground } from "../utils/background";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
-import { parseCsv } from "../utils/csv-parser";
+import { csvText, parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
 import { isAddressList, MAX_EXTRA_EMAILS, readBcc, readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
@@ -406,21 +407,39 @@ const invoiceImportSchema = z.object({
 });
 
 invoices.post("/import/preview", requirePermission("invoices", "create"), async (c) => {
-  const body = await c.req.parseBody();
-  const file = body.csv;
-  if (!file || !(file instanceof File)) {
+  const body = await c.req.parseBody({ all: true });
+  const files = [body.csv].flat().filter((f) => f instanceof File);
+  if (files.length === 0) {
     return c.json({ success: false, error: "No CSV file provided" }, 400);
   }
-  if (file.size > 5_000_000) {
+  if (files.reduce((size, f) => size + f.size, 0) > 5_000_000) {
     return c.json({ success: false, error: "CSV file too large (max 5MB)" }, 400);
   }
-  const parsed = parseCsv(await file.text());
+  let parsed = parseCsv(await files[0].text());
+  // Harvest exports its invoices and their line items as two files. They go on
+  // as one, which the client sends back in the next step.
+  let joined: { csv: string; lines_without_invoice: number } | undefined;
+  if (files.length > 1) {
+    const both = files.length === 2 && joinHarvestFiles(parsed, parseCsv(await files[1].text()));
+    if (!both) {
+      return c.json(
+        {
+          success: false,
+          error: "Two files work only for Harvest: its invoice report and its line items",
+        },
+        400,
+      );
+    }
+    parsed = both.file;
+    joined = { csv: csvText(both.file), lines_without_invoice: both.lines_without_invoice };
+  }
   if (parsed.headers.length === 0) {
     return c.json({ success: false, error: "CSV has no header row" }, 400);
   }
   return c.json({
     success: true,
     data: {
+      ...joined,
       headers: parsed.headers,
       sample_rows: parsed.rows.slice(0, 5),
       total_rows: parsed.rows.length,
@@ -461,6 +480,8 @@ invoices.post("/import", requirePermission("invoices", "create"), async (c) => {
         would_create: plan.invoices.length,
         new_customers: plan.new_customers,
         skipped_existing: plan.skipped_existing.length,
+        written_off: plan.invoices.filter((i) => i.written_off).map((i) => i.invoice_number),
+        paid_amount_unknown: plan.paid_amount_unknown,
         errors: plan.errors,
         first_preview: plan.invoices.slice(0, 3).map((i) => ({
           invoice_number: i.invoice_number,
