@@ -1456,7 +1456,7 @@ export function createCreditNote(
   options: { items?: CreditNoteLine[]; reason?: string } = {},
 ): { success: true; data: InvoiceWithItems } | { success: false; error: string } {
   const source = getInvoice(invoiceId);
-  if (!source) return { success: false, error: "Invoice not found" };
+  if (!source || source.deleted_at) return { success: false, error: "Invoice not found" };
   if (source.status === "written_off") return { success: false, error: UNDO_WRITE_OFF_FIRST };
   if (!["sent", "partially_paid", "paid", "overdue", "complete"].includes(source.status)) {
     return {

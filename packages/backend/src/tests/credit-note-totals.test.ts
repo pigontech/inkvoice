@@ -4,7 +4,14 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
-import { createCreditNote, createInvoice, getInvoice, markSent } from "../services/invoice.service";
+import {
+  createCreditNote,
+  createInvoice,
+  deleteInvoice,
+  getInvoice,
+  markSent,
+  restoreInvoice,
+} from "../services/invoice.service";
 import { buildInvoiceContext, renderInvoiceHtml } from "../services/pdf.service";
 import { updateSettings } from "../services/settings.service";
 import { createTaxDefinition, updateTaxDefinition } from "../services/tax.service";
@@ -237,5 +244,13 @@ describe("partial credit notes", () => {
     expect(tooMany.success).toBe(false);
     const none = createCreditNote(inv.id, { items: [] });
     expect(none.success).toBe(false);
+  });
+
+  test("refuses an invoice in the trash until it is restored", () => {
+    const inv = sentInvoice();
+    deleteInvoice(inv.id);
+    expect(createCreditNote(inv.id)).toEqual({ success: false, error: "Invoice not found" });
+    restoreInvoice(inv.id);
+    expect(createCreditNote(inv.id).success).toBe(true);
   });
 });
