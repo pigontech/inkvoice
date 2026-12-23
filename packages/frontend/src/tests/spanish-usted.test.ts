@@ -23,6 +23,10 @@ describe("Spanish texts", () => {
     expect(texts(es).filter(([, text]) => INFORMAL.test(text))).toEqual([]);
   });
 
+  test("a quote is a presupuesto everywhere", () => {
+    expect(texts(es).filter(([, text]) => /cotizaci/i.test(text))).toEqual([]);
+  });
+
   for (const file of PLUGIN_FILES) {
     test(`plugins/${file} says usted`, () => {
       const source = readFileSync(join(import.meta.dir, "../plugins", file), "utf8");
