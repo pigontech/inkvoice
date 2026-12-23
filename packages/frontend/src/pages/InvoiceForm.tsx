@@ -751,7 +751,7 @@ export default function InvoiceForm({ onSave }: Props) {
                   <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
                     <Info className="h-4 w-4 shrink-0" />
                     {t("record_payment.available_credit", {
-                      amount: formatCurrency(availableCredit, form.currency),
+                      amount: formatCurrency(availableCredit, baseCurrency),
                     })}
                   </div>
                 )}

@@ -55,4 +55,10 @@ describe("formatCurrency calls", () => {
   test("every call passes a currency", () => {
     expect(calls.filter((call) => call.args.length < 2)).toEqual([]);
   });
+
+  test("what is summed over a customer's documents is in the base currency", () => {
+    const sums = calls.filter((c) => /availableCredit|total_revenue|outstanding/.test(c.args[0]));
+    expect(sums.length).toBeGreaterThan(2);
+    expect(sums.filter((call) => !/^base_?currency$/i.test(call.args[1]))).toEqual([]);
+  });
 });
