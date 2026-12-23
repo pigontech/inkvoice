@@ -615,6 +615,13 @@ export function documentTexts(document: {
   };
 }
 
+/** The columns with the language of an invoice or a quote. */
+export interface IssuedLanguage {
+  locale: string | null;
+  issued_locale: string | null;
+  issued_locale_is_region: number;
+}
+
 /** `issued_locale` of a document that went out before documents had a language. */
 const NO_LANGUAGE = "none";
 
@@ -626,17 +633,34 @@ const NO_LANGUAGE = "none";
  * for the workspace's own language, which has a number format in Settings.
  */
 export function documentLocale(
-  document: { locale: string | null; issued_locale: string | null },
+  document: IssuedLanguage,
   customerLanguage: string | null | undefined,
   settings: Record<string, string>,
-): { locale: string; localeOverride: string | undefined; hadNoLanguage: boolean } {
+): {
+  locale: string;
+  localeOverride: string | undefined;
+  hadNoLanguage: boolean;
+  /** Neither the document nor the customer had a language. */
+  isRegion: boolean;
+} {
   const hadNoLanguage = document.issued_locale === NO_LANGUAGE;
+  const issued = hadNoLanguage ? null : document.issued_locale;
   const own = document.locale || customerLanguage || undefined;
   const workspace = settings.locale || "en-US";
-  const locale = (!hadNoLanguage && document.issued_locale) || own || workspace;
+  const locale = issued || own || workspace;
   return {
     locale,
     localeOverride: locale === own || locale !== workspace ? locale : undefined,
     hadNoLanguage,
+    isRegion: issued ? !!document.issued_locale_is_region : !own,
   };
+}
+
+/**
+ * The language a template is in for a document that has only the workspace's:
+ * `<html data-default-lang="de">`. DIN 5008 has it, as a German layout, and so
+ * does a copy of it.
+ */
+export function templateLanguage(html: string | null | undefined): string | undefined {
+  return html?.match(/<html\b[^>]*\sdata-default-lang="([\w-]+)"/i)?.[1];
 }

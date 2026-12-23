@@ -87,7 +87,7 @@ describe("PDF payment breakdown", () => {
 describe("what is still open, on paper", () => {
   /** A sent invoice of 1,000 in ten hours of 100. */
   function sent(extra = {}) {
-    const customer = createCustomer({ name: "Gamma", country: "US" });
+    const customer = createCustomer({ name: "Gamma", country: "US", language: "en-US" });
     const { id } = createInvoice({
       customer_id: customer.id,
       issue_date: "2026-12-01",

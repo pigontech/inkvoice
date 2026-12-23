@@ -12,6 +12,7 @@ import {
   safeFetchText,
 } from "../utils/safe-fetch";
 import { getBuiltinTemplateByName, readTemplateFile } from "./builtin-templates";
+import { documentLocale, type IssuedLanguage, templateLanguage } from "./document-words";
 
 const MAX_TEMPLATE_SIZE = 128 * 1024; // 128KB
 
@@ -49,6 +50,48 @@ export function getTemplate(id: string): Template | null {
 export function getDefaultTemplate(): Template | null {
   const db = getDb();
   return db.query("SELECT * FROM templates WHERE is_default = 1 LIMIT 1").get() as Template | null;
+}
+
+/**
+ * The template a document prints with: its own, else its customer's, else the
+ * default one. The customer's lets you bill one of them in a design of their
+ * own without setting it on every invoice.
+ */
+export function templateFor(document: { template_id: string | null; customer_id: string }) {
+  const own = document.template_id ? getTemplate(document.template_id) : null;
+  if (own) return own;
+  const customer = getDb()
+    .query("SELECT default_template_id FROM customers WHERE id = ?")
+    .get(document.customer_id) as { default_template_id: string | null } | null;
+  const theirs = customer?.default_template_id ? getTemplate(customer.default_template_id) : null;
+  return theirs ?? getDefaultTemplate();
+}
+
+/**
+ * The language a document prints in. One with only the workspace's takes its
+ * template's, if that has one; amounts then keep the number format of Settings.
+ * `before` is the built-in template of a document that went out before
+ * documents had a language.
+ */
+export function printedLanguage(
+  document: IssuedLanguage & { template_id: string | null; customer_id: string },
+  customerLanguage: string | null | undefined,
+  settings: Record<string, string>,
+): { locale: string; localeOverride: string | undefined; before: string | undefined } {
+  const { locale, localeOverride, hadNoLanguage, isRegion } = documentLocale(
+    document,
+    customerLanguage,
+    settings,
+  );
+  if (hadNoLanguage) {
+    const template = templateFor(document);
+    const before = template?.type === "builtin" ? template.name : undefined;
+    return { locale, localeOverride, before };
+  }
+  const own = isRegion ? templateLanguage(templateFor(document)?.html_content) : undefined;
+  return own
+    ? { locale: own, localeOverride: undefined, before: undefined }
+    : { locale, localeOverride, before: undefined };
 }
 
 export function createTemplate(data: Partial<Template>): Template {

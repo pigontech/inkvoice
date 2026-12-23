@@ -20,13 +20,13 @@ import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
-import { type DocumentKind, documentLocale, documentTexts } from "./document-words";
+import { type DocumentKind, documentTexts } from "./document-words";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
 import { creditedAmount } from "./open-amount";
 import { listPayments, type Payment, paidAtIssue } from "./payment.service";
 import { getQuote } from "./quote.service";
 import { getAllSettings } from "./settings.service";
-import { getDefaultTemplate, getTemplate } from "./template.service";
+import { printedLanguage, templateFor } from "./template.service";
 
 /**
  * A document's tax rows for its template: one per tax (a combined tax's parts
@@ -223,41 +223,20 @@ function companyContext(settings: Record<string, string>, locale: string) {
   };
 }
 
-/**
- * The template a document prints with: its own, else its customer's, else the
- * default one. The customer's lets you bill one of them in a design of their
- * own without setting it on every invoice.
- */
-function templateFor(document: { template_id: string | null; customer_id: string }) {
-  const own = document.template_id ? getTemplate(document.template_id) : null;
-  if (own) return own;
-  const customer = getDb()
-    .query("SELECT default_template_id FROM customers WHERE id = ?")
-    .get(document.customer_id) as { default_template_id: string | null } | null;
-  const theirs = customer?.default_template_id ? getTemplate(customer.default_template_id) : null;
-  return theirs ?? getDefaultTemplate();
-}
-
 /** The language of a document and the words it prints in it. */
 function documentLanguageContext(
   kind: DocumentKind,
-  document: {
-    locale: string | null;
-    issued_locale: string | null;
-    template_id: string | null;
-    customer_id: string;
-  },
+  document: Parameters<typeof printedLanguage>[0],
   customer: Customer | null,
   settings: Record<string, string>,
   currency: string,
   totals: { tax_summary: unknown[]; discount_amount: number },
 ) {
-  const { locale, localeOverride, hadNoLanguage } = documentLocale(
+  const { locale, localeOverride, before } = printedLanguage(
     document,
     customer?.language,
     settings,
   );
-  const template = hadNoLanguage ? templateFor(document) : null;
   const texts = documentTexts({
     kind,
     locale,
@@ -270,7 +249,7 @@ function documentLanguageContext(
       tax_label: settings.tax_label,
     },
     customer: { country: customer?.country, tax_id: customer?.tax_id },
-    before: template?.type === "builtin" ? template.name : undefined,
+    before,
   });
   return { locale, localeOverride, texts };
 }

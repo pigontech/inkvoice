@@ -1,4 +1,5 @@
 import { getDb } from "../database/connection";
+import { documentLocale } from "../services/document-words";
 import { correctedInvoice } from "../services/invoice.service";
 import { paidAtIssue } from "../services/payment.service";
 import { getAllSettings } from "../services/settings.service";
@@ -109,6 +110,11 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     invoice.customer_einvoice_receiver_id as string | null,
     invoice.country as string | null,
   );
+  const { locale, localeOverride } = documentLocale(
+    invoice as unknown as Invoice,
+    invoice.customer_language as string | null,
+    settings,
+  );
 
   return {
     invoice_number: String(invoice.invoice_number),
@@ -125,19 +131,13 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     currency: (invoice.currency as string) || "EUR",
     // Explicit invoice or customer locale overrides number_format; when neither
     // is set, leave locale null unless settings.number_format is absent.
-    locale:
-      (invoice.locale as string) ||
-      (invoice.customer_language as string) ||
-      (!settings.number_format && settings.locale ? settings.locale : null),
+    locale: localeOverride ?? (!settings.number_format && settings.locale ? settings.locale : null),
     number_format: settings.number_format || null,
     date_format: settings.date_format || null,
     type: (invoice.type as "invoice" | "credit_note") || "invoice",
     notes: (invoice.notes as string) || null,
-    // In the invoice's language, chosen as for the PDF: invoice > customer > workspace.
-    payment_terms: localizePaymentTerms(
-      invoice.payment_terms as string | null,
-      (invoice.locale as string) || (invoice.customer_language as string) || settings.locale,
-    ),
+    // In the invoice's language, chosen as for the PDF.
+    payment_terms: localizePaymentTerms(invoice.payment_terms as string | null, locale),
     subtotal: Number(invoice.subtotal) || 0,
     tax_total: Number(invoice.tax_total) || 0,
     discount_amount: Number(invoice.discount_amount) || 0,

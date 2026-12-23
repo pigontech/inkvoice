@@ -537,6 +537,7 @@ describe("schema migration runner", () => {
         db.exec(`DROP TRIGGER ${table}_issued_locale_${event}`);
       }
       db.exec(`ALTER TABLE ${table} DROP COLUMN issued_locale`);
+      db.exec(`ALTER TABLE ${table} DROP COLUMN issued_locale_is_region`);
     }
     db.exec(`
       DELETE FROM schema_migrations WHERE version >= 59;
@@ -573,6 +574,8 @@ describe("schema migration runner", () => {
       sent: "none",
     });
     expect(languages("quotes")).toEqual({ draft: "de-DE", public: "none", sent: "none" });
+    const inRegion = db.query("SELECT id FROM invoices WHERE issued_locale_is_region = 1").all();
+    expect(inRegion).toEqual([{ id: "import" }]);
   });
 
   test("version 57 marks the late fees invoices got, not a line someone entered", () => {

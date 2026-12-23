@@ -221,7 +221,7 @@ describe("a merged invoice prints", () => {
     };
 
     test("after the drafts and under none of them, in every template", () => {
-      for (const { id } of templates()) {
+      for (const { id, name } of templates()) {
         expect(printed(late(id))).toEqual([
           "# 05.10.2026",
           "Design",
@@ -230,7 +230,7 @@ describe("a merged invoice prints", () => {
           "# 05.11.2026",
           "Support",
           "= 80",
-          "Late payment fee",
+          name === "DIN 5008" ? "Verzugsgebühr" : "Late payment fee",
         ]);
       }
     });

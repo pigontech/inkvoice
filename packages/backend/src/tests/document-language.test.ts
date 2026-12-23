@@ -22,7 +22,7 @@ import { recordPayment } from "../services/payment.service";
 import { buildInvoiceContext, renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
 import { createQuote, getQuote, publishQuote, updateQuote } from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
-import { createTemplate } from "../services/template.service";
+import { createTemplate, getTemplate } from "../services/template.service";
 import { resetEnvCache } from "../utils/env";
 import { type DocumentLanguage, taxIdName, taxName } from "../utils/tax-name";
 
@@ -122,7 +122,7 @@ function texts(html: string | null): string[] {
     .filter(Boolean);
 }
 
-const langOf = (html: string | null) => html!.match(/<html lang="(\w+)">/)?.[1];
+const langOf = (html: string | null) => html!.match(/<html lang="(\w+)"/)?.[1];
 
 describe("the word list", () => {
   const flat = (words: object, path = ""): [string, string][] =>
@@ -254,6 +254,51 @@ describe("the language of a document", () => {
     updateSettings({ locale: "en-GB" });
   });
 
+  test("is German in DIN 5008 when only the Region setting says something else", () => {
+    updateSettings({ number_format: "1,000.00", locale: "en-US" });
+    const plain = customer().id;
+    const german = (html: string | null) => {
+      expect(langOf(html)).toBe("de");
+      const page = texts(html).join(" ");
+      for (const text of ["Frankreich", "2 Stunde", "USt."]) expect(page).toContain(text);
+      return page;
+    };
+    const issued = sent(plain, "DIN 5008");
+    const page = german(renderInvoiceHtml(issued));
+    expect(page).toContain("Zahlbar innerhalb von 30 Tagen ohne Abzug");
+    // Amounts keep the number format of Settings.
+    expect(page).toContain("€1,080.00");
+    german(renderInvoiceHtml(creditNote(issued)));
+    german(renderInvoiceHtml(invoice(plain, "DIN 5008")));
+    const quoteId = quote(plain, "DIN 5008");
+    german(renderQuoteHtml(quoteId));
+    publishQuote(quoteId);
+    german(renderQuoteHtml(quoteId));
+
+    // An issued one stays as it is, whatever is chosen later.
+    setLanguage(plain, "es-ES");
+    updateSettings({ locale: "fr-FR" });
+    german(renderInvoiceHtml(issued));
+    // The customer's own language counts, and the document's before it.
+    expect(language(sent(plain, "DIN 5008"))).toBe("es");
+    expect(language(invoice(plain, "DIN 5008", { locale: "tr-TR" }))).toBe("tr");
+    // The other templates go by the Region setting.
+    expect(language(sent(customer().id, "Swiss"))).toBe("fr");
+    updateSettings({ number_format: "", locale: "en-GB" });
+  });
+
+  test("a copy of DIN 5008 is German too, a page of your own goes by Region", () => {
+    const html = getTemplate(templateId("DIN 5008"))!.html_content;
+    const copy = createTemplate({ name: "Copy", html_content: html }).id;
+    const own = createTemplate({
+      name: "Own",
+      html_content: '<html lang="{{labels.lang}}"><body>{{labels.title}}</body></html>',
+    }).id;
+    const plain = customer().id;
+    expect(language(invoice(plain, "Swiss", { template_id: copy }))).toBe("de");
+    expect(language(invoice(plain, "Swiss", { template_id: own }))).toBe("en");
+  });
+
   test("a quote that is out takes the customer's new language when it is edited", () => {
     const { id } = customer("de-DE");
     const quoteId = quote(id, "Swiss");
@@ -294,7 +339,7 @@ test("the editor and the docs list every label", () => {
   expect([...docs].map(([, name]) => name).sort()).toEqual(labels);
 });
 
-test("the editor's preview is in the workspace's language", async () => {
+test("the editor's preview is in the workspace's language, DIN 5008 in German", async () => {
   updateSettings({ locale: "de-DE", company_country: "CH", date_format: "DD.MM.YYYY" });
   const app = new Hono<{ Variables: { user: { is_admin: boolean } } }>()
     .use(async (c, next) => {
@@ -311,6 +356,10 @@ test("the editor's preview is in the workspace's language", async () => {
     expect(page).not.toMatch(/invoice\b|\bto\b/i);
   }
   updateSettings({ locale: "en-GB", company_country: "FR", date_format: "" });
+  const preview = async (name: string) =>
+    langOf(await (await app.request(`/${templateId(name)}/preview`, { method: "POST" })).text());
+  expect(await preview("Swiss")).toBe("en");
+  expect(await preview("DIN 5008")).toBe("de");
 });
 
 describe("the tax's name", () => {

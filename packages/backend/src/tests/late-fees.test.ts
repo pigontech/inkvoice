@@ -191,3 +191,32 @@ describe("late fee on the amounts of a sent invoice", () => {
     expect(amounts(inv.id)).toEqual([105, 10.5, 18, 112.5]);
   });
 });
+
+test("the fee is in the language the invoice went out in", () => {
+  updateSettings({
+    late_fee_enabled: "true",
+    late_fee_type: "fixed",
+    late_fee_value: "5",
+    late_fee_grace_days: "0",
+    late_fee_frequency: "once",
+  });
+  const german = createCustomer({ name: "Kunde", language: "de-DE" }).id;
+  const plain = createCustomer({ name: "Customer" }).id;
+  const ids = [german, plain].map(
+    (customer) => makeInvoice(customer, dueDaysAgo(40), dueDaysAgo(10)).id,
+  );
+  // DIN 5008 is a German page for a customer without a language.
+  const din = getDb().query("SELECT id FROM templates WHERE name = 'DIN 5008'").get();
+  const { id: onDin } = makeInvoice(plain, dueDaysAgo(40), dueDaysAgo(10));
+  getDb().run("UPDATE invoices SET template_id = ? WHERE id = ?", [
+    (din as { id: string }).id,
+    onDin,
+  ]);
+  getDb().run("UPDATE customers SET language = 'tr-TR'");
+  listAll();
+  expect([...ids, onDin].map((id) => getInvoice(id)!.items.at(-1)!.description)).toEqual([
+    "Verzugsgebühr",
+    "Late payment fee",
+    "Verzugsgebühr",
+  ]);
+});

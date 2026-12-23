@@ -225,9 +225,15 @@ describe("payment terms presets", () => {
     const workspace = await sentInvoice(plain, { payment_terms: "Net 30" });
     expect(buildXmlInvoiceData(workspace).payment_terms).toBe("Net 30");
     await json("PUT", "/api/v1/settings", { locale: "de-DE" });
-    expect(buildXmlInvoiceData(workspace).payment_terms).toBe(
-      "Zahlbar innerhalb von 30 Tagen ohne Abzug",
-    );
+    const german = "Zahlbar innerhalb von 30 Tagen ohne Abzug";
+    const later = await sentInvoice(plain, { payment_terms: "Net 30" });
+    expect(buildXmlInvoiceData(later).payment_terms).toBe(german);
+
+    // What went out keeps its language, whatever is chosen later.
+    expect(buildXmlInvoiceData(workspace).payment_terms).toBe("Net 30");
+    await json("PUT", `/api/v1/customers/${plain}`, { language: "de-DE" });
+    const { payment_terms, locale } = buildXmlInvoiceData(workspace);
+    expect([payment_terms, locale]).toEqual(["Net 30", "en-US"]);
     await json("PUT", "/api/v1/settings", { locale: "en-US" });
   });
 });

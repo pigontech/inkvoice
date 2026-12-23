@@ -24,6 +24,8 @@ export interface Quote {
   locale: string | null;
   /** The language it went out in, 'none' when that was before documents had one; null until then. */
   issued_locale: string | null;
+  /** 1 when that was the workspace's language, as neither it nor the customer had one. */
+  issued_locale_is_region: number;
   template_id: string | null;
   /** Entered prices include tax; lines are stored net (as on invoices). */
   prices_include_tax: number;

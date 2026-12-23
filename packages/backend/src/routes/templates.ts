@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { requirePermission } from "../middleware/auth";
-import { documentTexts } from "../services/document-words";
+import { documentTexts, templateLanguage } from "../services/document-words";
 import { getAllSettings } from "../services/settings.service";
 import * as templateService from "../services/template.service";
 import { countryName } from "../utils/company-details";
@@ -136,7 +136,7 @@ templates.post("/preview", requirePermission("templates", "read"), async (c) => 
   const body = await c.req.json().catch(() => ({}));
   const htmlContent = body.html_content || "";
   const cssContent = body.css_content || "";
-  const context = getSampleContext();
+  const context = getSampleContext(htmlContent);
   const html = templateService.renderTemplate(htmlContent, context);
   const fullHtml = cssContent ? `<style>${styleText(cssContent)}</style>${html}` : html;
   c.header("Content-Security-Policy", `${RENDERED_DOCUMENT_CSP};`);
@@ -150,8 +150,8 @@ templates.post("/:id/preview", requirePermission("templates", "read"), async (c)
   }
 
   const body = await c.req.json().catch(() => ({}));
-  const context = body.context || getSampleContext();
   const htmlContent = body.html_content ?? template.html_content;
+  const context = body.context || getSampleContext(htmlContent);
   const cssContent = body.css_content ?? (template.css_content || "");
   const html = templateService.renderTemplate(htmlContent, context);
   const fullHtml = cssContent ? `<style>${styleText(cssContent)}</style>${html}` : html;
@@ -171,9 +171,9 @@ const SAMPLE_EPC_PAYLOAD = buildEpcPayload({
 });
 
 /** An invoice as a customer without a language of their own would get it. */
-function getSampleContext() {
+function getSampleContext(html: string) {
   const settings = getAllSettings();
-  const locale = settings.locale || "en-US";
+  const locale = templateLanguage(html) || settings.locale || "en-US";
   const texts = documentTexts({
     kind: "invoice",
     locale,

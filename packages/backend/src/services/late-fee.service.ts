@@ -4,22 +4,27 @@ import type { InvoiceItem } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso, toIsoDate } from "../utils/date";
 import { type InvoiceTotals, storedTotals } from "../utils/tax-calculator";
+import type { DocumentLanguage } from "../utils/tax-name";
 import { logActivity } from "./activity.service";
+import { documentLanguage, type IssuedLanguage } from "./document-words";
 import { withLineTaxes } from "./line-taxes";
 import { CREDITED_AMOUNT, OPEN_AMOUNT } from "./open-amount";
 import { getAllSettings } from "./settings.service";
+import { printedLanguage } from "./template.service";
 
-interface EligibleInvoice extends InvoiceTotals {
+interface EligibleInvoice extends InvoiceTotals, IssuedLanguage {
   id: string;
+  template_id: string | null;
+  customer_id: string;
   /** What a percentage is taken from. */
   base: number;
-  language: string | null;
+  customer_language: string | null;
   discount_type: string | null;
   discount_value: number;
 }
 
 /** The fee's line on the invoice. */
-const FEE_LINE: Record<string, string> = {
+const FEE_LINE: Record<DocumentLanguage, string> = {
   en: "Late payment fee",
   tr: "Gecikme ücreti",
   es: "Recargo por demora",
@@ -41,8 +46,8 @@ const FEE_LINE: Record<string, string> = {
  * percentage is taken from the total less issued credit notes; payments do not
  * lower it.
  *
- * The fee is added as a non-taxable line item, in the language of the invoice,
- * the customer or the workspace, and what it changes is added to the invoice
+ * The fee is added as a non-taxable line item, in the language the invoice went
+ * out in, and what it changes is added to the invoice
  * totals, so the balance due always reflects it. "once" blocks further fees
  * (`late_fee_blocked`); "monthly" re-applies when `late_fee_next_date` is
  * reached while still overdue.
@@ -68,7 +73,8 @@ export function applyLateFees(): number {
   const eligible = db
     .query(
       `SELECT i.id, i.total - ${CREDITED_AMOUNT} AS base, i.subtotal, i.tax_total, i.discount_amount, i.total,
-              i.discount_type, i.discount_value, COALESCE(NULLIF(i.locale, ''), c.language) AS language
+              i.discount_type, i.discount_value, i.template_id, i.customer_id,
+              i.locale, i.issued_locale, i.issued_locale_is_region, c.language AS customer_language
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
        WHERE i.status = 'overdue'
          AND i.deleted_at IS NULL
@@ -85,8 +91,8 @@ export function applyLateFees(): number {
   for (const inv of eligible) {
     const fee = type === "fixed" ? value : round2(inv.base * (value / 100));
     if (fee <= 0) continue;
-    const language = (inv.language || s.locale || "en").slice(0, 2).toLowerCase();
-    const description = FEE_LINE[language] ?? FEE_LINE.en;
+    const { locale } = printedLanguage(inv, inv.customer_language, s);
+    const description = FEE_LINE[documentLanguage(locale)];
 
     db.transaction(() => {
       const feeId = crypto.randomBytes(16).toString("hex");

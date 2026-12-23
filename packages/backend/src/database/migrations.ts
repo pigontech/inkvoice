@@ -1787,9 +1787,12 @@ const MIGRATIONS: Migration[] = [
       // The language a document went out in, so it stays the same when the
       // customer's or the workspace's changes later. NULL until then. 'none'
       // is for what went out before documents had a language: it keeps the
-      // words of its template (see documentLocale).
+      // words of its template (see documentLocale). issued_locale_is_region is
+      // 1 when it was the workspace's, because neither the document nor the
+      // customer had one: a template can have its own language for those.
       for (const table of ["invoices", "quotes"]) {
         addColumnIfMissing(db, table, "issued_locale", "TEXT");
+        addColumnIfMissing(db, table, "issued_locale_is_region", "INTEGER NOT NULL DEFAULT 0");
       }
       db.exec(`
         UPDATE invoices SET issued_locale = 'none' WHERE status <> 'draft' AND issued_locale IS NULL;
@@ -1819,6 +1822,9 @@ const MIGRATIONS: Migration[] = [
                 (SELECT NULLIF(language, '') FROM customers WHERE id = NEW.customer_id),
                 (SELECT NULLIF(value, '') FROM settings WHERE key = 'locale'),
                 'en-US'
+              ),
+              issued_locale_is_region = COALESCE(NEW.locale, '') = '' AND NOT EXISTS (
+                SELECT 1 FROM customers WHERE id = NEW.customer_id AND language <> ''
               ) WHERE id = NEW.id;
             END;
           `);
