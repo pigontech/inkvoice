@@ -281,6 +281,14 @@ export function listPayments(invoiceId: string): Payment[] {
     .all(invoiceId) as Payment[];
 }
 
+/** A completed invoice with something open on it is an open invoice again. */
+function reopenComplete(invoiceId: string): void {
+  const db = getDb();
+  const invoice = db.query("SELECT * FROM invoices WHERE id = ?").get(invoiceId) as Invoice;
+  if (invoice.status !== "complete" || openAmount(invoice) === 0) return;
+  db.run("UPDATE invoices SET status = ? WHERE id = ?", [openStatus(invoice), invoiceId]);
+}
+
 export function deletePayment(
   invoiceId: string,
   paymentId: string,
@@ -307,6 +315,7 @@ export function deletePayment(
     db.run("UPDATE invoices SET cash_discount_applied = 0 WHERE id = ?", [payment.invoice_id]);
   }
   recalculateInvoicePayments(payment.invoice_id);
+  reopenComplete(payment.invoice_id);
 
   return { success: true, invoiceId: payment.invoice_id };
 }

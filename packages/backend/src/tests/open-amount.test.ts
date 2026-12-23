@@ -20,6 +20,7 @@ import {
   createInvoice,
   finaliseForSending,
   getInvoice,
+  markComplete,
   markOverdueInvoices,
   permanentlyDeleteInvoice,
 } from "../services/invoice.service";
@@ -450,6 +451,40 @@ describe("credited in full, nothing paid", () => {
 async function overdueHeard(invoiceId: string) {
   while (!heard("invoice.overdue", invoiceId)) await Bun.sleep(1);
 }
+
+describe("a payment of a completed invoice is deleted", () => {
+  const completed = (extra: Parameters<typeof sentInvoice>[0], ...amounts: number[]) => {
+    const { id } = sentInvoice(extra);
+    const payments = amounts.map((amount) => {
+      const result = pay(id, amount);
+      if (!result.success) throw new Error(result.error);
+      return result.data.id;
+    });
+    expect(markComplete(id)!.status).toBe("complete");
+    return { id, payments };
+  };
+  const remove = (id: string, paymentId: string) =>
+    call("DELETE", `/invoices/${id}/payments/${paymentId}`);
+
+  test.each([
+    ["overdue", daysAgo(1), [600, 400], 400],
+    ["partially_paid", daysAgo(-5), [600, 400], 400],
+    ["sent", null, [1000], 1000],
+  ] as const)("it is %s again", async (status, due_date, amounts, open_amount) => {
+    const { id, payments } = completed({ due_date }, ...amounts);
+    expect((await remove(id, payments.at(-1)!)).status).toBe(200);
+    expect(getInvoice(id)!).toMatchObject({ status, open_amount });
+    // It takes payments again, as any open invoice does.
+    pay(id, open_amount);
+    expect(getInvoice(id)!).toMatchObject({ status: "paid", open_amount: 0 });
+  });
+
+  test("with nothing open after it, it stays complete", async () => {
+    const { id, payments } = completed({}, 1000, 200);
+    await remove(id, payments[1]!);
+    expect(getInvoice(id)!).toMatchObject({ status: "complete", amount_paid: 1000 });
+  });
+});
 
 describe("overdue", () => {
   const late = () => sentInvoice({ issue_date: daysAgo(40), due_date: daysAgo(10) }).id;

@@ -641,7 +641,8 @@ DELETE /api/v1/invoices/:id/payments/:paymentId
 
 `404` when the invoice has no such payment. An early-payment discount belongs to the latest payment
 of the invoice and is taken back with that one only. A small difference [written off](#write-off)
-is taken back with any payment.
+is taken back with any payment. A `complete` invoice with something open after it is `overdue`,
+`partially_paid` or `sent` again.
 
 ## Reminders Sent
 

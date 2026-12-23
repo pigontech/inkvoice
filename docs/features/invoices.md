@@ -145,7 +145,8 @@ e-invoice stay as they were issued.
 A credit note counts from the moment it is sent or marked as sent. A draft one changes nothing,
 and voiding one or moving it to the trash opens the amount again. You can also credit the rest of
 a partially paid invoice, and it then becomes **Paid**. An invoice credited in full before any
-payment keeps its status, with nothing left to pay.
+payment keeps its status, with nothing left to pay. When you delete a payment of a completed
+invoice and something is open after it, the invoice is open again too.
 
 ## Writing Off
 
