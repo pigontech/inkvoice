@@ -1923,6 +1923,7 @@
     "backup_database_too_large": "Bu yedekteki veritabanı açıldığında {{size}} sınırını aşıyor.",
     "backup_too_many_documents": "Bu yedekte {{documents}} fatura, teklif ve tekrarlanan fatura var. Burada en fazla {{limit}} tanesi içe aktarılabilir.",
     "backup_too_many_records": "Bu yedekte satırlar ve ödemeler dahil {{records}} kayıt var. Burada en fazla {{limit}} kayıt içe aktarılabilir.",
+    "backup_upload_broke_off": "Yükleme yarıda kesildi. Lütfen tekrar deneyin. Yine olursa eski uygulamada only-db türünde bir yedek oluşturun: çok daha küçüktür ve fişler dışında her şey aktarılır.",
     "backup_not_zip": "{{file}} bir .zip dosyası değil.",
     "backup_reading": "Yedek okunuyor…",
     "backup_detected": "{{file}}: {{dialect}} veritabanlı bir {{app}} yedeği.",

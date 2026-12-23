@@ -1923,6 +1923,7 @@
     "backup_database_too_large": "La base de datos de esta copia de seguridad supera los {{size}} una vez descomprimida.",
     "backup_too_many_documents": "Esta copia de seguridad contiene {{documents}} facturas, presupuestos y facturas recurrentes. Aquí se pueden importar hasta {{limit}}.",
     "backup_too_many_records": "Esta copia de seguridad contiene {{records}} registros, contando cada línea y cada pago. Aquí se pueden importar hasta {{limit}}.",
+    "backup_upload_broke_off": "La subida se ha interrumpido. Inténtelo de nuevo. Si vuelve a ocurrir, cree en la aplicación anterior una copia de tipo only-db: es mucho más pequeña y se importa todo menos los recibos.",
     "backup_not_zip": "{{file}} no es un archivo .zip.",
     "backup_reading": "Leyendo la copia…",
     "backup_detected": "{{file}}: una copia de {{app}} con una base de datos {{dialect}}.",

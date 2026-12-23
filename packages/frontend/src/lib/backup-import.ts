@@ -9,6 +9,16 @@ export interface BackupLimits {
   backup_import_database_bytes: number;
 }
 
+// What a proxy in front of the server answers when the upload takes too long
+// or the connection is gone.
+const BROKEN_OFF = new Set([408, 499, 502, 504]);
+
+/** Whether the backup never got through: fetch throws a TypeError when the connection breaks. */
+export function uploadBrokeOff(err: unknown): boolean {
+  if (err instanceof ApiError) return !err.code && BROKEN_OFF.has(err.status);
+  return err instanceof TypeError;
+}
+
 /**
  * Why a backup is not imported: from the check before it is sent, from the
  * preview's refusal, or from an error the server answered.

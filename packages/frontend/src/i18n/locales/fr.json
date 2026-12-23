@@ -1923,6 +1923,7 @@
     "backup_database_too_large": "La base de données de cette sauvegarde dépasse {{size}} une fois décompressée.",
     "backup_too_many_documents": "Cette sauvegarde contient {{documents}} factures, devis et factures récurrentes. Vous pouvez en importer jusqu'à {{limit}} ici.",
     "backup_too_many_records": "Cette sauvegarde contient {{records}} enregistrements, lignes et paiements compris. Vous pouvez en importer jusqu'à {{limit}} ici.",
+    "backup_upload_broke_off": "L'envoi a été interrompu. Veuillez réessayer. Si cela se reproduit, créez dans l'ancienne application une sauvegarde de type only-db : elle est beaucoup plus petite et tout est repris sauf les justificatifs.",
     "backup_not_zip": "{{file}} n'est pas un fichier .zip.",
     "backup_reading": "Lecture de la sauvegarde…",
     "backup_detected": "{{file}} : une sauvegarde {{app}} avec une base de données {{dialect}}.",

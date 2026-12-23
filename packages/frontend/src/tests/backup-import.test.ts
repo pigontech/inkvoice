@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { ApiError } from "@/api/client";
 import { createT } from "@/i18n";
-import { backupProblem } from "@/lib/backup-import";
+import { backupProblem, uploadBrokeOff } from "@/lib/backup-import";
 
 const MB = 1024 * 1024;
 const limits = { backup_import_bytes: 50 * MB, backup_import_database_bytes: 100 * MB };
@@ -34,5 +34,22 @@ describe("backupProblem", () => {
     expect(backupProblem(refusal, limits, en, "en-US")).toBe("The workspace is full");
     const err = new ApiError("Not a backup", 400, undefined, "BACKUP_UNREADABLE");
     expect(backupProblem(err, null, en, "en-US")).toBe("Not a backup");
+  });
+});
+
+describe("uploadBrokeOff", () => {
+  test("a lost connection, or a proxy that gave up", () => {
+    // What fetch throws in Chrome, Safari and Firefox.
+    for (const text of ["Failed to fetch", "Load failed", "NetworkError when attempting"])
+      expect(uploadBrokeOff(new TypeError(text))).toBe(true);
+    for (const status of [408, 499, 502, 504])
+      expect(uploadBrokeOff(new ApiError("Request failed", status))).toBe(true);
+  });
+
+  test("not an answer of the server itself", () => {
+    expect(uploadBrokeOff(new ApiError("Not a backup", 400, undefined, "BAD_ZIP"))).toBe(false);
+    expect(uploadBrokeOff(new ApiError("Refused", 502, undefined, "UPSTREAM"))).toBe(false);
+    expect(uploadBrokeOff(new ApiError("Request failed", 500))).toBe(false);
+    expect(uploadBrokeOff(new ApiError("Request failed", 413))).toBe(false);
   });
 });

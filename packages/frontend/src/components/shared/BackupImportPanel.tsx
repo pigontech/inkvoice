@@ -8,7 +8,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useServerLimits } from "@/hooks/use-server-feature";
 import { useTranslation } from "@/i18n";
-import { backupProblem } from "@/lib/backup-import";
+import { backupProblem, uploadBrokeOff } from "@/lib/backup-import";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatFileSize } from "@/lib/receipt-file";
 import { cn, formatCurrency, formatNumber, getCurrentLocale } from "@/lib/utils";
@@ -50,10 +50,12 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
   const [problem, setProblem] = useState<string | null>(null);
   const limits = useServerLimits();
 
-  const problemText = (err: unknown) =>
-    err instanceof ApiError
+  const problemText = (err: unknown) => {
+    if (uploadBrokeOff(err)) return t("import.backup_upload_broke_off");
+    return err instanceof ApiError
       ? backupProblem(err, limits, t, getCurrentLocale())
       : formatApiError(err, t);
+  };
 
   const loadPreview = async (selected: File, company?: string) => {
     setBusy(true);

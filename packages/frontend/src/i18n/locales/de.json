@@ -1923,6 +1923,7 @@
     "backup_database_too_large": "Die Datenbank in diesem Backup ist entpackt größer als {{size}}.",
     "backup_too_many_documents": "Dieses Backup enthält {{documents}} Rechnungen, Angebote und wiederkehrende Rechnungen. Hier können bis zu {{limit}} importiert werden.",
     "backup_too_many_records": "Dieses Backup enthält {{records}} Datensätze, jede Position und Zahlung mitgezählt. Hier können bis zu {{limit}} importiert werden.",
+    "backup_upload_broke_off": "Der Upload ist abgebrochen. Bitte versuchen Sie es erneut. Passiert es wieder, erstellen Sie in der alten App ein Backup vom Typ only-db: Es ist viel kleiner, und bis auf die Belege kommt alles mit.",
     "backup_not_zip": "{{file}} ist keine ZIP-Datei.",
     "backup_reading": "Backup wird gelesen…",
     "backup_detected": "{{file}}: ein {{app}}-Backup mit einer {{dialect}}-Datenbank.",

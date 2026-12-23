@@ -1923,6 +1923,7 @@
     "backup_database_too_large": "The database in this backup is larger than {{size}} once it is unpacked.",
     "backup_too_many_documents": "This backup holds {{documents}} invoices, quotes and recurring invoices. Up to {{limit}} can be imported here.",
     "backup_too_many_records": "This backup holds {{records}} records, counting every line and payment. Up to {{limit}} can be imported here.",
+    "backup_upload_broke_off": "The upload broke off. Please try again. If it happens again, create a backup of the type only-db in the old app: it is much smaller and brings everything but the receipts.",
     "backup_not_zip": "{{file}} is not a .zip file.",
     "backup_reading": "Reading the backup…",
     "backup_detected": "{{file}}: a {{app}} backup with a {{dialect}} database.",
