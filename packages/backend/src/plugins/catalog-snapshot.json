@@ -170,12 +170,18 @@
       "source": "https://github.com/pigontech/inkvoice/tree/main/packages/backend/src/plugins/time-tracker",
       "screenshots": [],
       "latest": {
-        "version": "1.0.5",
-        "min_app": "0.7.0",
-        "released": "2026-12-19",
-        "changelog": "Bills one line per time entry on request, and keeps the billed hours exact."
+        "version": "1.0.6",
+        "min_app": "0.7.2",
+        "released": "2026-12-22",
+        "changelog": "Time billed on drafts that you merge stays billed on the merged invoice."
       },
       "versions": [
+        {
+          "version": "1.0.6",
+          "min_app": "0.7.2",
+          "released": "2026-12-22",
+          "changelog": "Time billed on drafts that you merge stays billed on the merged invoice."
+        },
         {
           "version": "1.0.5",
           "min_app": "0.7.0",
