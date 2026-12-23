@@ -639,8 +639,9 @@ being sent, `502` when the email could not be delivered.
 DELETE /api/v1/invoices/:id/payments/:paymentId
 ```
 
-`404` when the invoice has no such payment. An early-payment discount or a small difference
-[written off](#write-off) that came with the payment is taken back too.
+`404` when the invoice has no such payment. An early-payment discount belongs to the latest payment
+of the invoice and is taken back with that one only. A small difference [written off](#write-off)
+is taken back with any payment.
 
 ## Reminders Sent
 

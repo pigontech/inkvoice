@@ -170,6 +170,59 @@ describe("cash discount on invoices", () => {
     expect(loaded.cash_discount_applied).toBe(0); // discount relinquished with the payment
     expect(loaded.status).toBe("sent");
   });
+
+  test("deleting an earlier payment leaves the discount that came with the latest one", () => {
+    const customer = createCustomer({ name: "Theta" });
+    const inv = makeInvoice(customer.id, { cashDiscountValue: 10, cashDiscountDays: 14 });
+    const pay = (amount: number, day: string, apply_cash_discount = false) => {
+      const res = recordPayment(inv.id, { amount, payment_date: day, apply_cash_discount });
+      if (!res.success) throw new Error(res.error);
+      return res.data.id;
+    };
+    const first = pay(50, "2026-01-05");
+    const discounted = pay(135, "2026-01-10", true);
+    const state = () => {
+      const { amount_paid, cash_discount_applied, open_amount, status } = getInvoice(inv.id)!;
+      return { amount_paid, cash_discount_applied, open_amount, status };
+    };
+    expect(state()).toMatchObject({ cash_discount_applied: 15, open_amount: 0, status: "paid" });
+    deletePayment(inv.id, first);
+    expect(state()).toEqual({
+      amount_paid: 135,
+      cash_discount_applied: 15,
+      open_amount: 50,
+      status: "partially_paid",
+    });
+    // Recorded after the payment with the discount, but dated before it.
+    const early = pay(20, "2026-01-04");
+    deletePayment(inv.id, early);
+    expect(state()).toMatchObject({ cash_discount_applied: 15, open_amount: 50 });
+    deletePayment(inv.id, discounted);
+    expect(state()).toEqual({
+      amount_paid: 0,
+      cash_discount_applied: 0,
+      open_amount: 200,
+      status: "sent",
+    });
+  });
+
+  test("of two payments on one day the one recorded last has the discount", () => {
+    const customer = createCustomer({ name: "Iota" });
+    const inv = makeInvoice(customer.id, { cashDiscountValue: 10, cashDiscountDays: 14 });
+    const ids = [50, 135].map((amount) => {
+      const res = recordPayment(inv.id, {
+        amount,
+        payment_date: "2026-01-05",
+        apply_cash_discount: amount === 135,
+      });
+      if (!res.success) throw new Error(res.error);
+      return res.data.id;
+    });
+    deletePayment(inv.id, ids[0]!);
+    expect(getInvoice(inv.id)!.cash_discount_applied).toBe(15);
+    deletePayment(inv.id, ids[1]!);
+    expect(getInvoice(inv.id)!.cash_discount_applied).toBe(0);
+  });
 });
 
 describe("cash discount on draft edits", () => {

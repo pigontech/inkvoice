@@ -291,11 +291,21 @@ export function deletePayment(
     .get(paymentId, invoiceId) as Payment | null;
   if (!payment) return { success: false, error: "Payment not found" };
 
+  // The early-payment discount came with the latest payment, as the statement has it.
+  const latest = db
+    .query(
+      `SELECT id FROM payments WHERE invoice_id = ?
+       ORDER BY payment_date DESC, rowid DESC LIMIT 1`,
+    )
+    .get(payment.invoice_id) as { id: string };
+
   db.run("DELETE FROM payments WHERE id = ?", [paymentId]);
-  // Relinquish any early-payment discount tied to the deleted payment; a fresh
-  // payment can re-claim it if still inside the window. A small difference
-  // written off goes with it, since more than that is open now.
-  db.run("UPDATE invoices SET cash_discount_applied = 0 WHERE id = ?", [payment.invoice_id]);
+  // The discount goes with its payment; a fresh payment can re-claim it if
+  // still inside the window. A small difference written off goes with every
+  // payment, since more than that is open now.
+  if (latest.id === paymentId) {
+    db.run("UPDATE invoices SET cash_discount_applied = 0 WHERE id = ?", [payment.invoice_id]);
+  }
   recalculateInvoicePayments(payment.invoice_id);
 
   return { success: true, invoiceId: payment.invoice_id };

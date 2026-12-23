@@ -270,7 +270,7 @@ An invoice can offer a discount for paying early:
 - In the **totals** section of the invoice form, set a discount type (`%` or fixed amount), a discount value, and the number of days the offer is valid from the issue date.
 - The PDF shows the savings and the deadline (e.g. `Early payment discount (due by 2026-01-15)`).
 - When recording a payment inside the window, tick **Apply early-payment discount**; the amount is prefilled to the discounted balance and the invoice settles as paid.
-- If the discount window has passed, the option is disabled. Deleting a payment that used the discount reverts the invoice to its unpaid state.
+- If the discount window has passed, the option is disabled. Deleting the payment that used the discount takes the discount back as well. The discount belongs to the latest payment, so deleting an earlier one leaves it.
 
 ## Sharing
 
