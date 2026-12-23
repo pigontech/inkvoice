@@ -9,6 +9,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { getPaymentExportRows } from "../services/accounting-export.service";
 import { createCustomer, getCustomer, updateCustomer } from "../services/customer.service";
 import {
   createCreditNote,
@@ -18,6 +19,7 @@ import {
   getInvoice,
   markComplete,
   publishInvoice,
+  restoreInvoice,
   voidInvoice,
 } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
@@ -321,16 +323,12 @@ describe("undoing a refund", () => {
     const needed = credit(id, "2026-03-10");
     await markPaid(needed);
     const open = credited();
-    const voided = credited();
-    await markPaid(voided);
-    voidInvoice(voided);
-    for (const doc of [id, needed, open, voided]) {
+    for (const doc of [id, needed, open]) {
       expect(await undo(doc)).toMatchObject({
         status: 400,
         error: "No refund is recorded on this document",
       });
     }
-    expect(refund(voided)).toMatchObject({ status: "voided", refunded_amount: 119 });
     const deleted = credited();
     await markPaid(deleted);
     deleteInvoice(deleted);
@@ -358,6 +356,32 @@ describe("undoing a refund", () => {
     expect(await undoAs("voider", "void")).toBe(403);
     expect(refund(note).refunded_amount).toBe(119);
     expect(await undoAs("editor", "update")).toBe(200);
+  });
+});
+
+describe("a credit note that was paid back", () => {
+  test("is voided only after the refund is undone", async () => {
+    const note = credited();
+    const needed = credit(invoice("2026-03-01", 100), "2026-03-10");
+    for (const id of [note, needed]) await markPaid(id);
+    for (const complete of [false, true]) {
+      if (complete) markComplete(note);
+      const refused = await call("POST", `/invoices/${note}/void`);
+      expect(refused.status).toBe(400);
+      expect(refused.error).toContain("Undo the refund first");
+    }
+    // One where nothing went back can be voided.
+    const { data } = await call("POST", "/invoices/batch", { ids: [note, needed], action: "void" });
+    expect(data).toMatchObject({ succeeded: 1, failed: 1, errors: [{ id: note }] });
+    expect(data.errors[0].reason).toContain("Undo the refund first");
+    expect(getInvoice(needed)!.status).toBe("voided");
+    expect(refund(note)).toMatchObject({ status: "complete", refunded_amount: 119 });
+
+    await call("DELETE", `/invoices/${note}/refund`);
+    expect((await call("POST", `/invoices/${note}/void`)).data).toMatchObject({
+      status: "voided",
+      refunded_amount: 0,
+    });
   });
 });
 
@@ -429,13 +453,26 @@ describe("where a refund shows", () => {
     }
   });
 
-  test("one of a voided or deleted credit note does not count", async () => {
-    const notes = [credited(), credited()];
-    for (const note of notes) await markPaid(note);
-    voidInvoice(notes[0]!);
-    deleteInvoice(notes[1]!);
-    expect([available(), closing()]).toEqual([0, 0]);
-    expect(getCustomer(customerId)!.total_revenue).toBe(238);
+  test("one of a deleted credit note does not count until it is restored", async () => {
+    const note = credited();
+    const number = getInvoice(note)!.invoice_number;
+    await markPaid(note, { refunded_on: "2026-04-05" });
+    const everywhere = () => [
+      available(),
+      closing(),
+      getCustomer(customerId)!.total_revenue,
+      statement().lines.filter((line) => line.raw_date === "2026-04-05").length,
+      getPaymentExportRows({ date_from: "2026-04-05", date_to: "2026-04-05" }).filter(
+        (row) => row.invoice_number === number,
+      ).length,
+    ];
+    const before = everywhere();
+    expect(before).toEqual([0, 0, 0, 1, 1]);
+    deleteInvoice(note);
+    expect(everywhere()).toEqual([0, 0, 119, 0, 0]);
+    restoreInvoice(note);
+    expect(everywhere()).toEqual(before);
+    expect(refund(note)).toMatchObject({ status: "paid", refunded_amount: 119 });
   });
 
   test("automatic statements go by it", async () => {

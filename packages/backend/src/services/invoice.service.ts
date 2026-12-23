@@ -1014,14 +1014,22 @@ export function unpublishInvoice(id: string): InvoiceWithItems | null {
 /** What to do first about an invoice that is written off. */
 const UNDO_WRITE_OFF_FIRST = "This invoice is written off. Undo the write-off first.";
 
+/** What to do first about a credit note whose money went back to the customer. */
+const UNDO_REFUND_FIRST = "This credit note was paid back. Undo the refund first.";
+
 export function voidInvoice(id: string): InvoiceWithItems | null {
   const db = getDb();
   const existing = db
     .query(
-      "SELECT type, status, reference_invoice_id FROM invoices WHERE id = ? AND deleted_at IS NULL",
+      `SELECT type, status, reference_invoice_id, refunded_amount FROM invoices
+       WHERE id = ? AND deleted_at IS NULL`,
     )
-    .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id"> | null;
+    .get(id) as Pick<
+    Invoice,
+    "type" | "status" | "reference_invoice_id" | "refunded_amount"
+  > | null;
   if (existing?.status === "written_off") throw new HttpError(400, UNDO_WRITE_OFF_FIRST);
+  if (existing?.refunded_amount) throw new HttpError(400, UNDO_REFUND_FIRST);
   if (!existing || !["sent", "paid", "partially_paid", "overdue"].includes(existing.status))
     return null;
 

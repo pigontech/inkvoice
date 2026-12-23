@@ -276,7 +276,8 @@ Revokes the share token and returns the invoice to `draft` status.
 POST /api/v1/invoices/:id/void
 ```
 
-Voids the invoice. Cannot be undone.
+Voids the invoice. Cannot be undone. `400` for a [written off](#write-off) invoice and for a credit
+note with a [refund](#undo-a-refund) on it: undo that first.
 
 What a voided or deleted credit note took off its invoice is open again. The invoice, also a
 `complete` one, is then `overdue`, `partially_paid` or `sent`.

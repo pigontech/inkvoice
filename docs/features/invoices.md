@@ -170,6 +170,7 @@ and is in the [files for your accountant](/features/accounting-export).
 
 Marked the wrong one, or with the wrong day? **Undo** on the line that names the refund, or **Undo
 refund** in the menu, opens the credit note again, and the amount is credit of the customer once more.
+Undo the refund before you void the credit note.
 
 A credit note with nothing to pay back has **Mark paid** instead, which only changes its status.
 Marking several at once records each refund with today's date. A credit note takes no payment of its
