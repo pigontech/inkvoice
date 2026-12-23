@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { FormField } from "@/components/shared/FormField";
+import { SchemeSelect } from "@/components/shared/SchemeSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,39 +21,14 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import {
+  findScheme,
+  fitsCountry,
+  schemeOptions,
+  takeApart,
+  usualScheme,
+} from "@/lib/peppol-schemes";
 import { useSettingsStore } from "@/stores/settings.store";
-
-/** EAS scheme presets, seeded from the business country where known. */
-const EAS_BY_COUNTRY: Record<string, string> = {
-  BE: "0208", // Belgian enterprise number (KBO/BCE)
-  DE: "9930", // German VAT (USt-IdNr)
-  AT: "9913", // Austrian VAT (UID)
-  CH: "9957", // Swiss VAT (MWST)
-  DK: "0198", // Danish VAT (CVR)
-  ES: "9920", // Spanish NIF
-  FI: "0037", // Finnish business identifier
-  FR: "0002", // French SIREN
-  GB: "0216", // UK company number
-  IT: "9915", // Italian VAT (P.IVA)
-  NL: "0106", // Dutch company number (KvK)
-  SE: "0007", // Swedish organisation number
-};
-
-const SCHEME_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "0088", label: "0088 — GLN" },
-  { value: "0208", label: "0208 — BE enterprise number" },
-  { value: "9930", label: "9930 — DE VAT (USt-IdNr)" },
-  { value: "9913", label: "9913 — AT VAT (UID)" },
-  { value: "9957", label: "9957 — CH VAT" },
-  { value: "0198", label: "0198 — DK VAT (CVR)" },
-  { value: "9920", label: "9920 — ES NIF" },
-  { value: "0037", label: "0037 — FI business identifier" },
-  { value: "0002", label: "0002 — FR SIREN" },
-  { value: "0216", label: "0216 — UK company number" },
-  { value: "9915", label: "9915 — IT VAT (P.IVA)" },
-  { value: "0106", label: "0106 — NL company number (KvK)" },
-  { value: "0007", label: "0007 — SE organisation number" },
-];
 
 const STATUS_STYLES: Record<string, string> = {
   kyc_pending: "bg-warning-soft text-warning",
@@ -64,7 +40,7 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 export function PeppolSettings() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const settings = useSettingsStore((s) => s.settings);
   const fetchSettings = useSettingsStore((s) => s.fetchSettings);
   const [transports, setTransports] = useState<
@@ -138,10 +114,29 @@ export function PeppolSettings() {
     refreshAll();
   };
 
-  const suggestedScheme = useMemo(() => {
-    const country = (settings.company_country || "").toUpperCase();
-    return EAS_BY_COUNTRY[country] ?? "";
-  }, [settings.company_country]);
+  // What is typed, until the field is left: it is saved once then.
+  const [senderId, setSenderId] = useState<string | null>(null);
+  const saveSenderId = async () => {
+    if (senderId === null) return;
+    const { scheme, id } = takeApart(senderId);
+    if (scheme || id !== (settings.peppol_sender_id || "")) {
+      try {
+        await save({ peppol_sender_id: id, ...(scheme && { peppol_sender_scheme: scheme }) });
+      } catch {
+        return; // `save` said why; what was typed stays.
+      }
+    }
+    setSenderId(null);
+  };
+
+  const country = (settings.company_country || "").toUpperCase();
+  const options = useMemo(() => schemeOptions(country, language, t), [country, language, t]);
+  const labelOf = (code: string) => options.find((o) => o.value === code)?.label ?? code;
+  const senderScheme = settings.peppol_sender_scheme || "";
+  // A stored code that isn't in the list stays, and shows as it is.
+  const senderCode = findScheme(senderScheme)?.code ?? senderScheme;
+  const otherCountry = !!senderCode && !!country && !fitsCountry(senderCode, country);
+  const usual = country ? labelOf(usualScheme(country).code) : "";
 
   async function startRegistration() {
     if (!wizard.scheme || !wizard.identifier || !wizard.legal_name || !wizard.country_code) {
@@ -287,27 +282,32 @@ export function PeppolSettings() {
                 <FormField
                   label={t("peppol.sender_scheme")}
                   hint={
-                    suggestedScheme
-                      ? t("peppol.sender_scheme_suggested", { scheme: suggestedScheme })
-                      : t("peppol.sender_scheme_hint")
+                    otherCountry
+                      ? undefined
+                      : usual
+                        ? t("peppol.sender_scheme_suggested", { scheme: usual })
+                        : t("peppol.sender_scheme_hint")
                   }
                 >
-                  <NativeSelect
-                    value={settings.peppol_sender_scheme || suggestedScheme}
-                    onChange={(e) => save({ peppol_sender_scheme: e.target.value })}
-                  >
-                    <option value="">{t("common.none")}</option>
-                    {SCHEME_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                  <SchemeSelect
+                    value={senderCode}
+                    options={options}
+                    onChange={(code) => save({ peppol_sender_scheme: code })}
+                  />
+                  {otherCountry && (
+                    <p className="text-xs text-warning">
+                      {t("peppol.sender_scheme_other_country", {
+                        code: senderCode,
+                        scheme: usual,
+                      })}
+                    </p>
+                  )}
                 </FormField>
                 <FormField label={t("peppol.sender_id")} hint={t("peppol.sender_id_hint")}>
                   <Input
-                    value={settings.peppol_sender_id || ""}
-                    onChange={(e) => save({ peppol_sender_id: e.target.value })}
+                    value={senderId ?? (settings.peppol_sender_id || "")}
+                    onChange={(e) => setSenderId(e.target.value)}
+                    onBlur={saveSenderId}
                     placeholder="0123456789"
                   />
                 </FormField>
@@ -397,17 +397,11 @@ export function PeppolSettings() {
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormField label={t("peppol.receiver_scheme")}>
-                      <NativeSelect
+                      <SchemeSelect
                         value={wizard.scheme}
-                        onChange={(e) => setWizard({ ...wizard, scheme: e.target.value })}
-                      >
-                        <option value="">{t("common.none")}</option>
-                        {SCHEME_OPTIONS.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                        options={options}
+                        onChange={(scheme) => setWizard({ ...wizard, scheme })}
+                      />
                     </FormField>
                     <FormField label={t("peppol.receiver_identifier")}>
                       <Input

@@ -18,7 +18,7 @@ Manage your client directory. Each customer stores contact information and billi
 | **E-invoice format** | Per-customer e-invoice format override (visible when the E-Rechnung module is enabled) |
 | **Tax number (Steuernummer)** | German customer's tax number, used as buyer tax number in e-invoices |
 | **Leitweg-ID** | Official ID for public-sector (B2G) customers; forces XRechnung |
-| **Receiver ID / scheme** | E-invoice receiver identifier (XRechnung/PEPPOL), e.g. `DE:VAT`, `0204` |
+| **Receiver ID / scheme** | The number the customer receives e-invoices under (XRechnung, ZUGFeRD, PEPPOL), and what kind of number it is, e.g. `DE123456789` with `9930` for a German VAT number. See [the usual schemes](/features/peppol-transport#customer-addressing) |
 | **SIREN / SIRET** | French registration and establishment numbers, used for French e-invoicing |
 | **Automatic statements** | Whether the customer gets their statement when [statements go out on their own](#automatic-statements). On for every customer until you turn it off |
 | **Send statements to** | Which of the customer's addresses get their statements. Shows once the customer has an address besides the main one |

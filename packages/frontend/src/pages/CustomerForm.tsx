@@ -1,5 +1,5 @@
 import { Banknote, Clock, Copy, FileText, Loader2, SearchCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -14,6 +14,7 @@ import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
 import { RecipientsField } from "@/components/shared/RecipientsField";
+import { SchemeSelect } from "@/components/shared/SchemeSelect";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TagInput } from "@/components/shared/TagInput";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ import { useTranslation } from "@/i18n";
 import { MAX_EXTRA_EMAILS, parseAddressList, pickedAddresses } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
+import { findScheme, schemeOptions, takeApart } from "@/lib/peppol-schemes";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -46,7 +48,7 @@ interface Props {
 }
 
 export default function CustomerForm({ onSave }: Props) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
   const franceEnabled = useSettingsStore((s) => s.settings.france_enabled === "true");
@@ -144,6 +146,10 @@ export default function CustomerForm({ onSave }: Props) {
   // the business's country while the customer has none. A field that holds a
   // value always shows, so nothing that goes into an e-invoice is hidden.
   const national = (form.country || companyCountry).toUpperCase();
+  const receiverSchemes = useMemo(
+    () => schemeOptions(national, language, t, { authorities: true }),
+    [national, language, t],
+  );
   const showGerman = national === "DE" || !!form.tax_number || !!form.leitweg_id;
   const showFrench = national === "FR" || !!form.siren || !!form.siret;
 
@@ -201,7 +207,10 @@ export default function CustomerForm({ onSave }: Props) {
           einvoice_format: d.einvoice_format || "",
           leitweg_id: d.leitweg_id || "",
           einvoice_receiver_id: d.einvoice_receiver_id || "",
-          einvoice_receiver_scheme: d.einvoice_receiver_scheme || "",
+          // Older entries can have the scheme's name, such as DE:VAT.
+          einvoice_receiver_scheme:
+            findScheme(d.einvoice_receiver_scheme || "")?.code ??
+            (d.einvoice_receiver_scheme || ""),
           siren: d.siren || "",
           siret: d.siret || "",
           france_reachable: d.france_reachable ?? 0,
@@ -408,15 +417,29 @@ export default function CustomerForm({ onSave }: Props) {
                 label={t("customers.einvoice_receiver_id")}
                 hint={t("customers.einvoice_receiver_id_hint")}
               >
-                <Input value={form.einvoice_receiver_id} onChange={set("einvoice_receiver_id")} />
+                <Input
+                  value={form.einvoice_receiver_id}
+                  onChange={set("einvoice_receiver_id")}
+                  onBlur={() => {
+                    const { scheme, id } = takeApart(form.einvoice_receiver_id);
+                    if (scheme) {
+                      setForm({
+                        ...form,
+                        einvoice_receiver_id: id,
+                        einvoice_receiver_scheme: scheme,
+                      });
+                    }
+                  }}
+                />
               </FormField>
               <FormField
                 label={t("customers.einvoice_receiver_scheme")}
                 hint={t("customers.einvoice_receiver_scheme_hint")}
               >
-                <Input
+                <SchemeSelect
                   value={form.einvoice_receiver_scheme}
-                  onChange={set("einvoice_receiver_scheme")}
+                  options={receiverSchemes}
+                  onChange={(code) => setForm({ ...form, einvoice_receiver_scheme: code })}
                 />
               </FormField>
             </div>
