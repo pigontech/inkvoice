@@ -156,7 +156,7 @@ export default function ClientPortal() {
         invoice_id: invoice.id,
         amount: invoice.open_amount,
         currency: invoice.currency,
-        description: `Invoice ${invoice.invoice_number}`,
+        description: `${t("public.invoice")} ${invoice.invoice_number}`,
       });
       if (res?.url) {
         window.location.href = res.url;
@@ -216,7 +216,7 @@ export default function ClientPortal() {
           <h2 className="text-lg font-semibold">{t("portal.view_invoices")}</h2>
           {years.length > 0 && token && (
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs text-muted-foreground">{t("portal.download_year")}:</span>
+              <span className="text-xs text-muted-foreground">{t("portal.download_year")}</span>
               {years.map((y) => (
                 <a
                   key={y}
@@ -254,9 +254,13 @@ export default function ClientPortal() {
                   return (
                     <Fragment key={inv.id}>
                       <tr className={cn("last:border-b-0", inv.files.length === 0 && "border-b")}>
-                        <td className="px-4 py-3 font-mono text-xs">{inv.invoice_number}</td>
-                        <td className="px-4 py-3">{formatDate(inv.issue_date)}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">
+                          {inv.invoice_number}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {formatDate(inv.issue_date)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
                           {inv.due_date ? formatDate(inv.due_date) : "-"}
                         </td>
                         <td className="px-4 py-3">

@@ -68,7 +68,10 @@ auth.post("/login", rateLimiter, async (c) => {
 
   const user = await verifyCredentials(parsed.username, parsed.password);
   if (!user) {
-    return c.json({ success: false, error: "Invalid credentials" }, 401);
+    return c.json(
+      { success: false, error: "Invalid credentials", code: "INVALID_CREDENTIALS" },
+      401,
+    );
   }
   const challenge = createLoginChallenge(user);
   if (challenge) return twoFactorRequired(c, challenge);

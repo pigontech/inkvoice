@@ -141,6 +141,7 @@ describe("public quote accept/reject", () => {
   test("a rejected quote can no longer be accepted (400)", async () => {
     const res = await app.request(`/api/v1/public/quotes/${tokenB}/accept`, { method: "POST" });
     expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: "QUOTE_CLOSED" });
   });
 
   test("a deleted quote's link stops working", async () => {

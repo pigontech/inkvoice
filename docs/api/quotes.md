@@ -204,7 +204,8 @@ POST /api/v1/public/quotes/:shareToken/reject   (no sign-in)
 What the buttons on the quote's page call. They fire the same webhooks and email
 the company address, unless `notify_on_quote_answer` is off (see
 [Settings](./settings.md#notifications-about-quotes)). After the quote's last valid day they are refused
-with `400` and `code: "QUOTE_EXPIRED"`.
+with `400` and `code: "QUOTE_EXPIRED"`, and once the quote can't be answered any more with
+`code: "QUOTE_CLOSED"`.
 
 ## Reminders Sent
 

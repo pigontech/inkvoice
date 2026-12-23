@@ -4,24 +4,6 @@ import { toast } from "sonner";
 import { useTranslation } from "@/i18n";
 import { formatDate } from "@/lib/utils";
 
-async function readPreviewErrorMessage(
-  res: Response,
-  notFoundLabel: string,
-  fallback: string,
-): Promise<string> {
-  if (res.status === 404) return notFoundLabel;
-  try {
-    const ct = res.headers.get("content-type") || "";
-    if (ct.includes("application/json")) {
-      const j = (await res.json()) as { error?: string };
-      if (typeof j?.error === "string" && j.error.length > 0) return j.error;
-    }
-  } catch {
-    /* ignore */
-  }
-  return fallback;
-}
-
 export default function PublicQuote() {
   const { t } = useTranslation();
   const { shareToken } = useParams();
@@ -39,13 +21,9 @@ export default function PublicQuote() {
       try {
         const previewRes = await fetch(`/api/v1/public/quotes/${shareToken}/preview`);
         if (!previewRes.ok) {
-          const msg = await readPreviewErrorMessage(
-            previewRes,
-            t("public.quote_not_found"),
-            t("public.document_unavailable"),
-          );
+          const notFound = previewRes.status === 404;
           if (!cancelled) {
-            setError(msg);
+            setError(t(notFound ? "public.quote_not_found" : "public.document_unavailable"));
             setLoading(false);
           }
           return;
@@ -106,10 +84,10 @@ export default function PublicQuote() {
       } else if (data?.code === "QUOTE_EXPIRED") {
         // Its last day ended while the page was open.
         setStatus("expired");
+      } else if (data?.code === "QUOTE_CLOSED") {
+        toast.error(t("public.quote_closed"));
       } else {
-        const fallback =
-          decision === "accept" ? t("public.accept_failed") : t("public.reject_failed");
-        toast.error(typeof data?.error === "string" ? data.error : fallback);
+        toast.error(decision === "accept" ? t("public.accept_failed") : t("public.reject_failed"));
       }
     } catch {
       toast.error(decision === "accept" ? t("public.accept_failed") : t("public.reject_failed"));

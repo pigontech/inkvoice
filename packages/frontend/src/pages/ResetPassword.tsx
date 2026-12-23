@@ -51,8 +51,7 @@ export default function ResetPassword() {
         setError(invite ? t("auth.invite_expired") : t("auth.reset_token_expired"));
         setLinkDead(true);
       } else {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(data.error || t("auth.reset_error"));
+        setError(t(res.status === 429 ? "two_factor.error_too_many" : "auth.reset_error"));
       }
     } catch {
       setError(t("auth.reset_error"));

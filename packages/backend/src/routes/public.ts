@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { getDb } from "../database/connection";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { backupImportLimits } from "../services/backup-import.service";
@@ -237,6 +237,10 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
   });
 });
 
+/** The code tells the customer's page what to say in their language. */
+const notPayable = (c: Context, code: string, error: string, status: 400 | 409 = 400) =>
+  c.json({ success: false, error, code }, status);
+
 publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as {
     gateway?: string;
@@ -245,23 +249,21 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
   };
   const gateway = getGateway(body.gateway || "stripe");
   if (!gateway || !isGatewayEnabled(gateway)) {
-    return c.json({ success: false, error: "Online payments are not enabled" }, 400);
+    return notPayable(c, "PAYMENT_UNAVAILABLE", "Online payments are not enabled");
   }
 
   const shareToken = c.req.param("shareToken");
   const invoice = invoiceService.getInvoiceByShareToken(shareToken);
   if (!invoice) return c.json({ success: false, error: "Invoice not found" }, 404);
-  if (invoice.status === "paid")
-    return c.json({ success: false, error: "Invoice already paid" }, 400);
-  if (invoice.status === "voided")
-    return c.json({ success: false, error: "Invoice is voided" }, 400);
+  if (invoice.status === "paid") return notPayable(c, "NOTHING_DUE", "Invoice already paid");
+  if (invoice.status === "voided") return notPayable(c, "NOTHING_DUE", "Invoice is voided");
   // A bank debit for it is still settling; a second payment would collect twice.
   if (getProcessingPayment(invoice.id))
-    return c.json({ success: false, error: "A payment for this invoice is processing" }, 409);
+    return notPayable(c, "PAYMENT_PROCESSING", "A payment for this invoice is processing", 409);
 
   // A credit note issued against the invoice lowers what may be charged for it.
   const balanceDue = invoice.open_amount;
-  if (balanceDue <= 0) return c.json({ success: false, error: "No balance due" }, 400);
+  if (balanceDue <= 0) return notPayable(c, "NOTHING_DUE", "No balance due");
 
   // The payer's browser returns to these URLs with the share token on them,
   // so they must point at this install, not at whatever Origin was sent.
@@ -271,7 +273,7 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
       { invoiceId: invoice.id },
       "Online payment refused: set PUBLIC_BASE_URL so the payment return address is known",
     );
-    return c.json({ success: false, error: "Online payment is not available right now" }, 400);
+    return notPayable(c, "PAYMENT_UNAVAILABLE", "Online payment is not available right now");
   }
   try {
     const result = await gateway.createCheckout({
@@ -350,6 +352,7 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
 });
 
 const QUOTE_EXPIRED = { success: false, error: "This quote has expired", code: "QUOTE_EXPIRED" };
+const quoteClosed = (error: string) => ({ success: false, error, code: "QUOTE_CLOSED" });
 
 publicRoutes.post("/quotes/:shareToken/accept", (c) => {
   const quote = quoteService.getQuoteByShareToken(c.req.param("shareToken"));
@@ -358,8 +361,7 @@ publicRoutes.post("/quotes/:shareToken/accept", (c) => {
   if (quote.status === "expired") return c.json(QUOTE_EXPIRED, 400);
 
   const updated = quoteService.acceptQuote(quote.id);
-  if (!updated)
-    return c.json({ success: false, error: "This quote can no longer be accepted" }, 400);
+  if (!updated) return c.json(quoteClosed("This quote can no longer be accepted"), 400);
   quoteAnswered(updated, BY_CLIENT);
   return c.json({ success: true, data: { status: updated.status } });
 });
@@ -410,8 +412,7 @@ publicRoutes.post("/quotes/:shareToken/reject", (c) => {
   if (quote.status === "expired") return c.json(QUOTE_EXPIRED, 400);
 
   const updated = quoteService.rejectQuote(quote.id);
-  if (!updated)
-    return c.json({ success: false, error: "This quote can no longer be rejected" }, 400);
+  if (!updated) return c.json(quoteClosed("This quote can no longer be rejected"), 400);
   quoteAnswered(updated, BY_CLIENT);
   return c.json({ success: true, data: { status: updated.status } });
 });

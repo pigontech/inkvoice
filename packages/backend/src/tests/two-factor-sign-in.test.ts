@@ -333,7 +333,7 @@ describe("limits per address", () => {
     }
     const refused = await verify({ challenge, code: appCode(key) });
     expect(refused.status).toBe(429);
-    expect(((await refused.json()) as any).code).toBeUndefined();
+    expect(((await refused.json()) as any).code).toBe("RATE_LIMITED");
     expect((await attempt("wrong")).status).toBe(401);
     expect((await verify({ challenge, code: recoveryCodes[0] }, "203.0.113.2")).status).toBe(200);
   });

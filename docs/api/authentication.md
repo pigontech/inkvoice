@@ -211,7 +211,8 @@ See [Integrations](/api/integrations) for the full token and polling workflow.
 
 ## Rate Limiting
 
-The login endpoint is rate-limited by default. After `RATE_LIMIT_MAX_ATTEMPTS` failed attempts within `RATE_LIMIT_WINDOW` seconds, further attempts are blocked.
+The login endpoint is rate-limited by default. After `RATE_LIMIT_MAX_ATTEMPTS` failed attempts within `RATE_LIMIT_WINDOW` seconds, further attempts are blocked with `429` and
+`code: "RATE_LIMITED"`. A wrong username or password is `401` with `code: "INVALID_CREDENTIALS"`.
 
 The code step of a two-factor sign-in has a limit of its own per address: 20
 refused codes within `RATE_LIMIT_WINDOW`. It comes on top of the lock per user

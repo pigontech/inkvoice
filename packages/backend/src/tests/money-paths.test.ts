@@ -108,7 +108,7 @@ describe("credit notes and online payment", () => {
         body: JSON.stringify({ gateway: "stripe" }),
       });
       expect(pay.status).toBe(400);
-      expect(((await pay.json()) as { error: string }).error).toBe("No balance due");
+      expect(await pay.json()).toMatchObject({ error: "No balance due", code: "NOTHING_DUE" });
       expect(checkout).not.toHaveBeenCalled();
       // A saved card is not charged for it either.
       expect((await attemptAutoBill(id)).errorCode).toBe("no_balance_due");

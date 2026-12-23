@@ -7,23 +7,12 @@ import { useTranslation } from "@/i18n";
 import type { CustomerFile } from "@/lib/invoice-files";
 import { formatCurrency } from "@/lib/utils";
 
-async function readPreviewErrorMessage(
-  res: Response,
-  notFoundLabel: string,
-  fallback: string,
-): Promise<string> {
-  if (res.status === 404) return notFoundLabel;
-  try {
-    const ct = res.headers.get("content-type") || "";
-    if (ct.includes("application/json")) {
-      const j = (await res.json()) as { error?: string };
-      if (typeof j?.error === "string" && j.error.length > 0) return j.error;
-    }
-  } catch {
-    /* ignore */
-  }
-  return fallback;
-}
+/** Why an online payment could not start, by the server's code. */
+const PAY_PROBLEMS: Record<string, string> = {
+  NOTHING_DUE: "public.nothing_due",
+  PAYMENT_PROCESSING: "public.payment_processing",
+  PAYMENT_UNAVAILABLE: "public.payment_unavailable",
+};
 
 export default function PublicInvoice() {
   const { t } = useTranslation();
@@ -49,13 +38,9 @@ export default function PublicInvoice() {
       try {
         const previewRes = await fetch(`/api/v1/public/invoices/${shareToken}/preview`);
         if (!previewRes.ok) {
-          const msg = await readPreviewErrorMessage(
-            previewRes,
-            t("public.invoice_not_found"),
-            t("public.document_unavailable"),
-          );
+          const notFound = previewRes.status === 404;
           if (!cancelled) {
-            setError(msg);
+            setError(t(notFound ? "public.invoice_not_found" : "public.document_unavailable"));
             setLoading(false);
           }
           return;
@@ -149,7 +134,7 @@ export default function PublicInvoice() {
       if (data.success && data.data?.url) {
         window.location.href = data.data.url;
       } else {
-        toast.error(typeof data.error === "string" ? data.error : t("public.payment_failed"));
+        toast.error(t(PAY_PROBLEMS[data.code] ?? "public.payment_failed"));
       }
     } catch {
       toast.error(t("public.payment_failed"));

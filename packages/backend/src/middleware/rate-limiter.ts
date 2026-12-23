@@ -103,7 +103,11 @@ export function failureRateLimiter(bucket: string, max?: number) {
         const retryAfter = Math.ceil((entry.resetAt - now) / 1000);
         c.header("Retry-After", String(retryAfter));
         return c.json(
-          { success: false, error: "Too many login attempts. Please try again later." },
+          {
+            success: false,
+            error: "Too many login attempts. Please try again later.",
+            code: "RATE_LIMITED",
+          },
           429,
         );
       }
@@ -167,7 +171,14 @@ export function bucketRateLimiter(bucket: string, max: number, windowSec: number
       if (entry.count >= max) {
         const retryAfter = Math.ceil((entry.resetAt - now) / 1000);
         c.header("Retry-After", String(retryAfter));
-        return c.json({ success: false, error: "Too many requests. Please try again later." }, 429);
+        return c.json(
+          {
+            success: false,
+            error: "Too many requests. Please try again later.",
+            code: "RATE_LIMITED",
+          },
+          429,
+        );
       }
       entry.count++;
     } else {

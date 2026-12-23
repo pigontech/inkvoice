@@ -24,6 +24,10 @@ export function formatApiError(err: unknown, t: TFunction): string {
     switch (err.code) {
       case "UNAUTHORIZED":
         return t("common.error_session_expired");
+      case "INVALID_CREDENTIALS":
+        return t("auth.invalid_credentials");
+      case "RATE_LIMITED":
+        return t("two_factor.error_too_many");
       case "FORBIDDEN":
         return t("common.error_forbidden");
       case "DEMO_ACCOUNT_LOCKED":
