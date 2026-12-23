@@ -301,6 +301,17 @@ Only present when `pdf_qr_code_enabled` is on, the document is published (has a 
 
 ---
 
+### Payment QR code
+
+A SEPA QR code (EPC, GiroCode) that fills in a transfer in the customer's banking app. Only present when **Add a scannable payment QR code to invoices** is on in Settings, your IBAN is filled in, the invoice is in euros and something on it is still open.
+
+```mustache
+{{#epc_qr}}
+  <img src="{{epc_qr.image}}" alt="{{labels.payment_code}}" style="width:24mm;height:24mm">
+  <p>{{labels.scan_to_pay_hint}}</p>
+{{/epc_qr}}
+```
+
 ## Email templates
 
 Emails are rendered in `services/email-templates.ts`. The invoice, quote and payment

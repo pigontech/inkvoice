@@ -34,6 +34,7 @@ export default defineConfig({
           { text: "Deployment", link: "/guide/deployment" },
           { text: "Moving from Cloud", link: "/guide/move-from-cloud" },
           { text: "Migrate from Crater", link: "/guide/migrate-from-crater" },
+          { text: "Migrate from InvoiceShelf", link: "/guide/migrate-from-invoiceshelf" },
         ],
       },
       {
