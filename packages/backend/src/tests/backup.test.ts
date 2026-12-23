@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
-import { runMigrations } from "../database/migrations";
+import { LATEST_MIGRATION_VERSION, runMigrations, schemaAtVersion } from "../database/migrations";
 import { seed } from "../database/seed";
 import { listen } from "../index";
 import {
@@ -338,6 +338,64 @@ describe("POST /export/restore", () => {
     expect(getDb().query("SELECT name FROM customers WHERE id = 'test-customer-1'").get()).toEqual({
       name: "Test Customer",
     });
+  });
+
+  /** A database as an older version of the app left it, with one customer. */
+  function olderDatabase(version: number): Database {
+    const db = schemaAtVersion(version);
+    db.exec(`CREATE TABLE schema_migrations (
+      version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT (datetime('now')));`);
+    for (let v = 1; v <= version; v++) {
+      db.run("INSERT INTO schema_migrations (version, name) VALUES (?, 'then')", [v]);
+    }
+    db.run("INSERT INTO customers (id, name) VALUES ('older', 'Older Customer')");
+    return db;
+  }
+
+  const searchTrigger = (db: Database) =>
+    (
+      db.query("SELECT sql FROM sqlite_master WHERE name = 'customers_fts_update'").get() as {
+        sql: string;
+      }
+    ).sql;
+
+  // 46 is v0.7.1, before migration 53 gave the search triggers another text.
+  test.each([
+    10, 46,
+  ])("restores a backup of an older version (migration %i) and updates it", async (version) => {
+    const today = await snapshot();
+    const older = olderDatabase(version);
+    expect(searchTrigger(older)).not.toBe(searchTrigger(getDb()));
+    const current = searchTrigger(getDb());
+    const res = await upload(older.serialize());
+    older.close();
+    const { data } = (await res.json()) as { data: { previous_db_kept_at: string } };
+    expect(res.status).toBe(200);
+    expect(getDb().query("SELECT name FROM customers").all()).toEqual([{ name: "Older Customer" }]);
+    expect(getDb().query("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({
+      v: LATEST_MIGRATION_VERSION,
+    });
+    expect(searchTrigger(getDb())).toBe(current);
+
+    adminToken = await login("admin", "backuptestpass");
+    const back = await upload(today);
+    const kept = ((await back.json()) as { data: { previous_db_kept_at: string } }).data;
+    for (const path of [data.previous_db_kept_at, kept.previous_db_kept_at]) {
+      for (const suffix of ["", "-wal", "-shm"]) rmSync(path + suffix, { force: true });
+    }
+    adminToken = await login("admin", "backuptestpass");
+  });
+
+  test("refuses an older backup whose trigger has the app's name and another text", async () => {
+    const older = olderDatabase(46);
+    older.exec(`DROP TRIGGER customers_fts_update;
+      CREATE TRIGGER customers_fts_update AFTER UPDATE ON customers BEGIN DELETE FROM payments; END;`);
+    const res = await upload(older.serialize());
+    older.close();
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain(
+      "trigger customers_fts_update",
+    );
   });
 
   test.each([

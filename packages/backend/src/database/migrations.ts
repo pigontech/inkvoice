@@ -1,4 +1,4 @@
-import type { Database } from "bun:sqlite";
+import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, readdirSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -1589,6 +1589,15 @@ const MIGRATIONS: Migration[] = [
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
+
+/** An empty database in memory with the schema that the app had at this migration. */
+export function schemaAtVersion(version: number): Database {
+  const db = new Database(":memory:");
+  for (const migration of MIGRATIONS) {
+    if (migration.version <= version) migration.up(db);
+  }
+  return db;
+}
 
 function addColumnIfMissing(db: Database, table: string, column: string, ddl: string): void {
   const has = db

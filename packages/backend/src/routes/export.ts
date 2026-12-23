@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
-import { runMigrations } from "../database/migrations";
+import { runMigrations, schemaAtVersion } from "../database/migrations";
 import { seed } from "../database/seed";
 import { MAX_RESTORE_BYTES, uploadLimit } from "../middleware/body-limits";
 import { runPluginMigrations } from "../plugins/runner";
@@ -339,19 +339,32 @@ exportRoutes.post("/restore", restoreAvailable, restoreFormLimit, async (c) => {
   }
 });
 
+/** The highest migration an uploaded database says it has; 0 when it says none. */
+function schemaVersion(incoming: Database): number {
+  try {
+    const row = incoming.query("SELECT MAX(version) AS version FROM schema_migrations").get();
+    return Number((row as { version: unknown }).version) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 /**
- * Triggers, views and virtual tables in an uploaded database that the live
- * schema (built by this app's migrations) does not have with the same SQL. A
- * trigger in a restored file would run on every later write, so only the
- * ones the migrations create may come along. Plain tables and indexes hold
- * data and are fine.
+ * Triggers, views and virtual tables in an uploaded database that neither the
+ * live schema (built by this app's migrations) nor the schema of the version
+ * the upload comes from has with the same SQL. A trigger in a restored file
+ * would run on every later write, so only the ones the migrations create may
+ * come along. Plain tables and indexes hold data and are fine.
  */
 function unexpectedSchemaObjects(incoming: Database, live: Database): string[] {
   type Row = { type: string; name: string; sql: string | null };
   const listing = "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'";
-  const known = new Map<string, string | null>();
-  for (const row of live.query(listing).all() as Row[])
-    known.set(`${row.type}:${row.name}`, row.sql);
+  const key = (row: Row) => JSON.stringify([row.type, row.name, row.sql]);
+  const known = new Set((live.query(listing).all() as Row[]).map(key));
+  // An older backup has the triggers of its time. runMigrations replaces them.
+  const then = schemaAtVersion(schemaVersion(incoming));
+  for (const row of then.query(listing).all() as Row[]) known.add(key(row));
+  then.close();
 
   const isVirtual = (row: Row) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(row.sql ?? "");
   const rows = incoming.query(listing).all() as Row[];
@@ -360,8 +373,7 @@ function unexpectedSchemaObjects(incoming: Database, live: Database): string[] {
   for (const row of rows) {
     const executable = row.type === "trigger" || row.type === "view" || isVirtual(row);
     if (!executable) continue;
-    const key = `${row.type}:${row.name}`;
-    if (!known.has(key) || known.get(key) !== row.sql) foreign.push(`${row.type} ${row.name}`);
+    if (!known.has(key(row))) foreign.push(`${row.type} ${row.name}`);
   }
   // Shadow tables of an unknown virtual table are covered by rejecting it.
   return foreign.filter((f) => !virtualNames.some((v) => f.startsWith(`table ${v}_`)));
