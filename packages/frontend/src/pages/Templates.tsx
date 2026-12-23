@@ -449,7 +449,12 @@ const TEMPLATE_VARIABLES = [
       { tag: "status", desc: "Document status (draft, sent, paid, etc.)" },
       { tag: "currency", desc: "Currency code (e.g. USD)" },
       { tag: "is_quote", desc: "Boolean — true for quotes" },
-      { tag: "document_title", desc: '"Quote" when is_quote is true' },
+      { tag: "is_credit_note", desc: "Boolean, true for credit notes" },
+      { tag: "document_title", desc: '"Quote" or "Credit note", empty on an invoice' },
+      {
+        tag: "corrected_invoice",
+        desc: "Section: the invoice a credit note corrects. Inside: {{corrected_invoice.number}}, {{corrected_invoice.date}}",
+      },
     ],
   },
   {
@@ -806,6 +811,12 @@ function TemplateEditor({
         snippet = `{{#has_subtotal_after_discount}}...{{/has_subtotal_after_discount}}`;
       } else if (tag === "is_quote") {
         snippet = `{{#is_quote}}...{{/is_quote}}`;
+      } else if (tag === "is_credit_note") {
+        snippet = `{{#is_credit_note}}...{{/is_credit_note}}`;
+      } else if (tag === "document_title") {
+        snippet = `{{document_title}}{{^document_title}}Invoice{{/document_title}}`;
+      } else if (tag === "corrected_invoice") {
+        snippet = `{{#corrected_invoice}}For invoice {{corrected_invoice.number}}{{/corrected_invoice}}`;
       } else {
         snippet = `{{${tag}}}`;
       }

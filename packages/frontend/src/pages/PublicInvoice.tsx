@@ -161,7 +161,7 @@ export default function PublicInvoice() {
         srcDoc={html}
         className="w-full border-0"
         style={{ minHeight: "900px" }}
-        title={t("public.invoice")}
+        title={t(invoiceData?.type === "credit_note" ? "public.credit_note" : "public.invoice")}
       />
       <CustomerFiles
         files={files}

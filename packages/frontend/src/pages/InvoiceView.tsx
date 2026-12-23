@@ -224,6 +224,10 @@ export default function InvoiceView({ onBack }: Props) {
     invoice.open_amount !== invoice.total;
   const isOpen = ["sent", "partially_paid", "overdue"].includes(invoice.status);
 
+  // The texts that name the document, in the words of a credit note where it is one.
+  const words = (key: string) =>
+    t(invoice.type === "credit_note" ? `invoices.on_credit_note.${key}` : `invoices.${key}`);
+
   const executeAction = async () => {
     if (!confirmAction) return;
     setActionLoading(true);
@@ -266,7 +270,7 @@ export default function InvoiceView({ onBack }: Props) {
         fetchInvoice();
       } else if (confirmAction.type === "mark-complete") {
         await api.markComplete(id!);
-        toast.success(t("invoices.invoice_completed"));
+        toast.success(words("invoice_completed"));
         fetchInvoice();
       } else if (confirmAction.type === "delete") {
         await api.deleteInvoice(id!);
@@ -286,7 +290,7 @@ export default function InvoiceView({ onBack }: Props) {
     setConfirmAction({
       type: "mark-paid",
       title: t("invoices.mark_paid"),
-      description: t("invoices.confirm_mark_paid"),
+      description: words("confirm_mark_paid"),
     });
   };
 
@@ -322,7 +326,7 @@ export default function InvoiceView({ onBack }: Props) {
     setConfirmAction({
       type: "mark-complete",
       title: t("invoices.mark_complete"),
-      description: t("invoices.confirm_mark_complete"),
+      description: words("confirm_mark_complete"),
     });
   };
 
@@ -420,7 +424,7 @@ export default function InvoiceView({ onBack }: Props) {
         iframe.contentWindow?.print();
       }, 300);
     } catch (_err: any) {
-      toast.error(t("invoices.failed_print"));
+      toast.error(words("failed_print"));
     }
   };
 
@@ -512,7 +516,7 @@ export default function InvoiceView({ onBack }: Props) {
                     setConfirmAction({
                       type: "mark-sent",
                       title: t("invoices.mark_sent"),
-                      description: t("invoices.confirm_mark_sent"),
+                      description: words("confirm_mark_sent"),
                     })
                   }
                 >
@@ -660,8 +664,8 @@ export default function InvoiceView({ onBack }: Props) {
                       onClick={() =>
                         setConfirmAction({
                           type: "void",
-                          title: t("invoices.void_invoice"),
-                          description: t("invoices.confirm_void"),
+                          title: words("void_invoice"),
+                          description: words("confirm_void"),
                         })
                       }
                     >
@@ -690,7 +694,7 @@ export default function InvoiceView({ onBack }: Props) {
                             setConfirmAction({
                               type: "unpublish",
                               title: t("invoices.unpublish"),
-                              description: t("invoices.confirm_unpublish"),
+                              description: words("confirm_unpublish"),
                             })
                           }
                         >
@@ -710,8 +714,8 @@ export default function InvoiceView({ onBack }: Props) {
                         onClick={() =>
                           setConfirmAction({
                             type: "delete",
-                            title: t("invoices.delete_invoice"),
-                            description: t("invoices.confirm_delete_invoice"),
+                            title: words("delete_invoice"),
+                            description: words("confirm_delete_invoice"),
                           })
                         }
                       >
@@ -842,7 +846,7 @@ export default function InvoiceView({ onBack }: Props) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">{t("invoices.invoice_details")}</CardTitle>
+            <CardTitle className="text-sm">{words("invoice_details")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5 text-sm">
             <div className="flex justify-between">
@@ -1199,6 +1203,7 @@ export default function InvoiceView({ onBack }: Props) {
         customerCc={invoice.recipients?.slice(1).join(", ")}
         invoiceNumber={invoice.invoice_number}
         onSuccess={fetchInvoice}
+        type={invoice.type === "credit_note" ? "credit_note" : "invoice"}
       />
 
       {invoice.type !== "credit_note" && (

@@ -27,8 +27,15 @@ interface Props {
   customerCc?: string;
   invoiceNumber: string;
   onSuccess: () => void;
-  type?: "invoice" | "quote";
+  type?: "invoice" | "credit_note" | "quote";
 }
+
+// The dialog's words for each kind of document.
+const WORDS = {
+  invoice: { title: "send_dialog.send_invoice", sent: "send_dialog.invoice_sent" },
+  credit_note: { title: "send_dialog.send_credit_note", sent: "send_dialog.credit_note_sent" },
+  quote: { title: "send_dialog.send_quote", sent: "send_dialog.quote_sent" },
+};
 
 // `send_dialog.einvoice_file.*` key per "<format>:<file>" the backend plans to attach.
 const EINVOICE_FILE_KEYS: Record<string, string> = {
@@ -171,7 +178,7 @@ export function SendInvoiceDialog({
 
   // Warn before an e-invoice with errors goes out with the email.
   useEffect(() => {
-    if (!open || type !== "invoice" || !einvoiceEnabled) {
+    if (!open || type === "quote" || !einvoiceEnabled) {
       setEinvoiceErrors([]);
       setEinvoiceFile(null);
       setEinvoiceRefusal(null);
@@ -200,7 +207,7 @@ export function SendInvoiceDialog({
       cancelled = true;
     };
   }, [open, type, einvoiceEnabled, invoiceId]);
-  const showEinvoice = type === "invoice" && einvoiceEnabled && einvoiceFile !== null;
+  const showEinvoice = type !== "quote" && einvoiceEnabled && einvoiceFile !== null;
   const einvoiceWarning = showEinvoice && einvoiceErrors.length > 0;
   const formatName = t(`send_dialog.einvoice_file.${einvoiceFile}`);
   const attachLabel = t("send_dialog.attach_einvoice", { format: formatName });
@@ -263,7 +270,7 @@ export function SendInvoiceDialog({
           attachment_ids: draft ? chosenFiles.map((file) => file.id) : undefined,
         });
       }
-      toast.success(type === "quote" ? t("send_dialog.quote_sent") : t("send_dialog.invoice_sent"));
+      toast.success(t(WORDS[type].sent));
       onOpenChange(false);
       onSuccess();
     } catch (err: unknown) {
@@ -289,11 +296,7 @@ export function SendInvoiceDialog({
     <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !loading}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {type === "quote"
-              ? t("send_dialog.send_quote", { number })
-              : t("send_dialog.send_invoice", { number })}
-          </DialogTitle>
+          <DialogTitle>{t(WORDS[type].title, { number })}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <FormField label={t("send_dialog.to")} error={toError || undefined} required>
