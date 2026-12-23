@@ -17,6 +17,7 @@ export const ZIP_LIMITS = {
   maxExtractedTotal: 768 * 1024 * 1024,
 };
 
+/** The message ends up in the server's log, so it names no file of the archive. */
 export class ZipError extends Error {}
 
 export interface ZipEntryInfo {
@@ -146,13 +147,13 @@ export class ZipReader {
       }
 
       if (isUnsafeEntryName(name)) {
-        throw new ZipError(`The backup contains an unsafe file path: ${name.slice(0, 200)}`);
+        throw new ZipError("The backup contains an unsafe file path");
       }
       // Unix hosts keep the file mode in the high half of the attributes.
       const host = madeBy >> 8;
       const mode = externalAttrs >>> 16;
       if (host === 3 && (mode & 0o170000) === 0o120000) {
-        throw new ZipError(`The backup contains a symbolic link: ${name.slice(0, 200)}`);
+        throw new ZipError("The backup contains a symbolic link");
       }
 
       declaredTotal += uncompressedSize;
@@ -181,7 +182,7 @@ export class ZipReader {
   read(entry: ZipEntryInfo, maxSize = ZIP_LIMITS.maxEntryUncompressed): Uint8Array {
     const { data, view } = this;
     if (entry.uncompressedSize > maxSize) {
-      throw new ZipError(`${entry.name} is too large to import`);
+      throw new ZipError("A file in the backup is too large to import");
     }
     if (this.extracted + entry.uncompressedSize > ZIP_LIMITS.maxExtractedTotal) {
       throw new ZipError("The backup is too large to import");
@@ -203,13 +204,13 @@ export class ZipReader {
         // One byte over the declared size shows a size that lies.
         out = inflateRawSync(raw, { maxOutputLength: Math.max(1, entry.uncompressedSize + 1) });
       } catch {
-        throw new ZipError(`Could not unpack ${entry.name}`);
+        throw new ZipError("A file in the backup could not be unpacked");
       }
     } else {
-      throw new ZipError(`${entry.name} uses an unsupported compression method`);
+      throw new ZipError("The backup uses an unsupported compression method");
     }
     if (out.length !== entry.uncompressedSize || crc32(out) >>> 0 !== entry.crc) {
-      throw new ZipError(`${entry.name} is damaged`);
+      throw new ZipError("A file in the backup is damaged");
     }
     this.extracted += out.length;
     return out;

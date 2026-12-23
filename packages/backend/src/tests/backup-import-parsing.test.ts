@@ -512,3 +512,17 @@ describe("mapping helpers", () => {
     expect(lastRunDate("2027-01-01", { ...monthly, frequency: "daily" }, 2 ** 31)).toBeNull();
   });
 });
+
+describe("what an error says", () => {
+  test("a dump that cannot be read is told by its line, without quoting it", () => {
+    const sql =
+      "CREATE TABLE users (id int);\nCREATE TABLE customers (id int, email text);\nINSERT INTO customers VALUES (1, @secret@example.com);\n";
+    let message = "";
+    try {
+      parseSqlDump(sql, () => true);
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toBe("Unexpected character (dump line 3)");
+  });
+});

@@ -822,6 +822,8 @@ describe("synthetic backups", () => {
     try {
       const run = await post("", zip);
       expect(run.status).toBe(400);
+      expect(run.body.error).toBe("A payment could not be imported");
+      expect(run.body.errors).toEqual({ payments: ["SYN4-2: simulated failure"] });
     } finally {
       spy.mockRestore();
     }

@@ -754,7 +754,12 @@ class ImportRun {
         reference: p.number ?? undefined,
         notes: withFields(p.notes, p.customFields) ?? "Imported",
       });
-      if (!paid.success) throw new HttpError(400, `${inv.number}: ${paid.error}`);
+      if (!paid.success) {
+        // The message is logged, the invoice's number only answered.
+        throw new HttpError(400, "A payment could not be imported", {
+          payments: [`${inv.number}: ${paid.error}`],
+        });
+      }
       this.out.will_create.payments++;
     }
     if (status === "void") {

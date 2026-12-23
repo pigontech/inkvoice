@@ -301,7 +301,8 @@ class Scanner {
       if (s[this.i] === ")") this.i++;
     } else {
       const word = /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(this.i, this.i + 64));
-      if (!word) throw new SqlDumpError(`Unexpected "${s.slice(this.i, this.i + 20)}"`);
+      // The message ends up in the server's log, so it quotes nothing of the dump.
+      if (!word) throw new SqlDumpError("Unexpected character");
       this.i += word[0].length;
       const w = word[0].toLowerCase();
       this.skipSpace();
