@@ -63,6 +63,10 @@ One template prints invoices, credit notes and quotes. The built-in ones title e
 credit note names the invoice it corrects with its date, and has no due date, payment terms or bank
 details. A quote says until when it is valid.
 
+The German DIN 5008 template says "Rechnungskorrektur", and so do the German email and online page. The
+app itself says "Gutschrift", but in German and Austrian tax law that is the name of an invoice the
+customer writes.
+
 A template you edited or made yourself stays as it is, so it may still title a credit note "Invoice".
 Put this where it says "Invoice":
 

@@ -1610,12 +1610,16 @@ export interface CreditNoteLine {
   quantity: number;
 }
 
-/** The first line of a credit note's notes. */
+/**
+ * The first line of a credit note's notes. "Gutschrift" is the legal name of a self-billed invoice in
+ * Germany (§ 14 UStG) and Austria (§ 11 UStG), so what the customer reads says "Rechnungskorrektur".
+ * In Spain a correction has to say that it is one.
+ */
 const REFERENCE_NOTE: Record<string, (number: string) => string> = {
   en: (number) => `Credit note for invoice ${number}`,
   tr: (number) => `${number} numaralı faturanın alacak dekontu`,
-  es: (number) => `Nota de crédito de la factura ${number}`,
-  de: (number) => `Gutschrift zur Rechnung ${number}`,
+  es: (number) => `Nota de crédito (factura rectificativa) de la factura ${number}`,
+  de: (number) => `Rechnungskorrektur zur Rechnung ${number}`,
   fr: (number) => `Avoir sur la facture ${number}`,
 };
 

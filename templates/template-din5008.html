@@ -360,7 +360,7 @@
                 </div>
                 <div class="doc-title">
                     <div class="invoice-title">
-                        {{#is_quote}}Angebot{{/is_quote}}{{#is_credit_note}}Gutschrift{{/is_credit_note}}{{^document_title}}Rechnung{{/document_title}}
+                        {{#is_quote}}Angebot{{/is_quote}}{{#is_credit_note}}Rechnungskorrektur{{/is_credit_note}}{{^document_title}}Rechnung{{/document_title}}
                         {{invoice_number}}
                     </div>
                 </div>
@@ -613,7 +613,7 @@
                 <img src="{{qr.image}}" alt="Online ansehen"
                     style="width: 22mm; height: 22mm" />
                 <div style="font-size: 8.5pt; color: #555; line-height: 1.45">
-                    <strong style="color: #222">{{#is_quote}}Dieses Angebot{{/is_quote}}{{#is_credit_note}}Diese Gutschrift{{/is_credit_note}}{{^document_title}}Diese Rechnung{{/document_title}} online
+                    <strong style="color: #222">{{#is_quote}}Dieses Angebot{{/is_quote}}{{#is_credit_note}}Diese Rechnungskorrektur{{/is_credit_note}}{{^document_title}}Diese Rechnung{{/document_title}} online
                         ansehen</strong>
                     <div>QR-Code scannen, um die aktuelle Version zu
                         öffnen.</div>

@@ -102,7 +102,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   // PDF/A compares the Info dictionary with the XMP metadata, so both get the
   // same values (dates to the second).
   const created = new Date(Math.floor(Date.now() / 1000) * 1000);
-  const title = `${isCredit ? "Gutschrift" : "Rechnung"} ${data.invoice_number}`;
+  const title = `${isCredit ? "Rechnungskorrektur" : "Rechnung"} ${data.invoice_number}`;
   const subject = `${isCredit ? "Credit note" : "Invoice"} ${data.invoice_number}`;
   const pdf = await PDFDocument.create({ updateMetadata: false });
   pdf.setTitle(title);
@@ -126,8 +126,19 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   let y = PAGE_H - MARGIN;
 
   // ---------- Seller block (left) ----------
-  text(page, String(data.supplier.name || "").toUpperCase(), 13, MARGIN, y, font, INK, true);
-  y -= 17;
+  const kind = isCredit ? "RECHNUNGSKORREKTUR" : "RECHNUNG";
+  const kindSize = isCredit ? 13 : 18;
+  // A long company name goes on a second line before it runs into the title beside it.
+  const name = String(data.supplier.name || "").toUpperCase();
+  const nameWidth = WIDTH - font.widthOfTextAtSize(kind, kindSize) - 16;
+  const nameLines =
+    font.widthOfTextAtSize(name, 13) > nameWidth
+      ? wrapText(page, name, font, 13, nameWidth).split("\n")
+      : [name];
+  for (const line of nameLines) {
+    text(page, line, 13, MARGIN, y, font, INK, true);
+    y -= 17;
+  }
   const structuredAddr = [
     data.supplier.street?.trim(),
     [data.supplier.postal_code?.trim(), data.supplier.city?.trim()].filter(Boolean).join(" "),
@@ -149,9 +160,9 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   if (taxLines.length) y = lines(page, taxLines.join("\n"), 9, MARGIN, y, font, MUTED, 12);
 
   // ---------- Document meta (right) ----------
-  right(page, isCredit ? "GUTSCHRIFT" : "RECHNUNG", 18, RIGHT, PAGE_H - MARGIN, font, INK, true);
+  right(page, kind, kindSize, RIGHT, PAGE_H - MARGIN, font, INK, true);
   const meta: Array<[string, string]> = [
-    [isCredit ? "Gutschrift-Nr." : "Rechnungs-Nr.", data.invoice_number],
+    [isCredit ? "Beleg-Nr." : "Rechnungs-Nr.", data.invoice_number],
     ["Datum", fdate(data.issue_date)],
     ...(isCredit && data.preceding_invoice
       ? ([
@@ -257,14 +268,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   // The totals stay together on one page.
   tableY = fit(tableY - 8, totalRows.length * 13 + (prepaid ? 27 : 0));
   tableY = drawTotals(page, font, tableY, totalRows);
-  tableY = drawTotal(
-    page,
-    font,
-    tableY,
-    isCredit ? "Gutschrift gesamt" : "Gesamtbetrag",
-    money(data.total),
-    10,
-  );
+  tableY = drawTotal(page, font, tableY, "Gesamtbetrag", money(data.total), 10);
   if (prepaid) {
     const paidRow = discountText(prepaid, currency, localeOverride, numberFormat);
     tableY = drawTotals(page, font, tableY, [["Bereits beglichen", paidRow]]);
@@ -320,7 +324,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     });
     text(
       sheet,
-      `E-Rechnung (${isCredit ? "Gutschrift" : "Rechnung"} · ZUGFeRD/Factur-X) mit eingebettetem XML. Gesamt ${money(data.total)}`,
+      `E-Rechnung (${isCredit ? "Rechnungskorrektur" : "Rechnung"} · ZUGFeRD/Factur-X) mit eingebettetem XML. Gesamt ${money(data.total)}`,
       7,
       MARGIN,
       28,
@@ -369,7 +373,7 @@ async function embedFacturXmlAndStampPdfA3(pdf: PDFDocument, meta: PdfA3Meta): P
   const xmlFileName = meta.xmlFileName || FACTURX_FILE_NAME;
   await pdf.attach(utf8Bytes(facturXml), xmlFileName, {
     mimeType: "application/xml",
-    description: `Factur-X ${isCredit ? "Gutschrift" : "Rechnung"} ${data.invoice_number}`,
+    description: `Factur-X ${isCredit ? "Rechnungskorrektur" : "Rechnung"} ${data.invoice_number}`,
     creationDate: meta.created,
     modificationDate: meta.created,
     afRelationship: AFRelationship.Alternative,
@@ -401,7 +405,7 @@ export async function stampRendererPdf(input: {
   const { data } = input;
   const isCredit = data.type === "credit_note";
   const created = new Date(Math.floor(Date.now() / 1000) * 1000);
-  const title = `${isCredit ? "Gutschrift" : "Rechnung"} ${data.invoice_number}`;
+  const title = `${isCredit ? "Rechnungskorrektur" : "Rechnung"} ${data.invoice_number}`;
   const subject = `${isCredit ? "Credit note" : "Invoice"} ${data.invoice_number}`;
   const pdf = await PDFDocument.load(input.pdfBytes, { updateMetadata: false });
   pdf.setTitle(title);

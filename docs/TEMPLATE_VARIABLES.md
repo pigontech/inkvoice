@@ -51,7 +51,7 @@ of a credit note what asks for money:
 ```
 
 `document_title` is English. A template in another language uses the sections, as DIN 5008 does:
-`{{#is_quote}}Angebot{{/is_quote}}{{#is_credit_note}}Gutschrift{{/is_credit_note}}{{^document_title}}Rechnung{{/document_title}}`.
+`{{#is_quote}}Angebot{{/is_quote}}{{#is_credit_note}}Rechnungskorrektur{{/is_credit_note}}{{^document_title}}Rechnung{{/document_title}}`.
 
 The amounts of a credit note are negative.
 

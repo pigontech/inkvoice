@@ -1638,7 +1638,7 @@
   },
   "public": {
     "invoice": "Rechnung",
-    "credit_note": "Gutschrift",
+    "credit_note": "Rechnungskorrektur",
     "quote": "Angebot",
     "print_save_pdf": "Drucken / Als PDF speichern",
     "invoice_not_found": "Dieser Rechnungslink ist ungültig oder wurde entfernt.",

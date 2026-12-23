@@ -298,18 +298,18 @@ Alacak dekontunuzun ayrıntıları aşağıdadır:
 - İlgili fatura: INV-1 (DATE)
 
 Alacak dekontunu görüntüle: https://x.test/c`);
-    expect(text("de")).toBe(`Gutschrift CN-1 von Acme
+    expect(text("de")).toBe(`Rechnungskorrektur CN-1 von Acme
 
-Gutschrift CN-1
+Rechnungskorrektur CN-1
 
 Hallo Ann,
 
-nachfolgend finden Sie die Details zu Ihrer Gutschrift:
+nachfolgend finden Sie die Details zu unserer Rechnungskorrektur:
 - Gesamtbetrag: -€1,200.00
-- Gutschriftsnummer: CN-1
+- Belegnummer: CN-1
 - Zur Rechnung: INV-1 (DATE)
 
-Gutschrift ansehen: https://x.test/c`);
+Rechnungskorrektur ansehen: https://x.test/c`);
     expect(text("es")).toBe(`Nota de crédito CN-1 de Acme
 
 Nota de crédito CN-1
@@ -601,7 +601,7 @@ describe("what goes out", () => {
     const id = creditNote(customer("de"));
     const corrected = getInvoice(id)!.reference_invoice_number;
     const draft = await call("POST", `/invoices/${id}/email-draft`);
-    expect(draft.subject).toBe(`Gutschrift ${draft.number} von Acme`);
+    expect(draft.subject).toBe(`Rechnungskorrektur ${draft.number} von Acme`);
     expect(draft.body).toContain(`- Zur Rechnung: ${corrected} (7. Dez. 2026)`);
     expect(draft.body).not.toMatch(/Fällig|Pay/);
     // Typed in the dialog, it goes out as typed.

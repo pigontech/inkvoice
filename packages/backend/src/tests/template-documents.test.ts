@@ -135,11 +135,11 @@ describe.each(TEMPLATES)("$name", ({ file, german }) => {
     const context = buildInvoiceContext(creditId)!;
     const page = words(file, { ...context, notes: null });
     const number = getInvoice(invoiceId)!.invoice_number;
-    expect(page).toContain(german ? "Gutschrift" : "Credit note");
+    expect(page).toContain(german ? "Rechnungskorrektur" : "Credit note");
     expect(page).toContain(german ? `${number} vom 01.12.2026` : `${number} dated 01.12.2026`);
     expect(page).not.toContain(IBAN);
     // The only invoice on the page is the one it corrects.
-    expect(page.replace(/For invoice|Zur Rechnung/i, "")).not.toMatch(
+    expect(page.replace(/For invoice|Zur Rechnung|Rechnungskorrektur/gi, "")).not.toMatch(
       /\binvoice\b|Rechnung|\bdue\b|\bpay|fällig|Zahlung|zahlbar/i,
     );
     expect(page).toContain("-€600.00");
@@ -162,7 +162,7 @@ describe.each(TEMPLATES)("$name", ({ file, german }) => {
   test("an invoice still says so and asks for the money", () => {
     const page = words(file, buildInvoiceContext(sentInvoice()));
     expect(page).toContain(german ? "Rechnung" : "Invoice");
-    expect(page).not.toMatch(/credit note|Gutschrift|\bquote\b|Angebot/i);
+    expect(page).not.toMatch(/credit note|Rechnungskorrektur|\bquote\b|Angebot/i);
     expect(page).toContain("31.12.2026");
     expect(page).toMatch(/Scan to pay|Banking-App/);
   });

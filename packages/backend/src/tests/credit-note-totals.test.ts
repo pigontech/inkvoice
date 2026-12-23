@@ -159,7 +159,7 @@ describe("the reference to the invoice", () => {
     let [number, text] = note();
     expect(text).toBe(`Credit note for invoice ${number}`);
     [number, text] = note({}, "es-ES");
-    expect(text).toBe(`Nota de crédito de la factura ${number}`);
+    expect(text).toBe(`Nota de crédito (factura rectificativa) de la factura ${number}`);
     [number, text] = note({ locale: "fr-FR" }, "es-ES");
     expect(text).toBe(`Avoir sur la facture ${number}`);
 
@@ -168,7 +168,7 @@ describe("the reference to the invoice", () => {
       [number, text] = note();
       expect(text).toBe(`${number} numaralı faturanın alacak dekontu`);
       [number, text] = note({}, "de-AT");
-      expect(text).toBe(`Gutschrift zur Rechnung ${number}`);
+      expect(text).toBe(`Rechnungskorrektur zur Rechnung ${number}`);
       // A language without a text of its own gets the English one.
       [number, text] = note({}, "it-IT");
       expect(text).toBe(`Credit note for invoice ${number}`);

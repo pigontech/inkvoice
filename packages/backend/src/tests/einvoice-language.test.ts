@@ -307,6 +307,7 @@ describe("ZUGFeRD PDF of a credit note", () => {
       [credit.id],
     );
     const page = await runs(credit.id);
+    expect(page).toContain("RECHNUNGSKORREKTUR");
     expect(page).toContain("Zur Rechnung");
     expect(page).toContain(credit.reference_invoice_number);
     expect(page).toContain("vom 02.11.2026");
