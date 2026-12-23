@@ -15,6 +15,8 @@ interface Props {
   onChange: (rate: number) => void;
   /** Native amount, used to preview the base-currency equivalent. */
   amount?: number;
+  /** For a rate that converts many documents at once: up to 10 decimals, not 6. */
+  precise?: boolean;
 }
 
 /**
@@ -22,7 +24,14 @@ interface Props {
  * the row is already in the base currency (rate is implicitly 1). In any other
  * a rate of 1 means that nobody has given one yet, and the field says so.
  */
-export function ExchangeRateField({ fromCurrency, baseCurrency, rate, onChange, amount }: Props) {
+export function ExchangeRateField({
+  fromCurrency,
+  baseCurrency,
+  rate,
+  onChange,
+  amount,
+  precise = false,
+}: Props) {
   const { t } = useTranslation();
   const [fetching, setFetching] = useState(false);
 
@@ -56,7 +65,7 @@ export function ExchangeRateField({ fromCurrency, baseCurrency, rate, onChange, 
           <NumberInput
             value={rate}
             min={0}
-            decimals={6}
+            {...(precise ? { maxDecimals: 10 } : { decimals: 6 })}
             onValueChange={onChange}
             aria-label={t("invoices.exchange_rate")}
           />

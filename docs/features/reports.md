@@ -79,6 +79,18 @@ A new document starts with a rate, however it is made: in the form, from a quote
 
 To correct a rate later, open the invoice and click **Change** next to **Exchange rate**. That works in every status, also on a paid invoice: the rate is on no document, so the invoice, its PDF and its e-invoice stay as they are and only reports and accounting exports change. The credit notes of the invoice get the same rate, and the activity log keeps the old one.
 
+### Changing the reporting currency
+
+Before your first invoice or expense, just pick another one. After that, every rate you have is one to the old reporting currency, so Inkvoice asks for the rate between the two when you save, and starts with the last one it knows. Example: 1 USD = 0.926 EUR when you change from USD to EUR.
+
+- All rates are converted with this one. Totals of past periods in reports are then close to what they were, but not exactly the same
+- An invoice or expense in the new reporting currency counts with its own amount from then on
+- One in another currency that never had a rate still has none, and **By Currency** goes on asking for it
+- Nothing changes on the invoices, their PDFs and their e-invoices
+- The activity log keeps both currencies and the rate
+
+To go back, change it again. Rates you had for single invoices don't come back exactly.
+
 ## Dashboard
 
 The main dashboard provides at-a-glance metrics:

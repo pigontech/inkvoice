@@ -92,8 +92,13 @@ export function activityDetail(
   const meta = activityMetadata(entry);
   const parts = [recordName(entry, meta, t)];
   const { currency, from, to, amount, file, count, created, invoices } = meta;
-  const rate = (value: number) => formatNumber(value, { maximumFractionDigits: 6 });
+  const rate = (value: number, digits = 6) =>
+    formatNumber(value, { maximumFractionDigits: digits });
   if (typeof file === "string") parts.push(file);
+  // The reporting currency changed.
+  if (typeof from === "string" && typeof to === "string" && typeof meta.rate === "number") {
+    parts.push(`${from} → ${to}`, `1 ${from} = ${rate(meta.rate, 10)} ${to}`);
+  }
   if (typeof currency === "string" && typeof to === "number") {
     parts.push(`${currency} ${typeof from === "number" ? `${rate(from)} → ` : ""}${rate(to)}`);
   } else if (typeof currency === "string" && typeof amount === "number") {

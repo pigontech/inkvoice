@@ -2,7 +2,7 @@ import { Check, Download, Mail, Pencil, Plus, Trash2, Upload, X } from "lucide-r
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { taxLabel } from "@/components/invoice-form/types";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
@@ -18,6 +18,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { DeviceSessionsCard } from "@/components/shared/DeviceSessionsCard";
+import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { OutgoingWebhooksCard } from "@/components/shared/OutgoingWebhooksCard";
@@ -168,6 +169,7 @@ export default function Settings() {
   const [saved, setSaved] = useState<Record<string, string>>({});
   const [pendingLanguage, setPendingLanguage] = useState<Language>(language);
   const [loading, setLoading] = useState(false);
+  const [reportingRateOpen, setReportingRateOpen] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [bccError, setBccError] = useState("");
   const [logoColors, setLogoColors] = useState<string[]>([]);
@@ -265,7 +267,11 @@ export default function Settings() {
     }
   }, [tabParam, navigate, isTemplateSubRoute, isPluginSubRoute, extraTabs, owner]);
 
-  const handleSave = async () => {
+  // Until it is saved, reports are still in the currency from before.
+  const reportsIn = (from: Record<string, string>) => from.base_currency || from.currency || "USD";
+
+  /** `reportingRate` answers the question that a new reporting currency brings up. */
+  const handleSave = async (reportingRate?: number) => {
     const email = settings.company_email || "";
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setEmailError("Invalid email address");
@@ -280,6 +286,7 @@ export default function Settings() {
       for (const key of ["invoice_number_next", "quote_number_next", "credit_note_number_next"]) {
         if ((payload[key] ?? "") === (saved[key] ?? "")) delete payload[key];
       }
+      if (reportingRate) payload.base_currency_rate = String(reportingRate);
       const res = await api.updateSettings(payload);
       setSettings(res.data);
       setSaved(res.data);
@@ -295,6 +302,11 @@ export default function Settings() {
       }
       toast.success(t("settings.settings_saved"));
     } catch (err: unknown) {
+      if (reportingRate) throw err;
+      if (err instanceof ApiError && err.code === "BASE_CURRENCY_RATE_MISSING") {
+        setReportingRateOpen(true);
+        return;
+      }
       toast.error(formatApiError(err, t));
     } finally {
       setLoading(false);
@@ -2159,6 +2171,17 @@ export default function Settings() {
         show={dirty}
         saving={loading}
         onDiscard={handleDiscard}
+        onSave={() => handleSave()}
+      />
+      <ExchangeRateDialog
+        open={reportingRateOpen}
+        onOpenChange={setReportingRateOpen}
+        title={t("settings.base_currency_change_title", { currency: reportsIn(settings) })}
+        description={t("settings.base_currency_change_hint", { from: reportsIn(saved) })}
+        currency={reportsIn(saved)}
+        baseCurrency={reportsIn(settings)}
+        rate={0}
+        changing
         onSave={handleSave}
       />
       {/* The tabs share one set of fields, so moving between them keeps the changes. */}

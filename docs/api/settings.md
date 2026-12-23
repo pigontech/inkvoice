@@ -58,6 +58,27 @@ PUT /api/v1/settings
 }
 ```
 
+### Reporting currency
+
+`base_currency` is the currency reports and the dashboard add everything up in;
+while it is empty, that is `currency`. Every invoice and expense keeps an
+exchange rate to it, so once there is one to convert, a change needs the rate
+between the two:
+
+```json
+{ "base_currency": "EUR", "base_currency_rate": "0.926" }
+```
+
+`base_currency_rate` is what one unit of the old reporting currency is in the
+new one, as a string. It isn't stored: all rates are multiplied by it, and
+documents in the new currency get exactly `1`. Without it the answer is `400`
+with the code `BASE_CURRENCY_RATE_MISSING`, and nothing is saved. The same goes
+for a change of `currency` while `base_currency` is empty; send the old one as
+`base_currency` to keep reports in it. Before the first invoice or expense no
+rate is needed, and a rate without a change does nothing.
+
+See [Changing the reporting currency](/features/reports#changing-the-reporting-currency).
+
 ### Install theme
 
 `default_palette` is the color theme everyone gets unless they picked their own

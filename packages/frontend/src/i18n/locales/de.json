@@ -1262,6 +1262,8 @@
     "currency_hint": "Neue Rechnungen, Angebote und Ausgaben starten in dieser Währung.",
     "base_currency": "Berichtswährung",
     "base_currency_hint": "Berichte und das Dashboard rechnen alle Währungen in diese um.",
+    "base_currency_change_title": "Berichtswährung in {{currency}} ändern",
+    "base_currency_change_hint": "Ihre Rechnungen und Ausgaben haben Wechselkurse zu {{from}}. Alle werden mit diesem einen Kurs umgerechnet. Frühere Summen in den Berichten liegen danach nah an den bisherigen, sind aber nicht genau gleich. An den Rechnungen selbst ändert sich nichts.",
     "auto_fetch_rates": "Wechselkurse",
     "auto_fetch_rates_hint": "Neue Rechnungen und Ausgaben in einer Fremdwährung beginnen mit dem Tageskurs der Europäischen Zentralbank",
     "auto_fetch_rates_label": "Kurse automatisch abrufen",
@@ -1542,7 +1544,8 @@
       "user_two_factor_disabled_by_admin": "Zwei-Faktor-Authentifizierung eines Benutzers ausgeschaltet",
       "user_two_factor_recovery_codes": "Neue Wiederherstellungscodes erstellt",
       "user_two_factor_locked": "App-Codes nach zu vielen falschen gesperrt",
-      "settings_changed": "Einstellungen geändert"
+      "settings_changed": "Einstellungen geändert",
+      "settings_base_currency_changed": "Berichtswährung geändert"
     }
   },
   "templates": {

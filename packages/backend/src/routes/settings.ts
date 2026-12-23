@@ -9,6 +9,11 @@ import { builtInEmailTemplates, EMAIL_TEMPLATE_KEYS } from "../services/email-te
 import { loadRates } from "../services/exchange-rate.service";
 import { getGateway } from "../services/payment-gateways/registry";
 import { createDefaultRule } from "../services/reminder.service";
+import {
+  convertRates,
+  needsReportingRate,
+  reportingCurrencyOf,
+} from "../services/reporting-currency.service";
 import { resetDemoData } from "../services/scheduler";
 import {
   getAllSettings,
@@ -31,6 +36,7 @@ import { getUpdateCheck } from "../services/update-check.service";
 import { readBcc } from "../utils/email-address";
 import { getEnv } from "../utils/env";
 import { isSepaIban, isValidBic, normalizeBic, normalizeIban } from "../utils/epc-qr";
+import { HttpError } from "../utils/http-error";
 import {
   NUMBER_KINDS,
   type NumberKind,
@@ -435,15 +441,64 @@ settings.put("/", async (c) => {
     nextSequences.push({ kind, next: Number(value), pattern });
   }
 
+  // Every invoice and expense keeps its rate to the reporting currency, so a
+  // change of that one needs the rate between the two. Before the first
+  // document there is nothing to convert.
+  const reportsFrom = reportingCurrencyOf(current);
+  let reportsTo = reportingCurrencyOf({ ...current, ...filtered });
+  let reportingRate: number | null = null;
+  if (reportsTo !== reportsFrom && needsReportingRate(reportsFrom, reportsTo)) {
+    const given = parsed.data.base_currency_rate;
+    if (given !== undefined) {
+      reportingRate = typeof given === "string" && given.trim() !== "" ? Number(given) : Number.NaN;
+      if (!(reportingRate > 0 && Number.isFinite(reportingRate))) {
+        return c.json(
+          { success: false, error: 'Setting "base_currency_rate" must be a number above 0' },
+          400,
+        );
+      }
+    } else if (
+      filtered.onboarding_completed === "true" &&
+      current.onboarding_completed !== "true"
+    ) {
+      // The first-run setup has no question for it, so reports stay as they are.
+      filtered.base_currency = reportsFrom;
+      reportsTo = reportsFrom;
+    } else {
+      throw new HttpError(
+        400,
+        `Reports change from ${reportsFrom} to ${reportsTo}, and the exchange rates of your invoices and expenses with them. Send "base_currency_rate" too: what 1 ${reportsFrom} is in ${reportsTo}, such as "0.92"${filtered.base_currency ? "" : `. To keep reports in ${reportsFrom}, send "base_currency": "${reportsFrom}"`}`,
+        undefined,
+        "BASE_CURRENCY_RATE_MISSING",
+      );
+    }
+  }
+
   const changed = Object.keys(filtered).filter(
-    (key) => ALLOWED_SETTINGS.has(key) && filtered[key] !== (current[key] ?? ""),
+    (key) =>
+      ALLOWED_SETTINGS.has(key) &&
+      filtered[key] !== (current[key] ?? "") &&
+      // This one has an entry of its own, with both currencies and the rate.
+      !(key === "base_currency" && reportingRate !== null),
   );
   if (typeof defaultTaxId === "string" && defaultTaxId !== taxDefaults().default_tax_id) {
     changed.push("default_tax_id");
   }
   for (const { kind } of nextSequences) changed.push(`${kind}_number_next`);
 
-  updateSettings(filtered);
+  getDb().transaction(() => {
+    updateSettings(filtered);
+    if (reportsTo === reportsFrom) return;
+    const converted = convertRates(reportsFrom, reportsTo, reportingRate ?? 1);
+    if (reportingRate === null) return;
+    logActivity({
+      user_id: c.get("userId"),
+      user_name: c.get("user")?.username,
+      action: "base_currency_changed",
+      resource_type: "settings",
+      metadata: { from: reportsFrom, to: reportsTo, rate: reportingRate, ...converted },
+    });
+  })();
   // Automatic rates start with today's, not after the scheduler's next run.
   if (filtered.exchange_rate_auto_fetch === "true" && current.exchange_rate_auto_fetch !== "true") {
     void loadRates();

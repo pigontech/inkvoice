@@ -1262,6 +1262,8 @@
     "currency_hint": "Yeni faturalar, teklifler ve giderler bu para birimiyle başlar.",
     "base_currency": "Raporlama para birimi",
     "base_currency_hint": "Raporlar ve gösterge paneli tüm para birimlerini bu para biriminde toplar.",
+    "base_currency_change_title": "Raporlama para birimini {{currency}} yap",
+    "base_currency_change_hint": "Faturalarınızın ve giderlerinizin döviz kurları {{from}} cinsinden. Hepsi bu tek kurla dönüştürülür; bu yüzden raporlardaki geçmiş toplamlar eskisine yakın olur ama birebir aynı kalmaz. Faturaların kendisinde hiçbir şey değişmez.",
     "auto_fetch_rates": "Döviz kurları",
     "auto_fetch_rates_hint": "Yabancı para birimindeki yeni faturalar ve giderler Avrupa Merkez Bankası'nın günlük kuruyla başlar",
     "auto_fetch_rates_label": "Kurları otomatik getir",
@@ -1542,7 +1544,8 @@
       "user_two_factor_disabled_by_admin": "Bir kullanıcının iki adımlı doğrulaması kapatıldı",
       "user_two_factor_recovery_codes": "Yeni kurtarma kodları oluşturuldu",
       "user_two_factor_locked": "Çok fazla yanlış koddan sonra uygulama kodları kilitlendi",
-      "settings_changed": "Ayarlar değiştirildi"
+      "settings_changed": "Ayarlar değiştirildi",
+      "settings_base_currency_changed": "Raporlama para birimi değiştirildi"
     }
   },
   "templates": {

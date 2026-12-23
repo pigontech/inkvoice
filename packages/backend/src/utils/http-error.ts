@@ -27,6 +27,7 @@ export type ErrorCode =
   | "TOO_MANY_FILES"
   | "ATTACHMENT_NOT_FOUND"
   | "DEMO_UPLOADS_OFF"
+  | "BASE_CURRENCY_RATE_MISSING"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {

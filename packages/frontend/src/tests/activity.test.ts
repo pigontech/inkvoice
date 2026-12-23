@@ -129,6 +129,18 @@ describe("the activity log", () => {
     expect(activityDetail(edited, createT("de"), plural)).toBe("ENTWURF-9dc4c9");
   });
 
+  test("says from which reporting currency to which, and at what rate", () => {
+    const t = createT("en");
+    const changed = entry({
+      action: "base_currency_changed",
+      resource_type: "settings",
+      resource_id: null,
+      meta: { from: "USD", to: "EUR", rate: 0.925926, invoices: 12, expenses: 3 },
+    });
+    expect(activityLabel(changed, t)).toBe("Reporting currency changed");
+    expect(activityDetail(changed, t, plural)).toBe("USD → EUR · 1 USD = 0.925926 EUR");
+  });
+
   test("names the settings that changed as the Settings page does", () => {
     const settings = (changed: string[]) =>
       entry({ action: "changed", resource_type: "settings", resource_id: null, meta: { changed } });

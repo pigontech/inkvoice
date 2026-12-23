@@ -1262,6 +1262,8 @@
     "currency_hint": "New invoices, quotes and expenses start in this currency.",
     "base_currency": "Reporting currency",
     "base_currency_hint": "Reports and the dashboard add up every currency in this one.",
+    "base_currency_change_title": "Change the reporting currency to {{currency}}",
+    "base_currency_change_hint": "Your invoices and expenses have exchange rates to {{from}}. All of them are converted with this one rate, so past totals in reports will be close to what they were, but not exactly the same. Nothing changes on the invoices themselves.",
     "auto_fetch_rates": "Exchange rates",
     "auto_fetch_rates_hint": "New invoices and expenses in a foreign currency start with today's rate from the European Central Bank",
     "auto_fetch_rates_label": "Auto-fetch rates",
@@ -1542,7 +1544,8 @@
       "user_two_factor_disabled_by_admin": "Two-factor authentication turned off for a user",
       "user_two_factor_recovery_codes": "New recovery codes created",
       "user_two_factor_locked": "App codes locked after too many wrong ones",
-      "settings_changed": "Settings changed"
+      "settings_changed": "Settings changed",
+      "settings_base_currency_changed": "Reporting currency changed"
     }
   },
   "templates": {

@@ -27,6 +27,8 @@ interface Props {
   rate: number;
   /** Shown in the base currency as the rate is typed. */
   amount?: number;
+  /** Reports change from `currency` to `baseCurrency`, so the server still knows the rate the other way round. */
+  changing?: boolean;
   onSave: (rate: number) => Promise<void>;
 }
 
@@ -40,6 +42,7 @@ export function ExchangeRateDialog({
   baseCurrency,
   rate,
   amount,
+  changing = false,
   onSave,
 }: Props) {
   const { t } = useTranslation();
@@ -51,23 +54,23 @@ export function ExchangeRateDialog({
     if (!open) return;
     setValue(rate);
     setStart(rate);
-    if (rate !== 1) return;
+    if (rate !== 1 && !changing) return;
     let current = true;
     api
-      .getSuggestedRate(currency)
+      .getSuggestedRate(changing ? baseCurrency : currency)
       .then(({ data }) => {
-        const suggested = data.rate;
-        if (!current || suggested === null) return;
-        setValue((typed) => (typed === 1 ? suggested : typed));
+        if (!current || data.rate === null) return;
+        const suggested = changing ? Number((1 / data.rate).toPrecision(6)) : data.rate;
+        setValue((typed) => (typed === rate ? suggested : typed));
         setStart(suggested);
       })
       .catch(() => {
-        // It stays 1, and the field says what that means.
+        // It stays as it is: at 1 the field says what that means.
       });
     return () => {
       current = false;
     };
-  }, [open, rate, currency]);
+  }, [open, rate, currency, baseCurrency, changing]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,6 +100,7 @@ export function ExchangeRateDialog({
               rate={value}
               onChange={setValue}
               amount={amount}
+              precise={changing}
             />
           </div>
           <DialogFooter>
