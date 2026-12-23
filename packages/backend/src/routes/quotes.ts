@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { requirePermission } from "../middleware/auth";
+import { notInTrash } from "../middleware/not-in-trash";
 import { logActivity, logEdit } from "../services/activity.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { plainTextEmailHtml } from "../services/email-templates";
@@ -26,6 +27,7 @@ import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
 
 const quotes = new Hono();
+quotes.use("/:id/*", notInTrash("quotes"));
 
 const signedIn = (c: Context): PaidBy => ({ id: c.get("userId"), name: c.get("user")?.username });
 

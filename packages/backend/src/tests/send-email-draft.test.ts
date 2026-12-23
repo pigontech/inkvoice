@@ -105,8 +105,8 @@ test("an invoice in the trash gets no email and no link", async () => {
   sent.length = 0;
   for (const action of ["email-draft", "send"]) {
     const res = await post(`/api/v1/invoices/${id}/${action}`, {});
-    expect([action, res.status]).toEqual([action, 404]);
-    expect(await res.json()).toMatchObject({ error: "Invoice not found" });
+    expect([action, res.status]).toEqual([action, 409]);
+    expect(await res.json()).toMatchObject({ code: "IN_TRASH" });
   }
   expect(sent).toEqual([]);
   expect(getInvoice(id)).toMatchObject({ status: "draft", share_token: null });

@@ -26,6 +26,8 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("invoice_files.gone");
       case "CREDIT_NOTE":
         return t("invoices.credit_note_not_editable");
+      case "IN_TRASH":
+        return t("common.error_in_trash");
       case "PAYLOAD_TOO_LARGE":
         return t("common.error_request_too_large");
       case "INTERNAL_ERROR":

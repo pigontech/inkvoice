@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { requirePermission } from "../middleware/auth";
+import { refuseInTrash } from "../middleware/not-in-trash";
 import { logActivity } from "../services/activity.service";
 import {
   deleteInboxItem,
@@ -26,6 +27,7 @@ import {
   retryTransmission,
   TransportError,
   TransportWebhookSizeError,
+  transmittedInvoice,
 } from "../services/einvoice-transport.service";
 import { getFranceTransport, listTransports } from "../services/einvoice-transports/registry";
 import { refuseUploadInDemo } from "../utils/uploaded-file";
@@ -297,6 +299,7 @@ einvoices.post("/france/lookup", requirePermission("customers", "update"), async
 
 // Send an invoice (or credit note) over PEPPOL.
 einvoices.post("/:invoiceId/transmit", requirePermission("invoices", "publish"), async (c) => {
+  refuseInTrash("invoices", c.req.param("invoiceId"));
   const result = await enqueueTransmission(c.req.param("invoiceId") ?? "");
   if (!result.ok) {
     return c.json(
@@ -314,7 +317,9 @@ einvoices.get("/:invoiceId/transmissions", requirePermission("invoices", "read")
 });
 
 einvoices.post("/transmissions/:id/retry", requirePermission("invoices", "publish"), (c) => {
-  if (!retryTransmission(c.req.param("id") ?? "")) {
+  const id = c.req.param("id") ?? "";
+  refuseInTrash("invoices", transmittedInvoice(id));
+  if (!retryTransmission(id)) {
     return c.json({ success: false, error: "Transmission not found or not failed" }, 404);
   }
   return c.json({ success: true });

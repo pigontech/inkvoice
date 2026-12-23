@@ -50,6 +50,7 @@
     "error_forbidden": "Bunu yapmak için yetkiniz yok.",
     "error_demo_account_locked": "Bu, paylaşılan demo hesabıdır. Sonraki ziyaretçilerin de giriş yapabilmesi için kullanıcı adı, parolası ve durumu kilitlidir; hesap silinemez.",
     "error_demo_uploads": "Demoda dosya yükleyemezsiniz, çünkü yüklenenleri diğer ziyaretçiler de görür.",
+    "error_in_trash": "Bu belge çöp kutusunda olduğu için değiştirilemez.",
     "error_request_too_large": "İstek çok büyük. Daha küçük bir dosya veya daha az öğe deneyin.",
     "error_server": "Sunucuda bir sorun oluştu. Lütfen daha sonra tekrar deneyin.",
     "error_unavailable": "Hizmet geçici olarak kullanılamıyor. Lütfen tekrar deneyin.",

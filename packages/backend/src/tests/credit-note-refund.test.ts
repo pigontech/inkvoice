@@ -333,7 +333,7 @@ describe("undoing a refund", () => {
     const deleted = credited();
     await markPaid(deleted);
     deleteInvoice(deleted);
-    expect((await undo(deleted)).status).toBe(404);
+    expect((await undo(deleted)).status).toBe(409);
     expect((await undo("none")).status).toBe(404);
     expect(refund(deleted)).toMatchObject({ status: "paid", refunded_amount: 119 });
   });

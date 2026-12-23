@@ -503,6 +503,13 @@ export function listTransmissions(invoiceId: string): {
   return { transmissions, attempts };
 }
 
+export function transmittedInvoice(id: string): string | undefined {
+  const row = getDb()
+    .query("SELECT invoice_id FROM einvoice_transmissions WHERE id = ?")
+    .get(id) as { invoice_id: string } | null;
+  return row?.invoice_id;
+}
+
 export function retryTransmission(id: string): boolean {
   const db = getDb();
   const res = db

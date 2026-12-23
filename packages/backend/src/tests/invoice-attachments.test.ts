@@ -275,11 +275,11 @@ describe("adding a file", () => {
     const file = add(trashed, "a.pdf");
     deleteInvoice(trashed);
     const path = `/invoices/${trashed}/attachments`;
-    expect((await upload(trashed, pdf(), "b.pdf")).status).toBe(404);
+    expect((await upload(trashed, pdf(), "b.pdf")).status).toBe(409);
     expect((await call("GET", path)).status).toBe(200);
     expect((await call("GET", `${path}/${file.id}`)).status).toBe(200);
-    expect((await call("PATCH", `${path}/${file.id}`, { for_customer: false })).status).toBe(404);
-    expect((await call("DELETE", `${path}/${file.id}`)).status).toBe(404);
+    expect((await call("PATCH", `${path}/${file.id}`, { for_customer: false })).status).toBe(409);
+    expect((await call("DELETE", `${path}/${file.id}`)).status).toBe(409);
   });
 });
 

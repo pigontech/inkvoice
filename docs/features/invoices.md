@@ -319,6 +319,8 @@ Select multiple invoices to:
 - Restore from trash
 - Write off as a bad debt, with today's date
 
+An invoice in the trash can be opened, but not changed or sent until you restore it.
+
 ## Consolidated Invoice
 
 Merge several draft invoices for one customer into a single consolidated draft:

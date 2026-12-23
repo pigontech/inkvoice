@@ -292,8 +292,8 @@ export default function QuoteForm() {
       .getQuote(id!)
       .then((r) => {
         const q = r.data;
-        if (q.status !== "draft") {
-          toast.error(t("quote_form.not_editable"));
+        if (q.deleted_at || q.status !== "draft") {
+          toast.error(t(q.deleted_at ? "common.error_in_trash" : "quote_form.not_editable"));
           navigate(`/quotes/${id}`, { replace: true });
           return;
         }

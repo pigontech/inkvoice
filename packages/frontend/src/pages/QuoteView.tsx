@@ -19,6 +19,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { lineTaxRates, type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
+import { Notice } from "@/components/invoices/InvoiceNotices";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -50,6 +51,7 @@ import { useCan } from "@/hooks/use-can";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
+import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { invoiceNumberLabel } from "@/lib/invoice-number";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
@@ -80,8 +82,11 @@ export default function QuoteView() {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
   // Quotes are covered by the invoices permission.
-  const can = useCan();
+  const mayDo = useCan();
   const [quote, setQuote] = useState<any>(null);
+  const inTrash = !!quote?.deleted_at;
+  // In the trash it can only be read.
+  const can: typeof mayDo = (resource, action) => !inTrash && mayDo(resource, action);
   const [confirmAction, setConfirmAction] = useState<{
     type: string;
     title: string;
@@ -329,7 +334,7 @@ export default function QuoteView() {
   const hasMenu =
     can("invoices", "create") ||
     canPublishMenu ||
-    !!quote.is_published ||
+    (!!quote.is_published && !inTrash) ||
     can("invoices", "delete");
 
   return (
@@ -467,7 +472,18 @@ export default function QuoteView() {
         />
       </div>
 
-      {!!quote.is_published && quote.share_token && (
+      {inTrash && (
+        <Notice
+          icon={<Trash2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+          className="border-border bg-muted"
+        >
+          {t("invoices.in_trash_since", {
+            date: formatDate(toLocalIsoDate(new Date(serverTime(quote.deleted_at)))),
+          })}
+        </Notice>
+      )}
+
+      {!!quote.is_published && quote.share_token && !inTrash && (
         <div className="flex items-center gap-3 rounded-lg border border-success/25 bg-success-soft/50 px-3 py-2 text-sm">
           <Globe className="h-3.5 w-3.5 text-success shrink-0" />
           <span className="text-success text-[11px] font-semibold shrink-0">

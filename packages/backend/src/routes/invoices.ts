@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDb } from "../database/connection";
 import { hasPermission, requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
+import { notInTrash, refuseInTrash } from "../middleware/not-in-trash";
 import { logActivity, logEdit } from "../services/activity.service";
 import {
   backupImportLimits,
@@ -77,6 +78,7 @@ import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile, listProfiles } from "../xml/profile-registry";
 
 const invoices = new Hono();
+invoices.use("/:id/*", notInTrash("invoices"));
 
 /** The signed-in user, as the activity log names them. */
 const signedIn = (c: Context): PaidBy => ({ id: c.get("userId"), name: c.get("user")?.username });
@@ -218,6 +220,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
 
   for (const id of parsed.ids) {
     try {
+      refuseInTrash("invoices", id);
       if (parsed.action === "delete") {
         const result = invoiceService.deleteInvoice(id, signedIn(c));
         if (result.success) {
@@ -1186,7 +1189,7 @@ invoices.get("/:id/xml/:profileId", requirePermission("invoices", "read"), (c) =
 invoices.get("/:id/comments", requirePermission("invoices", "read"), (c) => {
   const db = getDb();
   const id = c.req.param("id");
-  const exists = db.query("SELECT id FROM invoices WHERE id = ? AND deleted_at IS NULL").get(id);
+  const exists = db.query("SELECT id FROM invoices WHERE id = ?").get(id);
   if (!exists) return c.json({ success: false, error: "Invoice not found" }, 404);
   const comments = db
     .query(
@@ -1259,9 +1262,7 @@ invoices.get("/:id/einvoice/check", requirePermission("invoices", "read"), (c) =
 
 invoices.get("/:id/einvoices", requirePermission("invoices", "read"), (c) => {
   const id = c.req.param("id");
-  const exists = getDb()
-    .query("SELECT id FROM invoices WHERE id = ? AND deleted_at IS NULL")
-    .get(id);
+  const exists = getDb().query("SELECT id FROM invoices WHERE id = ?").get(id);
   if (!exists) return c.json({ success: false, error: "Invoice not found" }, 404);
   return c.json({ success: true, data: listEinvoiceRecords(id) });
 });

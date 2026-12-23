@@ -527,7 +527,8 @@ paths, quotes and control characters, and gets the ending of its type when it ha
 | `400` | `TOO_MANY_FILES` | The invoice has 10 files |
 | `400` | | No file, an empty file, or a `for_customer` that is not a yes or no |
 | `403` | `DEMO_UPLOADS_OFF` | The server runs in [demo mode](/guide/configuration#demo-mode) |
-| `404` | | Invoice not found, or in the trash |
+| `404` | | Invoice not found |
+| `409` | `IN_TRASH` | The invoice is in the [trash](#trash) |
 | `413` | `FILE_TOO_LARGE` | Larger than 10 MB |
 | `413` | `FILES_TOO_LARGE` | More than 12 MB with the invoice's other files |
 
@@ -799,10 +800,15 @@ background, one after the other. Credit notes marked as paid get their
 
 ```
 GET /api/v1/invoices/trash/list
+POST /api/v1/invoices/:id/restore
+DELETE /api/v1/invoices/:id/permanent
 POST /api/v1/invoices/trash/batch
 ```
 
-**Request Body:**
+An invoice in the trash can be read, restored and deleted for good. Every other request that would
+change it is refused with `409` and `IN_TRASH`, payments, files, comments and tags included.
+
+**Request Body** of the batch:
 
 ```json
 {

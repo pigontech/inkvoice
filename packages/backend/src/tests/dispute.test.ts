@@ -270,7 +270,7 @@ describe("the mark", () => {
       [voided, 400],
       [writtenOff, 400],
       [note.data.id, 400],
-      [trashed, 404],
+      [trashed, 409],
       ["unknown", 404],
     ] as const) {
       expect((await dispute(id)).status).toBe(status);

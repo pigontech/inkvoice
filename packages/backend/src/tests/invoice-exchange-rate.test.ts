@@ -187,7 +187,7 @@ test("it refuses what makes no sense", async () => {
   expect((await setRate(id, 0.9, viewer)).status).toBe(403);
   await call("POST", `/invoices/${id}/void`);
   await call("DELETE", `/invoices/${id}`);
-  expect((await setRate(id, 0.9)).status).toBe(404);
+  expect((await setRate(id, 0.9)).status).toBe(409);
   // The same rate again is no change.
   const same = await sent({ exchange_rate: 0.7 });
   expect((await setRate(same.id, 0.7)).status).toBe(200);

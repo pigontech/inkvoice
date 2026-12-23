@@ -136,7 +136,8 @@ DELETE /api/v1/quotes/:id
 ```
 
 Moves the quote to the trash, whatever its status. Its public link stops working, the lists leave it
-out, and its number stays taken. Unlike an invoice, it can't be restored from there. `400` when there
+out, and its number stays taken. Unlike an invoice, it can't be restored from there. It can still be
+read, but every request that would change it is refused with `409` and `IN_TRASH`. `400` when there
 is no such quote or it is in the trash already.
 
 ## Publish

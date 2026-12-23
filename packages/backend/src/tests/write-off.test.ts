@@ -656,7 +656,7 @@ describe("what can be written off", () => {
       [credited, 400],
       [note, 400],
       [already, 400],
-      [trashed, 404],
+      [trashed, 409],
       ["unknown", 404],
     ] as const) {
       expect((await writeOff(id, "bad_debt")).status).toBe(status);

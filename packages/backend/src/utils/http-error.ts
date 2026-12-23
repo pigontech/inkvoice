@@ -29,6 +29,7 @@ export type ErrorCode =
   | "DEMO_UPLOADS_OFF"
   | "BASE_CURRENCY_RATE_MISSING"
   | "CREDIT_NOTE"
+  | "IN_TRASH"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {

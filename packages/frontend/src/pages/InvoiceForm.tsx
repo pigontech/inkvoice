@@ -299,6 +299,11 @@ export default function InvoiceForm({ onSave }: Props) {
     setEditLoaded(false);
     api.getInvoice(id!).then((r) => {
       const inv = r.data;
+      if (inv.deleted_at) {
+        toast.error(t("common.error_in_trash"));
+        navigate(`/invoices/${id}`, { replace: true });
+        return;
+      }
       if (!isInvoiceFormEditable(inv)) {
         toast.error(
           t(
