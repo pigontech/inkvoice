@@ -286,7 +286,7 @@ export function GroupPaymentDialog({
           </div>
           {confirmation.offered && (
             <ConfirmationCheckbox
-              label={selected.size > 1 ? t("group_payment.confirm") : undefined}
+              label={t("group_payment.confirm")}
               checked={confirmation.checked}
               onChange={confirmation.setChecked}
             />
