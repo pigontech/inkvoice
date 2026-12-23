@@ -4,6 +4,7 @@ import { requirePermission } from "../middleware/auth";
 import { documentTexts } from "../services/document-words";
 import { getAllSettings } from "../services/settings.service";
 import * as templateService from "../services/template.service";
+import { countryName } from "../utils/company-details";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
@@ -212,7 +213,7 @@ function getSampleContext() {
       state: "IL",
       postal_code: "62701",
       country: "US",
-      country_name: "United States",
+      country_name: countryName("US", locale),
     },
     items: [
       {
@@ -226,9 +227,9 @@ function getSampleContext() {
         formatted_line_total: money(1500),
       },
       {
-        description: "Hosting (12 months)",
+        description: "Support",
         quantity: 12,
-        unit: localizeUnit("month", locale),
+        unit: localizeUnit("hour", locale),
         formatted_unit_price: money(25),
         tax_rate: 10,
         tax_label: "10%",

@@ -1071,7 +1071,7 @@ function TemplateEditor({
               {t("templates.variable_reference")}
             </Button>
             <Dialog open={refDialogOpen} onOpenChange={setRefDialogOpen}>
-              <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+              <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-3xl">
                 <DialogHeader>
                   <DialogTitle>{t("templates.variable_reference")}</DialogTitle>
                 </DialogHeader>
