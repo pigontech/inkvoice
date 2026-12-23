@@ -451,6 +451,21 @@ describe("version detection", () => {
     const zip = buildZip([{ name: "db-dumps/mysql-app.sql.gz", data: gzipSync(sql) }]);
     expect(openBackup(zip).info.app).toBe("crater");
   });
+
+  test("a zip full of files under the same last two folders is read in one go", () => {
+    const sql = dumpWith(
+      ["2022_03_06_070829_update_crater_version_606"],
+      "CREATE TABLE `customers` (`id` int);",
+    );
+    const files = Array.from({ length: 60_000 }, (_, i) => ({
+      name: `${i}/storage/app/public/1/a.png`,
+      data: "",
+    }));
+    const backup = openBackup(buildZip([{ name: "db-dumps/mysql-app.sql", data: sql }, ...files]));
+    const started = performance.now();
+    expect(backup.readCompany("1").expenses).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });
 
 describe("mapping helpers", () => {

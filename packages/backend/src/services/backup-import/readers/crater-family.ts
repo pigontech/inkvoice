@@ -256,7 +256,9 @@ function storedFiles(entries: ZipEntryInfo[]): Map<string, ZipEntryInfo[]> {
   for (const e of entries) {
     if (e.isDirectory || !e.name.includes("storage/app/")) continue;
     const key = e.name.split("/").slice(-2).join("/");
-    out.set(key, [...(out.get(key) ?? []), e]);
+    const same = out.get(key);
+    if (same) same.push(e);
+    else out.set(key, [e]);
   }
   return out;
 }
