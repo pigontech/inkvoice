@@ -332,8 +332,9 @@ customers.post("/import", requirePermission("customers", "create"), async (c) =>
     return c.json({ success: false, error: "CSV is empty" }, 400);
   }
 
-  // The "name" field is required for every customer
-  if (!csv.headers.some((_, i) => parsed.mapping[String(i)] === "name")) {
+  // Every customer needs a name, and a person's can be in two columns.
+  const nameFields = ["name", "first_name", "last_name"];
+  if (!csv.headers.some((_, i) => nameFields.includes(parsed.mapping[String(i)] ?? ""))) {
     return c.json({ success: false, error: "Mapping must include the 'name' field" }, 400);
   }
 

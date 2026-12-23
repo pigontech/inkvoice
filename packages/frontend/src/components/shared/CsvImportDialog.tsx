@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle2, Download, FileUp, Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { api, type CsvImportPreview, type CsvImportReport } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,7 +19,7 @@ import {
   type CsvImportResource as Resource,
 } from "@/lib/csv-samples";
 import { formatApiError } from "@/lib/format-api-error";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import { BackupImportPanel } from "./BackupImportPanel";
 
 const TITLE_KEYS: Record<Resource, string> = {
@@ -27,6 +27,7 @@ const TITLE_KEYS: Record<Resource, string> = {
   products: "import.title_products",
   expenses: "import.title_expenses",
   invoices: "import.title_invoices",
+  time: "import_apps.title_time",
 };
 
 // The fields a mapping must include, as the server checks them.
@@ -35,57 +36,53 @@ const REQUIRED_FIELDS: Record<Resource, string[]> = {
   products: ["name"],
   expenses: ["amount"],
   invoices: ["invoice_number", "customer_name", "issue_date"],
+  time: ["date", "hours"],
 };
 
-interface PreviewData {
-  headers: string[];
-  sample_rows: string[][];
-  total_rows: number;
-  suggested_mapping: Record<string, string>;
-  available_fields: readonly string[];
-}
-
-interface DryRunResult {
-  would_create: number;
-  new_customers?: number;
-  skipped_existing?: number;
-  errors: { row: number; reason: string }[];
-}
-
-interface ImportResult {
-  created: number;
-  failed: number;
-  errors: { row: number; reason: string }[];
-}
+type Source = "csv" | "harvest" | "freshbooks" | "backup";
+const APP_NAMES = { harvest: "Harvest", freshbooks: "FreshBooks" } as const;
+const APP_RESOURCES: readonly Resource[] = ["customers", "invoices", "time"];
 
 interface Props {
   resource: Resource;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onImported: () => void;
+  /** Time only: the accounts an entry can belong to, and the one importing. */
+  users?: { id: string; username: string; display_name: string | null }[];
+  currentUserId?: string;
 }
 
-export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Props) {
+export function CsvImportDialog({
+  resource,
+  open,
+  onOpenChange,
+  onImported,
+  users = [],
+  currentUserId = "",
+}: Props) {
   const { t } = useTranslation();
   const [step, setStep] = useState<"upload" | "map" | "preview" | "done">("upload");
-  const [file, setFile] = useState<File | null>(null);
+  const [fileNames, setFileNames] = useState("");
   const [csvText, setCsvText] = useState<string>("");
-  const [preview, setPreview] = useState<PreviewData | null>(null);
+  const [preview, setPreview] = useState<CsvImportPreview | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [dryRun, setDryRun] = useState<DryRunResult | null>(null);
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [dryRun, setDryRun] = useState<CsvImportReport | null>(null);
+  const [result, setResult] = useState<CsvImportReport | null>(null);
+  const [people, setPeople] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Invoices can also come from a Crater or InvoiceShelf backup.
   const backupImport = useServerFeature("backup_import");
-  const [source, setSource] = useState<"csv" | "backup">("csv");
+  const [source, setSource] = useState<Source>("csv");
 
   // Reset state every time the dialog re-opens
   useEffect(() => {
     if (!open) {
       setSource("csv");
       setStep("upload");
-      setFile(null);
+      setFileNames("");
+      setPeople({});
       setCsvText("");
       setPreview(null);
       setMapping({});
@@ -96,24 +93,30 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
     }
   }, [open]);
 
-  const handleFileSelect = async (selectedFile: File) => {
-    if (busy) return;
-    if (!isCsvFile(selectedFile)) {
-      toast.error(t("import.not_csv", { file: selectedFile.name }));
+  // Harvest splits its invoices over two files, the report and the line items.
+  const maxFiles = resource === "invoices" && source === "harvest" ? 2 : 1;
+
+  const handleFiles = async (files: File[]) => {
+    const picked = files.slice(0, maxFiles);
+    if (busy || picked.length === 0) return;
+    const other = picked.find((f) => !isCsvFile(f));
+    if (other) {
+      toast.error(t("import.not_csv", { file: other.name }));
       return;
     }
-    setFile(selectedFile);
+    setFileNames(picked.map((f) => f.name).join(" + "));
     setBusy(true);
     try {
-      const text = await selectedFile.text();
-      setCsvText(text);
-      const res = await api.previewCsvImport(resource, selectedFile);
+      const text = await picked[0].text();
+      const res = await api.previewCsvImport(resource, picked);
       if (!res.success) {
         toast.error(res.error || t("import.preview_failed"));
         return;
       }
+      setCsvText(res.data.csv ?? text);
       setPreview(res.data);
       setMapping(res.data.suggested_mapping);
+      setPeople({});
       setStep("map");
     } catch (err) {
       toast.error(formatApiError(err, t));
@@ -122,7 +125,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
     }
   };
 
-  const handleDryRun = async () => {
+  const handleDryRun = async (owners = people) => {
     if (!preview) return;
     setBusy(true);
     try {
@@ -130,23 +133,26 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
         csv: csvText,
         mapping,
         dry_run: true,
+        ...(resource === "time" && { people: owners }),
       });
       if (!res.success || !res.data) {
         toast.error(t("import.preview_failed"));
         return;
       }
-      setDryRun({
-        would_create: res.data.would_create ?? 0,
-        new_customers: res.data.new_customers,
-        skipped_existing: res.data.skipped_existing,
-        errors: res.data.errors ?? [],
-      });
+      setDryRun(res.data);
       setStep("preview");
     } catch (err) {
       toast.error(formatApiError(err, t));
     } finally {
       setBusy(false);
     }
+  };
+
+  // Whose entries they are decides which ones are already there, so ask again.
+  const handlePerson = (name: string, userId: string) => {
+    const next = { ...people, [name]: userId };
+    setPeople(next);
+    handleDryRun(next);
   };
 
   const handleConfirmImport = async () => {
@@ -156,16 +162,13 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
         csv: csvText,
         mapping,
         dry_run: false,
+        ...(resource === "time" && { people }),
       });
       if (!res.success) {
         toast.error(t("import.import_failed"));
         return;
       }
-      setResult({
-        created: res.data.created ?? 0,
-        failed: res.data.failed ?? 0,
-        errors: res.data.errors ?? [],
-      });
+      setResult(res.data);
       setStep("done");
       onImported();
     } catch (err) {
@@ -176,37 +179,57 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
   };
 
   const mappedFields = Object.values(mapping);
-  const missingFields = REQUIRED_FIELDS[resource].filter((f) => !mappedFields.includes(f));
+  // A customer who is a person can have the name in two columns.
+  const hasPersonName =
+    resource === "customers" && mappedFields.some((f) => f === "first_name" || f === "last_name");
+  const missingFields = REQUIRED_FIELDS[resource].filter(
+    (f) => !mappedFields.includes(f) && !(f === "name" && hasPersonName),
+  );
   const isMappingValid = missingFields.length === 0;
 
-  const sourceSwitch =
-    resource === "invoices" && backupImport ? (
-      <fieldset className="space-y-1.5">
-        <legend className="text-sm font-medium mb-1.5">{t("import.source_label")}</legend>
-        <div className="flex flex-wrap gap-2">
-          {(["csv", "backup"] as const).map((value) => (
-            <label
-              key={value}
-              className={cn(
-                "flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                source === value && "border-primary bg-primary/5",
-              )}
-            >
-              <input
-                type="radio"
-                name="import-source"
-                value={value}
-                className="sr-only"
-                checked={source === value}
-                disabled={busy}
-                onChange={() => setSource(value)}
-              />
-              {t(value === "csv" ? "import.source_csv" : "import.source_backup")}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-    ) : null;
+  const sources: Source[] = APP_RESOURCES.includes(resource)
+    ? ["csv", "harvest", "freshbooks"]
+    : ["csv"];
+  if (resource === "invoices" && backupImport) sources.push("backup");
+
+  const sourceSwitch = sources.length > 1 && (
+    <fieldset className="space-y-1.5">
+      <legend className="text-sm font-medium mb-1.5">{t("import.source_label")}</legend>
+      <div className="flex flex-wrap gap-2">
+        {sources.map((value) => (
+          <label
+            key={value}
+            className={cn(
+              "flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+              source === value && "border-primary bg-primary/5",
+            )}
+          >
+            <input
+              type="radio"
+              name="import-source"
+              value={value}
+              className="sr-only"
+              checked={source === value}
+              disabled={busy}
+              onChange={() => setSource(value)}
+            />
+            {value === "csv" || value === "backup" ? t(`import.source_${value}`) : APP_NAMES[value]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+
+  const appHint =
+    source === "harvest" || source === "freshbooks"
+      ? t(`import_apps.${source}_${resource}`)
+      : resource === "invoices"
+        ? t("import.invoices_hint")
+        : resource === "time"
+          ? t("import_apps.csv_time")
+          : null;
+
+  const willWrite = (dryRun?.would_create ?? 0) + (dryRun?.would_update ?? 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -224,7 +247,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           />
         )}
 
-        {source === "csv" && step === "upload" && (
+        {source !== "backup" && step === "upload" && (
           // A file dropped anywhere here is taken, not opened by the browser.
           <div
             className="space-y-4"
@@ -241,15 +264,12 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
               if (!e.dataTransfer.types.includes("Files")) return;
               e.preventDefault();
               setDragging(false);
-              const dropped = e.dataTransfer.files[0];
-              if (dropped) handleFileSelect(dropped);
+              handleFiles([...e.dataTransfer.files]);
             }}
           >
             {sourceSwitch}
             <p className="text-sm text-muted-foreground">{t("import.upload_description")}</p>
-            {resource === "invoices" && (
-              <p className="text-sm text-muted-foreground">{t("import.invoices_hint")}</p>
-            )}
+            {appHint && <p className="text-sm text-muted-foreground">{appHint}</p>}
             <label
               htmlFor={`csv-file-${resource}`}
               className={cn(
@@ -262,20 +282,25 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                 className={cn("h-8 w-8 mb-2", dragging ? "text-primary" : "text-muted-foreground")}
               />
               <span className="text-sm text-muted-foreground">
-                {dragging ? t("import.drop_now") : t("import.choose_file")}
+                {dragging
+                  ? t("import.drop_now")
+                  : t(maxFiles > 1 ? "import_apps.choose_two" : "import.choose_file")}
               </span>
-              <span className="text-xs text-muted-foreground mt-1">{t("import.csv_only")}</span>
+              <span className="text-xs text-muted-foreground mt-1">
+                {t(resource === "time" ? "import_apps.csv_only_time" : "import.csv_only")}
+              </span>
               <input
                 id={`csv-file-${resource}`}
                 type="file"
                 accept=".csv,text/csv"
+                multiple={maxFiles > 1}
                 className="sr-only"
                 disabled={busy}
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
+                  const files = [...(e.target.files ?? [])];
                   // Let the same file be picked again after a failed read.
                   e.target.value = "";
-                  if (f) handleFileSelect(f);
+                  handleFiles(files);
                 }}
               />
             </label>
@@ -296,12 +321,12 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           </div>
         )}
 
-        {source === "csv" && step === "map" && preview && (
+        {source !== "backup" && step === "map" && preview && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {t("import.map_description", {
                 rows: String(preview.total_rows),
-                file: file?.name ?? "",
+                file: fileNames,
               })}
             </p>
             <div className="border border-border rounded-md max-h-72 overflow-auto">
@@ -320,7 +345,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                       <td className="p-2 text-muted-foreground truncate max-w-[200px]">
                         {preview.sample_rows[0]?.[i] ?? ""}
                       </td>
-                      <td className="p-2">
+                      <td className="p-2 min-w-36">
                         <NativeSelect
                           value={mapping[String(i)] ?? ""}
                           onChange={(e) => {
@@ -346,6 +371,13 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                 </tbody>
               </table>
             </div>
+            {!!preview.lines_without_invoice && (
+              <p className="text-sm text-muted-foreground">
+                {t("import_apps.line_items_left", {
+                  count: formatNumber(preview.lines_without_invoice),
+                })}
+              </p>
+            )}
             {!isMappingValid && (
               <p className="text-sm text-destructive flex items-center gap-1.5">
                 <AlertCircle className="h-4 w-4" />{" "}
@@ -355,25 +387,62 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           </div>
         )}
 
-        {source === "csv" && step === "preview" && dryRun && (
+        {source !== "backup" && step === "preview" && dryRun && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm">
               <CheckCircle2 className="h-5 w-5 text-success" />
               <span>
-                {t("import.dry_run_summary", {
-                  count: String(dryRun.would_create),
-                })}
+                {resource === "time"
+                  ? t("import_apps.time_ready", {
+                      count: formatNumber(dryRun.would_create ?? 0),
+                      hours: formatNumber(dryRun.hours ?? 0),
+                    })
+                  : t("import.dry_run_summary", { count: String(dryRun.would_create ?? 0) })}
               </span>
             </div>
-            {!!dryRun.new_customers && (
-              <p className="text-sm text-muted-foreground">
-                {t("import.invoices_new_customers", { count: String(dryRun.new_customers) })}
-              </p>
-            )}
-            {!!dryRun.skipped_existing && (
-              <p className="text-sm text-muted-foreground">
-                {t("import.invoices_skipped", { count: String(dryRun.skipped_existing) })}
-              </p>
+            <ReportNotes resource={resource} report={dryRun} />
+            {resource === "time" && !!dryRun.people?.length && (
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium">{t("import_apps.people")}</p>
+                <div className="border border-border rounded-md max-h-56 overflow-auto">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-muted">
+                      <tr>
+                        <th className="text-left p-2 font-medium">{t("import_apps.person")}</th>
+                        <th className="text-right p-2 font-medium">{t("import_apps.entries")}</th>
+                        <th className="text-left p-2 font-medium">{t("import_apps.account")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dryRun.people.map((person) => {
+                        const name = person.name || t("import_apps.no_name");
+                        return (
+                          <tr key={person.name} className="border-t border-border">
+                            <td className="p-2">{name}</td>
+                            <td className="p-2 text-right tabular-nums">
+                              {formatNumber(person.entries)}
+                            </td>
+                            <td className="p-2">
+                              <NativeSelect
+                                aria-label={`${t("import_apps.account")}: ${name}`}
+                                value={people[person.name] ?? person.user_id ?? currentUserId}
+                                disabled={busy}
+                                onChange={(e) => handlePerson(person.name, e.target.value)}
+                              >
+                                {users.map((u) => (
+                                  <option key={u.id} value={u.id}>
+                                    {u.display_name || u.username}
+                                  </option>
+                                ))}
+                              </NativeSelect>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
             {dryRun.errors.length > 0 && (
               <div className="space-y-1">
@@ -407,13 +476,25 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           </div>
         )}
 
-        {source === "csv" && step === "done" && result && (
+        {source !== "backup" && step === "done" && result && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm">
               <CheckCircle2 className="h-5 w-5 text-success" />
-              <span>{t("import.success_summary", { count: String(result.created) })}</span>
+              <span>
+                {resource === "time"
+                  ? t("import_apps.time_done", { count: formatNumber(result.created ?? 0) })
+                  : t("import.success_summary", {
+                      count: String((result.created ?? 0) + (result.updated ?? 0)),
+                    })}
+              </span>
             </div>
-            {result.failed > 0 && (
+            {/* The payments to record by hand, so the list is still there after the import. */}
+            {!!dryRun?.paid_amount_unknown?.length && (
+              <p className="text-sm text-muted-foreground break-words max-h-48 overflow-y-auto">
+                {t("import_apps.paid_unknown", { numbers: dryRun.paid_amount_unknown.join(", ") })}
+              </p>
+            )}
+            {!!result.failed && (
               <p className="text-sm text-muted-foreground">
                 {t("import.error_count", { count: String(result.failed) })}
               </p>
@@ -421,7 +502,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
           </div>
         )}
 
-        {source === "csv" && (
+        {source !== "backup" && (
           <DialogFooter>
             {step === "upload" && (
               <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -433,7 +514,7 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                 <Button variant="outline" onClick={() => setStep("upload")}>
                   {t("common.back")}
                 </Button>
-                <Button disabled={!isMappingValid || busy} onClick={handleDryRun}>
+                <Button disabled={!isMappingValid || busy} onClick={() => handleDryRun()}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                   {t("import.preview_button")}
                 </Button>
@@ -444,9 +525,11 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
                 <Button variant="outline" onClick={() => setStep("map")}>
                   {t("common.back")}
                 </Button>
-                <Button disabled={dryRun.would_create === 0 || busy} onClick={handleConfirmImport}>
+                <Button disabled={willWrite === 0 || busy} onClick={handleConfirmImport}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  {t("import.confirm_button", { count: String(dryRun.would_create) })}
+                  {resource === "time"
+                    ? t("import_apps.time_confirm", { count: formatNumber(willWrite) })
+                    : t("import.confirm_button", { count: String(willWrite) })}
                 </Button>
               </>
             )}
@@ -457,5 +540,53 @@ export function CsvImportDialog({ resource, open, onOpenChange, onImported }: Pr
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** What the import does besides the rows it adds, one line for each that applies. */
+function ReportNotes({ resource, report }: { resource: Resource; report: CsvImportReport }) {
+  const { t } = useTranslation();
+  const count = (key: string, value: number | undefined) =>
+    value ? t(key, { count: formatNumber(value) }) : null;
+  const list = (key: string, name: string, values: string[] | undefined) => {
+    return values?.length ? t(key, { [name]: values.join(", ") }) : null;
+  };
+
+  const notes: (string | null)[] = {
+    customers: () => [
+      count("import_apps.will_update", report.would_update),
+      count("import_apps.customers_unchanged", report.skipped_existing),
+    ],
+    invoices: () => [
+      count("import.invoices_new_customers", report.new_customers),
+      count("import.invoices_skipped", report.skipped_existing),
+      list("import_apps.written_off", "numbers", report.written_off),
+      list("import_apps.paid_unknown", "numbers", report.paid_amount_unknown),
+    ],
+    time: () => [
+      report.new_customers || report.new_projects
+        ? t("import_apps.time_new", {
+            customers: formatNumber(report.new_customers ?? 0),
+            projects: formatNumber(report.new_projects ?? 0),
+          })
+        : null,
+      count("import_apps.time_skipped", report.skipped_existing),
+      count("import_apps.time_empty", report.skipped_empty),
+      list("import_apps.time_currency", "customers", report.other_currency),
+    ],
+    products: () => [],
+    expenses: () => [],
+  }[resource]();
+
+  return notes.map(
+    (note): ReactNode =>
+      note && (
+        <p
+          key={note}
+          className="text-sm text-muted-foreground break-words max-h-24 overflow-y-auto"
+        >
+          {note}
+        </p>
+      ),
   );
 }

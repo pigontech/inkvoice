@@ -128,6 +128,22 @@ Fails if the customer has existing invoices.
 GET /api/v1/customers/export/csv
 ```
 
+## Import CSV
+
+```
+POST /api/v1/customers/import/preview   (multipart, field "csv")
+POST /api/v1/customers/import
+```
+
+The preview returns the headers, five sample rows and a `suggested_mapping`
+(column index to field). The import takes `{ csv, mapping, dry_run }`; run it
+with `dry_run: true` first. `name` is required, or `first_name` and
+`last_name`. Rows with the same name become one customer when their contacts
+differ, and a customer that exists gets the fields it lacks. Nothing it has is
+overwritten. The answer counts `created`, `updated`, `skipped_existing` and
+`failed` (`would_create` and `would_update` in a dry run). Needs permission to
+create customers, and to update them for the ones that exist.
+
 ## Batch Operations
 
 ```

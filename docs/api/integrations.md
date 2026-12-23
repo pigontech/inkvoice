@@ -53,9 +53,14 @@ a core resource needs that scope as well. Billing tracked time into an invoice
 `plugins:time-tracker:write` and `invoices:write`. Send `"lines": "entry"` for
 one line per time entry instead of one per project and rate, and `time_zone`
 (such as `Europe/Berlin`) for the days on the lines and the service date; they
-are in UTC without it. Importing a bank statement
+are in UTC without it. Importing time from a CSV
+(`POST /api/v1/plugins/time-tracker/import`) takes both
+`plugins:time-tracker:write` and `customers:write`. Importing a bank statement
 (`POST /api/v1/plugins/camt-import/import`) takes both
 `plugins:camt-import:write` and `invoices:write`.
+
+A time entry has a start (`started_at`), or only a day: send `entry_day` as
+`YYYY-MM-DD` with a `duration_seconds` and leave `started_at` out.
 
 A scoped token that hits a resource it wasn't granted — or a non-integration
 area such as `settings` or `users` — receives `403 Forbidden`. A **full-access**

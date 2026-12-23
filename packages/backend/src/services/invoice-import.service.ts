@@ -1,6 +1,7 @@
 import { getDb } from "../database/connection";
 import { suggestMapping } from "../utils/csv-mapping";
-import { currencyCode, round2 } from "../utils/currency";
+import { round2 } from "../utils/currency";
+import { currencyCode } from "../utils/currency-code";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
 import * as customerService from "./customer.service";
 import * as invoiceService from "./invoice.service";

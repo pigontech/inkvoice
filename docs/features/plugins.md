@@ -58,6 +58,12 @@ Track time against projects and turn unbilled hours into draft invoices.
   billable flag. Non-admin users see and edit only their own entries;
   admins see and manage all entries. The list filters by project, user (admins)
   and period, such as this week or last month.
+- **Import**: admins can bring in time from a CSV, with **Harvest** and
+  **FreshBooks** as ready choices. The preview shows how many entries, hours,
+  customers and projects it adds, and you pick the account each person's
+  entries belong to. Importing the same file again adds nothing. See
+  [Migrate from Harvest](/guide/migrate-from-harvest) and
+  [Migrate from FreshBooks](/guide/migrate-from-freshbooks).
 - **Summary**: per-project totals (total, billable, unbilled time and value).
 - **Invoice from unbilled time**: pick a customer and a period to create a
   draft invoice from unbilled billable time. Choose one line per project and

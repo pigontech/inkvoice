@@ -2,12 +2,23 @@
 // table, and "create invoice from unbilled time". Wrapped in PluginGuard by the
 // route registration, so it only renders when the plugin is enabled.
 
-import { Archive, ArchiveRestore, Clock, Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Clock,
+  Pencil,
+  Play,
+  Plus,
+  Square,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CsvImportDialog } from "@/components/shared/CsvImportDialog";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
@@ -198,6 +209,7 @@ export default function TimeTrackingPage() {
   const [summary, setSummary] = useState<TtSummaryRow[]>([]);
   const [active, setActive] = useState<TtTimeEntry | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [filterProject, setFilterProject] = useState<string>("all");
   const [range, setRange] = useState<DateRange>({});
   const [userIdFilter, setUserIdFilter] = useState("all");
@@ -269,7 +281,24 @@ export default function TimeTrackingPage() {
       <div className="flex items-center gap-2">
         <Clock className="h-5 w-5 text-primary" />
         <h1 className="text-xl font-semibold">{t("time_tracker.title")}</h1>
+        {isAdmin && (
+          <Button variant="outline" className="ml-auto" onClick={() => setImportOpen(true)}>
+            <Upload className="h-4 w-4" /> {t("import.import_button_invoices")}
+          </Button>
+        )}
       </div>
+      <CsvImportDialog
+        resource="time"
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        users={users}
+        currentUserId={user?.id}
+        onImported={() => {
+          loadProjects();
+          loadEntries();
+          loadSummary();
+        }}
+      />
 
       <SummaryStats totals={totals} currency={currency} />
 
@@ -855,8 +884,8 @@ function EntryDialog({
       ? {
           projectId: entry.project_id,
           description: entry.description ?? "",
-          date: start ? toLocalIsoDate(start) : todayIso(),
-          startTime: start ? clockISO(start) : "",
+          date: entry.entry_day ?? (start ? toLocalIsoDate(start) : todayIso()),
+          startTime: start && !entry.entry_day ? clockISO(start) : "",
           hours: formatDurationInput(entry.duration_seconds ?? 0),
         }
       : {
@@ -901,7 +930,8 @@ function EntryDialog({
         await ttApi.updateEntry(entry!.id, {
           project_id: projectId,
           description: description || null,
-          started_at: started,
+          // An entry with only a day stays one until it gets a start time.
+          ...(entry!.entry_day && !startTime ? { entry_day: date } : { started_at: started }),
           duration_seconds: duration,
         });
       } else {
@@ -1011,6 +1041,8 @@ function EntryDialog({
   );
 }
 
+const PAGE_ROWS = 200;
+
 function EntriesTable({
   entries,
   projects,
@@ -1047,6 +1079,9 @@ function EntriesTable({
   const [editTarget, setEditTarget] = useState<TtTimeEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TtTimeEntry | null>(null);
   const [busy, setBusy] = useState(false);
+  // An import can bring thousands of entries, and a running timer redraws them every second.
+  const [limit, setLimit] = useState(PAGE_ROWS);
+  const visible = entries.slice(0, limit);
 
   const totalSeconds = useMemo(
     () => entries.reduce((s, e) => s + (e.duration_seconds ?? 0), 0),
@@ -1190,7 +1225,7 @@ function EntriesTable({
           <>
             {/* On phones each entry is a card: the table would cut off its columns. */}
             <ul aria-label={t("time_tracker.entries")} className="divide-y divide-border sm:hidden">
-              {entries.map((e) => (
+              {visible.map((e) => (
                 <li key={e.id} className="flex items-start gap-3 py-3 first:pt-0">
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center justify-between gap-3">
@@ -1208,7 +1243,7 @@ function EntriesTable({
                     )}
                     {/* The status is a pill, so it reads alone when it wraps. */}
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                      <span>{formatDate(e.started_at)}</span>
+                      <span>{formatDate(e.entry_day ?? e.started_at)}</span>
                       {e.ended_at && status(e) && (
                         <Badge variant="outline" className="font-normal text-muted-foreground">
                           {status(e)}
@@ -1237,7 +1272,7 @@ function EntriesTable({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entries.map((e) => (
+                {visible.map((e) => (
                   <TableRow key={e.id}>
                     <TableCell className="font-medium">
                       <span className="inline-flex items-center gap-2">
@@ -1252,7 +1287,7 @@ function EntriesTable({
                     <TableCell className="min-w-48 text-muted-foreground whitespace-pre-line wrap-anywhere">
                       {e.description || "-"}
                     </TableCell>
-                    <TableCell>{formatDate(e.started_at)}</TableCell>
+                    <TableCell>{formatDate(e.entry_day ?? e.started_at)}</TableCell>
                     <TableCell className="text-right tabular-nums">{duration(e)}</TableCell>
                     <TableCell>{status(e) ?? "-"}</TableCell>
                     <TableCell className="text-right">{actions(e)}</TableCell>
@@ -1271,6 +1306,19 @@ function EntriesTable({
                 </TableRow>
               </TableFooter>
             </Table>
+            {entries.length > limit && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => setLimit((n) => n + PAGE_ROWS)}
+              >
+                {t("time_tracker.show_more", {
+                  shown: String(limit),
+                  total: String(entries.length),
+                })}
+              </Button>
+            )}
           </>
         )}
       </CardContent>

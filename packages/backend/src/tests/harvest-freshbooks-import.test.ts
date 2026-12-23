@@ -572,6 +572,15 @@ describe("customers", () => {
     ]);
   });
 
+  test("a file of people, without a column for the name", async () => {
+    const { done } = await importFiles(
+      "customers",
+      "First Name,Last Name,Email\nIda,Kessler,i@k.test",
+    );
+    expect(done.created).toBe(1);
+    expect(customers().some((c) => c.name === "Ida Kessler" && c.email === "i@k.test")).toBe(true);
+  });
+
   test("two customers with one name stay two", async () => {
     const csv = [
       "name,email,city",

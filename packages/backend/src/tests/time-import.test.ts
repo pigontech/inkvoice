@@ -12,7 +12,7 @@ import { createInvoiceFromUnbilled } from "../plugins/time-tracker/service";
 import { createToken } from "../services/api-token.service";
 import { createCustomer } from "../services/customer.service";
 import { parseCsv } from "../utils/csv-parser";
-import { currencyCode } from "../utils/currency";
+import { currencyCode } from "../utils/currency-code";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-time-import.db";
@@ -334,7 +334,7 @@ describe("import from FreshBooks", () => {
     FRESHBOOKS,
     "2026-11-02,Nordwind GmbH,Website,Design,Homepage,jonas,Billed,1.3333,4800,90",
     "2026-11-03,Nordwind GmbH,,Meetings,,jonas,Unbilled,0.5,1800,90",
-    "2026-11-04,,,General,Bookkeeping,Kim Roe,Non-billable,2,7200,",
+    "2026-11-04,Internal (My Studio),,General,Bookkeeping,Kim Roe,Non-billable,2,7200,",
   ].join("\n");
 
   test("the status says what was billed; time without a project or client has a place", async () => {

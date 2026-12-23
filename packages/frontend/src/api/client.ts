@@ -1,3 +1,4 @@
+import type { CsvImportResource } from "@/lib/csv-samples";
 import type { EinvoiceIssue } from "@/lib/einvoice-issues";
 import type { CustomerFile, InvoiceFile } from "@/lib/invoice-files";
 import type { InvoiceMessage, MessageEmail, MessageNotice } from "@/lib/invoice-messages";
@@ -1299,42 +1300,26 @@ export const api = {
   },
 
   // CSV Import
-  previewCsvImport: async (
-    resource: "customers" | "products" | "expenses" | "invoices",
-    file: File,
-  ): Promise<{
-    success: boolean;
-    data: {
-      headers: string[];
-      sample_rows: string[][];
-      total_rows: number;
-      suggested_mapping: Record<string, string>;
-      available_fields: readonly string[];
-    };
-    error?: string;
-  }> => {
+  /** Harvest's invoice report and its line items go together; every other import has one file. */
+  previewCsvImport: async (resource: CsvImportResource, files: File[]) => {
     const formData = new FormData();
-    formData.append("csv", file);
-    return request(`/${resource}/import/preview`, { method: "POST", body: formData });
+    for (const file of files) formData.append("csv", file);
+    return request<{ success: boolean; data: CsvImportPreview; error?: string }>(
+      `${CSV_IMPORT_PATHS[resource]}/preview`,
+      { method: "POST", body: formData },
+    );
   },
   runCsvImport: (
-    resource: "customers" | "products" | "expenses" | "invoices",
-    payload: { csv: string; mapping: Record<string, string>; dry_run: boolean },
+    resource: CsvImportResource,
+    payload: {
+      csv: string;
+      mapping: Record<string, string>;
+      dry_run: boolean;
+      /** Time only: name in the file to the id of the account that gets the entries. */
+      people?: Record<string, string>;
+    },
   ) =>
-    request<{
-      success: boolean;
-      data: {
-        dry_run?: boolean;
-        would_create?: number;
-        created?: number;
-        new_customers?: number;
-        customers_created?: number;
-        skipped_existing?: number;
-        failed?: number;
-        errors: { row: number; reason: string }[];
-        first_preview?: Record<string, unknown>[];
-      };
-    }>(`/${resource}/import`, {
+    request<{ success: boolean; data: CsvImportReport }>(CSV_IMPORT_PATHS[resource], {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -1672,6 +1657,49 @@ export interface BackupImportRefusal {
   upgrade?: boolean;
   [detail: string]: unknown;
 }
+
+export interface CsvImportPreview {
+  headers: string[];
+  sample_rows: string[][];
+  total_rows: number;
+  suggested_mapping: Record<string, string>;
+  available_fields: readonly string[];
+  /** Two files joined to one, which the import goes on with. */
+  csv?: string;
+  lines_without_invoice?: number;
+}
+
+/** What a CSV import did, or would do in a dry run. Not every import fills every field. */
+export interface CsvImportReport {
+  dry_run?: boolean;
+  would_create?: number;
+  would_update?: number;
+  created?: number;
+  updated?: number;
+  new_customers?: number;
+  customers_created?: number;
+  skipped_existing?: number;
+  failed?: number;
+  errors: { row: number; reason: string }[];
+  first_preview?: Record<string, unknown>[];
+  /** Invoice numbers. */
+  written_off?: string[];
+  paid_amount_unknown?: string[];
+  /** Time entries. */
+  hours?: number;
+  new_projects?: number;
+  skipped_empty?: number;
+  other_currency?: string[];
+  people?: { name: string; entries: number; user_id: string | null }[];
+}
+
+const CSV_IMPORT_PATHS: Record<CsvImportResource, string> = {
+  customers: "/customers/import",
+  products: "/products/import",
+  expenses: "/expenses/import",
+  invoices: "/invoices/import",
+  time: "/plugins/time-tracker/import",
+};
 
 export interface BackupImportPreview {
   source: {

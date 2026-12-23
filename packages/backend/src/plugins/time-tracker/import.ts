@@ -11,7 +11,7 @@ import { newDocumentCurrency } from "../../services/exchange-rate.service";
 import { detectDateOrder, parseAmount, parseDate } from "../../services/invoice-import.service";
 import { getAllSettings } from "../../services/settings.service";
 import { suggestMapping } from "../../utils/csv-mapping";
-import { currencyCode } from "../../utils/currency";
+import { currencyCode } from "../../utils/currency-code";
 import { createProject, startOfDayEntry } from "./service";
 
 export const TIME_IMPORT_FIELDS = [
@@ -59,6 +59,9 @@ export function suggestTimeImportMapping(headers: string[]): Record<string, Time
 
 /** The project of an entry whose file names no client and no project. */
 const NO_PROJECT = "Internal";
+
+/** FreshBooks' client for a business's own work: "Internal (Your Business Name)". */
+const INTERNAL_CLIENT = /^internal(\s*\(.*\))?$/i;
 
 const MAX_HOURS = 1000;
 
@@ -165,7 +168,7 @@ export function planTimeImport(
     const nonBillable = /non[- ]?billable|unbillable/.test(status);
     const billable = parseFlag(r.billable) ?? !nonBillable;
     const invoiced = parseFlag(r.invoiced) ?? (/^(billed|invoiced|paid)$/.test(status) || false);
-    const client = r.client ?? "";
+    const client = INTERNAL_CLIENT.test(r.client ?? "") ? "" : (r.client ?? "");
     const person =
       [r.first_name, r.last_name].filter(Boolean).join(" ") || r.person || r.email || "";
     const seen = people.get(key(person));
