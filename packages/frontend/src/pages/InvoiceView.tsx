@@ -487,11 +487,13 @@ export default function InvoiceView({ onBack }: Props) {
                 </Button>
               )}
             {/* A bad debt can still be paid late. */}
-            {(isOpen || invoice.status === "written_off") && can("invoices", "update") && (
-              <Button size="sm" variant="outline" onClick={() => setPaymentDialogOpen(true)}>
-                {t("invoices.record_payment")}
-              </Button>
-            )}
+            {(isOpen || invoice.status === "written_off") &&
+              invoice.open_amount > 0 &&
+              can("invoices", "update") && (
+                <Button size="sm" variant="outline" onClick={() => setPaymentDialogOpen(true)}>
+                  {t("invoices.record_payment")}
+                </Button>
+              )}
             {isOpen && can("invoices", "update") && (
               <Button size="sm" onClick={handleMarkPaid}>
                 <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
@@ -1046,7 +1048,8 @@ export default function InvoiceView({ onBack }: Props) {
         onConfirm={executeAction}
         loading={actionLoading}
       >
-        {confirmAction?.type === "mark-paid" && confirmation.offered && (
+        {/* With nothing open no payment is recorded, so there is none to confirm. */}
+        {confirmAction?.type === "mark-paid" && invoice.open_amount > 0 && confirmation.offered && (
           <ConfirmationCheckbox
             recipients={invoice.recipients}
             checked={confirmation.checked}

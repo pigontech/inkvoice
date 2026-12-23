@@ -339,7 +339,8 @@ on its own when the invoice is paid, written off or credited in full.
 POST /api/v1/invoices/:id/mark-paid
 ```
 
-Marks the invoice as fully paid. A payment for the open amount, dated today, is recorded.
+Marks the invoice as fully paid. A payment for the open amount, dated today, is recorded. With nothing
+open, only the status changes.
 
 **Request Body (optional):**
 

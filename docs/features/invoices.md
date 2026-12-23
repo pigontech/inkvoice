@@ -125,8 +125,8 @@ files, and they go when it is deleted for good.
 | **Publish** | Generates a share token and makes the invoice available via public link |
 | **Send** | Emails the invoice to the customer (requires SMTP configuration) |
 | **Mark as Sent** | Manually mark as sent without emailing |
-| **Mark as Paid** | Record a payment of what is still open |
-| **Record payment** | Record a partial payment |
+| **Mark as Paid** | Record a payment of what is still open. With nothing open, as after a credit note of the whole total, only the status changes |
+| **Record payment** | Record a partial payment, while something is open |
 | **Duplicate** | Create a new draft with the same line items and customer, issued today with the same time to pay |
 | **Credit Note** | Generate a credit note from the invoice |
 | **Void** | Cancel the invoice |
