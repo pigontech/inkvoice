@@ -27,7 +27,11 @@ function useServerConfig<T>(pick: (config: Config | null) => T): T {
   const [value, setValue] = useState(() => pick(known));
   // biome-ignore lint/correctness/useExhaustiveDependencies: callers pick the same field each time
   useEffect(() => {
-    if (known !== null) return;
+    if (known !== null) {
+      // It may have come in since the first render.
+      setValue(() => pick(known));
+      return;
+    }
     let live = true;
     lookup().then((config) => {
       if (live) setValue(() => pick(config));
