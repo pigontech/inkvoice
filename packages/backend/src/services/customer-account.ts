@@ -14,6 +14,9 @@ import { SMALL_DIFFERENCE } from "./open-amount";
 // balance, as credit taken over from another tool does. So the balance is
 // always what is open on the invoices less the free credit.
 //
+// An early-payment discount is no credit: what the credit notes take back of it
+// is charged again.
+//
 // What went back to the customer for a credit note takes free credit too. A
 // payment on a credit note, which could be recorded once, is not on the account.
 
@@ -102,9 +105,39 @@ const ACCOUNT = `
     AND i.status NOT IN ('draft', 'voided') AND i.refunded_amount > 0
   ORDER BY date, step, created_at, position, kind DESC`;
 
+/**
+ * An early-payment discount is no money, so it can't become credit. Credit
+ * notes count from the full total of their invoice. As far as they reach the
+ * discount, it is charged again, right after the entry that makes it so.
+ */
+function takeBackDiscounts(rows: AccountRow[]): AccountRow[] {
+  const invoices = new Map(
+    rows
+      .filter((row) => row.kind === "invoice")
+      .map((row) => [row.invoice_id, { total: row.amount, discount: 0, credited: 0, back: 0 }]),
+  );
+  const discounts = new Map(
+    rows.filter((row) => row.kind === "early_payment_discount").map((row) => [row.invoice_id, row]),
+  );
+  return rows.flatMap((row) => {
+    const invoice = invoices.get(row.invoice_id);
+    const discount = discounts.get(row.invoice_id);
+    if (!invoice || !discount) return [row];
+    if (row === discount) invoice.discount = -row.amount;
+    if (row.kind === "credit_note") invoice.credited -= row.amount;
+    const reached = invoice.discount + invoice.credited - invoice.total;
+    const amount = Math.max(0, Math.min(invoice.discount, reached)) - invoice.back;
+    if (Math.abs(amount) < 0.005) return [row];
+    invoice.back += amount;
+    return [row, { ...discount, date: row.date, amount }];
+  });
+}
+
 /** Everything on a customer's account, oldest first. */
 export function customerAccount(customerId: string): AccountEntry[] {
-  const rows = getDb().query(ACCOUNT).all({ $customer: customerId }) as AccountRow[];
+  const rows = takeBackDiscounts(
+    getDb().query(ACCOUNT).all({ $customer: customerId }) as AccountRow[],
+  );
   const changes = rows.map((row) => row.amount * (row.exchange_rate || 1));
 
   // The credit there is after each entry, before any of it is used.

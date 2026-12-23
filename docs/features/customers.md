@@ -52,6 +52,10 @@ Money you paid back for a [credit note](/features/invoices#credit-notes-and-refu
 statement as **Refund**, with the number of the credit note and on the day it went back. It is a
 charge, because the customer no longer has that credit.
 
+When an invoice that was settled with an early-payment discount is credited in full, the statement
+takes the discount back: it is a charge with the same name, right after the credit note, so the
+customer is left with the credit for what they paid.
+
 A small difference you [wrote off](/features/invoices#writing-off) is on the statement as **Balance
 adjustment**, dated on the day of the write-off, so the balance closes. A bad debt is still owed: it
 stays open on the statement, without a word about the write-off, and so does a

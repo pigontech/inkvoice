@@ -300,10 +300,10 @@ export function buildStatementData(
     }
     // Credit the customer had was only moved to an invoice.
     if (entry.kind === "payment" && entry.change === 0) continue;
-    // Charge column shows positive debits, a refund among them; the credit column
-    // shows the absolute value of payments, discounts, write-offs and credit notes
-    // (all reduce the balance).
-    const isCharge = entry.kind === "invoice" || entry.kind === "refund";
+    // Charge column shows positive debits, such as a refund, or a discount that a
+    // credit note takes back; the credit column shows the absolute value of
+    // payments, discounts, write-offs and credit notes (all reduce the balance).
+    const isCharge = entry.kind === "invoice" || entry.change > 0;
     lines.push({
       raw_date: entry.date,
       date: fdate(entry.date),

@@ -158,7 +158,7 @@ describe("marking a credit note as paid", () => {
     });
   });
 
-  test("a part when the invoice needed a part, or was settled with a discount", async () => {
+  test("a part when the invoice needed a part", async () => {
     const part = invoice("2026-03-01", 100);
     pay(part, "2026-03-05", 70);
     const note = credit(part, "2026-03-10", 0.6);
@@ -166,6 +166,21 @@ describe("marking a credit note as paid", () => {
     await markPaid(note);
     expect(refund(note).refunded_amount).toBe(30);
     expect(closing()).toBe(0);
+  });
+
+  test("an early-payment discount does not go back", async () => {
+    const id = invoice("2026-03-01", 100, {
+      cash_discount_type: "percentage",
+      cash_discount_value: 2,
+      cash_discount_days: 14,
+    });
+    recordPayment(id, { amount: 98, payment_date: "2026-03-05", apply_cash_discount: true });
+    const notes = [credit(id, "2026-03-10", 0.6), credit(id, "2026-03-11", 0.4)];
+    await markPaid(notes[0]!);
+    expect(refund(notes[1]!).refundable_amount).toBe(38);
+    await markPaid(notes[1]!);
+    expect(notes.map((note) => refund(note).refunded_amount)).toEqual([60, 38]);
+    expect([available(), closing(), getCustomer(customerId)!.total_revenue]).toEqual([0, 0, 0]);
   });
 
   test("not what was used on another invoice", async () => {

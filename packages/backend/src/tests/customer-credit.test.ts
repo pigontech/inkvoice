@@ -16,6 +16,7 @@ import {
   deleteInvoice,
   finaliseForSending,
   getInvoice,
+  markComplete,
   voidInvoice,
 } from "../services/invoice.service";
 import { deletePayment, recordPayment } from "../services/payment.service";
@@ -23,6 +24,7 @@ import { getRevenueByCustomer } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
 import { buildStatementData } from "../services/statement.service";
 import { lastFullPeriod, statementScheduleStatus } from "../services/statement-schedule.service";
+import { writeOffInvoice } from "../services/write-off.service";
 import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
@@ -269,6 +271,102 @@ describe("available credit", () => {
   });
 });
 
+describe("an early-payment discount is no credit", () => {
+  const DISCOUNT = {
+    cash_discount_type: "percentage",
+    cash_discount_value: 2,
+    cash_discount_days: 14,
+  };
+  /** 100, settled with 98 and a discount of 2. */
+  function settled(extra = {}) {
+    const id = invoice("2026-03-01", 100, { ...DISCOUNT, ...extra } as object);
+    const paid = recordPayment(id, {
+      amount: 98,
+      payment_date: "2026-03-05",
+      apply_cash_discount: true,
+    });
+    if (!paid.success) throw new Error(paid.error);
+    return id;
+  }
+
+  test("credited in full, the customer has what was paid", () => {
+    credit(settled(), "2026-03-10");
+    expect(available()).toBe(98);
+    expect(closing()).toBe(-98);
+    expect(lines()).toEqual([
+      "03-01 Invoice 100",
+      "03-05 Payment -98",
+      "03-05 Early payment discount -2",
+      "03-10 Credit note -100",
+      "03-10 Early payment discount 2",
+    ]);
+    // Until the credit note, the discount stands.
+    expect(closing("2026-03-09")).toBe(0);
+    const { opening_balance_raw, aging, aging_total_raw } = statement("2026-03-10");
+    expect([opening_balance_raw, aging_total_raw]).toEqual([0, -98]);
+    expect(aging.reduce((sum, bucket) => sum + bucket.raw, 0)).toBe(-98);
+
+    // All of it used, nothing is left over.
+    const next = invoice("2026-04-01", 98);
+    pay(next, "2026-04-02", 98, "credit");
+    expect([available(), closing()]).toEqual([0, 0]);
+  });
+
+  test("credited in part it stands, as far as something is left of the invoice", () => {
+    const id = settled();
+    const notes = [credit(id, "2026-03-10", 0.5)];
+    expect([available(), closing()]).toEqual([50, -50]);
+    notes.push(credit(id, "2026-03-11", 0.49));
+    expect([available(), closing()]).toEqual([98, -98]);
+    notes.push(credit(id, "2026-03-12", 0.01));
+    expect([available(), closing()]).toEqual([98, -98]);
+    expect(lines("2026-03-10")).toEqual([
+      "03-10 Credit note -50",
+      "03-11 Credit note -49",
+      "03-11 Early payment discount 1",
+      "03-12 Credit note -1",
+      "03-12 Early payment discount 1",
+    ]);
+    voidInvoice(notes[0]!);
+    expect([available(), closing()]).toEqual([50, -50]);
+  });
+
+  test("a credit note over more than the invoice gives the rest as credit", () => {
+    const { id } = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-03-10",
+      currency: "EUR",
+      type: "credit_note",
+      reference_invoice_id: settled(),
+      items: [{ description: "Work", quantity: 1, unit_price: -120 }],
+    });
+    finaliseForSending(id);
+    expect([available(), closing()]).toEqual([118, -118]);
+  });
+
+  test("goes by the base currency, and by the later of the two when the credit note is older", () => {
+    const id = settled({ currency: "USD", exchange_rate: 0.5 });
+    credit(id, "2026-03-02");
+    expect([available(), closing()]).toEqual([49, -49]);
+    expect(lines("2026-03-05")).toEqual([
+      "03-05 Payment -49",
+      "03-05 Early payment discount -1",
+      "03-05 Early payment discount 1",
+    ]);
+  });
+
+  test("a small difference written off goes with the credit note, also on a complete invoice", () => {
+    for (const complete of [false, true]) {
+      const id = invoice("2026-03-01", 100);
+      pay(id, "2026-03-05", 98);
+      writeOffInvoice(id, { kind: "small_difference" }, { name: "Test" });
+      if (complete) markComplete(id);
+      credit(id, "2026-03-10");
+    }
+    expect([available(), closing()]).toEqual([196, -196]);
+  });
+});
+
 describe("who gets a statement on their own", () => {
   const { from, to } = lastFullPeriod("monthly", todayIso());
   const reached = (filter: string) =>
@@ -290,6 +388,24 @@ describe("who gets a statement on their own", () => {
     // With credit for more than what is open there is nothing to ask for.
     invoice(from, -100, { type: "credit_note" });
     expect(buildStatementData(customerId, from, to)!.closing_balance_raw).toBe(-19);
+    expect(reached("open")).toBe(before);
+  });
+
+  test("a discount the credit note takes back is no reason to leave one out", () => {
+    const before = reached("open");
+    const id = invoice(from, 100, {
+      cash_discount_type: "percentage",
+      cash_discount_value: 2,
+      cash_discount_days: 14,
+    });
+    recordPayment(id, { amount: 98, payment_date: from, apply_cash_discount: true });
+    credit(id, from);
+    const next = invoice(from, 99);
+    expect(buildStatementData(customerId, from, to)!.closing_balance_raw).toBe(1);
+    expect(reached("open")).toBe(before + 1);
+    voidInvoice(next);
+    invoice(from, 98);
+    expect(buildStatementData(customerId, from, to)!.closing_balance_raw).toBe(0);
     expect(reached("open")).toBe(before);
   });
 

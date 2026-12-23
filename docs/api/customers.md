@@ -65,7 +65,8 @@ Returns customer details with invoice summary (total invoiced, total paid, outst
 early-payment discounts and credit notes, in the base currency.
 `available_credit` is the credit the customer can still use, in the base currency: what the invoices
 were paid or credited beyond their total and credit notes without an invoice, less the payments by
-`credit` and what was paid back for credit notes.
+`credit` and what was paid back for credit notes. An early-payment discount is no credit, also when
+the invoice is credited in full.
 `statement_recipients` lists the addresses a statement goes to now, worked out from
 `statement_to`.
 
@@ -117,7 +118,8 @@ early-payment discounts, credit notes, refunds, running + closing balance, and a
 summary) as print-ready HTML, the same "print to PDF" model used for invoices.
 Amounts are consolidated into the business base currency via each document's
 exchange rate. A payment by `credit` has a line only with the part the customer
-had no credit for.
+had no credit for. As far as credit notes reach an early-payment discount, it is
+charged again.
 
 ```
 GET /api/v1/customers/:id/statement?from=YYYY-MM-DD&to=YYYY-MM-DD

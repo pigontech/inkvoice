@@ -1636,8 +1636,7 @@ const MIGRATIONS: Migration[] = [
             `SELECT i.id, i.type, i.reference_invoice_id AS invoice_id, i.total,
                     COALESCE(NULLIF(i.exchange_rate, 0), 1) AS rate,
                     COALESCE(i.cash_discount_applied, 0) AS discount,
-                    IIF(i.write_off_kind = 'small_difference', i.written_off_amount, 0) AS difference,
-                    i.written_off_at, datetime(i.created_at) AS since, datetime(i.deleted_at) AS deleted,
+                    datetime(i.created_at) AS since, datetime(i.deleted_at) AS deleted,
                     IIF(i.status = 'voided', datetime(COALESCE(
                       (SELECT MAX(a.created_at) FROM activity_log a
                        WHERE a.resource_type = 'invoice' AND a.action = 'voided' AND a.resource_id = i.id),
@@ -1651,8 +1650,6 @@ const MIGRATIONS: Migration[] = [
           total: number;
           rate: number;
           discount: number;
-          difference: number;
-          written_off_at: string | null;
           since: string | null;
           deleted: string | null;
           voided: string | null;
@@ -1704,13 +1701,12 @@ const MIGRATIONS: Migration[] = [
           }
           const tooMuch = new Map<string, number>();
           for (const { id, total, rate, paid, credited, ...invoice } of invoices.values()) {
-            const settled =
-              paid +
-              credited +
-              (invoice.discounted ? invoice.discount : 0) +
-              (until(invoice.written_off_at, moment) ? invoice.difference : 0);
-            tooMuch.set(id, settled - total);
-            credit += Math.max(0, settled - total) * rate;
+            const discount = invoice.discounted ? invoice.discount : 0;
+            // What the credit notes take back of a discount is no credit.
+            const takenBack = Math.max(0, Math.min(discount, discount + credited - total));
+            const more = paid + credited + discount - takenBack - total;
+            tooMuch.set(id, more);
+            credit += Math.max(0, more) * rate;
           }
           return { tooMuch, credit, used };
         };

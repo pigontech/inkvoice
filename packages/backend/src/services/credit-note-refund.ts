@@ -4,7 +4,7 @@ import { outstandingBalance, round2 } from "../utils/currency";
 import { latestToday, todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { freeCredit } from "./customer-account";
-import { REST } from "./open-amount";
+import { TOO_MUCH } from "./open-amount";
 
 // A credit note lowers its invoice first. What the invoice did not need is
 // credit of the customer, which is used on another invoice or paid back. Once
@@ -46,7 +46,7 @@ export function refundableAmount(note: CreditNote, day = fromNowOn(note)): numbe
   }
   const invoice = getDb()
     .query(
-      `SELECT -${REST} - (
+      `SELECT ${TOO_MUCH} - (
          SELECT COALESCE(SUM(cn.refunded_amount), 0) FROM invoices cn
          WHERE cn.reference_invoice_id = i.id AND cn.deleted_at IS NULL AND cn.status != 'voided'
        ) AS too_much

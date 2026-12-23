@@ -4,7 +4,7 @@ import { todayIso, toIsoDate } from "../utils/date";
 import { statementRecipients } from "../utils/email-address";
 import { balanceOn, DISCOUNT_DATE } from "./customer-account";
 import { isEmailConfigured } from "./email.service";
-import { OPEN_AMOUNT, SMALL_DIFFERENCE } from "./open-amount";
+import { OPEN_AMOUNT, SMALL_DIFFERENCE, TAKEN_BACK } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 import { JUST_IMPORTED } from "./reminder.service";
 import { closeInterruptedSends } from "./send-log";
@@ -164,6 +164,16 @@ const CLOSING_BALANCE = `(
   - (SELECT COALESCE(SUM(${SMALL_DIFFERENCE} * ${RATE}), 0) FROM invoices i
      WHERE i.customer_id = c.id AND i.deleted_at IS NULL
        AND i.status NOT IN ('draft', 'voided') AND i.written_off_at <= $to)
+  + (SELECT COALESCE(SUM(${TAKEN_BACK("discount", "credited", "total")} * rate), 0) FROM (
+       SELECT i.total, ${RATE} AS rate,
+              IIF(${DISCOUNT_DATE} <= $to, i.cash_discount_applied, 0) AS discount,
+              (SELECT COALESCE(SUM(-cn.total), 0) FROM invoices cn
+               WHERE cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
+                 AND cn.customer_id = i.customer_id AND cn.deleted_at IS NULL
+                 AND cn.status NOT IN ('draft', 'voided') AND cn.issue_date <= $to) AS credited
+       FROM invoices i
+       WHERE i.customer_id = c.id AND i.deleted_at IS NULL
+         AND i.status NOT IN ('draft', 'voided') AND i.cash_discount_applied > 0))
   + (SELECT COALESCE(SUM(i.refunded_amount * ${RATE}), 0) FROM invoices i
      WHERE i.customer_id = c.id AND i.deleted_at IS NULL
        AND i.status NOT IN ('draft', 'voided') AND i.refunded_on <= $to))`;

@@ -30,8 +30,24 @@ const NO_DECIMALS = Intl.supportedValuesOf("currency")
 const NOTHING = (doc: string) => `(IIF(${doc}.currency IN (${NO_DECIMALS}), 0.5, 0.005) + 1e-9)`;
 
 /** SQL for what is left of an invoice `i`, in its own currency; below zero is what it has too much. */
-export const REST = `(i.total - COALESCE(i.amount_paid, 0) - COALESCE(i.cash_discount_applied, 0)
+const REST = `(i.total - COALESCE(i.amount_paid, 0) - COALESCE(i.cash_discount_applied, 0)
   - ${SMALL_DIFFERENCE} - ${CREDITED_AMOUNT})`;
+
+/**
+ * SQL for the part of an early-payment discount that the credit notes of its
+ * invoice take back: they count from the full total, so as far as they reach
+ * the discount, it is no longer given. A small difference can't be reached: it
+ * is gone once a credit note covers the rest.
+ */
+export const TAKEN_BACK = (discount: string, credited: string, total: string) =>
+  `MAX(0, MIN(${discount}, ${discount} + ${credited} - ${total}))`;
+
+/**
+ * SQL for what an invoice `i` has too much, in its own currency: what was paid
+ * or credited beyond what it needed. Below zero is what is left of it.
+ */
+export const TOO_MUCH = `(-${REST}
+  - ${TAKEN_BACK("COALESCE(i.cash_discount_applied, 0)", CREDITED_AMOUNT, "i.total")})`;
 
 /** SQL for what is open on an invoice `i`, in its own currency: `openAmount` for queries. */
 export const OPEN_AMOUNT = `(

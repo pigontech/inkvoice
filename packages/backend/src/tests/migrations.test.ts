@@ -408,6 +408,12 @@ describe("schema migration runner", () => {
       pay("C6", 30, "2026-03-20");
       pay("C6", 50, "2026-03-15", "credit");
       log("paid", "C6", "2026-04-01 09:00:00");
+      // An early-payment discount was never paid, so it did not go back.
+      customer("discount");
+      document("I7", "discount", 100, { cash_discount_applied: 2 });
+      pay("I7", 98, "2026-03-02");
+      document("D1", "discount", -100, { reference_invoice_id: "I7", issue_date: "2026-03-10" });
+      log("paid", "D1", "2026-03-12 09:00:00");
       // Still open, voided or in the trash: nothing.
       customer("other");
       document("C7", "other", -10, { status: "sent" });
@@ -420,6 +426,7 @@ describe("schema migration runner", () => {
         ["C4", 10, "2026-07-02"],
         ["C5", 20, "2026-06-30"],
         ["C6", 80, "2026-03-20"],
+        ["D1", 98, "2026-03-12"],
       ]);
     });
 
