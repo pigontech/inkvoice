@@ -1,5 +1,5 @@
 // The built-in emails speak the language of the document, else of the customer,
-// else of the workspace.
+// else of the workspace. Emails to the business itself are in its own language.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
@@ -9,12 +9,16 @@ import { createApp } from "../app";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { listActivity } from "../services/activity.service";
 import { attemptAutoBill } from "../services/auto-bill.service";
 import { createCustomer } from "../services/customer.service";
 import { type OutgoingEmail, setFallbackMailSender } from "../services/email.service";
 import {
+  autoBillFailedEmail,
   builtInEmailTemplates,
   invoiceDeliveryEmail,
+  invoiceViewedEmail,
+  mandateRevokedNote,
   PAYMENT_TEXTS,
   paymentConfirmationEmail,
   portalWelcomeEmail,
@@ -22,6 +26,7 @@ import {
 } from "../services/email-templates";
 import { createInvoice, finaliseForSending, getInvoice } from "../services/invoice.service";
 import { sendInvoiceEmail } from "../services/invoice-send.service";
+import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import { createQuote } from "../services/quote.service";
 import { createRecurring, generateInvoice } from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
@@ -331,9 +336,42 @@ Voir la facture: https://x.test/i`);
 
   test("no text has a dash, an empty variable or one nobody fills in", () => {
     for (const locale of LANGUAGES) {
-      for (const { subject, text } of [invoiceEmail(locale), quoteEmail(locale)]) {
+      const problems = [
+        "no_saved_method",
+        "gateway_cannot_auto_bill",
+        "gateway_disabled",
+        "already_settled",
+        "not_recorded",
+        "mandate_revoked",
+        "debit_failed",
+        "debit_not_recorded",
+      ].flatMap((reason) =>
+        [undefined, { emailed: true }, { emailed: false, error: "no address" }].map((link) =>
+          autoBillFailedEmail({
+            company_name: "Acme",
+            invoice_number: "INV-1",
+            problem: { reason, reference: "pi_1", error: "voided" },
+            link,
+            invoice_url: "https://x.test/i",
+            locale,
+          }),
+        ),
+      );
+      const viewed = invoiceViewedEmail({
+        company_name: "Acme",
+        invoice_number: "INV-1",
+        customer_name: null,
+        locale,
+      });
+      for (const { subject, text } of [
+        invoiceEmail(locale),
+        quoteEmail(locale),
+        viewed,
+        ...problems,
+      ]) {
         expect(`${subject}\n${text}`).not.toMatch(/[–—{}]|undefined|null/);
       }
+      expect(mandateRevokedNote(locale)).toContain("SEPA");
     }
   });
 });
@@ -449,6 +487,7 @@ describe("what goes out", () => {
   });
 
   test("a recurring invoice and an automatic charge send the same text", async () => {
+    updateSettings({ notify_on_auto_bill_failure: "true" });
     const to = customer("de");
     const bodyOf = (number: string, message = sent[0]) =>
       message.text?.replaceAll(number, "NUMBER").replace(/invoice\/\w+/, "invoice/TOKEN");
@@ -474,13 +513,85 @@ describe("what goes out", () => {
       expected?.replace(/am: .*/, ""),
     );
 
-    // No saved card: the customer gets the invoice.
+    // No saved card: the customer gets the invoice, the business the reason.
     sent.length = 0;
     const charged = invoice(to);
     finaliseForSending(charged);
     expect((await attemptAutoBill(charged)).emailedPaymentLink).toBe(true);
     const number = getInvoice(charged)!.invoice_number;
+    expect(sent.map((m) => m.to)).toEqual(["ann@customer.test", "owner@acme.test"]);
     expect(bodyOf(number)).toBe(expected);
+    expect(sent[1].subject).toBe(`${number} numaralı faturanın otomatik ödemesi başarısız oldu`);
+    expect(sent[1].text).toContain(
+      `${number} numaralı fatura için kayıtlı ödeme yönteminden tahsilat yapılamadı (kayıtlı ödeme yöntemi yok). Müşteriye e-posta ile ödeme bağlantısı gönderildi.`,
+    );
+    expect(sent[1].text).toContain(`Faturayı aç: https://billing.example.com/invoices/${charged}`);
+    expect(htmlLang(sent[1].html)).toBe("tr");
+    // The log keeps the reason in one language, whatever the workspace's is.
+    const log = listActivity({
+      resource_type: "invoice",
+      action: "auto_bill_failed",
+      page: 1,
+      limit: 50,
+    }).items.find((entry) => entry.resource_id === charged);
+    expect(JSON.parse(log!.metadata!).reason).toBe("no saved payment method on file");
+  });
+});
+
+describe("emails to the business", () => {
+  test("an opened invoice is told in the workspace's language", async () => {
+    updateSettings({ notify_on_invoice_view: "true", locale: "de-DE" });
+    const id = invoice(customer("fr", "Ann & <Söhne>"));
+    await notifyInvoiceViewed(getInvoice(id)!);
+    const number = getInvoice(id)!.invoice_number;
+    expect(sent[0].subject).toBe(`Ann & <Söhne> hat die Rechnung ${number} angesehen`);
+    expect(sent[0].text).toContain(`Ann & <Söhne> hat gerade die Rechnung ${number} geöffnet.`);
+    expect(sent[0].html).toContain("Ann &amp; &lt;Söhne&gt;</strong> hat gerade die Rechnung");
+    expect(htmlLang(sent[0].html)).toBe("de");
+  });
+
+  test("a customer without a name has a stand-in in every language", () => {
+    const subjects = LANGUAGES.map(
+      (locale) =>
+        invoiceViewedEmail({
+          company_name: "Acme",
+          invoice_number: "INV-1",
+          customer_name: null,
+          locale,
+        }).subject,
+    );
+    expect(subjects).toEqual([
+      "Invoice INV-1 was viewed by your customer",
+      "Müşteriniz, INV-1 numaralı faturayı görüntüledi",
+      "Su cliente ha visto la factura INV-1",
+      "Ihr Kunde hat die Rechnung INV-1 angesehen",
+      "Votre client a consulté la facture INV-1",
+    ]);
+  });
+
+  test("a failed charge keeps the provider's words as text", () => {
+    const failed = (link?: { emailed: boolean; error?: string }) =>
+      autoBillFailedEmail({
+        company_name: "Acme",
+        invoice_number: "INV-1",
+        problem: { reason: `card_declined <a href="https://bad.test">pay here</a>` },
+        link,
+        invoice_url: null,
+        locale: "en",
+      });
+    const email = failed({ emailed: false, error: "<b>550</b>" });
+    expect(email.subject).toBe("Auto-billing failed for invoice INV-1");
+    expect(email.text).toContain(
+      "The customer could NOT be emailed a payment link (<b>550</b>), reach out to them directly.",
+    );
+    for (const html of [email.html, failed().html]) {
+      expect(html).toStartWith("<!DOCTYPE html>");
+      expect(html).not.toContain("<b>550");
+      expect(html).not.toContain('href="https://bad.test"');
+      expect(html).toContain("card_declined &lt;a href=");
+    }
+    expect(failed().text).toContain("was charged (card_declined");
+    expect(failed().text).toContain("a refund may be required.");
   });
 });
 

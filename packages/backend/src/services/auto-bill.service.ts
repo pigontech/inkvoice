@@ -3,10 +3,17 @@ import type Stripe from "stripe";
 import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
 import { logger } from "../utils/logger";
+import { configuredPublicOrigin } from "../utils/public-origin";
 import { logActivity } from "./activity.service";
 import { forgetRevokedMethod, getDefaultMethod } from "./customer-payment-method.service";
+import {
+  type AutoBillProblem,
+  autoBillFailedEmail,
+  autoBillReason,
+  mandateRevokedNote,
+} from "./email-templates";
 import { getInvoice } from "./invoice.service";
-import { sendInvoiceEmail } from "./invoice-send.service";
+import { emailFormats, oneLine, sendInvoiceEmail } from "./invoice-send.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import { recordPayment } from "./payment.service";
 import { BY_SYSTEM, paymentMade } from "./payment-follow-up.service";
@@ -108,15 +115,19 @@ function writeAttempt(row: {
  * `emailOutcome` is only meaningful for kind "declined": it says whether the
  * payment-link email actually went out, so this notification never claims a
  * delivery that did not happen.
+ *
+ * The activity log and the webhook always get the reason in English; the email
+ * is in the workspace's language.
  */
 async function notifyFailure(
   invoiceId: string,
   invoiceNumber: string,
-  reason: string,
+  problem: AutoBillProblem,
   kind: "declined" | "capture_unrecorded" = "declined",
-  emailOutcome?: { emailed: boolean; error?: string },
+  emailOutcome: { emailed: boolean; error?: string } = { emailed: false },
 ): Promise<void> {
   try {
+    const reason = autoBillReason(problem);
     logActivity({
       user_id: null,
       user_name: "System",
@@ -141,29 +152,17 @@ async function notifyFailure(
     const to = settings.company_email;
     if (!to) return;
 
-    const subject =
-      kind === "capture_unrecorded"
-        ? `Auto-billing captured a payment that needs reconciliation, invoice ${invoiceNumber}`
-        : `Auto-billing failed for invoice ${invoiceNumber}`;
-    const emailedPaymentLink = kind === "declined" && emailOutcome?.emailed === true;
-    const emailFailureSuffix =
-      kind === "declined" && emailOutcome?.emailed === false && emailOutcome.error
-        ? ` (${emailOutcome.error})`
-        : "";
-    const text =
-      kind === "capture_unrecorded"
-        ? `The saved card for invoice ${invoiceNumber} was charged (${reason}), but Inkvoice could not record the payment. Reconcile it at the payment provider manually, a refund may be required.`
-        : emailedPaymentLink
-          ? `The saved card for invoice ${invoiceNumber} could not be charged (${reason}). The customer has been emailed a payment link.`
-          : `The saved card for invoice ${invoiceNumber} could not be charged (${reason}). The customer could NOT be emailed a payment link${emailFailureSuffix}, reach out to them directly.`;
-    const html =
-      kind === "capture_unrecorded"
-        ? `<p>The saved card for invoice <strong>${invoiceNumber}</strong> was charged (${reason}), but Inkvoice could not record the payment.</p><p>Reconcile it at the payment provider manually. A refund may be required.</p>`
-        : emailedPaymentLink
-          ? `<p>The saved card for invoice <strong>${invoiceNumber}</strong> could not be charged (${reason}).</p><p>The customer has been emailed a payment link.</p>`
-          : `<p>The saved card for invoice <strong>${invoiceNumber}</strong> could not be charged (${reason}).</p><p>The customer could <strong>NOT</strong> be emailed a payment link${emailFailureSuffix}. Reach out to them directly.</p>`;
-
-    await sendEmail({ to, subject, text, html });
+    // From the server's own address: a scheduled charge has no request.
+    const origin = configuredPublicOrigin();
+    const { subject, html, text } = autoBillFailedEmail({
+      company_name: settings.company_name || "Inkvoice",
+      invoice_number: invoiceNumber,
+      problem,
+      link: kind === "declined" ? emailOutcome : undefined,
+      invoice_url: origin ? `${origin}/invoices/${invoiceId}` : null,
+      locale: settings.locale,
+    });
+    await sendEmail({ to, subject: oneLine(subject), html, text });
   } catch (err) {
     logger.warn({ err, invoiceId }, "Auto-bill failure notification did not send");
   }
@@ -180,7 +179,7 @@ async function notifyFailure(
 async function emailPaymentLinkAndNotify(
   invoiceId: string,
   invoiceNumber: string,
-  reason: string,
+  problem: AutoBillProblem,
 ): Promise<boolean> {
   let emailed = false;
   let error: string | undefined;
@@ -195,7 +194,7 @@ async function emailPaymentLinkAndNotify(
     error = err instanceof Error ? err.message : String(err);
     logger.warn({ err, invoiceId }, "Could not email the payment link after a failed charge");
   }
-  await notifyFailure(invoiceId, invoiceNumber, reason, "declined", { emailed, error });
+  await notifyFailure(invoiceId, invoiceNumber, problem, "declined", { emailed, error });
   return emailed;
 }
 
@@ -247,21 +246,17 @@ export async function attemptAutoBill(
   // declined charge would.
   const method = getDefaultMethod(invoice.customer_id);
   if (!method) {
-    const emailedPaymentLink = await emailPaymentLinkAndNotify(
-      invoiceId,
-      invoice.invoice_number,
-      "no saved payment method on file",
-    );
+    const emailedPaymentLink = await emailPaymentLinkAndNotify(invoiceId, invoice.invoice_number, {
+      reason: "no_saved_method",
+    });
     return { status: "skipped", errorCode: "no_saved_method", emailedPaymentLink };
   }
 
   const gateway = getGateway(method.gateway);
   if (!gateway?.supportsAutoBill || !gateway.chargeOffSession) {
-    const emailedPaymentLink = await emailPaymentLinkAndNotify(
-      invoiceId,
-      invoice.invoice_number,
-      "the saved payment gateway cannot auto-bill",
-    );
+    const emailedPaymentLink = await emailPaymentLinkAndNotify(invoiceId, invoice.invoice_number, {
+      reason: "gateway_cannot_auto_bill",
+    });
     return { status: "skipped", errorCode: "gateway_cannot_auto_bill", emailedPaymentLink };
   }
 
@@ -271,11 +266,9 @@ export async function attemptAutoBill(
   // voluntary payments. getAutoBillGateways() is the one place that already
   // encodes "configured AND enabled AND capable of auto-bill".
   if (!getAutoBillGateways().some((g) => g.id === gateway.id)) {
-    const emailedPaymentLink = await emailPaymentLinkAndNotify(
-      invoiceId,
-      invoice.invoice_number,
-      "the payment gateway is disabled in Settings",
-    );
+    const emailedPaymentLink = await emailPaymentLinkAndNotify(invoiceId, invoice.invoice_number, {
+      reason: "gateway_disabled",
+    });
     return { status: "skipped", errorCode: "gateway_disabled", emailedPaymentLink };
   }
 
@@ -346,7 +339,7 @@ export async function attemptAutoBill(
         await notifyFailure(
           invoiceId,
           invoice.invoice_number,
-          `refund required, reference ${result.reference} charged after the invoice was already settled elsewhere`,
+          { reason: "already_settled", reference: result.reference },
           "capture_unrecorded",
         );
         return { ...result, emailedPaymentLink: false };
@@ -386,7 +379,11 @@ export async function attemptAutoBill(
       await notifyFailure(
         invoiceId,
         invoice.invoice_number,
-        `charge captured but not recorded (${recorded.error ?? "unknown error"}), reference ${result.reference}`,
+        {
+          reason: "not_recorded",
+          reference: result.reference,
+          error: recorded.error ?? "unknown error",
+        },
         "capture_unrecorded",
       );
     }
@@ -397,11 +394,9 @@ export async function attemptAutoBill(
   // the truth about whether that actually happened.
   let emailedPaymentLink = false;
   if (!canRetry) {
-    emailedPaymentLink = await emailPaymentLinkAndNotify(
-      invoiceId,
-      invoice.invoice_number,
-      result.errorCode ?? result.status,
-    );
+    emailedPaymentLink = await emailPaymentLinkAndNotify(invoiceId, invoice.invoice_number, {
+      reason: result.errorCode ?? result.status,
+    });
   }
 
   return { ...result, emailedPaymentLink };
@@ -464,10 +459,6 @@ export async function processAutoBillRetries(): Promise<{
 /** The SEPA failure code for a mandate the customer revoked at their bank. */
 export const MANDATE_REVOKED_CODES = new Set(["debit_not_authorized"]);
 
-const REVOKED_MANDATE_MESSAGE =
-  "Your SEPA Direct Debit mandate was cancelled at your bank, so this invoice could not be collected. " +
-  "Please pay it with the link below. To have future invoices collected automatically again, tick the box to save your payment details when you pay.";
-
 /**
  * A bank debit failed after it was accepted. A revoked mandate is forgotten
  * and the customer is asked to set up a new one (never retried); any other
@@ -491,7 +482,9 @@ export async function reportDebitFailure(
     const sent = await sendInvoiceEmail(invoiceId, {
       attachEinvoice: true,
       skipInvalidEinvoice: true,
-      ...(revoked ? { message: REVOKED_MANDATE_MESSAGE } : {}),
+      ...(revoked
+        ? { message: mandateRevokedNote(emailFormats(invoice, getAllSettings()).locale) }
+        : {}),
     });
     emailed = sent.success;
     if (!sent.success) error = sent.error;
@@ -502,9 +495,7 @@ export async function reportDebitFailure(
   await notifyFailure(
     invoiceId,
     invoice.invoice_number,
-    revoked
-      ? "the customer revoked their SEPA Direct Debit mandate"
-      : `the direct debit failed (${code})`,
+    revoked ? { reason: "mandate_revoked" } : { reason: "debit_failed", error: code },
     "declined",
     { emailed, error },
   );
@@ -570,7 +561,11 @@ export async function settleAutoBillIntent(
       await notifyFailure(
         invoiceId,
         invoice?.invoice_number ?? invoiceId,
-        `debit collected but not recorded (${recorded.error ?? "unknown error"}), reference ${intent.id}`,
+        {
+          reason: "debit_not_recorded",
+          reference: intent.id,
+          error: recorded.error ?? "unknown error",
+        },
         "capture_unrecorded",
       );
       return false;

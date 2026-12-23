@@ -1187,40 +1187,395 @@ This link expires in 1 hour. If you didn't request a reset, you can safely ignor
   return { subject, html, text };
 }
 
+/** The email about an opened invoice, with {customer} and {number} to fill in. */
+const VIEWED_TEXTS: Record<
+  string,
+  {
+    subject: string;
+    kind: string;
+    heading: string;
+    body: string;
+    /** Who opened it, for a customer without a name. */
+    somebody: string;
+    open: string;
+    reason: string;
+  }
+> = {
+  en: {
+    subject: "Invoice {number} was viewed by {customer}",
+    kind: "Read receipt",
+    heading: "Invoice viewed",
+    body: "{customer} just opened invoice {number}.",
+    somebody: "your customer",
+    open: "Open invoice",
+    reason: `You're receiving this because "notify on invoice view" is enabled in your settings.`,
+  },
+  tr: {
+    subject: "{customer}, {number} numaralı faturayı görüntüledi",
+    kind: "Okundu bilgisi",
+    heading: "Fatura görüntülendi",
+    body: "{customer}, {number} numaralı faturayı az önce açtı.",
+    somebody: "Müşteriniz",
+    open: "Faturayı aç",
+    reason:
+      "Bu e-postayı, ayarlarınızda görüntülenen faturalar için e-posta bildirimi açık olduğu için alıyorsunuz.",
+  },
+  de: {
+    subject: "{customer} hat die Rechnung {number} angesehen",
+    kind: "Lesebestätigung",
+    heading: "Rechnung angesehen",
+    body: "{customer} hat gerade die Rechnung {number} geöffnet.",
+    somebody: "Ihr Kunde",
+    open: "Rechnung öffnen",
+    reason:
+      "Sie erhalten diese E-Mail, weil E-Mails zu angesehenen Rechnungen in Ihren Einstellungen eingeschaltet sind.",
+  },
+  es: {
+    subject: "{customer} ha visto la factura {number}",
+    kind: "Confirmación de lectura",
+    heading: "Factura vista",
+    body: "{customer} acaba de abrir la factura {number}.",
+    somebody: "Su cliente",
+    open: "Abrir factura",
+    reason:
+      "Recibe este correo porque los avisos sobre facturas vistas están activados en su configuración.",
+  },
+  fr: {
+    subject: "{customer} a consulté la facture {number}",
+    kind: "Accusé de lecture",
+    heading: "Facture consultée",
+    body: "{customer} vient d'ouvrir la facture {number}.",
+    somebody: "Votre client",
+    open: "Ouvrir la facture",
+    reason:
+      "Vous recevez cet e-mail parce que les e-mails sur les factures consultées sont activés dans vos paramètres.",
+  },
+};
+
 interface InvoiceViewedContext {
   company_name: string;
   invoice_number: string;
-  customer_name: string;
+  /** Null when the customer has no name. */
+  customer_name: string | null;
   /** The invoice in the app, when the server knows its public address. */
   invoice_url?: string | null;
+  /** The workspace's language. */
+  locale?: string | null;
 }
 
-/** Notify the business that a client opened an invoice's public link. */
+/** Tells the business, in its own language, that a client opened an invoice's public link. */
 export function invoiceViewedEmail(ctx: InvoiceViewedContext): RenderedEmail {
-  const subject = `Invoice ${ctx.invoice_number} was viewed by ${ctx.customer_name}`;
-  const reason = `You're receiving this because "notify on invoice view" is enabled in your settings.`;
+  const lang = emailLanguage(ctx.locale);
+  const L = VIEWED_TEXTS[lang];
+  const values = { customer: ctx.customer_name || L.somebody, number: ctx.invoice_number };
+  const subject = fill(L.subject, values);
+  const sentence = fill(L.body, values);
 
-  const body = [
-    eyebrow("Read receipt"),
-    heading("Invoice viewed"),
-    paragraph(
-      `${strong(esc(ctx.customer_name))} just opened invoice ${strong(esc(ctx.invoice_number))}.`,
-    ),
-    button("Open invoice", ctx.invoice_url),
-    note(esc(reason), { space: 0 }),
-  ].join("");
   const html = emailDocument({
+    lang,
     title: subject,
-    preheader: `${ctx.customer_name} just opened invoice ${ctx.invoice_number}.`,
+    preheader: sentence,
     header: inkvoiceHeader({ context: esc(ctx.company_name), mark: mark() }),
-    body,
+    body: [
+      eyebrow(esc(L.kind)),
+      heading(esc(L.heading)),
+      paragraph(
+        fill(esc(L.body), {
+          customer: strong(esc(values.customer)),
+          number: strong(esc(values.number)),
+        }),
+      ),
+      button(esc(L.open), ctx.invoice_url),
+      note(esc(L.reason), { space: 0 }),
+    ].join(""),
   });
 
   const text = [
-    "Invoice viewed",
-    `${ctx.customer_name} just opened invoice ${ctx.invoice_number}.`,
-    ctx.invoice_url ? `Open invoice: ${ctx.invoice_url}` : "",
-    reason,
+    L.heading,
+    sentence,
+    ctx.invoice_url ? `${L.open}: ${ctx.invoice_url}` : "",
+    L.reason,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return { subject, html, text };
+}
+
+/** Why an automatic charge went wrong, where the app itself knows the reason. */
+export type AutoBillReason =
+  | "no_saved_method"
+  | "gateway_cannot_auto_bill"
+  | "gateway_disabled"
+  | "already_settled"
+  | "not_recorded"
+  | "mandate_revoked"
+  | "debit_failed"
+  | "debit_not_recorded";
+
+/**
+ * The email about an automatic charge that went wrong, with {number}, {reason},
+ * {reference} and {error} to fill in. The reasons complete the sentence they
+ * stand in, between brackets.
+ */
+const AUTO_BILL_TEXTS: Record<
+  string,
+  {
+    kind: string;
+    /** The card was not charged. */
+    declined: { subject: string; heading: string; body: string };
+    /** The customer got a payment link instead, or did not. */
+    link_sent: string;
+    link_failed: string;
+    /** The card was charged, and the invoice does not show it. */
+    unrecorded: { subject: string; heading: string; body: string; next: string };
+    reasons: Record<AutoBillReason, string>;
+    open: string;
+    why: string;
+  }
+> = {
+  en: {
+    kind: "Auto-billing",
+    declined: {
+      subject: "Auto-billing failed for invoice {number}",
+      heading: "Auto-billing failed",
+      body: "The saved card for invoice {number} could not be charged ({reason}).",
+    },
+    link_sent: "The customer has been emailed a payment link.",
+    link_failed:
+      "The customer could NOT be emailed a payment link{error}, reach out to them directly.",
+    unrecorded: {
+      subject: "Auto-billing captured a payment that needs reconciliation, invoice {number}",
+      heading: "Payment needs reconciliation",
+      body: "The saved card for invoice {number} was charged ({reason}), but Inkvoice could not record the payment.",
+      next: "Reconcile it at the payment provider manually, a refund may be required.",
+    },
+    reasons: {
+      no_saved_method: "no saved payment method on file",
+      gateway_cannot_auto_bill: "the saved payment gateway cannot auto-bill",
+      gateway_disabled: "the payment gateway is disabled in Settings",
+      already_settled:
+        "refund required, reference {reference} charged after the invoice was already settled elsewhere",
+      not_recorded: "charge captured but not recorded ({error}), reference {reference}",
+      mandate_revoked: "the customer revoked their SEPA Direct Debit mandate",
+      debit_failed: "the direct debit failed ({error})",
+      debit_not_recorded: "debit collected but not recorded ({error}), reference {reference}",
+    },
+    open: "Open invoice",
+    why: "You're receiving this because emails about failed automatic payments are on in your settings.",
+  },
+  tr: {
+    kind: "Otomatik ödeme",
+    declined: {
+      subject: "{number} numaralı faturanın otomatik ödemesi başarısız oldu",
+      heading: "Otomatik ödeme başarısız oldu",
+      body: "{number} numaralı fatura için kayıtlı ödeme yönteminden tahsilat yapılamadı ({reason}).",
+    },
+    link_sent: "Müşteriye e-posta ile ödeme bağlantısı gönderildi.",
+    link_failed:
+      "Müşteriye ödeme bağlantısı GÖNDERİLEMEDİ{error}. Lütfen müşteriyle doğrudan iletişime geçin.",
+    unrecorded: {
+      subject: "{number} numaralı fatura: tahsil edilen ödeme faturaya kaydedilemedi",
+      heading: "Ödemeyi kontrol etmeniz gerekiyor",
+      body: "{number} numaralı fatura için kayıtlı ödeme yönteminden tahsilat yapıldı ({reason}), ancak Inkvoice ödemeyi kaydedemedi.",
+      next: "Lütfen ödemeyi ödeme sağlayıcınızda kontrol edin. İade gerekebilir.",
+    },
+    reasons: {
+      no_saved_method: "kayıtlı ödeme yöntemi yok",
+      gateway_cannot_auto_bill: "kayıtlı ödeme sağlayıcısı otomatik tahsilatı desteklemiyor",
+      gateway_disabled: "ödeme sağlayıcısı Ayarlar'da kapalı",
+      already_settled:
+        "iade gerekli, {reference} referanslı tahsilat fatura başka yoldan ödendikten sonra yapıldı",
+      not_recorded: "tahsilat yapıldı ancak kaydedilmedi ({error}), referans {reference}",
+      mandate_revoked: "müşteri SEPA otomatik ödeme yetkisini iptal etti",
+      debit_failed: "banka hesabından tahsilat başarısız oldu ({error})",
+      debit_not_recorded:
+        "banka hesabından tahsilat yapıldı ancak kaydedilmedi ({error}), referans {reference}",
+    },
+    open: "Faturayı aç",
+    why: "Bu e-postayı, ayarlarınızda başarısız otomatik ödemeler için e-posta bildirimi açık olduğu için alıyorsunuz.",
+  },
+  de: {
+    kind: "Automatische Zahlung",
+    declined: {
+      subject: "Automatische Zahlung der Rechnung {number} fehlgeschlagen",
+      heading: "Automatische Zahlung fehlgeschlagen",
+      body: "Die Rechnung {number} konnte nicht über die gespeicherte Zahlungsart eingezogen werden ({reason}).",
+    },
+    link_sent: "Der Kunde hat per E-Mail einen Zahlungslink erhalten.",
+    link_failed:
+      "Dem Kunden konnte KEIN Zahlungslink per E-Mail geschickt werden{error}. Bitte wenden Sie sich direkt an ihn.",
+    unrecorded: {
+      subject: "Rechnung {number}: eingezogene Zahlung konnte nicht erfasst werden",
+      heading: "Zahlung muss abgeglichen werden",
+      body: "Die Rechnung {number} wurde über die gespeicherte Zahlungsart eingezogen ({reason}), aber Inkvoice konnte die Zahlung nicht erfassen.",
+      next: "Bitte gleichen Sie die Zahlung bei Ihrem Zahlungsanbieter ab. Möglicherweise ist eine Rückerstattung nötig.",
+    },
+    reasons: {
+      no_saved_method: "keine gespeicherte Zahlungsart vorhanden",
+      gateway_cannot_auto_bill:
+        "der gespeicherte Zahlungsanbieter unterstützt keine automatischen Zahlungen",
+      gateway_disabled: "der Zahlungsanbieter ist in den Einstellungen ausgeschaltet",
+      already_settled:
+        "Rückerstattung nötig, Referenz {reference} wurde belastet, als die Rechnung schon auf anderem Weg bezahlt war",
+      not_recorded: "Zahlung eingezogen, aber nicht erfasst ({error}), Referenz {reference}",
+      mandate_revoked: "der Kunde hat sein SEPA-Lastschriftmandat widerrufen",
+      debit_failed: "die Lastschrift ist fehlgeschlagen ({error})",
+      debit_not_recorded:
+        "Lastschrift eingezogen, aber nicht erfasst ({error}), Referenz {reference}",
+    },
+    open: "Rechnung öffnen",
+    why: "Sie erhalten diese E-Mail, weil E-Mails zu fehlgeschlagenen automatischen Zahlungen in Ihren Einstellungen eingeschaltet sind.",
+  },
+  es: {
+    kind: "Cobro automático",
+    declined: {
+      subject: "El cobro automático de la factura {number} ha fallado",
+      heading: "Cobro automático fallido",
+      body: "No se ha podido cobrar la factura {number} con la forma de pago guardada ({reason}).",
+    },
+    link_sent: "El cliente ha recibido por correo un enlace de pago.",
+    link_failed:
+      "NO se ha podido enviar al cliente un enlace de pago por correo{error}. Póngase en contacto con el cliente directamente.",
+    unrecorded: {
+      subject: "Factura {number}: un pago cobrado no se ha podido registrar",
+      heading: "Hay que conciliar un pago",
+      body: "Se ha cobrado la factura {number} con la forma de pago guardada ({reason}), pero Inkvoice no ha podido registrar el pago.",
+      next: "Concilie el pago en su proveedor de pagos. Puede ser necesario un reembolso.",
+    },
+    reasons: {
+      no_saved_method: "no hay ninguna forma de pago guardada",
+      gateway_cannot_auto_bill: "la pasarela de pago guardada no admite cobros automáticos",
+      gateway_disabled: "la pasarela de pago está desactivada en Configuración",
+      already_settled:
+        "reembolso necesario, la referencia {reference} se cobró cuando la factura ya estaba pagada por otra vía",
+      not_recorded: "pago cobrado pero no registrado ({error}), referencia {reference}",
+      mandate_revoked: "el cliente ha revocado su mandato de adeudo directo SEPA",
+      debit_failed: "el adeudo directo ha fallado ({error})",
+      debit_not_recorded: "adeudo cobrado pero no registrado ({error}), referencia {reference}",
+    },
+    open: "Abrir factura",
+    why: "Recibe este correo porque los avisos sobre cobros automáticos fallidos están activados en su configuración.",
+  },
+  fr: {
+    kind: "Prélèvement automatique",
+    declined: {
+      subject: "Échec du prélèvement automatique de la facture {number}",
+      heading: "Échec du prélèvement automatique",
+      body: "La facture {number} n'a pas pu être prélevée avec le moyen de paiement enregistré ({reason}).",
+    },
+    link_sent: "Un lien de paiement a été envoyé au client par e-mail.",
+    link_failed:
+      "Le lien de paiement n'a PAS pu être envoyé au client par e-mail{error}. Veuillez contacter le client directement.",
+    unrecorded: {
+      subject: "Facture {number} : un paiement encaissé n'a pas pu être enregistré",
+      heading: "Un paiement est à rapprocher",
+      body: "La facture {number} a été prélevée avec le moyen de paiement enregistré ({reason}), mais Inkvoice n'a pas pu enregistrer le paiement.",
+      next: "Rapprochez ce paiement chez votre prestataire de paiement. Un remboursement peut être nécessaire.",
+    },
+    reasons: {
+      no_saved_method: "aucun moyen de paiement enregistré",
+      gateway_cannot_auto_bill:
+        "le prestataire de paiement enregistré ne permet pas les prélèvements automatiques",
+      gateway_disabled: "le prestataire de paiement est désactivé dans les paramètres",
+      already_settled:
+        "remboursement nécessaire, la référence {reference} a été débitée alors que la facture était déjà réglée par un autre moyen",
+      not_recorded: "paiement encaissé mais non enregistré ({error}), référence {reference}",
+      mandate_revoked: "le client a révoqué son mandat de prélèvement SEPA",
+      debit_failed: "le prélèvement a échoué ({error})",
+      debit_not_recorded:
+        "prélèvement encaissé mais non enregistré ({error}), référence {reference}",
+    },
+    open: "Ouvrir la facture",
+    why: "Vous recevez cet e-mail parce que les e-mails sur les échecs de prélèvement automatique sont activés dans vos paramètres.",
+  },
+};
+
+/** The note above the invoice email of a customer whose SEPA mandate ended at their bank. */
+const MANDATE_REVOKED_NOTES: Record<string, string> = {
+  en: "Your SEPA Direct Debit mandate was cancelled at your bank, so this invoice could not be collected. Please pay it with the link below. To have future invoices collected automatically again, tick the box to save your payment details when you pay.",
+  tr: "SEPA otomatik ödeme yetkiniz bankanızda iptal edildiği için bu fatura tahsil edilemedi. Lütfen aşağıdaki bağlantıdan ödeyin. Sonraki faturaların yeniden otomatik tahsil edilmesi için ödeme sırasında ödeme bilgilerinizi kaydetme kutusunu işaretleyin.",
+  de: "Ihr SEPA-Lastschriftmandat wurde bei Ihrer Bank widerrufen, deshalb konnte diese Rechnung nicht eingezogen werden. Bitte bezahlen Sie sie über den Link unten. Damit künftige Rechnungen wieder automatisch eingezogen werden, setzen Sie beim Bezahlen das Häkchen zum Speichern Ihrer Zahlungsdaten.",
+  es: "Su mandato de adeudo directo SEPA se canceló en su banco, por lo que no se ha podido cobrar esta factura. Páguela con el enlace de abajo. Para que las próximas facturas se cobren de nuevo automáticamente, marque la casilla para guardar sus datos de pago al pagar.",
+  fr: "Votre mandat de prélèvement SEPA a été annulé auprès de votre banque, cette facture n'a donc pas pu être prélevée. Veuillez la régler avec le lien ci-dessous. Pour que les prochaines factures soient de nouveau prélevées automatiquement, cochez la case d'enregistrement de vos données de paiement lors du règlement.",
+};
+
+export function mandateRevokedNote(locale: string | null | undefined): string {
+  return MANDATE_REVOKED_NOTES[emailLanguage(locale)];
+}
+
+/** What went wrong with an automatic charge: one of the app's own reasons, or the provider's code. */
+export interface AutoBillProblem {
+  reason: AutoBillReason | (string & {});
+  /** The charge at the provider. */
+  reference?: string;
+  /** What the provider said, or why the payment could not be recorded. */
+  error?: string;
+}
+
+/** The problem in words; a provider's code, such as "card_declined", stays as it is. */
+export function autoBillReason(problem: AutoBillProblem, locale?: string | null): string {
+  const { reasons } = AUTO_BILL_TEXTS[emailLanguage(locale)];
+  const words = Object.hasOwn(reasons, problem.reason)
+    ? reasons[problem.reason as AutoBillReason]
+    : problem.reason;
+  return fill(words, { reference: problem.reference ?? "", error: problem.error ?? "" });
+}
+
+interface AutoBillFailedContext {
+  company_name: string;
+  invoice_number: string;
+  problem: AutoBillProblem;
+  /**
+   * Whether the customer got the payment link that takes the charge's place,
+   * and if not, why. Left out when the card was charged and only the payment
+   * could not be recorded.
+   */
+  link?: { emailed: boolean; error?: string };
+  /** The invoice in the app, when the server knows its public address. */
+  invoice_url?: string | null;
+  /** The workspace's language. */
+  locale?: string | null;
+}
+
+/** Tells the business, in its own language, that an automatic charge needs its attention. */
+export function autoBillFailedEmail(ctx: AutoBillFailedContext): RenderedEmail {
+  const lang = emailLanguage(ctx.locale);
+  const L = AUTO_BILL_TEXTS[lang];
+  const words = ctx.link ? L.declined : L.unrecorded;
+  const values = { number: ctx.invoice_number, reason: autoBillReason(ctx.problem, lang) };
+  const next = !ctx.link
+    ? L.unrecorded.next
+    : ctx.link.emailed
+      ? L.link_sent
+      : fill(L.link_failed, { error: ctx.link.error ? ` (${ctx.link.error})` : "" });
+  const subject = fill(words.subject, values);
+  const sentence = fill(words.body, values);
+
+  const html = emailDocument({
+    lang,
+    title: subject,
+    preheader: sentence,
+    header: inkvoiceHeader({ context: esc(ctx.company_name), mark: mark() }),
+    body: [
+      eyebrow(esc(L.kind)),
+      heading(esc(words.heading)),
+      paragraph(
+        fill(esc(words.body), {
+          number: strong(esc(values.number)),
+          reason: esc(values.reason),
+        }),
+      ),
+      paragraph(esc(next)),
+      button(esc(L.open), ctx.invoice_url),
+      note(esc(L.why), { space: 0 }),
+    ].join(""),
+  });
+  const text = [
+    words.heading,
+    `${sentence} ${next}`,
+    ctx.invoice_url ? `${L.open}: ${ctx.invoice_url}` : "",
+    L.why,
   ]
     .filter(Boolean)
     .join("\n\n");
