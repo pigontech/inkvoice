@@ -114,6 +114,31 @@ The built-in templates print them. A template you edited or made yourself prints
 their text, and with the amount of a subtotal in the column of the line total.
 [Template Variables](../TEMPLATE_VARIABLES.md#line-items) shows how to give each kind its own look.
 
+### Bold, links and lists
+
+Turn on **Markdown in descriptions, notes and payment terms** under **Settings → Invoicing → Text
+formatting**, and these signs format the text of every kind of line, the notes and the payment terms:
+
+| You type | It prints |
+|----------|-----------|
+| `**bold**` or `__bold__` | **bold** |
+| `*italic*` or `_italic_` | *italic* |
+| `[our terms](https://example.com/terms)` | a link, to an `https`, `http` or `mailto` address |
+| `- first` and `- second` on lines of their own | a list |
+| `1. first` and `2. second` on lines of their own | a numbered list |
+
+Signs inside a word or a number stay as they are, as in `A_1_B` or `2*3*4`, and so does HTML. A backslash
+before a sign prints the sign itself: `\*`. Anything else, such as headings and images, prints as you typed
+it.
+
+The setting is off at first. It goes for drafts and for everything you send from then on. What has already
+gone out stays as it was, also when you turn the setting off again. Texts without room for formatting have
+the words without the signs: e-invoices, the accounting export and reports. The fields you type in and the
+search have the text as typed.
+
+The built-in templates and the online page print the formatting. A template you edited or made yourself
+prints the signs until you give it the [variables for it](../TEMPLATE_VARIABLES.md#text-with-markdown).
+
 ### More than one tax on a line
 
 Where a sale carries two taxes, such as GST and QST in Quebec, add each one under

@@ -111,6 +111,11 @@ included). The tax is then taken out of the lines, so the invoice total is the
 gross amount sent, and the lines are stored and returned with their net unit
 prices (up to six decimals). The invoice keeps `prices_include_tax: 1`.
 
+`description`, `notes` and `payment_terms` are returned as typed. `markdown`, which can't be set, says
+whether they are printed as [Markdown](../features/invoices.md#bold-links-and-lists): `1` or `0`. A draft
+follows the setting `markdown_enabled`, an issued invoice keeps what it went out with. In the list of
+invoices it is `null` on a draft.
+
 ### Headings, texts and subtotals
 
 An entry of `items` can have a `kind`: `item` (the default), `heading`, `text` or `subtotal`. The other

@@ -27,7 +27,7 @@ quote starts with, as stored. It returns `currency`, `base_currency`,
 `exchange_rate_auto_fetch`, `locale`, `date_format`, `number_format`,
 `fiscal_year_start_month`, `prices_include_tax`, `default_payment_terms`,
 `default_notes`, `default_quote_validity_days`, `default_quote_notes`,
-`payment_confirmation_enabled` and `company_country`. One that was never set is left out.
+`payment_confirmation_enabled`, `markdown_enabled` and `company_country`. One that was never set is left out.
 `email_configured` (`"true"` or `"false"`) says whether the server can send
 email.
 
@@ -136,6 +136,13 @@ It applies to the pattern saved in the same request, and only while the text
 before the sequence stays the same, so a pattern with `{YYYY}` starts over at 1
 in the next year. A value below the minimum, or for a pattern without `{SEQ}`,
 is rejected with `400`. Sending the current value changes nothing.
+
+### Text formatting
+
+`markdown_enabled` (`"true"` or `"false"`) prints the descriptions, notes and
+payment terms of invoices and quotes as
+[Markdown](../features/invoices.md#bold-links-and-lists). Off when never saved.
+It goes for drafts and for what is issued from then on.
 
 ### Quote defaults
 

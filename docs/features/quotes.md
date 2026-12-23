@@ -25,7 +25,8 @@ Draft → Sent → Accepted → Converted to Invoice
 
 Click **New quote** on the Quotes page. The form works like the invoice form: pick a customer,
 add items, with [headings, texts and subtotals](./invoices.md#headings-texts-and-subtotals) between them
-if you like, and choose how long the quote is valid (no end date, 14 to 90 days, or a date you
+if you like, with [bold text, links and lists](./invoices.md#bold-links-and-lists) when you turned
+that on, and choose how long the quote is valid (no end date, 14 to 90 days, or a date you
 pick). A new quote starts with the validity and note set under **Settings › Invoicing › Quote
 defaults**. The quote saves itself as a draft once it has a customer and an item, with a live preview
 beside the form. **Send quote** emails it to the customer, and **Discard** deletes a new draft.

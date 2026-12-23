@@ -93,6 +93,10 @@ can't be set: the language the quote was sent or published in, `null` before tha
 Updating the quote sets it again. A quote that went out before Inkvoice 0.8.0 has
 `none` and keeps the words its template had then.
 
+`markdown` says whether the descriptions and notes are printed as Markdown,
+[as on invoices](./invoices.md#create-invoice). It is kept from when the quote
+was sent or published, and updating the quote sets it again.
+
 Unit prices are net unless the body sets `prices_include_tax: true`; the lines
 are stored net either way, as on invoices.
 

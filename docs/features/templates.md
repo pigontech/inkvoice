@@ -11,7 +11,8 @@ for any other. A document's own language comes first, then the customer's, then 
 **Region** setting. DIN 5008 is a German layout: it is in German when neither the document nor the
 customer has a language. The tax has the name it has in your country, such as VAT, GST or sales tax. To
 have another one, such as IGIC, type it under **Settings → Tax → Tax label**. Item texts, notes and terms
-you typed stay as you wrote them.
+you typed stay as you wrote them, or are formatted when you turned on
+[Markdown](./invoices.md#bold-links-and-lists).
 
 An issued invoice keeps the language it went out in, also when you change the customer's later. A quote
 keeps it until you edit it. What went out before Inkvoice 0.8.0 keeps its language: English,
@@ -55,8 +56,8 @@ Templates receive the full invoice data as Mustache variables:
 | `tax_total` | Total tax amount |
 | `discount_amount` | Discount amount |
 | `total` | Final total |
-| `notes` | Invoice notes |
-| `payment_terms` | Payment terms |
+| `notes`, `notes_html` | Invoice notes as typed, and [with their Markdown](../TEMPLATE_VARIABLES.md#text-with-markdown) |
+| `payment_terms`, `payment_terms_html` | Payment terms, the same two ways |
 | `currency` | Currency code |
 | `labels.title`, `labels.bill_to`, ... | The words of the built-in templates, in the document's language |
 | `document_title` | `Quote` or `Credit note` in English, empty on an invoice |
@@ -64,7 +65,7 @@ Templates receive the full invoice data as Mustache variables:
 | `corrected_invoice.number`, `corrected_invoice.date` | The invoice a credit note corrects |
 | `lines` | Every line of the table in order (use Mustache section syntax to loop) |
 | `lines[].is_item`, `is_heading`, `is_text`, `is_subtotal` | What the line is, see [Template Variables](../TEMPLATE_VARIABLES.md#line-items) |
-| `lines[].description` | Description of an item, or the text of any other line |
+| `lines[].description`, `lines[].description_html` | Description of an item, or the text of any other line, the same two ways |
 | `lines[].quantity` | Quantity |
 | `lines[].unit_price` | Unit price |
 | `lines[].formatted_unit_price` | The same with its currency and up to six decimals |

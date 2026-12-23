@@ -34,7 +34,9 @@ These tokens are available to anything rendered by `pdf.service.ts` (the PDF rou
 | `{{#corrected_invoice}}` | section       | The invoice a credit note corrects. Inside: `{{corrected_invoice.number}}`, `{{corrected_invoice.date}}` (already formatted) and `{{corrected_invoice.dated}}` (the date as it follows the number: `dated 01.12.2026`). Absent on invoices and quotes, and on a credit note without an invoice, such as an imported one. |
 | `{{currency}}`         | string          | ISO 4217 code (`USD`, `EUR`, …).                                                            |
 | `{{payment_terms}}`    | string \| null  | Free-form. Presets (`Net 30`, `Due on receipt`) print in the invoice's language.            |
+| `{{{payment_terms_html}}}` | string \| null | The same [with its Markdown](#text-with-markdown).                                       |
 | `{{notes}}`            | string \| null  | Free-form footer notes. May contain line breaks: give its element `white-space: pre-line` to show them. |
+| `{{{notes_html}}}`     | string \| null  | The same [with its Markdown](#text-with-markdown).                                          |
 
 This is how the built-in templates name the document, in the customer's language, and leave out of a
 credit note what asks for money:
@@ -253,6 +255,7 @@ tokens for quantity, unit, price, tax and total are empty, only a subtotal has i
 | `{{#is_item}}`, `{{#is_heading}}`, `{{#is_text}}`, `{{#is_subtotal}}` | What the line is. |
 | `{{formatted_subtotal}}`       | On a subtotal: what the items above it add up to, since the last heading or subtotal. Anywhere else in the table this is the subtotal of the document. |
 | `{{description}}`              | Free text from the line item, the text of a heading or the name of a subtotal. May contain line breaks: give its cell `white-space: pre-line` to show them. |
+| `{{{description_html}}}`       | The same [with its Markdown](#text-with-markdown).   |
 | `{{quantity}}`                 | Number — format yourself if needed.                  |
 | `{{unit}}`                     | The unit in the document's language: `piece`, `hour`, `day` in English, `Stück`, `Stunde`, `Tag` in German. A unit you added prints as you typed it. |
 | `{{unit_price}}`               | Raw number.                                          |
@@ -262,6 +265,25 @@ tokens for quantity, unit, price, tax and total are empty, only a subtotal has i
 | `{{tax_rate}}`                 | Number (e.g. `20` for 20%). On a line with a combined tax, the label without its last `%` (`GST 5% + QST 9.975`), so an older template that prints `{{tax_rate}}%` still names each tax. |
 | `{{line_total}}`               | Raw number.                                          |
 | `{{formatted_line_total}}`     | Pre-formatted with currency.                         |
+
+### Text with Markdown
+
+With [Markdown](./features/invoices.md#bold-links-and-lists) turned on, descriptions, notes and payment
+terms can have bold and italic words, links and lists. `{{{description_html}}}`, `{{{notes_html}}}` and
+`{{{payment_terms_html}}}` print them. They need three braces, because they are HTML: `strong`, `em`, `a`,
+`ul`, `ol`, `li` and `br`, and nothing else. Everything the user typed in them is escaped, HTML too, so
+three braces are safe here. On a document without Markdown they have the text as typed, escaped, so one
+template does for both:
+
+```mustache
+<td style="white-space: pre-line">{{{description_html}}}</td>
+
+{{#notes}}<div style="white-space: pre-line">{{{notes_html}}}</div>{{/notes}}
+```
+
+A list is not allowed inside a `<p>`, so take a `<div>`. `{{description}}`, `{{notes}}` and
+`{{payment_terms}}` stay the text as typed: a template of your own that has them goes on printing what it
+did, with the signs.
 
 ### Merged drafts
 
