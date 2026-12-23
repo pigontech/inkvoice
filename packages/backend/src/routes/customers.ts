@@ -13,6 +13,7 @@ import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
 import { isAddressList, isEmailAddress, MAX_EXTRA_EMAILS } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { customersHaveOwnSequence, numberSequence } from "../utils/invoice-number";
 import { publicOrigin } from "../utils/public-origin";
 
 const customers = new Hono();
@@ -70,6 +71,20 @@ customers.get("/export/csv", requirePermission("customers", "export"), (c) => {
   const headers = csvHeaders(`customers-${todayIso()}.csv`);
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
   return c.body(buildCsv(rows, customerCsvColumns));
+});
+
+// The number the next invoice to a customer of this name gets (or would get at
+// `next`), for the customer form. null when the pattern has no sequence per customer.
+customers.get("/number-preview", requirePermission("customers", "read"), (c) => {
+  const next = c.req.query("next");
+  if (next !== undefined && (!/^\d{1,9}$/.test(next) || Number(next) < 1)) {
+    return c.json({ success: false, error: "next must be a whole number from 1" }, 400);
+  }
+  const name = (c.req.query("name") ?? "").slice(0, 255);
+  const data = customersHaveOwnSequence()
+    ? numberSequence("invoice", undefined, next === undefined ? undefined : Number(next), name)
+    : null;
+  return c.json({ success: true, data });
 });
 
 customers.get("/:id", requirePermission("customers", "read"), (c) => {
@@ -180,6 +195,9 @@ const customerSchema = z.object({
       `Enter up to ${MAX_EXTRA_EMAILS + 1} email addresses, separated by commas`,
     )
     .nullish(),
+  // The sequence the customer's next invoice takes. An omitted field keeps
+  // what is set, null goes back to the usual sequence.
+  invoice_number_next: z.number().int().min(1).max(999_999_999).nullish(),
   tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
 });
 

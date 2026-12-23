@@ -3,6 +3,7 @@ import { api, type NumberKind, type NumberPreview } from "@/api/client";
 import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
+import { countsPerCustomer, isSequence } from "@/lib/number-pattern";
 
 /** The pattern rendered in the browser, at sequence `next`: shown until the server's preview is in. */
 function localPreview(pattern: string, next: number): string {
@@ -18,8 +19,6 @@ function localPreview(pattern: string, next: number): string {
   result = result.replace("{RAND4}", String(Math.floor(Math.random() * 10000)).padStart(4, "0"));
   return result;
 }
-
-const isSequence = (value: string) => /^\d{1,9}$/.test(value) && Number(value) >= 1;
 
 interface NumberPatternFieldProps {
   kind: NumberKind;
@@ -99,6 +98,9 @@ export function NumberPatternField({
         <p className="text-xs text-muted-foreground">
           {t("settings.preview")} <span className="font-medium text-foreground">{number}</span>
         </p>
+        {kind === "invoice" && countsPerCustomer(pattern) && (
+          <p className="text-xs text-muted-foreground">{t("settings.next_number_per_customer")}</p>
+        )}
       </FormField>
       <FormField label={t("settings.next_number")} error={error}>
         <Input

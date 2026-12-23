@@ -647,6 +647,14 @@ export const api = {
   getCustomerCounts: () =>
     request<{ success: boolean; data: { total: number } }>("/customers/counts"),
   getCustomer: (id: string) => request<{ success: boolean; data: any }>(`/customers/${id}`),
+  /** The next invoice number of a customer with this name; null without a sequence per customer. */
+  previewCustomerNumber: (name: string, next?: string) => {
+    const params = new URLSearchParams({ name });
+    if (next) params.set("next", next);
+    return request<{ success: boolean; data: NumberPreview | null }>(
+      `/customers/number-preview?${params}`,
+    );
+  },
   createCustomer: (data: any) =>
     request<{ success: boolean; data: any }>("/customers", {
       method: "POST",

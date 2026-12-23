@@ -5,6 +5,12 @@ import type { Customer } from "../types/customer";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { parseAddressList, statementRecipients } from "../utils/email-address";
+import {
+  customerInvoiceStart,
+  dropSharedInvoiceStarts,
+  numberSequence,
+  renamedInvoiceStart,
+} from "../utils/invoice-number";
 import { freeCredit } from "./customer-account";
 import { MONEY_KEPT, OPEN_AMOUNT } from "./open-amount";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
@@ -186,7 +192,11 @@ export function getCustomer(id: string):
   };
 }
 
-type CustomerInput = Partial<Customer> & { tags?: string[] };
+type CustomerInput = Partial<Omit<Customer, "invoice_number_start">> & {
+  tags?: string[];
+  /** The sequence their next invoice takes; null goes back to the usual one. */
+  invoice_number_next?: number | null;
+};
 
 /** The extra addresses to store: no repeats, not the main one, null when none are left. */
 function extraEmails(value: string | null | undefined, main: string | undefined | null) {
@@ -194,13 +204,33 @@ function extraEmails(value: string | null | undefined, main: string | undefined 
   return list.filter((a) => a.toLowerCase() !== main?.toLowerCase()).join(", ") || null;
 }
 
+/** The invoice start to store: a new one, or the stored one under the customer's new name. */
+function invoiceNumberStart(
+  data: CustomerInput,
+  existing?: Pick<Customer, "name" | "invoice_number_start">,
+): string | null {
+  const next = data.invoice_number_next;
+  if (next === null) return null;
+  const stored = existing?.invoice_number_start
+    ? renamedInvoiceStart(existing.invoice_number_start, existing.name, data.name!)
+    : null;
+  // The sequence they are at anyway is no start of their own.
+  if (
+    next === undefined ||
+    next === numberSequence("invoice", undefined, undefined, data.name).next
+  )
+    return stored;
+  return customerInvoiceStart(data.name!, next);
+}
+
 export function createCustomer(data: CustomerInput): Customer & { tags: string[] } {
   const db = getDb();
+  const numberStart = invoiceNumberStart(data);
   const id = crypto.randomBytes(16).toString("hex");
 
   db.run(
-    `INSERT INTO customers (id, name, contact_person, email, extra_emails, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency, statement_auto, statement_to)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO customers (id, name, contact_person, email, extra_emails, phone, address_line1, address_line2, city, state, postal_code, country, tax_id, tax_number, einvoice_format, leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme, siren, siret, notes, language, default_template_id, currency, statement_auto, statement_to, invoice_number_start)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       data.name!,
@@ -228,9 +258,11 @@ export function createCustomer(data: CustomerInput): Customer & { tags: string[]
       data.currency || null,
       data.statement_auto ?? 1,
       data.statement_to || null,
+      numberStart,
     ],
   );
 
+  if (data.invoice_number_next && numberStart) dropSharedInvoiceStarts(data.name!, id);
   if (data.tags) setItemTags(id, "customer", data.tags);
 
   return {
@@ -246,11 +278,17 @@ export function updateCustomer(
   const db = getDb();
   const existing = db
     .query(
-      "SELECT id, contact_person, extra_emails, statement_auto, statement_to FROM customers WHERE id = ?",
+      "SELECT id, name, contact_person, extra_emails, statement_auto, statement_to, invoice_number_start FROM customers WHERE id = ?",
     )
     .get(id) as Pick<
     Customer,
-    "id" | "contact_person" | "extra_emails" | "statement_auto" | "statement_to"
+    | "id"
+    | "name"
+    | "contact_person"
+    | "extra_emails"
+    | "statement_auto"
+    | "statement_to"
+    | "invoice_number_start"
   > | null;
   if (!existing) return null;
 
@@ -260,6 +298,7 @@ export function updateCustomer(
   const contactPerson =
     data.contact_person === undefined ? existing.contact_person : data.contact_person || null;
   const extras = data.extra_emails === undefined ? existing.extra_emails : data.extra_emails;
+  const numberStart = invoiceNumberStart(data, existing);
   const statementTo =
     data.statement_to === undefined ? existing.statement_to : data.statement_to || null;
 
@@ -268,7 +307,7 @@ export function updateCustomer(
      city = ?, state = ?, postal_code = ?, country = ?, tax_id = ?, tax_number = ?,
      einvoice_format = ?, leitweg_id = ?, einvoice_receiver_id = ?, einvoice_receiver_scheme = ?,
      siren = ?, siret = ?, notes = ?, language = ?, default_template_id = ?, currency = ?,
-     statement_auto = ?, statement_to = ?, updated_at = datetime('now')
+     statement_auto = ?, statement_to = ?, invoice_number_start = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [
       data.name!,
@@ -296,10 +335,12 @@ export function updateCustomer(
       data.currency || null,
       data.statement_auto ?? existing.statement_auto,
       statementTo,
+      numberStart,
       id,
     ],
   );
 
+  if (data.invoice_number_next && numberStart) dropSharedInvoiceStarts(data.name!, id);
   if (data.tags) setItemTags(id, "customer", data.tags);
 
   return {

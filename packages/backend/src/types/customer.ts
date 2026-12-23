@@ -41,6 +41,8 @@ export interface Customer {
   statement_auto: number;
   /** The addresses statements go to, separated by commas; null means the main one. */
   statement_to: string | null;
+  /** Where their own invoice sequence goes on, as the number it makes ("AWC-1274"). */
+  invoice_number_start: string | null;
   created_at: string;
   updated_at: string;
 }

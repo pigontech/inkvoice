@@ -59,6 +59,12 @@ you used before: enter `457` and the next invoice is `INV-2026-0457`. It can't g
 already in use. Quotes and credit notes have their own patterns and next numbers. With
 `{CUSTOMER}` before the sequence, it is where the sequence of every customer starts.
 
+To continue a different number for each customer, set **Next invoice number** in the customer's
+form, under **Preferences**. Enter `1274` for Acme Widgets Company and their next invoice is
+`AWC-1274`, whatever the settings say. The field shows with `{CUSTOMER}` before `{SEQ}` in the
+invoice pattern. Customers with the same initials share the sequence, so the number you set last
+counts for all of them.
+
 ## Service Date
 
 The date of supply (Leistungsdatum), which German invoices must state (§ 14 Abs. 4 Nr. 6

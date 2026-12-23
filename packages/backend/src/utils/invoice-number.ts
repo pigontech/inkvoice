@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import { getSetting, updateSettings } from "../services/settings.service";
+import { HttpError } from "./http-error";
 
 export function generateDraftNumber(): string {
   return `DRAFT-${crypto.randomBytes(3).toString("hex")}`;
@@ -123,11 +124,40 @@ function startFor(kind: NumberKind, prefix: string): number {
   return digits ? parseInt(digits[0], 10) : 0;
 }
 
+/** The sequence in `start`, a number made of `prefix` and a sequence; null for any other. */
+function sequenceIn(start: string | null, prefix: string): number | null {
+  if (!start?.startsWith(prefix)) return null;
+  const rest = start.slice(prefix.length);
+  return /^\d+$/.test(rest) ? parseInt(rest, 10) : null;
+}
+
+/**
+ * The sequence set on a customer whose invoices are counted under `prefix`.
+ * Customers with the same initials share a sequence, and so its start.
+ */
+function customerStart(prefix: string): number | null {
+  const rows = getDb()
+    .query("SELECT invoice_number_start AS start FROM customers WHERE invoice_number_start LIKE ?")
+    .all(`${prefix}%`) as { start: string }[];
+  const starts = rows.map((row) => sequenceIn(row.start, prefix)).filter((n) => n !== null);
+  return starts.length > 0 ? Math.max(...starts) : null;
+}
+
+/**
+ * The sequence the next document takes: one above the highest in use, or the
+ * start someone set when that is higher. A customer's own start comes before
+ * the one in Settings, which is for every customer.
+ */
+function nextSequence(kind: NumberKind, seq: { prefix: string; startPrefix: string }): number {
+  const start =
+    (kind === "invoice" ? customerStart(seq.prefix) : null) ?? startFor(kind, seq.startPrefix);
+  return Math.max(KINDS[kind].nextSequence(seq.prefix), start);
+}
+
 function renderPattern(kind: NumberKind, pattern: string, customerName?: string | null): string {
   const { text, seq } = renderTokens(pattern, customerName);
   if (!seq) return text;
-  const next = Math.max(KINDS[kind].nextSequence(seq.prefix), startFor(kind, seq.startPrefix));
-  return text.replace(seq.token, padSequence(next, seq.pad));
+  return text.replace(seq.token, padSequence(nextSequence(kind, seq), seq.pad));
 }
 
 // Each takes the customer's name for {CUSTOMER}: null when there is none, left
@@ -155,13 +185,19 @@ export interface NumberSequence {
 
 /**
  * Where the sequence of a kind stands under `pattern` (see numberPattern), and
- * the number it gives at `next`, or at the sequence it is due for.
+ * the number it gives at `next`, or at the sequence it is due for. With a
+ * customer's name, that customer's sequence.
  */
-export function numberSequence(kind: NumberKind, pattern?: string, next?: number): NumberSequence {
-  const { text, seq } = renderTokens(numberPattern(kind, pattern));
+export function numberSequence(
+  kind: NumberKind,
+  pattern?: string,
+  next?: number,
+  customerName?: string | null,
+): NumberSequence {
+  const { text, seq } = renderTokens(numberPattern(kind, pattern), customerName);
   if (!seq) return { number: text, next: null, min: null };
   const min = KINDS[kind].nextSequence(seq.prefix);
-  const sequence = next ?? Math.max(min, startFor(kind, seq.prefix));
+  const sequence = next ?? nextSequence(kind, seq);
   return { number: text.replace(seq.token, padSequence(sequence, seq.pad)), next: sequence, min };
 }
 
@@ -185,6 +221,73 @@ export function setNextSequence(kind: NumberKind, next: number, pattern?: string
   const { seq } = renderTokens(numberPattern(kind, pattern));
   if (!seq) return;
   updateSettings({ [`${kind}_number_start`]: `${seq.prefix}${padSequence(next, seq.pad)}` });
+}
+
+/**
+ * Whether the invoice pattern counts each customer's invoices on their own:
+ * {CUSTOMER} comes before {SEQ}. Random digits there make every number the
+ * first of its sequence, so those have nothing to go on from.
+ */
+export function customersHaveOwnSequence(): boolean {
+  const [head, tail] = numberPattern("invoice").split(/\{SEQ\d*\}/);
+  return tail !== undefined && head.includes("{CUSTOMER}") && !head.includes("{RAND4}");
+}
+
+/**
+ * The start to store for a customer so that their next invoice takes sequence
+ * `next`. Throws a 400 when it can't.
+ */
+export function customerInvoiceStart(name: string, next: number): string {
+  const { seq } = renderTokens(numberPattern("invoice"), name);
+  if (!seq || !customersHaveOwnSequence()) {
+    throw new HttpError(
+      400,
+      "invoice_number_next can't be set: the invoice number pattern needs {CUSTOMER} before {SEQ}",
+    );
+  }
+  const min = getNextSequenceNumber(seq.prefix);
+  if (next < min) {
+    throw new HttpError(
+      400,
+      `invoice_number_next must be at least ${min}, lower numbers are already in use`,
+    );
+  }
+  return `${seq.prefix}${padSequence(next, seq.pad)}`;
+}
+
+/**
+ * A start just set for `customerId` is the one of its sequence, so customers
+ * with the same initials let go of theirs: a higher one would win over it.
+ */
+export function dropSharedInvoiceStarts(name: string, customerId: string): void {
+  const { seq } = renderTokens(numberPattern("invoice"), name);
+  if (!seq) return;
+  const db = getDb();
+  const others = db
+    .query(
+      "SELECT id, invoice_number_start AS start FROM customers WHERE id != ? AND invoice_number_start LIKE ?",
+    )
+    .all(customerId, `${seq.prefix}%`) as { id: string; start: string }[];
+  for (const { id, start } of others) {
+    if (sequenceIn(start, seq.prefix) === null) continue;
+    db.run("UPDATE customers SET invoice_number_start = NULL WHERE id = ?", [id]);
+  }
+}
+
+/**
+ * The start of a customer who is renamed. New initials are a new sequence, so a
+ * start that no invoice has taken yet moves there; one in use has done its work.
+ */
+export function renamedInvoiceStart(start: string, from: string, to: string): string | null {
+  const pattern = numberPattern("invoice");
+  const before = renderTokens(pattern, from).seq;
+  const after = renderTokens(pattern, to).seq;
+  if (!before || !after || before.prefix === after.prefix) return start;
+  const next = sequenceIn(start, before.prefix);
+  const waiting = next !== null && next >= getNextSequenceNumber(before.prefix);
+  return waiting && next >= getNextSequenceNumber(after.prefix)
+    ? `${after.prefix}${padSequence(next, after.pad)}`
+    : null;
 }
 
 // Both lookups take the already-rendered prefix (everything left of {SEQ}) and

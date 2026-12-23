@@ -91,6 +91,29 @@ leaving it out keeps it too. It is returned as `1` or `0`.
 stored ones; `null` or an empty string goes back to the main address. A picked
 address the customer no longer has gives way to the main one.
 
+### Next invoice number
+
+With `{CUSTOMER}` before `{SEQ}` in the invoice number pattern, every customer
+has a sequence of their own. `invoice_number_next` in the body of a create or an
+update sets where it goes on: a whole number from 1, not below a number in use.
+Leaving it out keeps what is set, and `null` goes back to the
+[next number in the settings](./settings.md#number-preview). A pattern without a
+sequence per customer answers `400`.
+
+The customer has it as `invoice_number_start`, the whole number it gives, such
+as `AWC-1274`. To see the number before you save:
+
+```
+GET /api/v1/customers/number-preview?name=Acme%20Widgets%20Company&next=1274
+```
+
+```json
+{ "success": true, "data": { "number": "AWC-1274", "next": 1274, "min": 1 } }
+```
+
+Without `next` it is the number the customer's next invoice gets. `data` is
+`null` for a pattern without a sequence per customer.
+
 ## Delete Customer
 
 ```

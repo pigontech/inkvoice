@@ -1741,6 +1741,16 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "users", "language", "TEXT");
     },
   },
+  {
+    version: 56,
+    name: "customer_invoice_number_start",
+    up: (db) => {
+      // Where a customer's own invoice sequence goes on, stored as the number
+      // it makes, like the invoice_number_start setting. Only for a pattern
+      // with {CUSTOMER} before {SEQ}.
+      addColumnIfMissing(db, "customers", "invoice_number_start", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

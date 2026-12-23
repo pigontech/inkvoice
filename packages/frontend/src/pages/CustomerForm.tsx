@@ -3,6 +3,10 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import {
+  NextInvoiceNumberField,
+  useNextInvoiceNumber,
+} from "@/components/customers/NextInvoiceNumberField";
 import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
@@ -128,8 +132,11 @@ export default function CustomerForm({ onSave }: Props) {
     currency: "",
     statement_auto: true,
     statement_to: "",
+    // The sequence typed for the next invoice; null leaves it as it is.
+    invoice_number_next: null as string | null,
     tags: [] as string[],
   });
+  const nextNumber = useNextInvoiceNumber(form.name, form.invoice_number_next);
 
   const { dirty, markSaved } = useDirty(form);
 
@@ -204,6 +211,7 @@ export default function CustomerForm({ onSave }: Props) {
           currency: d.currency || "",
           statement_auto: d.statement_auto !== 0,
           statement_to: d.statement_to || "",
+          invoice_number_next: null,
           tags: d.tags || [],
         };
         setForm(loaded);
@@ -235,10 +243,15 @@ export default function CustomerForm({ onSave }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateAll(form)) return;
+    if (!validateAll(form) || nextNumber.error) return;
     setLoading(true);
     const statementTo = statements.picked.join(", ");
-    const data = { ...form, statement_to: statementTo === form.email ? null : statementTo };
+    const data = {
+      ...form,
+      statement_to: statementTo === form.email ? null : statementTo,
+      invoice_number_next:
+        form.invoice_number_next === null ? undefined : Number(form.invoice_number_next),
+    };
     try {
       if (isEdit) {
         await api.updateCustomer(id, data);
@@ -324,6 +337,15 @@ export default function CustomerForm({ onSave }: Props) {
               ))}
             </NativeSelect>
           </FormField>
+
+          {nextNumber.preview && (
+            <NextInvoiceNumberField
+              preview={nextNumber.preview}
+              error={nextNumber.error}
+              value={form.invoice_number_next}
+              onChange={(value) => setForm((f) => ({ ...f, invoice_number_next: value }))}
+            />
+          )}
 
           <label className="flex items-start gap-2 text-sm">
             <Checkbox
