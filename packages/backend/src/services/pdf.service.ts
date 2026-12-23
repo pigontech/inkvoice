@@ -21,6 +21,7 @@ import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
+import { creditedAmount } from "./open-amount";
 import { listPayments, type Payment, paidAtIssue } from "./payment.service";
 import { getQuote } from "./quote.service";
 import { getAllSettings } from "./settings.service";
@@ -267,9 +268,7 @@ function atIssue(invoice: InvoiceWithItems): InvoiceWithItems & { payments: Paym
   if (status !== "draft" && status !== "voided") {
     status = settled <= 0 ? "sent" : open > 0 ? "partially_paid" : "paid";
   }
-  // The code to pay with asks for what is open today, or it isn't there.
-  const open_amount = open === invoice.open_amount ? open : 0;
-  return { ...invoice, ...paid, status, write_off: null, open_amount };
+  return { ...invoice, ...paid, status, write_off: null, open_amount: open };
 }
 
 export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boolean } = {}) {
@@ -305,6 +304,9 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     0,
     round2(invoice.total - amountPaid - cashDiscountApplied - smallDifference),
   );
+  // What credit notes take off that balance. One for more than was open, such as
+  // on a paid invoice, takes off no more: the rest is the customer's credit.
+  const credited = options.asIssued ? 0 : Math.min(creditedAmount(invoiceId), balanceDue);
   const status = statusForCustomer(invoice);
 
   const date = (day: string) => formatDateStr(day, dateFormat, localeOverride);
@@ -379,12 +381,11 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     },
     watermark: buildWatermarkContext(settings, status),
     qr: buildQrContext(settings, invoice.share_token, "invoice"),
-    // Unlike the printed totals, it follows a credit note sent later: what is
-    // scanned is what gets paid.
+    // It asks for what is open today, or it isn't there.
     epc_qr: buildEpcQrContext(settings, {
       invoice_number: invoice.invoice_number,
       currency,
-      open_amount: invoice.open_amount,
+      open_amount: invoice.open_amount === live.open_amount ? live.open_amount : 0,
     }),
     customer: customer
       ? {
@@ -433,7 +434,15 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     formatted_total: formatCurrency(invoice.total, currency, numberFormat, localeOverride),
     has_payments: amountPaid > 0,
     formatted_amount_paid: formatCurrency(amountPaid, currency, numberFormat, localeOverride),
+    // Without the credit notes, for a template that has no row for them: its
+    // figures have to add up. The built-in ones print `formatted_open_amount`.
     formatted_balance_due: formatCurrency(balanceDue, currency, numberFormat, localeOverride),
+    has_credit_notes_applied: credited > 0,
+    formatted_credit_notes_applied: money(credited),
+    has_small_difference: smallDifference > 0,
+    formatted_small_difference: money(smallDifference),
+    has_deductions: amountPaid + cashDiscountApplied + smallDifference + credited > 0,
+    formatted_open_amount: money(invoice.open_amount),
     has_cash_discount: hasCashDiscount(invoice) && balanceDue > 0,
     cash_discount_value: invoice.cash_discount_value,
     cash_discount_days: invoice.cash_discount_days,

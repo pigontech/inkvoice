@@ -573,11 +573,25 @@
                             <td>Bezahlter Betrag</td>
                             <td>&minus;{{formatted_amount_paid}}</td>
                         </tr>
+                        {{/has_payments}}
+                        {{#has_credit_notes_applied}}
+                        <tr>
+                            <td>Rechnungskorrekturen</td>
+                            <td>&minus;{{formatted_credit_notes_applied}}</td>
+                        </tr>
+                        {{/has_credit_notes_applied}}
+                        {{#has_small_difference}}
+                        <tr>
+                            <td>Ausgleich Restbetrag</td>
+                            <td>&minus;{{formatted_small_difference}}</td>
+                        </tr>
+                        {{/has_small_difference}}
+                        {{#has_deductions}}
                         <tr class="total-inc">
                             <td>Offener Betrag</td>
-                            <td>{{formatted_balance_due}}</td>
+                            <td>{{formatted_open_amount}}</td>
                         </tr>
-                        {{/has_payments}}
+                        {{/has_deductions}}
                     </table>
                 </div>
             </div>

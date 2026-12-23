@@ -106,7 +106,7 @@ describe("epc_qr template context", () => {
     expect(payload).toContain("EUR300.00");
   });
 
-  test("takes off a credit note, while the printed totals stay as issued", () => {
+  test("takes off a credit note, as the printed open amount does", () => {
     const invoice = newInvoice({
       items: [
         { description: "Beratung", quantity: 1, unit_price: 500 },
@@ -125,6 +125,8 @@ describe("epc_qr template context", () => {
     const after = buildInvoiceContext(invoice.id);
     expect(after?.epc_qr?.payload).toContain("EUR500.00");
     expect(after?.formatted_total).toBe(before!.formatted_total);
+    expect(after?.formatted_open_amount).toBe("€500.00");
+    // Older templates have no row for the credit note, so theirs stays.
     expect(after?.formatted_balance_due).toBe(before!.formatted_balance_due);
     // The credit note itself is nothing to pay.
     expect(buildInvoiceContext(credit.data.id)?.epc_qr).toBeNull();

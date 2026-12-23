@@ -544,7 +544,22 @@ const TEMPLATE_VARIABLES = [
     vars: [
       { tag: "has_payments", desc: "Boolean — true when any payment has been recorded" },
       { tag: "formatted_amount_paid", desc: "Formatted total amount paid" },
-      { tag: "formatted_balance_due", desc: "Formatted remaining balance due" },
+      {
+        tag: "has_credit_notes_applied",
+        desc: "Boolean: issued credit notes lower what is open",
+      },
+      { tag: "formatted_credit_notes_applied", desc: "Formatted amount the credit notes take off" },
+      { tag: "has_small_difference", desc: "Boolean: a small difference was written off" },
+      { tag: "formatted_small_difference", desc: "Formatted small difference written off" },
+      {
+        tag: "has_deductions",
+        desc: "Boolean: payments, discount taken, credit notes or a small difference lower the total",
+      },
+      { tag: "formatted_open_amount", desc: "Formatted amount still open after all of them" },
+      {
+        tag: "formatted_balance_due",
+        desc: "Formatted balance without the credit notes, for templates without a row for them",
+      },
       { tag: "payment_date", desc: "Payment date (inside payments block)" },
       { tag: "method", desc: "Payment method (inside payments block)" },
       { tag: "reference", desc: "Payment reference (inside payments block)" },

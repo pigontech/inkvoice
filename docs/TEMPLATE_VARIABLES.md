@@ -79,6 +79,37 @@ All `formatted_*` values are pre-formatted with the active locale, currency, and
 | `{{#has_cash_discount_applied}}`  | boolean  | True once the early-payment discount has been applied.             |
 | `{{formatted_cash_discount_applied}}` | string | Pre-formatted discount amount given up.                           |
 
+### Payments and what is still open
+
+An invoice printed or downloaded again shows what happened to it since: the payments, the credit
+notes issued against it and a small difference written off.
+
+| Token                                 | Type    | Notes                                                              |
+| ------------------------------------- | ------- | ------------------------------------------------------------------ |
+| `{{#has_payments}}`                   | boolean | True once a payment is recorded.                                   |
+| `{{formatted_amount_paid}}`           | string  | All payments together.                                             |
+| `{{#has_credit_notes_applied}}`       | boolean | True when issued credit notes lower what is open.                  |
+| `{{formatted_credit_notes_applied}}`  | string  | What they take off it. Never more than was open: what a paid invoice is credited is not in it. |
+| `{{#has_small_difference}}`           | boolean | True when a small difference was written off.                      |
+| `{{formatted_small_difference}}`      | string  | The amount written off. A bad debt is not named: it is still owed. |
+| `{{#has_deductions}}`                 | boolean | True when any of these, or an early-payment discount taken, lowers the total. Use it to gate the balance row. |
+| `{{formatted_open_amount}}`           | string  | What is still open after all of them.                              |
+| `{{formatted_balance_due}}`           | string  | What is open without the credit notes, for a template that has no row for them. |
+| `{{#payments}}`                       | section | One entry per payment. Inside: `{{payment_date}}`, `{{method}}`, `{{reference}}`, `{{formatted_amount}}`. |
+
+Print `{{formatted_open_amount}}` only together with the rows for the credit notes and the small
+difference, or the figures don't add up:
+
+```mustache
+{{#has_payments}}<tr><td>Amount Paid</td><td>&minus;{{formatted_amount_paid}}</td></tr>{{/has_payments}}
+{{#has_credit_notes_applied}}<tr><td>Credit notes</td><td>&minus;{{formatted_credit_notes_applied}}</td></tr>{{/has_credit_notes_applied}}
+{{#has_small_difference}}<tr><td>Balance adjustment</td><td>&minus;{{formatted_small_difference}}</td></tr>{{/has_small_difference}}
+{{#has_deductions}}<tr><td>Balance Due</td><td>{{formatted_open_amount}}</td></tr>{{/has_deductions}}
+```
+
+A template you edited keeps `{{formatted_balance_due}}` and goes on without the credit notes until you
+add these rows.
+
 ### Company (your business)
 
 Pulled from the **Settings** page.

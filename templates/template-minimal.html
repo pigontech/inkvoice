@@ -432,11 +432,25 @@
             <span>Amount Paid</span>
             <span class="v">−{{formatted_amount_paid}}</span>
           </div>
+          {{/has_payments}}
+          {{#has_credit_notes_applied}}
+          <div class="row">
+            <span>Credit notes</span>
+            <span class="v">−{{formatted_credit_notes_applied}}</span>
+          </div>
+          {{/has_credit_notes_applied}}
+          {{#has_small_difference}}
+          <div class="row">
+            <span>Balance adjustment</span>
+            <span class="v">−{{formatted_small_difference}}</span>
+          </div>
+          {{/has_small_difference}}
+          {{#has_deductions}}
           <div class="row total">
             <span>Balance Due</span>
-            <span class="v">{{formatted_balance_due}}</span>
+            <span class="v">{{formatted_open_amount}}</span>
           </div>
-          {{/has_payments}}
+          {{/has_deductions}}
         </div>
       </div>
 

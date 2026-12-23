@@ -120,7 +120,8 @@ What the output contains:
 - **Payments** dated up to the invoice date are sent as already paid (BT-113) and taken off the
   amount due (BT-115). What comes later, a payment, a credit note or a write-off, changes neither.
   The page of the hybrid PDF says the same as its XML, also when your template prints it, so it
-  shows the invoice as it was issued. The plain invoice and the invoice link show later payments.
+  shows the invoice as it was issued. The plain invoice and the invoice link show later payments
+  and credit notes.
 
 ### Via API
 

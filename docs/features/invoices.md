@@ -149,8 +149,11 @@ files, and they go when it is deleted for good.
 What is still open on an invoice is its total less the payments, the early-payment discount taken
 the credit notes issued against it and a [small difference](#writing-off) written off. The invoice
 page shows it as **Balance due** once it differs from the total, and the payment dialog, the invoice
-link, online payments, reminders and reports all use the same amount. The printed invoice and the
-e-invoice stay as they were issued.
+link, online payments, reminders and reports all use the same amount. The built-in templates print
+the payments, the credit notes and the small difference below the total and end with that amount too.
+Lines, tax and total stay as they were issued, and so does an [e-invoice](./e-invoicing.md).
+A template you edited needs [new rows](/TEMPLATE_VARIABLES#payments-and-what-is-still-open) for the
+credit notes.
 
 A credit note counts from the moment it is sent or marked as sent. A draft one changes nothing,
 and voiding one or moving it to the trash opens the amount again. You can also credit the rest of
@@ -337,8 +340,8 @@ Published invoices get a unique share link that customers can use to:
 - Pay online (if Stripe or PayPal is configured)
 
 When credit notes were taken off the invoice, a line above it says how much and what is still open,
-with a link to each credit note that is published. The invoice itself still shows the amounts before
-the credit notes.
+with a link to each credit note that is published. The invoice itself lists them
+[below its total](#balance-due).
 
 ## Batch Operations
 
