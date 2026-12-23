@@ -130,9 +130,9 @@ export class FacturxZugferdProfile implements XmlProfile {
     if (s.city) L.push(`          <ram:CityName>${esc(s.city)}</ram:CityName>`);
     L.push(`          <ram:CountryID>${esc(s.country)}</ram:CountryID>`);
     L.push(`        </ram:PostalTradeAddress>`);
-    if (s.peppol_endpoint_id) {
+    if (s.peppol_endpoint_id && s.peppol_scheme_id) {
       L.push(
-        `        <ram:URIUniversalCommunication><ram:URIID schemeID="${esc(s.peppol_scheme_id || "0208")}">${esc(s.peppol_endpoint_id)}</ram:URIID></ram:URIUniversalCommunication>`,
+        `        <ram:URIUniversalCommunication><ram:URIID schemeID="${esc(s.peppol_scheme_id)}">${esc(s.peppol_endpoint_id)}</ram:URIID></ram:URIUniversalCommunication>`,
       );
     } else if (s.email) {
       L.push(
@@ -168,9 +168,9 @@ export class FacturxZugferdProfile implements XmlProfile {
       L.push(
         `        <ram:URIUniversalCommunication><ram:URIID schemeID="0204">${esc(c.leitweg_id)}</ram:URIID></ram:URIUniversalCommunication>`,
       );
-    } else if (c.einvoice_receiver_id) {
+    } else if (c.einvoice_receiver_id && c.einvoice_receiver_scheme) {
       L.push(
-        `        <ram:URIUniversalCommunication><ram:URIID schemeID="${esc(c.einvoice_receiver_scheme || "0088")}">${esc(c.einvoice_receiver_id)}</ram:URIID></ram:URIUniversalCommunication>`,
+        `        <ram:URIUniversalCommunication><ram:URIID schemeID="${esc(c.einvoice_receiver_scheme)}">${esc(c.einvoice_receiver_id)}</ram:URIID></ram:URIUniversalCommunication>`,
       );
     } else if (c.email) {
       L.push(

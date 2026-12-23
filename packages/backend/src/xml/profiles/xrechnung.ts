@@ -86,9 +86,9 @@ export class XRechnungProfile implements XmlProfile {
     // --- Seller (BG-4) ---
     L.push(`  <cac:AccountingSupplierParty>`);
     L.push(`    <cac:Party>`);
-    if (s.peppol_endpoint_id) {
+    if (s.peppol_endpoint_id && s.peppol_scheme_id) {
       L.push(
-        `      <cbc:EndpointID schemeID="${esc(s.peppol_scheme_id || "0208")}">${esc(s.peppol_endpoint_id)}</cbc:EndpointID>`,
+        `      <cbc:EndpointID schemeID="${esc(s.peppol_scheme_id)}">${esc(s.peppol_endpoint_id)}</cbc:EndpointID>`,
       );
     } else if (s.email) {
       L.push(`      <cbc:EndpointID schemeID="EM">${esc(s.email)}</cbc:EndpointID>`);
@@ -128,9 +128,9 @@ export class XRechnungProfile implements XmlProfile {
     L.push(`    <cac:Party>`);
     if (c.leitweg_id) {
       L.push(`      <cbc:EndpointID schemeID="0204">${esc(c.leitweg_id)}</cbc:EndpointID>`);
-    } else if (c.einvoice_receiver_id) {
+    } else if (c.einvoice_receiver_id && c.einvoice_receiver_scheme) {
       L.push(
-        `      <cbc:EndpointID schemeID="${esc(c.einvoice_receiver_scheme || "0088")}">${esc(c.einvoice_receiver_id)}</cbc:EndpointID>`,
+        `      <cbc:EndpointID schemeID="${esc(c.einvoice_receiver_scheme)}">${esc(c.einvoice_receiver_id)}</cbc:EndpointID>`,
       );
     } else if (c.email) {
       L.push(`      <cbc:EndpointID schemeID="EM">${esc(c.email)}</cbc:EndpointID>`);

@@ -434,6 +434,63 @@ describe("outbound flow (§9)", () => {
     expect(secondId).not.toBe(transmission_id);
   });
 
+  test("both identities go out as the network knows them, however they were typed", async () => {
+    resetFakeTransport();
+    clearTransmissions();
+    getDb().run(
+      "UPDATE customers SET einvoice_receiver_scheme = 'BE:EN', einvoice_receiver_id = '0456.123.456' WHERE id = ?",
+      [customerId],
+    );
+    updateSettings({ peppol_sender_id: "0123 456 789" });
+    const res = await authed(`/api/v1/einvoices/${invoiceId}/transmit`, { method: "POST" });
+    expect(res.status).toBe(201);
+    const { transmission_id } = ((await res.json()) as any).data;
+    expect(row(transmission_id)).toMatchObject({
+      receiver_scheme: "0208",
+      receiver_id: "0456123456",
+      sender_id: "0123456789",
+    });
+
+    // The identity changes while the document waits.
+    updateSettings({ peppol_sender_scheme: "9925", peppol_sender_id: "BE0123456789" });
+    await processTransportQueue();
+    expect(fakeTransportState.sent[0]).toMatchObject({
+      sender: { scheme: "9925", value: "BE0123456789" },
+      receiver: { scheme: "0208", value: "0456123456" },
+    });
+    expect(fakeTransportState.sent[0].xml).toContain(
+      '<cbc:EndpointID schemeID="0208">0456123456</cbc:EndpointID>',
+    );
+    expect(row(transmission_id)).toMatchObject({
+      sender_scheme: "9925",
+      sender_id: "BE0123456789",
+    });
+
+    updateSettings({ peppol_sender_scheme: "0208", peppol_sender_id: "0123456789" });
+    getDb().run(
+      "UPDATE customers SET einvoice_receiver_scheme = '0208', einvoice_receiver_id = '0456123456' WHERE id = ?",
+      [customerId],
+    );
+  });
+
+  test("a scheme PEPPOL doesn't have stops the document before the network is asked", async () => {
+    clearTransmissions();
+    getDb().run("UPDATE customers SET einvoice_receiver_scheme = '0037' WHERE id = ?", [
+      customerId,
+    ]);
+    const res = await authed(`/api/v1/einvoices/${invoiceId}/transmit`, { method: "POST" });
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as any;
+    expect(body.code).toBe("validation_failed");
+    expect(body.issues[0]).toMatchObject({
+      code: "peppol_buyer_scheme",
+      params: { scheme: "0037" },
+    });
+    getDb().run("UPDATE customers SET einvoice_receiver_scheme = '0208' WHERE id = ?", [
+      customerId,
+    ]);
+  });
+
   test("crash recovery: a row left in 'sending' is retried with the same transmissionId", async () => {
     resetFakeTransport();
     clearTransmissions();

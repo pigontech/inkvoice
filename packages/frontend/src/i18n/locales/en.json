@@ -719,7 +719,12 @@
       "xr_seller_phone": "XRechnung needs your phone number (Settings). [BR-DE-6]",
       "xr_seller_email": "XRechnung needs your email address (Settings). [BR-DE-7]",
       "xr_buyer_city_postcode": "XRechnung needs the customer's postcode and city. [BR-DE-8, BR-DE-9]",
-      "xr_buyer_address": "XRechnung needs the customer's Leitweg-ID or email address. [PEPPOL-EN16931-R010]"
+      "xr_buyer_address": "XRechnung needs the customer's Leitweg-ID, receiver ID with its scheme, or email address. [PEPPOL-EN16931-R010]",
+      "buyer_scheme_missing": "The customer's receiver ID has no scheme, so it is not in the e-invoice. Choose the scheme on the customer's page. [BR-63]",
+      "buyer_scheme_unknown": "The customer's receiver scheme \"{{scheme}}\" is not on the list of electronic address schemes (EAS). Choose one on the customer's page. [BR-CL-25]",
+      "buyer_receiver_id": "The customer's receiver ID \"{{id}}\" should only have letters, digits and the characters - . _ ~",
+      "peppol_buyer_address": "PEPPOL needs the customer's receiver ID and its scheme. An email address can't be used. [PEPPOL-EN16931-R010]",
+      "peppol_buyer_scheme": "PEPPOL doesn't accept the customer's receiver scheme {{scheme}}. Choose another one on the customer's page. [PEPPOL-EN16931-CL008]"
     },
     "draft_hint": "Mark the invoice as sent (or send it) first: the e-invoice needs its final number.",
     "loading": "Loading…",

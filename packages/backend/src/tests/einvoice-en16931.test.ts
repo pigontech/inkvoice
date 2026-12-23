@@ -816,3 +816,80 @@ async function pdfTextRuns(pdfBytes: Uint8Array, pageIndex = 0): Promise<string[
   }
   return runs;
 }
+
+describe("the customer's receiver ID", () => {
+  const to = (over: Partial<XmlInvoiceData["customer"]>) =>
+    invoice({ customer: { ...invoice().customer, ...over } });
+  const issues = (over: Partial<XmlInvoiceData["customer"]>, format: string) =>
+    validateEinvoice(to(over), format)
+      .filter((i) => /buyer_(scheme|receiver|address)/.test(i.code))
+      .map((i) => `${i.severity} ${i.code}`);
+  const vat = { einvoice_receiver_scheme: "9930", einvoice_receiver_id: "DE123456789" };
+
+  test("goes into all three formats with its scheme", () => {
+    const ubl = `<cbc:EndpointID schemeID="9930">DE123456789</cbc:EndpointID>`;
+    expect(new XRechnungProfile().generateXml(to(vat))).toContain(ubl);
+    expect(new UblPeppolProfile().generateXml(to(vat))).toContain(ubl);
+    expect(new FacturxZugferdProfile().generateXml(to(vat))).toContain(
+      `<ram:URIID schemeID="9930">DE123456789</ram:URIID>`,
+    );
+    for (const format of ["xrechnung-ubl", "zugferd", "peppol"]) {
+      expect(issues(vat, format)).toEqual([]);
+    }
+  });
+
+  test("without a scheme the email address takes its place, except on PEPPOL", () => {
+    const bare = { einvoice_receiver_id: "12345" };
+    const email = `schemeID="EM">buchhaltung@example.org<`;
+    const xrechnung = new XRechnungProfile().generateXml(to(bare));
+    expect(xrechnung).toContain(email);
+    expect(xrechnung).not.toContain("12345<");
+    expect(new FacturxZugferdProfile().generateXml(to(bare))).toContain(email);
+    const buyer = new UblPeppolProfile()
+      .generateXml(to(bare))
+      .split("<cac:AccountingCustomerParty>")[1];
+    expect(buyer).not.toContain("EndpointID");
+    expect(issues(bare, "xrechnung-ubl")).toEqual(["warning buyer_scheme_missing"]);
+    expect(issues(bare, "zugferd")).toEqual(["warning buyer_scheme_missing"]);
+    expect(issues(bare, "peppol")).toEqual(["error peppol_buyer_address"]);
+  });
+
+  test("without an email either, XRechnung has no address and ZUGFeRD leaves it out", () => {
+    const bare = { einvoice_receiver_id: "12345", email: null };
+    expect(issues(bare, "xrechnung-ubl").sort()).toEqual([
+      "error xr_buyer_address",
+      "warning buyer_scheme_missing",
+    ]);
+    expect(issues(bare, "zugferd")).toEqual(["warning buyer_scheme_missing"]);
+    const buyer = new FacturxZugferdProfile()
+      .generateXml(to(bare))
+      .split("<ram:BuyerTradeParty>")[1];
+    expect(buyer.split("</ram:BuyerTradeParty>")[0]).not.toContain("URIID");
+  });
+
+  test("a scheme that isn't on the list is an error, one PEPPOL lacks only there", () => {
+    const unknown = { ...vat, einvoice_receiver_scheme: "VAT" };
+    for (const format of ["xrechnung-ubl", "zugferd", "peppol"]) {
+      expect(issues(unknown, format)).toEqual(["error buyer_scheme_unknown"]);
+    }
+    const email = { einvoice_receiver_scheme: "EM", einvoice_receiver_id: "a@example.org" };
+    expect(issues(email, "xrechnung-ubl")).toEqual([]);
+    expect(issues(email, "peppol")).toEqual(["error peppol_buyer_scheme"]);
+  });
+
+  test("other characters are an error on PEPPOL and a warning elsewhere", () => {
+    const slash = { ...vat, einvoice_receiver_id: "12/345" };
+    expect(issues(slash, "peppol")).toEqual(["error buyer_receiver_id"]);
+    expect(issues(slash, "zugferd")).toEqual(["warning buyer_receiver_id"]);
+  });
+
+  test("a Leitweg-ID comes first, but PEPPOL sends to the receiver ID", () => {
+    const both = { ...vat, leitweg_id: "04011000-1234512345-06" };
+    const leitweg = `<cbc:EndpointID schemeID="0204">04011000-1234512345-06</cbc:EndpointID>`;
+    expect(new XRechnungProfile().generateXml(to(both))).toContain(leitweg);
+    expect(new UblPeppolProfile().generateXml(to(both))).toContain(`schemeID="9930"`);
+    const only = to({ leitweg_id: "04011000-1234512345-06" });
+    expect(new UblPeppolProfile().generateXml(only)).toContain(leitweg);
+    expect(issues({ leitweg_id: "04011000-1234512345-06" }, "peppol")).toEqual([]);
+  });
+});

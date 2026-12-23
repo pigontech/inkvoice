@@ -5,6 +5,7 @@
 
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
+import { electronicAddress } from "../utils/electronic-address";
 import { logger } from "../utils/logger";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { logActivity } from "./activity.service";
@@ -76,6 +77,15 @@ export type EnqueueResult =
   | { ok: true; transmissionId: string }
   | { ok: false; code: string; status: 404 | 409 | 422; error: string; issues?: unknown[] };
 
+/** The sender identity of Settings → PEPPOL, or null while a part of it is missing. */
+function peppolSender(): ParticipantId | null {
+  const address = electronicAddress(
+    getSetting("peppol_sender_scheme"),
+    getSetting("peppol_sender_id"),
+  );
+  return address?.scheme ? { scheme: address.scheme, value: address.id } : null;
+}
+
 // ---------- enqueue (trigger path, §9.1 / §9.2) ----------
 
 export async function enqueueTransmission(invoiceId: string): Promise<EnqueueResult> {
@@ -95,7 +105,7 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
   const invoice = db
     .query(
       `SELECT i.id, i.type, i.status, i.invoice_number, i.customer_id, c.einvoice_receiver_scheme,
-              c.einvoice_receiver_id, c.siren
+              c.einvoice_receiver_id, c.country, c.siren
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
        WHERE i.id = ? AND i.deleted_at IS NULL`,
     )
@@ -107,6 +117,7 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
     customer_id: string;
     einvoice_receiver_scheme: string | null;
     einvoice_receiver_id: string | null;
+    country: string | null;
     siren: string | null;
   } | null;
   if (!invoice) {
@@ -142,7 +153,12 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
     receiver = { scheme: "0002", value: invoice.siren! }; // ICD 0002 = SIREN
     emitFormat = "zugferd";
   } else {
-    if (!invoice.einvoice_receiver_id || !invoice.einvoice_receiver_scheme) {
+    const address = electronicAddress(
+      invoice.einvoice_receiver_scheme,
+      invoice.einvoice_receiver_id,
+      invoice.country,
+    );
+    if (!address?.scheme) {
       return {
         ok: false,
         code: "receiver_id_missing",
@@ -160,15 +176,14 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
       };
     }
     transport = peppolTransport;
-    receiver = { scheme: invoice.einvoice_receiver_scheme, value: invoice.einvoice_receiver_id };
+    receiver = { scheme: address.scheme, value: address.id };
     emitFormat = "peppol";
   }
 
-  const senderScheme = useFrance ? "0002" : (getSetting("peppol_sender_scheme") ?? "");
-  const senderId = useFrance
-    ? (getSetting("france_sender_siren") ?? "")
-    : (getSetting("peppol_sender_id") ?? "");
-  if (!senderScheme || !senderId) {
+  const sender = useFrance
+    ? { scheme: "0002", value: getSetting("france_sender_siren") ?? "" }
+    : peppolSender();
+  if (!sender?.value) {
     return {
       ok: false,
       code: "sender_id_missing",
@@ -180,7 +195,7 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
   }
 
   const data = buildXmlInvoiceData(invoiceId);
-  const blocking = validateEinvoice(data).filter((i) => i.severity === "error");
+  const blocking = validateEinvoice(data, emitFormat).filter((i) => i.severity === "error");
   if (blocking.length > 0) {
     return {
       ok: false,
@@ -282,8 +297,8 @@ export async function enqueueTransmission(invoiceId: string): Promise<EnqueueRes
       emitted.id,
       transport.id,
       documentType,
-      senderScheme,
-      senderId,
+      sender.scheme,
+      sender.value,
       receiver.scheme,
       receiver.value,
     ],
@@ -349,11 +364,17 @@ async function processTransmission(
 ): Promise<void> {
   const db = getDb();
   const attemptNumber = row.attempt_count + 1;
+  // The provider knows the business by one identity, the one in Settings now.
+  // A document that waited, or is sent again, goes out with that one too.
+  const sender = (transport.id === getActiveTransport()?.id && peppolSender()) || {
+    scheme: row.sender_scheme,
+    value: row.sender_id,
+  };
 
   db.run(
     `UPDATE einvoice_transmissions SET status = 'sending', attempt_count = ?,
-            updated_at = datetime('now') WHERE id = ?`,
-    [attemptNumber, row.id],
+            sender_scheme = ?, sender_id = ?, updated_at = datetime('now') WHERE id = ?`,
+    [attemptNumber, sender.scheme, sender.value, row.id],
   );
 
   const doc = db
@@ -371,7 +392,7 @@ async function processTransmission(
 
   const ctx: SendContext = {
     transmissionId: row.id,
-    sender: { scheme: row.sender_scheme, value: row.sender_id },
+    sender,
     receiver: { scheme: row.receiver_scheme, value: row.receiver_id },
     documentType: row.document_type === "credit-note" ? "credit-note" : "invoice",
     xml: doc.xml_content,
@@ -562,9 +583,16 @@ export function getCurrentParticipant(): ParticipantRow | null {
   return row ?? null;
 }
 
+/** As the network knows it: the scheme's code, no spaces or separators. */
+function cleanParticipant(typed: ParticipantId): ParticipantId {
+  const address = electronicAddress(typed.scheme, typed.value);
+  return address?.scheme ? { scheme: address.scheme, value: address.id } : typed;
+}
+
 export async function registerReceiver(
-  req: RegisterParticipantRequest,
+  typed: RegisterParticipantRequest,
 ): Promise<RegistrationState> {
+  const req = { ...typed, participant: cleanParticipant(typed.participant) };
   const transport = getActiveTransport();
   if (!transport) {
     throw new TransportError(409, "peppol_not_configured", "PEPPOL is not configured or enabled.");
@@ -693,13 +721,14 @@ function upsertParticipant(
 }
 
 export async function lookupParticipant(
-  participant: ParticipantId,
+  typed: ParticipantId,
   customerId?: string,
 ): Promise<ParticipantCapability> {
   const transport = getActiveTransport();
   if (!transport) {
     throw new TransportError(409, "peppol_not_configured", "PEPPOL is not configured or enabled.");
   }
+  const participant = cleanParticipant(typed);
   let capability: ParticipantCapability;
   try {
     capability = await transport.lookupParticipant(participant);

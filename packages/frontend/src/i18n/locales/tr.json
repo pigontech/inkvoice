@@ -719,7 +719,12 @@
       "xr_seller_phone": "XRechnung için telefon numaranız gerekli (Ayarlar). [BR-DE-6]",
       "xr_seller_email": "XRechnung için e-posta adresiniz gerekli (Ayarlar). [BR-DE-7]",
       "xr_buyer_city_postcode": "XRechnung için müşterinin posta kodu ve şehri gerekli. [BR-DE-8, BR-DE-9]",
-      "xr_buyer_address": "XRechnung için müşterinin Leitweg-ID'si veya e-posta adresi gerekli. [PEPPOL-EN16931-R010]"
+      "xr_buyer_address": "XRechnung için müşterinin Leitweg-ID'si, şemasıyla birlikte alıcı kimliği veya e-posta adresi gerekli. [PEPPOL-EN16931-R010]",
+      "buyer_scheme_missing": "Müşterinin alıcı kimliğinin şeması yok, bu yüzden e-faturada yer almıyor. Şemayı müşterinin sayfasında seçin. [BR-63]",
+      "buyer_scheme_unknown": "Müşterinin alıcı şeması \"{{scheme}}\", elektronik adres şemaları (EAS) listesinde yok. Müşterinin sayfasında bir şema seçin. [BR-CL-25]",
+      "buyer_receiver_id": "Müşterinin alıcı kimliği \"{{id}}\" yalnızca harf, rakam ve - . _ ~ karakterlerini içermeli",
+      "peppol_buyer_address": "PEPPOL için müşterinin alıcı kimliği ve şeması gerekli. E-posta adresi kullanılamaz. [PEPPOL-EN16931-R010]",
+      "peppol_buyer_scheme": "PEPPOL, müşterinin {{scheme}} alıcı şemasını kabul etmiyor. Müşterinin sayfasında başka bir şema seçin. [PEPPOL-EN16931-CL008]"
     },
     "draft_hint": "Önce faturayı gönderildi olarak işaretleyin (veya gönderin): e-fatura kesin numarasına ihtiyaç duyar.",
     "loading": "Yükleniyor…",

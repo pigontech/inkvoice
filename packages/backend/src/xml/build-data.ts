@@ -3,6 +3,7 @@ import { correctedInvoice } from "../services/invoice.service";
 import { getAllSettings } from "../services/settings.service";
 import { companyBankText } from "../utils/company-details";
 import { round2 } from "../utils/currency";
+import { electronicAddress } from "../utils/electronic-address";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { taxByRate } from "../utils/tax-calculator";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "./types";
@@ -100,6 +101,13 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
   // France network enabled → drive FR-specific validation.
   const franceEnabled = settings.france_enabled === "true";
 
+  const seller = electronicAddress(settings.company_peppol_scheme, settings.company_peppol_id);
+  const receiver = electronicAddress(
+    invoice.customer_einvoice_receiver_scheme as string | null,
+    invoice.customer_einvoice_receiver_id as string | null,
+    invoice.country as string | null,
+  );
+
   return {
     invoice_number: String(invoice.invoice_number),
     issue_date: String(invoice.issue_date),
@@ -153,8 +161,8 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       iban: settings.company_iban || null,
       bic: settings.company_bic || null,
       account_holder: settings.company_account_holder || null,
-      peppol_endpoint_id: settings.company_peppol_id || null,
-      peppol_scheme_id: settings.company_peppol_scheme || null,
+      peppol_endpoint_id: seller?.id ?? null,
+      peppol_scheme_id: seller?.scheme ?? null,
       siren: settings.france_sender_siren || null,
     },
     customer: {
@@ -171,8 +179,8 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       tax_number: (invoice.customer_tax_number as string) || null,
       einvoice_format: (invoice.customer_einvoice_format as string) || null,
       leitweg_id: (invoice.customer_leitweg_id as string) || null,
-      einvoice_receiver_id: (invoice.customer_einvoice_receiver_id as string) || null,
-      einvoice_receiver_scheme: (invoice.customer_einvoice_receiver_scheme as string) || null,
+      einvoice_receiver_id: receiver?.id ?? null,
+      einvoice_receiver_scheme: receiver?.scheme ?? null,
       siren: (invoice.customer_siren as string) || null,
       siret: (invoice.customer_siret as string) || null,
     },

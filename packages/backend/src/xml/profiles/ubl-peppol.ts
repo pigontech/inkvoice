@@ -63,9 +63,9 @@ export class UblPeppolProfile implements XmlProfile {
     // Supplier
     lines.push(`  <cac:AccountingSupplierParty>`);
     lines.push(`    <cac:Party>`);
-    if (data.supplier.peppol_endpoint_id) {
+    if (data.supplier.peppol_endpoint_id && data.supplier.peppol_scheme_id) {
       lines.push(
-        `      <cbc:EndpointID schemeID="${esc(data.supplier.peppol_scheme_id || "0088")}">${esc(data.supplier.peppol_endpoint_id)}</cbc:EndpointID>`,
+        `      <cbc:EndpointID schemeID="${esc(data.supplier.peppol_scheme_id)}">${esc(data.supplier.peppol_endpoint_id)}</cbc:EndpointID>`,
       );
     }
     lines.push(
@@ -101,6 +101,15 @@ export class UblPeppolProfile implements XmlProfile {
     // Customer
     lines.push(`  <cac:AccountingCustomerParty>`);
     lines.push(`    <cac:Party>`);
+    const { leitweg_id, einvoice_receiver_id, einvoice_receiver_scheme } = data.customer;
+    // The receiver ID is where the document is sent to, so it comes before the Leitweg-ID.
+    if (einvoice_receiver_id && einvoice_receiver_scheme) {
+      lines.push(
+        `      <cbc:EndpointID schemeID="${esc(einvoice_receiver_scheme)}">${esc(einvoice_receiver_id)}</cbc:EndpointID>`,
+      );
+    } else if (leitweg_id) {
+      lines.push(`      <cbc:EndpointID schemeID="0204">${esc(leitweg_id)}</cbc:EndpointID>`);
+    }
     lines.push(
       `      <cac:PartyName><cbc:Name>${esc(data.customer.name)}</cbc:Name></cac:PartyName>`,
     );

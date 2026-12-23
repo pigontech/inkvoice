@@ -1,3 +1,4 @@
+import { hasValidCharacters, isEasCode, isPeppolCode } from "../utils/electronic-address";
 import { prepareEn16931 } from "../xml/en16931";
 import type { XmlInvoiceData } from "../xml/types";
 
@@ -18,7 +19,8 @@ export interface EinvoiceIssue {
  * e-invoice (XRechnung / ZUGFeRD). Structural EN 16931 checks (invoice number,
  * monetary sums, VAT categories); German specifics (USt-IdNr format,
  * Steuernummer, reverse charge) surface as errors/warnings. With `format`
- * "xrechnung-ubl" the XRechnung (BR-DE) requirements are checked too.
+ * "xrechnung-ubl" the XRechnung (BR-DE) requirements are checked too, with
+ * "peppol" what PEPPOL asks of the customer's address.
  */
 export function validateEinvoice(data: XmlInvoiceData, format?: string): EinvoiceIssue[] {
   const issues: EinvoiceIssue[] = [];
@@ -200,6 +202,7 @@ export function validateEinvoice(data: XmlInvoiceData, format?: string): Einvoic
   }
 
   issues.push(...en16931Checks(data));
+  issues.push(...receiverChecks(data, format));
   if (format === "xrechnung-ubl") issues.push(...xrechnungChecks(data));
 
   return issues;
@@ -318,6 +321,59 @@ function en16931Checks(data: XmlInvoiceData): EinvoiceIssue[] {
   return issues;
 }
 
+/** The customer's receiver ID (BT-49). In XRechnung and ZUGFeRD a Leitweg-ID takes its place. */
+function receiverChecks(data: XmlInvoiceData, format?: string): EinvoiceIssue[] {
+  const { leitweg_id, einvoice_receiver_id: id, einvoice_receiver_scheme: scheme } = data.customer;
+  const peppol = format === "peppol";
+  if (leitweg_id && !(peppol && id)) return [];
+  if (!id || !scheme) {
+    // PEPPOL has no scheme for an email address, which the other formats fall back to.
+    if (peppol) {
+      return [
+        error(
+          "peppol_buyer_address",
+          "PEPPOL needs the customer's receiver ID and its scheme. An email address can't be used. [PEPPOL-EN16931-R010]",
+        ),
+      ];
+    }
+    if (!id) return [];
+    return [
+      warning(
+        "buyer_scheme_missing",
+        "The customer's receiver ID has no scheme, so it is not in the e-invoice. Choose the scheme on the customer's page. [BR-63]",
+      ),
+    ];
+  }
+  if (!isEasCode(scheme)) {
+    return [
+      error(
+        "buyer_scheme_unknown",
+        `The customer's receiver scheme "${scheme}" is not on the list of electronic address schemes (EAS). Choose one on the customer's page. [BR-CL-25]`,
+        { scheme },
+      ),
+    ];
+  }
+  if (peppol && !isPeppolCode(scheme)) {
+    return [
+      error(
+        "peppol_buyer_scheme",
+        `PEPPOL doesn't accept the customer's receiver scheme ${scheme}. Choose another one on the customer's page. [PEPPOL-EN16931-CL008]`,
+        { scheme },
+      ),
+    ];
+  }
+  if (!hasValidCharacters({ scheme, id })) {
+    const issue = warning(
+      "buyer_receiver_id",
+      `The customer's receiver ID "${id}" should only have letters, digits and the characters - . _ ~`,
+      { id },
+    );
+    // Only PEPPOL refuses the document for it.
+    return [peppol ? { ...issue, severity: "error" } : issue];
+  }
+  return [];
+}
+
 /** XRechnung 3.0 (CIUS) requirements on top of EN 16931. */
 function xrechnungChecks(data: XmlInvoiceData): EinvoiceIssue[] {
   const issues: EinvoiceIssue[] = [];
@@ -349,11 +405,11 @@ function xrechnungChecks(data: XmlInvoiceData): EinvoiceIssue[] {
       ),
     );
   }
-  if (!c.leitweg_id && !c.einvoice_receiver_id && !c.email) {
+  if (!c.leitweg_id && !(c.einvoice_receiver_id && c.einvoice_receiver_scheme) && !c.email) {
     issues.push(
       error(
         "xr_buyer_address",
-        "XRechnung needs the customer's Leitweg-ID or email address. [PEPPOL-EN16931-R010]",
+        "XRechnung needs the customer's Leitweg-ID, receiver ID with its scheme, or email address. [PEPPOL-EN16931-R010]",
       ),
     );
   }

@@ -88,7 +88,7 @@ const TAE = (
 ).id as string;
 
 // A complete seller profile, as a German freelancer fills it in Settings.
-await api("PUT", "/api/v1/settings", {
+const germanSeller = {
   company_name: "Anna Beispiel Design",
   company_email: "rechnung@example.com",
   company_phone: "+49 30 1234567",
@@ -106,7 +106,8 @@ await api("PUT", "/api/v1/settings", {
   currency: "EUR",
   einvoice_enabled: "true",
   einvoice_kleinunternehmer: "false",
-});
+};
+await api("PUT", "/api/v1/settings", germanSeller);
 
 const buyer = {
   name: "Kunde GmbH",
@@ -406,6 +407,29 @@ await emit(
     inclusive,
   ),
 );
+
+// Back in Germany, with buyers that have a VAT number as their receiver ID:
+// once with the scheme's code and once with its name, as people typed it.
+await api("PUT", "/api/v1/settings", {
+  ...germanSeller,
+  france_enabled: "false",
+  france_sender_siren: "",
+});
+const receiver = { ...buyer, einvoice_receiver_id: "DE123456789" };
+for (const [name, body] of Object.entries({
+  "45-zugferd-receiver-id": { einvoice_format: "zugferd", einvoice_receiver_scheme: "9930" },
+  "46-xrechnung-receiver-id": { einvoice_format: "xrechnung", einvoice_receiver_scheme: "9930" },
+  "47-zugferd-receiver-scheme-name": {
+    einvoice_format: "zugferd",
+    einvoice_receiver_scheme: "DE:VAT",
+  },
+  "48-xrechnung-receiver-scheme-name": {
+    einvoice_format: "xrechnung",
+    einvoice_receiver_scheme: "DE:VAT",
+  },
+})) {
+  await emit(name, await invoice(await customer({ ...receiver, ...body }), standard));
+}
 
 closeDatabase();
 for (const f of readdirSync(outDir)) if (f.startsWith("samples.db")) rmSync(join(outDir, f));

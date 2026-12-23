@@ -78,7 +78,7 @@ In the customer form (visible when the module is enabled):
 | **E-invoice format** | Overrides the business default for this customer |
 | **Tax number (Steuernummer)** | Kept for your records; EN 16931 has no field for the buyer's tax number. The e-invoice carries the customer's **USt-IdNr.** |
 | **Leitweg-ID** | Official ID for public-sector (B2G) customers — forces XRechnung |
-| **Receiver ID / scheme** | Identifier for XRechnung/PEPPOL delivery, e.g. `DE:VAT`, `0204` |
+| **Receiver ID / scheme** | The number the customer receives e-invoices under, and what kind of number it is, e.g. `DE123456789` with `9930` for a German VAT number. See [the usual schemes](/features/peppol-transport#customer-addressing) |
 
 ## Emitting an e-invoice
 
@@ -100,7 +100,9 @@ What the output contains:
 - **Buyer reference** (BT-10, mandatory in XRechnung): the customer's Leitweg-ID, otherwise the
   invoice number.
 - **Electronic addresses** (BT-34/BT-49): your PEPPOL ID or email, the customer's Leitweg-ID,
-  receiver ID or email.
+  receiver ID or email. A receiver ID needs its scheme: without one, only a GLN (recognised by
+  its check digit) is used, and for any other number the customer's email takes its place, with a
+  warning. PEPPOL has no address type for an email, so there the missing scheme is an error.
 - **Service date** (Leistungsdatum, § 14 Abs. 4 Nr. 6 UStG), set on the invoice form as one
   date or a period: a date is sent as the actual delivery date (BT-72), a period as the
   invoicing period (BG-14). The hybrid PDF prints it too.
@@ -186,8 +188,8 @@ DELETE /api/v1/einvoices/inbox/:id
 `scripts/einvoice-samples.ts` (19 %, 19 % + 7 %, discount, reverse charge, credit note,
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
 service period, intra-EU supply, two pages, paid in advance, small prices, quantities with three
-decimals, prices including tax, the last instalment of a quote and its credit note) and checks
-them with:
+decimals, prices including tax, the last instalment of a quote and its credit note, a receiver ID
+with its scheme) and checks them with:
 
 - the **KoSIT validator** with the **XRechnung 3.0.2 configuration**: XRechnung (UBL) and the
   ZUGFeRD XML (EN 16931, CII);

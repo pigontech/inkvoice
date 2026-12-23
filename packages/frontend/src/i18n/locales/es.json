@@ -719,7 +719,12 @@
       "xr_seller_phone": "XRechnung necesita su número de teléfono (Configuración). [BR-DE-6]",
       "xr_seller_email": "XRechnung necesita su dirección de correo electrónico (Configuración). [BR-DE-7]",
       "xr_buyer_city_postcode": "XRechnung necesita el código postal y la ciudad del cliente. [BR-DE-8, BR-DE-9]",
-      "xr_buyer_address": "XRechnung necesita la Leitweg-ID o el correo electrónico del cliente. [PEPPOL-EN16931-R010]"
+      "xr_buyer_address": "XRechnung necesita la Leitweg-ID, el ID del receptor con su esquema o el correo electrónico del cliente. [PEPPOL-EN16931-R010]",
+      "buyer_scheme_missing": "El ID del receptor de este cliente no tiene esquema, así que no figura en la factura electrónica. Elija el esquema en la página del cliente. [BR-63]",
+      "buyer_scheme_unknown": "El esquema del receptor «{{scheme}}» no está en la lista de esquemas de direcciones electrónicas (EAS). Elija uno en la página del cliente. [BR-CL-25]",
+      "buyer_receiver_id": "El ID del receptor «{{id}}» solo debe tener letras, cifras y los caracteres - . _ ~",
+      "peppol_buyer_address": "PEPPOL necesita el ID del receptor y su esquema en la página del cliente. No se puede usar un correo electrónico. [PEPPOL-EN16931-R010]",
+      "peppol_buyer_scheme": "PEPPOL no acepta el esquema del receptor {{scheme}}. Elija otro en la página del cliente. [PEPPOL-EN16931-CL008]"
     },
     "draft_hint": "Primero marque la factura como enviada (o envíela): la factura electrónica necesita su número definitivo.",
     "loading": "Cargando…",

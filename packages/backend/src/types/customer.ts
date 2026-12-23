@@ -22,7 +22,7 @@ export interface Customer {
   leitweg_id: string | null;
   /** PEPPOL/e-invoice receiver endpoint id. */
   einvoice_receiver_id: string | null;
-  /** PEPPOL/e-invoice receiver scheme (e.g. 0208 for EORI/GLN). */
+  /** PEPPOL/e-invoice receiver scheme (an EAS code, e.g. 9930 for a German VAT ID). */
   einvoice_receiver_scheme: string | null;
   /** French SIREN (9 digits), used for e-invoice delivery on the Annuaire. */
   siren: string | null;

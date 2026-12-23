@@ -55,6 +55,7 @@ export interface XmlInvoiceData {
     bic?: string | null;
     account_holder?: string | null;
     peppol_endpoint_id: string | null;
+    /** The EAS code, without which the endpoint ID stays out of the document. */
     peppol_scheme_id: string | null;
     /** French SIREN (9 digits), legal registration BT-30, ICD scheme "0002". */
     siren?: string | null;
@@ -76,6 +77,7 @@ export interface XmlInvoiceData {
     /** German Leitweg-ID for B2G (schemeID "0204"). */
     leitweg_id: string | null;
     einvoice_receiver_id: string | null;
+    /** The EAS code. Null when the scheme isn't known: then the ID stays out of the document. */
     einvoice_receiver_scheme: string | null;
     /** French SIREN (9 digits), legal registration BT-47, ICD scheme "0002". */
     siren: string | null;
