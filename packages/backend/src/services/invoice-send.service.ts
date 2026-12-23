@@ -117,6 +117,31 @@ function replaceNumber(text: string, from: string, to: string): string {
   return text.replace(new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`, "g"), to);
 }
 
+/**
+ * How an email about a document writes its amounts and dates, and the language
+ * it is in: the document's, else the customer's, else the workspace's. Without
+ * a language of their own, amounts follow the workspace's number format.
+ */
+export function emailFormats(
+  doc: { currency: string; locale?: string | null; customer?: { language?: string | null } | null },
+  settings: Record<string, string>,
+) {
+  const own = doc.locale || doc.customer?.language || undefined;
+  const locale = own || settings.locale || undefined;
+  const numberFormat = settings.number_format || undefined;
+  return {
+    locale,
+    money: (amount: number) =>
+      formatCurrency(
+        amount,
+        doc.currency,
+        numberFormat,
+        own || (numberFormat ? undefined : locale),
+      ),
+    date: (day: string) => formatDateStr(day, settings.date_format || undefined, locale),
+  };
+}
+
 type Invoice = NonNullable<ReturnType<typeof invoiceService.getInvoice>>;
 
 function deliveryEmail(
@@ -126,18 +151,17 @@ function deliveryEmail(
   settings: Record<string, string>,
   message?: string,
 ) {
-  const localeOverride = invoice.locale || invoice.customer?.language || undefined;
-  const numberFormat = settings.number_format || undefined;
-  const dateFormat = settings.date_format || undefined;
+  const { locale, money, date } = emailFormats(invoice, settings);
   return invoiceDeliveryEmail({
     company_name: settings.company_name || "Inkvoice",
-    customer_name: invoice.customer?.name || "Customer",
+    customer_name: invoice.customer?.name || null,
     invoice_number: number,
-    total: formatCurrency(invoice.total, invoice.currency, numberFormat, localeOverride),
+    total: money(invoice.total),
     currency: invoice.currency,
-    due_date: invoice.due_date ? formatDateStr(invoice.due_date, dateFormat, localeOverride) : null,
+    due_date: invoice.due_date ? date(invoice.due_date) : null,
     public_url: publicUrl,
     custom_message: message,
+    locale,
   });
 }
 
@@ -282,7 +306,7 @@ export async function sendInvoiceEmail(
     cc: [...new Set([...others, ...(opts.cc ?? [])])],
     bcc: bccForSend(opts.bcc),
     subject: subject ? withNumber(subject) : email.subject,
-    html: body ? plainTextEmailHtml(body) : email.html,
+    html: body ? plainTextEmailHtml(body, email.lang) : email.html,
     text: body ?? email.text,
     from: opts.from?.trim() || undefined,
     replyTo: opts.replyTo?.trim() || undefined,

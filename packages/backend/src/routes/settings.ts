@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb } from "../database/connection";
 import { seedDemoData } from "../database/seed";
 import { isEmailConfigured, sendEmail, testConnection } from "../services/email.service";
-import { EMAIL_TEMPLATE_KEYS } from "../services/email-templates";
+import { builtInEmailTemplates, EMAIL_TEMPLATE_KEYS } from "../services/email-templates";
 import { loadRates } from "../services/exchange-rate.service";
 import { getGateway } from "../services/payment-gateways/registry";
 import { createDefaultRule } from "../services/reminder.service";
@@ -569,6 +569,12 @@ settings.get("/number-preview", (c) => {
     success: true,
     data: numberSequence(kind, pattern, next === undefined ? undefined : Number(next)),
   });
+});
+
+// The built-in emails that a saved template takes the place of, with their
+// variables, in ?language=de; the form shows them in its empty fields.
+settings.get("/email-templates", (c) => {
+  return c.json({ success: true, data: builtInEmailTemplates(c.req.query("language")) });
 });
 
 settings.get("/update-check", async (c) => {

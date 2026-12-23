@@ -258,7 +258,7 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
       cc: cc.cc,
       bcc: bccForSend(bcc.bcc),
       subject: oneLine(text("subject")) || email.subject,
-      html: body ? plainTextEmailHtml(body) : email.html,
+      html: body ? plainTextEmailHtml(body, email.lang) : email.html,
       text: body || email.text,
       from: text("from") || undefined,
       replyTo: text("reply_to") || undefined,

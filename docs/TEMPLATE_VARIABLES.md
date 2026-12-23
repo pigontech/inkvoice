@@ -155,6 +155,11 @@ confirmation emails can be rewritten under **Settings > Email > Email templates*
 Mustache template: a blank subject or body keeps the built-in one, web addresses in the body become
 links, and a template that does not parse is refused when you save it.
 
+The built-in emails are in English, German, French, Spanish or Turkish: in the language of the
+document, else of the customer, else of the workspace, and in English for any other language. A saved
+template is one text for every customer. Its values follow the same order, so a German customer gets
+`{{total}}` as `1.200,00 €` unless the document says otherwise.
+
 ### Invoice email, sent when you click "Send" on an invoice
 
 | Token                  | Notes                                                                |
@@ -163,8 +168,8 @@ links, and a template that does not parse is refused when you save it.
 | `from_name`            | The `email_from_name` setting, falling back to the company name.     |
 | `customer_name`        |                                                                      |
 | `invoice_number`       |                                                                      |
-| `total`                | Pre-formatted currency string.                                       |
-| `currency`             |                                                                      |
+| `total`                | Pre-formatted, with its currency symbol or code.                     |
+| `currency`             | The currency code, such as `EUR`.                                    |
 | `due_date`             | Pre-formatted, may be `null`.                                        |
 | `public_url`           | Public share link (only present if invoice is published).            |
 | `custom_message`       | Optional message passed by the sender.                               |
@@ -196,6 +201,8 @@ The built-in emails add the footer from the `email_footer_text` setting if set; 
 includes it only where it uses `{{footer}}`.
 
 ### Portal welcome email, sent when you enable client-portal access on a customer (not editable)
+
+In the customer's language, else the workspace's.
 
 | Token            | Notes                                                                  |
 | ---------------- | ---------------------------------------------------------------------- |

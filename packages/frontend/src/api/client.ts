@@ -192,6 +192,12 @@ export interface ProductCounts {
 /** The documents that number themselves from a pattern. */
 export type NumberKind = "invoice" | "quote" | "credit_note";
 
+/** The subject and body of each email that can be rewritten. */
+export type BuiltInEmails = Record<
+  "invoice" | "quote" | "payment",
+  { subject: string; body: string }
+>;
+
 export interface NumberPreview {
   number: string;
   /** The sequence in the number; null when the pattern has no {SEQ} token. */
@@ -818,6 +824,11 @@ export const api = {
     if (next) params.set("next", next);
     return request<{ success: boolean; data: NumberPreview }>(`/settings/number-preview?${params}`);
   },
+  /** The built-in emails that a saved template takes the place of, with their variables. */
+  getBuiltInEmails: (language: string) =>
+    request<{ success: boolean; data: BuiltInEmails }>(
+      `/settings/email-templates?${new URLSearchParams({ language })}`,
+    ),
   uploadLogo: (file: File) => {
     const formData = new FormData();
     formData.append("logo", file);

@@ -1,14 +1,13 @@
 import { getDb } from "../database/connection";
 import type { InvoiceWithItems } from "../types/invoice";
 import { inBackground } from "../utils/background";
-import { formatCurrency } from "../utils/currency";
-import { formatDateStr } from "../utils/date";
 import { logger } from "../utils/logger";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { paymentConfirmationEmail } from "./email-templates";
 import { getInvoice } from "./invoice.service";
 import {
   bccForSend,
+  emailFormats,
   invoiceAttachments,
   oneLine,
   resolvePublicOrigin,
@@ -243,7 +242,7 @@ function emailMethod(payment: Payment): string {
   return payment.method === "card" && payment.notes === PAYPAL_NOTE ? "paypal" : payment.method;
 }
 
-/** The email, with amounts and dates as the invoice prints them. */
+/** The email, in the language of the invoice, else the customer, else the workspace. */
 function confirmationEmail(
   payment: Payment,
   invoice: InvoiceWithItems,
@@ -251,17 +250,15 @@ function confirmationEmail(
   requestOrigin?: string,
 ) {
   const settings = getAllSettings();
-  const locale = invoice.locale || invoice.customer?.language || undefined;
-  const numberFormat = settings.number_format || undefined;
-  const money = (n: number) => formatCurrency(n, invoice.currency, numberFormat, locale);
+  const { locale, money, date } = emailFormats(invoice, settings);
   const discount = invoice.cash_discount_applied || 0;
   const origin = resolvePublicOrigin(requestOrigin);
-  const email = paymentConfirmationEmail({
+  const { subject, html, text } = paymentConfirmationEmail({
     company_name: settings.company_name || "Inkvoice",
-    customer_name: invoice.customer?.name || "Customer",
+    customer_name: invoice.customer?.name || null,
     invoice_number: invoice.invoice_number,
     amount_paid: money(payment.amount),
-    payment_date: formatDateStr(payment.payment_date, settings.date_format || undefined, locale),
+    payment_date: date(payment.payment_date),
     method: emailMethod(payment),
     total: money(invoice.total),
     discount: discount > 0 ? money(discount) : null,
@@ -273,7 +270,7 @@ function confirmationEmail(
       invoice.is_published && invoice.share_token && origin
         ? `${origin}/public/invoice/${invoice.share_token}`
         : null,
-    locale: locale || settings.locale,
+    locale,
   });
-  return { ...email, subject: oneLine(email.subject) };
+  return { subject: oneLine(subject), html, text };
 }

@@ -200,8 +200,13 @@ mark also goes away on its own when the invoice is paid, written off or credited
 
 **Send** opens the email as it will go out, with the invoice number, total, due date and link
 filled in from your email template (**Settings > Email > Email templates**, one tab for invoices
-and one for quotes; a blank subject or body uses the built-in text). A draft shows the number it
-gets when you send it.
+and one for quotes). A draft shows the number it gets when you send it.
+
+A blank subject or body sends the built-in text. It is in the language of the invoice, else of the
+customer, else of your **Region** setting: English, German, French, Spanish or Turkish, and English
+for any other language. The empty fields in Settings show it in the language you use Inkvoice in. A
+template of your own goes out as you wrote it, in one language for everybody, so leave it blank when
+your customers speak different ones.
 
 The email goes to the customer's address. When the customer has **More email addresses**, such as
 one per department, the invoice form lists them all under the customer and you tick the ones this

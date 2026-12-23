@@ -139,6 +139,13 @@ it creates.
 | `payment_confirmation_enabled` | `"true"` to email customers a [payment confirmation](../features/payments.md#payment-confirmations) when a payment arrives, or `"false"`. Off when never saved. Anything else is rejected with `400`. |
 | `payment_email_subject`, `payment_email_body` | Your own text for it, see [template variables](../TEMPLATE_VARIABLES.md#payment-confirmation-email-sent-when-a-payment-arrives). Empty for the built-in one. |
 
+### Email templates
+
+`invoice_email_subject`, `invoice_email_body`, `quote_email_subject`, `quote_email_body`,
+`payment_email_subject` and `payment_email_body` hold your own text, with its
+[variables](../TEMPLATE_VARIABLES.md#email-templates). An empty one sends the
+[built-in text](#built-in-emails).
+
 ### Automatic statements
 
 Emails customers their [account statement](./customers.md#account-statement) for
@@ -278,6 +285,34 @@ Returns the number a pattern gives next, without saving anything:
 `kind` is `invoice`, `quote` or `credit_note`. `pattern` defaults to the stored
 one, and `next` to where the sequence stands. `next` and `min` are `null` for a
 pattern without `{SEQ}`.
+
+## Built-in Emails
+
+```
+GET /api/v1/settings/email-templates?language=de
+```
+
+The subject and plain-text body that go out for an invoice, a quote and a payment while no
+template is saved, with their [variables](../TEMPLATE_VARIABLES.md#email-templates) in place of the
+values:
+
+```json
+{
+  "success": true,
+  "data": {
+    "invoice": {
+      "subject": "Rechnung {{invoice_number}} von {{from_name}}",
+      "body": "Rechnung {{invoice_number}}\n\nHallo {{customer_name}},\n\n..."
+    },
+    "quote": { "subject": "...", "body": "..." },
+    "payment": { "subject": "...", "body": "..." }
+  }
+}
+```
+
+`language` is `en`, `tr`, `de`, `es` or `fr`; anything else gives English. An email takes the
+language of its document, customer or workspace, not this one. The body ends with
+<code v-pre>{{footer}}</code> when `email_footer_text` is set.
 
 ## Update Check
 

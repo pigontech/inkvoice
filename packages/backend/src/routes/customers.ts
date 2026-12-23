@@ -499,6 +499,7 @@ customers.post("/:id/portal", requirePermission("customers", "update"), async (c
         company_name: getSetting("company_name") || "Inkvoice",
         customer_name: customer.name,
         portal_url: portalUrl,
+        locale: customer.language || getSetting("locale"),
       });
       const sent = await sendEmail({
         to: customer.email,

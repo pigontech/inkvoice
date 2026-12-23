@@ -1,8 +1,6 @@
-import { formatCurrency } from "../utils/currency";
-import { formatDateStr } from "../utils/date";
 import { quoteDeliveryEmail } from "./email-templates";
 import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
-import { globalBcc, resolvePublicOrigin } from "./invoice-send.service";
+import { emailFormats, globalBcc, resolvePublicOrigin } from "./invoice-send.service";
 import { renderQuoteHtml } from "./pdf.service";
 import * as quoteService from "./quote.service";
 import { getAllSettings } from "./settings.service";
@@ -15,23 +13,17 @@ const PUBLISHES_ON_SEND = ["draft", "sent"];
 /** The quote email, with the total and date written the way the customer reads them. */
 export function quoteEmail(quote: Quote, publicUrl: string | null, message?: string) {
   const settings = getAllSettings();
-  const localeOverride = quote.locale || quote.customer?.language || undefined;
+  const { locale, money, date } = emailFormats(quote, settings);
   return quoteDeliveryEmail({
     company_name: settings.company_name || "Inkvoice",
-    customer_name: quote.customer?.name || "Customer",
+    customer_name: quote.customer?.name || null,
     quote_number: quote.quote_number,
-    total: formatCurrency(
-      quote.total,
-      quote.currency,
-      settings.number_format || undefined,
-      localeOverride,
-    ),
+    total: money(quote.total),
     currency: quote.currency,
-    valid_until: quote.valid_until
-      ? formatDateStr(quote.valid_until, settings.date_format || undefined, localeOverride)
-      : null,
+    valid_until: quote.valid_until ? date(quote.valid_until) : null,
     public_url: publicUrl,
     custom_message: message,
+    locale,
   });
 }
 

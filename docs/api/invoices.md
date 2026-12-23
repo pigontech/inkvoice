@@ -410,7 +410,8 @@ POST /api/v1/invoices/:id/email-draft
 ```
 
 The email **Send** would send now: `number` (for a draft, the number sending gives it),
-`subject`, the plain-text `body`, `einvoice_file` (`{ "name", "type" }` of the e-invoice the
+`subject`, the plain-text `body` (both from your template, else built in and in the language of the
+invoice, else of the customer, else of the workspace), `einvoice_file` (`{ "name", "type" }` of the e-invoice the
 email attaches, or `null`), `pdf_file` (`{ "name" }` of the invoice PDF, or `null` when the
 server has no PDF renderer), `files` (`{ "id", "name", "size" }` of each [file](#files) for the
 customer) and `global_bcc` (the addresses of the `email_bcc` setting, which get a hidden copy). Nothing is sent or published, but an invoice without a share token

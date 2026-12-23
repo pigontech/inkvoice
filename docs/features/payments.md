@@ -90,7 +90,7 @@ Inkvoice can email the customer when a payment arrives: what you received, when 
 - **Online payments** and payments taken by **Auto-bill** follow the setting. A payment gets one automatic confirmation, even when Stripe or PayPal reports it twice.
 - **Customer credit** used on an invoice is no money received, so the box starts unticked for it and nothing goes out on its own.
 
-The confirmation goes to the addresses the invoice goes to, in the invoice's language, with a button that opens the invoice when it is published. The payment's reference and notes are yours and never in it. You can write your own subject and text under **Settings → Email → Email templates**.
+The confirmation goes to the addresses the invoice goes to, in the language of the invoice, else of the customer, else of your **Region** setting, with a button that opens the invoice when it is published. The payment's reference and notes are yours and never in it. You can write your own subject and text under **Settings → Email → Email templates**.
 
 The payment history on the invoice shows under each payment when its confirmation went out and to whom, or why it didn't. The mail button next to a payment sends it, also a second time. An email that fails never undoes the payment. When three in a row fail while several invoices are marked paid at once, Inkvoice stops and leaves the rest for you to send by hand.
 

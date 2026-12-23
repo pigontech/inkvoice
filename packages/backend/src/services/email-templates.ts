@@ -57,9 +57,10 @@ const FALLBACK = "If the button doesn't work, copy this link into your browser:"
 /**
  * HTML for an email written as plain text, such as a saved template or text
  * edited in the send dialog: escaped, line breaks kept, and web addresses
- * turned into links, in the business's frame.
+ * turned into links, in the business's frame. `lang` is the language the text
+ * is in; left out, it is the workspace's.
  */
-export function plainTextEmailHtml(text: string): string {
+export function plainTextEmailHtml(text: string, lang = workspaceLanguage()): string {
   const linked = escapeHtml(text).replace(
     /https?:\/\/(?:(?!&lt;|&gt;|&quot;|&#39;)[^\s<])+/g,
     (match) => {
@@ -69,7 +70,6 @@ export function plainTextEmailHtml(text: string): string {
     },
   );
   const fromName = getSetting("email_from_name") || getSetting("company_name") || "Inkvoice";
-  const lang = (getSetting("locale") || "en").slice(0, 2).toLowerCase();
   return emailDocument({
     lang,
     title: fromName,
@@ -79,83 +79,246 @@ export function plainTextEmailHtml(text: string): string {
   });
 }
 
-interface DocumentEmail {
-  /** "Invoice" or "Quote": the label above the headline. */
+/** The words of the bundled invoice and quote emails, with {number} and the like to fill in. */
+interface DocumentTexts {
+  subject: string;
+  /** The label above the headline. */
   kind: string;
-  /** The heading, such as "Invoice INV-1". */
   title: string;
-  customer_name: string;
-  /** What the details belong to, as in "your invoice". */
-  noun: string;
+  greeting: string;
+  intro: string;
+  /** The plain-text part's own words for `intro`, where they differ. */
+  intro_text?: string;
+  total: string;
+  number: string;
+  /** The label of the due or valid-until date. */
+  date: string;
+  view: string;
+  /** The line inbox lists show after the subject: the amount, the date and the link. */
+  preheader: { date: string; view: string };
+}
+
+const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>> = {
+  en: {
+    invoice: {
+      subject: "Invoice {number} from {from}",
+      kind: "Invoice",
+      title: "Invoice {number}",
+      greeting: "Dear {customer},",
+      intro: "Please find the details of your invoice below:",
+      intro_text: "Please find the details of your invoice:",
+      total: "Total",
+      number: "Invoice Number",
+      date: "Due Date",
+      view: "View invoice",
+      preheader: { date: "due {date}", view: "View it online." },
+    },
+    quote: {
+      subject: "Quote {number} from {from}",
+      kind: "Quote",
+      title: "Quote {number}",
+      greeting: "Dear {customer},",
+      intro: "Please find the details of your quote below:",
+      intro_text: "Please find the details of your quote:",
+      total: "Total",
+      number: "Quote Number",
+      date: "Valid Until",
+      view: "View quote",
+      preheader: { date: "valid until {date}", view: "View it online." },
+    },
+  },
+  tr: {
+    invoice: {
+      subject: "{from}: {number} numaralı faturanız",
+      kind: "Fatura",
+      title: "Fatura {number}",
+      greeting: "Merhaba {customer},",
+      intro: "Faturanızın ayrıntıları aşağıdadır:",
+      total: "Toplam",
+      number: "Fatura numarası",
+      date: "Son ödeme tarihi",
+      view: "Faturayı görüntüle",
+      preheader: { date: "son ödeme tarihi {date}", view: "Çevrimiçi görüntüleyin." },
+    },
+    quote: {
+      subject: "{from}: {number} numaralı teklifimiz",
+      kind: "Teklif",
+      title: "Teklif {number}",
+      greeting: "Merhaba {customer},",
+      intro: "Teklifimizin ayrıntıları aşağıdadır:",
+      total: "Toplam",
+      number: "Teklif numarası",
+      date: "Geçerlilik tarihi",
+      view: "Teklifi görüntüle",
+      preheader: { date: "{date} tarihine kadar geçerli", view: "Çevrimiçi görüntüleyin." },
+    },
+  },
+  de: {
+    invoice: {
+      subject: "Rechnung {number} von {from}",
+      kind: "Rechnung",
+      title: "Rechnung {number}",
+      greeting: "Hallo {customer},",
+      intro: "nachfolgend finden Sie die Details zu Ihrer Rechnung:",
+      total: "Gesamtbetrag",
+      number: "Rechnungsnummer",
+      date: "Fällig am",
+      view: "Rechnung ansehen",
+      preheader: { date: "fällig am {date}", view: "Online ansehen." },
+    },
+    quote: {
+      subject: "Angebot {number} von {from}",
+      kind: "Angebot",
+      title: "Angebot {number}",
+      greeting: "Hallo {customer},",
+      intro: "nachfolgend finden Sie die Details zu unserem Angebot:",
+      total: "Gesamtbetrag",
+      number: "Angebotsnummer",
+      date: "Gültig bis",
+      view: "Angebot ansehen",
+      preheader: { date: "gültig bis {date}", view: "Online ansehen." },
+    },
+  },
+  es: {
+    invoice: {
+      subject: "Factura {number} de {from}",
+      kind: "Factura",
+      title: "Factura {number}",
+      greeting: "Hola, {customer}:",
+      intro: "Estos son los datos de su factura:",
+      total: "Total",
+      number: "Número de factura",
+      date: "Fecha de vencimiento",
+      view: "Ver factura",
+      preheader: { date: "con vencimiento el {date}", view: "Puede verla en línea." },
+    },
+    quote: {
+      subject: "Presupuesto {number} de {from}",
+      kind: "Presupuesto",
+      title: "Presupuesto {number}",
+      greeting: "Hola, {customer}:",
+      intro: "Estos son los datos de nuestro presupuesto:",
+      total: "Total",
+      number: "Número de presupuesto",
+      date: "Válido hasta",
+      view: "Ver presupuesto",
+      preheader: { date: "válido hasta el {date}", view: "Puede verlo en línea." },
+    },
+  },
+  fr: {
+    invoice: {
+      subject: "{from} : votre facture {number}",
+      kind: "Facture",
+      title: "Facture {number}",
+      greeting: "Bonjour {customer},",
+      intro: "Voici le détail de votre facture :",
+      total: "Total",
+      number: "Numéro de facture",
+      date: "Date d'échéance",
+      view: "Voir la facture",
+      preheader: { date: "échéance le {date}", view: "À consulter en ligne." },
+    },
+    quote: {
+      subject: "{from} : notre devis {number}",
+      kind: "Devis",
+      title: "Devis {number}",
+      greeting: "Bonjour {customer},",
+      intro: "Voici le détail de notre devis :",
+      total: "Total",
+      number: "Numéro de devis",
+      date: "Valable jusqu'au",
+      view: "Voir le devis",
+      preheader: { date: "valable jusqu'au {date}", view: "À consulter en ligne." },
+    },
+  },
+};
+
+/**
+ * "Hallo Ann,", or "Hallo," for a customer without a name. English keeps its
+ * stand-in, "Dear Customer,", which no other language can greet with.
+ */
+function greet(pattern: string, customer: string | null, lang: string): string {
+  if (customer) return fill(pattern, { customer });
+  return lang === "en"
+    ? fill(pattern, { customer: "Customer" })
+    : pattern.replace(/,? \{customer\}/, "");
+}
+
+interface DocumentEmail {
+  number: string;
+  /** Null when the customer has no name. */
+  customer_name: string | null;
+  /** Formatted. */
   total: string;
   currency: string;
-  /** Rows under the total: the number, then the due or valid-until date. */
-  rows: Array<{ label: string; value: string; mono?: boolean }>;
+  /** The due or valid-until date, formatted. */
+  date: string | null;
   public_url: string | null;
-  /** The button text, such as "View invoice". */
-  link_label: string;
   custom_message?: string;
   from_name: string;
   footer: string;
-  /** The line inbox lists show after the subject. */
-  preheader: string;
 }
 
 /** The bundled email for a document: greeting, the total with its details, and a link. */
-function documentEmail(e: DocumentEmail): { html: string; text: string } {
+function documentEmail(kind: "invoice" | "quote", lang: string, e: DocumentEmail): RenderedEmail {
+  const L = DOCUMENT_TEXTS[lang][kind];
+  const title = fill(L.title, { number: e.number });
+  const greeting = greet(L.greeting, e.customer_name, lang);
+  // The total comes with its currency. The code after it is what the English
+  // email always had; the others leave it out, for "1.200,00 CHF CHF" helps nobody.
+  const currency = lang === "en" ? e.currency : "";
+  const amount = currency ? `${e.total} ${currency}` : e.total;
+  const rows: Array<{ label: string; value: string; mono?: boolean }> = [
+    { label: L.number, value: e.number, mono: true },
+  ];
+  if (e.date) rows.push({ label: L.date, value: e.date });
   const body = [
-    eyebrow(esc(e.kind)),
-    heading(esc(e.title)),
+    eyebrow(esc(L.kind)),
+    heading(esc(title)),
     e.custom_message ? paragraph(escLines(e.custom_message)) : "",
-    paragraph(`Dear ${esc(e.customer_name)},`),
-    paragraph(`Please find the details of ${esc(e.noun)} below:`),
+    paragraph(esc(greeting)),
+    paragraph(esc(L.intro)),
     amountPanel(
-      "Total",
+      esc(L.total),
       esc(e.total),
-      esc(e.currency),
-      e.rows.map((r) => [esc(r.label), r.mono ? mono(esc(r.value)) : esc(r.value)]),
+      esc(currency),
+      rows.map((r) => [esc(r.label), r.mono ? mono(esc(r.value)) : esc(r.value)]),
       e.public_url ? 24 : 8,
     ),
-    button(esc(e.link_label), e.public_url, { top: 0, space: 8 }),
+    button(esc(L.view), e.public_url, { top: 0, space: 8 }),
   ].join("");
+  const date = e.date ? `, ${fill(L.preheader.date, { date: e.date })}` : "";
   const html = emailDocument({
-    title: e.title,
-    preheader: e.preheader,
+    lang,
+    title,
+    preheader: `${amount}${date}.${e.public_url ? ` ${L.preheader.view}` : ""}`,
     header: businessHeader(esc(e.from_name)),
     body,
     footer: businessFooter(e.footer),
   });
 
   const text = [
-    e.title,
+    title,
     e.custom_message,
-    `Dear ${e.customer_name},`,
+    greeting,
     [
-      `Please find the details of ${e.noun}:`,
-      `- Total: ${e.total} ${e.currency}`,
-      ...e.rows.map((r) => `- ${r.label}: ${r.value}`),
+      L.intro_text ?? L.intro,
+      `- ${L.total}: ${amount}`,
+      ...rows.map((r) => `- ${r.label}: ${r.value}`),
     ].join("\n"),
-    e.public_url ? `${e.link_label}: ${e.public_url}` : "",
+    e.public_url ? `${L.view}: ${e.public_url}` : "",
     e.footer ? `---\n${e.footer}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
 
-  return { html, text };
-}
-
-/** "1,200.00 EUR, due 2026-12-21. View it online." */
-function documentPreheader(
-  total: string,
-  currency: string,
-  dateWords: string | null,
-  link: boolean,
-): string {
-  return `${total} ${currency}${dateWords ? `, ${dateWords}` : ""}.${link ? " View it online." : ""}`;
+  return { subject: fill(L.subject, { number: e.number, from: e.from_name }), html, text };
 }
 
 type EmailKind = "invoice" | "quote" | "payment";
 type RenderedEmail = { subject: string; html: string; text: string };
+/** An email with the language its body is in, for text edited before it goes out. */
+type CustomerEmail = RenderedEmail & { lang: string };
 
 /** The settings that hold a saved email template for each kind of email. */
 export const EMAIL_TEMPLATE_KEYS = [
@@ -174,114 +337,104 @@ const PLAIN = { escape: (v: unknown) => String(v ?? "") };
 /**
  * The bundled email with a saved subject or body in its place. Each is
  * rendered through Mustache with the email's own values, and each left blank
- * keeps the bundled text.
+ * keeps the bundled text, in `lang`. A saved body counts as written in the
+ * workspace's language.
  */
 function withSavedTemplate(
   kind: EmailKind,
+  lang: string,
   bundled: RenderedEmail,
   view: Record<string, unknown>,
-): RenderedEmail {
+): CustomerEmail {
   const subject = (getSetting(`${kind}_email_subject`) || "").trim();
   const body = (getSetting(`${kind}_email_body`) || "").trim();
-  const result = { ...bundled };
+  const result = { ...bundled, lang };
   if (subject) result.subject = Mustache.render(subject, view, undefined, PLAIN);
   if (body) {
     result.text = Mustache.render(body, view, undefined, PLAIN);
-    result.html = plainTextEmailHtml(result.text);
+    result.lang = workspaceLanguage();
+    result.html = plainTextEmailHtml(result.text, result.lang);
   }
   return result;
 }
 
+/** What the bundled emails call the business, and the lines under them. */
+function businessFrame(companyName: string): { from_name: string; footer: string } {
+  return {
+    from_name: getSetting("email_from_name") || companyName || "Inkvoice",
+    footer: getSetting("email_footer_text") || "",
+  };
+}
+
 interface InvoiceEmailContext {
   company_name: string;
-  customer_name: string;
+  /** Null when the customer has no name. */
+  customer_name: string | null;
   invoice_number: string;
+  /** Formatted with its currency. */
   total: string;
   currency: string;
   due_date: string | null;
   public_url: string | null;
   custom_message?: string;
+  /** The invoice's, the customer's or the workspace's language. */
+  locale?: string | null;
 }
 
 /**
- * Render an invoice delivery email: the bundled one, or the subject and body
- * saved under Settings > Email (`invoice_email_subject`, `invoice_email_body`).
+ * Render an invoice delivery email: the bundled one in the customer's
+ * language, or the subject and body saved under Settings > Email
+ * (`invoice_email_subject`, `invoice_email_body`).
  */
-export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): RenderedEmail {
-  const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
-  const footer = getSetting("email_footer_text") || "";
-  const rows = [{ label: "Invoice Number", value: ctx.invoice_number, mono: true }];
-  if (ctx.due_date) rows.push({ label: "Due Date", value: ctx.due_date, mono: false });
-  const bundled = {
-    subject: `Invoice ${ctx.invoice_number} from ${fromName}`,
-    ...documentEmail({
-      kind: "Invoice",
-      title: `Invoice ${ctx.invoice_number}`,
-      customer_name: ctx.customer_name,
-      noun: "your invoice",
-      total: ctx.total,
-      currency: ctx.currency,
-      rows,
-      public_url: ctx.public_url,
-      link_label: "View invoice",
-      custom_message: ctx.custom_message,
-      from_name: fromName,
-      footer,
-      preheader: documentPreheader(
-        ctx.total,
-        ctx.currency,
-        ctx.due_date ? `due ${ctx.due_date}` : null,
-        Boolean(ctx.public_url),
-      ),
-    }),
-  };
-  return withSavedTemplate("invoice", bundled, { ...ctx, from_name: fromName, footer });
+export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): CustomerEmail {
+  const frame = businessFrame(ctx.company_name);
+  const lang = emailLanguage(ctx.locale);
+  const bundled = documentEmail("invoice", lang, {
+    ...ctx,
+    ...frame,
+    number: ctx.invoice_number,
+    date: ctx.due_date,
+  });
+  return withSavedTemplate("invoice", lang, bundled, templateValues(ctx, frame));
 }
 
 interface QuoteEmailContext {
   company_name: string;
-  customer_name: string;
+  /** Null when the customer has no name. */
+  customer_name: string | null;
   quote_number: string;
+  /** Formatted with its currency. */
   total: string;
   currency: string;
   valid_until: string | null;
   public_url: string | null;
   custom_message?: string;
+  /** The quote's, the customer's or the workspace's language. */
+  locale?: string | null;
 }
 
 /**
  * Render a quote delivery email, laid out like the bundled invoice email, or
  * the subject and body saved as `quote_email_subject` and `quote_email_body`.
  */
-export function quoteDeliveryEmail(ctx: QuoteEmailContext): RenderedEmail {
-  const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
-  const footer = getSetting("email_footer_text") || "";
-  const rows = [{ label: "Quote Number", value: ctx.quote_number, mono: true }];
-  if (ctx.valid_until) rows.push({ label: "Valid Until", value: ctx.valid_until, mono: false });
-  const bundled = {
-    subject: `Quote ${ctx.quote_number} from ${fromName}`,
-    ...documentEmail({
-      kind: "Quote",
-      title: `Quote ${ctx.quote_number}`,
-      customer_name: ctx.customer_name,
-      noun: "your quote",
-      total: ctx.total,
-      currency: ctx.currency,
-      rows,
-      public_url: ctx.public_url,
-      link_label: "View quote",
-      custom_message: ctx.custom_message,
-      from_name: fromName,
-      footer,
-      preheader: documentPreheader(
-        ctx.total,
-        ctx.currency,
-        ctx.valid_until ? `valid until ${ctx.valid_until}` : null,
-        Boolean(ctx.public_url),
-      ),
-    }),
-  };
-  return withSavedTemplate("quote", bundled, { ...ctx, from_name: fromName, footer });
+export function quoteDeliveryEmail(ctx: QuoteEmailContext): CustomerEmail {
+  const frame = businessFrame(ctx.company_name);
+  const lang = emailLanguage(ctx.locale);
+  const bundled = documentEmail("quote", lang, {
+    ...ctx,
+    ...frame,
+    number: ctx.quote_number,
+    date: ctx.valid_until,
+  });
+  return withSavedTemplate("quote", lang, bundled, templateValues(ctx, frame));
+}
+
+/** The values a saved template fills in. */
+function templateValues(
+  ctx: { customer_name: string | null },
+  more: Record<string, unknown>,
+): Record<string, unknown> {
+  return { ...ctx, ...more, customer_name: ctx.customer_name || "Customer" };
 }
 
 interface ReminderLabels {
@@ -321,6 +474,11 @@ const REMINDER_LABELS: Record<string, { invoice: ReminderLabels; quote: Reminder
 function emailLanguage(locale: string | null | undefined): string {
   const lang = (locale || "en").slice(0, 2).toLowerCase();
   return lang in REMINDER_LABELS ? lang : "en";
+}
+
+/** The two-letter language of the workspace. */
+function workspaceLanguage(): string {
+  return (getSetting("locale") || "en").slice(0, 2).toLowerCase();
 }
 
 interface DocumentReminder {
@@ -700,7 +858,8 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
 
 interface PaymentConfirmationEmailContext {
   company_name: string;
-  customer_name: string;
+  /** Null when the customer has no name. */
+  customer_name: string | null;
   invoice_number: string;
   /** Amounts and the date are formatted; an amount carries its currency. */
   amount_paid: string;
@@ -726,14 +885,27 @@ interface PaymentConfirmationEmailContext {
  * how it came in, and what is still open. A subject and body saved as
  * `payment_email_subject` and `payment_email_body` take its place.
  */
-export function paymentConfirmationEmail(ctx: PaymentConfirmationEmailContext): RenderedEmail {
-  const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
-  const footer = getSetting("email_footer_text") || "";
+export function paymentConfirmationEmail(ctx: PaymentConfirmationEmailContext): CustomerEmail {
+  const frame = businessFrame(ctx.company_name);
   const lang = emailLanguage(ctx.locale);
+  const method = PAYMENT_TEXTS[lang].methods[ctx.method] ?? "";
+  return withSavedTemplate(
+    "payment",
+    lang,
+    bundledPaymentEmail(lang, { ...ctx, ...frame, method }),
+    templateValues(ctx, { ...frame, payment_method: method }),
+  );
+}
+
+/** The bundled payment confirmation; `method` is what the email calls the way it was paid. */
+function bundledPaymentEmail(
+  lang: string,
+  ctx: PaymentConfirmationEmailContext & { from_name: string; footer: string },
+): RenderedEmail {
+  const { from_name: fromName, footer, method } = ctx;
   const L = PAYMENT_TEXTS[lang];
-  const values = { number: ctx.invoice_number, customer: ctx.customer_name };
+  const values = { number: ctx.invoice_number };
   const subject = fill(L.subject, values);
-  const method = L.methods[ctx.method] ?? "";
   const rows = [
     [L.date, ctx.payment_date],
     [L.method, method],
@@ -743,7 +915,10 @@ export function paymentConfirmationEmail(ctx: PaymentConfirmationEmailContext): 
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const outcome = ctx.settled ? L.settled : `${L.open}: ${ctx.amount_due}.`;
   const thanks = fill(L.thanks, values);
-  const words = [fill(L.greeting, values), ctx.attached ? `${thanks} ${L.attached}` : thanks];
+  const words = [
+    greet(L.greeting, ctx.customer_name, lang),
+    ctx.attached ? `${thanks} ${L.attached}` : thanks,
+  ];
 
   const html = emailDocument({
     lang,
@@ -775,11 +950,51 @@ export function paymentConfirmationEmail(ctx: PaymentConfirmationEmailContext): 
     .filter(Boolean)
     .join("\n\n");
 
-  return withSavedTemplate(
-    "payment",
-    { subject, html, text },
-    { ...ctx, payment_method: method, from_name: fromName, footer },
-  );
+  return { subject, html, text };
+}
+
+/**
+ * The bundled subject and body of the emails that can be rewritten, in one
+ * language and with their variables instead of values: what goes out while no
+ * template is saved, and what Settings shows in an empty field.
+ */
+export function builtInEmailTemplates(
+  language: string | null | undefined,
+): Record<EmailKind, { subject: string; body: string }> {
+  const lang = emailLanguage(language);
+  const shared = {
+    company_name: "{{company_name}}",
+    customer_name: "{{customer_name}}",
+    total: "{{total}}",
+    currency: "{{currency}}",
+    public_url: "{{public_url}}",
+    from_name: "{{from_name}}",
+    // Without a footer of its own the email has no such line.
+    footer: getSetting("email_footer_text") ? "{{footer}}" : "",
+  };
+  const invoice = documentEmail("invoice", lang, {
+    ...shared,
+    number: "{{invoice_number}}",
+    date: "{{due_date}}",
+  });
+  const quote = documentEmail("quote", lang, {
+    ...shared,
+    number: "{{quote_number}}",
+    date: "{{valid_until}}",
+  });
+  const payment = bundledPaymentEmail(lang, {
+    ...shared,
+    invoice_number: "{{invoice_number}}",
+    amount_paid: "{{amount_paid}}",
+    payment_date: "{{payment_date}}",
+    method: "{{payment_method}}",
+    discount: null,
+    amount_due: "{{amount_due}}",
+    settled: false,
+    attached: false,
+  });
+  const template = ({ subject, text }: RenderedEmail) => ({ subject, body: text });
+  return { invoice: template(invoice), quote: template(quote), payment: template(payment) };
 }
 
 interface StatementEmailContext {
@@ -1013,43 +1228,116 @@ export function invoiceViewedEmail(ctx: InvoiceViewedContext): RenderedEmail {
   return { subject, html, text };
 }
 
+/** The welcome email of the customer portal, with {customer} and {from} to fill in. */
+const PORTAL_TEXTS: Record<
+  string,
+  {
+    subject: string;
+    kind: string;
+    welcome: string;
+    intro: string;
+    open: string;
+    note: string;
+    preheader: string;
+    /** The plain-text part's own words, where they differ. */
+    text?: { intro: string; open: string; note: string };
+  }
+> = {
+  en: {
+    subject: "Your invoice portal at {from}",
+    kind: "Customer portal",
+    welcome: "Welcome, {customer}",
+    intro:
+      "{from} has enabled a private portal where you can view all your invoices in one place, download copies, and message us if anything looks off.",
+    open: "Open my portal",
+    note: "Bookmark this link. It doesn't require a password and will remain valid as long as portal access is on.",
+    preheader: "View all your invoices from {from} in one place.",
+    text: {
+      intro:
+        "{from} has enabled a private portal where you can view all your invoices, download copies, and message us.",
+      open: "Open your portal",
+      note: "This link doesn't require a password and remains valid as long as portal access is on.",
+    },
+  },
+  tr: {
+    subject: "{from}: fatura portalınız hazır",
+    kind: "Müşteri portalı",
+    welcome: "Hoş geldiniz, {customer}",
+    intro:
+      "{from} sizin için özel bir portal açtı. Tüm faturalarınızı tek yerde görüntüleyebilir, kopyalarını indirebilir ve bir sorun görürseniz bize yazabilirsiniz.",
+    open: "Portalı aç",
+    note: "Bu bağlantıyı yer imlerinize ekleyin. Parola istemez ve portal erişimi açık olduğu sürece geçerlidir.",
+    preheader: "{from} faturalarınızın tamamı tek yerde.",
+  },
+  de: {
+    subject: "Ihr Rechnungsportal bei {from}",
+    kind: "Kundenportal",
+    welcome: "Willkommen, {customer}",
+    intro:
+      "{from} hat für Sie ein persönliches Portal eingerichtet. Dort sehen Sie alle Ihre Rechnungen an einem Ort, laden Kopien herunter und schreiben uns, wenn etwas nicht stimmt.",
+    open: "Portal öffnen",
+    note: "Speichern Sie diesen Link als Lesezeichen. Er funktioniert ohne Passwort und bleibt gültig, solange der Portalzugang eingeschaltet ist.",
+    preheader: "Alle Ihre Rechnungen von {from} an einem Ort.",
+  },
+  es: {
+    subject: "Su portal de facturas en {from}",
+    kind: "Portal del cliente",
+    welcome: "Le damos la bienvenida, {customer}",
+    intro:
+      "{from} ha activado un portal privado para usted. En él puede ver todas sus facturas en un solo lugar, descargar copias y escribirnos si algo no es correcto.",
+    open: "Abrir mi portal",
+    note: "Guarde este enlace en sus marcadores. No requiere contraseña y será válido mientras el acceso al portal esté activado.",
+    preheader: "Vea todas sus facturas de {from} en un solo lugar.",
+  },
+  fr: {
+    subject: "Votre portail de factures chez {from}",
+    kind: "Portail client",
+    welcome: "Bienvenue, {customer}",
+    intro:
+      "{from} a activé un portail privé pour vous. Vous pouvez y consulter toutes vos factures au même endroit, en télécharger des copies et nous écrire si quelque chose ne va pas.",
+    open: "Ouvrir mon portail",
+    note: "Ajoutez ce lien à vos favoris. Il ne demande pas de mot de passe et reste valable tant que l'accès au portail est activé.",
+    preheader: "Toutes vos factures au même endroit, chez {from}.",
+  },
+};
+
 interface PortalWelcomeContext {
   company_name: string;
   customer_name: string;
   portal_url: string;
+  /** The customer's or the workspace's language. */
+  locale?: string | null;
 }
 
 export function portalWelcomeEmail(ctx: PortalWelcomeContext): RenderedEmail {
-  const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
-  const footer = getSetting("email_footer_text") || "";
-  const subject = `Your invoice portal at ${fromName}`;
+  const { from_name: from, footer } = businessFrame(ctx.company_name);
+  const lang = emailLanguage(ctx.locale);
+  const L = PORTAL_TEXTS[lang];
+  const plain = L.text ?? L;
+  const welcome = fill(L.welcome, { customer: ctx.customer_name });
+  const subject = fill(L.subject, { from });
 
-  const body = [
-    eyebrow("Customer portal"),
-    heading(`Welcome, ${esc(ctx.customer_name)}`),
-    paragraph(
-      `${esc(fromName)} has enabled a private portal where you can view all your invoices in one place, download copies, and message us if anything looks off.`,
-    ),
-    button("Open my portal", ctx.portal_url),
-    note(
-      "Bookmark this link. It doesn't require a password and will remain valid as long as portal access is on.",
-      { space: 0 },
-    ),
-  ].join("");
   const html = emailDocument({
+    lang,
     title: subject,
-    preheader: `View all your invoices from ${fromName} in one place.`,
-    header: businessHeader(esc(fromName)),
-    body,
+    preheader: fill(L.preheader, { from }),
+    header: businessHeader(esc(from)),
+    body: [
+      eyebrow(esc(L.kind)),
+      heading(esc(welcome)),
+      paragraph(esc(fill(L.intro, { from }))),
+      button(esc(L.open), ctx.portal_url),
+      note(esc(L.note), { space: 0 }),
+    ].join(""),
     footer: businessFooter(footer),
   });
 
-  const text = `Welcome, ${ctx.customer_name}
-${fromName} has enabled a private portal where you can view all your invoices, download copies, and message us.
+  const text = `${welcome}
+${fill(plain.intro, { from })}
 
-Open your portal: ${ctx.portal_url}
+${plain.open}: ${ctx.portal_url}
 
-This link doesn't require a password and remains valid as long as portal access is on.
+${plain.note}
 ${footer ? `\n---\n${footer}` : ""}`.trim();
 
   return { subject, html, text };
