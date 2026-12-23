@@ -6,6 +6,14 @@ Customize the appearance of your invoice PDFs and public invoice pages with Must
 
 Inkvoice ships with built-in templates that cover common invoice layouts. You can use them as-is or as a starting point for customization.
 
+They are printed in the customer's language: English, German, French, Spanish or Turkish, and English
+for any other. A document's own language comes first, then the customer's, then the one of your
+**Region** setting. The tax has the name it has in your country, such as VAT, GST or sales tax. Item
+texts, notes and terms you typed stay as you wrote them.
+
+An issued invoice keeps the language it went out in, also when you change the customer's later. A quote
+keeps it until you edit it. What went out before Inkvoice 0.8.0 prints as it did then.
+
 Upgrades bring new versions of the built-in templates you have not edited. Once you save changes to one, Inkvoice keeps your version. **Reset to default** in the editor, then **Save**, returns it to the bundled HTML, and later upgrades update it again.
 
 ## Custom Templates
@@ -39,7 +47,8 @@ Templates receive the full invoice data as Mustache variables:
 | `notes` | Invoice notes |
 | `payment_terms` | Payment terms |
 | `currency` | Currency code |
-| `document_title` | `Quote` or `Credit note`, empty on an invoice |
+| `labels.title`, `labels.bill_to`, ... | The words of the built-in templates, in the document's language |
+| `document_title` | `Quote` or `Credit note` in English, empty on an invoice |
 | `is_quote`, `is_credit_note` | True on a quote, on a credit note |
 | `corrected_invoice.number`, `corrected_invoice.date` | The invoice a credit note corrects |
 | `items` | Array of line items (use Mustache section syntax to loop) |
@@ -64,19 +73,19 @@ One template prints invoices, credit notes and quotes. The built-in ones title e
 credit note names the invoice it corrects with its date, and has no due date, payment terms or bank
 details. A quote says until when it is valid.
 
-The German DIN 5008 template says "Rechnungskorrektur", and so do the German email and online page. The
+In German a credit note is a "Rechnungskorrektur", on paper, in the email and on the online page. The
 app itself says "Gutschrift", but in German and Austrian tax law that is the name of an invoice the
 customer writes.
 
-A template you edited or made yourself stays as it is, so it may still title a credit note "Invoice".
-Put this where it says "Invoice":
+A template you edited or made yourself stays as it is, in its own language, so it may still title a
+credit note "Invoice". Put this where it says "Invoice":
 
 ```mustache
-{{document_title}}{{^document_title}}Invoice{{/document_title}}
+{{labels.title}}
 ```
 
 [Template Variables](../TEMPLATE_VARIABLES.md#document-fields) shows how to name the corrected invoice
-and how to leave the bank details out.
+and how to leave the bank details out, and has [all the labels](../TEMPLATE_VARIABLES.md#labels).
 
 ### Installing Templates
 

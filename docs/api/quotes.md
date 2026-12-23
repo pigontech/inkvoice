@@ -87,6 +87,12 @@ included) is refused with `409` and `code: "CONFLICT"`, with the error under
 `currency` is optional: without it the quote is in the customer's currency, or in
 the workspace's when the customer has none.
 
+`locale` is optional: the quote's own language, such as `de-DE`, else the
+customer's, else the workspace's. Quotes are returned with `issued_locale`, which
+can't be set: the language the quote was sent or published in, `null` before that.
+Updating the quote sets it again. A quote that went out before Inkvoice 0.8.0 has
+`none` and keeps the words its template had then.
+
 Unit prices are net unless the body sets `prices_include_tax: true`; the lines
 are stored net either way, as on invoices.
 

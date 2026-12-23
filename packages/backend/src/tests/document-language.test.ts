@@ -4,9 +4,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { Hono } from "hono";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { templates } from "../routes/templates";
 import { BUILTIN_TEMPLATES } from "../services/builtin-templates";
 import { createCustomer } from "../services/customer.service";
 import { DOCUMENT_WORDS, documentLanguage, documentTexts } from "../services/document-words";
@@ -277,6 +279,38 @@ test("the variables from before keep their values, so other templates print as b
   expect(renderInvoiceHtml(id)).toContain("<p>Invoice|Tax 20%|20%|cash</p>");
   expect(renderInvoiceHtml(creditNote(id))).toContain("<p>Credit note|Tax 20%|20%|</p>");
   expect(buildInvoiceContext(id)!.labels).toMatchObject({ title: "Rechnung", tax: "USt." });
+});
+
+test("the editor and the docs list every label", () => {
+  const root = join(import.meta.dir, "../../../..");
+  const read = (file: string) => readFileSync(join(root, file), "utf-8");
+  const editor = read("packages/frontend/src/pages/Templates.tsx").match(
+    /const LABELS[^{]*\{([\s\S]*?)\n\};/,
+  )![1];
+  const id = invoice(customer().id, "Swiss");
+  const labels = Object.keys(buildInvoiceContext(id)!.labels).sort();
+  expect([...editor.matchAll(/^ {2}(\w+):/gm)].map(([, name]) => name).sort()).toEqual(labels);
+  const docs = read("docs/TEMPLATE_VARIABLES.md").matchAll(/^\| `\{\{labels\.(\w+)\}\}`/gm);
+  expect([...docs].map(([, name]) => name).sort()).toEqual(labels);
+});
+
+test("the editor's preview is in the workspace's language", async () => {
+  updateSettings({ locale: "de-DE", company_country: "CH", date_format: "DD.MM.YYYY" });
+  const app = new Hono<{ Variables: { user: { is_admin: boolean } } }>()
+    .use(async (c, next) => {
+      c.set("user", { is_admin: true });
+      await next();
+    })
+    .route("/", templates);
+  for (const { name } of BUILTIN_TEMPLATES) {
+    const response = await app.request(`/${templateId(name)}/preview`, { method: "POST" });
+    const page = texts(await response.text()).join(" ");
+    expect(page).toContain("Rechnung");
+    expect(page).toContain("01.05.2026");
+    expect(page).toMatch(/MWST/);
+    expect(page).not.toMatch(/invoice\b|\bto\b/i);
+  }
+  updateSettings({ locale: "en-GB", company_country: "FR", date_format: "" });
 });
 
 describe("the tax's name", () => {

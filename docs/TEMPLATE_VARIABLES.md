@@ -31,29 +31,102 @@ These tokens are available to anything rendered by `pdf.service.ts` (the PDF rou
 | `{{document_title}}`   | string          | `Quote` for quotes, `Credit note` for credit notes; absent for invoices, see below.         |
 | `{{is_quote}}`         | boolean         | True only on quotes, for `{{#is_quote}}…{{/is_quote}}`.                                     |
 | `{{is_credit_note}}`   | boolean         | True only on credit notes.                                                                  |
-| `{{#corrected_invoice}}` | section       | The invoice a credit note corrects. Inside: `{{corrected_invoice.number}}` and `{{corrected_invoice.date}}` (already formatted). Absent on invoices and quotes, and on a credit note without an invoice, such as an imported one. |
+| `{{#corrected_invoice}}` | section       | The invoice a credit note corrects. Inside: `{{corrected_invoice.number}}`, `{{corrected_invoice.date}}` (already formatted) and `{{corrected_invoice.dated}}` (the date as it follows the number: `dated 01.12.2026`). Absent on invoices and quotes, and on a credit note without an invoice, such as an imported one. |
 | `{{currency}}`         | string          | ISO 4217 code (`USD`, `EUR`, …).                                                            |
 | `{{payment_terms}}`    | string \| null  | Free-form. Presets (`Net 30`, `Due on receipt`) print in the invoice's language.            |
 | `{{notes}}`            | string \| null  | Free-form footer notes. May contain line breaks: give its element `white-space: pre-line` to show them. |
 
-An invoice has none of `document_title`, `is_quote`, `is_credit_note` and `corrected_invoice`, so its own
-words go into the empty branch. This is how the built-in templates name the document, and leave out
-of a credit note what asks for money:
+This is how the built-in templates name the document, in the customer's language, and leave out of a
+credit note what asks for money:
 
 ```mustache
-<h1>{{document_title}}{{^document_title}}Invoice{{/document_title}} {{invoice_number}}</h1>
+<h1>{{labels.title}} {{invoice_number}}</h1>
 {{#corrected_invoice}}
-  <p>For invoice {{corrected_invoice.number}} dated {{corrected_invoice.date}}</p>
+  <p>{{labels.corrected_invoice}} {{corrected_invoice.number}} {{corrected_invoice.dated}}</p>
 {{/corrected_invoice}}
 {{^is_credit_note}}
   <p>{{{company.bank_details}}}</p>
 {{/is_credit_note}}
 ```
 
-`document_title` is English. A template in another language uses the sections, as DIN 5008 does:
-`{{#is_quote}}Angebot{{/is_quote}}{{#is_credit_note}}Rechnungskorrektur{{/is_credit_note}}{{^document_title}}Rechnung{{/document_title}}`.
+`document_title` is English in every language, for templates that were made before there were labels. An
+invoice has none, nor `is_quote`, `is_credit_note` and `corrected_invoice`, so its own words go into the
+empty branch: `{{document_title}}{{^document_title}}Invoice{{/document_title}}`.
 
 The amounts of a credit note are negative.
+
+### Labels
+
+The words of the built-in templates, in the language of the document: English, German, French, Spanish
+or Turkish, and English for any other. It is the document's own language, else the customer's, else that
+of your **Region** setting. Write `{{labels.bill_to}}` where a template of your own says "Bill to", and
+the page is in each customer's language. Words you type yourself stay as they are.
+
+```mustache
+<html lang="{{labels.lang}}">
+<th>{{labels.description}}</th><th>{{labels.quantity}}</th><th>{{labels.tax}}</th>
+<p>{{labels.phone}}{{labels.colon}} {{customer.phone}}</p>
+```
+
+| Token                                   | In English                                                    |
+| --------------------------------------- | ------------------------------------------------------------- |
+| `{{labels.title}}`                      | `Invoice`, `Credit note` or `Quote`                           |
+| `{{labels.number}}`                     | `No.`                                                         |
+| `{{labels.issued}}`                     | `Issued`                                                      |
+| `{{labels.issue_date}}`                 | `Invoice date`, `Credit note date` or `Quote date`            |
+| `{{labels.due_date}}`                   | `Due date`, on a quote `Valid until`                          |
+| `{{labels.corrected_invoice}}`          | `For invoice`                                                 |
+| `{{labels.service_date}}`               | `Service date`                                                |
+| `{{labels.service_period}}`             | `Service period`                                              |
+| `{{labels.from}}`                       | `From`                                                        |
+| `{{labels.bill_to}}`                    | `Bill to`                                                     |
+| `{{labels.phone}}`                      | `Phone`                                                       |
+| `{{labels.tax_id}}`                     | `VAT ID` or `Tax ID`, by the country of your business         |
+| `{{labels.customer_tax_id}}`            | The same for the customer, by theirs                          |
+| `{{labels.customer_tax_id_full}}`       | `Customer VAT ID` or `Customer tax ID`                        |
+| `{{labels.tax_number}}`                 | `Tax number`                                                  |
+| `{{labels.amounts_in}}`                 | `All amounts in EUR`, with the document's currency            |
+| `{{labels.description}}`                | `Description`                                                 |
+| `{{labels.quantity}}`                   | `Qty`                                                         |
+| `{{labels.unit}}`                       | `Unit`                                                        |
+| `{{labels.unit_price}}`                 | `Unit price`                                                  |
+| `{{labels.unit_price_net}}`             | `Unit price (net)`                                            |
+| `{{labels.tax}}`                        | `VAT`, `GST`, `Sales tax` or `Tax`, by the country of your business |
+| `{{labels.line_total}}`                 | `Amount`, of a line                                           |
+| `{{labels.line_total_net}}`             | `Total (net)`, of a line                                      |
+| `{{labels.subtotal}}`                   | `Subtotal`                                                    |
+| `{{labels.total_net}}`                  | `Total (excl. tax)`                                           |
+| `{{labels.discount}}`                   | `Discount`                                                    |
+| `{{labels.subtotal_after_discount}}`    | `Subtotal after discount`                                     |
+| `{{labels.total}}`                      | `Total`                                                       |
+| `{{labels.total_gross}}`                | `Total (incl. tax)`                                           |
+| `{{labels.early_payment_discount}}`     | `Early payment discount`                                      |
+| `{{labels.early_payment_discount_until}}` | `Early payment discount (if paid by 14.12.2026)`, on an invoice that offers one |
+| `{{labels.early_payment_discount_applied}}` | `Early payment discount applied`                              |
+| `{{labels.amount_paid}}`                | `Amount paid`                                                 |
+| `{{labels.credit_notes}}`               | `Credit notes`                                                |
+| `{{labels.balance_adjustment}}`         | `Balance adjustment`                                          |
+| `{{labels.amount_due}}`                 | `Amount due`                                                  |
+| `{{labels.payments_received}}`          | `Payments received`                                           |
+| `{{labels.date}}`                       | `Date`                                                        |
+| `{{labels.method}}`                     | `Method`                                                      |
+| `{{labels.reference}}`                  | `Reference`                                                   |
+| `{{labels.amount}}`                     | `Amount`                                                      |
+| `{{labels.payment_terms}}`              | `Payment terms`                                               |
+| `{{labels.bank_details}}`               | `Bank details`                                                |
+| `{{labels.pay_by_transfer}}`            | `Payment by transfer to the following bank account`           |
+| `{{labels.payment_code}}`               | `SEPA payment QR code`                                        |
+| `{{labels.scan_to_pay}}`                | `Scan to pay`                                                 |
+| `{{labels.scan_to_pay_hint}}`           | `Scan this code with your banking app to pre-fill the transfer.` |
+| `{{labels.notes}}`                      | `Notes`                                                       |
+| `{{labels.view_online}}`                | `View this invoice online`, or credit note or quote           |
+| `{{labels.view_online_short}}`          | `View online`                                                 |
+| `{{labels.view_online_hint}}`           | `Scan the QR code to open the up-to-date version.`            |
+| `{{labels.colon}}`                      | `:`. French has a space before it                             |
+| `{{labels.lang}}`                       | The language's code, such as `de`                             |
+
+A document keeps the language it went out in, also when the customer's changes later. One that went out
+before Inkvoice 0.8.0 keeps the words its built-in template had then.
 
 ### Money totals
 
@@ -66,7 +139,7 @@ All `formatted_*` values are pre-formatted with the active locale, currency, and
 | `{{formatted_discount}}`    | string  | Pre-formatted discount amount.                                         |
 | `{{has_subtotal_after_discount}}` | boolean | True when a document discount is present.                        |
 | `{{formatted_subtotal_after_discount}}` | string | Net after discount (the taxable base).                   |
-| `{{#tax_summary}}`          | section | One entry per tax rate (two taxes at the same rate get one each), after the discount. A combined tax such as GST + QST gives one entry per tax. Inside: `{{name}}`, `{{rate}}`, `{{formatted_amount}}`. |
+| `{{#tax_summary}}`          | section | One entry per tax rate (two taxes at the same rate get one each), after the discount. A combined tax such as GST + QST gives one entry per tax. Inside: `{{label}}` (the tax's name, or `{{labels.tax}}` for one without), `{{rate}}`, `{{formatted_amount}}`, and `{{name}}` (the name, or `Tax 20%` for one without). |
 | `{{formatted_total}}`       | string  | Grand total.                                                           |
 
 ### Cash discount (early-payment / Skonto)
@@ -95,16 +168,16 @@ notes issued against it and a small difference written off.
 | `{{#has_deductions}}`                 | boolean | True when any of these, or an early-payment discount taken, lowers the total. Use it to gate the balance row. |
 | `{{formatted_open_amount}}`           | string  | What is still open after all of them.                              |
 | `{{formatted_balance_due}}`           | string  | What is open without the credit notes, for a template that has no row for them. |
-| `{{#payments}}`                       | section | One entry per payment. Inside: `{{payment_date}}`, `{{method}}`, `{{reference}}`, `{{formatted_amount}}`. |
+| `{{#payments}}`                       | section | One entry per payment. Inside: `{{payment_date}}`, `{{method_label}}` (such as `Bank transfer`, in the document's language), `{{method}}` (its code, such as `bank_transfer`), `{{reference}}`, `{{formatted_amount}}`. |
 
 Print `{{formatted_open_amount}}` only together with the rows for the credit notes and the small
 difference, or the figures don't add up:
 
 ```mustache
-{{#has_payments}}<tr><td>Amount Paid</td><td>&minus;{{formatted_amount_paid}}</td></tr>{{/has_payments}}
-{{#has_credit_notes_applied}}<tr><td>Credit notes</td><td>&minus;{{formatted_credit_notes_applied}}</td></tr>{{/has_credit_notes_applied}}
-{{#has_small_difference}}<tr><td>Balance adjustment</td><td>&minus;{{formatted_small_difference}}</td></tr>{{/has_small_difference}}
-{{#has_deductions}}<tr><td>Balance Due</td><td>{{formatted_open_amount}}</td></tr>{{/has_deductions}}
+{{#has_payments}}<tr><td>{{labels.amount_paid}}</td><td>&minus;{{formatted_amount_paid}}</td></tr>{{/has_payments}}
+{{#has_credit_notes_applied}}<tr><td>{{labels.credit_notes}}</td><td>&minus;{{formatted_credit_notes_applied}}</td></tr>{{/has_credit_notes_applied}}
+{{#has_small_difference}}<tr><td>{{labels.balance_adjustment}}</td><td>&minus;{{formatted_small_difference}}</td></tr>{{/has_small_difference}}
+{{#has_deductions}}<tr><td>{{labels.amount_due}}</td><td>{{formatted_open_amount}}</td></tr>{{/has_deductions}}
 ```
 
 A template you edited keeps `{{formatted_balance_due}}` and goes on without the credit notes until you
@@ -123,7 +196,7 @@ Pulled from the **Settings** page.
 | `{{company.address_inline}}` | The address on one line, comma separated.     |
 | `{{company.tax_id}}`        | VAT ID (or the business tax ID).               |
 | `{{company.tax_number}}`    | Tax number from the tax office (Steuernummer). |
-| `{{#tax_registrations}}`    | Section: your registration number for each tax the document charges, from **Settings → Tax**, such as the GST and QST numbers on a Quebec invoice. Only taxes with a number, in the order the document first charges them. Inside: `{{name}}` (the tax's name), `{{number}}`. |
+| `{{#tax_registrations}}`    | Section: your registration number for each tax the document charges, from **Settings → Tax**, such as the GST and QST numbers on a Quebec invoice. Only taxes with a number, in the order the document first charges them. Inside: `{{label}}` (such as `GST No.`), `{{name}}` (the tax's name), `{{number}}`. |
 | `{{company.logo}}`          | Data-URI; drop into `<img src="…">` directly. |
 | `{{company.bank_details}}`  | Newlines pre-converted to `<br>`. Built from the bank fields (holder, bank name, IBAN, BIC), or the typed bank text when there is one. |
 
@@ -166,6 +239,7 @@ Pulled from the **Settings** page.
 | `{{unit_price}}`               | Raw number.                                          |
 | `{{formatted_unit_price}}`     | Pre-formatted with currency, and with the decimals the price has, up to six (`$0.0125`). Net prices worked out from prices including tax have the usual two. |
 | `{{tax_label}}`                | The line's tax as the document should print it: `20%`, or for a combined tax each tax with its own rate, such as `GST 5% + QST 9.975%`. On a document with a combined tax, a line with one tax is named too (`GST 5%`). Revenu Québec doesn't allow the summed rate (14.975%) on an invoice, so print this rather than `{{tax_rate}}%`. |
+| `{{tax_text}}`                 | The same for a place without a heading: `VAT 20%`, in the document's language. |
 | `{{tax_rate}}`                 | Number (e.g. `20` for 20%). On a line with a combined tax, the label without its last `%` (`GST 5% + QST 9.975`), so an older template that prints `{{tax_rate}}%` still names each tax. |
 | `{{line_total}}`               | Raw number.                                          |
 | `{{formatted_line_total}}`     | Pre-formatted with currency.                         |
@@ -180,7 +254,7 @@ lines under the drafts they come from. Print either this section or `{{#items}}`
   {{#sources}}
     <tr><td colspan="2">{{invoice_number}}</td></tr>
     {{#items}}<tr><td>{{description}}</td><td>{{formatted_line_total}}</td></tr>{{/items}}
-    <tr><td>Subtotal</td><td>{{formatted_subtotal}}</td></tr>
+    <tr><td>{{labels.subtotal}}</td><td>{{formatted_subtotal}}</td></tr>
   {{/sources}}
   {{#late_fees}}<tr><td>{{description}}</td><td>{{formatted_line_total}}</td></tr>{{/late_fees}}
 {{/merged_drafts}}
@@ -313,7 +387,7 @@ In the language of the invoice, else the customer's, else the workspace's.
 
 ## Adding a new variable
 
-1. Add the field to the relevant context builder (`buildInvoiceContext`, `buildQuoteContext`, or one of the email-template functions).
+1. Add the field to the relevant context builder (`buildInvoiceContext`, `buildQuoteContext`, or one of the email-template functions). A word goes into every language of `services/document-words.ts`.
 2. Update **this file** so template authors can find it.
 3. If your new field needs locale-aware formatting, do it in the builder — never expect templates to do `Intl.*` themselves.
 

@@ -438,6 +438,64 @@ function StartFromDialog({
   );
 }
 
+/** The words of the built-in templates, by what they say in English. */
+const LABELS: Record<string, string> = {
+  title: "Invoice, Credit note or Quote",
+  number: "No.",
+  issued: "Issued",
+  issue_date: "Invoice date, Credit note date or Quote date",
+  due_date: "Due date, on a quote Valid until",
+  corrected_invoice: "For invoice",
+  service_date: "Service date",
+  service_period: "Service period",
+  from: "From",
+  bill_to: "Bill to",
+  phone: "Phone",
+  tax_id: "VAT ID or Tax ID, by your country",
+  customer_tax_id: "The same for the customer, under their address",
+  customer_tax_id_full: "Customer VAT ID or Customer tax ID",
+  tax_number: "Tax number",
+  amounts_in: "All amounts in USD, with the document's currency",
+  description: "Description",
+  quantity: "Qty",
+  unit: "Unit",
+  unit_price: "Unit price",
+  unit_price_net: "Unit price (net)",
+  tax: "VAT, GST, Sales tax or Tax, by your country",
+  line_total: "Amount, of a line",
+  line_total_net: "Total (net), of a line",
+  subtotal: "Subtotal",
+  total_net: "Total (excl. tax)",
+  discount: "Discount",
+  subtotal_after_discount: "Subtotal after discount",
+  total: "Total",
+  total_gross: "Total (incl. tax)",
+  early_payment_discount: "Early payment discount",
+  early_payment_discount_until: "Early payment discount (if paid by ...), with its date",
+  early_payment_discount_applied: "Early payment discount applied",
+  amount_paid: "Amount paid",
+  credit_notes: "Credit notes",
+  balance_adjustment: "Balance adjustment",
+  amount_due: "Amount due",
+  payments_received: "Payments received",
+  date: "Date",
+  method: "Method",
+  reference: "Reference",
+  amount: "Amount",
+  payment_terms: "Payment terms",
+  bank_details: "Bank details",
+  pay_by_transfer: "Payment by transfer to the following bank account",
+  payment_code: "SEPA payment QR code",
+  scan_to_pay: "Scan to pay",
+  scan_to_pay_hint: "Scan this code with your banking app to pre-fill the transfer.",
+  notes: "Notes",
+  view_online: "View this invoice online, or credit note or quote",
+  view_online_short: "View online",
+  view_online_hint: "Scan the QR code to open the up-to-date version.",
+  colon: "The colon after a label. French has a space before it",
+  lang: 'The language\'s code for <html lang="...">, e.g. de',
+};
+
 // Mustache template variable groups for insert dropdown and reference
 const TEMPLATE_VARIABLES = [
   {
@@ -453,7 +511,7 @@ const TEMPLATE_VARIABLES = [
       { tag: "document_title", desc: '"Quote" or "Credit note", empty on an invoice' },
       {
         tag: "corrected_invoice",
-        desc: "Section: the invoice a credit note corrects. Inside: {{corrected_invoice.number}}, {{corrected_invoice.date}}",
+        desc: "Section: the invoice a credit note corrects. Inside: {{corrected_invoice.number}}, {{corrected_invoice.date}}, {{corrected_invoice.dated}}",
       },
     ],
   },
@@ -470,7 +528,7 @@ const TEMPLATE_VARIABLES = [
       { tag: "company.tax_number", desc: "Tax number from the tax office (Steuernummer)" },
       {
         tag: "tax_registrations",
-        desc: "Section: your registration number for each tax charged, e.g. GST and QST. Inside: {{name}}, {{number}}",
+        desc: "Section: your registration number for each tax charged, e.g. GST and QST. Inside: {{label}}, {{name}}, {{number}}",
       },
       { tag: "company.bank_details", desc: "Bank details (HTML, <br> separated)" },
     ],
@@ -502,6 +560,7 @@ const TEMPLATE_VARIABLES = [
       { tag: "formatted_unit_price", desc: "Formatted unit price" },
       { tag: "tax_rate", desc: "Tax rate percentage" },
       { tag: "tax_label", desc: "Tax as printed, e.g. 20% or GST 5% + QST 9.975%" },
+      { tag: "tax_text", desc: "The same with the tax's name, e.g. VAT 20%" },
       { tag: "line_total", desc: "Raw line total number" },
       { tag: "formatted_line_total", desc: "Formatted line total" },
     ],
@@ -527,6 +586,7 @@ const TEMPLATE_VARIABLES = [
     group: "Tax Summary",
     section: true,
     vars: [
+      { tag: "label", desc: "Tax name (e.g. VAT), in the document's language when it has none" },
       { tag: "name", desc: "Tax name (e.g. VAT)" },
       { tag: "rate", desc: "Tax rate percentage" },
       { tag: "formatted_amount", desc: "Formatted tax amount" },
@@ -561,7 +621,11 @@ const TEMPLATE_VARIABLES = [
         desc: "Formatted balance without the credit notes, for templates without a row for them",
       },
       { tag: "payment_date", desc: "Payment date (inside payments block)" },
-      { tag: "method", desc: "Payment method (inside payments block)" },
+      {
+        tag: "method_label",
+        desc: "Payment method in the document's language (inside payments block)",
+      },
+      { tag: "method", desc: "Payment method's code (inside payments block)" },
       { tag: "reference", desc: "Payment reference (inside payments block)" },
       { tag: "formatted_amount", desc: "Formatted payment amount (inside payments block)" },
     ],
@@ -597,6 +661,10 @@ const TEMPLATE_VARIABLES = [
       },
       { tag: "epc_qr.image", desc: 'EPC payment QR code as a data URI — use as <img src="...">' },
     ],
+  },
+  {
+    group: "Labels, in the document's language",
+    vars: Object.entries(LABELS).map(([name, desc]) => ({ tag: `labels.${name}`, desc })),
   },
 ];
 
@@ -815,7 +883,7 @@ function TemplateEditor({
       } else if (tag === "company.logo") {
         snippet = `{{#company.logo}}<img src="{{company.logo}}" alt="" style="max-height:60px;">{{/company.logo}}`;
       } else if (tag === "tax_registrations") {
-        snippet = `{{#tax_registrations}}<div>{{name}} No.: {{number}}</div>{{/tax_registrations}}`;
+        snippet = `{{#tax_registrations}}<div>{{label}}: {{number}}</div>{{/tax_registrations}}`;
       } else if (tag === "qr") {
         snippet = `{{#qr}}<img src="{{qr.image}}" alt="" style="width:25mm;height:25mm">{{/qr}}`;
       } else if (tag === "epc_qr") {

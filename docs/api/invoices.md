@@ -99,6 +99,13 @@ already has (one in the trash included) is refused with `409` and
 `currency` is optional: without it the invoice is in the customer's currency, or
 in the workspace's when the customer has none.
 
+`locale` is optional: the invoice's own language, such as `de-DE`. Without it the
+invoice is in the customer's language, or in the workspace's when the customer has
+none. Invoices are returned with `issued_locale`, which can't be set: the language
+the invoice went out in, `null` on a draft. It stays when the customer's language
+changes later. An invoice that went out before Inkvoice 0.8.0 has `none` and keeps
+the words its template had then.
+
 Set `"prices_include_tax": true` when the unit prices are gross (tax
 included). The tax is then taken out of the lines, so the invoice total is the
 gross amount sent, and the lines are stored and returned with their net unit
