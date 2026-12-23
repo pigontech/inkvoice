@@ -24,6 +24,9 @@ export type StatementFilter = (typeof STATEMENT_FILTERS)[number];
 /** The most emails one scheduler run sends. The rest go out on the next runs. */
 const MAX_EMAILS_PER_RUN = 100;
 
+/** How long a run waits for customers whose invoices were just imported. */
+const MAX_DAYS_WAITING = 2;
+
 /** After this many failures in a row the mail server is the likely cause, so the run stops. */
 const MAX_FAILURES_IN_A_ROW = 3;
 
@@ -240,7 +243,8 @@ const waitsAfterImport = (customerId: string) =>
  * stops early, because of the limits above, `budgetMs` or the mail server,
  * leaves the next run date where it is, and the next call carries on. So does
  * one with customers whose invoices were just imported: they get theirs a day
- * after the import.
+ * after the import, or two days after the day the schedule ran on when more
+ * invoices come in every day.
  *
  * The period is the last full one before the latest day the schedule ran on,
  * not before today. So a run that carries on past midnight, or catches up on a
@@ -260,7 +264,9 @@ export async function processAllStatements(
   if (!schedule.enabled || !nextRun || nextRun > today) return result;
   if (!(await isEmailConfigured())) return result;
 
-  const period = lastFullPeriod(frequency, latestRunDay(schedule, today));
+  const runDay = latestRunDay(schedule, today);
+  const mayWait = today < advanceDate(runDay, "daily", MAX_DAYS_WAITING);
+  const period = lastFullPeriod(frequency, runDay);
   updateSettings({ statement_last_run: JSON.stringify({ date: today, ...period }) });
 
   let failuresInARow = 0;
@@ -275,7 +281,7 @@ export async function processAllStatements(
     ) {
       return result;
     }
-    if (waitsAfterImport(id)) continue;
+    if (mayWait && waitsAfterImport(id)) continue;
     // Paid, opted out or sent by hand since the list was made.
     if (pendingCustomers(filter, period, id).length === 0) continue;
 

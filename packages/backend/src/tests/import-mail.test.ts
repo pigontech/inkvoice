@@ -33,6 +33,9 @@ const day = (n: number) => {
   return toIsoDate(d);
 };
 
+/** 1 (Monday) to 7 of the day `n` days from now, counted in UTC as the schedule does. */
+const weekday = (n: number) => String(new Date(`${day(n)}T00:00:00Z`).getUTCDay() || 7);
+
 function removeFiles() {
   for (const suffix of ["", "-wal", "-shm"]) {
     try {
@@ -94,7 +97,7 @@ beforeEach(async () => {
   updateSettings({
     statement_auto_enabled: "true",
     statement_auto_frequency: "weekly",
-    statement_auto_day: String(new Date().getDay()),
+    statement_auto_day: weekday(0),
     statement_auto_filter: "open",
     statement_next_run_date: day(0),
     payment_confirmation_enabled: "true",
@@ -124,11 +127,14 @@ const later = (hours: number) =>
 
 async function importCsv() {
   createCustomer({ name: "Imported Ltd", email: "imported@example.com" });
-  const csv = [
-    "Client Name,Invoice Number,Amount,Date,Due Date,Status",
+  await importRows([
     `Imported Ltd,OLD-1,100,${day(-37)},${day(-7)},Sent`,
     `Imported Ltd,OLD-2,200,${day(-27)},${day(3)},Sent`,
-  ].join("\n");
+  ]);
+}
+
+async function importRows(rows: string[]) {
+  const csv = ["Client Name,Invoice Number,Amount,Date,Due Date,Status", ...rows].join("\n");
   const res = await app.request("/api/v1/invoices/import", {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
@@ -199,4 +205,21 @@ test("everybody else gets their mail on time while imported invoices wait", asyn
   // The run stays open for the ones that wait.
   expect(getSetting("statement_next_run_date")).toBe(day(0));
   expect(await scheduler()).toEqual([]);
+});
+
+test("somebody who imports every day still gets the statement, two days late", async () => {
+  await importCsv();
+  // The statements were due today, then yesterday, then the day before.
+  for (const daysAgo of [0, 1, 2]) {
+    later(24);
+    updateSettings({
+      statement_auto_day: weekday(-daysAgo),
+      statement_next_run_date: day(-daysAgo),
+    });
+    await importRows([`Imported Ltd,DAILY-${daysAgo},50,${day(-20)},${day(20)},Sent`]);
+    sent = [];
+    await processAllStatements();
+    expect(sent).toHaveLength(daysAgo === 2 ? 1 : 0);
+    expect(getSetting("statement_next_run_date")! > day(0)).toBe(daysAgo === 2);
+  }
 });
