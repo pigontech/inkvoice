@@ -65,15 +65,17 @@ export function InvoiceAmount({
 }) {
   const foreign = Boolean(baseCurrency && currency && currency !== baseCurrency);
   // A foreign amount names its currency by code, so its symbol drops the country ("$", not "CA$").
+  // A currency without a symbol has the code in the amount already ("CHF 80.00").
+  const formatted = formatCurrency(
+    amount,
+    currency,
+    undefined,
+    foreign ? { currencyDisplay: "narrowSymbol" } : {},
+  );
   return (
     <>
-      {formatCurrency(
-        amount,
-        currency,
-        undefined,
-        foreign ? { currencyDisplay: "narrowSymbol" } : {},
-      )}
-      {foreign && (
+      {formatted}
+      {foreign && !formatted.includes(currency) && (
         <span className="ml-1 text-xs font-normal text-muted-foreground">{currency}</span>
       )}
     </>

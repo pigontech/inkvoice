@@ -265,8 +265,9 @@ function documentEmail(kind: "invoice" | "quote", lang: string, e: DocumentEmail
   const title = fill(L.title, { number: e.number });
   const greeting = greet(L.greeting, e.customer_name, lang);
   // The total comes with its currency. The code after it is what the English
-  // email always had; the others leave it out, for "1.200,00 CHF CHF" helps nobody.
-  const currency = lang === "en" ? e.currency : "";
+  // email always had, to say which dollar it is; the others leave it out, and
+  // so does English when the amount names the code already: "TRY 1,250.00".
+  const currency = lang === "en" && !e.total.includes(e.currency) ? e.currency : "";
   const amount = currency ? `${e.total} ${currency}` : e.total;
   const rows: Array<{ label: string; value: string; mono?: boolean }> = [
     { label: L.number, value: e.number, mono: true },
@@ -335,6 +336,16 @@ export const EMAIL_TEMPLATE_KEYS = [
 const PLAIN = { escape: (v: unknown) => String(v ?? "") };
 
 /**
+ * The bundled English text writes the total as "{{total}} {{currency}}", and a
+ * saved one keeps that. A total that names its code already, as "TRY 1,250.00"
+ * does, goes without the second one.
+ */
+function withCurrencyOnce(template: string, { total, currency }: Record<string, unknown>): string {
+  if (!String(total).includes(String(currency))) return template;
+  return template.replace(/(\{\{\s*total\s*\}\})\s+\{\{\s*currency\s*\}\}/g, "$1");
+}
+
+/**
  * The bundled email with a saved subject or body in its place. Each is
  * rendered through Mustache with the email's own values, and each left blank
  * keeps the bundled text, in `lang`. A saved body counts as written in the
@@ -349,9 +360,11 @@ function withSavedTemplate(
   const subject = (getSetting(`${kind}_email_subject`) || "").trim();
   const body = (getSetting(`${kind}_email_body`) || "").trim();
   const result = { ...bundled, lang };
-  if (subject) result.subject = Mustache.render(subject, view, undefined, PLAIN);
+  const render = (template: string) =>
+    Mustache.render(withCurrencyOnce(template, view), view, undefined, PLAIN);
+  if (subject) result.subject = render(subject);
   if (body) {
-    result.text = Mustache.render(body, view, undefined, PLAIN);
+    result.text = render(body);
     result.lang = workspaceLanguage();
     result.html = plainTextEmailHtml(result.text, result.lang);
   }

@@ -147,6 +147,28 @@ describe("saved templates", () => {
     }
   });
 
+  test("a total that names its currency by code says it once, saved or not", () => {
+    const body = "Total: {{total}} {{currency}}, {{ total }} {{ currency }} in {{currency}}";
+    const written = (total: string, currency: string) => {
+      const email = quoteDeliveryEmail({ ...quote, total, currency });
+      updateSettings({ quote_email_body: body });
+      try {
+        return [email.text, email.html, quoteDeliveryEmail({ ...quote, total, currency }).text];
+      } finally {
+        updateSettings({ quote_email_body: "" });
+      }
+    };
+    const [text, html, saved] = written("TRY 1,250.00", "TRY");
+    expect(text).toContain("- Total: TRY 1,250.00\n");
+    expect(html).not.toContain("> TRY</span>");
+    expect(saved).toBe("Total: TRY 1,250.00, TRY 1,250.00 in TRY");
+    // A dollar sign stands for several currencies, so the code stays.
+    const [dollars, dollarsHtml, dollarsSaved] = written("$100.00", "USD");
+    expect(dollars).toContain("- Total: $100.00 USD\n");
+    expect(dollarsHtml).toContain("> USD</span>");
+    expect(dollarsSaved).toBe("Total: $100.00 USD, $100.00 USD in USD");
+  });
+
   test("a blank body keeps the bundled one, a blank subject the bundled subject", () => {
     updateSettings({ quote_email_subject: "Angebot {{quote_number}}", quote_email_body: "" });
     try {

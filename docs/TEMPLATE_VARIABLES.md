@@ -160,6 +160,9 @@ document, else of the customer, else of the workspace, and in English for any ot
 template is one text for every customer. Its values follow the same order, so a German customer gets
 `{{total}}` as `1.200,00 €` unless the document says otherwise.
 
+A currency without a symbol is named by its code in the amount already, as in `TRY 1,250.00`. There
+`{{total}} {{currency}}` says the code once.
+
 ### Invoice email, sent when you click "Send" on an invoice
 
 | Token                  | Notes                                                                |
