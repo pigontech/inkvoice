@@ -4,7 +4,12 @@ import { getSetting, updateSettings } from "../services/settings.service";
 import { HttpError } from "./http-error";
 
 export function generateDraftNumber(): string {
-  return `DRAFT-${crypto.randomBytes(3).toString("hex")}`;
+  const taken = getDb().query("SELECT 1 FROM invoices WHERE invoice_number = ?");
+  let number: string;
+  do {
+    number = `DRAFT-${crypto.randomBytes(3).toString("hex")}`;
+  } while (taken.get(number));
+  return number;
 }
 
 export function isDraftNumber(invoiceNumber: string): boolean {

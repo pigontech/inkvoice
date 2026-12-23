@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import crypto from "node:crypto";
 import { unlinkSync } from "node:fs";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
@@ -216,6 +216,30 @@ describe("draft and quote/credit-note numbers", () => {
     const n = generateDraftNumber();
     expect(n).toMatch(/^DRAFT-[0-9a-f]{6}$/);
     expect(isDraftNumber(n)).toBe(true);
+  });
+
+  test("generateDraftNumber draws again when an invoice has the number", () => {
+    const db = getDb();
+    const customer = db
+      .query("INSERT INTO customers (name) VALUES ('Drawn Twice') RETURNING id")
+      .get() as {
+      id: string;
+    };
+    db.run(
+      "INSERT INTO invoices (invoice_number, customer_id, status, issue_date) VALUES ('DRAFT-abc123', ?, 'draft', '2026-12-23')",
+      [customer.id],
+    );
+    const draw = spyOn(crypto, "randomBytes");
+    for (const hex of ["abc123", "abc123", "abc124"])
+      draw.mockImplementationOnce((() => Buffer.from(hex, "hex")) as typeof crypto.randomBytes);
+    try {
+      expect(generateDraftNumber()).toBe("DRAFT-abc124");
+      expect(draw).toHaveBeenCalledTimes(3);
+    } finally {
+      draw.mockRestore();
+      db.run("DELETE FROM invoices WHERE customer_id = ?", [customer.id]);
+      db.run("DELETE FROM customers WHERE id = ?", [customer.id]);
+    }
   });
 
   test("isDraftNumber distinguishes drafts from real numbers", () => {
