@@ -142,6 +142,9 @@ Okta, Google Workspace, and others) can act as the sign-in source. Setting
 `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` enables it; everything else
 is discovered from `/.well-known/openid-configuration`.
 
+For LDAP, Active Directory or SAML, put Keycloak or Authentik in between:
+[Sign in with LDAP, Active Directory or SAML](/guide/sso-ldap-saml).
+
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `OIDC_ISSUER_URL` | (none) | Issuer URL. Must be https. Setting it enables SSO |
