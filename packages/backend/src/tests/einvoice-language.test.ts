@@ -286,6 +286,35 @@ describe("ZUGFeRD PDF number and date formatting", () => {
   });
 });
 
+describe("ZUGFeRD PDF of a credit note", () => {
+  test("names the corrected invoice and asks for no money", async () => {
+    await json("PUT", "/api/v1/settings", { date_format: "DD.MM.YYYY" });
+    const custId = await customer({ name: "Kunde Gutschrift", language: "de-DE" });
+    const invId = await sentInvoice(custId, { payment_terms: "Net 14" });
+    const { data: credit } = await json("POST", `/api/v1/invoices/${invId}/credit-note`);
+    const runs = async (id: string) => {
+      const data = buildXmlInvoiceData(id);
+      const facturXml = new FacturxZugferdProfile().generateXml(data);
+      return pdfTextRuns((await buildEinvoicePdf({ data, facturXml })).pdfBytes);
+    };
+    const invoice = await runs(invId);
+    expect(invoice).toContain("Fällig am");
+    expect(invoice.join(" ")).toContain("IBAN");
+
+    // Terms and a due date only come with an imported credit note.
+    getDb().run(
+      "UPDATE invoices SET due_date = '2026-12-31', payment_terms = 'Net 14' WHERE id = ?",
+      [credit.id],
+    );
+    const page = await runs(credit.id);
+    expect(page).toContain("Zur Rechnung");
+    expect(page).toContain(credit.reference_invoice_number);
+    expect(page).toContain("vom 02.11.2026");
+    expect(page.join(" ")).not.toMatch(/Fällig|Zahl|IBAN|31\.12\.2026/);
+    await json("PUT", "/api/v1/settings", { date_format: "YYYY-MM-DD" });
+  });
+});
+
 function inflateStream(stream: PDFRawStream): string {
   const filter = stream.dict.lookup(PDFName.of("Filter"));
   const bytes =

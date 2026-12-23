@@ -153,7 +153,17 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   const meta: Array<[string, string]> = [
     [isCredit ? "Gutschrift-Nr." : "Rechnungs-Nr.", data.invoice_number],
     ["Datum", fdate(data.issue_date)],
-    ...(data.due_date ? [["Fällig am", fdate(data.due_date)] as [string, string]] : []),
+    ...(isCredit && data.preceding_invoice
+      ? ([
+          ["Zur Rechnung", data.preceding_invoice.number],
+          ...(data.preceding_invoice.issue_date
+            ? [["", `vom ${fdate(data.preceding_invoice.issue_date)}`]]
+            : []),
+        ] as Array<[string, string]>)
+      : []),
+    ...(data.due_date && !isCredit
+      ? [["Fällig am", fdate(data.due_date)] as [string, string]]
+      : []),
     ...(data.service_date
       ? [["Leistungsdatum", fdate(data.service_date)] as [string, string]]
       : []),
@@ -281,9 +291,10 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   );
   const notes = [
     reverseCharge && "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).",
-    data.payment_terms && `Zahlungsbedingungen: ${data.payment_terms}`,
+    // A credit note asks for no money.
+    !isCredit && data.payment_terms && `Zahlungsbedingungen: ${data.payment_terms}`,
     data.notes,
-    data.supplier.bank_details,
+    !isCredit && data.supplier.bank_details,
   ].filter((v): v is string => !!v);
   if (notes.length) {
     // The heading keeps its first line below it.
