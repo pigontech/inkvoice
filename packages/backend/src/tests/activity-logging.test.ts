@@ -31,6 +31,29 @@ function authedJson(method: string, path: string, body?: unknown) {
   });
 }
 
+/** The entries of one document, oldest first, as the API gives them. */
+async function documentLog(type: string, id: string) {
+  const res = await authedJson("GET", `/api/v1/activity/resource/${type}/${id}`);
+  const { data } = (await res.json()) as {
+    data: { action: string; user_name: string | null; metadata: string }[];
+  };
+  return data.reverse().map((e) => ({ ...e, metadata: JSON.parse(e.metadata) }));
+}
+
+async function newInvoice(extra: Record<string, unknown> = {}) {
+  const customer = await authedJson("POST", "/api/v1/customers", { name: "Invoice Log Co" });
+  const body = {
+    customer_id: ((await customer.json()) as { data: { id: string } }).data.id,
+    issue_date: "2026-06-07",
+    items: [{ description: "Consulting", quantity: 1, unit_price: 100 }],
+    ...extra,
+  };
+  const res = await authedJson("POST", "/api/v1/invoices", body);
+  expect(res.status).toBe(201);
+  const { id } = ((await res.json()) as { data: { id: string } }).data;
+  return { id, body, path: `/api/v1/invoices/${id}` };
+}
+
 function activityRows(resourceType: string): Array<{ action: string; metadata: string | null }> {
   return getDb()
     .query("SELECT action, metadata FROM activity_log WHERE resource_type = ? ORDER BY rowid")
@@ -125,5 +148,22 @@ describe("activity logging for customers, products, quotes", () => {
     expect(actions).toEqual(["created", "published", "accepted", "converted"]);
     const rows = activityRows("quote");
     expect(rows[0].metadata).toContain(quote.quote_number);
+  });
+});
+
+describe("activity logging for invoices", () => {
+  test("a new credit note", async () => {
+    const { path } = await newInvoice();
+    await authedJson("POST", `${path}/mark-sent`);
+    const res = await authedJson("POST", `${path}/credit-note`);
+    expect(res.status).toBe(201);
+    const note = ((await res.json()) as { data: { id: string; invoice_number: string } }).data;
+    const log = await documentLog("invoice", note.id);
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatchObject({
+      action: "create_credit_note",
+      user_name: "admin",
+      metadata: { invoice_number: note.invoice_number },
+    });
   });
 });

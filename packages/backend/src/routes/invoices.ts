@@ -861,6 +861,14 @@ invoices.post("/:id/credit-note", requirePermission("invoices", "create"), async
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
+  logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    action: "create_credit_note",
+    resource_type: "invoice",
+    resource_id: result.data.id,
+    metadata: { invoice_number: result.data.invoice_number },
+  });
   return c.json({ success: true, data: result.data }, 201);
 });
 
