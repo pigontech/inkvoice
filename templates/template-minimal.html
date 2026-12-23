@@ -74,6 +74,12 @@
         color: #111;
       }
 
+      .not-an-e-document {
+        font-size: 8pt;
+        color: #666;
+        margin-top: 1.5mm;
+      }
+
       .meta {
         display: flex;
         gap: 12mm;
@@ -274,6 +280,7 @@
         <div class="doc-title">
           <div class="label">{{labels.title}}</div>
           <div class="number">{{invoice_number}}</div>
+          {{#labels.not_an_e_document}}<div class="not-an-e-document">{{labels.not_an_e_document}}</div>{{/labels.not_an_e_document}}
         </div>
       </div>
 

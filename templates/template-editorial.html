@@ -60,6 +60,11 @@
       color: #8a8578;
       letter-spacing: 0.02em;
     }
+    .not-an-e-document {
+      font-size: 11px;
+      color: #8a8578;
+      margin-top: 6px;
+    }
     .invoice-number-line strong {
       font-weight: 500;
       color: #2c2a26;
@@ -317,6 +322,7 @@
         <div class="invoice-number-line">
           {{labels.number}} <strong>{{invoice_number}}</strong>
         </div>
+        {{#labels.not_an_e_document}}<div class="not-an-e-document">{{labels.not_an_e_document}}</div>{{/labels.not_an_e_document}}
       </div>
       <div class="header-right">
         {{#company.logo}}<img class="company-logo" src="{{company.logo}}" alt="">{{/company.logo}}

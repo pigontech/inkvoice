@@ -362,6 +362,29 @@ test("the editor's preview is in the workspace's language, DIN 5008 in German", 
   expect(await preview("DIN 5008")).toBe("de");
 });
 
+test("a Turkish invoice from Türkiye says that it is no e-Fatura", () => {
+  const line = "Bu belge e-Fatura, e-Arşiv Fatura veya e-Serbest Meslek Makbuzu yerine geçmez.";
+  const turkish = customer("tr-TR").id;
+  updateSettings({ company_country: "TR" });
+  for (const { name } of BUILTIN_TEMPLATES) {
+    const id = sent(turkish, name);
+    expect(texts(renderInvoiceHtml(id))).toContain(line);
+    expect(texts(renderInvoiceHtml(creditNote(id)))).toContain(line);
+    const without = [
+      renderQuoteHtml(quote(turkish, name)),
+      renderInvoiceHtml(invoice(customer("en-GB").id, name)),
+    ];
+    // What went out before the update stays as it was.
+    getDb().run("UPDATE invoices SET issued_locale = 'none' WHERE id = ?", [id]);
+    without.push(renderInvoiceHtml(id));
+    updateSettings({ company_country: "DE" });
+    without.push(renderInvoiceHtml(invoice(turkish, name)));
+    updateSettings({ company_country: "TR" });
+    for (const html of without) expect(html).not.toContain("yerine geçmez");
+  }
+  updateSettings({ company_country: "FR" });
+});
+
 describe("the tax's name", () => {
   test("follows the country of the business and the language of the document", () => {
     const names = (country: string | null, more = {}) =>

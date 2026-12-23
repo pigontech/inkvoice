@@ -63,6 +63,14 @@
     }
 
     /* === INVOICE NUMBER HERO === */
+    /* In the space under the badge, so the page gets no longer. */
+    .not-an-e-document {
+      font-size: 11px;
+      line-height: 14px;
+      color: #666;
+      text-align: right;
+      margin: -34px 0 20px;
+    }
     .hero {
       border-top: 3px solid #1a1a1a;
       padding-top: 24px;
@@ -291,6 +299,7 @@
     </div>
     <div class="invoice-badge">{{labels.title}}</div>
   </div>
+  {{#labels.not_an_e_document}}<div class="not-an-e-document">{{labels.not_an_e_document}}</div>{{/labels.not_an_e_document}}
 
   <!-- HERO: INVOICE NUMBER -->
   <div class="hero">

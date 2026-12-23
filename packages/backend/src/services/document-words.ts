@@ -1,4 +1,10 @@
-import { type DocumentLanguage, type TaxedBusiness, taxIdName, taxName } from "../utils/tax-name";
+import {
+  countryCode,
+  type DocumentLanguage,
+  type TaxedBusiness,
+  taxIdName,
+  taxName,
+} from "../utils/tax-name";
 
 /**
  * The words of invoices, credit notes and quotes in each language. The paper,
@@ -469,6 +475,13 @@ type Words = Omit<DocumentWords, "kinds" | "issue_dates" | "view_online" | "meth
   customer_tax_id_full: string;
 };
 
+/**
+ * What an invoice from Türkiye says under its title: there the legal document
+ * is one of these, which Inkvoice does not make. Turkish documents only.
+ */
+const NOT_AN_E_DOCUMENT =
+  "Bu belge e-Fatura, e-Arşiv Fatura veya e-Serbest Meslek Makbuzu yerine geçmez.";
+
 const ENGLISH_BEFORE: Partial<Words> = {
   tax: "Tax",
   tax_id: "Tax ID",
@@ -592,6 +605,11 @@ export function documentTexts(document: {
       due_date: kind === "quote" ? valid_until : words.due_date,
       amounts_in: fill(words.amounts_in, { currency }),
       view_online: view_online[kind],
+      // Empty everywhere else, and a template leaves out what is empty.
+      not_an_e_document:
+        countryCode(company.country) === "TR" && language === "tr" && kind !== "quote" && !before
+          ? NOT_AN_E_DOCUMENT
+          : "",
     },
     dated: (date: string) => fill(dated, { date }),
     until: (date: string) => fill(until, { date }),

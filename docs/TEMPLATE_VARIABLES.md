@@ -72,6 +72,7 @@ the page is in each customer's language. Words you type yourself stay as they ar
 | --------------------------------------- | ------------------------------------------------------------- |
 | `{{labels.title}}`                      | `Invoice`, `Credit note` or `Quote`                           |
 | `{{labels.number}}`                     | `No.`                                                         |
+| `{{labels.not_an_e_document}}`          | On Turkish invoices and credit notes of a business in Türkiye, that the page does not replace an e-Fatura, e-Arşiv Fatura or e-Serbest Meslek Makbuzu. Empty on all others |
 | `{{labels.issued}}`                     | `Issued`                                                      |
 | `{{labels.issue_date}}`                 | `Invoice date`, `Credit note date` or `Quote date`            |
 | `{{labels.due_date}}`                   | `Due date`, on a quote `Valid until`                          |

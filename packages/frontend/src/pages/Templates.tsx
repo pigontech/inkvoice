@@ -442,6 +442,7 @@ function StartFromDialog({
 const LABELS: Record<string, string> = {
   title: "Invoice, Credit note or Quote",
   number: "No.",
+  not_an_e_document: "Only on Turkish invoices from Türkiye: not an e-Fatura",
   issued: "Issued",
   issue_date: "Invoice date, Credit note date or Quote date",
   due_date: "Due date, on a quote Valid until",

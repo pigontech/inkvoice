@@ -55,6 +55,12 @@
         margin-bottom: 1mm;
       }
 
+      .not-an-e-document {
+        font-size: 7.5pt;
+        color: #333;
+        margin-bottom: 1mm;
+      }
+
       .header-right .meta {
         font-size: 8.5pt;
         line-height: 1.5;
@@ -323,6 +329,7 @@
             {{labels.title}}
             {{invoice_number}}
           </div>
+          {{#labels.not_an_e_document}}<div class="not-an-e-document">{{labels.not_an_e_document}}</div>{{/labels.not_an_e_document}}
           <div class="meta">
             <div>{{labels.issue_date}}{{labels.colon}} {{issue_date}}</div>
             {{#corrected_invoice}}

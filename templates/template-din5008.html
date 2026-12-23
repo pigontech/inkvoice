@@ -75,6 +75,10 @@
         margin-bottom: 1mm;
       }
 
+      .not-an-e-document {
+        font-size: 7.5pt;
+      }
+
       /* ---------- Anschriftfeld: 45–85mm from top, 85mm wide, starting 20mm from left ---------- */
       .address-window {
         position: absolute;
@@ -363,6 +367,7 @@
                         {{labels.title}}
                         {{invoice_number}}
                     </div>
+                    {{#labels.not_an_e_document}}<div class="not-an-e-document">{{labels.not_an_e_document}}</div>{{/labels.not_an_e_document}}
                 </div>
             </div>
 

@@ -91,7 +91,8 @@ const TAX_WORDS: Record<DocumentLanguage, TaxWords> = {
   },
 };
 
-const code = (country: string | null | undefined) => (country || "").trim().toUpperCase();
+export const countryCode = (country: string | null | undefined) =>
+  (country || "").trim().toUpperCase();
 
 type TaxKind = "vat" | "gst" | "sales_tax" | "tax";
 
@@ -103,7 +104,7 @@ export interface TaxedBusiness {
 }
 
 function taxKind({ country, postal_code }: TaxedBusiness): TaxKind {
-  const seller = code(country);
+  const seller = countryCode(country);
   if (seller === "ES" && SPAIN_WITHOUT_VAT.test((postal_code || "").trim())) return "tax";
   if (VAT_COUNTRIES.has(seller)) return "vat";
   if (GST_COUNTRIES.has(seller)) return "gst";
@@ -124,7 +125,7 @@ export function taxName(business: TaxedBusiness, language: DocumentLanguage): st
     if (!known) return label;
     kind = known;
   }
-  const seller = code(business.country);
+  const seller = countryCode(business.country);
   if (language === "de" && kind === "vat" && (seller === "CH" || seller === "LI")) return "MWST";
   return TAX_WORDS[language][kind];
 }
@@ -141,9 +142,9 @@ export function taxIdName(
   whose: "own" | "customer" = "own",
 ): string {
   const words = TAX_WORDS[language];
-  const number = code(id);
-  const vat = VAT_ID_PREFIXES.has(number.slice(0, 2)) && code(country) !== "MX";
-  if (language === "es" && code(country) === "ES") {
+  const number = countryCode(id);
+  const vat = VAT_ID_PREFIXES.has(number.slice(0, 2)) && countryCode(country) !== "MX";
+  if (language === "es" && countryCode(country) === "ES") {
     return whose === "customer" ? "NIF del cliente" : "NIF";
   }
   if (language === "de" && vat && number.startsWith("CHE")) {
