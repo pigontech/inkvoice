@@ -53,8 +53,11 @@ interface CreateQuoteData {
   discount_value?: number;
   locale?: string | null;
   template_id?: string | null;
-  /** Unit prices are gross: the tax is taken out of them. Lines are stored net. */
-  prices_include_tax?: boolean;
+  /**
+   * Unit prices are gross: the tax is taken out of them. Lines are stored net.
+   * The number is what a stored document has: 1 with the net prices of its lines.
+   */
+  prices_include_tax?: boolean | 0 | 1;
   tags?: string[];
   items: {
     product_id?: string | null;
@@ -410,7 +413,7 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
     if (quoteNumber !== existing.quote_number) assertQuoteNumberFree(quoteNumber, id);
 
     // Totals use the same rate each line is stored with. A body without
-    // prices_include_tax holds net prices (as GET returns them).
+    // prices_include_tax holds net prices, and so does one with the 0 or 1 of GET.
     const taxes = data.items.map((item) => resolveLineTax(item, "definition"));
     const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
 

@@ -31,13 +31,20 @@ async function call(method: string, path: string, body?: unknown) {
   return { status: res.status, ...((await res.json()) as any) };
 }
 
+/** A record without what every save sets anew: when it was, and the ids of an invoice's lines. */
+// biome-ignore lint/suspicious/noExplicitAny: test payloads
+function lasting({ updated_at, items, ...record }: any) {
+  // biome-ignore lint/suspicious/noExplicitAny: test payloads
+  return { ...record, items: items?.map(({ id, created_at, ...line }: any) => line) };
+}
+
 /** Reads a record, sends it back unchanged and reads it again. */
 async function roundTrip(path: string) {
   const before = (await call("GET", path)).data;
   const put = await call("PUT", path, before);
   expect([put.status, put.error]).toEqual([200, undefined]);
   const after = (await call("GET", path)).data;
-  expect({ ...after, updated_at: "" }).toEqual({ ...before, updated_at: "" });
+  expect(lasting(after)).toEqual(lasting(before));
 }
 
 beforeAll(async () => {
@@ -111,6 +118,99 @@ describe("GET, then PUT", () => {
     });
     expect(data.auto_send).toBe(1);
     await roundTrip(`/recurring-invoices/${data.id}`);
+  });
+
+  describe.each(["/invoices", "/quotes"])("%s", (path) => {
+    let customer_id: string;
+    const work = { description: "Work", quantity: 1, unit_price: 100 };
+    const create = async (body: object) => {
+      const { status, data } = await call("POST", path, {
+        customer_id,
+        issue_date: "2026-10-01",
+        ...body,
+      });
+      expect(status).toBe(201);
+      return data;
+    };
+    const taxId = async (body: object) => (await call("POST", "/tax-definitions", body)).data.id;
+
+    beforeAll(async () => {
+      const customer = {
+        name: "Harbor",
+        email: "a@harbor.example",
+        extra_emails: "b@harbor.example",
+      };
+      customer_id = (await call("POST", "/customers", customer)).data.id;
+    });
+
+    test("one with only a line", async () => {
+      const data = await create({ items: [work] });
+      expect(data.prices_include_tax).toBe(0);
+      await roundTrip(`${path}/${data.id}`);
+    });
+
+    test("one with everything", async () => {
+      const gst = await taxId({ name: "GST", rate: 5 });
+      const qst = await taxId({ name: "QST", rate: 9.975 });
+      const both = await taxId({ name: "GST + QST", component_ids: [gst, qst] });
+      const data = await create({
+        due_date: "2026-10-31",
+        valid_until: "2026-10-31",
+        service_period_start: "2026-09-01",
+        service_period_end: "2026-09-30",
+        currency: "CAD",
+        exchange_rate: 0.72,
+        locale: "fr",
+        notes: "Merci",
+        payment_terms: "30 jours",
+        discount_type: "percentage",
+        discount_value: 7.5,
+        cash_discount_type: "percentage",
+        cash_discount_value: 2,
+        cash_discount_days: 10,
+        email_to: "b@harbor.example",
+        tags: ["retail"],
+        items: [
+          { ...work, quantity: 3, unit_price: 26.99, unit: "hour", tax_id: both },
+          { ...work, tax_id: gst, sort_order: 1 },
+        ],
+      });
+      expect(data.items[0].taxes).toHaveLength(2);
+      await roundTrip(`${path}/${data.id}`);
+    });
+
+    test("one with prices that include tax keeps its amounts", async () => {
+      const vat = await taxId({ name: "VAT 19", rate: 19 });
+      const gst = await taxId({ name: "GST 5", rate: 5 });
+      const pst = await taxId({ name: "PST 7", rate: 7 });
+      const both = await taxId({ name: "GST + PST", component_ids: [gst, pst] });
+      const data = await create({
+        prices_include_tax: true,
+        discount_type: "amount",
+        discount_value: 10,
+        items: [
+          { ...work, quantity: 7, unit_price: 9.99, tax_id: vat },
+          { ...work, quantity: 1.5, unit_price: 1234.57, tax_id: both, sort_order: 1 },
+          { ...work, unit_price: 0.35, sort_order: 2 },
+        ],
+      });
+      expect(data.prices_include_tax).toBe(1);
+      expect(data.items[0].unit_price).toBe(8.394958);
+      await roundTrip(`${path}/${data.id}`);
+
+      // A new price in a body read with GET is a net one, as the others in it.
+      const read = (await call("GET", `${path}/${data.id}`)).data;
+      read.items = [{ ...read.items[0], quantity: 1, unit_price: 100 }];
+      read.discount_value = 0;
+      const { data: changed } = await call("PUT", `${path}/${data.id}`, read);
+      expect(changed).toMatchObject({ subtotal: 100, tax_total: 19, total: 119 });
+      // What was entered with tax is sent with true.
+      const { data: gross } = await call("PUT", `${path}/${data.id}`, {
+        ...read,
+        prices_include_tax: true,
+      });
+      expect(gross).toMatchObject({ subtotal: 84.03, tax_total: 15.97, total: 100 });
+    });
   });
 });
 

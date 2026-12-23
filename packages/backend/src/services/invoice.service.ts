@@ -90,8 +90,11 @@ interface CreateInvoiceData {
   template_id?: string | null;
   /** The customer's addresses this invoice goes to, as a list; null means the main one. */
   email_to?: string | null;
-  /** Unit prices are gross: the tax is taken out of them. Lines are stored net. */
-  prices_include_tax?: boolean;
+  /**
+   * Unit prices are gross: the tax is taken out of them. Lines are stored net.
+   * The number is what a stored document has: 1 with the net prices of its lines.
+   */
+  prices_include_tax?: boolean | 0 | 1;
   tags?: string[];
   items: {
     product_id?: string | null;
@@ -484,6 +487,8 @@ export function getInvoice(id: string): InvoiceWithItems | null {
  * prices the tax is taken out of each gross line (so the total is what was
  * entered) and the line is stored with its net unit price. A line with a
  * combined tax is taxed at each of its parts, side by side on the line amount.
+ * Lines read from a stored tax-inclusive document (1) get their gross prices
+ * back first, so its amounts stay as they are.
  */
 export function priceLines(
   items: CreateInvoiceData["items"],
@@ -491,9 +496,10 @@ export function priceLines(
   data: Pick<CreateInvoiceData, "discount_type" | "discount_value" | "prices_include_tax">,
 ) {
   const inclusive = !!data.prices_include_tax;
+  const asStored = data.prices_include_tax === 1;
   const inputs = items.map((item, i) => ({
     quantity: item.quantity,
-    unit_price: item.unit_price,
+    unit_price: asStored ? grossUnitPrice(item.unit_price, taxes[i].rate) : item.unit_price,
     tax_rate: taxes[i].rate,
     tax_rates: taxes[i].parts?.map((part) => part.rate) ?? null,
   }));
@@ -726,7 +732,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
   // Wrap in transaction for atomicity
   db.transaction(() => {
     // Totals use the same rate each line is stored with. A body without
-    // prices_include_tax holds net prices (as GET returns them).
+    // prices_include_tax holds net prices, and so does one with the 0 or 1 of GET.
     const taxes = data.items.map((item) => resolveLineTax(item, "line"));
     const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
 

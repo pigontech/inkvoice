@@ -113,9 +113,9 @@ PUT /api/v1/quotes/:id
 
 Same body as create. Only draft quotes can be edited. A body without
 `quote_number` or `currency` keeps the stored one, and one without any of the
-service date fields keeps the stored dates. A body built from `GET` (which returns net
-prices) can be sent back as it is; to keep a quote tax-inclusive, send the gross
-unit prices with `prices_include_tax: true`.
+service date fields keeps the stored dates. A body read with `GET` can be sent back as
+it is: the `0` or `1` in `prices_include_tax` says that its unit prices are net, and
+`true` that they are gross, as [on invoices](/api/invoices#update-invoice).
 
 Quote lines take [combined taxes](/api/invoices#combined-taxes) as invoice lines
 do: `GET` returns each line's `taxes` and the quote's `tax_summary`, and a quote

@@ -596,7 +596,9 @@ const invoiceFields = z.object({
   cash_discount_type: z.enum(["percentage", "amount"]).optional().nullable(),
   cash_discount_value: z.number().min(0).optional().nullable(),
   cash_discount_days: z.number().int().min(0).max(3650).optional().nullable(),
-  prices_include_tax: z.boolean().optional(),
+  // true: the prices in the body include tax. 0 or 1: what GET returned, with
+  // the net prices of its lines.
+  prices_include_tax: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
   locale: z.string().max(10).optional().nullable(),
   template_id: z.string().optional().nullable(),
   // Which of the customer's addresses it goes to. On update, an omitted field

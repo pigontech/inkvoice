@@ -126,7 +126,9 @@ const quoteSchema = z
     currency: z.string().max(3).optional(),
     discount_type: z.enum(["percentage", "amount"]).optional().nullable(),
     discount_value: z.number().min(0).optional(),
-    prices_include_tax: z.boolean().optional(),
+    // true: the prices in the body include tax. 0 or 1: what GET returned, with
+    // the net prices of its lines.
+    prices_include_tax: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
     locale: z.string().max(10).optional().nullable(),
     template_id: z.string().optional().nullable(),
     tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
