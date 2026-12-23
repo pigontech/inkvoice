@@ -53,6 +53,17 @@ export const MONEY_RECEIVED = `(i.amount_paid - (
   SELECT COALESCE(SUM(p.amount), 0) FROM payments p
   WHERE p.invoice_id = i.id AND p.method = 'credit'))`;
 
+/** SQL for whether money went back to the customer for a credit note `i` that counts. */
+export const WENT_BACK = "(i.refunded_amount > 0 AND i.status NOT IN ('draft', 'voided'))";
+
+/**
+ * SQL for what a document `i` adds to its customer's revenue, in its own
+ * currency: the money that came in on an invoice, less what went back for a
+ * credit note.
+ */
+export const MONEY_KEPT = `CASE WHEN ${MONEY_CAME_IN} THEN ${MONEY_RECEIVED}
+  WHEN ${WENT_BACK} THEN -i.refunded_amount ELSE 0 END`;
+
 /**
  * SQL for whether nothing more is expected on an invoice: it is paid or
  * complete, or a part was paid and the rest is written off.

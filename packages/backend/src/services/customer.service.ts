@@ -6,7 +6,7 @@ import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { parseAddressList, statementRecipients } from "../utils/email-address";
 import { freeCredit } from "./customer-account";
-import { MONEY_CAME_IN, MONEY_RECEIVED, OPEN_AMOUNT } from "./open-amount";
+import { MONEY_KEPT, OPEN_AMOUNT } from "./open-amount";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 
 interface CustomerListParams {
@@ -154,13 +154,12 @@ export function getCustomer(id: string):
   const customer = db.query("SELECT * FROM customers WHERE id = ?").get(id) as Customer | null;
   if (!customer) return null;
 
-  // Trashed invoices don't count. Revenue is the money that came in, in the
-  // base currency, as in the Revenue by customer report.
+  // Trashed invoices don't count. Revenue is the money that came in less
+  // what was paid back, in the base currency, as in the Revenue by customer report.
   const stats = db
     .query(`
     SELECT COUNT(*) as invoice_count,
-           COALESCE(SUM(CASE WHEN ${MONEY_CAME_IN}
-                             THEN ${MONEY_RECEIVED} * COALESCE(exchange_rate, 1) END), 0) as total_revenue,
+           COALESCE(SUM(${MONEY_KEPT} * COALESCE(exchange_rate, 1)), 0) as total_revenue,
            MAX(issue_date) as last_invoice_date,
            COALESCE(SUM(CASE WHEN status IN ('sent', 'partially_paid', 'overdue')
                              THEN ${OPEN_AMOUNT} * COALESCE(exchange_rate, 1) END), 0) as outstanding

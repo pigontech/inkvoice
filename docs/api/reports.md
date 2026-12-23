@@ -97,7 +97,9 @@ GET /api/v1/reports/revenue-by-customer/csv
 What was paid on each customer's invoices, in the base currency. An invoice counts once something was
 paid on it, whatever its status is, unless it is a draft or voided. A payment by `credit` adds nothing
 to `total_revenue`, because that money was counted when it came in, but the invoice is in
-`invoice_count` and `average_invoice`.
+`invoice_count` and `average_invoice`. What was paid back for a credit note comes off
+`total_revenue` on the credit note's date, so a customer can have a negative one with an
+`invoice_count` of `0`.
 
 **Query Parameters:**
 

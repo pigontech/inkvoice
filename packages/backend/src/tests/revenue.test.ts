@@ -142,7 +142,7 @@ describe("an invoice counts once money came in", () => {
 });
 
 describe("credit notes", () => {
-  test("come off by product once they are marked as paid, and never by customer", () => {
+  test("come off once they are marked as paid", () => {
     const { invoice, revenue } = scene("Credited");
     const id = invoice();
     pay(id, 1000);
@@ -153,9 +153,10 @@ describe("credit notes", () => {
     const paid = { page: 1000, customer: 1000, invoices: 1, product: 1000 };
     expect(revenue()).toMatchObject(paid);
     settleInvoice(note.data.id);
-    expect(revenue()).toMatchObject({ ...paid, product: 0 });
+    const paidBack = { page: 0, customer: 0, invoices: 1, product: 0 };
+    expect(revenue()).toMatchObject(paidBack);
     markComplete(note.data.id);
-    expect(revenue()).toMatchObject({ ...paid, product: 0 });
+    expect(revenue()).toMatchObject(paidBack);
   });
 });
 

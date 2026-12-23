@@ -161,7 +161,7 @@ it goes:
 The amount is what the customer can still get for this credit note: its total, but not more than
 what the invoice was paid too much, nor than the credit the customer has left. After it, the credit
 note is **Paid** and says how much went back and when. The refund is on the
-[account statement](/features/customers#account-statements).
+[account statement](/features/customers#account-statements) and comes off the revenue of the customer.
 
 A credit note with nothing to pay back has **Mark paid** instead, which only changes its status.
 Marking several at once records each refund with today's date. A credit note takes no payment of its

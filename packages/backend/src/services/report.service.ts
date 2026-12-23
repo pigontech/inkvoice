@@ -4,7 +4,14 @@ import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { invoiceLines } from "./line-shares.service";
-import { KEPT_TOTAL, MONEY_CAME_IN, MONEY_RECEIVED, OPEN_AMOUNT, SETTLED } from "./open-amount";
+import {
+  KEPT_TOTAL,
+  MONEY_CAME_IN,
+  MONEY_KEPT,
+  OPEN_AMOUNT,
+  SETTLED,
+  WENT_BACK,
+} from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
 export interface DateRangeParams {
@@ -144,7 +151,8 @@ export function getAgingReport() {
 
 export function getRevenueByCustomer(params: DateRangeParams) {
   const db = getDb();
-  const conditions = [MONEY_CAME_IN, "i.deleted_at IS NULL"];
+  // What was paid back comes off on the date of the credit note.
+  const conditions = [`(${MONEY_CAME_IN} OR ${WENT_BACK})`, "i.deleted_at IS NULL"];
   const queryParams: string[] = [];
 
   if (params.date_from) {
@@ -159,9 +167,10 @@ export function getRevenueByCustomer(params: DateRangeParams) {
   const where = `WHERE ${conditions.join(" AND ")}`;
   return db
     .query(
-      `SELECT c.name as customer_name, COUNT(*) as invoice_count,
-              SUM(${MONEY_RECEIVED} * COALESCE(i.exchange_rate, 1)) as total_revenue,
-              ROUND(SUM(${MONEY_RECEIVED} * COALESCE(i.exchange_rate, 1)) * 1.0 / COUNT(*), 2) as average_invoice
+      `SELECT c.name as customer_name, SUM(${MONEY_CAME_IN}) as invoice_count,
+              SUM(${MONEY_KEPT} * COALESCE(i.exchange_rate, 1)) as total_revenue,
+              COALESCE(ROUND(SUM(${MONEY_KEPT} * COALESCE(i.exchange_rate, 1)) * 1.0
+                             / NULLIF(SUM(${MONEY_CAME_IN}), 0), 2), 0) as average_invoice
        FROM invoices i
        JOIN customers c ON i.customer_id = c.id
        ${where}

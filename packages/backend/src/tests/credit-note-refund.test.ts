@@ -20,6 +20,7 @@ import {
   voidInvoice,
 } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
+import { getRevenueByCustomer } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
 import { buildStatementData } from "../services/statement.service";
 import { lastFullPeriod, statementScheduleStatus } from "../services/statement-schedule.service";
@@ -292,6 +293,7 @@ describe("a payment for a credit note", () => {
       ["Refund", "€119.00", ""],
     ]);
     expect([available(), closing()]).toEqual([0, 0]);
+    expect(getCustomer(customerId)!.total_revenue).toBe(0);
     // Without it the credit note is open again, and nothing went back.
     await call("DELETE", `/invoices/${note}/payments/old-${note}`);
     expect(refund(note)).toEqual({
@@ -337,6 +339,7 @@ describe("where a refund shows", () => {
     voidInvoice(notes[0]!);
     deleteInvoice(notes[1]!);
     expect([available(), closing()]).toEqual([0, 0]);
+    expect(getCustomer(customerId)!.total_revenue).toBe(238);
   });
 
   test("automatic statements go by it", async () => {
@@ -354,6 +357,28 @@ describe("where a refund shows", () => {
     await markPaid(note, { refunded_on: from });
     expect(statement("2026-01-01", to).closing_balance_raw).toBe(60);
     expect([reached("open"), reached("activity")]).toEqual([before[0]! + 1, before[1]! + 1]);
+  });
+
+  test("revenue by customer and on the customer's page is less, on the credit note's date", async () => {
+    const id = invoice("2026-03-01", 119);
+    pay(id, "2026-03-05", 119);
+    await markPaid(credit(id, "2026-04-10", 0.5));
+    const { name, total_revenue } = getCustomer(customerId)!;
+    expect(total_revenue).toBe(59.5);
+    const row = (range = {}) => getRevenueByCustomer(range).find((r) => r.customer_name === name);
+    expect(row()).toEqual({
+      customer_name: name,
+      invoice_count: 1,
+      total_revenue: 59.5,
+      average_invoice: 59.5,
+    });
+    expect(row({ date_to: "2026-03-31" })).toMatchObject({ total_revenue: 119 });
+    expect(row({ date_from: "2026-04-01" })).toEqual({
+      customer_name: name,
+      invoice_count: 0,
+      total_revenue: -59.5,
+      average_invoice: 0,
+    });
   });
 
   test("not on the page the customer sees", async () => {
