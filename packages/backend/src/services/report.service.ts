@@ -13,7 +13,7 @@ import {
   SETTLED,
   WENT_BACK,
 } from "./open-amount";
-import { advanceDate } from "./recurring.service";
+import { advanceDate, dateDiffDays } from "./recurring.service";
 
 export interface DateRangeParams {
   date_from?: string;
@@ -569,9 +569,8 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
     .all(asOf) as { bucket: string; expected: number }[];
   const outstandingByBucket = new Map(outstandingRows.map((row) => [row.bucket, row.expected]));
 
-  // Active recurring invoices: project occurrences within the horizon and
-  // bucket what a copy of the template invoice comes to under the month each
-  // instance is due.
+  // Active recurring invoices: project the runs and count what a copy of the
+  // template invoice comes to in the month that copy is due.
   const recurringRows = db
     .query(
       `SELECT frequency, interval_value, next_run_date, end_date, template_invoice_id
@@ -593,14 +592,18 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
   for (const r of recurringRows) {
     const template = getInvoice(r.template_invoice_id);
     const amount = template ? copyTotal(template) * (template.exchange_rate ?? 1) : 0;
+    // A copy is due as long after its issue date as the template. Without a due
+    // date (or with one that is no date) it counts in the month it is made.
+    const daysToPay = template?.due_date
+      ? dateDiffDays(template.issue_date, template.due_date) || 0
+      : 0;
     let cursor = r.next_run_date;
     let safety = 0;
-    while (
-      cursor.slice(0, 7) <= lastMonth &&
-      (!r.end_date || cursor <= r.end_date) &&
-      safety < 365
-    ) {
-      const key = cursor.slice(0, 7);
+    while ((!r.end_date || cursor <= r.end_date) && safety < 365) {
+      // A run that is late is made today.
+      const issueDate = cursor < asOf ? asOf : cursor;
+      const key = advanceDate(issueDate, "daily", daysToPay).slice(0, 7);
+      if (key > lastMonth) break;
       if (monthSet.has(key)) {
         recurringByMonth.set(key, (recurringByMonth.get(key) ?? 0) + amount);
       }

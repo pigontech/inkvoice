@@ -165,9 +165,10 @@ describe("the cash-flow forecast counts what the schedule will bill", () => {
     const id = lateInvoice(extra);
     expect(getInvoice(id)!.total).toBeCloseTo(withFees, 2);
     const recurring = schedule(id);
-    const january = getCashFlowForecast(2)[1];
-    expect(january.month).toBe("2027-01");
-    expect(january.expected_recurring).toBeCloseTo(expected, 2);
+    // Made on 5 January and due 30 days later.
+    const february = getCashFlowForecast(3)[2];
+    expect(february.month).toBe("2027-02");
+    expect(february.expected_recurring).toBeCloseTo(expected, 2);
 
     const made = getInvoice((await generateInvoice(recurring))!)!;
     expect(made.total * (extra.exchange_rate ?? 1)).toBeCloseTo(expected, 2);

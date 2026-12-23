@@ -387,7 +387,7 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
   return newInvoice.id;
 }
 
-function dateDiffDays(from: string, to: string): number {
+export function dateDiffDays(from: string, to: string): number {
   const d1 = new Date(from);
   const d2 = new Date(to);
   return Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
