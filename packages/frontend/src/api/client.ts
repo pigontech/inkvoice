@@ -268,6 +268,9 @@ export interface PayableInvoice {
   currency: string;
   total: number;
   balance: number;
+  /** What settles it with the early-payment discount it offers, and the last day of that. */
+  reduced: number | null;
+  reduced_until: string | null;
 }
 
 export const api = {
@@ -621,6 +624,8 @@ export const api = {
     reference?: string;
     notes?: string;
     allocations: { invoice_id: string; amount: number }[];
+    /** Whether to email the customer about each payment. Left out, the setting decides. */
+    send_confirmation?: boolean;
   }) =>
     request<{ success: boolean; data: any }>("/invoices/group-payments", {
       method: "POST",

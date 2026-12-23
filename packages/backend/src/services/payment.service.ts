@@ -410,24 +410,36 @@ export interface OpenInvoice {
   currency: string;
   total: number;
   balance: number;
+  /** What settles it with the early-payment discount it offers, and the last day of that. */
+  reduced: number | null;
+  reduced_until: string | null;
 }
 
 /** A customer's invoices that can take a payment, oldest first, with what each still owes. */
 export function listPayableInvoices(customerId: string, currency?: string): OpenInvoice[] {
-  // The balance leaves out credit notes too, and an invoice with nothing open is not listed.
-  return getDb()
+  const rows = getDb()
     .query(
-      `SELECT * FROM (
-         SELECT i.id, i.invoice_number, i.issue_date, i.due_date, i.status, i.currency, i.total,
-                ${OPEN_AMOUNT} AS balance
-         FROM invoices i
-         WHERE i.customer_id = ? AND i.deleted_at IS NULL AND (i.type = 'invoice' OR i.type IS NULL)
-           AND i.status IN (${PAYABLE_STATUSES.map((status) => `'${status}'`).join(", ")})
-           AND (? IS NULL OR i.currency = ?)
-       ) WHERE balance > 0
-       ORDER BY issue_date, invoice_number`,
+      `SELECT i.* FROM invoices i
+       WHERE i.customer_id = ? AND i.deleted_at IS NULL AND (i.type = 'invoice' OR i.type IS NULL)
+         AND i.status IN (${PAYABLE_STATUSES.map((status) => `'${status}'`).join(", ")})
+         AND (? IS NULL OR i.currency = ?) AND ${OPEN_AMOUNT} > 0
+       ORDER BY i.issue_date, i.invoice_number`,
     )
-    .all(customerId, currency ?? null, currency ?? null) as OpenInvoice[];
+    .all(customerId, currency ?? null, currency ?? null) as Invoice[];
+  return rows.map((row) => {
+    const { id, invoice_number, issue_date, due_date, status, currency, total } = row;
+    const invoice = { id, invoice_number, issue_date, due_date, status, currency, total };
+    const balance = openAmount(row);
+    // Also once its last day is over: the payment may have come in before.
+    const offer = discountOffer(row);
+    const reduces = offer && offer.to_pay > 0 && offer.to_pay < balance;
+    return {
+      ...invoice,
+      balance,
+      reduced: reduces ? offer.to_pay : null,
+      reduced_until: reduces ? offer.until : null,
+    };
+  });
 }
 
 export interface GroupPaymentInput {
@@ -447,7 +459,9 @@ export type RecordGroupPaymentResult =
 
 /**
  * One payment that covers several invoices of one customer: a row per invoice,
- * sharing a group id, so each invoice's status and totals work as before.
+ * sharing a group id, so each invoice's status and totals work as before. A
+ * share of exactly the reduced amount an invoice offers, in time, takes the
+ * early-payment discount, as a payment of its own does.
  * Everything is checked first and saved together, or nothing is.
  */
 export function recordGroupPayment(

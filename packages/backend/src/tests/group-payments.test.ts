@@ -5,12 +5,15 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { getPaymentExportRows } from "../services/accounting-export.service";
 import {
   createCreditNote,
   createInvoice,
   finaliseForSending,
   getInvoice,
   markSent,
+  permanentlyDeleteInvoice,
+  publishInvoice,
 } from "../services/invoice.service";
 import {
   deletePayment,
@@ -20,6 +23,9 @@ import {
   recordGroupPayment,
   recordPayment,
 } from "../services/payment.service";
+import { buildInvoiceContext } from "../services/pdf.service";
+import { addDays } from "../utils/cash-discount";
+import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
 // One payment (a check, a transfer) that covers several invoices of one customer.
@@ -266,13 +272,14 @@ describe("deleting a grouped payment", () => {
   });
 });
 
+const call = (method: string, path: string, body?: unknown) =>
+  createApp().request(path, {
+    method,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
 describe("activity log", () => {
-  const call = (method: string, path: string, body?: unknown) =>
-    createApp().request(path, {
-      method,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
   const entries = (invoiceId: string) =>
     getDb()
       .query(
@@ -314,5 +321,160 @@ describe("activity log", () => {
       expect(actions).toEqual(["payment_recorded", "payment_deleted"]);
     }
     expect(JSON.parse(entries(b)[1].metadata).covers_invoices).toBe(2);
+  });
+});
+
+describe("with an early-payment discount", () => {
+  const TODAY = todayIso();
+  const UNTIL = addDays(TODAY, 10);
+
+  /** 100.00, or 98.00 within ten days. */
+  function offering(): string {
+    const invoice = createInvoice({
+      customer_id: customerId,
+      issue_date: TODAY,
+      currency: "USD",
+      cash_discount_type: "percentage",
+      cash_discount_value: 2,
+      cash_discount_days: 10,
+      items: [{ description: "Work", quantity: 1, unit_price: 100 }],
+    });
+    finaliseForSending(invoice.id);
+    return invoice.id;
+  }
+  const twoAt98 = (a: string, b: string, payment_date: string) =>
+    pay(
+      [
+        { invoice_id: a, amount: 98 },
+        { invoice_id: b, amount: 98 },
+      ],
+      { payment_date },
+    );
+
+  test("the list says what settles each invoice, and until when", () => {
+    const a = offering();
+    const plain = sentInvoice(customerId, 100);
+    const list = listPayableInvoices(customerId);
+    expect(list.find((i) => i.id === a)).toMatchObject({
+      balance: 100,
+      reduced: 98,
+      reduced_until: UNTIL,
+    });
+    expect(list.find((i) => i.id === plain)).toMatchObject({ reduced: null, reduced_until: null });
+  });
+
+  test("shares of the reduced amounts settle the invoices on the last day", () => {
+    const [a, b] = [offering(), offering()];
+    const result = twoAt98(a, b, UNTIL);
+    expect(result.success && result.data.settled).toEqual([a, b]);
+    for (const id of [a, b]) {
+      expect(getInvoice(id)).toMatchObject({ status: "paid", cash_discount_applied: 2 });
+    }
+  });
+
+  test("a day later they are part payments", () => {
+    const [a, b] = [offering(), offering()];
+    expect(twoAt98(a, b, addDays(UNTIL, 1)).success).toBe(true);
+    for (const id of [a, b]) {
+      expect(getInvoice(id)).toMatchObject({ status: "partially_paid", cash_discount_applied: 0 });
+    }
+  });
+
+  test("deleting the payment takes the discount off every invoice", () => {
+    const [a, b] = [offering(), offering()];
+    twoAt98(a, b, TODAY);
+    deletePayment(b, listPayments(b)[0].id);
+    for (const id of [a, b]) {
+      expect(getInvoice(id)).toMatchObject({
+        status: "sent",
+        amount_paid: 0,
+        cash_discount_applied: 0,
+      });
+    }
+  });
+});
+
+describe("what the rest of the app makes of it", () => {
+  function groupOfTwo() {
+    const a = sentInvoice(customerId, 100);
+    const b = sentInvoice(customerId, 60);
+    pay(
+      [
+        { invoice_id: a, amount: 100 },
+        { invoice_id: b, amount: 60 },
+      ],
+      { payment_date: "2026-03-03" },
+    );
+    return { a, b };
+  }
+
+  test("the accounting files have a row per invoice that adds up to the payment", () => {
+    const { a, b } = groupOfTwo();
+    const numbers = [a, b].map((id) => getInvoice(id)!.invoice_number);
+    const rows = getPaymentExportRows({ date_from: "2026-03-03", date_to: "2026-03-03" }).filter(
+      (row) => numbers.includes(row.invoice_number),
+    );
+    expect(rows.map((row) => [row.invoice_number, row.amount, row.reference])).toEqual([
+      [numbers[0], 100, "1042"],
+      [numbers[1], 60, "1042"],
+    ]);
+  });
+
+  test("the customer's copy of an invoice does not name the others", async () => {
+    const { a, b } = groupOfTwo();
+    const other = getInvoice(b)!.invoice_number;
+    expect(JSON.stringify(buildInvoiceContext(a))).not.toContain(other);
+    publishInvoice(a);
+    const token = getInvoice(a)!.share_token;
+    const link = await createApp().request(`/api/v1/public/invoices/${token}`);
+    expect(link.status).toBe(200);
+    expect(await link.text()).not.toContain(other);
+  });
+
+  test("deleting it also takes it off an invoice in the trash", () => {
+    const { a, b } = groupOfTwo();
+    getDb().run("UPDATE invoices SET deleted_at = datetime('now') WHERE id = ?", [b]);
+    expect(deletePayment(a, listPayments(a)[0].id).success).toBe(true);
+    expect(listPayments(b)).toHaveLength(0);
+    const row = getDb().query("SELECT status, amount_paid FROM invoices WHERE id = ?").get(b);
+    expect(row).toEqual({ status: "sent", amount_paid: 0 });
+  });
+
+  test("with the other invoice deleted for good it is an ordinary payment", () => {
+    const { a, b } = groupOfTwo();
+    getDb().run("UPDATE invoices SET deleted_at = datetime('now') WHERE id = ?", [b]);
+    expect(permanentlyDeleteInvoice(b).success).toBe(true);
+    expect(listPaymentsWithGroup(a)).toMatchObject([{ group_total: 100, group_invoices: [] }]);
+    expect(getInvoice(a)?.status).toBe("paid");
+  });
+});
+
+describe("the confirmation email", () => {
+  const record = (ids: string[], send_confirmation?: boolean) =>
+    call("POST", "/api/v1/invoices/group-payments", {
+      payment_date: "2026-01-20",
+      allocations: ids.map((invoice_id) => ({ invoice_id, amount: 50 })),
+      send_confirmation,
+    });
+  const confirmations = (ids: string[]) =>
+    ids.map(
+      (id) =>
+        getDb()
+          .query(
+            `SELECT COUNT(*) AS n FROM payment_confirmations
+             WHERE payment_id IN (SELECT id FROM payments WHERE invoice_id = ?)`,
+          )
+          .get(id) as { n: number },
+    );
+
+  test("goes out for each invoice when asked for, and not when declined", async () => {
+    // Email is not set up here, so a confirmation that was asked for is kept as failed.
+    const asked = [sentInvoice(customerId, 50), sentInvoice(customerId, 50)];
+    expect((await record(asked, true)).status).toBe(201);
+    const declined = [sentInvoice(customerId, 50), sentInvoice(customerId, 50)];
+    expect((await record(declined, false)).status).toBe(201);
+    await Bun.sleep(50);
+    expect(confirmations(asked)).toEqual([{ n: 1 }, { n: 1 }]);
+    expect(confirmations(declined)).toEqual([{ n: 0 }, { n: 0 }]);
   });
 });

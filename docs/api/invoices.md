@@ -989,8 +989,15 @@ saved per invoice and they share a `payment_group_id`; with a single allocation 
 payment with no group. The answer has `payment_group_id`, the `payments` and the ids of the
 invoices it `settled`.
 
+An amount of exactly what settles an invoice with the early payment discount it offers, in time,
+takes the discount, as with a single payment. With `"send_confirmation": true` the customer gets a
+confirmation email for each invoice, with `false` none; left out, the workspace's setting decides.
+The emails go out in the background.
+
 `GET /api/v1/invoices/payable?customer_id=` lists the customer's invoices that can take a payment,
-oldest first, with their balances. In the payment list of an invoice, a payment that belongs to a
+oldest first, with their `balance`. `reduced` is what settles an invoice with its early payment
+discount, for a payment made up to and including `reduced_until`; both are `null` without one. Add
+`&currency=EUR` for the invoices in one currency. In the payment list of an invoice, a payment that belongs to a
 group also has `group_total` and `group_invoices` (the others it covered).
 `DELETE /api/v1/invoices/:id/payments/:paymentId` on one of them deletes the payment from every
 invoice it covered.

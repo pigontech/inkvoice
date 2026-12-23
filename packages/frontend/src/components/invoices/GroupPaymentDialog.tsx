@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, type PayableInvoice } from "@/api/client";
+import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { PaymentMethodField } from "@/components/invoices/PaymentMethodField";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormDialog } from "@/components/shared/FormDialog";
@@ -11,10 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
+import { reducedOn, shareOut } from "@/lib/group-payment";
 import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 
 interface Props {
@@ -26,19 +29,6 @@ interface Props {
   /** The invoices picked in the list; they start out ticked. */
   initialInvoiceIds: string[];
   onSuccess: () => void;
-}
-
-/** Hands `received` to the ticked invoices, oldest first, each up to what it still owes. */
-function allocate(invoices: PayableInvoice[], selected: Set<string>, received: number) {
-  const amounts: Record<string, number> = {};
-  let left = round2(received);
-  for (const inv of invoices) {
-    if (!selected.has(inv.id)) continue;
-    const take = Math.max(0, Math.min(left, inv.balance));
-    amounts[inv.id] = take;
-    left = round2(left - take);
-  }
-  return amounts;
 }
 
 export function GroupPaymentDialog({
@@ -57,20 +47,39 @@ export function GroupPaymentDialog({
   const [received, setReceived] = useState(0);
   const [amounts, setAmounts] = useState<Record<string, number>>({});
   const [paymentDate, setPaymentDate] = useState(todayIso());
-  const [method, setMethod] = useState("check");
+  const [method, setMethod] = useState("bank_transfer");
   const [reference, setReference] = useState("");
   const [saving, setSaving] = useState(false);
   const idsKey = initialInvoiceIds.join(",");
-  const { dirty } = useDirty({ selected: [...selected], received, reference, paymentDate });
+  const confirmation = useConfirmationChoice();
+  const { reset: resetConfirmation } = confirmation;
+  const { dirty, markSaved } = useDirty({
+    selected: [...selected],
+    received,
+    reference,
+    paymentDate,
+  });
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     setLoadingList(true);
-    setInvoices([]);
     setReceivedTouched(false);
+    const today = todayIso();
     setReference("");
-    setPaymentDate(todayIso());
+    setPaymentDate(today);
+    setMethod("bank_transfer");
+    resetConfirmation();
+    const fill = (list: PayableInvoice[], picked: Set<string>) => {
+      // Start from what the picked invoices owe.
+      const owed = round2(list.filter((i) => picked.has(i.id)).reduce((n, i) => n + i.balance, 0));
+      setInvoices(list);
+      setSelected(picked);
+      setReceived(owed);
+      setAmounts(shareOut(list, picked, owed, today));
+      markSaved({ selected: [...picked], received: owed, reference: "", paymentDate: today });
+    };
+    fill([], new Set());
     api
       .listPayableInvoices(customerId, currency)
       .then((res) => {
@@ -78,21 +87,14 @@ export function GroupPaymentDialog({
         const picked = new Set(
           res.data.filter((i) => idsKey.split(",").includes(i.id)).map((i) => i.id),
         );
-        setInvoices(res.data);
-        setSelected(picked);
-        // Start from what the picked invoices owe, handed out oldest first.
-        const owed = round2(
-          res.data.filter((i) => picked.has(i.id)).reduce((n, i) => n + i.balance, 0),
-        );
-        setReceived(owed);
-        setAmounts(allocate(res.data, picked, owed));
+        fill(res.data, picked);
       })
       .catch((err: unknown) => toast.error(formatApiError(err, t)))
       .finally(() => !cancelled && setLoadingList(false));
     return () => {
       cancelled = true;
     };
-  }, [open, customerId, currency, idsKey, t]);
+  }, [open, customerId, currency, idsKey, t, markSaved, resetConfirmation]);
 
   const totalOf = (ids: Set<string>) =>
     round2(invoices.filter((i) => ids.has(i.id)).reduce((sum, i) => sum + i.balance, 0));
@@ -111,14 +113,23 @@ export function GroupPaymentDialog({
     const nextReceived = receivedTouched ? received : totalOf(next);
     setSelected(next);
     setReceived(nextReceived);
-    setAmounts(allocate(invoices, next, nextReceived));
+    setAmounts(shareOut(invoices, next, nextReceived, paymentDate));
   };
 
   const changeReceived = (value: number) => {
     if (value === received) return;
     setReceivedTouched(true);
     setReceived(value);
-    setAmounts(allocate(invoices, selected, value));
+    setAmounts(shareOut(invoices, selected, value, paymentDate));
+  };
+
+  // The day decides which discounts still count. Shares typed in by hand stay.
+  const changeDate = (day: string) => {
+    const before = shareOut(invoices, selected, received, paymentDate);
+    if ([...selected].every((id) => before[id] === amounts[id])) {
+      setAmounts(shareOut(invoices, selected, received, day));
+    }
+    setPaymentDate(day);
   };
 
   const setAmount = (id: string, value: number) => {
@@ -140,16 +151,23 @@ export function GroupPaymentDialog({
 
   const handleSubmit = async () => {
     setSaving(true);
+    const allocations = invoices
+      .filter((i) => selected.has(i.id) && (amounts[i.id] ?? 0) > 0)
+      .map((i) => ({ invoice_id: i.id, amount: amounts[i.id] }));
     try {
       await api.recordGroupPayment({
         payment_date: paymentDate,
         method,
         reference: reference || undefined,
-        allocations: invoices
-          .filter((i) => selected.has(i.id) && (amounts[i.id] ?? 0) > 0)
-          .map((i) => ({ invoice_id: i.id, amount: amounts[i.id] })),
+        allocations,
+        send_confirmation: confirmation.value,
       });
-      toast.success(t("group_payment.recorded"));
+      toast.success(
+        t(allocations.length > 1 ? "group_payment.recorded" : "record_payment.recorded"),
+        {
+          description: confirmation.value ? t("payment_confirmation.toast_background") : undefined,
+        },
+      );
       onOpenChange(false);
       onSuccess();
     } catch (err: unknown) {
@@ -180,7 +198,7 @@ export function GroupPaymentDialog({
               <DatePicker
                 value={paymentDate}
                 presets={["today", "yesterday"]}
-                onChange={setPaymentDate}
+                onChange={changeDate}
               />
             </FormField>
             <PaymentMethodField value={method} onChange={setMethod} withoutCredit />
@@ -203,6 +221,8 @@ export function GroupPaymentDialog({
               <ul className="divide-y rounded-md border">
                 {invoices.map((inv) => {
                   const on = selected.has(inv.id);
+                  const reduced = reducedOn(inv, paymentDate);
+                  const money = (amount: number) => formatCurrency(amount, inv.currency);
                   return (
                     <li key={inv.id} className="flex items-center gap-3 px-3 py-2 text-sm">
                       <Checkbox
@@ -214,14 +234,27 @@ export function GroupPaymentDialog({
                         <div className="font-medium">{inv.invoice_number}</div>
                         <div className="text-xs text-muted-foreground">
                           {formatDate(inv.issue_date)} ·{" "}
-                          {t("group_payment.owes", {
-                            amount: formatCurrency(inv.balance, inv.currency),
-                          })}
+                          {t("group_payment.owes", { amount: money(inv.balance) })}
                         </div>
+                        {reduced !== null && (
+                          <div className="text-xs text-muted-foreground">
+                            {on && amounts[inv.id] === reduced
+                              ? t("group_payment.discount", {
+                                  amount: money(round2(inv.balance - reduced)),
+                                })
+                              : t("group_payment.offer", {
+                                  amount: money(reduced),
+                                  date: formatDate(inv.reduced_until ?? ""),
+                                })}
+                          </div>
+                        )}
                       </div>
                       <div className="w-32">
                         {on && (
                           <MoneyInput
+                            aria-label={t("group_payment.amount_for", {
+                              number: inv.invoice_number,
+                            })}
                             currency={inv.currency}
                             value={amounts[inv.id] ?? 0}
                             min={0}
@@ -251,6 +284,13 @@ export function GroupPaymentDialog({
               <p className="text-xs text-warning">{t("group_payment.unapplied_blocked")}</p>
             )}
           </div>
+          {confirmation.offered && (
+            <ConfirmationCheckbox
+              label={selected.size > 1 ? t("group_payment.confirm") : undefined}
+              checked={confirmation.checked}
+              onChange={confirmation.setChecked}
+            />
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>

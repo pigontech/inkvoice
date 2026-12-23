@@ -1128,12 +1128,16 @@ const groupPaymentSchema = z.object({
     .array(z.object({ invoice_id: z.string().min(1), amount: z.number() }))
     .min(1)
     .max(200),
+  send_confirmation: sendConfirmation,
 });
 
 // One payment that covers several invoices of one customer.
 invoices.post("/group-payments", requirePermission("invoices", "update"), async (c) => {
-  const parsed = groupPaymentSchema.parse(await c.req.json());
-  const result = paymentService.recordGroupPayment(parsed, signedIn(c));
+  const { send_confirmation, ...data } = groupPaymentSchema.parse(await c.req.json());
+  if (!maySendConfirmation(c, send_confirmation)) {
+    return c.json({ success: false, error: "Forbidden" }, 403);
+  }
+  const result = paymentService.recordGroupPayment(data, signedIn(c));
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
@@ -1146,7 +1150,7 @@ invoices.post("/group-payments", requirePermission("invoices", "update"), async 
       settled: result.data.settled.includes(payment.invoice_id),
     })),
     signedIn(c),
-    { origin: publicOrigin(c) || undefined },
+    { confirm: send_confirmation, origin: publicOrigin(c) || undefined },
   );
   return c.json({ success: true, data: result.data }, 201);
 });
