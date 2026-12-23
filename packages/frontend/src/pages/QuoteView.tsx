@@ -707,7 +707,7 @@ export default function QuoteView() {
             <CardTitle className="text-sm">{t("quotes.notes")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">{quote.notes}</p>
+            <p className="text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>
           </CardContent>
         </Card>
       )}

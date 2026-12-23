@@ -34,7 +34,7 @@ These tokens are available to anything rendered by `pdf.service.ts` (the PDF rou
 | `{{#corrected_invoice}}` | section       | The invoice a credit note corrects. Inside: `{{corrected_invoice.number}}` and `{{corrected_invoice.date}}` (already formatted). Absent on invoices and quotes, and on a credit note without an invoice, such as an imported one. |
 | `{{currency}}`         | string          | ISO 4217 code (`USD`, `EUR`, …).                                                            |
 | `{{payment_terms}}`    | string \| null  | Free-form. Presets (`Net 30`, `Due on receipt`) print in the invoice's language.            |
-| `{{notes}}`            | string \| null  | Free-form footer notes.                                                                     |
+| `{{notes}}`            | string \| null  | Free-form footer notes. May contain line breaks: give its element `white-space: pre-line` to show them. |
 
 An invoice has none of `document_title`, `is_quote`, `is_credit_note` and `corrected_invoice`, so its own
 words go into the empty branch. This is how the built-in templates name the document, and leave out

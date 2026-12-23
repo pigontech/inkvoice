@@ -166,4 +166,17 @@ describe.each(TEMPLATES)("$name", ({ file, german }) => {
     expect(page).toContain("31.12.2026");
     expect(page).toMatch(/Scan to pay|Banking-App/);
   });
+
+  test("notes keep their lines, without empty ones around them", () => {
+    const id = sentInvoice();
+    const notes = "Thank you.\nPlease name the number.\n\nSee you soon";
+    getDb().run("UPDATE invoices SET notes = ? WHERE id = ?", [`\n${notes}\n\n`, id]);
+    const html = Mustache.render(readTemplateFile(file), buildInvoiceContext(id));
+    const element = html.match(/<(?:p|div)([^>]*)>(Thank you\.[^<]*)</)!;
+    expect(element[2]).toBe(notes);
+    // Minimal says it in its styles, the others at the element.
+    expect(`${element[1]}${html.match(/\.footer \.notes p \{[^}]*\}/)}`).toContain(
+      "white-space: pre-line",
+    );
+  });
 });

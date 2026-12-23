@@ -431,7 +431,7 @@ export function buildInvoiceContext(invoiceId: string) {
       formatted_amount: formatCurrency(p.amount, currency, numberFormat, localeOverride),
     })),
     payment_terms: localizePaymentTerms(invoice.payment_terms, locale),
-    notes: invoice.notes,
+    notes: invoice.notes?.trim(), // the templates keep its lines, empty ones too
     currency,
   };
 }
@@ -564,7 +564,7 @@ export function buildQuoteContext(quoteId: string) {
     ),
     tax_registrations: taxRegistrations(quote.items),
     formatted_total: formatCurrency(quote.total, currency, numberFormat, localeOverride),
-    notes: quote.notes,
+    notes: quote.notes?.trim(),
     currency,
   };
 }
