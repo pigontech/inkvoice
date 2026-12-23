@@ -4,7 +4,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef } from "p
 import { buildEinvoicePdf, discountText } from "../services/einvoice-pdf.service";
 import { refusalIssue, validateEinvoice } from "../services/einvoice-validator.service";
 import { round2 } from "../utils/currency";
-import { en16931Category, esc, prepareEn16931 } from "../xml/en16931";
+import { en16931Category, esc, itemNote, lineTexts, prepareEn16931 } from "../xml/en16931";
 import { FacturxZugferdProfile } from "../xml/profiles/facturx-zugferd";
 import { FatturaPaProfile } from "../xml/profiles/fatturapa";
 import { UblPeppolProfile } from "../xml/profiles/ubl-peppol";
@@ -1065,5 +1065,120 @@ describe("the customer's receiver ID", () => {
     const only = to({ leitweg_id: "04011000-1234512345-06" });
     expect(new UblPeppolProfile().generateXml(only)).toContain(leitweg);
     expect(issues({ leitweg_id: "04011000-1234512345-06" }, "peppol")).toEqual([]);
+  });
+});
+
+describe("headings and texts between the lines", () => {
+  const heading = (text: string, after: number) => ({ kind: "heading" as const, text, after });
+  const words = (text: string, after: number) => ({ kind: "text" as const, text, after });
+  const subtotal = (after: number, amount: number) => ({
+    kind: "subtotal" as const,
+    text: "Zwischensumme",
+    after,
+    amount,
+  });
+  const items = ["A", "B", "C"].map((description) => line({ description }));
+  const placed = (...between: NonNullable<XmlInvoiceData["between"]>) => {
+    const texts = lineTexts({ items, between });
+    return [texts.items.map(itemNote), texts.document];
+  };
+
+  test("a text goes to the item above it, one above the first item to the document", () => {
+    expect(placed()).toEqual([[null, null, null], []]);
+    expect(placed(words("top", 0), words("a", 1), words("a2", 1), words("c", 3))).toEqual([
+      ["a\na2", null, "c"],
+      ["top"],
+    ]);
+  });
+
+  test("a heading goes to each of its items, a text right below it to the first of them", () => {
+    expect(placed(heading("H", 0), words("below", 0), words("b", 2), heading("I", 2))).toEqual([
+      ["H\nbelow", "H\nb", "I"],
+      [],
+    ]);
+  });
+
+  test("a subtotal ends the section, and a heading without an item goes to the document", () => {
+    expect(placed(heading("H", 0), subtotal(1, 100), words("a", 1))).toEqual([
+      ["H\na", null, null],
+      [],
+    ]);
+    expect(placed(heading("one", 1), heading("two", 1), heading("end", 3), words("x", 3))).toEqual([
+      [null, "two", "two"],
+      ["one", "end", "x"],
+    ]);
+  });
+
+  test("a text that is empty in XML is left out", () => {
+    expect(placed(words(" \u0001 ", 1), heading("\u0002", 1))).toEqual([[null, null, null], []]);
+  });
+
+  const data = invoice({
+    subtotal: 300,
+    tax_total: 57,
+    total: 357,
+    items,
+    notes: "Danke #1, #2",
+    between: [
+      words("Umbau & <Bad>", 0),
+      heading("Erdgeschoss", 0),
+      subtotal(2, 200),
+      words("Farbe #1, #2", 3),
+    ],
+  });
+  const all = (xml: string, element: string) =>
+    [...xml.matchAll(new RegExp(`<${element}>([^<]*)</${element}>`, "g"))].map(([, text]) => text);
+
+  test("XRechnung and ZUGFeRD have a note for each, and no line without a price", () => {
+    const xrechnung = new XRechnungProfile().generateXml(data);
+    expect(all(xrechnung, "cbc:Note")).toEqual([
+      "Umbau &amp; &lt;Bad&gt;",
+      "#AAI#Danke #1, #2",
+      "Erdgeschoss",
+      "Erdgeschoss",
+      "#AAI#Farbe #1, #2",
+    ]);
+    expect(xrechnung.match(/<cac:InvoiceLine>/g)).toHaveLength(3);
+    const cii = new FacturxZugferdProfile().generateXml(data);
+    expect(all(cii, "ram:Content")).toEqual([
+      "Umbau &amp; &lt;Bad&gt;",
+      "Danke #1, #2",
+      "Erdgeschoss",
+      "Erdgeschoss",
+      "Farbe #1, #2",
+    ]);
+    for (const xml of [xrechnung, cii]) expect(xml).not.toContain("Zwischensumme");
+  });
+
+  test("PEPPOL has one note for the document", () => {
+    const [document, ...lines] = all(new UblPeppolProfile().generateXml(data), "cbc:Note");
+    expect(document).toBe("#AAI#Umbau &amp; &lt;Bad&gt;\nDanke #1, #2");
+    expect(lines).toEqual(["Erdgeschoss", "Erdgeschoss", "#AAI#Farbe #1, #2"]);
+  });
+
+  test("FatturaPA has them in the description and in reasons of 200 characters", () => {
+    const long = "Lavori di ristrutturazione – ".repeat(9);
+    const xml = new FatturaPaProfile().generateXml({
+      ...data,
+      between: [words(long, 0), ...(data.between ?? [])],
+    });
+    const reasons = all(xml, "Causale");
+    expect(reasons).toHaveLength(3);
+    for (const reason of reasons) expect(reason.length).toBeLessThanOrEqual(200);
+    expect(`${reasons[0]} ${reasons[1]}`).toBe(long.replaceAll("–", "-").trim());
+    expect(all(xml, "Descrizione")).toEqual([
+      "Erdgeschoss - A",
+      "Erdgeschoss - B",
+      "C - Farbe #1, #2",
+    ]);
+  });
+
+  test("the built-in page shows them in their order, with the subtotal", async () => {
+    const { pdfBytes } = await buildEinvoicePdf({ data, facturXml: "<x/>" });
+    const runs = (await pdfTextRuns(pdfBytes)).map((run) => run.replace(/\s/g, " "));
+    const order = ["Umbau & <Bad>", "Erdgeschoss", "A", "B", "200,00 €", "C", "Farbe #1, #2"];
+    const at = order.map((text) => runs.indexOf(text));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 });

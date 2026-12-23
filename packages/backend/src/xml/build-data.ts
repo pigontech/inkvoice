@@ -8,9 +8,10 @@ import type { Invoice } from "../types/invoice";
 import { companyBankText } from "../utils/company-details";
 import { round2 } from "../utils/currency";
 import { electronicAddress } from "../utils/electronic-address";
+import { isItem, subtotalAmounts } from "../utils/line-kinds";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { taxByRate } from "../utils/tax-calculator";
-import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "./types";
+import type { XmlInvoiceData, XmlLineItem, XmlOtherLine, XmlTaxBreakdown } from "./types";
 
 export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
   const db = getDb();
@@ -54,7 +55,8 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     ).map((row) => [row.id, row.n]),
   );
 
-  const items: XmlLineItem[] = rawItems.map((it: any) => ({
+  // Before the VAT is grouped: a line that is no item has no rate.
+  const items: XmlLineItem[] = rawItems.filter(isItem).map((it: any) => ({
     id: it.id,
     description: it.description,
     quantity: it.quantity,
@@ -67,6 +69,22 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     tax_name: it.tax_name || null,
     ...((taxCounts.get(it.id) ?? 0) > 1 ? { tax_count: taxCounts.get(it.id) } : {}),
   }));
+
+  const subtotals = subtotalAmounts(rawItems, (it) => it.line_total);
+  const between: XmlOtherLine[] = [];
+  let above = 0;
+  rawItems.forEach((it, i) => {
+    if (isItem(it)) above++;
+    else {
+      const amount = subtotals[i];
+      between.push({
+        kind: it.kind,
+        text: it.description,
+        after: above,
+        ...(amount !== null && { amount }),
+      });
+    }
+  });
 
   // Build tax breakdown from invoice_taxes if available, otherwise aggregate from items.
   let tax_breakdown: XmlTaxBreakdown[];
@@ -212,6 +230,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     // BT-25/BT-26
     preceding_invoice: correctedInvoice(invoice.reference_invoice_id as string | null),
     items,
+    ...(between.length > 0 && { between }),
     tax_breakdown,
   };
 }

@@ -1,5 +1,5 @@
 import type { XmlProfile } from "../base-profile";
-import { decimal, esc, quantityAndPrice } from "../en16931";
+import { decimal, esc, lineTexts, quantityAndPrice } from "../en16931";
 import {
   addressText,
   cityText,
@@ -8,6 +8,7 @@ import {
   idText,
   nameText,
   numberText,
+  reasonTexts,
 } from "../fatturapa-text";
 import type { XmlInvoiceData } from "../types";
 
@@ -121,6 +122,10 @@ export class FatturaPaProfile implements XmlProfile {
       lines.push(`        </ScontoMaggiorazione>`);
     }
     lines.push(`        <ImportoTotaleDocumento>${amt(data.total)}</ImportoTotaleDocumento>`);
+    const texts = lineTexts(data);
+    for (const text of texts.document.flatMap(reasonTexts)) {
+      lines.push(`        <Causale>${esc(text)}</Causale>`);
+    }
     lines.push(`      </DatiGeneraliDocumento>`);
     lines.push(`    </DatiGenerali>`);
 
@@ -129,9 +134,12 @@ export class FatturaPaProfile implements XmlProfile {
     for (let i = 0; i < data.items.length; i++) {
       const item = data.items[i];
       const { quantity, price } = quantityAndPrice(item, data.prices_include_tax, LIMITS);
+      // There is no note for a line, so what it says is part of the description.
+      const { heading, texts: below } = texts.items[i];
+      const description = [heading, item.description, ...below].filter(Boolean).join(" - ");
       lines.push(`      <DettaglioLinee>`);
       lines.push(`        <NumeroLinea>${i + 1}</NumeroLinea>`);
-      lines.push(`        <Descrizione>${esc(descriptionText(item.description))}</Descrizione>`);
+      lines.push(`        <Descrizione>${esc(descriptionText(description))}</Descrizione>`);
       lines.push(`        <Quantita>${decimal(quantity, 2)}</Quantita>`);
       lines.push(`        <PrezzoUnitario>${decimal(price, 2)}</PrezzoUnitario>`);
       lines.push(`        <PrezzoTotale>${amt(item.line_total)}</PrezzoTotale>`);

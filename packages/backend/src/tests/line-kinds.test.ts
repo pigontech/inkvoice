@@ -39,6 +39,7 @@ import { createTemplate } from "../services/template.service";
 import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 import { subtotalAmounts } from "../utils/line-kinds";
+import { buildXmlInvoiceData } from "../xml/build-data";
 
 const TEST_DB = "./data/test-line-kinds.db";
 let app: Hono;
@@ -302,14 +303,14 @@ describe("on paper", () => {
         renderQuoteHtml(quoteWith(LINES, options).id),
       ]) {
         const printed = rows(html);
-        expect(printed.map((row) => row.kind)).toEqual([
+        expect(printed.map((row) => row.kind ?? "line")).toEqual([
           "group-header",
-          undefined,
+          "line",
           "line-text",
-          undefined,
+          "line",
           "group-subtotal",
           "group-header",
-          undefined,
+          "line",
           "group-subtotal",
         ]);
         expect([0, 2, 5].map((i) => printed[i].cells)).toEqual([
@@ -367,6 +368,26 @@ describe("on paper", () => {
       expect(printed[7].cells.at(-1)).toContain("99.99");
       expect(printed[9].cells.at(-1)).toContain("169.92");
     }
+  });
+});
+
+describe("in an e-invoice", () => {
+  test("only the items are lines, the rest is what stands between them", () => {
+    const { id } = invoiceWith(LINES, { discount_type: "percentage", discount_value: 10 });
+    const plain = invoiceWith(ITEMS, { discount_type: "percentage", discount_value: 10 });
+    const data = buildXmlInvoiceData(id);
+    const without = buildXmlInvoiceData(plain.id);
+    const lines = (d: typeof data) => d.items.map(({ id: _, ...line }) => line);
+    expect(lines(data)).toEqual(lines(without));
+    expect(data.tax_breakdown).toEqual(without.tax_breakdown);
+    expect(without).not.toHaveProperty("between");
+    expect(data.between).toEqual([
+      { kind: "heading", text: "Phase 1", after: 0 },
+      { kind: "text", text: "Two rounds of changes", after: 1 },
+      { kind: "subtotal", text: "Subtotal", after: 2, amount: 169.92 },
+      { kind: "heading", text: "Phase 2", after: 2 },
+      { kind: "subtotal", text: "Total of phase 2", after: 3, amount: 12.5 },
+    ]);
   });
 });
 

@@ -119,6 +119,12 @@ What the output contains:
   information), and a line of the payment terms that starts with `#` gets a dash in front. The page
   shows both as you typed them. A subject code in a note (`#REG#...`) and a discount written as
   `#SKONTO#TAGE=14#PROZENT=2.00#` on a line of its own stay what they are.
+- **[Headings, texts and subtotals](./invoices.md#headings-texts-and-subtotals)** between the items are no
+  lines of the e-invoice, since each of those needs a price. A text becomes the note of the item above it
+  (BT-127), or a note of the document (BT-22) when it stands above the first one. A heading is the first
+  line of that note for each of its items, up to the next heading or subtotal, and a text right below a
+  heading goes to the item that follows. Subtotals stay out. FatturaPA has no note for a line, so there
+  both are part of the description, and the texts of the document are in `Causale`.
 - An **early payment discount** that the invoice [offers](./invoices.md#early-payment-discount-skonto)
   is a sentence in the payment terms (BT-20). When you and your customer are both in Germany and the
   discount is a percentage, the line that German software reads follows it, such as
@@ -215,7 +221,7 @@ DELETE /api/v1/einvoices/inbox/:id
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
 service period, intra-EU supply, two pages, paid in advance, paid later, small prices, quantities with three
 decimals, prices including tax, the last instalment of a quote and its credit note, a receiver ID
-with its scheme, 200 lines) and checks them with:
+with its scheme, 200 lines, an early payment discount, headings and texts between the items) and checks them with:
 
 - the **KoSIT validator** with the **XRechnung 3.0.2 configuration**: XRechnung (UBL) and the
   ZUGFeRD XML (EN 16931, CII);

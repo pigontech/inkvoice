@@ -616,6 +616,41 @@ await other(
   await invoice(italianBuyer, standard, fixedEarly),
 );
 
+// Headings, texts and subtotals between the items: the first two are a note of
+// a line or of the document, and none of them is a line.
+const between = (kind: string, description: string) => ({
+  kind,
+  description,
+  quantity: 0,
+  unit_price: 0,
+});
+const sections = [
+  between("text", "Umbau der Praxis, Auftrag vom 3. Oktober"),
+  between("heading", "Phase 1: Entwurf & Planung"),
+  between("text", "Ausgeführt vom 3. bis 5. November"),
+  mixed[0],
+  between("text", "Zwei Korrekturrunden <inklusive>\nBesprechungen vor Ort"),
+  between("text", "Übergabe #1, #2"),
+  { ...mixed[1], quantity: 3, unit_price: 99.99 },
+  between("subtotal", "Zwischensumme"),
+  between("heading", "Phase 2"),
+  standard[1],
+  between("subtotal", "Summe Phase 2"),
+  between("heading", "Hinweise"),
+  between("text", "Die Entwürfe bleiben bis zur Zahlung unser Eigentum."),
+].map((item, sort_order) => ({ ...item, sort_order }));
+const sectionTexts = { notes: "Vielen Dank für den Auftrag #1, #2", ...discount };
+for (const [n, format, to] of [[82, "xrechnung", xrechnung], [85, "zugferd", zugferd]] as const) {
+  const send = (i: number, name: string, id: string) => emit(`${n + i}-${format}-${name}`, id);
+  const sent = await invoice(to, sections, sectionTexts);
+  await send(0, "sections", sent);
+  await send(1, "sections-credit-note", await creditFor(sent));
+  const gross = { ...sectionTexts, prices_include_tax: true };
+  await send(2, "sections-gross-prices", await invoice(to, sections, gross));
+}
+await other("ubl-peppol", "88-sections", await invoice(peppolBuyer, sections, sectionTexts));
+await other("fatturapa", "89-sections", await invoice(italianBuyer, sections, sectionTexts));
+
 // Each built-in template printed, with a logo that has transparent parts.
 if (rendererUrl) {
   const logo = Bun.file(join(import.meta.dir, "../docs/branding/inkvoice-lockup.png"));
@@ -636,6 +671,7 @@ if (rendererUrl) {
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const texts = { ...hashEverywhere, ...serviceDate, template_id: id };
     await emit(`template-${slug}`, await invoice(zugferd, mixed, texts));
+    await emit(`template-${slug}-sections`, await invoice(zugferd, sections, { template_id: id }));
     await emit(`template-${slug}-two-pages`, await invoice(zugferd, manyLines, { template_id: id }));
   }
 }

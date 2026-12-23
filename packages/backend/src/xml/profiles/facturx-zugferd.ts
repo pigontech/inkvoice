@@ -65,7 +65,7 @@ export class FacturxZugferdProfile implements XmlProfile {
     for (const line of doc.lines) {
       L.push(`    <ram:IncludedSupplyChainTradeLineItem>`);
       L.push(
-        `      <ram:AssociatedDocumentLineDocument><ram:LineID>${line.index}</ram:LineID></ram:AssociatedDocumentLineDocument>`,
+        `      <ram:AssociatedDocumentLineDocument><ram:LineID>${line.index}</ram:LineID>${line.note ? `<ram:IncludedNote><ram:Content>${esc(line.note)}</ram:Content></ram:IncludedNote>` : ""}</ram:AssociatedDocumentLineDocument>`,
       );
       L.push(
         `      <ram:SpecifiedTradeProduct><ram:Name>${esc(line.name)}</ram:Name></ram:SpecifiedTradeProduct>`,

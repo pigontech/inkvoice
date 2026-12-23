@@ -30,6 +30,8 @@ export interface En16931Line {
   net: number;
   category: string;
   rate: number;
+  /** The heading above it and the texts at it (BT-127). */
+  note: string | null;
 }
 
 export interface En16931VatGroup {
@@ -114,12 +116,68 @@ function exemption(
   return hit ? { code: hit[0], reason: hit[1] } : { reason: null, code: null };
 }
 
+/** What an e-invoice says about an item: the heading it stands under, and the texts at it. */
+interface ItemTexts {
+  heading: string | null;
+  texts: string[];
+}
+
+/**
+ * Where the headings and texts between the items go in an e-invoice, whose
+ * lines all have a price. A text belongs to the item above it, or right below a
+ * heading to the next one. A heading belongs to every item up to the next
+ * heading or subtotal, since it can be all that tells two of them apart. What
+ * has no item goes to the document. Subtotals stay out: they can be worked out.
+ */
+export function lineTexts(data: Pick<XmlInvoiceData, "items" | "between">): {
+  items: ItemTexts[];
+  document: string[];
+} {
+  const items: ItemTexts[] = data.items.map(() => ({ heading: null, texts: [] }));
+  const document: string[] = [];
+  let heading: string | null = null;
+  // The heading and the texts right below it, until an item takes them.
+  let waiting: string[] | null = null;
+  let next = 0;
+  const goTo = (end: number) => {
+    for (; next < end; next++) {
+      items[next] = { heading, texts: waiting?.slice(1) ?? [] };
+      waiting = null;
+    }
+  };
+  const endSection = () => {
+    document.push(...(waiting ?? []));
+    heading = null;
+    waiting = null;
+  };
+
+  for (const line of data.between ?? []) {
+    goTo(line.after);
+    if (line.kind !== "text") endSection();
+    // Nothing is left of a text that has only characters XML doesn't allow.
+    const text = xmlText(line.text).trim();
+    if (!text || line.kind === "subtotal") continue;
+    if (line.kind === "heading") {
+      heading = text;
+      waiting = [text];
+    } else (waiting ?? items[next - 1]?.texts ?? document).push(text);
+  }
+  goTo(items.length);
+  endSection();
+  return { items, document };
+}
+
+/** The note of an item (BT-127), of which there is only one. */
+export const itemNote = ({ heading, texts }: ItemTexts): string | null =>
+  [heading, ...texts].filter(Boolean).join("\n") || null;
+
 export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
   const credit = data.type === "credit_note";
   // The app stores credit notes with negative prices and totals.
   const sign = credit && data.total < 0 ? -1 : 1;
 
   const limits = decimalLimits(data);
+  const texts = lineTexts(data);
   const lines: En16931Line[] = data.items.map((item, i) => {
     const written = quantityAndPrice(item, data.prices_include_tax, limits);
     const price = exactPrice(item, written.quantity);
@@ -134,6 +192,7 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
       net: round2(item.line_total * sign),
       category: en16931Category(item.tax_category_code, item.tax_rate, data),
       rate: item.tax_rate,
+      note: itemNote(texts.items[i]),
     };
   });
 
@@ -203,7 +262,7 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
   const grandTotal = round2(taxBasis + taxTotal);
   const prepaid = data.prepaid_amount ?? 0;
 
-  const notes: string[] = [];
+  const notes: string[] = [...texts.document];
   if (data.notes) notes.push(data.notes);
   if (data.kleinunternehmer) notes.push("Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.");
   if (groups.some((g) => g.category === "AE")) {

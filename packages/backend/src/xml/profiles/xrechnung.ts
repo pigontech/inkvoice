@@ -245,6 +245,7 @@ export class XRechnungProfile implements XmlProfile {
     for (const line of doc.lines) {
       L.push(`  <cac:${lineTag}>`);
       L.push(`    <cbc:ID>${line.index}</cbc:ID>`);
+      if (line.note) L.push(`    <cbc:Note>${esc(ublNote(line.note))}</cbc:Note>`);
       L.push(
         `    <cbc:${qtyTag} unitCode="${mapUnitCode(line.unit)}">${decimal(line.quantity)}</cbc:${qtyTag}>`,
       );

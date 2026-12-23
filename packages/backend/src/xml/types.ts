@@ -92,6 +92,8 @@ export interface XmlInvoiceData {
   preceding_invoice?: { number: string; issue_date: string | null } | null;
 
   items: XmlLineItem[];
+  /** The headings, texts and subtotals between the items, absent when there are none. */
+  between?: XmlOtherLine[];
   tax_breakdown: XmlTaxBreakdown[];
 }
 
@@ -125,6 +127,15 @@ export interface XmlLineItem {
    * can't be an e-invoice (see combinedTaxIssue).
    */
   tax_count?: number;
+}
+
+export interface XmlOtherLine {
+  kind: "text" | "heading" | "subtotal";
+  text: string;
+  /** How many items stand above it. */
+  after: number;
+  /** What a subtotal comes to. */
+  amount?: number;
 }
 
 export interface XmlTaxBreakdown {

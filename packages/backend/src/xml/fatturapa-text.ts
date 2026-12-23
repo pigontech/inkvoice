@@ -6,7 +6,16 @@ import { xmlText } from "./en16931";
 // goes through here: what the format doesn't have is written another way.
 
 /** The most characters of each field. */
-const MAX = { name: 80, address: 60, city: 60, description: 1000, number: 20, file: 10, id: 28 };
+const MAX = {
+  name: 80,
+  address: 60,
+  city: 60,
+  description: 1000,
+  reason: 200,
+  number: 20,
+  file: 10,
+  id: 28,
+};
 
 const CURRENCIES: Record<string, string> = {
   "€": "EUR",
@@ -111,6 +120,14 @@ export const nameText = (name: string) => cut(latin1(name), MAX.name) || "-";
 export const cityText = (city: string | null) => cut(latin1(city), MAX.city) || "N/A";
 
 export const descriptionText = (text: string) => cut(latin1(text), MAX.description, "...") || "-";
+
+/** Causale, which can be there more than once: a long text takes several. */
+export function reasonTexts(text: string): string[] {
+  const parts: string[] = [];
+  for (let rest = latin1(text); rest; rest = rest.slice(parts[parts.length - 1].length).trimStart())
+    parts.push(cut(rest, MAX.reason));
+  return parts;
+}
 
 /** A tax ID, without the spaces people put into it. */
 export const idText = (id: string) => xmlText(id).replace(/\s+/g, "").slice(0, MAX.id);

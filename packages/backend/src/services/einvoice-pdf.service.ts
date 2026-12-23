@@ -23,7 +23,8 @@ import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { formatUnitPrice } from "../utils/unit-price";
 import { percent } from "../xml/en16931";
-import type { XmlInvoiceData } from "../xml/types";
+import type { XmlInvoiceData, XmlOtherLine } from "../xml/types";
+import { isSubtotalText } from "./document-words";
 
 // Lightweight A4 renderer for the ZUGFeRD hybrid PDF. It embeds the Factur-X
 // CII XML as an associated file (PDF/A-3 "Alternative" relationship) while the
@@ -227,7 +228,29 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     total: money(it.line_total),
   }));
 
-  for (const it of items) {
+  /** A heading, a text or a subtotal, over the columns of the numbers. */
+  const drawOther = ({ kind, text: words, amount }: XmlOtherLine) => {
+    const bold = kind !== "text";
+    const own = kind === "subtotal" && isSubtotalText(words) ? "Zwischensumme" : words;
+    const width = amount === undefined ? TABLE_W - COL_DESC : COL_PRICE - COL_DESC;
+    const rows = wrapText(page, own, font, 9, width).split("\n");
+    // A heading keeps the first line of what is below it.
+    const height = kind === "heading" ? rows.length * 12 + 8 : 0;
+    for (const [i, line] of rows.entries()) {
+      const at = fit(tableY, i === 0 ? height : 0);
+      tableY = at === tableY ? at : tableTop(at);
+      if (i === 0 && amount !== undefined)
+        right(page, money(amount), 9, MARGIN + COL_TOTAL, tableY, font, INK, true);
+      text(page, line, 9, MARGIN + COL_DESC, tableY, font, bold ? INK : MUTED, bold);
+      tableY -= 12;
+    }
+    tableY -= 8;
+  };
+  const others = (after: number) =>
+    (data.between ?? []).filter((line) => line.after === after).forEach(drawOther);
+
+  others(0);
+  for (const [n, it] of items.entries()) {
     const descLines = wrapText(page, it.desc, font, 9, COL_QTY - COL_DESC - 45).split("\n");
     for (const [i, line] of descLines.entries()) {
       const at = fit(tableY);
@@ -243,6 +266,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
       tableY -= 12;
     }
     tableY -= 8;
+    others(n + 1);
   }
 
   // ---------- Totals ----------

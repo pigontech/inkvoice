@@ -50,7 +50,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { getEnv } from "../../utils/env";
 import { logger } from "../../utils/logger";
-import { cleanIban, type En16931VatGroup, prepareEn16931 } from "../../xml/en16931";
+import { cleanIban, type En16931VatGroup, lineTexts, prepareEn16931 } from "../../xml/en16931";
 import { ublNote } from "../../xml/ubl-text";
 import { getSetting, updateSettings } from "../settings.service";
 import {
@@ -431,7 +431,9 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
   // details (DE-R-001, -005, -006, -007).
   const german = [d.supplier.country, d.customer.country].every((c) => c?.toUpperCase() === "DE");
   // The request has no payment terms, and the customer has to know of a discount.
-  const note = [d.notes, d.early_payment?.text].filter(Boolean).join("\n");
+  const note = [...lineTexts(d).document, d.notes, d.early_payment?.text]
+    .filter(Boolean)
+    .join("\n");
   return {
     company_id: companyId,
     idempotency_key: ctx.transmissionId,
@@ -473,7 +475,8 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
       email: d.customer.email ?? undefined,
     },
     lines: doc.lines.map((l) => ({
-      description: l.name,
+      // It has no note for a line either.
+      description: [l.name, l.note].filter(Boolean).join("\n"),
       quantity: l.quantity,
       unit: mapUnitCode(l.unit),
       unit_price: l.price,

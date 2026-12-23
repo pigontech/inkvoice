@@ -1011,6 +1011,45 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     expect(JSON.parse(String(calls[1].init.body)).amount_due).toBe(500);
   });
 
+  test("headings and texts go out in the description of their line, or in the note", async () => {
+    updateSettings({ peppol_company_id: "com_abc" });
+    let body: any;
+    globalThis.fetch = withCompany(async (_url: unknown, init: unknown) => {
+      body = JSON.parse(String((init as RequestInit).body));
+      return new Response(JSON.stringify({ id: "prov-1", status: "queued" }), { status: 200 });
+    });
+    const other = (kind: "heading" | "text" | "subtotal", description: string) => ({
+      kind,
+      description,
+      quantity: 0,
+      unit_price: 0,
+    });
+    const { id } = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-08-01",
+      currency: "EUR",
+      notes: "Thank you",
+      items: [
+        other("text", "As agreed"),
+        other("heading", "Phase 1"),
+        { description: "Item", quantity: 2, unit_price: 100, tax_rate: 21 },
+        other("text", "Two rounds"),
+        other("subtotal", "So far"),
+      ].map((line, sort_order) => ({ ...line, sort_order })),
+    });
+    await peppolShTransport.send({ ...sendCtx("x"), data: buildXmlInvoiceData(id) });
+    expect(body.note).toBe("As agreed\nThank you");
+    expect(body.lines).toEqual([
+      {
+        description: "Item\nPhase 1\nTwo rounds",
+        quantity: 2,
+        unit: "C62",
+        unit_price: 100,
+        tax_rate: 21,
+      },
+    ]);
+  });
+
   test("a document discount goes out per VAT rate, on a credit note in positive amounts", async () => {
     updateSettings({ peppol_company_id: "com_abc" });
     let body: any;

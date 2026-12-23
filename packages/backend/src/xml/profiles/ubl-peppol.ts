@@ -1,5 +1,5 @@
 import type { XmlProfile } from "../base-profile";
-import { decimal, decimalLimits, esc, quantityAndPrice } from "../en16931";
+import { decimal, decimalLimits, esc, itemNote, lineTexts, quantityAndPrice } from "../en16931";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "../types";
 import { paymentTerms, ublNote, ublPaymentTerms } from "../ubl-text";
 
@@ -48,8 +48,11 @@ export class UblPeppolProfile implements XmlProfile {
     lines.push(
       `  <cbc:${isCredit ? "CreditNoteTypeCode" : "InvoiceTypeCode"}>${isCredit ? "381" : "380"}</cbc:${isCredit ? "CreditNoteTypeCode" : "InvoiceTypeCode"}>`,
     );
-    if (data.notes) {
-      lines.push(`  <cbc:Note>${esc(ublNote(data.notes))}</cbc:Note>`);
+    // One note at most (PEPPOL-EN16931-R002), so the texts of the lines join it.
+    const texts = lineTexts(data);
+    const note = [...texts.document, data.notes].filter(Boolean).join("\n");
+    if (note) {
+      lines.push(`  <cbc:Note>${esc(ublNote(note))}</cbc:Note>`);
     }
     lines.push(`  <cbc:DocumentCurrencyCode>${esc(data.currency)}</cbc:DocumentCurrencyCode>`);
 
@@ -238,6 +241,8 @@ export class UblPeppolProfile implements XmlProfile {
       const { quantity, price } = quantityAndPrice(item, data.prices_include_tax, limits);
       lines.push(`  <cac:${lineTag}>`);
       lines.push(`    <cbc:ID>${i + 1}</cbc:ID>`);
+      const note = itemNote(texts.items[i]);
+      if (note) lines.push(`    <cbc:Note>${esc(ublNote(note))}</cbc:Note>`);
       lines.push(`    <cbc:${qtyTag} unitCode="${unitCode}">${decimal(quantity)}</cbc:${qtyTag}>`);
       lines.push(
         `    <cbc:LineExtensionAmount currencyID="${esc(data.currency)}">${amt(item.line_total)}</cbc:LineExtensionAmount>`,
