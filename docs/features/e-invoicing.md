@@ -220,7 +220,9 @@ with its scheme, 200 lines) and checks them with:
 - the **KoSIT validator** with the **XRechnung 3.0.2 configuration**: XRechnung (UBL) and the
   ZUGFeRD XML (EN 16931, CII);
 - **Mustang**: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML, profile), and that
-  the amounts add up to the cent.
+  the amounts add up to the cent. It gets every file twice: in the app's own layout, and as the
+  invoice's template printed by [Gotenberg](/guide/configuration#pdf-attachments), and each
+  built-in template once more with a logo.
 
 To run the same check locally (Java 11+), download the versions pinned in the workflow, then:
 

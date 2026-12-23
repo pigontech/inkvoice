@@ -7,7 +7,12 @@
 // to run the same check locally.
 //
 //   bun run scripts/einvoice-samples.ts <outDir>
+//
+// With PDF_RENDERER_URL set, the hybrid PDFs are the invoice's template printed
+// by that renderer, and each built-in template gets a sample with a logo. The
+// app falls back to its own layout when a renderer fails; this script stops then.
 
+import { PDFArray, PDFDocument, type PDFRawStream } from "pdf-lib";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -42,6 +47,27 @@ runMigrations();
 getDb().run("INSERT OR REPLACE INTO settings (key, value) VALUES ('company_country', 'DE')");
 await seed();
 const app = createApp();
+
+// What the renderer answered last, to see that it is what the hybrid PDF shows.
+const rendererUrl = process.env.PDF_RENDERER_URL;
+let printed: Uint8Array | null = null;
+if (rendererUrl) {
+  const plainFetch = globalThis.fetch;
+  globalThis.fetch = Object.assign(
+    async (...args: Parameters<typeof fetch>) => {
+      const res = await plainFetch(...args);
+      if (String(args[0]).startsWith(rendererUrl) && res.ok) printed = await res.clone().bytes();
+      return res;
+    },
+    { preconnect: plainFetch.preconnect },
+  );
+}
+/** What is drawn on the first page of a PDF, as it stands in the file. */
+async function firstPage(pdf: Uint8Array) {
+  const contents = (await PDFDocument.load(pdf)).getPage(0).node.Contents();
+  const stream = contents instanceof PDFArray ? contents.lookup(0) : contents;
+  return Buffer.from((stream as PDFRawStream).contents);
+}
 
 const login = await app.request("/api/v1/auth/login", {
   method: "POST",
@@ -175,6 +201,7 @@ async function invoice(customerId: string, items: unknown[], extra: Record<strin
 }
 
 async function emit(name: string, invoiceId: string) {
+  printed = null;
   const record = await json("POST", `/api/v1/invoices/${invoiceId}/einvoice/emit`);
   const errors = (record.issues as { severity: string; code: string }[]).filter(
     (i) => i.severity === "error",
@@ -184,7 +211,11 @@ async function emit(name: string, invoiceId: string) {
   writeFileSync(join(outDir, `${name}.xml`), await (await api("GET", `${base}/xml`)).text());
   if (record.format === "zugferd") {
     const pdf = await api("GET", `${base}/pdf`);
-    writeFileSync(join(outDir, `${name}.pdf`), new Uint8Array(await pdf.arrayBuffer()));
+    const bytes = new Uint8Array(await pdf.arrayBuffer());
+    if (rendererUrl && !(printed && (await firstPage(bytes)).equals(await firstPage(printed)))) {
+      throw new Error(`${name}: the PDF does not show what the renderer printed`);
+    }
+    writeFileSync(join(outDir, `${name}.pdf`), bytes);
   }
 }
 
@@ -584,6 +615,30 @@ await other(
   "81-early-payment-fixed-amount",
   await invoice(italianBuyer, standard, fixedEarly),
 );
+
+// Each built-in template printed, with a logo that has transparent parts.
+if (rendererUrl) {
+  const logo = Bun.file(join(import.meta.dir, "../docs/branding/inkvoice-lockup.png"));
+  const upload = new FormData();
+  upload.append("logo", new File([await logo.arrayBuffer()], "logo.png", { type: "image/png" }));
+  const res = await app.request("/api/v1/settings/logo", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: upload,
+  });
+  if (!res.ok) throw new Error(`logo: ${res.status} ${await res.text()}`);
+  const templates = (await json("GET", "/api/v1/templates")) as {
+    id: string;
+    name: string;
+    type: string;
+  }[];
+  for (const { id, name } of templates.filter((t) => t.type === "builtin")) {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const texts = { ...hashEverywhere, ...serviceDate, template_id: id };
+    await emit(`template-${slug}`, await invoice(zugferd, mixed, texts));
+    await emit(`template-${slug}-two-pages`, await invoice(zugferd, manyLines, { template_id: id }));
+  }
+}
 
 closeDatabase();
 for (const f of readdirSync(outDir)) if (f.startsWith("samples.db")) rmSync(join(outDir, f));

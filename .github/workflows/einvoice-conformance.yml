@@ -4,7 +4,8 @@ name: E-invoice conformance
 # them with the official tools:
 # - KoSIT validator + XRechnung configuration: XRechnung 3.0 (UBL) and
 #   EN 16931 (CII, the ZUGFeRD/Factur-X XML);
-# - Mustang: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML).
+# - Mustang: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML), in the
+#   app's own layout and as the invoice's template printed by Gotenberg.
 # Versions and SHA-256 sums are pinned; bump them together.
 
 on:
@@ -16,6 +17,11 @@ on:
       - "packages/backend/src/utils/tax-calculator.ts"
       - "packages/backend/src/utils/unit-price.ts"
       - "packages/backend/src/assets/einvoice/**"
+      - "packages/backend/src/services/pdf.service.ts"
+      - "packages/backend/src/services/html-pdf.service.ts"
+      - "packages/backend/src/services/document-words.ts"
+      - "packages/backend/src/services/discount-offer.ts"
+      - "templates/**"
       - "scripts/einvoice-samples.ts"
       - ".github/workflows/einvoice-conformance.yml"
   pull_request:
@@ -25,6 +31,11 @@ on:
       - "packages/backend/src/utils/tax-calculator.ts"
       - "packages/backend/src/utils/unit-price.ts"
       - "packages/backend/src/assets/einvoice/**"
+      - "packages/backend/src/services/pdf.service.ts"
+      - "packages/backend/src/services/html-pdf.service.ts"
+      - "packages/backend/src/services/document-words.ts"
+      - "packages/backend/src/services/discount-offer.ts"
+      - "templates/**"
       - "scripts/einvoice-samples.ts"
       - ".github/workflows/einvoice-conformance.yml"
   workflow_dispatch:
@@ -43,6 +54,11 @@ env:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      gotenberg:
+        image: gotenberg/gotenberg:8.40.0-chromium@sha256:a03fb9f9a7db6e1ff9b798137f3d9f60601ded73fe626b10fa72c920360b0efd
+        ports:
+          - 3000:3000
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -74,6 +90,15 @@ jobs:
       - name: Generate samples
         run: bun run scripts/einvoice-samples.ts samples
 
+      # The same invoices once more, their pages printed from the templates. The
+      # script stops when a page does not come from the renderer.
+      - name: Generate samples with a PDF renderer
+        env:
+          PDF_RENDERER_URL: http://localhost:3000
+        run: |
+          curl -sSf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null "$PDF_RENDERER_URL/health"
+          bun run scripts/einvoice-samples.ts samples-printed
+
       - name: KoSIT validator (XRechnung 3.0 and EN 16931)
         run: |
           mkdir -p reports
@@ -84,8 +109,8 @@ jobs:
       - name: Mustang (ZUGFeRD PDF/A-3 hybrid)
         run: |
           status=0
-          for pdf in samples/*.pdf; do
-            report="reports/$(basename "$pdf" .pdf)-mustang"
+          for pdf in samples/*.pdf samples-printed/*.pdf; do
+            report="reports/$(dirname "$pdf")-$(basename "$pdf" .pdf)-mustang"
             if java -jar .validators/mustang.jar --action validate --source "$pdf" \
                  --no-notices --disable-file-logging > "$report.xml" 2> "$report.log"; then
               echo "valid: $pdf"
@@ -109,4 +134,5 @@ jobs:
           name: einvoice-samples-and-reports
           path: |
             samples
+            samples-printed
             reports
