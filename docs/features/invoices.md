@@ -336,6 +336,10 @@ Published invoices get a unique share link that customers can use to:
 - Download the [files](#files) you added for them
 - Pay online (if Stripe or PayPal is configured)
 
+When credit notes were taken off the invoice, a line above it says how much and what is still open,
+with a link to each credit note that is published. The invoice itself still shows the amounts before
+the credit notes.
+
 ## Batch Operations
 
 Select multiple invoices to:

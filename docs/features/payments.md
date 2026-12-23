@@ -92,6 +92,8 @@ Inkvoice can email the customer when a payment arrives: what you received, when 
 
 The confirmation goes to the addresses the invoice goes to, in the language of the invoice, else of the customer, else of your **Region** setting, with a button that opens the invoice when it is published. The payment's reference and notes are yours and never in it. You can write your own subject and text under **Settings → Email → Email templates**.
 
+Credit notes, an early-payment discount and earlier payments each get a line of their own, so that the lines add up to what is still open.
+
 The payment history on the invoice shows under each payment when its confirmation went out and to whom, or why it didn't. The mail button next to a payment sends it, also a second time. An email that fails never undoes the payment. When three in a row fail while several invoices are marked paid at once, Inkvoice stops and leaves the rest for you to send by hand.
 
 It carries no attachment, with one exception: when Auto-bill charged an invoice that never went out by email, the confirmation brings the invoice. With **Auto-send** on too, that email goes out even while the setting is off (see [Recurring Invoices](./recurring.md#how-it-works)).

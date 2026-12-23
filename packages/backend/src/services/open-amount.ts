@@ -110,6 +110,14 @@ export const SETTLED = `IIF(i.type = 'credit_note' AND i.reference_invoice_id IS
 /** SQL for what a document `i` brings in: its total less what was written off, in its own currency. */
 export const KEPT_TOTAL = "(i.total - i.written_off_amount)";
 
+/** What the issued credit notes take off an invoice, in its own currency. */
+export function creditedAmount(invoiceId: string): number {
+  const { credited } = getDb()
+    .query(`SELECT ${CREDITED_AMOUNT} AS credited FROM invoices i WHERE i.id = ?`)
+    .get(invoiceId) as { credited: number };
+  return round2(credited);
+}
+
 /** What is open on an invoice, in its own currency. */
 export function openAmount(
   invoice: Pick<
@@ -123,12 +131,12 @@ export function openAmount(
     | "currency"
   >,
 ): number {
-  const { credited } = getDb()
-    .query(`SELECT ${CREDITED_AMOUNT} AS credited FROM invoices i WHERE i.id = ?`)
-    .get(invoice.id) as { credited: number };
   const difference = invoice.write_off_kind === "small_difference" ? invoice.written_off_amount : 0;
   const settled =
-    (invoice.amount_paid || 0) + (invoice.cash_discount_applied || 0) + difference + credited;
+    (invoice.amount_paid || 0) +
+    (invoice.cash_discount_applied || 0) +
+    difference +
+    creditedAmount(invoice.id);
   return round2(outstandingBalance(invoice.total, settled, invoice.currency));
 }
 

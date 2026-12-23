@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import type { Hono } from "hono";
 import { createApp } from "../app";
-import { closeDatabase, initDatabase } from "../database/connection";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { resetEnvCache } from "../utils/env";
@@ -193,6 +193,56 @@ describe("public share links for partially paid invoices", () => {
     const view = await app.request(`/api/v1/public/invoices/${shareToken}`);
     expect(view.status).toBe(200);
     expect(((await view.json()) as any).data.invoice.status).toBe("partially_paid");
+  });
+
+  test("says what credit notes took off, and links those that are published", async () => {
+    const post = async (path: string, body?: unknown) => {
+      const res = await authed(`/api/v1/invoices${path}`, {
+        method: "POST",
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return ((await res.json()) as any).data;
+    };
+    const issue = async (id: string, steps: string[]) => {
+      for (const step of steps) await post(`/${id}/${step}`);
+      return ((await (await authed(`/api/v1/invoices/${id}`)).json()) as any).data;
+    };
+    const draft = await post("", {
+      customer_id: customerId,
+      issue_date: "2026-03-03",
+      items: [{ description: "Days", quantity: 10, unit_price: 10, tax_rate: 0 }],
+    });
+    const { id, share_token, items } = await issue(draft.id, ["mark-sent", "publish"]);
+    const credit = async (quantity: number, steps: string[]) => {
+      const lines = [{ item_id: items[0].id, quantity }];
+      return issue((await post(`/${id}/credit-note`, { items: lines })).id, steps);
+    };
+    const seen = async () => {
+      const res = await app.request(`/api/v1/public/invoices/${share_token}`);
+      return ((await res.json()) as any).data.invoice;
+    };
+    expect(await seen()).toMatchObject({ credited_amount: 0, credit_notes: [] });
+
+    await credit(1, []); // a draft takes nothing off
+    await credit(2, ["mark-sent"]); // counts, but has no link
+    const linked = await credit(3, ["mark-sent", "publish"]);
+    expect(await seen()).toMatchObject({
+      total: 100,
+      credited_amount: 50,
+      open_amount: 50,
+      credit_notes: [{ invoice_number: linked.invoice_number, share_token: linked.share_token }],
+    });
+    expect(linked.share_token).toBeString();
+
+    // Up to 0.7.1 the form could give a draft credit note to another customer. It is theirs alone.
+    const other = await authed("/api/v1/customers", {
+      method: "POST",
+      body: JSON.stringify({ name: "Another customer" }),
+    });
+    getDb()
+      .query("UPDATE invoices SET customer_id = ? WHERE id = ?")
+      .run(((await other.json()) as any).data.id, linked.id);
+    expect((await seen()).credit_notes).toEqual([]);
   });
 
   test("a draft still cannot be published", async () => {

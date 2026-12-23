@@ -825,7 +825,9 @@ interface PaymentTexts {
   date: string;
   method: string;
   total: string;
+  credited: string;
   discount: string;
+  received: string;
   open: string;
   settled: string;
   view_invoice: string;
@@ -845,7 +847,9 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     date: "Date",
     method: "Method",
     total: "Invoice total",
+    credited: "Credit notes",
     discount: "Early payment discount",
+    received: "Received so far",
     open: "Still open",
     settled: "The invoice is paid in full.",
     view_invoice: "View invoice",
@@ -869,7 +873,9 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     date: "Tarih",
     method: "Ödeme yöntemi",
     total: "Fatura toplamı",
+    credited: "Alacak dekontları",
     discount: "Erken ödeme indirimi",
+    received: "Şimdiye kadar alınan",
     open: "Kalan tutar",
     settled: "Faturanın tamamı ödendi.",
     view_invoice: "Faturayı görüntüle",
@@ -893,7 +899,9 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     date: "Datum",
     method: "Zahlungsart",
     total: "Rechnungsbetrag",
+    credited: "Rechnungskorrekturen",
     discount: "Skonto",
+    received: "Bisher erhalten",
     open: "Noch offen",
     settled: "Die Rechnung ist vollständig bezahlt.",
     view_invoice: "Rechnung ansehen",
@@ -917,7 +925,9 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     date: "Fecha",
     method: "Forma de pago",
     total: "Total de la factura",
+    credited: "Notas de crédito",
     discount: "Descuento por pronto pago",
+    received: "Recibido hasta ahora",
     open: "Pendiente",
     settled: "La factura está pagada por completo.",
     view_invoice: "Ver factura",
@@ -941,7 +951,9 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     date: "Date",
     method: "Mode de paiement",
     total: "Total de la facture",
+    credited: "Avoirs",
     discount: "Remise pour paiement anticipé",
+    received: "Reçu à ce jour",
     open: "Reste à payer",
     settled: "La facture est entièrement réglée.",
     view_invoice: "Voir la facture",
@@ -968,8 +980,11 @@ interface PaymentConfirmationEmailContext {
   /** A key of `PaymentTexts.methods`. */
   method: string;
   total: string;
-  /** The early-payment discount, when one was given. */
+  /** What credit notes and the early-payment discount took off, with a minus; null for none. */
+  credited: string | null;
   discount: string | null;
+  /** All payments so far, with a minus, when the rows need them to add up to what is open. */
+  received: string | null;
   amount_due: string;
   /** Nothing is left open. */
   settled: boolean;
@@ -1011,8 +1026,10 @@ function bundledPaymentEmail(
     [L.date, ctx.payment_date],
     [L.method, method],
     [L.total, ctx.total],
+    [L.credited, ctx.credited],
     [L.discount, ctx.discount],
-    [L.open, ctx.settled ? "" : ctx.amount_due],
+    [L.received, ctx.received],
+    [L.open, ctx.settled && !ctx.received ? "" : ctx.amount_due],
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const outcome = ctx.settled ? L.settled : `${L.open}: ${ctx.amount_due}.`;
   const thanks = fill(L.thanks, values);
@@ -1089,7 +1106,9 @@ export function builtInEmailTemplates(
     amount_paid: "{{amount_paid}}",
     payment_date: "{{payment_date}}",
     method: "{{payment_method}}",
+    credited: null,
     discount: null,
+    received: null,
     amount_due: "{{amount_due}}",
     settled: false,
     attached: false,

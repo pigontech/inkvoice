@@ -18,7 +18,7 @@ import {
 } from "../services/invoice-message.service";
 import { BY_CLIENT } from "../services/invoice-paid";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
-import { OPEN_AMOUNT } from "../services/open-amount";
+import { creditedAmount, LIVE_CREDIT_NOTE, OPEN_AMOUNT } from "../services/open-amount";
 import {
   getGateway,
   isGatewayEnabled,
@@ -220,6 +220,8 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
         ...publicInvoice,
         status: statusForCustomer(invoice),
         payment_processing: getProcessingPayment(invoice.id),
+        credited_amount: creditedAmount(invoice.id),
+        credit_notes: publicCreditNotes(invoice.id),
       },
       settings: {
         company_name: settings.company_name,
@@ -674,6 +676,28 @@ publicRoutes.get("/portal/:token/invoices.zip", async (c) => {
 /** Whether an invoice's public link works: published, and not voided. Its files go with it. */
 function hasPublicLink(invoice: { status: string; is_published: number }): boolean {
   return invoice.is_published === 1 && invoiceService.SHAREABLE_STATUSES.includes(invoice.status);
+}
+
+/**
+ * The credit notes that take something off an invoice and have a public link. One that was given to
+ * another customer (possible as a draft up to 0.7.1) is theirs alone.
+ */
+function publicCreditNotes(invoiceId: string) {
+  const rows = getDb()
+    .query(
+      `SELECT cn.invoice_number, cn.status, cn.is_published, cn.share_token
+       FROM invoices i JOIN invoices cn ON ${LIVE_CREDIT_NOTE} AND cn.status != 'draft'
+       WHERE i.id = ? AND cn.customer_id = i.customer_id ORDER BY cn.issue_date, cn.invoice_number`,
+    )
+    .all(invoiceId) as {
+    invoice_number: string;
+    status: string;
+    is_published: number;
+    share_token: string;
+  }[];
+  return rows
+    .filter(hasPublicLink)
+    .map(({ invoice_number, share_token }) => ({ invoice_number, share_token }));
 }
 
 publicRoutes.get(

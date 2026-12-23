@@ -1,6 +1,7 @@
 import { getDb } from "../database/connection";
 import type { InvoiceWithItems } from "../types/invoice";
 import { inBackground } from "../utils/background";
+import { round2 } from "../utils/currency";
 import { logger } from "../utils/logger";
 import { isEmailConfigured, sendEmail } from "./email.service";
 import { paymentConfirmationEmail } from "./email-templates";
@@ -12,6 +13,7 @@ import {
   oneLine,
   resolvePublicOrigin,
 } from "./invoice-send.service";
+import { creditedAmount } from "./open-amount";
 import { PAYPAL_NOTE, type Payment } from "./payment.service";
 import { getAllSettings, getSetting } from "./settings.service";
 
@@ -252,6 +254,12 @@ function confirmationEmail(
   const settings = getAllSettings();
   const { locale, money, date } = emailFormats(invoice, settings);
   const discount = invoice.cash_discount_applied || 0;
+  const credited = creditedAmount(invoice.id);
+  const received = invoice.amount_paid || 0;
+  const takenOff = round2(credited + discount + received);
+  // Shown where this payment alone doesn't explain what is open. A small
+  // difference written off, or more paid than needed, would not add up.
+  const addsUp = round2(invoice.total - takenOff) === invoice.open_amount;
   const origin = resolvePublicOrigin(requestOrigin);
   const { subject, html, text } = paymentConfirmationEmail({
     company_name: settings.company_name || "Inkvoice",
@@ -261,7 +269,9 @@ function confirmationEmail(
     payment_date: date(payment.payment_date),
     method: emailMethod(payment),
     total: money(invoice.total),
-    discount: discount > 0 ? money(discount) : null,
+    credited: credited > 0 ? money(-credited) : null,
+    discount: discount > 0 ? money(-discount) : null,
+    received: addsUp && takenOff !== payment.amount ? money(-received) : null,
     amount_due: money(invoice.open_amount),
     settled: invoice.open_amount === 0,
     attached,

@@ -26,7 +26,7 @@ import {
   finaliseForSending,
   getInvoice,
 } from "../services/invoice.service";
-import { type Payment, recordPayment } from "../services/payment.service";
+import { listPayments, type Payment, recordPayment } from "../services/payment.service";
 import {
   confirmPayment,
   listConfirmations,
@@ -256,10 +256,15 @@ describe("what the email says", () => {
       "Amount received: €60.00",
       "Date: Dec 5, 2026",
       "Invoice total: €100.00",
+      "Received so far: -€100.00",
+      "Still open: €0.00",
     ]);
     expect(sent[0].text).toContain("The invoice is paid in full.");
     expect(sent[0].html).toContain("The invoice is paid in full.");
-    expect(sent[0].html).not.toContain("Still open");
+
+    await pay(sentInvoice().id, { send_confirmation: true });
+    expect(rowsOf(sent[1]).at(-1)).toBe("Invoice total: €100.00");
+    expect(sent[1].html).not.toContain("Still open");
   });
 
   test("an early-payment discount and an issued credit note count", async () => {
@@ -268,7 +273,12 @@ describe("what the email says", () => {
     });
     await pay(discounted.id, { amount: 98, apply_cash_discount: true, send_confirmation: true });
     expect(getInvoice(discounted.id)!.status).toBe("paid");
-    expect(rowsOf(sent[0])).toContain("Early payment discount: €2.00");
+    expect(rowsOf(sent[0]).slice(-4)).toEqual([
+      "Invoice total: €100.00",
+      "Early payment discount: -€2.00",
+      "Received so far: -€98.00",
+      "Still open: €0.00",
+    ]);
     expect(sent[0].text).toContain("The invoice is paid in full.");
 
     const credited = sentInvoice({
@@ -276,7 +286,28 @@ describe("what the email says", () => {
     });
     credit(credited.id, [{ item_id: credited.items[0].id, quantity: 3 }]);
     await pay(credited.id, { amount: 50, send_confirmation: true });
-    expect(rowsOf(sent[1]).at(-1)).toBe("Still open: €20.00");
+    const rows = (paid: string, open: string) => [
+      "Invoice total: €100.00",
+      "Credit notes: -€30.00",
+      `Received so far: -€${paid}`,
+      `Still open: €${open}`,
+    ];
+    expect(rowsOf(sent[1]).slice(-4)).toEqual(rows("50.00", "20.00"));
+    await pay(credited.id, { amount: 20, send_confirmation: true });
+    expect(rowsOf(sent[2]).slice(-4)).toEqual(rows("70.00", "0.00"));
+    expect(sent[2].text).toContain("The invoice is paid in full.");
+  });
+
+  test("no sum where the rows would not add up: more was paid than needed", async () => {
+    const { id, items } = sentInvoice({
+      extra: { items: [{ description: "Days", quantity: 10, unit_price: 10 }] },
+    });
+    await pay(id, { send_confirmation: false });
+    credit(id, [{ item_id: items[0].id, quantity: 3 }]);
+    const [payment] = listPayments(id);
+    expect(await sendPaymentConfirmation(payment.id, { asked: true })).toEqual({ success: true });
+    expect(rowsOf(sent[0]).slice(-2)).toEqual(["Invoice total: €100.00", "Credit notes: -€30.00"]);
+    expect(sent[0].text).not.toContain("Still open");
   });
 
   test("a currency without decimals", async () => {

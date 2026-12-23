@@ -105,6 +105,9 @@ export default function PublicInvoice() {
   }
 
   const balanceDue = invoiceData?.open_amount ?? 0;
+  const credited = invoiceData?.credited_amount ?? 0;
+  const creditNotes: { invoice_number: string; share_token: string }[] =
+    invoiceData?.credit_notes ?? [];
 
   const handlePay = async (gateway: string) => {
     setPaying(gateway);
@@ -139,6 +142,28 @@ export default function PublicInvoice() {
 
   return (
     <div>
+      {credited > 0 && (
+        <div className="mx-auto max-w-2xl px-4 pb-6 text-center text-sm">
+          <p className="font-medium tabular-nums">
+            {t(balanceDue > 0 ? "public.credited_open" : "public.credited_settled", {
+              credited: formatCurrency(credited, invoiceData.currency),
+              open: formatCurrency(balanceDue, invoiceData.currency),
+            })}
+          </p>
+          <p className="mt-1 text-muted-foreground">{t("public.before_credit")}</p>
+          <p className="mt-1 flex flex-wrap justify-center gap-x-3">
+            {creditNotes.map((note) => (
+              <a
+                key={note.share_token}
+                href={`/public/invoice/${note.share_token}`}
+                className="underline underline-offset-4"
+              >
+                {t("public.credit_note")} {note.invoice_number}
+              </a>
+            ))}
+          </p>
+        </div>
+      )}
       <iframe
         sandbox="allow-same-origin"
         srcDoc={html}
@@ -159,7 +184,7 @@ export default function PublicInvoice() {
           {t("public.payment_processing_hint")}
         </output>
       )}
-      {balanceDue > 0 && balanceDue !== invoiceData.total && (
+      {credited === 0 && balanceDue > 0 && balanceDue !== invoiceData.total && (
         <p className="pt-6 text-center font-medium tabular-nums">
           {t("record_payment.balance_due", {
             amount: formatCurrency(balanceDue, invoiceData.currency),
