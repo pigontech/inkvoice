@@ -76,7 +76,9 @@ turns it on under **Settings → Plugins**; it then adds **Bank import** to the 
 - Each incoming booking is matched by the invoice number in its reference or
   remittance text. When the currency agrees and the amount equals what the
   invoice has left open, the payment is recorded with its date and the invoice
-  becomes paid.
+  becomes paid. The reduced amount of an
+  [early payment discount](./invoices.md#early-payment-discount-skonto) that the
+  invoice offers does the same when it was booked by the last day.
 - Anything else is listed with the reason and left for you: no matching invoice,
   several that match, a different amount (a part of it, or one payment for
   several invoices) or a different currency. Outgoing and pending bookings and

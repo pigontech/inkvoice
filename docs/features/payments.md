@@ -80,7 +80,13 @@ Customer opens invoice link
 
 ## Partial Payments
 
-Online payments through the public invoice link always pay the full outstanding amount. For partial payments, use the **Record payment** action from the invoice detail page in the admin UI.
+Online payments through the public invoice link always pay everything that is still open, less an early payment discount that can still be taken. For partial payments, use the **Record payment** action from the invoice detail page in the admin UI.
+
+## Early Payment Discount
+
+While an invoice offers an [early payment discount](./invoices.md#early-payment-discount-skonto), Stripe and PayPal take the reduced amount. The invoice link and the customer portal show both amounts and the last day.
+
+The amount is fixed when the customer starts to pay. A payment started on the last day settles the invoice also when the gateway confirms it later, such as a SEPA debit. If something else was paid in the meantime, the discount is never more than what is still open.
 
 ## Payment Confirmations
 

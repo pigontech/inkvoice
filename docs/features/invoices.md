@@ -297,7 +297,8 @@ and gets none added.
 Reminders only go out when email is set up, to customers that have an email address, and once per
 rule and invoice. Paid, voided, written-off, [disputed](#disputed-invoices) and draft invoices are
 never reminded about, and neither are invoices a credit note has settled. The amount in a reminder
-is the [balance due](#balance-due).
+is the [balance due](#balance-due). While an [early payment discount](#early-payment-discount-skonto)
+runs, a line under the text says what it comes to and until when.
 
 The subject and text are sent as you wrote them. The labels around them, such as **Amount due** and
 **View invoice**, are in the language of the invoice, else of the customer, else of your
@@ -325,10 +326,23 @@ fee too. Such a copied fee counts as an ordinary line, also in the template invo
 
 An invoice can have a discount for paying early:
 
-- In the **totals** section of the invoice form, set a discount type (`%` or fixed amount), a discount value, and the number of days the offer is valid from the issue date.
-- Your customer does not see it: it is not on the PDF, the shared page, the emails or the e-invoice. Write the offer into the payment terms or the notes yourself, for example `2% discount if you pay by 10 January 2027: 980.00 instead of 1,000.00`.
-- When recording a payment inside the window, tick **Apply early-payment discount**; the amount is prefilled to the discounted balance and the invoice settles as paid.
-- If the discount window has passed, the option is disabled. Deleting the payment that used the discount takes the discount back as well. The discount belongs to the latest payment, so deleting an earlier one leaves it.
+- Under **More options** in the invoice form, set a discount type (`%` or fixed amount), a value, and for how many days from the issue date the offer is valid. The last day counts.
+- From version 0.8.0 on, the invoice says it in a line under the total, for example `2% discount if you pay by 10 January 2027: 980.00 instead of 1,000.00`, and so does the [e-invoice](./e-invoicing.md). If you wrote the discount into the notes or payment terms yourself, take it out there, or the invoice has it twice.
+- Until the last day, the invoice link, the customer portal, invoice emails and reminders name the reduced amount too, and [online payments](./payments.md#early-payment-discount) take it. The line on the invoice stays after that day and after the payment.
+- When you record a payment dated up to the last day, tick **Apply early-payment discount**. The amount is prefilled to the discounted balance and the invoice settles as paid. If the invoice offers the discount, typing exactly the reduced amount ticks it for you.
+- If the last day has passed, the option is disabled. Deleting the payment that used the discount takes the discount back as well. The discount belongs to the latest payment, so deleting an earlier one leaves it.
+- A payment on account or a credit note does not end the offer. A payment counts toward the reduced amount, and a credit note lowers a discount in percent along with the invoice, while a fixed one stays as it is.
+- When your customer takes the discount, the tax becomes less too. Inkvoice's reports and accounting files do not take that into account yet. Some countries want a credit note or a sentence on the invoice for it, so ask your accountant.
+
+These invoices do not have the line, and your customer is not told about a discount:
+
+- Invoices issued with version 0.7.1 or older. They stay as they are, and you can still apply their discount when you record the payment.
+- Invoices whose last day has already passed when you issue them, credit notes, and invoices with a [late fee](#late-fees).
+- Invoices that a [recurring schedule](./recurring.md) charges automatically.
+- Invoices printed with a template you edited or made yourself, until you add the [line](/TEMPLATE_VARIABLES#cash-discount-early-payment-skonto) there. The link, the emails and the e-invoice have it all the same.
+- **Belgium:** VAT is due there on the reduced price, also when nobody takes the discount. Inkvoice cannot calculate that yet, so invoices of businesses in Belgium do not offer it.
+
+**France:** an invoice to a business also has to say when there is no such discount. Write "Escompte pour paiement anticipé : néant" into your default notes, Inkvoice does not add it.
 
 ## Sharing
 

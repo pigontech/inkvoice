@@ -228,6 +228,26 @@ Returns the invoice with all line items, customer details, and payment history.
 issued credit notes and a small difference written off, never below zero. `total` and `amount_paid`
 do not change with a credit note. The public invoice has it too.
 
+`discount_offer` is the early-payment discount the invoice offers its customer, or `null`. The public
+invoice has it too:
+
+```json
+"discount_offer": {
+  "until": "2027-01-10",
+  "full_amount": 1000,
+  "reduced_amount": 980,
+  "to_pay": 480,
+  "running": true
+}
+```
+
+`until` is the last day, and `full_amount` and `reduced_amount` are what the invoice itself says. They
+stay as they were issued. `to_pay` is what settles the invoice with the discount now, after payments
+and credit notes, and `running` whether the last day is not over yet. A draft shows the offer it would
+make today. Which invoices make none is under
+[Early Payment Discount](/features/invoices#early-payment-discount-skonto). The list does not have
+the field.
+
 `write_off` is what was [written off](#write-off), or `null`. `disputed_at` is the day the invoice was
 marked as [disputed](#dispute), or `null`, and `dispute_note` the note. The list has them too, the
 public invoice does not.
@@ -647,6 +667,7 @@ newest first.
         "status": "partially_paid",
         "total": 1450,
         "open_amount": 950,
+        "early_payment": { "amount": 921, "until": "2026-12-10" },
         "currency": "EUR",
         "issue_date": "2026-11-26",
         "due_date": "2026-12-26",
@@ -665,6 +686,7 @@ newest first.
 |-------|-------------|
 | `settings` | `company_name` and `company_logo`, a `data:` address or empty, as for a shared invoice |
 | `type` | `invoice` or `credit_note` |
+| `early_payment` | What settles the invoice with its early-payment discount and the last day for it, or `null` when it offers none or the day is over |
 | `share_token` | For the page of the invoice, `/public/invoice/:shareToken`, and the routes under `/api/v1/public/invoices/:shareToken`. `null` while the invoice has no working link: it was never shared, sharing was stopped, or it is voided |
 | `message_count` | How many messages the customer and you have written about this invoice |
 | `files` | The files for the customer, also only while the link works. `GET /api/v1/public/portal/:token/invoices/:invoiceId/attachments/:attachmentId` downloads one |
@@ -865,6 +887,11 @@ POST /api/v1/invoices/:id/payments
 invoice) or `other`. One by `credit` lowers what is open like any other, but it is no money that came
 in: revenue by customer and the accounting exports leave it out, and the
 [statement](./customers.md#account-statement) has it only as far as the customer had no credit.
+
+`apply_cash_discount: true` takes the early-payment discount: `amount` has to be what settles the
+invoice with it, and `payment_date` no later than the last day, else `400`. Without the field, a payment
+of exactly the reduced amount that the invoice [offers](#get-invoice), dated up to the last day, takes
+the discount too. `false` records it as a partial payment.
 
 A payment for a credit note is refused with `400`. [Mark it as paid](#mark-as-paid) once the money went
 back to the customer.
