@@ -459,7 +459,7 @@
     "batch_not_changed_other": "{{count}} Rechnungen konnten nicht geändert werden",
     "batch_confirm": {
       "mark_sent": "Jeder ausgewählte Entwurf erhält seine Rechnungsnummer und den Status Versendet. Es wird keine E-Mail verschickt.",
-      "mark_paid": "Für jede ausgewählte Rechnung wird eine Zahlung über den offenen Betrag mit dem heutigen Datum erfasst.",
+      "mark_paid": "Für jede ausgewählte Rechnung wird eine Zahlung über den offenen Betrag mit dem heutigen Datum erfasst. Ist auf einer Rechnung nichts offen, ändert sich nur ihr Status.",
       "refund": "Für jede ausgewählte Gutschrift wird mit dem heutigen Datum erfasst, was an den Kunden zurückgeht. Wurde der Betrag mit einer Rechnung verrechnet, geht nichts zurück, und nur der Status ändert sich.",
       "void": "Stornierte Rechnungen bleiben erhalten, gelten aber nicht mehr als offen.",
       "write_off": "Der offene Betrag jeder ausgewählten Rechnung wird mit dem heutigen Datum als Forderungsausfall ausgebucht. Erinnerungen und Verzugsgebühren enden, und die Rechnungen zählen nicht mehr als ausstehend. Die Kunden erhalten keine Nachricht und schulden den Betrag weiterhin."

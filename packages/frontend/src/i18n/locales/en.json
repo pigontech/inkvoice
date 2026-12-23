@@ -459,7 +459,7 @@
     "batch_not_changed_other": "{{count}} invoices could not be changed",
     "batch_confirm": {
       "mark_sent": "Each selected draft gets its invoice number and the status Sent. No email goes out.",
-      "mark_paid": "A payment for the open amount, dated today, is recorded on each selected invoice.",
+      "mark_paid": "A payment for the open amount, dated today, is recorded on each selected invoice. If nothing is open on an invoice, only its status changes.",
       "refund": "For each selected credit note, what goes back to the customer is recorded with today's date. Where an invoice needed the amount or used it, nothing goes back and only the status changes.",
       "void": "Voided invoices stay on record but no longer count as owed.",
       "write_off": "What is open on each selected invoice is written off as a bad debt, dated today. Reminders and late fees stop, and the invoices no longer count as outstanding. The customers get no message and still owe the money."

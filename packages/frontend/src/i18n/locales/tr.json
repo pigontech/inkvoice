@@ -459,7 +459,7 @@
     "batch_not_changed_other": "{{count}} fatura değiştirilemedi",
     "batch_confirm": {
       "mark_sent": "Seçilen her taslak fatura numarasını ve Gönderildi durumunu alır. E-posta gönderilmez.",
-      "mark_paid": "Seçilen her faturaya, açık tutar için bugün tarihli bir ödeme kaydedilir.",
+      "mark_paid": "Seçilen her faturaya, açık tutar için bugün tarihli bir ödeme kaydedilir. Açık tutarı olmayan bir faturanın yalnızca durumu değişir.",
       "refund": "Seçilen her alacak dekontu için müşteriye geri ödenen tutar bugünün tarihiyle kaydedilir. Tutar bir faturaya sayıldıysa veya bir faturada kullanıldıysa geri ödeme olmaz, yalnızca durum değişir.",
       "void": "İptal edilen faturalar kayıtlarda kalır ancak artık borç olarak sayılmaz.",
       "write_off": "Seçilen her faturanın açık tutarı, bugünün tarihiyle tahsil edilemeyen alacak olarak kayıttan düşülür. Hatırlatmalar ve gecikme ücretleri durur, faturalar artık açık bakiyeye sayılmaz. Müşterilere mesaj gitmez ve borçları devam eder."

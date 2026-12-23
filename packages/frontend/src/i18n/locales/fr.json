@@ -459,7 +459,7 @@
     "batch_not_changed_other": "{{count}} factures n'ont pas pu être modifiées",
     "batch_confirm": {
       "mark_sent": "Chaque brouillon sélectionné reçoit son numéro de facture et le statut Envoyée. Aucun e-mail n'est envoyé.",
-      "mark_paid": "Un paiement du montant restant, daté d'aujourd'hui, est enregistré sur chaque facture sélectionnée.",
+      "mark_paid": "Un paiement du montant restant, daté d'aujourd'hui, est enregistré sur chaque facture sélectionnée. Si rien ne reste dû sur une facture, seul son statut change.",
       "refund": "Pour chaque avoir sélectionné, ce qui est rendu au client est enregistré à la date d'aujourd'hui. Si le montant a été déduit d'une facture ou utilisé sur une autre, rien n'est rendu et seul le statut change.",
       "void": "Les factures annulées restent enregistrées mais ne sont plus considérées comme dues.",
       "write_off": "Le montant restant de chaque facture sélectionnée est passé en perte comme créance irrécouvrable, à la date d'aujourd'hui. Les rappels et les pénalités de retard s'arrêtent, et les factures ne comptent plus dans l'encours. Les clients ne reçoivent aucun message et doivent toujours l'argent."

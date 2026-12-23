@@ -459,7 +459,7 @@
     "batch_not_changed_other": "No se pudieron cambiar {{count}} facturas",
     "batch_confirm": {
       "mark_sent": "Cada borrador seleccionado recibe su número de factura y el estado Enviada. No se envía ningún correo.",
-      "mark_paid": "Se registra en cada factura seleccionada un pago por el importe pendiente con la fecha de hoy.",
+      "mark_paid": "Se registra en cada factura seleccionada un pago por el importe pendiente con la fecha de hoy. Si una factura no tiene nada pendiente, solo cambia su estado.",
       "refund": "En cada nota de crédito seleccionada se registra, con la fecha de hoy, lo que se devuelve al cliente. Si el importe se descontó de una factura o se usó en otra, no se devuelve nada y solo cambia el estado.",
       "void": "Las facturas anuladas se conservan en el registro, pero dejan de contar como pendientes de pago.",
       "write_off": "El importe pendiente de cada factura seleccionada se da de baja como deuda incobrable con la fecha de hoy. Se detienen los recordatorios y los recargos por demora, y las facturas dejan de contar como pendientes de cobro. Los clientes no reciben ningún mensaje y siguen debiendo el dinero."
