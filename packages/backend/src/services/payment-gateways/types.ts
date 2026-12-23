@@ -9,8 +9,14 @@
 export interface CheckoutContext {
   invoiceId: string;
   shareToken: string;
-  /** Outstanding balance to charge, in the invoice currency. */
+  /** What to charge, in the invoice currency. */
   amount: number;
+  /**
+   * The early-payment discount this amount settles the invoice with. The
+   * gateway sends it along and books it with the payment, whenever that is
+   * confirmed (see recordGatewayPayment).
+   */
+  cashDiscount?: number;
   /** ISO 4217 currency code (e.g. "USD"). */
   currency: string;
   customerEmail: string | null;
@@ -61,8 +67,10 @@ export interface PaymentGateway {
 /** Everything a gateway needs to charge a stored method with nobody present. */
 export interface OffSessionContext {
   invoiceId: string;
-  /** Outstanding balance, in the invoice currency. Always server-derived. */
+  /** What to charge, in the invoice currency. Always server-derived. */
   amount: number;
+  /** The early-payment discount this amount settles the invoice with. */
+  cashDiscount?: number;
   currency: string;
   gatewayCustomerId: string;
   gatewayMethodId: string;

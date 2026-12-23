@@ -3,7 +3,11 @@ import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
-import { logUnrecordedGatewayPayment, recordPayment } from "./payment.service";
+import {
+  logUnrecordedGatewayPayment,
+  type RecordPaymentResult,
+  recordGatewayPayment,
+} from "./payment.service";
 import { BY_CLIENT, paymentMade } from "./payment-follow-up.service";
 import type {
   OffSessionContext,
@@ -217,10 +221,25 @@ export function paymentMethodFor(methodType: string | null | undefined): string 
   return methodType === "sepa_debit" ? "direct_debit" : "card";
 }
 
+/**
+ * The early-payment discount a charge was agreed with, for its metadata: the
+ * webhook that confirms it, days later for a bank debit, books it from there.
+ */
+export function discountMetadata(cashDiscount: number | undefined): { cash_discount?: string } {
+  return cashDiscount ? { cash_discount: cashDiscount.toFixed(2) } : {};
+}
+
+/** The discount in the metadata of a verified Stripe object, else 0. */
+export function agreedDiscount(metadata: Stripe.Metadata | null | undefined): number {
+  return Number(metadata?.cash_discount) || 0;
+}
+
 export async function createCheckoutSession(opts: {
   invoiceId: string;
   shareToken: string;
   amount: number;
+  /** The early-payment discount this amount settles the invoice with. */
+  cashDiscount?: number;
   currency: string;
   customerEmail: string | null;
   successUrl: string;
@@ -247,13 +266,14 @@ export async function createCheckoutSession(opts: {
     // The invoice rides on the PaymentIntent too: a bank debit settles days
     // later, and only the PaymentIntent's own events say how it ended.
     payment_intent_data: {
-      metadata: { invoice_id: opts.invoiceId },
+      metadata: { invoice_id: opts.invoiceId, ...discountMetadata(opts.cashDiscount) },
       ...(opts.save_card ? { setup_future_usage: "off_session" as const } : {}),
     },
     ...(opts.save_card ? { customer_creation: "always" as const } : {}),
     metadata: {
       invoice_id: opts.invoiceId,
       share_token: opts.shareToken,
+      ...discountMetadata(opts.cashDiscount),
       ...(opts.save_card
         ? {
             save_card: "1",
@@ -314,15 +334,19 @@ export function handlePaymentSuccess(session: Stripe.Checkout.Session): boolean 
   }
 
   const pending = reference ? getProcessingByReference(reference) : null;
-  let recorded: ReturnType<typeof recordPayment>;
+  let recorded: RecordPaymentResult;
   try {
-    recorded = recordPayment(invoiceId, {
-      amount,
-      payment_date: todayIso(),
-      method: paymentMethodFor(pending?.method_type),
-      reference,
-      notes: "Paid via Stripe",
-    });
+    recorded = recordGatewayPayment(
+      invoiceId,
+      {
+        amount,
+        payment_date: todayIso(),
+        method: paymentMethodFor(pending?.method_type),
+        reference,
+        notes: "Paid via Stripe",
+      },
+      agreedDiscount(session.metadata),
+    );
     if (reference) clearPaymentProcessing(reference);
   } catch (err) {
     if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") {
@@ -441,7 +465,11 @@ export async function chargeOffSession(ctx: OffSessionContext): Promise<OffSessi
         payment_method_types: [ctx.methodType === "sepa_debit" ? "sepa_debit" : "card"],
         off_session: true,
         confirm: true,
-        metadata: { invoice_id: ctx.invoiceId, auto_bill: "1" },
+        metadata: {
+          invoice_id: ctx.invoiceId,
+          auto_bill: "1",
+          ...discountMetadata(ctx.cashDiscount),
+        },
       },
       // Keyed per attempt, so a duplicated scheduler tick replays the same
       // charge instead of creating a second one, while a genuine retry is new.
@@ -541,15 +569,19 @@ export async function handlePaymentIntentEvent(
     }
     const currency = intent.currency || invoiceCurrency(invoiceId);
     const amount = fromStripeAmount(intent.amount_received || intent.amount || 0, currency);
-    let recorded: ReturnType<typeof recordPayment>;
+    let recorded: RecordPaymentResult;
     try {
-      recorded = recordPayment(invoiceId, {
-        amount,
-        payment_date: todayIso(),
-        method: paymentMethodFor(pending?.method_type ?? intent.payment_method_types?.[0]),
-        reference: intent.id,
-        notes: "Paid via Stripe",
-      });
+      recorded = recordGatewayPayment(
+        invoiceId,
+        {
+          amount,
+          payment_date: todayIso(),
+          method: paymentMethodFor(pending?.method_type ?? intent.payment_method_types?.[0]),
+          reference: intent.id,
+          notes: "Paid via Stripe",
+        },
+        agreedDiscount(intent.metadata),
+      );
     } catch (err) {
       if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") return false;
       throw err;

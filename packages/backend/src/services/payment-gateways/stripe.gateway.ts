@@ -29,6 +29,7 @@ export const stripeGateway: PaymentGateway = {
       invoiceId: ctx.invoiceId,
       shareToken: ctx.shareToken,
       amount: ctx.amount,
+      cashDiscount: ctx.cashDiscount,
       currency: ctx.currency,
       customerEmail: ctx.customerEmail,
       successUrl: ctx.successUrl,

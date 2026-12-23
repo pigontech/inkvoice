@@ -3,6 +3,7 @@ import { getDb } from "../database/connection";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { backupImportLimits } from "../services/backup-import.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
+import { toPay } from "../services/discount-offer";
 import { refusalIssue } from "../services/einvoice-validator.service";
 import {
   documentPdfFileName,
@@ -37,6 +38,7 @@ import {
 import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stripe.service";
 import type { InvoiceStatus } from "../types/invoice";
 import { companyAddressText } from "../utils/company-details";
+import { round2 } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { statusForCustomer } from "../utils/invoice-status";
@@ -269,8 +271,10 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
   if (getProcessingPayment(invoice.id))
     return notPayable(c, "PAYMENT_PROCESSING", "A payment for this invoice is processing", 409);
 
-  // A credit note issued against the invoice lowers what may be charged for it.
-  const balanceDue = invoice.open_amount;
+  // A credit note issued against the invoice lowers what may be charged for it,
+  // and so does its early-payment discount until its last day.
+  const { open, reduced } = toPay(invoice.id);
+  const balanceDue = reduced ?? open;
   if (balanceDue <= 0) return notPayable(c, "NOTHING_DUE", "No balance due");
 
   // The payer's browser returns to these URLs with the share token on them,
@@ -288,6 +292,7 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
       invoiceId: invoice.id,
       shareToken,
       amount: balanceDue,
+      cashDiscount: round2(open - balanceDue),
       currency: invoice.currency,
       customerEmail: invoice.customer?.email || null,
       successUrl: `${origin}/payment/success?token=${shareToken}`,
@@ -478,6 +483,8 @@ publicRoutes.get("/invoices/:shareToken/xml/:profileId", (c) => {
 
 // --- Client Portal (per-customer portal via token) ---
 
+const NO_OFFER = { reduced: null, until: null };
+
 publicRoutes.get("/portal/:token", (c) => {
   const token = c.req.param("token");
   const db = getDb();
@@ -516,7 +523,7 @@ publicRoutes.get("/portal/:token", (c) => {
     .query(
       `SELECT i.id, i.type, i.invoice_number, i.status, i.total, i.amount_paid,
               ${OPEN_AMOUNT} AS open_amount, i.currency, i.issue_date, i.due_date,
-              i.is_published, i.share_token,
+              i.is_published, i.share_token, i.discount_offer_until,
               (SELECT COUNT(*) FROM invoice_comments m WHERE m.invoice_id = i.id) AS message_count
        FROM invoices i
        WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status != 'draft'
@@ -535,12 +542,17 @@ publicRoutes.get("/portal/:token", (c) => {
     due_date: string | null;
     is_published: number;
     share_token: string | null;
+    discount_offer_until: string | null;
     message_count: number;
   }>;
-  const invoices = rows.map(({ amount_paid, is_published, share_token, ...invoice }) => {
+  const invoices = rows.map((row) => {
+    const { amount_paid, is_published, share_token, discount_offer_until, ...invoice } = row;
     const linked = hasPublicLink({ status: invoice.status, is_published });
+    const { reduced, until } = discount_offer_until ? toPay(invoice.id) : NO_OFFER;
     return {
       ...invoice,
+      // What settles it until a day, while its early-payment discount runs.
+      early_payment: until && { amount: reduced, until },
       status: statusForCustomer({ ...invoice, amount_paid }),
       share_token: linked ? share_token : null,
       files: linked ? listCustomerFiles(invoice.id) : [],

@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import type Stripe from "stripe";
 import { getDb } from "../database/connection";
+import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import { logActivity } from "./activity.service";
 import { forgetRevokedMethod, getDefaultMethod } from "./customer-payment-method.service";
+import { toPay } from "./discount-offer";
 import {
   type AutoBillProblem,
   autoBillFailedEmail,
@@ -15,7 +17,7 @@ import {
 import { getInvoice } from "./invoice.service";
 import { emailFormats, oneLine, sendInvoiceEmail } from "./invoice-send.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
-import { recordPayment } from "./payment.service";
+import { type RecordPaymentResult, recordGatewayPayment } from "./payment.service";
 import { BY_SYSTEM, paymentMade } from "./payment-follow-up.service";
 import { getAutoBillGateways, getGateway } from "./payment-gateways/registry";
 import type { OffSessionResult } from "./payment-gateways/types";
@@ -229,7 +231,10 @@ export async function attemptAutoBill(
   }
 
   // Never charge a saved card for what a credit note already took off.
-  const balanceDue = invoice.open_amount;
+  // While its early-payment discount runs, the reduced amount settles it.
+  const { open, reduced } = toPay(invoiceId);
+  const balanceDue = reduced ?? open;
+  const cashDiscount = round2(open - balanceDue);
   if (balanceDue <= 0) {
     return { status: "skipped", errorCode: "no_balance_due", emailedPaymentLink: false };
   }
@@ -275,6 +280,7 @@ export async function attemptAutoBill(
   const result = await gateway.chargeOffSession({
     invoiceId,
     amount: balanceDue,
+    cashDiscount,
     currency: invoice.currency,
     gatewayCustomerId: method.gateway_customer_id,
     gatewayMethodId: method.gateway_method_id,
@@ -346,17 +352,21 @@ export async function attemptAutoBill(
       }
     }
 
-    let recorded: ReturnType<typeof recordPayment>;
+    let recorded: RecordPaymentResult;
     try {
-      recorded = recordPayment(invoiceId, {
-        // Record what the card was charged, which can be a fraction below the
-        // balance in a currency without decimals.
-        amount: result.amountCharged ?? balanceDue,
-        payment_date: todayIso(),
-        method: method.method_type === "sepa_debit" ? "direct_debit" : "card",
-        reference: result.reference,
-        notes: "Auto-billed via Stripe",
-      });
+      recorded = recordGatewayPayment(
+        invoiceId,
+        {
+          // Record what the card was charged, which can be a fraction below the
+          // balance in a currency without decimals.
+          amount: result.amountCharged ?? balanceDue,
+          payment_date: todayIso(),
+          method: method.method_type === "sepa_debit" ? "direct_debit" : "card",
+          reference: result.reference,
+          notes: "Auto-billed via Stripe",
+        },
+        cashDiscount,
+      );
     } catch (err) {
       if (!isUniqueConstraintViolation(err)) throw err;
       // ux_payments_invoice_reference rejected a duplicate (invoice_id,
@@ -541,17 +551,21 @@ export async function settleAutoBillIntent(
     }
     if (paymentAlreadyRecorded(invoiceId, intent.id)) return false;
     const currency = intent.currency?.toUpperCase() || pending?.currency || "EUR";
-    const { fromStripeAmount } = await import("./stripe.service");
+    const { agreedDiscount, fromStripeAmount } = await import("./stripe.service");
     const amount = fromStripeAmount(intent.amount_received || intent.amount, currency);
-    let recorded: ReturnType<typeof recordPayment>;
+    let recorded: RecordPaymentResult;
     try {
-      recorded = recordPayment(invoiceId, {
-        amount,
-        payment_date: todayIso(),
-        method: pending?.method_type === "card" ? "card" : "direct_debit",
-        reference: intent.id,
-        notes: "Auto-billed via Stripe",
-      });
+      recorded = recordGatewayPayment(
+        invoiceId,
+        {
+          amount,
+          payment_date: todayIso(),
+          method: pending?.method_type === "card" ? "card" : "direct_debit",
+          reference: intent.id,
+          notes: "Auto-billed via Stripe",
+        },
+        agreedDiscount(intent.metadata),
+      );
     } catch (err) {
       if (!isUniqueConstraintViolation(err)) throw err;
       return false;

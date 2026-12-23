@@ -1,12 +1,14 @@
 // CAMT.053 import: match a statement's bookings against invoices and
 // record the payments. A booking settles an invoice when its reference
 // names the invoice, the currency agrees, and the amount equals what is
-// left open, also after an earlier payment. Re-importing the same
+// left open, also after an earlier payment, or the reduced amount the
+// invoice offers until its last day for paying early. Re-importing the same
 // statement is a no-op: a booking already recorded for the invoice with
 // the same reference, amount and date is a duplicate. Nothing that does
 // not match is recorded; it is only reported.
 
 import { getDb } from "../../database/connection";
+import { toPay } from "../../services/discount-offer";
 import { OPEN_AMOUNT } from "../../services/open-amount";
 import { recordPayment } from "../../services/payment.service";
 import {
@@ -50,6 +52,7 @@ interface OpenInvoice {
   invoice_number: string;
   currency: string;
   balance: number;
+  discount_offer_until: string | null;
 }
 
 const NOTE = "Imported from a CAMT.053 statement";
@@ -108,7 +111,8 @@ function importTransaction(
       reason: "This booking is already recorded for the invoice",
     };
   }
-  const settles = (i: OpenInvoice) => Math.abs(round2(txn.amount) - i.balance) < 0.005;
+  const settles = (i: OpenInvoice) =>
+    Math.abs(round2(txn.amount) - i.balance) < 0.005 || takesDiscount(i, txn);
   const fitting = named.filter((i) => i.currency === txn.currency && settles(i));
   if (fitting.length > 1) {
     return {
@@ -149,8 +153,10 @@ function importTransaction(
   // booking carrying the same reference goes in without one, keeping the
   // reference in its notes so nothing is lost.
   const refTaken = referenceTaken(invoice.id, txn.refs[0]);
+  const discounted = takesDiscount(invoice, txn);
   const result = recordPayment(invoice.id, {
-    amount: invoice.balance,
+    amount: discounted ? round2(txn.amount) : invoice.balance,
+    apply_cash_discount: discounted,
     payment_date: txn.date,
     method: "bank_transfer",
     reference: refTaken ? undefined : txn.refs[0],
@@ -169,6 +175,16 @@ function importTransaction(
   return { ...base, status: "paid", invoice_number: invoice.invoice_number, reason: null };
 }
 
+/**
+ * Whether the booking is the reduced amount an invoice offered its customer
+ * for paying early, booked by the bank on the last day at the latest.
+ */
+function takesDiscount(invoice: OpenInvoice, txn: CamtTransaction): boolean {
+  if (!invoice.discount_offer_until || invoice.balance <= 0) return false;
+  const { reduced } = toPay(invoice.id, txn.date);
+  return reduced !== null && Math.abs(round2(txn.amount) - reduced) < 0.005;
+}
+
 /** The letters and digits of a text, part by part: "RE-2026-0001," has RE, 2026 and 0001. */
 const partsOf = (text: string) => [...text.matchAll(/[\p{L}\p{N}]+/gu)];
 
@@ -181,7 +197,8 @@ function keyOf(text: string, parts: RegExpExecArray[], from = 0, to = parts.leng
 function payableInvoices(): Map<string, OpenInvoice> {
   const rows = getDb()
     .query(
-      `SELECT i.id, i.invoice_number, i.currency, ${OPEN_AMOUNT} AS balance
+      `SELECT i.id, i.invoice_number, i.currency, ${OPEN_AMOUNT} AS balance,
+              i.discount_offer_until
        FROM invoices i
        WHERE i.deleted_at IS NULL AND i.status NOT IN ('draft', 'voided', 'complete')
          AND (i.type = 'invoice' OR i.type IS NULL)`,

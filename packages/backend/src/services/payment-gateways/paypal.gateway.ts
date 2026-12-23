@@ -1,6 +1,11 @@
 import { todayIso } from "../../utils/date";
 import { getEnv } from "../../utils/env";
-import { logUnrecordedGatewayPayment, PAYPAL_NOTE, recordPayment } from "../payment.service";
+import {
+  logUnrecordedGatewayPayment,
+  PAYPAL_NOTE,
+  type RecordPaymentResult,
+  recordGatewayPayment,
+} from "../payment.service";
 import { BY_CLIENT, paymentMade } from "../payment-follow-up.service";
 import type { CheckoutContext, PaymentGateway, WebhookRequest, WebhookResult } from "./types";
 
@@ -24,13 +29,18 @@ export function formatAmount(amount: number): string {
   return amount.toFixed(2);
 }
 
+const DISCOUNT = ";discount=";
+
 export function buildOrderBody(ctx: CheckoutContext) {
   return {
     intent: "CAPTURE" as const,
     purchase_units: [
       {
         reference_id: ctx.invoiceId,
-        custom_id: ctx.shareToken,
+        // The one field for data of ours. PayPal sends it back with the event.
+        custom_id: ctx.cashDiscount
+          ? `${ctx.shareToken}${DISCOUNT}${formatAmount(ctx.cashDiscount)}`
+          : ctx.shareToken,
         amount: {
           currency_code: ctx.currency.toUpperCase(),
           value: formatAmount(ctx.amount),
@@ -59,14 +69,25 @@ export function extractInvoiceId(event: {
   return event.resource?.purchase_units?.[0]?.reference_id ?? null;
 }
 
+/** The early-payment discount in the custom_id an order was made with, else 0. */
+export function extractDiscount(customId: string | undefined): number {
+  return Number(customId?.split(DISCOUNT)[1]) || 0;
+}
+
 export function extractCapture(captureResponse: {
   purchase_units?: Array<{
-    payments?: { captures?: Array<{ id: string; amount: { value: string } }> };
+    payments?: {
+      captures?: Array<{ id: string; amount: { value: string }; custom_id?: string }>;
+    };
   }>;
-}): { amount: number; captureId: string } | null {
+}): { amount: number; captureId: string; customId?: string } | null {
   const capture = captureResponse.purchase_units?.[0]?.payments?.captures?.[0];
   if (!capture) return null;
-  return { amount: Number.parseFloat(capture.amount.value), captureId: capture.id };
+  return {
+    amount: Number.parseFloat(capture.amount.value),
+    captureId: capture.id,
+    ...(capture.custom_id ? { customId: capture.custom_id } : {}),
+  };
 }
 
 export function isAlreadyCaptured(errorBody: { details?: Array<{ issue?: string }> }): boolean {
@@ -152,7 +173,10 @@ export const paypalGateway: PaymentGateway = {
   async handleWebhook({ rawBody, headers }: WebhookRequest): Promise<WebhookResult> {
     const event = JSON.parse(rawBody) as {
       event_type?: string;
-      resource?: { id?: string; purchase_units?: Array<{ reference_id?: string }> };
+      resource?: {
+        id?: string;
+        purchase_units?: Array<{ reference_id?: string; custom_id?: string }>;
+      };
     };
 
     if (event.event_type !== "CHECKOUT.ORDER.APPROVED") {
@@ -177,15 +201,19 @@ export const paypalGateway: PaymentGateway = {
     const result = extractCapture(capture.data);
     if (!result) return { handled: true, recorded: false };
 
-    let recorded: ReturnType<typeof recordPayment>;
+    let recorded: RecordPaymentResult;
     try {
-      recorded = recordPayment(invoiceId, {
-        amount: result.amount,
-        payment_date: todayIso(),
-        method: "card",
-        reference: result.captureId,
-        notes: PAYPAL_NOTE,
-      });
+      recorded = recordGatewayPayment(
+        invoiceId,
+        {
+          amount: result.amount,
+          payment_date: todayIso(),
+          method: "card",
+          reference: result.captureId,
+          notes: PAYPAL_NOTE,
+        },
+        extractDiscount(event.resource?.purchase_units?.[0]?.custom_id ?? result.customId),
+      );
     } catch (err) {
       // Same capture id already booked (a redelivery that raced the first):
       // already recorded, as for Stripe.
