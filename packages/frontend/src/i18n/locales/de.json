@@ -1892,7 +1892,6 @@
     "action_paid": "Rechnung bezahlt",
     "quote_accepted": "Angebot angenommen",
     "quote_rejected": "Angebot abgelehnt",
-    "action_voided": "Rechnung storniert",
     "action_completed": "Rechnung abgeschlossen",
     "action_viewed": "Rechnung vom Kunden angesehen",
     "action_portal_comment": "Neuer Portal-Kommentar",

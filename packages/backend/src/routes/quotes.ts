@@ -314,10 +314,12 @@ quotes.post("/:id/reject", requirePermission("invoices", "update"), (c) => {
 });
 
 quotes.post("/:id/duplicate", requirePermission("invoices", "create"), (c) => {
-  const quote = quoteService.duplicateQuote(c.req.param("id"));
+  const id = c.req.param("id");
+  const quote = quoteService.duplicateQuote(id);
   if (!quote) {
     return c.json({ success: false, error: "Quote not found" }, 404);
   }
+  logQuoteActivity(c, "created", quote, { duplicated_from: id });
   return c.json({ success: true, data: quote }, 201);
 });
 

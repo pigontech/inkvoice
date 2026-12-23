@@ -1892,7 +1892,6 @@
     "action_paid": "Factura pagada",
     "quote_accepted": "Presupuesto aceptado",
     "quote_rejected": "Presupuesto rechazado",
-    "action_voided": "Factura anulada",
     "action_completed": "Factura completada",
     "action_viewed": "Factura vista por el cliente",
     "action_portal_comment": "Nuevo comentario en el portal",

@@ -83,6 +83,23 @@ invoices.use("/:id/*", notInTrash("invoices"));
 /** The signed-in user, as the activity log names them. */
 const signedIn = (c: Context): PaidBy => ({ id: c.get("userId"), name: c.get("user")?.username });
 
+/** Records what the signed-in user did with an invoice, mirroring the quote routes. */
+function logInvoiceActivity(
+  c: Context,
+  action: string,
+  invoice: { id: string; invoice_number: string },
+  extraMetadata?: Record<string, unknown>,
+) {
+  logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    action,
+    resource_type: "invoice",
+    resource_id: invoice.id,
+    metadata: { invoice_number: invoice.invoice_number, ...extraMetadata },
+  });
+}
+
 /**
  * Whether to email the customer that their payment arrived. Left out, the
  * workspace's setting decides. Asking for it needs what sending an invoice does.
@@ -239,6 +256,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
       } else if (parsed.action === "mark-sent") {
         const result = invoiceService.markSent(id, signedIn(c));
         if (result) {
+          logInvoiceActivity(c, "sent", result);
           succeeded++;
         } else {
           errors.push({ id, reason: "Invoice not found or cannot be marked sent" });
@@ -246,6 +264,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
       } else if (parsed.action === "void") {
         const result = invoiceService.voidInvoice(id);
         if (result) {
+          logInvoiceActivity(c, "voided", result);
           succeeded++;
         } else {
           errors.push({ id, reason: "Invoice not found or already voided" });
@@ -732,14 +751,7 @@ invoices.post("/:id/void", requirePermission("invoices", "void"), async (c) => {
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found or cannot be voided" }, 400);
   }
-  logActivity({
-    user_id: c.get("userId"),
-    user_name: c.get("user")?.username,
-    action: "voided",
-    resource_type: "invoice",
-    resource_id: invoice.id,
-    metadata: { invoice_number: invoice.invoice_number },
-  });
+  logInvoiceActivity(c, "voided", invoice);
   // Fire-and-forget — webhook failures must not block the user response.
   void dispatchEvent("invoice.voided", {
     invoice_id: invoice.id,
@@ -829,14 +841,7 @@ invoices.post("/:id/mark-sent", requirePermission("invoices", "update"), async (
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found or cannot be marked sent" }, 404);
   }
-  logActivity({
-    user_id: c.get("userId"),
-    user_name: c.get("user")?.username,
-    action: "sent",
-    resource_type: "invoice",
-    resource_id: invoice.id,
-    metadata: { invoice_number: invoice.invoice_number },
-  });
+  logInvoiceActivity(c, "sent", invoice);
   void dispatchEvent("invoice.sent", {
     invoice_id: invoice.id,
     invoice_number: invoice.invoice_number,
@@ -855,14 +860,24 @@ invoices.post("/:id/duplicate", requirePermission("invoices", "create"), (c) => 
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found" }, 404);
   }
+  logInvoiceActivity(c, "created", invoice, { duplicated_from: id });
   return c.json({ success: true, data: invoice }, 201);
 });
 
 invoices.post("/:id/duplicate-as-quote", requirePermission("invoices", "create"), (c) => {
-  const result = quoteService.createQuoteFromInvoice(c.req.param("id"));
+  const id = c.req.param("id");
+  const result = quoteService.createQuoteFromInvoice(id);
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
+  logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    action: "created",
+    resource_type: "quote",
+    resource_id: result.data.id,
+    metadata: { quote_number: result.data.quote_number, duplicated_from: id },
+  });
   return c.json({ success: true, data: result.data }, 201);
 });
 

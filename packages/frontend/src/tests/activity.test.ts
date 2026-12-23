@@ -42,7 +42,8 @@ function loggedPairs(): string[] {
   const pairs = new Set<string>();
   for (const file of files) {
     const source = readFileSync(join(root, file), "utf8");
-    for (const call of source.split("logActivity({").slice(1)) {
+    for (const rest of source.split("logActivity({").slice(1)) {
+      const [call] = rest.split("});");
       const resource = /resource_type: "(\w+)"/.exec(call)?.[1];
       const value = /^\s*action: ([^\n]+)/m.exec(call)?.[1] ?? "";
       for (const [, action] of value.matchAll(/"(\w+)"/g)) {
@@ -69,6 +70,7 @@ const PASSED_ON = [
   ...["written_off", "write_off_undone", "refund_undone"].map((a) => `invoice_${a}`),
   ...["disputed", "dispute_note_changed", "dispute_removed"].map((a) => `invoice_${a}`),
   ...["updated", "trashed", "restored", "deleted"].map((a) => `invoice_${a}`),
+  ...["created", "sent", "voided"].map((a) => `invoice_${a}`),
 ];
 
 describe("the activity log", () => {

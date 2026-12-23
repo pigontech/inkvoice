@@ -1893,7 +1893,6 @@
     "action_paid": "Fatura ödendi",
     "quote_accepted": "Teklif kabul edildi",
     "quote_rejected": "Teklif reddedildi",
-    "action_voided": "Fatura iptal edildi",
     "action_completed": "Fatura tamamlandı",
     "action_portal_comment": "Yeni portal yorumu",
     "action_create_credit_note": "Alacak dekontu oluşturuldu",

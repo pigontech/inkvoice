@@ -189,6 +189,39 @@ describe("activity logging for invoices, settings and e-invoices", () => {
     }
   });
 
+  test("who marked an invoice as sent, voided or duplicated it, one or several", async () => {
+    const [one, two] = [await newInvoice(), await newInvoice()];
+    later();
+    await authedJson("POST", `${one.path}/mark-sent`);
+    await authedJson("POST", "/api/v1/invoices/batch", { action: "mark-sent", ids: [two.id] });
+    later();
+    await authedJson("POST", `${one.path}/void`);
+    await authedJson("POST", "/api/v1/invoices/batch", { action: "void", ids: [two.id] });
+    for (const { id, path } of [one, two]) {
+      const { data } = (await (await authedJson("GET", path)).json()) as any;
+      const log = (await documentLog("invoice", id)).slice(1);
+      expect(log.map((e) => [e.action, e.user_name, e.metadata.invoice_number])).toEqual([
+        ["sent", "admin", data.invoice_number],
+        ["voided", "admin", data.invoice_number],
+      ]);
+    }
+
+    const quote = await authedJson("POST", `${one.path}/duplicate-as-quote`);
+    const { id: quoteId } = ((await quote.json()) as any).data;
+    for (const [type, path, from] of [
+      ["invoice", `${one.path}/duplicate`, one.id],
+      ["quote", `/api/v1/quotes/${quoteId}/duplicate`, quoteId],
+    ]) {
+      const { id } = ((await (await authedJson("POST", path)).json()) as any).data;
+      expect(await documentLog(type, id)).toMatchObject([
+        { action: "created", user_name: "admin", metadata: { duplicated_from: from } },
+      ]);
+    }
+    expect(await documentLog("quote", quoteId)).toMatchObject([
+      { action: "created", user_name: "admin", metadata: { duplicated_from: one.id } },
+    ]);
+  });
+
   test("the trash emptied in one go names who did it for each invoice", async () => {
     const one = await newInvoice();
     const two = await newInvoice();

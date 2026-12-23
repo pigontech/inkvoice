@@ -1892,7 +1892,6 @@
     "action_paid": "Invoice paid",
     "quote_accepted": "Quote accepted",
     "quote_rejected": "Quote rejected",
-    "action_voided": "Invoice voided",
     "action_completed": "Invoice completed",
     "action_viewed": "Invoice viewed by client",
     "action_portal_comment": "New portal comment",

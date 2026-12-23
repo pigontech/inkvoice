@@ -9,7 +9,6 @@ export const NOTIFICATION_ACTIONS = [
   "paid",
   "accepted",
   "rejected",
-  "voided",
   "completed",
   "viewed",
   "portal_comment",
