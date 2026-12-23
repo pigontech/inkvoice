@@ -94,7 +94,7 @@ When a customer pays several invoices with one transfer or cheque, tick the invo
 
 - The invoices must be open (sent, partly paid or overdue), belong to one customer and be in one currency. The button is greyed out, with the reason in its tooltip, when the selection does not fit.
 - Each invoice gets its own payment, so each shows in its payment history and settles on its own. The payments share one id, and every invoice's history says which others the payment also covered.
-- Deleting one of them deletes the whole payment from every invoice it covered, so no money is left without an invoice.
+- Deleting one of them deletes the whole payment from every invoice it covered, so no money is left without an invoice. While one of these invoices is in the trash, restore it first.
 - While an invoice offers an [early payment discount](./invoices.md#early-payment-discount-skonto), the dialog says what settles it and until when. A share of exactly that amount, in time, settles the invoice with the discount. To record such an amount without the discount, use **Record payment** on the invoice itself.
 - The box in the dialog decides whether the customer gets a [confirmation email](#payment-confirmations) for each invoice.
 

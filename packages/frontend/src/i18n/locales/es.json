@@ -2694,7 +2694,8 @@
     "recorded": "Pago registrado para varias facturas",
     "also_covers": "Parte de un pago de {{total}} que también cubrió {{invoices}}",
     "delete_description": "Este pago de {{total}} también cubrió {{invoices}}. Al eliminarlo se quita también de esas facturas y se recalcula su estado.",
-    "delete_from_all": "Eliminar de todas las facturas"
+    "delete_from_all": "Eliminar de todas las facturas",
+    "in_trash": "Este pago también cubre {{number}}, que está en la papelera. Restáurela primero."
   },
   "custom_fields": {
     "title": "Campos personalizados",

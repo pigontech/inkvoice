@@ -2694,7 +2694,8 @@
     "recorded": "Paiement enregistré pour plusieurs factures",
     "also_covers": "Fait partie d'un paiement de {{total}} qui couvrait aussi {{invoices}}",
     "delete_description": "Ce paiement de {{total}} couvrait aussi {{invoices}}. Le supprimer le retire aussi de ces factures et leur statut est recalculé.",
-    "delete_from_all": "Supprimer de toutes les factures"
+    "delete_from_all": "Supprimer de toutes les factures",
+    "in_trash": "Ce paiement couvre aussi {{number}}, qui est dans la corbeille. Restaurez d'abord cette facture."
   },
   "custom_fields": {
     "title": "Champs personnalisés",

@@ -2694,7 +2694,8 @@
     "recorded": "Zahlung für mehrere Rechnungen erfasst",
     "also_covers": "Teil einer Zahlung über {{total}}, die auch {{invoices}} abdeckte",
     "delete_description": "Diese Zahlung über {{total}} deckte auch {{invoices}} ab. Beim Löschen wird sie auch von diesen Rechnungen entfernt und deren Status neu berechnet.",
-    "delete_from_all": "Von allen Rechnungen löschen"
+    "delete_from_all": "Von allen Rechnungen löschen",
+    "in_trash": "Diese Zahlung deckt auch {{number}} ab. Der Beleg liegt im Papierkorb. Stellen Sie ihn zuerst wieder her."
   },
   "custom_fields": {
     "title": "Eigene Felder",

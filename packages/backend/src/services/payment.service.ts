@@ -8,6 +8,7 @@ import {
   isWithinCashDiscountWindow,
 } from "../utils/cash-discount";
 import { round2 } from "../utils/currency";
+import { HttpError } from "../utils/http-error";
 import { openStatus } from "../utils/invoice-status";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
@@ -583,7 +584,8 @@ export function logPayment(
 /**
  * Deletes a payment. One that covered several invoices goes from all of them
  * at once: there is nowhere for the money of the other rows to go, so removing
- * a single share would leave the books out of balance.
+ * a single share would leave the books out of balance. An invoice in the trash
+ * doesn't change, so while one of them is there the payment stays.
  */
 export function deletePayment(
   invoiceId: string,
@@ -600,6 +602,21 @@ export function deletePayment(
         .query("SELECT * FROM payments WHERE payment_group_id = ? ORDER BY rowid")
         .all(payment.payment_group_id) as Payment[])
     : [payment];
+  const trashed = db
+    .query(
+      `SELECT i.invoice_number FROM payments p JOIN invoices i ON i.id = p.invoice_id
+       WHERE p.payment_group_id = ? AND i.deleted_at IS NOT NULL LIMIT 1`,
+    )
+    .get(payment.payment_group_id) as { invoice_number: string } | null;
+  if (trashed) {
+    throw new HttpError(
+      409,
+      `This payment also covers ${trashed.invoice_number}, which is in the trash. Restore it first.`,
+      undefined,
+      "PAYMENT_IN_TRASH",
+      trashed,
+    );
+  }
   db.transaction(() => deleted.forEach(removePayment))();
   return { success: true, invoiceId: payment.invoice_id, deleted };
 }

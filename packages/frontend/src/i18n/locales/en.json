@@ -2694,7 +2694,8 @@
     "recorded": "Payment recorded for several invoices",
     "also_covers": "Part of a {{total}} payment that also covered {{invoices}}",
     "delete_description": "This payment of {{total}} also covered {{invoices}}. Deleting it removes it from all of those invoices too, and their status is recalculated.",
-    "delete_from_all": "Delete from all invoices"
+    "delete_from_all": "Delete from all invoices",
+    "in_trash": "This payment also covers {{number}}, which is in the trash. Restore it first."
   },
   "custom_fields": {
     "title": "Custom fields",

@@ -1137,6 +1137,7 @@ invoices.post("/group-payments", requirePermission("invoices", "update"), async 
   if (!maySendConfirmation(c, send_confirmation)) {
     return c.json({ success: false, error: "Forbidden" }, 403);
   }
+  for (const { invoice_id } of data.allocations) refuseInTrash("invoices", invoice_id);
   const result = paymentService.recordGroupPayment(data, signedIn(c));
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);

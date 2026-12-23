@@ -176,11 +176,13 @@ test("no other route changes one either", async () => {
       return (await call("POST", "/invoices/consolidate", body)).status;
     },
     "POST /invoices/group-payments": async () => {
+      const { id } = createInvoice({ customer_id: customerId, ...base });
+      markSent(id);
       const body = {
         payment_date: "2026-11-03",
-        allocations: [{ invoice_id: invoice.id, amount: 1 }],
+        allocations: [invoice.id, id].map((invoice_id) => ({ invoice_id, amount: 1 })),
       };
-      return (await call("POST", "/invoices/group-payments", body)).status;
+      return (await call("POST", "/invoices/group-payments", body)).code;
     },
     "PUT /invoices/exchange-rate": async () => {
       getDb().run("UPDATE invoices SET currency = 'NOK' WHERE id = ?", [invoice.id]);
@@ -243,7 +245,7 @@ test("no other route changes one either", async () => {
   expect(answers).toEqual({
     "POST /invoices/batch": ["This invoice is in the trash. Restore it first."],
     "POST /invoices/consolidate": 404,
-    "POST /invoices/group-payments": 400,
+    "POST /invoices/group-payments": "IN_TRASH",
     "PUT /invoices/exchange-rate": 0,
     "POST /einvoices/:invoiceId/transmit": "IN_TRASH",
     "POST /einvoices/transmissions/:id/retry": "IN_TRASH",

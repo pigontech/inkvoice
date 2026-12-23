@@ -2694,7 +2694,8 @@
     "recorded": "Birden fazla fatura için ödeme kaydedildi",
     "also_covers": "{{invoices}} faturalarını da kapsayan {{total}} tutarlı bir ödemenin parçası",
     "delete_description": "{{total}} tutarındaki bu ödeme {{invoices}} faturalarını da kapsıyordu. Silmek, ödemeyi bu faturalardan da kaldırır ve durumları yeniden hesaplanır.",
-    "delete_from_all": "Tüm faturalardan sil"
+    "delete_from_all": "Tüm faturalardan sil",
+    "in_trash": "Bu ödeme, çöp kutusunda olan {{number}} faturasını da kapsıyor. Önce o faturayı geri yükleyin."
   },
   "custom_fields": {
     "title": "Özel alanlar",

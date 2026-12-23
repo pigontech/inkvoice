@@ -431,13 +431,20 @@ describe("what the rest of the app makes of it", () => {
     expect(await link.text()).not.toContain(other);
   });
 
-  test("deleting it also takes it off an invoice in the trash", () => {
+  test("it stays while one of its invoices is in the trash", async () => {
     const { a, b } = groupOfTwo();
     getDb().run("UPDATE invoices SET deleted_at = datetime('now') WHERE id = ?", [b]);
-    expect(deletePayment(a, listPayments(a)[0].id).success).toBe(true);
-    expect(listPayments(b)).toHaveLength(0);
-    const row = getDb().query("SELECT status, amount_paid FROM invoices WHERE id = ?").get(b);
-    expect(row).toEqual({ status: "sent", amount_paid: 0 });
+    const path = `/api/v1/invoices/${a}/payments/${listPayments(a)[0].id}`;
+    const refused = await call("DELETE", path);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      code: "PAYMENT_IN_TRASH",
+      data: { invoice_number: getInvoice(b)?.invoice_number ?? expect.any(String) },
+    });
+    expect([listPayments(a).length, listPayments(b).length]).toEqual([1, 1]);
+    getDb().run("UPDATE invoices SET deleted_at = NULL WHERE id = ?", [b]);
+    expect((await call("DELETE", path)).status).toBe(200);
+    expect([listPayments(a).length, listPayments(b).length]).toEqual([0, 0]);
   });
 
   test("with the other invoice deleted for good it is an ordinary payment", () => {
