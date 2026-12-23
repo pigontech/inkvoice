@@ -1595,25 +1595,27 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoices", "refunded_amount", "REAL NOT NULL DEFAULT 0");
       addColumnIfMissing(db, "invoices", "refunded_on", "TEXT");
 
-      // So the paid ones get what the customer had too much then: what their
-      // invoice did not need, as far as other credit notes did not pay it back
-      // and the customer did not use it on another invoice. The day is that of
-      // a payment on it, or the one it was marked as paid on.
+      // So the paid ones get what the customer had too much when they were marked
+      // as paid: what their invoice did not need, as far as other credit notes
+      // did not pay it back. Money and credit notes that came in later are still
+      // the customer's credit, and what was used on another invoice later did not
+      // go back. The day is that of a payment on the credit note, or the one it
+      // was marked as paid on.
       const notes = db
         .query(
-          `SELECT n.id, n.customer_id, o.id AS invoice_id, -n.total AS total,
-                  COALESCE(NULLIF(n.exchange_rate, 0), 1) AS rate,
-                  MAX(n.issue_date, date(COALESCE(
-                    (SELECT MAX(date(p.payment_date)) FROM payments p WHERE p.invoice_id = n.id),
-                    (SELECT MAX(a.created_at) FROM activity_log a
-                     WHERE a.resource_type = 'invoice' AND a.action = 'paid' AND a.resource_id = n.id),
-                    n.updated_at, n.issue_date))) AS day
-           FROM invoices n
-           LEFT JOIN invoices o ON o.id = n.reference_invoice_id
-             AND o.customer_id = n.customer_id AND o.deleted_at IS NULL AND o.status != 'voided'
-           WHERE n.type = 'credit_note' AND n.status IN ('paid', 'complete')
-             AND n.deleted_at IS NULL
-           ORDER BY n.issue_date, n.created_at, n.rowid`,
+          `SELECT *, MAX(issue_date, COALESCE(paid_on, date(moment))) AS day FROM (
+             SELECT n.id, n.customer_id, n.reference_invoice_id AS invoice_id, -n.total AS total,
+                    COALESCE(NULLIF(n.exchange_rate, 0), 1) AS rate, n.issue_date, n.rowid AS position,
+                    (SELECT MAX(date(p.payment_date)) FROM payments p WHERE p.invoice_id = n.id) AS paid_on,
+                    MAX(datetime(n.created_at), datetime(COALESCE(
+                      (SELECT MAX(a.created_at) FROM activity_log a
+                       WHERE a.resource_type = 'invoice' AND a.action = 'paid' AND a.resource_id = n.id),
+                      (SELECT MAX(p.created_at) FROM payments p WHERE p.invoice_id = n.id),
+                      n.updated_at))) AS moment
+             FROM invoices n
+             WHERE n.type = 'credit_note' AND n.status IN ('paid', 'complete')
+               AND n.deleted_at IS NULL)
+           ORDER BY moment, issue_date, position`,
         )
         .all() as {
         id: string;
@@ -1621,55 +1623,116 @@ const MIGRATIONS: Migration[] = [
         invoice_id: string | null;
         total: number;
         rate: number;
-        day: string | null;
+        moment: string;
+        day: string;
       }[];
-
-      /** What each invoice has too much, in its own currency. */
-      const tooMuch = new Map<string, number>();
-      /** The credit each customer has not used, in the base currency. */
-      const free = new Map<string, number>();
-      const documents = db.query(
-        `SELECT i.id, i.type, COALESCE(NULLIF(i.exchange_rate, 0), 1) AS rate,
-                IIF(i.type = 'credit_note', -i.total,
-                  COALESCE(i.amount_paid, 0) + COALESCE(i.cash_discount_applied, 0)
-                  + IIF(i.write_off_kind = 'small_difference', i.written_off_amount, 0)
-                  + (SELECT COALESCE(SUM(-cn.total), 0) FROM invoices cn
-                     WHERE cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
-                       AND cn.status NOT IN ('draft', 'voided') AND cn.deleted_at IS NULL)
-                  - i.total) AS credit,
-                (SELECT COALESCE(SUM(p.amount), 0) FROM payments p
-                 WHERE p.invoice_id = i.id AND p.method = 'credit' AND i.type IS NOT 'credit_note') AS used
-         FROM invoices i
-         LEFT JOIN invoices o ON o.id = i.reference_invoice_id
-           AND o.customer_id = i.customer_id AND o.deleted_at IS NULL AND o.status != 'voided'
-         WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status NOT IN ('draft', 'voided')
-           AND (i.type IS NOT 'credit_note' OR o.id IS NULL)`,
-      );
-      for (const customerId of new Set(notes.map((note) => note.customer_id))) {
-        let credit = 0;
-        for (const doc of documents.all(customerId) as {
-          id: string;
-          rate: number;
-          credit: number;
-          used: number;
-        }[]) {
-          tooMuch.set(doc.id, doc.credit);
-          credit += (Math.max(0, doc.credit) - doc.used) * doc.rate;
-        }
-        free.set(customerId, credit);
-      }
-
       const save = db.query(
         "UPDATE invoices SET refunded_amount = ?, refunded_on = ? WHERE id = ?",
       );
-      for (const { id, customer_id, invoice_id, total, rate, day } of notes) {
-        const rest = invoice_id ? (tooMuch.get(invoice_id) ?? 0) : total;
-        const credit = free.get(customer_id) ?? 0;
-        const amount = Math.round(Math.min(total, rest, credit / rate) * 100) / 100;
-        if (!(amount > 0)) continue;
-        save.run(amount, day, id);
-        if (invoice_id) tooMuch.set(invoice_id, rest - amount);
-        free.set(customer_id, credit - amount * rate);
+      for (const [customerId, itsNotes] of Map.groupBy(notes, (note) => note.customer_id)) {
+        // A voided document counts until it was voided, which is not always in the log.
+        const documents = db
+          .query(
+            `SELECT i.id, i.type, i.reference_invoice_id AS invoice_id, i.total,
+                    COALESCE(NULLIF(i.exchange_rate, 0), 1) AS rate,
+                    COALESCE(i.cash_discount_applied, 0) AS discount,
+                    IIF(i.write_off_kind = 'small_difference', i.written_off_amount, 0) AS difference,
+                    i.written_off_at, datetime(i.created_at) AS since, datetime(i.deleted_at) AS deleted,
+                    IIF(i.status = 'voided', datetime(COALESCE(
+                      (SELECT MAX(a.created_at) FROM activity_log a
+                       WHERE a.resource_type = 'invoice' AND a.action = 'voided' AND a.resource_id = i.id),
+                      i.updated_at)), NULL) AS voided
+             FROM invoices i WHERE i.customer_id = ? AND i.status != 'draft'`,
+          )
+          .all(customerId) as {
+          id: string;
+          type: string | null;
+          invoice_id: string | null;
+          total: number;
+          rate: number;
+          discount: number;
+          difference: number;
+          written_off_at: string | null;
+          since: string | null;
+          deleted: string | null;
+          voided: string | null;
+        }[];
+        const payments = db
+          .query(
+            `SELECT p.invoice_id, p.amount, p.method IS 'credit' AS by_credit, datetime(p.created_at) AS since
+             FROM payments p JOIN invoices i ON i.id = p.invoice_id
+             WHERE i.customer_id = ? AND i.type IS NOT 'credit_note'
+             ORDER BY p.payment_date, p.rowid`,
+          )
+          .all(customerId) as {
+          invoice_id: string;
+          amount: number;
+          by_credit: number;
+          since: string | null;
+        }[];
+        const until = (at: string | null, moment: string) => at !== null && at <= moment;
+
+        /** What each invoice had too much at a moment, all credit there was, and what was used of it. */
+        const at = (moment: string) => {
+          const there = documents.filter(
+            (doc) =>
+              (doc.since === null || until(doc.since, moment)) &&
+              !until(doc.deleted, moment) &&
+              !until(doc.voided, moment),
+          );
+          const invoices = new Map(
+            there
+              .filter((doc) => doc.type !== "credit_note")
+              .map((doc) => [doc.id, { ...doc, paid: 0, credited: 0, discounted: false }]),
+          );
+          let credit = 0;
+          let used = 0;
+          for (const doc of there) {
+            if (doc.type !== "credit_note") continue;
+            const invoice = invoices.get(doc.invoice_id ?? "");
+            if (invoice) invoice.credited -= doc.total;
+            else credit -= doc.total * doc.rate;
+          }
+          for (const payment of payments) {
+            const invoice = invoices.get(payment.invoice_id);
+            if (!invoice) continue;
+            // The early-payment discount came with the latest payment.
+            invoice.discounted = payment.since === null || until(payment.since, moment);
+            if (!invoice.discounted) continue;
+            invoice.paid += payment.amount;
+            if (payment.by_credit) used += payment.amount * invoice.rate;
+          }
+          const tooMuch = new Map<string, number>();
+          for (const { id, total, rate, paid, credited, ...invoice } of invoices.values()) {
+            const settled =
+              paid +
+              credited +
+              (invoice.discounted ? invoice.discount : 0) +
+              (until(invoice.written_off_at, moment) ? invoice.difference : 0);
+            tooMuch.set(id, settled - total);
+            credit += Math.max(0, settled - total) * rate;
+          }
+          return { tooMuch, credit, used };
+        };
+
+        const now = at("9999");
+        /** What the credit notes before paid back, by their invoice and in all, the latter in the base currency. */
+        const wentBack = new Map<string, number>();
+        let allWentBack = 0;
+        for (const { id, invoice_id, total, rate, moment, day } of itsNotes) {
+          const then = at(moment);
+          // Credit used later is what came in later first.
+          const usedLater = now.used - then.used - Math.max(0, now.credit - then.credit);
+          const free = then.credit - then.used - Math.max(0, usedLater) - allWentBack;
+          const ofInvoice = invoice_id ? then.tooMuch.get(invoice_id) : undefined;
+          const before = (invoice_id && wentBack.get(invoice_id)) || 0;
+          const tooMuch = ofInvoice === undefined ? total : ofInvoice - before;
+          const amount = Math.round(Math.min(total, tooMuch, free / rate) * 100) / 100;
+          if (!(amount > 0)) continue;
+          save.run(amount, day, id);
+          if (invoice_id) wentBack.set(invoice_id, before + amount);
+          allWentBack += amount * rate;
+        }
       }
     },
   },
