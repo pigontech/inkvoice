@@ -49,14 +49,14 @@
       "screenshots": [],
       "latest": {
         "version": "1.1.0",
-        "min_app": "0.7.2",
+        "min_app": "0.8.0",
         "released": "2026-12-22",
         "changelog": "Can email each customer a payment confirmation, and takes credit notes off what is open."
       },
       "versions": [
         {
           "version": "1.1.0",
-          "min_app": "0.7.2",
+          "min_app": "0.8.0",
           "released": "2026-12-22",
           "changelog": "Can email each customer a payment confirmation, and takes credit notes off what is open."
         },
@@ -171,14 +171,14 @@
       "screenshots": [],
       "latest": {
         "version": "1.0.6",
-        "min_app": "0.7.2",
+        "min_app": "0.8.0",
         "released": "2026-12-22",
         "changelog": "Time billed on drafts that you merge stays billed on the merged invoice."
       },
       "versions": [
         {
           "version": "1.0.6",
-          "min_app": "0.7.2",
+          "min_app": "0.8.0",
           "released": "2026-12-22",
           "changelog": "Time billed on drafts that you merge stays billed on the merged invoice."
         },
