@@ -144,7 +144,8 @@ function TemplateFields({
           ref={bodyRef}
           value={settings[bodyKey] || ""}
           onChange={(e) => onChange(bodyKey, e.target.value)}
-          rows={8}
+          // The longest built-in text, for browsers that do not size the field to it.
+          rows={14}
           className="font-mono text-xs"
           placeholder={builtIn?.body}
         />
