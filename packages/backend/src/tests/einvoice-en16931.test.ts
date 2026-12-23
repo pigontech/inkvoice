@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { inflateSync } from "node:zlib";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef } from "pdf-lib";
 import { buildEinvoicePdf, discountText } from "../services/einvoice-pdf.service";
-import { validateEinvoice } from "../services/einvoice-validator.service";
+import { refusalIssue, validateEinvoice } from "../services/einvoice-validator.service";
 import { en16931Category, esc, prepareEn16931 } from "../xml/en16931";
 import { FacturxZugferdProfile } from "../xml/profiles/facturx-zugferd";
 import { FatturaPaProfile } from "../xml/profiles/fatturapa";
@@ -550,6 +550,38 @@ describe("validator", () => {
       total: 109,
     });
     expect(validateEinvoice(data).map((i) => i.code)).toContain("en16931_totals");
+  });
+
+  test("VAT that is 1.00 off its rate gets no e-invoice; FatturaPA allows a cent", () => {
+    const off = (tax: number, type: "invoice" | "credit_note" = "invoice") => {
+      const sign = type === "invoice" ? 1 : -1;
+      const items = [
+        line({ unit_price: sign * 500, line_total: sign * 500, tax_amount: sign * tax }),
+      ];
+      return invoice({
+        type,
+        items,
+        subtotal: sign * 500,
+        tax_total: sign * tax,
+        total: sign * (500 + tax),
+      });
+    };
+    expect(refusalIssue(off(95.99))).toBeNull();
+    expect(refusalIssue(off(96))?.code).toBe("vat_rounding");
+    expect(refusalIssue(off(94))?.params).toEqual({
+      rate: "19",
+      stated: "94.00",
+      expected: "95.00",
+    });
+    expect(refusalIssue(off(96, "credit_note"))?.code).toBe("vat_rounding_credit_note");
+    expect(refusalIssue(off(95.01), "fatturapa")).toBeNull();
+    expect(refusalIssue(off(95.02), "fatturapa")?.message).toContain("0.02 or more");
+  });
+
+  test("a cent of imported VAT never lands on a 0 % rate", () => {
+    const zero = line({ tax_rate: 0, tax_amount: 0, tax_category_code: "Z" });
+    const data = invoice({ items: [zero], tax_total: 0.01, total: 100.01 });
+    expect(prepareEn16931(data).groups[0].tax).toBe(0);
   });
 
   test("a seller without USt-IdNr and Steuernummer is an error", () => {

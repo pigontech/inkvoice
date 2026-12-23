@@ -182,13 +182,16 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
     });
   });
 
-  // Keep the XML's VAT total equal to the stored invoice total. Per-group
-  // rounding can differ from the stored total by a cent or two; EN 16931
-  // allows each group's VAT to deviate by less than one unit (BR-CO-17).
+  // Keep the XML's VAT total equal to the stored one, which the customer sees:
+  // an imported total, or a rate split over two categories, can be a cent or
+  // two away. EN 16931 allows each group's VAT to deviate by less than one unit
+  // (BR-CO-17); an invoice that is further off gets no e-invoice (vatRoundingIssue).
+  // A 0 % group has no VAT at all (BR-Z-09).
   const storedTax = round2(data.tax_total * sign);
   const residue = round2(storedTax - groups.reduce((s, g) => s + g.tax, 0));
-  if (residue !== 0 && Math.abs(residue) <= 0.05 && groups.length > 0) {
-    const target = groups.reduce((a, b) => (Math.abs(b.tax) > Math.abs(a.tax) ? b : a));
+  const taxed = groups.filter((g) => g.rate !== 0);
+  if (residue !== 0 && Math.abs(residue) <= 0.05 && taxed.length > 0) {
+    const target = taxed.reduce((a, b) => (Math.abs(b.tax) > Math.abs(a.tax) ? b : a));
     target.tax = round2(target.tax + residue);
   }
 
