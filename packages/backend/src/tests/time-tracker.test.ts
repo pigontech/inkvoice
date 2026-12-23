@@ -145,6 +145,38 @@ describe("time-tracker entries and timer", () => {
     deleteEntry(alice, e.id);
   });
 
+  test("an entry for a day has no start time of its own", () => {
+    const e = createEntry(alice.userId, {
+      project_id: projectId,
+      entry_day: "2026-03-29",
+      duration_seconds: 5400,
+    });
+    expect(e.entry_day).toBe("2026-03-29");
+    expect(e.started_at).toBe("2026-03-29T12:00:00.000Z");
+    expect(e.ended_at).toBe("2026-03-29T13:30:00.000Z");
+    // Without a length it would be a running timer.
+    expect(() =>
+      createEntry(alice.userId, { project_id: projectId, entry_day: "2026-03-29" }),
+    ).toThrow("needs a duration");
+    expect(() => createEntry(alice.userId, { project_id: projectId })).toThrow("start or a day");
+
+    // A client that doesn't know the column sends the stored start back.
+    const longer = updateEntry(alice, e.id, {
+      started_at: "2026-03-29T12:00:00.000Z",
+      duration_seconds: 7200,
+    });
+    expect(longer?.entry_day).toBe("2026-03-29");
+    expect(longer?.ended_at).toBe("2026-03-29T14:00:00.000Z");
+    const moved = updateEntry(alice, e.id, { entry_day: "2026-03-30" });
+    expect(moved?.started_at).toBe("2026-03-30T12:00:00.000Z");
+    expect(moved?.duration_seconds).toBe(7200);
+    // With a start time it is an entry like any other.
+    const timed = updateEntry(alice, e.id, { started_at: "2026-03-30T08:15:00.000Z" });
+    expect(timed?.entry_day).toBeNull();
+    expect(timed?.ended_at).toBe("2026-03-30T10:15:00.000Z");
+    deleteEntry(alice, e.id);
+  });
+
   test("timer start/stop rounds are per user", () => {
     const t = startTimer(alice.userId, { project_id: projectId });
     expect(t.ended_at).toBeNull();

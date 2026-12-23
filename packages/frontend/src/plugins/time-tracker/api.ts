@@ -24,6 +24,8 @@ export interface TtTimeEntry {
   started_at: string;
   ended_at: string | null;
   duration_seconds: number | null;
+  /** YYYY-MM-DD for an entry that has a day and no start time, else null. */
+  entry_day: string | null;
   rate: number | null;
   billable: number;
   is_billed: number;
@@ -64,9 +66,12 @@ export interface EntryFilters {
 export interface EntryInput {
   project_id: string;
   description?: string | null;
-  started_at: string;
+  /** Needed unless `entry_day` is given. */
+  started_at?: string;
   ended_at?: string | null;
   duration_seconds?: number | null;
+  /** The day (YYYY-MM-DD) of an entry without a start time. Needs a length. */
+  entry_day?: string | null;
   rate?: number | null;
   billable?: boolean;
 }

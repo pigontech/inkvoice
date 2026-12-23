@@ -58,6 +58,8 @@ export interface TtTimeEntry {
   started_at: string;
   ended_at: string | null;
   duration_seconds: number | null;
+  /** YYYY-MM-DD for an entry that has a day and no start time, else null. */
+  entry_day: string | null;
   rate: number | null;
   billable: number;
   is_billed: number;
@@ -200,11 +202,19 @@ export function getEntry(id: string): TtTimeEntry | null {
 export interface ManualEntryInput {
   project_id: string;
   description?: string | null;
-  started_at: string;
+  /** Needed unless `entry_day` is given. */
+  started_at?: string;
   ended_at?: string | null;
   duration_seconds?: number | null;
+  /** The day (YYYY-MM-DD) of an entry without a start time. Needs a length. */
+  entry_day?: string | null;
   rate?: number | null;
   billable?: boolean;
+}
+
+/** The start stored for an entry that has only a day: noon UTC. */
+export function startOfDayEntry(day: string): string {
+  return `${day}T12:00:00.000Z`;
 }
 
 /** Normalize ended_at/duration: derive whichever is missing from the other. */
@@ -232,23 +242,30 @@ export function createEntry(userId: string, input: ManualEntryInput): TtTimeEntr
   const project = getProject(input.project_id);
   if (!project) throw new Error("Project not found");
   const id = crypto.randomUUID().replace(/-/g, "");
+  const day = input.entry_day ?? null;
+  // Without an end it would count as a running timer.
+  if (day && input.duration_seconds == null) throw new Error("An entry for a day needs a duration");
+  const startedAt = day ? startOfDayEntry(day) : input.started_at;
+  if (!startedAt) throw new Error("An entry needs a start or a day");
   const { ended_at, duration_seconds } = normalizeDuration(
-    input.started_at,
-    input.ended_at,
+    startedAt,
+    day ? null : input.ended_at,
     input.duration_seconds,
   );
   const billable = input.billable !== undefined ? (input.billable ? 1 : 0) : project.billable;
   db.run(
     `INSERT INTO tt_time_entries
-       (id, project_id, description, started_at, ended_at, duration_seconds, rate, billable, user_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, project_id, description, started_at, ended_at, duration_seconds, entry_day, rate,
+        billable, user_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.project_id,
       input.description ?? null,
-      input.started_at,
+      startedAt,
       ended_at,
       duration_seconds,
+      day,
       input.rate ?? null,
       billable,
       userId,
@@ -263,6 +280,7 @@ export interface EntryUpdateInput {
   started_at?: string;
   ended_at?: string | null;
   duration_seconds?: number | null;
+  entry_day?: string | null;
   rate?: number | null;
   billable?: boolean;
 }
@@ -274,7 +292,14 @@ export function updateEntry(actor: Actor, id: string, input: EntryUpdateInput): 
   const blocked = editGuard?.({ entry: existing, actor });
   if (blocked) throw new Error(blocked);
   const db = getDb();
-  const startedAt = input.started_at ?? existing.started_at;
+  const startedAt = input.entry_day
+    ? startOfDayEntry(input.entry_day)
+    : (input.started_at ?? existing.started_at);
+  // A start of its own, or null, ends "only a day". A client that doesn't know
+  // the column sends the stored start back, and the entry stays on its day.
+  let entryDay = existing.entry_day;
+  if (input.entry_day !== undefined) entryDay = input.entry_day;
+  else if (startedAt !== existing.started_at) entryDay = null;
   let { ended_at, duration_seconds } = existing;
   if (input.ended_at !== undefined) {
     // An end that is given wins; the length follows it unless one is given too.
@@ -299,10 +324,12 @@ export function updateEntry(actor: Actor, id: string, input: EntryUpdateInput): 
       existing.duration_seconds,
     ));
   }
+  if (entryDay && duration_seconds == null) throw new Error("An entry for a day needs a duration");
   db.run(
     `UPDATE tt_time_entries
        SET project_id = ?, description = ?, started_at = ?, ended_at = ?,
-           duration_seconds = ?, rate = ?, billable = ?, updated_at = datetime('now')
+           duration_seconds = ?, entry_day = ?, rate = ?, billable = ?,
+           updated_at = datetime('now')
      WHERE id = ?`,
     [
       input.project_id ?? existing.project_id,
@@ -310,6 +337,7 @@ export function updateEntry(actor: Actor, id: string, input: EntryUpdateInput): 
       startedAt,
       ended_at,
       duration_seconds,
+      entryDay,
       input.rate !== undefined ? input.rate : existing.rate,
       input.billable !== undefined ? (input.billable ? 1 : 0) : existing.billable,
       id,

@@ -73,9 +73,11 @@ routes.delete("/projects/:id", (c) => {
 const entrySchema = z.object({
   project_id: z.string().min(1),
   description: z.string().nullable().optional(),
-  started_at: z.string().min(1),
+  // The start, or the day (YYYY-MM-DD) of an entry without one.
+  started_at: z.string().min(1).optional(),
   ended_at: z.string().nullable().optional(),
   duration_seconds: z.number().int().nonnegative().nullable().optional(),
+  entry_day: z.iso.date().nullable().optional(),
   rate: z.number().nonnegative().nullable().optional(),
   billable: z.boolean().optional(),
 });
