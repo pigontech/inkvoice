@@ -315,7 +315,8 @@ line is worded in the language of the invoice, else of the customer, else of you
 setting.
 
 The fee stays on the invoice that was paid late: a duplicate, a quote made from it and the
-invoices of a [recurring schedule](./recurring.md) are without it.
+invoices of a [recurring schedule](./recurring.md) are without it. Version 0.7.1 and older copied the
+fee too. Such a copied fee counts as an ordinary line, also in the template invoice of a schedule.
 
 ## Early Payment Discount (Skonto)
 
