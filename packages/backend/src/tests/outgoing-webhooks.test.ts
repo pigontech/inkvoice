@@ -220,7 +220,7 @@ describe("dispatchEvent", () => {
     }
   });
 
-  test("retryDelivery fires again and creates a new row", async () => {
+  test("retryDelivery sends the same delivery again", async () => {
     const realFetch = global.fetch;
     global.fetch = mock(async () => new Response("ok", { status: 200 })) as unknown as typeof fetch;
 
@@ -240,8 +240,8 @@ describe("dispatchEvent", () => {
       expect(retried).not.toBeNull();
       expect(retried?.attempt_count).toBe(2);
 
-      const after = listDeliveries(wh.id);
-      expect(after.length).toBe(2);
+      expect(retried?.payload).toBe(original.payload);
+      expect(listDeliveries(wh.id)).toEqual([retried!]);
     } finally {
       global.fetch = realFetch;
     }
@@ -303,7 +303,8 @@ describe("invoice.created, invoice.sent and invoice.voided", () => {
       await Bun.sleep(1);
       expect(atOnce--).toBe(1);
       const { event, data } = JSON.parse(init?.body as string);
-      sent.push({ event, data });
+      const { action: _, ...about } = data;
+      sent.push({ event, data: about });
       return new Response("ok", { status: 200 });
     }) as unknown as typeof fetch;
 

@@ -16,8 +16,7 @@ export const BY_SYSTEM: PaidBy = { name: "System" };
 
 /**
  * Tells the bell and the `invoice.paid` webhook about invoices that were open
- * before and are paid now. The webhooks go out in the background, one after
- * the other.
+ * before and are paid now. The webhooks go out in the background.
  */
 export function invoicesPaid(invoiceIds: string[], by: PaidBy): void {
   const paid = invoiceIds.map(paidInvoice).filter((invoice) => invoice !== null);
@@ -33,9 +32,9 @@ export function invoicesPaid(invoiceIds: string[], by: PaidBy): void {
       metadata: { invoice_number: invoice.invoice_number },
     });
   }
-  inBackground(async () => {
-    for (const invoice of paid) await dispatchEvent("invoice.paid", { ...invoice });
-  });
+  inBackground(() =>
+    Promise.all(paid.map((invoice) => dispatchEvent("invoice.paid", { ...invoice }))),
+  );
 }
 
 /** The invoice as the `invoice.paid` webhook sends it. */

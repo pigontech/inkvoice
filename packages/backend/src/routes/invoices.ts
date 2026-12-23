@@ -121,25 +121,27 @@ const batchError = (id: string, { message, code, data }: HttpError) => ({
 
 /**
  * Tells the webhooks about invoices that were just created, sent or voided, one
- * event for each. They go out in the background, one after the other.
+ * event for each. They go out in the background.
  */
 function tellWebhooks(
   event: "invoice.created" | "invoice.sent" | "invoice.voided",
   changed: InvoiceWithItems[],
   extra?: Record<string, unknown>,
 ) {
-  inBackground(async () => {
-    for (const { id, invoice_number, total, currency, customer } of changed) {
-      await dispatchEvent(event, {
-        invoice_id: id,
-        invoice_number,
-        ...(event === "invoice.created"
-          ? { total, currency }
-          : { customer_name: customer?.name ?? null }),
-        ...extra,
-      });
-    }
-  });
+  inBackground(() =>
+    Promise.all(
+      changed.map(({ id, invoice_number, total, currency, customer }) =>
+        dispatchEvent(event, {
+          invoice_id: id,
+          invoice_number,
+          ...(event === "invoice.created"
+            ? { total, currency }
+            : { customer_name: customer?.name ?? null }),
+          ...extra,
+        }),
+      ),
+    ),
+  );
 }
 
 /**

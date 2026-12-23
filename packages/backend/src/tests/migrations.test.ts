@@ -5,7 +5,9 @@ import { unlinkSync } from "node:fs";
 import { dbStorage } from "../database/connection";
 import {
   LATEST_MIGRATION_VERSION,
+  MIGRATIONS,
   runMigrations,
+  schemaAtVersion,
   setMigrationBackupsEnabled,
 } from "../database/migrations";
 import { logger } from "../utils/logger";
@@ -66,13 +68,13 @@ describe("schema migration runner", () => {
       version: number;
       name: string;
     }[];
-    expect(rows.length).toBe(LATEST_MIGRATION_VERSION);
+    expect(rows.length).toBe(MIGRATIONS.length);
     expect(rows[0].version).toBe(1);
     expect(rows[rows.length - 1].version).toBe(LATEST_MIGRATION_VERSION);
 
     // Versions are strictly increasing.
     for (let i = 1; i < rows.length; i++) {
-      expect(rows[i].version).toBe(rows[i - 1].version + 1);
+      expect(rows[i].version).toBeGreaterThan(rows[i - 1].version);
     }
 
     // applied_at is real (not "backfilled").
@@ -95,7 +97,7 @@ describe("schema migration runner", () => {
 
     expect(before.applied_at).toBe(after.applied_at);
     const count = db.query("SELECT COUNT(*) as c FROM schema_migrations").get() as { c: number };
-    expect(count.c).toBe(LATEST_MIGRATION_VERSION);
+    expect(count.c).toBe(MIGRATIONS.length);
   });
 
   test("creates expected core tables", () => {
@@ -155,7 +157,7 @@ describe("schema migration runner", () => {
     const rows = db
       .query("SELECT version, applied_at FROM schema_migrations ORDER BY version")
       .all() as { version: number; applied_at: string }[];
-    expect(rows.length).toBe(LATEST_MIGRATION_VERSION);
+    expect(rows.length).toBe(MIGRATIONS.length);
     expect(rows.every((r) => r.applied_at === "backfilled")).toBe(true);
 
     // Pre-existing data is preserved — backfill must not re-run migration #1.
@@ -172,12 +174,12 @@ describe("schema migration runner", () => {
     // what happens if a hypothetical version 11 migration ships.
     db.exec(`DELETE FROM schema_migrations WHERE version = ${LATEST_MIGRATION_VERSION}`);
     const before = db.query("SELECT COUNT(*) as c FROM schema_migrations").get() as { c: number };
-    expect(before.c).toBe(LATEST_MIGRATION_VERSION - 1);
+    expect(before.c).toBe(MIGRATIONS.length - 1);
 
     runWith(db, () => runMigrations());
 
     const after = db.query("SELECT COUNT(*) as c FROM schema_migrations").get() as { c: number };
-    expect(after.c).toBe(LATEST_MIGRATION_VERSION);
+    expect(after.c).toBe(MIGRATIONS.length);
   });
 
   test("version 24 creates the PEPPOL transport tables and inbox columns", () => {
@@ -303,8 +305,28 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 64", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(64);
+  test("migrations reach version 80", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(80);
+  });
+
+  test("webhooks from before version 80 get a secret, and their deliveries are over", () => {
+    const old = schemaAtVersion(64);
+    old.exec(`
+      INSERT INTO outgoing_webhooks (id, name, url) VALUES ('a', 'A', 'https://a.example'), ('b', 'B', 'https://b.example');
+      INSERT INTO webhook_deliveries (id, webhook_id, event_type, status_code)
+        VALUES ('ok', 'a', 'invoice.paid', 204), ('no', 'a', 'invoice.paid', 500), ('off', 'a', 'invoice.paid', NULL);
+    `);
+    MIGRATIONS.find((m) => m.version === 80)!.up(old);
+    const secrets = old.query("SELECT secret FROM outgoing_webhooks").all() as { secret: string }[];
+    expect(new Set(secrets.map((s) => s.secret)).size).toBe(2);
+    for (const { secret } of secrets) expect(secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(
+      old.query("SELECT id, status, next_attempt_at FROM webhook_deliveries ORDER BY id").all(),
+    ).toEqual([
+      { id: "no", status: "failed", next_attempt_at: null },
+      { id: "off", status: "failed", next_attempt_at: null },
+      { id: "ok", status: "delivered", next_attempt_at: null },
+    ]);
   });
 
   describe("version 54", () => {

@@ -72,6 +72,14 @@ outgoingWebhooks.put("/:id", async (c) => {
   return c.json({ success: true, data: updated });
 });
 
+// A new signing secret. Like the first one, which the answer to a create holds,
+// it is shown this once.
+outgoingWebhooks.post("/:id/secret", (c) => {
+  const secret = webhookService.renewSecret(c.req.param("id"));
+  if (!secret) return c.json({ success: false, error: "Webhook not found" }, 404);
+  return c.json({ success: true, data: { secret } });
+});
+
 outgoingWebhooks.delete("/:id", (c) => {
   const ok = webhookService.deleteWebhook(c.req.param("id"));
   if (!ok) return c.json({ success: false, error: "Webhook not found" }, 404);

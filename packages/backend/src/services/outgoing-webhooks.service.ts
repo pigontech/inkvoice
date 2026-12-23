@@ -1,5 +1,14 @@
+// Outgoing webhooks. An event is a row per webhook that asked for it, written
+// with the change it is about, so a change that is rolled back takes its events
+// with it. One loop per webhook sends the rows one by one: a receiver gets one
+// request at a time, however many events come at once, and one that doesn't
+// answer holds up only itself. What fails goes again, later each time. The
+// loops are kept in memory, as the app is one process; a crash in the middle
+// may repeat a request, which the receiver can tell by its X-Inkvoice-Delivery.
+
 import crypto from "node:crypto";
-import { getDb } from "../database/connection";
+import { getCurrentTenantId, getDb } from "../database/connection";
+import { webhookDeliveriesTotal } from "../middleware/metrics";
 import { logger } from "../utils/logger";
 import { publicFetchError, readBody, safeFetch } from "../utils/safe-fetch";
 import { withCustomFields } from "./custom-fields.service";
@@ -11,6 +20,15 @@ const RESPONSE_BODY_LIMIT = 4000;
 
 /** How long a delivery can be looked up. It holds what was sent, with customer names in it. */
 const DELIVERY_DAYS = 30;
+
+/** The waits after each attempt but the last, about 31 hours together. */
+const RETRY_AFTER_SECONDS = [30, 5 * 60, 60 * 60, 6 * 60 * 60, 24 * 60 * 60];
+
+/** Later than any attempt is due: what still waits then was held up by a switch or an outage. */
+const GIVE_UP_AFTER = "-2 days";
+
+/** What is due later than this is sent by the hourly tick. */
+const TIMER_SECONDS = 60 * 60;
 
 export interface OutgoingWebhook {
   id: string;
@@ -33,18 +51,28 @@ export interface WebhookDelivery {
   error_message: string | null;
   attempt_count: number;
   created_at: string;
+  status: "pending" | "delivered" | "failed";
+  /** When a pending one goes again. */
+  next_attempt_at: string | null;
 }
+
+/** All but the secret, which is only shown when it is made. */
+const COLUMNS = "id, name, url, events, preset, is_active, created_at, updated_at";
+
+const newSecret = () => crypto.randomBytes(32).toString("hex");
 
 export function listWebhooks(): OutgoingWebhook[] {
   const db = getDb();
   return db
-    .query("SELECT * FROM outgoing_webhooks ORDER BY created_at DESC")
+    .query(`SELECT ${COLUMNS} FROM outgoing_webhooks ORDER BY created_at DESC`)
     .all() as OutgoingWebhook[];
 }
 
 export function getWebhook(id: string): OutgoingWebhook | null {
   const db = getDb();
-  return db.query("SELECT * FROM outgoing_webhooks WHERE id = ?").get(id) as OutgoingWebhook | null;
+  return db
+    .query(`SELECT ${COLUMNS} FROM outgoing_webhooks WHERE id = ?`)
+    .get(id) as OutgoingWebhook | null;
 }
 
 export function createWebhook(data: {
@@ -53,11 +81,12 @@ export function createWebhook(data: {
   events: string[];
   preset?: WebhookPreset;
   is_active?: boolean;
-}): OutgoingWebhook {
+}): OutgoingWebhook & { secret: string } {
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
+  const secret = newSecret();
   db.run(
-    "INSERT INTO outgoing_webhooks (id, name, url, events, preset, is_active) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO outgoing_webhooks (id, name, url, events, preset, is_active, secret) VALUES (?, ?, ?, ?, ?, ?, ?)",
     [
       id,
       data.name,
@@ -65,9 +94,10 @@ export function createWebhook(data: {
       JSON.stringify(data.events),
       data.preset ?? "generic",
       data.is_active === false ? 0 : 1,
+      secret,
     ],
   );
-  return getWebhook(id)!;
+  return { ...getWebhook(id)!, secret };
 }
 
 export function updateWebhook(
@@ -96,7 +126,19 @@ export function updateWebhook(
       id,
     ],
   );
+  // What waited while it was off goes out now.
+  void sendWaiting(getCurrentTenantId(), id);
   return getWebhook(id);
+}
+
+/** Gives a webhook a new secret, from the next attempt on. Null when there is no such webhook. */
+export function renewSecret(id: string): string | null {
+  const secret = newSecret();
+  const { changes } = getDb().run(
+    "UPDATE outgoing_webhooks SET secret = ?, updated_at = datetime('now') WHERE id = ?",
+    [secret, id],
+  );
+  return changes > 0 ? secret : null;
 }
 
 export function deleteWebhook(id: string): boolean {
@@ -108,15 +150,10 @@ export function deleteWebhook(id: string): boolean {
 export function listDeliveries(webhookId: string, limit = 50): WebhookDelivery[] {
   const db = getDb();
   return db
-    .query("SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC LIMIT ?")
+    .query(
+      "SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+    )
     .all(webhookId, limit) as WebhookDelivery[];
-}
-
-/** Deletes the deliveries that are too old to look up. Returns how many there were. */
-export function deleteOldDeliveries(): number {
-  return getDb().run("DELETE FROM webhook_deliveries WHERE created_at < datetime('now', ?)", [
-    `-${DELIVERY_DAYS} days`,
-  ]).changes;
 }
 
 export function getDelivery(id: string): WebhookDelivery | null {
@@ -187,59 +224,90 @@ function formatPayload(
     }
     return JSON.stringify({ text: message });
   }
-  return JSON.stringify({ event: event_type, data, timestamp: new Date().toISOString() });
-}
-
-async function deliver(
-  webhook: OutgoingWebhook,
-  event_type: string,
-  data: Record<string, unknown>,
-): Promise<{ status_code: number | null; response_body: string | null; error: string | null }> {
-  const payload = formatPayload(webhook.preset as WebhookPreset, event_type, data);
-  try {
-    // The receiver's answer is stored and shown back, so the address is
-    // checked again on every send and a redirect is never followed: a URL
-    // that answers 302 toward an internal address gets its 302 logged instead.
-    const res = await safeFetch(webhook.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload,
-      timeoutMs: 10_000,
-    });
-    const body = await readBody(res, RESPONSE_BODY_LIMIT, { truncate: true });
-    return { status_code: res.status, response_body: body, error: null };
-  } catch (err) {
-    logger.warn({ err, webhook_id: webhook.id }, "Outgoing webhook delivery failed");
-    return { status_code: null, response_body: null, error: publicFetchError(err) };
-  }
+  return JSON.stringify({
+    event: event_type,
+    // `action` repeats the event for a receiver that only gets to see `data`.
+    data: { ...data, action: event_type },
+    timestamp: new Date().toISOString(),
+  });
 }
 
 /** The event "Send test" fires, whatever events the webhook is set up for. */
 export const TEST_EVENT = "webhook.test";
 
-/** Logs one delivery attempt so the UI can show it and offer a retry. */
-function logDelivery(
+/** Writes an event down for one webhook. Only a pending one is sent by itself. */
+function addDelivery(
   webhook: OutgoingWebhook,
   event_type: string,
   data: Record<string, unknown>,
-  result: Awaited<ReturnType<typeof deliver>>,
+  status: "pending" | "failed",
 ): string {
   const id = crypto.randomBytes(16).toString("hex");
   getDb().run(
     `INSERT INTO webhook_deliveries
-     (id, webhook_id, event_type, payload, status_code, response_body, error_message)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [
-      id,
-      webhook.id,
-      event_type,
-      formatPayload(webhook.preset as WebhookPreset, event_type, data),
-      result.status_code,
-      result.response_body,
-      result.error,
-    ],
+     (id, webhook_id, event_type, payload, attempt_count, status, next_attempt_at)
+     VALUES (?, ?, ?, ?, 0, ?, CASE WHEN ? = 'pending' THEN datetime('now') END)`,
+    [id, webhook.id, event_type, formatPayload(webhook.preset, event_type, data), status, status],
   );
   return id;
+}
+
+/** What an event says, with the custom fields of the invoice or quote it is about, if that has any. */
+function withFieldsOf(data: Record<string, unknown>): Record<string, unknown> {
+  const [table, id] = data.quote_id ? ["quotes", data.quote_id] : ["invoices", data.invoice_id];
+  if (typeof id !== "string") return data;
+  const row = getDb().query(`SELECT custom_values FROM ${table} WHERE id = ?`).get(id);
+  const { custom_fields } = withCustomFields(row ?? {});
+  return Object.keys(custom_fields).length > 0 ? { ...data, custom_fields } : data;
+}
+
+/**
+ * Tells every webhook that asked for the event. It is written down at once and
+ * sent after the running work is over. Resolves when nothing is left to send
+ * right now, which the caller need not wait for, and never throws.
+ */
+export function dispatchEvent(event_type: string, data: Record<string, unknown>): Promise<void> {
+  try {
+    const webhooks = getDb()
+      .query(`SELECT ${COLUMNS} FROM outgoing_webhooks WHERE is_active = 1`)
+      .all() as OutgoingWebhook[];
+    const asked = webhooks.filter((webhook) => wants(webhook, event_type));
+    if (asked.length === 0) return Promise.resolve();
+    const payload = withFieldsOf(data);
+    for (const webhook of asked) addDelivery(webhook, event_type, payload, "pending");
+    const workspace = getCurrentTenantId();
+    return Promise.all(asked.map((webhook) => sendWaiting(workspace, webhook.id))).then(() => {});
+  } catch (err) {
+    logger.error({ err, event_type }, "Could not queue a webhook event");
+    return Promise.resolve();
+  }
+}
+
+function wants(webhook: OutgoingWebhook, event_type: string): boolean {
+  try {
+    return (JSON.parse(webhook.events) as string[]).includes(event_type);
+  } catch {
+    return false;
+  }
+}
+
+/** The hourly job: gives up on what waits too long, clears the log and sends what is due. */
+export function tickWebhooks(): void {
+  const db = getDb();
+  const { changes } = db.run(
+    `UPDATE webhook_deliveries
+     SET status = 'failed', error_message = 'not delivered in time', next_attempt_at = NULL
+     WHERE status = 'pending' AND created_at <= datetime('now', ?)`,
+    [GIVE_UP_AFTER],
+  );
+  if (changes > 0) webhookDeliveriesTotal.inc({ status: "failed" }, changes);
+  db.run("DELETE FROM webhook_deliveries WHERE created_at < datetime('now', ?)", [
+    `-${DELIVERY_DAYS} days`,
+  ]);
+  const waiting = db
+    .query("SELECT DISTINCT webhook_id FROM webhook_deliveries WHERE status = 'pending'")
+    .all() as Array<{ webhook_id: string }>;
+  for (const { webhook_id } of waiting) void sendWaiting(getCurrentTenantId(), webhook_id);
 }
 
 /**
@@ -254,84 +322,159 @@ export async function sendTestEvent(webhookId: string): Promise<WebhookDelivery 
     webhook_id: webhook.id,
     webhook_name: webhook.name,
   };
-  const result = await deliver(webhook, TEST_EVENT, data);
-  return getDelivery(logDelivery(webhook, TEST_EVENT, data, result));
-}
-
-/** What an event says, with the custom fields of the invoice or quote it is about, if that has any. */
-function withFieldsOf(data: Record<string, unknown>): Record<string, unknown> {
-  const [table, id] = data.quote_id ? ["quotes", data.quote_id] : ["invoices", data.invoice_id];
-  if (typeof id !== "string") return data;
-  const row = getDb().query(`SELECT custom_values FROM ${table} WHERE id = ?`).get(id);
-  const { custom_fields } = withCustomFields(row ?? {});
-  return Object.keys(custom_fields).length > 0 ? { ...data, custom_fields } : data;
+  return retryDelivery(addDelivery(webhook, TEST_EVENT, data, "failed"));
 }
 
 /**
- * Fire a webhook event to all matching subscribers. Each delivery is logged
- * to webhook_deliveries (success or failure) so the UI can show recent
- * attempts and offer a retry button.
- */
-export async function dispatchEvent(
-  event_type: string,
-  data: Record<string, unknown>,
-): Promise<void> {
-  const db = getDb();
-  const webhooks = db
-    .query("SELECT * FROM outgoing_webhooks WHERE is_active = 1")
-    .all() as OutgoingWebhook[];
-  if (webhooks.length === 0) return;
-  const payload = withFieldsOf(data);
-
-  for (const webhook of webhooks) {
-    let events: string[] = [];
-    try {
-      events = JSON.parse(webhook.events) as string[];
-    } catch {
-      events = [];
-    }
-    if (!events.includes(event_type)) continue;
-
-    const result = await deliver(webhook, event_type, payload);
-    logDelivery(webhook, event_type, payload, result);
-  }
-}
-
-/**
- * Re-fire a single delivery using the current webhook config. Returns the
- * new delivery record.
+ * Sends a delivery again right now, as it was, to where its webhook points
+ * today. One that waits for its next attempt goes on waiting if this one fails.
  */
 export async function retryDelivery(deliveryId: string): Promise<WebhookDelivery | null> {
-  const db = getDb();
-  const original = getDelivery(deliveryId);
-  if (!original) return null;
-  const webhook = getWebhook(original.webhook_id);
-  if (!webhook) return null;
+  const target = getDb().query(`${TARGET} WHERE d.id = ?`).get(deliveryId) as DeliveryTarget | null;
+  if (!target) return null;
+  recordAttempt(target.id, await send(target));
+  return getDelivery(deliveryId);
+}
 
-  let data: Record<string, unknown> = {};
+/** What a request needs. */
+interface DeliveryTarget {
+  id: string;
+  payload: string | null;
+  url: string;
+  secret: string;
+}
+
+const TARGET = `SELECT d.id, d.payload, w.url, w.secret
+  FROM webhook_deliveries d JOIN outgoing_webhooks w ON w.id = d.webhook_id`;
+
+interface Attempt {
+  status_code: number | null;
+  response_body: string | null;
+  error: string | null;
+}
+
+async function send({ id, payload, url, secret }: DeliveryTarget): Promise<Attempt> {
+  const body = payload ?? "{}";
   try {
-    const parsed = JSON.parse(original.payload || "{}");
-    data = parsed.data ?? parsed;
-  } catch {
-    // Use empty payload — at least the URL gets re-pinged
+    // The receiver's answer is stored and shown back, so the address is
+    // checked again on every send and a redirect is never followed: a URL
+    // that answers 302 toward an internal address gets its 302 logged instead.
+    const res = await safeFetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Inkvoice-Signature": `sha256=${crypto.createHmac("sha256", secret).update(body).digest("hex")}`,
+        // The same on every attempt, so a receiver can tell a repeat.
+        "X-Inkvoice-Delivery": id,
+      },
+      body,
+      timeoutMs: 10_000,
+    });
+    const response_body = await readBody(res, RESPONSE_BODY_LIMIT, { truncate: true });
+    return { status_code: res.status, response_body, error: null };
+  } catch (err) {
+    logger.warn({ err, delivery_id: id }, "Outgoing webhook delivery failed");
+    return { status_code: null, response_body: null, error: publicFetchError(err) };
   }
+}
 
-  const result = await deliver(webhook, original.event_type, data);
-  const id = crypto.randomBytes(16).toString("hex");
-  db.run(
-    `INSERT INTO webhook_deliveries
-     (id, webhook_id, event_type, payload, status_code, response_body, error_message, attempt_count)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+/** Writes down how an attempt went and, for a pending delivery, when the next one is due. */
+function recordAttempt(id: string, { status_code, response_body, error }: Attempt): void {
+  const delivery = getDelivery(id);
+  if (!delivery) return;
+  const attempts = delivery.attempt_count + 1;
+  const delivered = status_code !== null && status_code >= 200 && status_code < 300;
+  const wait =
+    delivered || delivery.status !== "pending" ? undefined : RETRY_AFTER_SECONDS[attempts - 1];
+  const status = delivered ? "delivered" : wait ? "pending" : "failed";
+  getDb().run(
+    `UPDATE webhook_deliveries
+     SET status = ?, attempt_count = ?, status_code = ?, response_body = ?, error_message = ?,
+         next_attempt_at = CASE WHEN ? THEN datetime('now', ?) END
+     WHERE id = ?`,
     [
+      status,
+      attempts,
+      status_code,
+      response_body,
+      error,
+      wait ? 1 : 0,
+      `+${wait ?? 0} seconds`,
       id,
-      webhook.id,
-      original.event_type,
-      original.payload,
-      result.status_code,
-      result.response_body,
-      result.error,
-      original.attempt_count + 1,
     ],
   );
-  return getDelivery(id);
+  webhookDeliveriesTotal.inc({ status: status === "pending" ? "retried" : status });
+}
+
+/** Runs `work` on a workspace's database, or returns null when nothing may be sent for it. */
+type DatabaseAccess = <T>(workspace: string | undefined, work: () => T) => T | null;
+const onlyDatabase: DatabaseAccess = (_, work) => work();
+let inDatabase = onlyDatabase;
+
+/**
+ * Extension point: a deployment with a database per workspace says how to reach
+ * one. A loop asks for it at every step, as a request can take seconds and the
+ * next one can be due in an hour.
+ */
+export function setWebhookDatabaseAccess(access: DatabaseAccess | null): void {
+  inDatabase = access ?? onlyDatabase;
+}
+
+/** The loops that are sending now, and the timers of those that wait, by workspace and webhook. */
+const loops = new Map<string, Promise<void>>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Starts the loop of a webhook, unless it runs already. Resolves when it has nothing to send right now. */
+function sendWaiting(workspace: string | undefined, webhookId: string): Promise<void> {
+  const key = `${workspace ?? ""}/${webhookId}`;
+  const running = loops.get(key);
+  if (running) return running;
+  clearTimeout(timers.get(key));
+  timers.delete(key);
+  // Not before the running synchronous work is over: it may roll its rows back.
+  const loop = Promise.resolve()
+    .then(() => sendAllDue(key, workspace, webhookId))
+    .catch((err) => logger.error({ err, webhook_id: webhookId }, "Webhook delivery error"));
+  loops.set(key, loop);
+  return loop;
+}
+
+async function sendAllDue(
+  key: string,
+  workspace: string | undefined,
+  webhookId: string,
+): Promise<void> {
+  try {
+    for (;;) {
+      const next = inDatabase(workspace, () => nextDelivery(webhookId));
+      if (!next || next.wait > TIMER_SECONDS) return;
+      if (next.wait > 0) {
+        const timer = setTimeout(() => void sendWaiting(workspace, webhookId), next.wait * 1000);
+        timer.unref();
+        timers.set(key, timer);
+        return;
+      }
+      const attempt = await send(next);
+      inDatabase(workspace, () => recordAttempt(next.id, attempt));
+    }
+  } finally {
+    // Together with the last look at the rows, so an event finds either this
+    // loop still looking or no loop.
+    loops.delete(key);
+  }
+}
+
+/** The webhook's next delivery, and in how many seconds it is due. */
+function nextDelivery(webhookId: string): (DeliveryTarget & { wait: number }) | null {
+  // By rowid: created_at only has seconds.
+  return getDb()
+    .query(
+      `SELECT *, MAX(0, COALESCE(unixepoch(next_attempt_at) - unixepoch('now'), 0)) AS wait
+       FROM (SELECT d.rowid AS nr, d.next_attempt_at, d.id, d.payload, w.url, w.secret
+             FROM webhook_deliveries d JOIN outgoing_webhooks w ON w.id = d.webhook_id
+             WHERE d.webhook_id = ? AND d.status = 'pending' AND w.is_active = 1
+               AND d.created_at > datetime('now', ?))
+       ORDER BY wait, nr LIMIT 1`,
+    )
+    .get(webhookId, GIVE_UP_AFTER) as (DeliveryTarget & { wait: number }) | null;
 }

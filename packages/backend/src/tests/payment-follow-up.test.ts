@@ -88,7 +88,8 @@ beforeEach(() => {
     const url = String(input);
     if (url.includes("/paid")) {
       await receiving();
-      events.push(JSON.parse(String(init?.body)).data);
+      const { action: _, ...data } = JSON.parse(String(init?.body)).data;
+      events.push(data);
       return new Response("ok");
     }
     const capture = { id: `CAPTURE-${url.split("/").at(-2)}`, amount: { value: "80.00" } };
