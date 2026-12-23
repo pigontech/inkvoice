@@ -94,9 +94,9 @@ What the output contains:
 - **Credit notes** (type 381) carry positive amounts and name the corrected invoice and its date
   (BT-25, BT-26). The PDF shows the same amounts with a minus sign.
 - A **document discount** is split per VAT rate and lowers each rate's taxable amount.
-- **Quantity times unit price** (BT-129, BT-146) comes within a cent of the line's net amount: a
-  quantity keeps its decimals, and a price has as many as that takes, up to ten (eight in
-  FatturaPA, six for a seller in France).
+- **Quantity times unit price** (BT-129, BT-146) makes the line's net amount: a quantity keeps its
+  decimals, and a price has as many as that takes, up to ten (eight in FatturaPA, six for a
+  seller in France).
 - **Buyer reference** (BT-10, mandatory in XRechnung): the customer's Leitweg-ID, otherwise the
   invoice number.
 - **Electronic addresses** (BT-34/BT-49): your PEPPOL ID or email, the customer's Leitweg-ID,

@@ -3,6 +3,7 @@ import { inflateSync } from "node:zlib";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef } from "pdf-lib";
 import { buildEinvoicePdf, discountText } from "../services/einvoice-pdf.service";
 import { refusalIssue, validateEinvoice } from "../services/einvoice-validator.service";
+import { round2 } from "../utils/currency";
 import { en16931Category, esc, prepareEn16931 } from "../xml/en16931";
 import { FacturxZugferdProfile } from "../xml/profiles/facturx-zugferd";
 import { FatturaPaProfile } from "../xml/profiles/fatturapa";
@@ -424,7 +425,7 @@ describe("XML", () => {
     };
     const expectAmounts = (lines: [string, string, string][]) => {
       for (const [quantity, price, amount] of lines) {
-        expect(Math.abs(Number(quantity) * Number(price) - Number(amount))).toBeLessThan(0.010001);
+        expect(round2(Number(quantity) * Number(price))).toBe(Number(amount));
       }
     };
 
@@ -468,8 +469,17 @@ describe("XML", () => {
       const lines = written(invoice({ prices_include_tax: true, items }));
       for (const format of ["xrechnung", "peppol", "zugferd", "fatturapa"]) {
         const prices = lines[format].map(([, price]) => price);
-        expect(prices).toEqual(["8.4034", "8.4034", "8.40336", "8.40336134"]);
+        expect(prices).toEqual(["8.4034", "8.40335", "8.40336", "8.40336134"]);
         expectAmounts(lines[format]);
+      }
+    });
+
+    test("lines that carry a cent of the net total say so in their price", () => {
+      // 200 x 2.50 with 19 % tax: the net total is 420.17, not 200 x 2.10.
+      const items = [2.11, 2.1].map((line_total) => line({ unit_price: 2.10084, line_total }));
+      const lines = written(invoice({ prices_include_tax: true, items }));
+      for (const format of ["xrechnung", "peppol", "zugferd", "fatturapa"]) {
+        expect(lines[format].map(([, price]) => price)).toEqual(["2.11", "2.1008"]);
       }
     });
 

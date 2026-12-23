@@ -271,12 +271,12 @@ export function decimalLimits(data: Pick<XmlInvoiceData, "supplier">): DecimalLi
 
 /**
  * A line's quantity and unit price as the XML has them. Whoever multiplies the
- * two has to come within a cent of the line's amount (SdI 00423; two cents in
- * PEPPOL-EN16931-R120), so the quantity keeps all its decimals and the price
- * those it is shown with, up to six. A price that was worked out (the net price
- * of a gross one, a share of a quote) has four. Where that misses the amount by
- * more than a cent, the price comes from the amount, with as many decimals as it
- * takes.
+ * two gets the line's amount (SdI 00423 and PEPPOL-EN16931-R120 allow a cent or
+ * two per line, but on 200 lines with prices including tax the cents add up), so
+ * the quantity keeps all its decimals and the price those it is shown with, up
+ * to six. A price that was worked out (the net price of a gross one, a share of
+ * a quote) has four. Where that misses the amount, the price comes from the
+ * amount, with as many decimals as it takes.
  */
 export function quantityAndPrice(
   item: Pick<XmlLineItem, "quantity" | "unit_price" | "line_total" | "tax_rate">,
@@ -285,7 +285,7 @@ export function quantityAndPrice(
 ): { quantity: number; price: number } {
   const quantity = roundTo(item.quantity, max.quantity);
   const shown = roundTo(item.unit_price, isWorkedOutPrice(item, !!pricesIncludeTax) ? 4 : 6);
-  if (!quantity || Math.abs(quantity * shown - item.line_total) < 0.01 + 1e-9) {
+  if (!quantity || round2(quantity * shown) === round2(item.line_total)) {
     return { quantity, price: shown };
   }
   return { quantity, price: priceOfAmount(quantity, item.line_total, max.price) };
