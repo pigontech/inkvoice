@@ -51,7 +51,7 @@ runs.
 | `RATE_LIMIT_MAX_ATTEMPTS` | `5` | Max failed login attempts before lockout |
 | `RATE_LIMIT_WINDOW` | `900` | Rate limit window in seconds (15 min) |
 | `TRUST_PROXY` | `private` | Which forwarding header decides a client's address for rate limits. `private`: `X-Forwarded-For`, only when the connection comes from a loopback or private-network address (a reverse proxy on the same host or Docker network), and only the hop that proxy appended. `true`: the same from any peer (a proxy on another public host). `false`: the socket address only. `cloudflare`: `CF-Connecting-IP`, for an origin that only Cloudflare can reach |
-| `PUBLIC_BASE_URL` | — | The public https address. E-mailed invoice, quote, portal, password-reset and invite links, payment return URLs and the SSO redirect use it; **Settings → Public URL** is the fallback. Without either, links follow the browser only when its address names the host the request was sent to |
+| `PUBLIC_BASE_URL` | — | The public https address. E-mailed invoice, quote and portal links, payment return URLs and the SSO redirect use it; **Settings → Public URL** is the fallback. Without either, links follow the browser only when its address names the host the request was sent to. Password-reset and invite links take only this variable: without it, "Forgot password?" stays hidden and nobody can be invited by email |
 
 ### Two-factor authentication
 
@@ -164,7 +164,7 @@ is discovered from `/.well-known/openid-configuration`.
 
 ## PEPPOL
 
-Optional. The `PEPPOL_SH_*` variables enable sending and receiving over the PEPPOL network.
+Optional. The `PEPPOL_SH_*` variables enable sending over the PEPPOL network. Receiving is not supported.
 See [PEPPOL Transport](/features/peppol-transport#environment-variables-oss-self-hosted).
 
 ## PDF Generation
