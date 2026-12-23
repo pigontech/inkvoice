@@ -1,5 +1,6 @@
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { MarkdownHint } from "@/components/invoices/DocumentText";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
@@ -29,6 +30,7 @@ export function NoteSection({ value, onChange, hint }: NoteSectionProps) {
         placeholder={t("invoices.notes_placeholder")}
       />
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      <MarkdownHint />
     </section>
   );
 }

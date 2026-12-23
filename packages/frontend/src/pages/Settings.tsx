@@ -1490,6 +1490,24 @@ export default function Settings() {
               </CardContent>
             </Card>
           </div>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.markdown")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={settings.markdown_enabled === "true"}
+                  onCheckedChange={(checked) =>
+                    setSettings({ ...settings, markdown_enabled: checked ? "true" : "false" })
+                  }
+                />
+                {t("settings.markdown_enabled")}
+              </label>
+              <p className="mt-1 text-xs text-muted-foreground">{t("settings.markdown_hint")}</p>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="tax" className="max-w-3xl">

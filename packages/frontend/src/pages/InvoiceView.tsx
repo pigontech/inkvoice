@@ -31,6 +31,7 @@ import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
 import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import { DisputeDialog } from "@/components/invoices/DisputeDialog";
+import { DocumentText } from "@/components/invoices/DocumentText";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
 import { InvoiceFilesCard } from "@/components/invoices/InvoiceFilesCard";
 import { InvoiceMessagesCard } from "@/components/invoices/InvoiceMessagesCard";
@@ -898,7 +899,12 @@ export default function InvoiceView({ onBack }: Props) {
             {invoice.payment_terms && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("invoices.payment_terms")}</span>
-                <span>{paymentTermsLabel(invoice.payment_terms, t)}</span>
+                <div>
+                  <DocumentText
+                    text={paymentTermsLabel(invoice.payment_terms, t)}
+                    markdown={!!invoice.markdown}
+                  />
+                </div>
               </div>
             )}
           </CardContent>
@@ -929,6 +935,7 @@ export default function InvoiceView({ onBack }: Props) {
             lines={invoice.items ?? []}
             currency={invoice.currency}
             pricesIncludeTax={!!invoice.prices_include_tax}
+            markdown={!!invoice.markdown}
           />
         </CardContent>
       </Card>
@@ -1130,7 +1137,9 @@ export default function InvoiceView({ onBack }: Props) {
             <CardTitle className="text-sm">{t("invoices.notes")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm whitespace-pre-line text-muted-foreground">{invoice.notes}</p>
+            <div className="text-sm whitespace-pre-line text-muted-foreground">
+              <DocumentText text={invoice.notes} markdown={!!invoice.markdown} />
+            </div>
           </CardContent>
         </Card>
       )}

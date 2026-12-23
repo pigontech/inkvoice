@@ -6,6 +6,7 @@ import type { CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LINE_GRID, LineItemRow } from "@/components/invoice-form/LineItemRow";
 import { KIND_LABELS, OtherLineRow } from "@/components/invoice-form/OtherLineRow";
 import { isOtherLine, type PreviousLines, type TaxDef } from "@/components/invoice-form/types";
+import { MarkdownHint } from "@/components/invoices/DocumentText";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -173,6 +174,9 @@ export function LineItemsEditor({
           </DropdownMenuContent>
         </DropdownMenu>
         <span className="text-xs text-muted-foreground">{t("invoice_form.enter_hint")}</span>
+      </div>
+      <div className="mt-2">
+        <MarkdownHint />
       </div>
     </>
   );

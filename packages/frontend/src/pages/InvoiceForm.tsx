@@ -27,6 +27,7 @@ import {
   type TaxDef,
   type TemplateOption,
 } from "@/components/invoice-form/types";
+import { MarkdownHint } from "@/components/invoices/DocumentText";
 import { InvoiceFilesCard } from "@/components/invoices/InvoiceFilesCard";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
@@ -862,6 +863,7 @@ export default function InvoiceForm({ onSave }: Props) {
                       placeholder={t("invoice_form.terms_text_placeholder")}
                       onChange={(e) => setForm((f) => ({ ...f, payment_terms: e.target.value }))}
                     />
+                    <MarkdownHint />
                   </FormField>
                 </div>
               )}

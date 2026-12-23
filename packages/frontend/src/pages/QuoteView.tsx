@@ -19,6 +19,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
+import { DocumentText } from "@/components/invoices/DocumentText";
 import { Notice } from "@/components/invoices/InvoiceNotices";
 import { LinesTable } from "@/components/invoices/LinesTable";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
@@ -607,6 +608,7 @@ export default function QuoteView() {
             lines={quote.items ?? []}
             currency={quote.currency}
             pricesIncludeTax={!!quote.prices_include_tax}
+            markdown={!!quote.markdown}
           />
         </CardContent>
       </Card>
@@ -673,7 +675,9 @@ export default function QuoteView() {
             <CardTitle className="text-sm">{t("quotes.notes")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>
+            <div className="text-sm whitespace-pre-line text-muted-foreground">
+              <DocumentText text={quote.notes} markdown={!!quote.markdown} />
+            </div>
           </CardContent>
         </Card>
       )}

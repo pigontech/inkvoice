@@ -1,4 +1,5 @@
 import { lineTaxRates } from "@/components/invoice-form/types";
+import { DocumentText } from "@/components/invoices/DocumentText";
 import {
   Table,
   TableBody,
@@ -29,10 +30,12 @@ interface LinesTableProps {
   lines: DocumentLine[];
   currency: string;
   pricesIncludeTax: boolean;
+  /** Whether the descriptions are Markdown. */
+  markdown: boolean;
 }
 
 /** The lines of a saved invoice or quote, on its page. */
-export function LinesTable({ lines, currency, pricesIncludeTax }: LinesTableProps) {
+export function LinesTable({ lines, currency, pricesIncludeTax, markdown }: LinesTableProps) {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
   const subtotals = subtotalAmounts(lines, (line) => line.line_total);
@@ -62,7 +65,7 @@ export function LinesTable({ lines, currency, pricesIncludeTax }: LinesTableProp
                     line.kind === "text" ? "text-muted-foreground" : "font-semibold",
                   )}
                 >
-                  {line.description}
+                  <DocumentText text={line.description} markdown={markdown} />
                 </TableCell>
                 {subtotal !== null && (
                   <TableCell className="text-right font-semibold tabular-nums">
@@ -74,7 +77,9 @@ export function LinesTable({ lines, currency, pricesIncludeTax }: LinesTableProp
           }
           return (
             <TableRow key={line.id}>
-              <TableCell className="whitespace-pre-line">{line.description}</TableCell>
+              <TableCell className="whitespace-pre-line">
+                <DocumentText text={line.description} markdown={markdown} />
+              </TableCell>
               <TableCell className="text-right tabular-nums">{line.quantity}</TableCell>
               <TableCell className="text-muted-foreground">
                 {line.unit ? unitLabel(line.unit) : ""}

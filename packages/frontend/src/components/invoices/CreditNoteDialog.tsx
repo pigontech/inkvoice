@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
+import { markdownText } from "@/lib/document-markdown";
 import { creditLimitText, formatApiError } from "@/lib/format-api-error";
 import { isItem, type LineKind } from "@/lib/line-kinds";
 import { formatUnitPrice } from "@/lib/unit-price";
@@ -48,6 +49,7 @@ interface CreditNoteDialogProps {
     discount_value?: number | null;
     prices_include_tax?: number | boolean | null;
     tax_rounding?: TaxRounding;
+    markdown?: number;
   };
   /** The invoice's credit notes, drafts too: all of them together can't be more than the invoice. */
   existing: { total: number; status: string }[];
@@ -203,6 +205,7 @@ export function CreditNoteDialog({
           {scope === "lines" && (
             <ul className="max-h-64 divide-y overflow-y-auto rounded-md border">
               {items.map((item) => {
+                const name = invoice.markdown ? markdownText(item.description) : item.description;
                 const on = chosen[item.id] !== undefined;
                 const boxId = `cn-line-${item.id}`;
                 return (
@@ -213,7 +216,7 @@ export function CreditNoteDialog({
                       onCheckedChange={(checked) => toggle(item, checked)}
                     />
                     <Label htmlFor={boxId} className="min-w-0 flex-1 cursor-pointer font-normal">
-                      <span className="block truncate">{item.description}</span>
+                      <span className="block truncate">{name}</span>
                       <span className="block text-xs text-muted-foreground">
                         {t("credit_note_dialog.line_detail", {
                           quantity: Math.abs(item.quantity),
@@ -229,7 +232,7 @@ export function CreditNoteDialog({
                       <NumberInput
                         className="h-8 w-20 text-right"
                         aria-label={t("credit_note_dialog.quantity_for", {
-                          line: item.description,
+                          line: name,
                         })}
                         aria-invalid={
                           !(chosen[item.id] > 0) || chosen[item.id] > Math.abs(item.quantity)

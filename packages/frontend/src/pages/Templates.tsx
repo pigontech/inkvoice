@@ -561,7 +561,11 @@ const TEMPLATE_VARIABLES = [
       { tag: "#is_heading", desc: "Section: only on a heading" },
       { tag: "#is_text", desc: "Section: only on a text" },
       { tag: "#is_subtotal", desc: "Section: only on a subtotal" },
-      { tag: "description", desc: "Item description, or the text of any other line" },
+      {
+        tag: "description_html",
+        desc: "Item description, or the text of any other line, with its Markdown",
+      },
+      { tag: "description", desc: "The same as typed" },
       { tag: "quantity", desc: "Quantity" },
       { tag: "unit", desc: "Unit (piece, hour, kg, etc.)" },
       { tag: "unit_price", desc: "Raw unit price number" },
@@ -604,8 +608,10 @@ const TEMPLATE_VARIABLES = [
   {
     group: "Other",
     vars: [
-      { tag: "payment_terms", desc: "Payment terms text" },
-      { tag: "notes", desc: "Invoice/quote notes" },
+      { tag: "payment_terms_html", desc: "Payment terms text, with its Markdown" },
+      { tag: "payment_terms", desc: "The same as typed" },
+      { tag: "notes_html", desc: "Invoice/quote notes, with their Markdown" },
+      { tag: "notes", desc: "The same as typed" },
     ],
   },
   {
@@ -880,7 +886,9 @@ function TemplateEditor({
   const insertVariable = (tag: string, group?: { section?: boolean; group: string }) => {
     setTimeout(() => {
       let snippet: string;
-      if (group?.group === "Line Items") {
+      if (tag.endsWith("_html")) {
+        snippet = `{{{${tag}}}}`;
+      } else if (group?.group === "Line Items") {
         snippet = `{{${tag}}}`;
       } else if (group?.group === "Tax Summary") {
         snippet = `{{${tag}}}`;
@@ -1108,9 +1116,9 @@ function TemplateEditor({
                               <tr key={v.tag} className="border-b last:border-0">
                                 <td className="px-3 py-1.5">
                                   <code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">
-                                    {"{{"}
+                                    {v.tag.endsWith("_html") ? "{{{" : "{{"}
                                     {v.tag}
-                                    {"}}"}
+                                    {v.tag.endsWith("_html") ? "}}}" : "}}"}
                                   </code>
                                 </td>
                                 <td className="px-3 py-1.5 text-muted-foreground">{v.desc}</td>
