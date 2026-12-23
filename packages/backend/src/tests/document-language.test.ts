@@ -116,6 +116,7 @@ function texts(html: string | null): string[] {
     .map((text) =>
       text
         .replaceAll("&#39;", "'")
+        .replaceAll("&#x2F;", "/")
         .replace(/&nbsp;|\s+/g, " ")
         .trim(),
     )
@@ -383,6 +384,37 @@ test("a Turkish invoice from Türkiye says that it is no e-Fatura", () => {
     for (const html of without) expect(html).not.toContain("yerine geçmez");
   }
   updateSettings({ company_country: "FR" });
+});
+
+test("a German business without a VAT ID has its tax number on every document, once", () => {
+  const german = customer("de-DE").id;
+  updateSettings({ company_country: "DE", company_tax_id: "", company_tax_number: "12/345/67890" });
+  const numbers = (html: string | null) =>
+    texts(html).filter((text) => text.includes("12/345/67890"));
+  for (const { name } of BUILTIN_TEMPLATES) {
+    const id = sent(german, name);
+    const blocks = name === "Editorial" ? 2 : 1; // it prints the sender twice
+    const line = Array(blocks).fill("Steuernr.: 12/345/67890");
+    expect(numbers(renderInvoiceHtml(id))).toEqual(line);
+    expect(numbers(renderInvoiceHtml(creditNote(id)))).toEqual(line);
+    expect(numbers(renderQuoteHtml(quote(german, name)))).toEqual(line);
+
+    // DIN 5008 always had it, beside a VAT ID and in other countries too.
+    const always = name === "DIN 5008" ? line : [];
+    updateSettings({ company_tax_id: "DE123456789" });
+    expect(numbers(renderInvoiceHtml(id))).toEqual(always);
+    updateSettings({ company_tax_id: "", company_country: "AT" });
+    expect(numbers(renderInvoiceHtml(id))).toEqual(always);
+    updateSettings({ company_country: "DE" });
+    // What went out before the update stays as it was.
+    getDb().run("UPDATE invoices SET issued_locale = 'none' WHERE id = ?", [id]);
+    expect(numbers(renderInvoiceHtml(id))).toHaveLength(always.length);
+  }
+  updateSettings({
+    company_country: "FR",
+    company_tax_id: "FR12345678901",
+    company_tax_number: "T-1",
+  });
 });
 
 describe("the tax's name", () => {

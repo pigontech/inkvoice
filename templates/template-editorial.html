@@ -338,6 +338,7 @@
           {{#company.phone}}<div>{{company.phone}}</div>{{/company.phone}}
           {{#company.address}}<div>{{{company.address}}}</div>{{/company.address}}
           {{#company.tax_id}}<div>{{labels.tax_id}}{{labels.colon}} {{company.tax_id}}</div>{{/company.tax_id}}
+          {{#company.tax_number_without_vat_id}}<div>{{labels.tax_number}}{{labels.colon}} {{company.tax_number_without_vat_id}}</div>{{/company.tax_number_without_vat_id}}
           {{#tax_registrations}}<div>{{label}}{{labels.colon}} {{number}}</div>{{/tax_registrations}}
         </div>
       </div>
@@ -389,6 +390,7 @@
           {{#company.phone}}<div>{{company.phone}}</div>{{/company.phone}}
           {{#company.address}}<div>{{{company.address}}}</div>{{/company.address}}
           {{#company.tax_id}}<div class="tax-id">{{labels.tax_id}}{{labels.colon}} {{company.tax_id}}</div>{{/company.tax_id}}
+          {{#company.tax_number_without_vat_id}}<div class="tax-id">{{labels.tax_number}}{{labels.colon}} {{company.tax_number_without_vat_id}}</div>{{/company.tax_number_without_vat_id}}
           {{#tax_registrations}}<div class="tax-id">{{label}}{{labels.colon}} {{number}}</div>{{/tax_registrations}}
         </div>
       </div>

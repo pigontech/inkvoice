@@ -527,6 +527,10 @@ const TEMPLATE_VARIABLES = [
       { tag: "company.tax_id", desc: "Company tax/VAT ID" },
       { tag: "company.tax_number", desc: "Tax number from the tax office (Steuernummer)" },
       {
+        tag: "company.tax_number_without_vat_id",
+        desc: "The same, only for a business in Germany without a VAT ID",
+      },
+      {
         tag: "tax_registrations",
         desc: "Section: your registration number for each tax charged, e.g. GST and QST. Inside: {{label}}, {{name}}, {{number}}",
       },

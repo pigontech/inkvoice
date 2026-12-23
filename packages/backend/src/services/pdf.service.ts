@@ -18,6 +18,7 @@ import { statusForCustomer } from "../utils/invoice-status";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
+import { countryCode } from "../utils/tax-name";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
 import {
@@ -215,14 +216,22 @@ function buildEpcQrContext(
   }
 }
 
-/** The `company` fields after name, email and phone, as documents in `locale` print them. */
-function companyContext(settings: Record<string, string>, locale: string) {
+/**
+ * The `company` fields after name, email and phone, as documents in `locale`
+ * print them. `before` is set on a document from before 0.8.0, which stays as
+ * it went out.
+ */
+function companyContext(settings: Record<string, string>, locale: string, before?: string) {
+  // German invoices need the VAT ID or the tax number (§ 14 (4) no. 2 UStG).
+  const needsTaxNumber =
+    !before && countryCode(settings.company_country) === "DE" && !settings.company_tax_id;
   const address = companyAddressText(settings, locale);
   return {
     address: escapeMultiline(address),
     address_inline: inlineAddress(address),
     tax_id: settings.company_tax_id || "",
     tax_number: settings.company_tax_number || "",
+    tax_number_without_vat_id: (needsTaxNumber && settings.company_tax_number) || "",
     logo: settings.company_logo || "",
     bank_details: escapeMultiline(companyBankText(settings, locale)),
   };
@@ -256,7 +265,7 @@ function documentLanguageContext(
     customer: { country: customer?.country, tax_id: customer?.tax_id },
     before,
   });
-  return { locale, localeOverride, texts };
+  return { locale, localeOverride, texts, before };
 }
 
 type PrintedLine = Pick<
@@ -340,7 +349,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     .get(invoice.customer_id) as Customer | null;
 
   const currency = invoice.currency || settings.currency || "USD";
-  const { locale, localeOverride, texts } = documentLanguageContext(
+  const { locale, localeOverride, texts, before } = documentLanguageContext(
     invoice.type === "credit_note" ? "credit_note" : "invoice",
     invoice,
     customer,
@@ -435,7 +444,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       name: settings.company_name || "",
       email: settings.company_email || "",
       phone: settings.company_phone || "",
-      ...companyContext(settings, locale),
+      ...companyContext(settings, locale, before),
     },
     watermark: buildWatermarkContext(settings, status),
     qr: buildQrContext(settings, invoice.share_token, "invoice"),
@@ -579,7 +588,7 @@ export function buildQuoteContext(quoteId: string) {
     .get(quote.customer_id) as Customer | null;
 
   const currency = quote.currency || settings.currency || "USD";
-  const { locale, localeOverride, texts } = documentLanguageContext(
+  const { locale, localeOverride, texts, before } = documentLanguageContext(
     "quote",
     quote,
     customer,
@@ -616,7 +625,7 @@ export function buildQuoteContext(quoteId: string) {
       name: settings.company_name || "",
       email: settings.company_email || "",
       phone: settings.company_phone || "",
-      ...companyContext(settings, locale),
+      ...companyContext(settings, locale, before),
     },
     watermark: buildWatermarkContext(settings, quote.status),
     qr: buildQrContext(settings, quote.share_token, "quote"),

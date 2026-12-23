@@ -198,6 +198,7 @@ Pulled from the **Settings** page.
 | `{{company.address_inline}}` | The address on one line, comma separated.     |
 | `{{company.tax_id}}`        | VAT ID (or the business tax ID).               |
 | `{{company.tax_number}}`    | Tax number from the tax office (Steuernummer). |
+| `{{company.tax_number_without_vat_id}}` | The tax number of a business in Germany that has no VAT ID, as one of the two has to be on its invoices. Empty everywhere else, and on documents issued before version 0.8.0. |
 | `{{#tax_registrations}}`    | Section: your registration number for each tax the document charges, from **Settings → Tax**, such as the GST and QST numbers on a Quebec invoice. Only taxes with a number, in the order the document first charges them. Inside: `{{label}}` (such as `GST No.`), `{{name}}` (the tax's name), `{{number}}`. |
 | `{{company.logo}}`          | Data-URI; drop into `<img src="…">` directly. |
 | `{{company.bank_details}}`  | Newlines pre-converted to `<br>`. Built from the bank fields (holder, bank name, IBAN, BIC), or the typed bank text when there is one. |

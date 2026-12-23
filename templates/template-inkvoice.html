@@ -603,6 +603,7 @@
 
       <div class="footer">
         {{#company.tax_id}}<div>{{labels.tax_id}}{{labels.colon}} {{company.tax_id}}</div>{{/company.tax_id}}
+        {{#company.tax_number_without_vat_id}}<div>{{labels.tax_number}}{{labels.colon}} {{company.tax_number_without_vat_id}}</div>{{/company.tax_number_without_vat_id}}
         {{#tax_registrations}}<div>{{label}}{{labels.colon}} {{number}}</div>{{/tax_registrations}}
       </div>
     </div>
