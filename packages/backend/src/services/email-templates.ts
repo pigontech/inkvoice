@@ -1,6 +1,8 @@
 import Mustache from "mustache";
 import { escapeHtml } from "../utils/html";
 import { configuredPublicOrigin } from "../utils/public-origin";
+import type { DocumentLanguage } from "../utils/tax-name";
+import { DOCUMENT_WORDS, type DocumentKind, documentLanguage, fill } from "./document-words";
 import {
   amountPanel,
   businessHeader,
@@ -81,34 +83,34 @@ export function plainTextEmailHtml(text: string, lang = workspaceLanguage()): st
 /** The words of the bundled invoice, credit note and quote emails, with {number} and the like to fill in. */
 interface DocumentTexts {
   subject: string;
-  /** The label above the headline. */
-  kind: string;
   title: string;
   greeting: string;
   intro: string;
   /** The plain-text part's own words for `intro`, where they differ. */
   intro_text?: string;
-  total: string;
   number: string;
-  /** The label of the due or valid-until date, or of the invoice a credit note corrects. */
-  detail: string;
+  /** English's own spelling of the label that DETAIL_LABELS names. */
+  detail?: string;
   view: string;
   /** The line inbox lists show after the subject: the amount, the detail and the link. */
   preheader: { detail: string; view: string };
 }
 
-type DocumentKind = "invoice" | "credit_note" | "quote";
+/** The word for a due or valid-until date, or for the invoice a credit note corrects. */
+const DETAIL_LABELS = {
+  invoice: "due_date",
+  credit_note: "corrected_invoice",
+  quote: "valid_until",
+} as const;
 
 const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
   en: {
     invoice: {
       subject: "Invoice {number} from {from}",
-      kind: "Invoice",
       title: "Invoice {number}",
       greeting: "Dear {customer},",
       intro: "Please find the details of your invoice below:",
       intro_text: "Please find the details of your invoice:",
-      total: "Total",
       number: "Invoice Number",
       detail: "Due Date",
       view: "View invoice",
@@ -116,12 +118,10 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
     },
     credit_note: {
       subject: "Credit note {number} from {from}",
-      kind: "Credit note",
       title: "Credit note {number}",
       greeting: "Dear {customer},",
       intro: "Please find the details of your credit note below:",
       intro_text: "Please find the details of your credit note:",
-      total: "Total",
       number: "Credit Note Number",
       detail: "For Invoice",
       view: "View credit note",
@@ -129,12 +129,10 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
     },
     quote: {
       subject: "Quote {number} from {from}",
-      kind: "Quote",
       title: "Quote {number}",
       greeting: "Dear {customer},",
       intro: "Please find the details of your quote below:",
       intro_text: "Please find the details of your quote:",
-      total: "Total",
       number: "Quote Number",
       detail: "Valid Until",
       view: "View quote",
@@ -144,37 +142,28 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
   tr: {
     invoice: {
       subject: "{from}: {number} numaralı faturanız",
-      kind: "Fatura",
       title: "Fatura {number}",
       greeting: "Merhaba {customer},",
       intro: "Faturanızın ayrıntıları aşağıdadır:",
-      total: "Toplam",
       number: "Fatura numarası",
-      detail: "Son ödeme tarihi",
       view: "Faturayı görüntüle",
       preheader: { detail: "son ödeme tarihi {detail}", view: "Çevrimiçi görüntüleyin." },
     },
     credit_note: {
       subject: "{from}: {number} numaralı alacak dekontunuz",
-      kind: "Alacak dekontu",
       title: "Alacak dekontu {number}",
       greeting: "Merhaba {customer},",
       intro: "Alacak dekontunuzun ayrıntıları aşağıdadır:",
-      total: "Toplam",
       number: "Alacak dekontu numarası",
-      detail: "İlgili fatura",
       view: "Alacak dekontunu görüntüle",
       preheader: { detail: "ilgili fatura {detail}", view: "Çevrimiçi görüntüleyin." },
     },
     quote: {
       subject: "{from}: {number} numaralı teklifimiz",
-      kind: "Teklif",
       title: "Teklif {number}",
       greeting: "Merhaba {customer},",
       intro: "Teklifimizin ayrıntıları aşağıdadır:",
-      total: "Toplam",
       number: "Teklif numarası",
-      detail: "Geçerlilik tarihi",
       view: "Teklifi görüntüle",
       preheader: { detail: "{detail} tarihine kadar geçerli", view: "Çevrimiçi görüntüleyin." },
     },
@@ -182,37 +171,28 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
   de: {
     invoice: {
       subject: "Rechnung {number} von {from}",
-      kind: "Rechnung",
       title: "Rechnung {number}",
       greeting: "Hallo {customer},",
       intro: "nachfolgend finden Sie die Details zu Ihrer Rechnung:",
-      total: "Gesamtbetrag",
       number: "Rechnungsnummer",
-      detail: "Fällig am",
       view: "Rechnung ansehen",
       preheader: { detail: "fällig am {detail}", view: "Online ansehen." },
     },
     credit_note: {
       subject: "Rechnungskorrektur {number} von {from}",
-      kind: "Rechnungskorrektur",
       title: "Rechnungskorrektur {number}",
       greeting: "Hallo {customer},",
       intro: "nachfolgend finden Sie die Details zu unserer Rechnungskorrektur:",
-      total: "Gesamtbetrag",
       number: "Belegnummer",
-      detail: "Zur Rechnung",
       view: "Rechnungskorrektur ansehen",
       preheader: { detail: "zur Rechnung {detail}", view: "Online ansehen." },
     },
     quote: {
       subject: "Angebot {number} von {from}",
-      kind: "Angebot",
       title: "Angebot {number}",
       greeting: "Hallo {customer},",
       intro: "nachfolgend finden Sie die Details zu unserem Angebot:",
-      total: "Gesamtbetrag",
       number: "Angebotsnummer",
-      detail: "Gültig bis",
       view: "Angebot ansehen",
       preheader: { detail: "gültig bis {detail}", view: "Online ansehen." },
     },
@@ -220,37 +200,28 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
   es: {
     invoice: {
       subject: "Factura {number} de {from}",
-      kind: "Factura",
       title: "Factura {number}",
       greeting: "Hola, {customer}:",
       intro: "Estos son los datos de su factura:",
-      total: "Total",
       number: "Número de factura",
-      detail: "Fecha de vencimiento",
       view: "Ver factura",
       preheader: { detail: "con vencimiento el {detail}", view: "Puede verla en línea." },
     },
     credit_note: {
       subject: "Nota de crédito {number} de {from}",
-      kind: "Nota de crédito",
       title: "Nota de crédito {number}",
       greeting: "Hola, {customer}:",
       intro: "Estos son los datos de su nota de crédito:",
-      total: "Total",
       number: "Número de nota de crédito",
-      detail: "Factura rectificada",
       view: "Ver nota de crédito",
       preheader: { detail: "de la factura {detail}", view: "Puede verla en línea." },
     },
     quote: {
       subject: "Presupuesto {number} de {from}",
-      kind: "Presupuesto",
       title: "Presupuesto {number}",
       greeting: "Hola, {customer}:",
       intro: "Estos son los datos de nuestro presupuesto:",
-      total: "Total",
       number: "Número de presupuesto",
-      detail: "Válido hasta",
       view: "Ver presupuesto",
       preheader: { detail: "válido hasta el {detail}", view: "Puede verlo en línea." },
     },
@@ -258,37 +229,28 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
   fr: {
     invoice: {
       subject: "{from} : votre facture {number}",
-      kind: "Facture",
       title: "Facture {number}",
       greeting: "Bonjour {customer},",
       intro: "Voici le détail de votre facture :",
-      total: "Total",
       number: "Numéro de facture",
-      detail: "Date d'échéance",
       view: "Voir la facture",
       preheader: { detail: "échéance le {detail}", view: "À consulter en ligne." },
     },
     credit_note: {
       subject: "{from} : votre avoir {number}",
-      kind: "Avoir",
       title: "Avoir {number}",
       greeting: "Bonjour {customer},",
       intro: "Voici le détail de votre avoir :",
-      total: "Total",
       number: "Numéro d'avoir",
-      detail: "Facture concernée",
       view: "Voir l'avoir",
       preheader: { detail: "sur la facture {detail}", view: "À consulter en ligne." },
     },
     quote: {
       subject: "{from} : notre devis {number}",
-      kind: "Devis",
       title: "Devis {number}",
       greeting: "Bonjour {customer},",
       intro: "Voici le détail de notre devis :",
-      total: "Total",
       number: "Numéro de devis",
-      detail: "Valable jusqu'au",
       view: "Voir le devis",
       preheader: { detail: "valable jusqu'au {detail}", view: "À consulter en ligne." },
     },
@@ -322,8 +284,13 @@ interface DocumentEmail {
 }
 
 /** The bundled email for a document: greeting, the total with its details, and a link. */
-function documentEmail(kind: DocumentKind, lang: string, e: DocumentEmail): RenderedEmail {
+function documentEmail(
+  kind: DocumentKind,
+  lang: DocumentLanguage,
+  e: DocumentEmail,
+): RenderedEmail {
   const L = DOCUMENT_TEXTS[lang][kind];
+  const words = DOCUMENT_WORDS[lang];
   const title = fill(L.title, { number: e.number });
   const greeting = greet(L.greeting, e.customer_name, lang);
   // The total comes with its currency. The code after it is what the English
@@ -334,15 +301,17 @@ function documentEmail(kind: DocumentKind, lang: string, e: DocumentEmail): Rend
   const rows: Array<{ label: string; value: string; mono?: boolean }> = [
     { label: L.number, value: e.number, mono: true },
   ];
-  if (e.detail) rows.push({ label: L.detail, value: e.detail });
+  if (e.detail) {
+    rows.push({ label: L.detail ?? words[DETAIL_LABELS[kind]], value: e.detail });
+  }
   const body = [
-    eyebrow(esc(L.kind)),
+    eyebrow(esc(words.kinds[kind])),
     heading(esc(title)),
     e.custom_message ? paragraph(escLines(e.custom_message)) : "",
     paragraph(esc(greeting)),
     paragraph(esc(L.intro)),
     amountPanel(
-      esc(L.total),
+      esc(words.total),
       esc(e.total),
       esc(currency),
       rows.map((r) => [esc(r.label), r.mono ? mono(esc(r.value)) : esc(r.value)]),
@@ -366,7 +335,7 @@ function documentEmail(kind: DocumentKind, lang: string, e: DocumentEmail): Rend
     greeting,
     [
       L.intro_text ?? L.intro,
-      `- ${L.total}: ${amount}`,
+      `- ${words.total}: ${amount}`,
       ...rows.map((r) => `- ${r.label}: ${r.value}`),
     ].join("\n"),
     e.public_url ? `${L.view}: ${e.public_url}` : "",
@@ -463,7 +432,7 @@ interface InvoiceEmailContext {
  */
 export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): CustomerEmail {
   const frame = businessFrame(ctx.company_name);
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const bundled = documentEmail("invoice", lang, {
     ...ctx,
     ...frame,
@@ -484,7 +453,7 @@ interface CreditNoteEmailContext extends Omit<InvoiceEmailContext, "invoice_numb
  * text saved under Settings > Email is written for invoices, and asks for money.
  */
 export function creditNoteDeliveryEmail(ctx: CreditNoteEmailContext): CustomerEmail {
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const email = documentEmail("credit_note", lang, {
     ...ctx,
     ...businessFrame(ctx.company_name),
@@ -515,7 +484,7 @@ interface QuoteEmailContext {
  */
 export function quoteDeliveryEmail(ctx: QuoteEmailContext): CustomerEmail {
   const frame = businessFrame(ctx.company_name);
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const bundled = documentEmail("quote", lang, {
     ...ctx,
     ...frame,
@@ -533,48 +502,9 @@ function templateValues(
   return { ...ctx, ...more, customer_name: ctx.customer_name || "Customer" };
 }
 
-interface ReminderLabels {
-  /** The label over the amount. */
-  amount: string;
-  /** The label of the day under it. */
-  date: string;
-  /** The button text. */
-  view: string;
-}
-
-/** Reminder labels in the document's language: the rule's own text has no card. */
-const REMINDER_LABELS: Record<string, { invoice: ReminderLabels; quote: ReminderLabels }> = {
-  en: {
-    invoice: { amount: "Amount due", date: "Due date", view: "View invoice" },
-    quote: { amount: "Total", date: "Valid until", view: "View quote" },
-  },
-  tr: {
-    invoice: { amount: "Ödenecek tutar", date: "Son ödeme tarihi", view: "Faturayı görüntüle" },
-    quote: { amount: "Toplam", date: "Geçerlilik tarihi", view: "Teklifi görüntüle" },
-  },
-  de: {
-    invoice: { amount: "Offener Betrag", date: "Fällig am", view: "Rechnung ansehen" },
-    quote: { amount: "Gesamtbetrag", date: "Gültig bis", view: "Angebot ansehen" },
-  },
-  es: {
-    invoice: { amount: "Importe pendiente", date: "Fecha de vencimiento", view: "Ver factura" },
-    quote: { amount: "Total", date: "Válido hasta", view: "Ver presupuesto" },
-  },
-  fr: {
-    invoice: { amount: "Montant dû", date: "Date d'échéance", view: "Voir la facture" },
-    quote: { amount: "Total", date: "Valable jusqu'au", view: "Voir le devis" },
-  },
-};
-
-/** The two-letter language of a locale such as "de-DE", when the emails speak it. */
-function emailLanguage(locale: string | null | undefined): string {
-  const lang = (locale || "en").slice(0, 2).toLowerCase();
-  return lang in REMINDER_LABELS ? lang : "en";
-}
-
 /** The workspace's language, when the emails speak it: for mail to the people who sign in. */
 export function accountEmailLanguage(): string {
-  return emailLanguage(getSetting("locale"));
+  return documentLanguage(getSetting("locale"));
 }
 
 /** The two-letter language of the workspace. */
@@ -603,8 +533,14 @@ interface DocumentReminder {
 function documentReminder(kind: "invoice" | "quote", ctx: DocumentReminder): RenderedEmail {
   const fromName = getSetting("email_from_name") || ctx.company_name || "Inkvoice";
   const footer = getSetting("email_footer_text") || "";
-  const lang = emailLanguage(ctx.locale);
-  const L = REMINDER_LABELS[lang][kind];
+  const lang = documentLanguage(ctx.locale);
+  const words = DOCUMENT_WORDS[lang];
+  // The rule's own text has no card, so its labels are the document's.
+  const L = {
+    amount: kind === "invoice" ? words.amount_due : words.total,
+    date: words[DETAIL_LABELS[kind]],
+    view: DOCUMENT_TEXTS[lang][kind].view,
+  };
   const rows: Array<[string, string]> = ctx.date ? [[esc(L.date), esc(ctx.date)]] : [];
   const body = [
     eyebrow(esc(ctx.number)),
@@ -779,7 +715,7 @@ interface QuoteAnsweredContext {
 
 /** Tells the business, in its own language, that a customer accepted or rejected a quote. */
 export function quoteAnsweredEmail(ctx: QuoteAnsweredContext): RenderedEmail {
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const L = QUOTE_ANSWER_TEXTS[lang];
   const words = L[ctx.answer];
   const values = { customer: ctx.customer_name, number: ctx.quote_number, total: ctx.total };
@@ -822,17 +758,11 @@ interface PaymentTexts {
   thanks: string;
   attached: string;
   amount: string;
-  date: string;
-  method: string;
   total: string;
-  credited: string;
-  discount: string;
   received: string;
   open: string;
   settled: string;
   view_invoice: string;
-  /** The ways to pay, in the app's own words. One that says nothing, such as "other", is left out. */
-  methods: Record<string, string>;
 }
 
 /** The payment confirmation in each language, with {number} and {customer} to fill in. */
@@ -844,24 +774,11 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     thanks: "Thank you. We received your payment for invoice {number}.",
     attached: "The invoice is attached.",
     amount: "Amount received",
-    date: "Date",
-    method: "Method",
     total: "Invoice total",
-    credited: "Credit notes",
-    discount: "Early payment discount",
     received: "Received so far",
     open: "Still open",
     settled: "The invoice is paid in full.",
     view_invoice: "View invoice",
-    methods: {
-      bank_transfer: "Bank transfer",
-      cash: "Cash",
-      card: "Card",
-      check: "Check",
-      direct_debit: "Direct debit",
-      credit: "Customer credit",
-      paypal: "PayPal",
-    },
   },
   tr: {
     subject: "{number} numaralı faturanın ödemesi alındı",
@@ -870,24 +787,11 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     thanks: "Teşekkür ederiz. {number} numaralı fatura için ödemenizi aldık.",
     attached: "Fatura ektedir.",
     amount: "Alınan tutar",
-    date: "Tarih",
-    method: "Ödeme yöntemi",
     total: "Fatura toplamı",
-    credited: "Alacak dekontları",
-    discount: "Erken ödeme indirimi",
     received: "Şimdiye kadar alınan",
     open: "Kalan tutar",
     settled: "Faturanın tamamı ödendi.",
     view_invoice: "Faturayı görüntüle",
-    methods: {
-      bank_transfer: "Banka transferi",
-      cash: "Nakit",
-      card: "Kredi kartı",
-      check: "Çek",
-      direct_debit: "Otomatik ödeme",
-      credit: "Alacak bakiyesi",
-      paypal: "PayPal",
-    },
   },
   de: {
     subject: "Ihre Zahlung zur Rechnung {number} ist eingegangen",
@@ -896,24 +800,11 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     thanks: "vielen Dank. Wir haben Ihre Zahlung zur Rechnung {number} erhalten.",
     attached: "Die Rechnung liegt dieser E-Mail bei.",
     amount: "Erhaltener Betrag",
-    date: "Datum",
-    method: "Zahlungsart",
     total: "Rechnungsbetrag",
-    credited: "Rechnungskorrekturen",
-    discount: "Skonto",
     received: "Bisher erhalten",
     open: "Noch offen",
     settled: "Die Rechnung ist vollständig bezahlt.",
     view_invoice: "Rechnung ansehen",
-    methods: {
-      bank_transfer: "Überweisung",
-      cash: "Bar",
-      card: "Karte",
-      check: "Scheck",
-      direct_debit: "Lastschrift",
-      credit: "Guthaben",
-      paypal: "PayPal",
-    },
   },
   es: {
     subject: "Hemos recibido su pago de la factura {number}",
@@ -922,24 +813,11 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     thanks: "Gracias. Hemos recibido su pago de la factura {number}.",
     attached: "Adjuntamos la factura.",
     amount: "Importe recibido",
-    date: "Fecha",
-    method: "Forma de pago",
     total: "Total de la factura",
-    credited: "Notas de crédito",
-    discount: "Descuento por pronto pago",
     received: "Recibido hasta ahora",
     open: "Pendiente",
     settled: "La factura está pagada por completo.",
     view_invoice: "Ver factura",
-    methods: {
-      bank_transfer: "Transferencia bancaria",
-      cash: "Efectivo",
-      card: "Tarjeta",
-      check: "Cheque",
-      direct_debit: "Adeudo directo",
-      credit: "Saldo a favor",
-      paypal: "PayPal",
-    },
   },
   fr: {
     subject: "Nous avons bien reçu votre paiement de la facture {number}",
@@ -948,24 +826,11 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
     thanks: "Merci. Nous avons bien reçu votre paiement pour la facture {number}.",
     attached: "La facture est jointe à cet e-mail.",
     amount: "Montant reçu",
-    date: "Date",
-    method: "Mode de paiement",
     total: "Total de la facture",
-    credited: "Avoirs",
-    discount: "Remise pour paiement anticipé",
     received: "Reçu à ce jour",
     open: "Reste à payer",
     settled: "La facture est entièrement réglée.",
     view_invoice: "Voir la facture",
-    methods: {
-      bank_transfer: "Virement bancaire",
-      cash: "Espèces",
-      card: "Carte",
-      check: "Chèque",
-      direct_debit: "Prélèvement",
-      credit: "Crédit client",
-      paypal: "PayPal",
-    },
   },
 };
 
@@ -1003,8 +868,9 @@ interface PaymentConfirmationEmailContext {
  */
 export function paymentConfirmationEmail(ctx: PaymentConfirmationEmailContext): CustomerEmail {
   const frame = businessFrame(ctx.company_name);
-  const lang = emailLanguage(ctx.locale);
-  const method = PAYMENT_TEXTS[lang].methods[ctx.method] ?? "";
+  const lang = documentLanguage(ctx.locale);
+  // "Other" says nothing, so it is left out, as one the list doesn't know.
+  const method = ctx.method === "other" ? "" : (DOCUMENT_WORDS[lang].methods[ctx.method] ?? "");
   return withSavedTemplate(
     "payment",
     lang,
@@ -1015,19 +881,20 @@ export function paymentConfirmationEmail(ctx: PaymentConfirmationEmailContext): 
 
 /** The bundled payment confirmation; `method` is what the email calls the way it was paid. */
 function bundledPaymentEmail(
-  lang: string,
+  lang: DocumentLanguage,
   ctx: PaymentConfirmationEmailContext & { from_name: string; footer: string },
 ): RenderedEmail {
   const { from_name: fromName, footer, method } = ctx;
   const L = PAYMENT_TEXTS[lang];
+  const labels = DOCUMENT_WORDS[lang];
   const values = { number: ctx.invoice_number };
   const subject = fill(L.subject, values);
   const rows = [
-    [L.date, ctx.payment_date],
-    [L.method, method],
+    [labels.date, ctx.payment_date],
+    [labels.method, method],
     [L.total, ctx.total],
-    [L.credited, ctx.credited],
-    [L.discount, ctx.discount],
+    [labels.credit_notes, ctx.credited],
+    [labels.early_payment_discount, ctx.discount],
     [L.received, ctx.received],
     [L.open, ctx.settled && !ctx.received ? "" : ctx.amount_due],
   ].filter((row): row is [string, string] => Boolean(row[1]));
@@ -1079,7 +946,7 @@ function bundledPaymentEmail(
 export function builtInEmailTemplates(
   language: string | null | undefined,
 ): Record<EmailKind, { subject: string; body: string }> {
-  const lang = emailLanguage(language);
+  const lang = documentLanguage(language);
   const shared = {
     company_name: "{{company_name}}",
     customer_name: "{{customer_name}}",
@@ -1137,11 +1004,6 @@ interface StatementEmailContext {
   /** The statement's language, such as "de". */
   lang?: string;
   custom_message?: string;
-}
-
-/** "{a} to {b}" with the values in place; the pattern comes from the statement's labels. */
-function fill(pattern: string, values: Record<string, string>): string {
-  return pattern.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 }
 
 /** Render an account-statement delivery email with the statement table inline. */
@@ -1376,7 +1238,7 @@ interface UserInviteEmailContext {
  * good for a week. A hosting deployment's registered sender replaces it.
  */
 export function userInviteEmail(ctx: UserInviteEmailContext): RenderedEmail {
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const { fallback, invite: L } = ACCOUNT_TEXTS[lang];
   const { inviter, company, username } = ctx;
   const subject = fill(L.subject, { inviter, company });
@@ -1416,7 +1278,7 @@ export function userInviteEmail(ctx: UserInviteEmailContext): RenderedEmail {
  * registering a branded sender via setSystemMailSender().
  */
 export function passwordResetEmail(ctx: PasswordResetEmailContext): RenderedEmail {
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const { fallback, reset: L } = ACCOUNT_TEXTS[lang];
   const { email } = ctx;
   const subject = fill(L.subject, { name: getSetting("email_from_name") || "Inkvoice" });
@@ -1520,7 +1382,7 @@ interface InvoiceViewedContext {
 
 /** Tells the business, in its own language, that a client opened an invoice's public link. */
 export function invoiceViewedEmail(ctx: InvoiceViewedContext): RenderedEmail {
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const L = VIEWED_TEXTS[lang];
   const values = { customer: ctx.customer_name || L.somebody, number: ctx.invoice_number };
   const subject = fill(L.subject, values);
@@ -1756,7 +1618,7 @@ const MANDATE_REVOKED_NOTES: Record<string, string> = {
 };
 
 export function mandateRevokedNote(locale: string | null | undefined): string {
-  return MANDATE_REVOKED_NOTES[emailLanguage(locale)];
+  return MANDATE_REVOKED_NOTES[documentLanguage(locale)];
 }
 
 /** What went wrong with an automatic charge: one of the app's own reasons, or the provider's code. */
@@ -1770,7 +1632,7 @@ export interface AutoBillProblem {
 
 /** The problem in words; a provider's code, such as "card_declined", stays as it is. */
 export function autoBillReason(problem: AutoBillProblem, locale?: string | null): string {
-  const { reasons } = AUTO_BILL_TEXTS[emailLanguage(locale)];
+  const { reasons } = AUTO_BILL_TEXTS[documentLanguage(locale)];
   const words = Object.hasOwn(reasons, problem.reason)
     ? reasons[problem.reason as AutoBillReason]
     : problem.reason;
@@ -1795,7 +1657,7 @@ interface AutoBillFailedContext {
 
 /** Tells the business, in its own language, that an automatic charge needs its attention. */
 export function autoBillFailedEmail(ctx: AutoBillFailedContext): RenderedEmail {
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const L = AUTO_BILL_TEXTS[lang];
   const words = ctx.link ? L.declined : L.unrecorded;
   const values = { number: ctx.invoice_number, reason: autoBillReason(ctx.problem, lang) };
@@ -1921,7 +1783,7 @@ interface PortalWelcomeContext {
 
 export function portalWelcomeEmail(ctx: PortalWelcomeContext): RenderedEmail {
   const { from_name: from, footer } = businessFrame(ctx.company_name);
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const L = PORTAL_TEXTS[lang];
   const plain = L.text ?? L;
   const welcome = fill(L.welcome, { customer: ctx.customer_name });
@@ -2090,7 +1952,7 @@ interface InvoiceMessageContext extends MessageContext {
 /** Tells a customer what the business wrote to them about an invoice. */
 export function invoiceMessageEmail(ctx: InvoiceMessageContext): RenderedEmail {
   const { from_name: from, footer } = businessFrame(ctx.company_name);
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const L = MESSAGE_TEXTS[lang];
   const words = L.to_customer;
   const document = fill(L.document[ctx.type], { number: ctx.invoice_number });
@@ -2137,7 +1999,7 @@ interface CustomerMessageContext extends MessageContext {
 
 /** Tells the business, in its own language, what a customer wrote in the portal. */
 export function customerMessageEmail(ctx: CustomerMessageContext): RenderedEmail {
-  const lang = emailLanguage(ctx.locale);
+  const lang = documentLanguage(ctx.locale);
   const L = MESSAGE_TEXTS[lang];
   const words = L.to_business;
   const document = fill(L.document[ctx.type], { number: ctx.invoice_number });

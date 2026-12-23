@@ -12,6 +12,7 @@ import { seed } from "../database/seed";
 import { listActivity } from "../services/activity.service";
 import { attemptAutoBill } from "../services/auto-bill.service";
 import { createCustomer } from "../services/customer.service";
+import { DOCUMENT_WORDS } from "../services/document-words";
 import { type OutgoingEmail, setFallbackMailSender } from "../services/email.service";
 import {
   autoBillFailedEmail,
@@ -20,7 +21,6 @@ import {
   invoiceDeliveryEmail,
   invoiceViewedEmail,
   mandateRevokedNote,
-  PAYMENT_TEXTS,
   passwordResetEmail,
   paymentConfirmationEmail,
   portalWelcomeEmail,
@@ -845,7 +845,11 @@ describe("the examples in Settings", () => {
           attached: false,
           locale,
         }),
-      ).toMatchObject(filled("payment", { payment_method: PAYMENT_TEXTS[locale].methods.cash }));
+      ).toMatchObject(
+        filled("payment", {
+          payment_method: DOCUMENT_WORDS[locale as keyof typeof DOCUMENT_WORDS].methods.cash,
+        }),
+      );
     }
   });
 

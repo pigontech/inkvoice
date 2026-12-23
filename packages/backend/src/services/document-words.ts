@@ -1,0 +1,615 @@
+import { type DocumentLanguage, taxIdName, taxName } from "../utils/tax-name";
+
+/**
+ * The words of invoices, credit notes and quotes in each language. The paper,
+ * the emails and the customer's page call the same thing by the same name:
+ * the emails take theirs from here, a test compares the page's.
+ *
+ * A new word for the built-in templates goes into every language here, and
+ * the templates print it as {{labels.<name>}}.
+ */
+
+export type DocumentKind = "invoice" | "credit_note" | "quote";
+
+interface DocumentWords {
+  kinds: Record<DocumentKind, string>;
+  issue_dates: Record<DocumentKind, string>;
+  view_online: Record<DocumentKind, string>;
+  /** Before the number of a document. */
+  number: string;
+  issued: string;
+  due_date: string;
+  valid_until: string;
+  /** Over the invoice a credit note corrects, and that one's date. */
+  corrected_invoice: string;
+  dated: string;
+  service_date: string;
+  service_period: string;
+  /** The end of a period, after its start. */
+  until: string;
+  from: string;
+  bill_to: string;
+  phone: string;
+  tax_number: string;
+  /** Your number for one tax, such as "GST No.". */
+  registration: string;
+  amounts_in: string;
+  description: string;
+  quantity: string;
+  unit: string;
+  unit_price: string;
+  unit_price_net: string;
+  line_total: string;
+  line_total_net: string;
+  subtotal: string;
+  total_net: string;
+  discount: string;
+  subtotal_after_discount: string;
+  total: string;
+  total_gross: string;
+  early_payment_discount: string;
+  early_payment_discount_until: string;
+  early_payment_discount_applied: string;
+  amount_paid: string;
+  credit_notes: string;
+  balance_adjustment: string;
+  amount_due: string;
+  payments_received: string;
+  date: string;
+  method: string;
+  reference: string;
+  amount: string;
+  payment_terms: string;
+  bank_details: string;
+  pay_by_transfer: string;
+  payment_code: string;
+  scan_to_pay: string;
+  scan_to_pay_hint: string;
+  notes: string;
+  view_online_short: string;
+  view_online_hint: string;
+  /** What stands between a label and its value; French puts a space before it. */
+  colon: string;
+  /** The ways to pay. */
+  methods: Record<string, string>;
+}
+
+export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
+  en: {
+    kinds: { invoice: "Invoice", credit_note: "Credit note", quote: "Quote" },
+    issue_dates: {
+      invoice: "Invoice date",
+      credit_note: "Credit note date",
+      quote: "Quote date",
+    },
+    view_online: {
+      invoice: "View this invoice online",
+      credit_note: "View this credit note online",
+      quote: "View this quote online",
+    },
+    number: "No.",
+    issued: "Issued",
+    due_date: "Due date",
+    valid_until: "Valid until",
+    corrected_invoice: "For invoice",
+    dated: "dated {date}",
+    service_date: "Service date",
+    service_period: "Service period",
+    until: "to {date}",
+    from: "From",
+    bill_to: "Bill to",
+    phone: "Phone",
+    tax_number: "Tax number",
+    registration: "{name} No.",
+    amounts_in: "All amounts in {currency}",
+    description: "Description",
+    quantity: "Qty",
+    unit: "Unit",
+    unit_price: "Unit price",
+    unit_price_net: "Unit price (net)",
+    line_total: "Amount",
+    line_total_net: "Total (net)",
+    subtotal: "Subtotal",
+    total_net: "Total (excl. tax)",
+    discount: "Discount",
+    subtotal_after_discount: "Subtotal after discount",
+    total: "Total",
+    total_gross: "Total (incl. tax)",
+    early_payment_discount: "Early payment discount",
+    early_payment_discount_until: "Early payment discount (if paid by {date})",
+    early_payment_discount_applied: "Early payment discount applied",
+    amount_paid: "Amount paid",
+    credit_notes: "Credit notes",
+    balance_adjustment: "Balance adjustment",
+    amount_due: "Amount due",
+    payments_received: "Payments received",
+    date: "Date",
+    method: "Method",
+    reference: "Reference",
+    amount: "Amount",
+    payment_terms: "Payment terms",
+    bank_details: "Bank details",
+    pay_by_transfer: "Payment by transfer to the following bank account",
+    payment_code: "SEPA payment QR code",
+    scan_to_pay: "Scan to pay",
+    scan_to_pay_hint: "Scan this code with your banking app to pre-fill the transfer.",
+    notes: "Notes",
+    view_online_short: "View online",
+    view_online_hint: "Scan the QR code to open the up-to-date version.",
+    colon: ":",
+    methods: {
+      bank_transfer: "Bank transfer",
+      cash: "Cash",
+      card: "Card",
+      check: "Check",
+      direct_debit: "Direct debit",
+      credit: "Customer credit",
+      paypal: "PayPal",
+      other: "Other",
+    },
+  },
+  tr: {
+    kinds: { invoice: "Fatura", credit_note: "Alacak dekontu", quote: "Teklif" },
+    issue_dates: {
+      invoice: "Fatura tarihi",
+      credit_note: "Alacak dekontu tarihi",
+      quote: "Teklif tarihi",
+    },
+    view_online: {
+      invoice: "Bu faturayı çevrimiçi görüntüleyin",
+      credit_note: "Bu alacak dekontunu çevrimiçi görüntüleyin",
+      quote: "Bu teklifi çevrimiçi görüntüleyin",
+    },
+    number: "No",
+    issued: "Düzenleme tarihi",
+    due_date: "Son ödeme tarihi",
+    valid_until: "Geçerlilik tarihi",
+    corrected_invoice: "İlgili fatura",
+    dated: "({date})",
+    service_date: "Hizmet tarihi",
+    service_period: "Hizmet dönemi",
+    until: "- {date}",
+    from: "Düzenleyen",
+    bill_to: "Müşteri",
+    phone: "Telefon",
+    tax_number: "Vergi numarası",
+    registration: "{name} numarası",
+    amounts_in: "Tüm tutarlar {currency} cinsindendir",
+    description: "Açıklama",
+    quantity: "Miktar",
+    unit: "Birim",
+    unit_price: "Birim fiyat",
+    unit_price_net: "Birim fiyat (net)",
+    line_total: "Tutar",
+    line_total_net: "Toplam (net)",
+    subtotal: "Ara toplam",
+    total_net: "Toplam (vergi hariç)",
+    discount: "İndirim",
+    subtotal_after_discount: "İndirim sonrası ara toplam",
+    total: "Toplam",
+    total_gross: "Toplam (vergi dahil)",
+    early_payment_discount: "Erken ödeme indirimi",
+    early_payment_discount_until: "Erken ödeme indirimi ({date} tarihine kadar ödenirse)",
+    early_payment_discount_applied: "Uygulanan erken ödeme indirimi",
+    amount_paid: "Ödenen tutar",
+    credit_notes: "Alacak dekontları",
+    balance_adjustment: "Bakiye düzeltmesi",
+    amount_due: "Ödenecek tutar",
+    payments_received: "Alınan ödemeler",
+    date: "Tarih",
+    method: "Ödeme yöntemi",
+    reference: "Referans",
+    amount: "Tutar",
+    payment_terms: "Ödeme koşulları",
+    bank_details: "Banka bilgileri",
+    pay_by_transfer: "Ödeme için banka hesabı",
+    payment_code: "SEPA ödeme QR kodu",
+    scan_to_pay: "Ödemek için okutun",
+    scan_to_pay_hint: "Bu kodu bankacılık uygulamanızla okutun, havale bilgileri hazır gelsin.",
+    notes: "Notlar",
+    view_online_short: "Çevrimiçi görüntüleyin",
+    view_online_hint: "Güncel sürümü açmak için QR kodu okutun.",
+    colon: ":",
+    methods: {
+      bank_transfer: "Banka transferi",
+      cash: "Nakit",
+      card: "Kredi kartı",
+      check: "Çek",
+      direct_debit: "Otomatik ödeme",
+      credit: "Alacak bakiyesi",
+      paypal: "PayPal",
+      other: "Diğer",
+    },
+  },
+  de: {
+    kinds: { invoice: "Rechnung", credit_note: "Rechnungskorrektur", quote: "Angebot" },
+    issue_dates: { invoice: "Rechnungsdatum", credit_note: "Datum", quote: "Angebotsdatum" },
+    view_online: {
+      invoice: "Diese Rechnung online ansehen",
+      credit_note: "Diese Rechnungskorrektur online ansehen",
+      quote: "Dieses Angebot online ansehen",
+    },
+    number: "Nr.",
+    issued: "Ausgestellt am",
+    due_date: "Fällig am",
+    valid_until: "Gültig bis",
+    corrected_invoice: "Zur Rechnung",
+    dated: "vom {date}",
+    service_date: "Leistungsdatum",
+    service_period: "Leistungszeitraum",
+    until: "bis {date}",
+    from: "Absender",
+    bill_to: "Empfänger",
+    phone: "Telefon",
+    tax_number: "Steuernr.",
+    registration: "{name}-Nr.",
+    amounts_in: "Alle Beträge in {currency}",
+    description: "Beschreibung",
+    quantity: "Menge",
+    unit: "Einheit",
+    unit_price: "Einzelpreis",
+    unit_price_net: "Einzelpreis (netto)",
+    line_total: "Betrag",
+    line_total_net: "Gesamt (netto)",
+    subtotal: "Zwischensumme",
+    total_net: "Gesamt (netto)",
+    discount: "Rabatt",
+    subtotal_after_discount: "Netto nach Rabatt",
+    total: "Gesamtbetrag",
+    total_gross: "Gesamt (brutto)",
+    early_payment_discount: "Skonto",
+    early_payment_discount_until: "Skonto (bei Zahlung bis {date})",
+    early_payment_discount_applied: "Skonto abgezogen",
+    amount_paid: "Bezahlter Betrag",
+    credit_notes: "Rechnungskorrekturen",
+    balance_adjustment: "Ausgleich Restbetrag",
+    amount_due: "Offener Betrag",
+    payments_received: "Erhaltene Zahlungen",
+    date: "Datum",
+    method: "Zahlungsart",
+    reference: "Referenz",
+    amount: "Betrag",
+    payment_terms: "Zahlungsbedingungen",
+    bank_details: "Bankverbindung",
+    pay_by_transfer: "Zahlung per Überweisung auf folgendes Bankkonto",
+    payment_code: "SEPA-Zahlungs-QR-Code",
+    scan_to_pay: "Zum Bezahlen scannen",
+    scan_to_pay_hint:
+      "Scannen Sie diesen Code mit Ihrer Banking-App, um die Überweisung vorauszufüllen.",
+    notes: "Anmerkungen",
+    view_online_short: "Online ansehen",
+    view_online_hint: "QR-Code scannen, um die aktuelle Version zu öffnen.",
+    colon: ":",
+    methods: {
+      bank_transfer: "Überweisung",
+      cash: "Bar",
+      card: "Karte",
+      check: "Scheck",
+      direct_debit: "Lastschrift",
+      credit: "Guthaben",
+      paypal: "PayPal",
+      other: "Sonstige",
+    },
+  },
+  es: {
+    kinds: { invoice: "Factura", credit_note: "Nota de crédito", quote: "Presupuesto" },
+    issue_dates: {
+      invoice: "Fecha de la factura",
+      credit_note: "Fecha de la nota de crédito",
+      quote: "Fecha del presupuesto",
+    },
+    view_online: {
+      invoice: "Ver esta factura en línea",
+      credit_note: "Ver esta nota de crédito en línea",
+      quote: "Ver este presupuesto en línea",
+    },
+    number: "N.º",
+    issued: "Fecha de emisión",
+    due_date: "Fecha de vencimiento",
+    valid_until: "Válido hasta",
+    corrected_invoice: "Factura rectificada",
+    dated: "del {date}",
+    service_date: "Fecha de servicio",
+    service_period: "Periodo de servicio",
+    until: "al {date}",
+    from: "Emisor",
+    bill_to: "Cliente",
+    phone: "Teléfono",
+    tax_number: "Número fiscal",
+    registration: "N.º de {name}",
+    amounts_in: "Todos los importes en {currency}",
+    description: "Descripción",
+    quantity: "Cant.",
+    unit: "Unidad",
+    unit_price: "Precio unitario",
+    unit_price_net: "Precio unitario (neto)",
+    line_total: "Importe",
+    line_total_net: "Total (neto)",
+    subtotal: "Subtotal",
+    total_net: "Total (sin impuestos)",
+    discount: "Descuento",
+    subtotal_after_discount: "Subtotal tras descuento",
+    total: "Total",
+    total_gross: "Total (con impuestos)",
+    early_payment_discount: "Descuento por pronto pago",
+    early_payment_discount_until: "Descuento por pronto pago (si paga hasta el {date})",
+    early_payment_discount_applied: "Descuento por pronto pago aplicado",
+    amount_paid: "Importe pagado",
+    credit_notes: "Notas de crédito",
+    balance_adjustment: "Ajuste de saldo",
+    amount_due: "Importe pendiente",
+    payments_received: "Pagos recibidos",
+    date: "Fecha",
+    method: "Forma de pago",
+    reference: "Referencia",
+    amount: "Importe",
+    payment_terms: "Condiciones de pago",
+    bank_details: "Datos bancarios",
+    pay_by_transfer: "Pago por transferencia a la siguiente cuenta bancaria",
+    payment_code: "Código QR de pago SEPA",
+    scan_to_pay: "Escanee para pagar",
+    scan_to_pay_hint:
+      "Escanee este código con la aplicación de su banco para rellenar la transferencia.",
+    notes: "Notas",
+    view_online_short: "Ver en línea",
+    view_online_hint: "Escanee el código QR para abrir la versión actualizada.",
+    colon: ":",
+    methods: {
+      bank_transfer: "Transferencia bancaria",
+      cash: "Efectivo",
+      card: "Tarjeta",
+      check: "Cheque",
+      direct_debit: "Adeudo directo",
+      credit: "Saldo a favor",
+      paypal: "PayPal",
+      other: "Otro",
+    },
+  },
+  fr: {
+    kinds: { invoice: "Facture", credit_note: "Avoir", quote: "Devis" },
+    issue_dates: {
+      invoice: "Date de la facture",
+      credit_note: "Date de l'avoir",
+      quote: "Date du devis",
+    },
+    view_online: {
+      invoice: "Voir cette facture en ligne",
+      credit_note: "Voir cet avoir en ligne",
+      quote: "Voir ce devis en ligne",
+    },
+    number: "N°",
+    issued: "Date d'émission",
+    due_date: "Date d'échéance",
+    valid_until: "Valable jusqu'au",
+    corrected_invoice: "Facture concernée",
+    dated: "du {date}",
+    service_date: "Date de prestation",
+    service_period: "Période de prestation",
+    until: "au {date}",
+    from: "Émetteur",
+    bill_to: "Client",
+    phone: "Téléphone",
+    tax_number: "Numéro fiscal",
+    registration: "Numéro de {name}",
+    amounts_in: "Tous les montants sont en {currency}",
+    description: "Description",
+    quantity: "Qté",
+    unit: "Unité",
+    unit_price: "Prix unitaire HT",
+    unit_price_net: "Prix unitaire HT",
+    line_total: "Montant HT",
+    line_total_net: "Total HT",
+    subtotal: "Sous-total",
+    total_net: "Total HT",
+    discount: "Remise",
+    subtotal_after_discount: "Sous-total après remise",
+    total: "Total",
+    total_gross: "Total TTC",
+    early_payment_discount: "Remise pour paiement anticipé",
+    early_payment_discount_until: "Remise pour paiement anticipé (si payé au plus tard le {date})",
+    early_payment_discount_applied: "Remise pour paiement anticipé déduite",
+    amount_paid: "Montant payé",
+    credit_notes: "Avoirs",
+    balance_adjustment: "Ajustement du solde",
+    amount_due: "Montant dû",
+    payments_received: "Paiements reçus",
+    date: "Date",
+    method: "Mode de paiement",
+    reference: "Référence",
+    amount: "Montant",
+    payment_terms: "Conditions de paiement",
+    bank_details: "Coordonnées bancaires",
+    pay_by_transfer: "Paiement par virement sur le compte bancaire suivant",
+    payment_code: "QR code de paiement SEPA",
+    scan_to_pay: "Scannez pour payer",
+    scan_to_pay_hint:
+      "Scannez ce code avec votre application bancaire pour préremplir le virement.",
+    notes: "Notes",
+    view_online_short: "Voir en ligne",
+    view_online_hint: "Scannez le QR code pour ouvrir la version à jour.",
+    colon: "\u00a0:",
+    methods: {
+      bank_transfer: "Virement bancaire",
+      cash: "Espèces",
+      card: "Carte",
+      check: "Chèque",
+      direct_debit: "Prélèvement",
+      credit: "Crédit client",
+      paypal: "PayPal",
+      other: "Autre",
+    },
+  },
+};
+
+/** The language documents and emails for a locale such as "de-DE" are in: English when there is none. */
+export function documentLanguage(locale: string | null | undefined): DocumentLanguage {
+  const language = (locale || "en").slice(0, 2).toLowerCase();
+  return Object.hasOwn(DOCUMENT_WORDS, language) ? (language as DocumentLanguage) : "en";
+}
+
+/** A pattern from the lists with its {name}, {date} or {currency} in place. */
+export function fill(pattern: string, values: Record<string, string>): string {
+  return pattern.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
+}
+
+type Words = Omit<DocumentWords, "kinds" | "issue_dates" | "view_online" | "methods"> & {
+  /** The tax the business charges, such as "VAT". */
+  tax: string;
+  /** Yours, the customer's under their address, and the customer's anywhere else. */
+  tax_id: string;
+  customer_tax_id: string;
+  customer_tax_id_full: string;
+};
+
+const ENGLISH_BEFORE: Partial<Words> = {
+  tax: "Tax",
+  tax_id: "Tax ID",
+  customer_tax_id: "Tax ID",
+  customer_tax_id_full: "Customer tax ID",
+  due_date: "Due",
+  bill_to: "Bill To",
+  unit_price: "Unit Price",
+  early_payment_discount_until: "Early payment discount (due by {date})",
+  amount_paid: "Amount Paid",
+  amount_due: "Balance Due",
+  payment_terms: "Payment Terms",
+};
+
+/**
+ * What the built-in templates said before documents had a language, each in
+ * its own words. A document that went out then keeps them. Never change or
+ * extend these.
+ */
+const WORDS_BEFORE: Record<string, { language: DocumentLanguage; words: Partial<Words> }> = {
+  Inkvoice: {
+    language: "en",
+    words: {
+      ...ENGLISH_BEFORE,
+      tax: "Sales tax",
+      tax_id: "VAT ID",
+      due_date: "Due date",
+      bill_to: "To",
+      amounts_in: "Amount in {currency} currency",
+      unit_price_net: "U.P. (net)",
+      line_total_net: "Total (excl.)",
+      total_gross: "Total (inc. tax)",
+    },
+  },
+  Editorial: { language: "en", words: ENGLISH_BEFORE },
+  Swiss: { language: "en", words: ENGLISH_BEFORE },
+  Minimal: {
+    language: "en",
+    words: {
+      ...ENGLISH_BEFORE,
+      tax_id: "VAT",
+      bill_to: "Bill to",
+      unit_price: "Unit price",
+      line_total: "Total",
+      amounts_in: "All amounts in {currency}.",
+      payment_terms: "Payment terms",
+    },
+  },
+  "DIN 5008": {
+    language: "de",
+    words: {
+      tax: "USt.",
+      tax_id: "USt-IdNr.",
+      customer_tax_id: "USt-IdNr.",
+      customer_tax_id_full: "USt-IdNr. des Kunden",
+      amounts_in: "Betrag in {currency}",
+      early_payment_discount_until: "Skonto (fällig bis {date})",
+      method: "Methode",
+    },
+  },
+};
+
+interface Party {
+  country: string | null | undefined;
+  tax_id: string | null | undefined;
+}
+
+/**
+ * The words one document prints: `labels` for its template, and functions for
+ * the words that go with a value. `before` is the template of a document that
+ * went out before documents had a language.
+ */
+export function documentTexts(document: {
+  kind: DocumentKind;
+  locale: string;
+  currency: string;
+  company: Party;
+  customer: Party;
+  before?: string;
+}) {
+  const { kind, currency, company, customer } = document;
+  const before = WORDS_BEFORE[document.before ?? ""];
+  const language = before?.language ?? documentLanguage(document.locale);
+  const { kinds, issue_dates, view_online, methods, ...common } = DOCUMENT_WORDS[language];
+  const {
+    dated,
+    until,
+    registration,
+    early_payment_discount_until: earlyPayment,
+    valid_until,
+    ...words
+  }: Words = {
+    ...common,
+    tax: taxName(company.country, language),
+    tax_id: taxIdName(company.tax_id, company.country, language),
+    customer_tax_id: taxIdName(customer.tax_id, customer.country, language),
+    customer_tax_id_full: taxIdName(customer.tax_id, customer.country, language, "customer"),
+    ...before?.words,
+  };
+  if (document.before === "Editorial" && kind === "invoice") words.total = "Total Due";
+
+  return {
+    labels: {
+      ...words,
+      lang: language,
+      title: kinds[kind],
+      issue_date: issue_dates[kind],
+      due_date: kind === "quote" ? valid_until : words.due_date,
+      amounts_in: fill(words.amounts_in, { currency }),
+      view_online: view_online[kind],
+    },
+    dated: (date: string) => fill(dated, { date }),
+    until: (date: string) => fill(until, { date }),
+    registration: (name: string) => fill(registration, { name }),
+    earlyPaymentUntil: (date: string) => fill(earlyPayment, { date }),
+    /** A way to pay; one the list doesn't know stays as it was recorded. */
+    method: (name: string) => (before ? name : (methods[name] ?? name)),
+    /** A total's tax that has no name of its own. */
+    unnamedTax: (rate: number) => (before ? `Tax ${rate}%` : words.tax),
+    /** A line's tax in a sentence: "VAT 20%". One that names its tax already stays as it is. */
+    lineTax: (label: string, named: boolean) => {
+      if (before) return `${label} tax`;
+      return named ? label : `${words.tax} ${label}`;
+    },
+  };
+}
+
+/** `issued_locale` of a document that went out before documents had a language. */
+const NO_LANGUAGE = "none";
+
+/**
+ * The language of a document: the one it went out in, else its own, the
+ * customer's or the workspace's, so a draft shows what it would get.
+ *
+ * `localeOverride` is what amounts and dates are written in. It is left out
+ * for the workspace's own language, which has a number format in Settings.
+ */
+export function documentLocale(
+  document: { locale: string | null; issued_locale: string | null },
+  customerLanguage: string | null | undefined,
+  settings: Record<string, string>,
+): { locale: string; localeOverride: string | undefined; hadNoLanguage: boolean } {
+  const hadNoLanguage = document.issued_locale === NO_LANGUAGE;
+  const own = document.locale || customerLanguage || undefined;
+  const workspace = settings.locale || "en-US";
+  const locale = (!hadNoLanguage && document.issued_locale) || own || workspace;
+  return {
+    locale,
+    localeOverride: locale === own || locale !== workspace ? locale : undefined,
+    hadNoLanguage,
+  };
+}

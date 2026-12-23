@@ -13,6 +13,7 @@ import { runMigrations } from "../database/migrations";
 import { seed, seedDemoData } from "../database/seed";
 import { setPluginEnabled } from "../plugins/settings";
 import { createCustomer } from "../services/customer.service";
+import { DOCUMENT_WORDS } from "../services/document-words";
 import {
   type OutgoingEmail,
   type SendEmailResult,
@@ -354,14 +355,16 @@ describe("what the email says", () => {
     const locales = join(import.meta.dir, "../../../frontend/src/i18n/locales");
     for (const [lang, texts] of Object.entries(PAYMENT_TEXTS)) {
       expect(Object.keys(texts)).toEqual(Object.keys(PAYMENT_TEXTS.en));
+      const words = DOCUMENT_WORDS[lang as keyof typeof DOCUMENT_WORDS];
       const names = JSON.parse(readFileSync(join(locales, `${lang}.json`), "utf-8")).record_payment;
-      const { credit, paypal, ...methods } = texts.methods;
+      const { credit, paypal, ...methods } = words.methods;
       expect(methods).toEqual({
         bank_transfer: names.method_bank,
         cash: names.method_cash,
         card: names.method_card,
         check: names.method_check,
         direct_debit: names.method_direct_debit,
+        other: names.method_other,
       });
       expect(paypal).toBe("PayPal");
       // The app says "credit (credit note)", which means nothing to a customer.
