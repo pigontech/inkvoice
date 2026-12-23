@@ -84,6 +84,7 @@ export function tableName(dump: ParsedDump, table: string): string {
 export class CraterFamilyData {
   readonly rows: (table: string) => Row[];
   private cache = new Map<string, Row[]>();
+  private currencies: Map<string, Row> | null = null;
 
   constructor(
     readonly dump: ParsedDump,
@@ -105,7 +106,8 @@ export class CraterFamilyData {
 
   currencyCode(currencyId: string | null): string | null {
     if (!currencyId) return null;
-    const row = indexBy(this.rows("currencies")).get(currencyId);
+    this.currencies ??= indexBy(this.rows("currencies"));
+    const row = this.currencies.get(currencyId);
     return row ? (str(row.code)?.toUpperCase() ?? null) : null;
   }
 
@@ -248,6 +250,17 @@ function quoteStatus(row: Row): SourceQuote["status"] {
   return "sent";
 }
 
+/** The files the app kept, by "<media id>/<file name>". A full backup holds the whole app. */
+function storedFiles(entries: ZipEntryInfo[]): Map<string, ZipEntryInfo[]> {
+  const out = new Map<string, ZipEntryInfo[]>();
+  for (const e of entries) {
+    if (e.isDirectory || !e.name.includes("storage/app/")) continue;
+    const key = e.name.split("/").slice(-2).join("/");
+    out.set(key, [...(out.get(key) ?? []), e]);
+  }
+  return out;
+}
+
 /**
  * The receipt file of an expense inside the zip. The media library keeps a
  * file at "<disk root>/<media id>/<file name>", and the zip holds the app
@@ -255,17 +268,14 @@ function quoteStatus(row: Row): SourceQuote["status"] {
  */
 function findReceipt(
   media: Row | undefined,
-  entries: ZipEntryInfo[],
+  files: Map<string, ZipEntryInfo[]>,
 ): { path: string; name: string } | null {
   if (!media) return null;
   const file = str(media.file_name);
   const mediaId = id(media.id);
   if (!file || !mediaId) return null;
-  const suffix = `/${mediaId}/${file}`;
-  const candidates = entries.filter(
-    (e) => !e.isDirectory && `/${e.name}`.endsWith(suffix) && e.name.includes("storage/app/"),
-  );
-  if (candidates.length === 0) return null;
+  const candidates = files.get(`${mediaId}/${file}`);
+  if (!candidates) return null;
   const disk = str(media.disk) === "local" ? "storage/app/" : "storage/app/public/";
   const best = candidates.find((e) => e.name.endsWith(`${disk}${mediaId}/${file}`));
   return { path: (best ?? candidates[0]).name, name: file };
@@ -517,11 +527,12 @@ export function readCompanyData(
     if (collection && collection !== "receipts") continue;
     receipts.set(id(m.model_id)!, m);
   }
+  const files = storedFiles(zipEntries);
   let missingReceipts = 0;
   const expenses: SourceExpense[] = rows("expenses").map((row) => {
     const expenseId = id(row.id)!;
     const category = categories.get(id(row.expense_category_id) ?? "");
-    const receipt = findReceipt(receipts.get(expenseId), zipEntries);
+    const receipt = findReceipt(receipts.get(expenseId), files);
     if (receipts.has(expenseId) && !receipt) missingReceipts++;
     return {
       id: expenseId,

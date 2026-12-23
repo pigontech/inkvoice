@@ -147,8 +147,8 @@ describe("zip reader", () => {
         { name: "b.txt", data: "plain" },
       ]),
     );
-    expect(new TextDecoder().decode(zip.read(zip.find((e) => e.name === "a.sql")!))).toBe(text);
-    expect(new TextDecoder().decode(zip.read(zip.find((e) => e.name === "b.txt")!))).toBe("plain");
+    expect(new TextDecoder().decode(zip.read(zip.file("a.sql")!))).toBe(text);
+    expect(new TextDecoder().decode(zip.read(zip.file("b.txt")!))).toBe("plain");
 
     const bad = new ZipReader(rawZip([{ name: "a.sql", data: text, deflate: true, crc: 1 }]));
     expect(() => bad.read(bad.entries[0])).toThrow(/damaged/);

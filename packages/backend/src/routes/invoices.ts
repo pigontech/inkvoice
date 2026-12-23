@@ -64,6 +64,7 @@ import { getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { HttpError } from "../utils/http-error";
 import { isDraftNumber } from "../utils/invoice-number";
+import { readMultipart } from "../utils/multipart";
 import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
 import { MAX_UPLOAD_BYTES, readUpload, uploadResponse } from "../utils/uploaded-file";
@@ -447,18 +448,21 @@ const backupUpload = [
 ] as const;
 
 async function readBackupUpload(c: Context) {
-  const body = await c.req.parseBody();
-  const file = body.backup;
-  if (!file || !(file instanceof File)) {
+  const form = readMultipart(
+    new Uint8Array(await c.req.arrayBuffer()),
+    c.req.header("Content-Type"),
+  );
+  const file = form?.get("backup");
+  if (!file || file.fileName === null) {
     throw new HttpError(400, "No backup file provided");
   }
-  if (file.size === 0 || file.size > MAX_BACKUP_UPLOAD_BYTES) {
+  if (file.bytes.length === 0 || file.bytes.length > MAX_BACKUP_UPLOAD_BYTES) {
     throw new HttpError(413, "The backup file is empty or larger than 100 MB");
   }
-  const company = typeof body.company_id === "string" ? body.company_id.trim() : "";
+  const company = form?.get("company_id")?.bytes;
   return {
-    bytes: new Uint8Array(await file.arrayBuffer()),
-    companyId: company || undefined,
+    bytes: file.bytes,
+    companyId: (company && new TextDecoder().decode(company).trim()) || undefined,
   };
 }
 

@@ -782,6 +782,22 @@ describe("synthetic backups", () => {
     expect(invoiceRow("SYN6-1")!.status).toBe("sent");
   });
 
+  test("names match whatever their case, and two products of one name become one", async () => {
+    getDb().run("INSERT INTO customers (id, name) VALUES ('oezil', 'ÖZIL GMBH')");
+    const zip = backup(CRATER_MIGRATIONS, {
+      customers: [{ id: 1, name: "Özil GmbH", company_id: 1 }],
+      items: [
+        { id: 1, name: "Käse", price: 500, company_id: 1 },
+        { id: 2, name: "KÄSE", price: 700, company_id: 1 },
+      ],
+      invoices: [inv(1, "SYN7-1", { sub: 1000, total: 1000, due: 1000 })],
+      invoice_items: [line(1, 1, 1, 1000)],
+    });
+    const { body } = await post("", zip);
+    expect(body.data.will_create).toMatchObject({ customers: 0, products: 1, invoices: 1 });
+    expect(invoiceRow("SYN7-1")!.customer_id).toBe("oezil");
+  });
+
   test("a failure halfway rolls the whole import back", async () => {
     const zip = backup(
       CRATER_MIGRATIONS,

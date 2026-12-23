@@ -59,6 +59,7 @@ function decodeName(bytes: Uint8Array, utf8: boolean): string {
 
 export class ZipReader {
   readonly entries: ZipEntryInfo[] = [];
+  private readonly files = new Map<string, ZipEntryInfo>();
   readonly view: DataView;
   private extracted = 0;
 
@@ -161,7 +162,7 @@ export class ZipReader {
         throw new ZipError("The backup is too large once unpacked");
       }
 
-      this.entries.push({
+      const entry = {
         name: name.replace(/\\/g, "/"),
         method,
         compressedSize,
@@ -169,13 +170,16 @@ export class ZipReader {
         crc,
         localHeaderOffset,
         isDirectory: name.endsWith("/"),
-      });
+      };
+      this.entries.push(entry);
+      if (!entry.isDirectory && !this.files.has(entry.name)) this.files.set(entry.name, entry);
       pos = extraEnd + commentLen;
     }
   }
 
-  find(predicate: (entry: ZipEntryInfo) => boolean): ZipEntryInfo | undefined {
-    return this.entries.find((e) => !e.isDirectory && predicate(e));
+  /** The file of that name (never a folder). */
+  file(name: string): ZipEntryInfo | undefined {
+    return this.files.get(name);
   }
 
   /** The entry's bytes, inflated and checked against its CRC. */

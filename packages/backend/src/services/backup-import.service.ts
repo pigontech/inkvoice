@@ -417,8 +417,17 @@ class ImportRun {
 
   // ---- Customers and products
 
+  /** What Inkvoice already has, by name. The first of a name counts. */
+  private idsByName(table: "customers" | "products"): Map<string, string> {
+    const rows = this.db.query(`SELECT id, name FROM ${table} ORDER BY rowid DESC`).all() as {
+      id: string;
+      name: string;
+    }[];
+    return new Map(rows.map((r) => [r.name.toLowerCase(), r.id]));
+  }
+
   private importCustomers(): void {
-    const byName = this.db.prepare("SELECT id FROM customers WHERE lower(name) = lower(?) LIMIT 1");
+    const existing = this.idsByName("customers");
     const seen = new Map<string, string>();
     for (const c of this.data.customers) {
       const key = c.name.toLowerCase();
@@ -429,8 +438,7 @@ class ImportRun {
         this.warn("merged_customers", c.name);
         continue;
       }
-      const found = byName.get(c.name) as { id: string } | null;
-      let customerId = found?.id;
+      let customerId = existing.get(key);
       if (!customerId) {
         const b = c.billing;
         customerId = customerService.createCustomer({
@@ -475,10 +483,9 @@ class ImportRun {
   }
 
   private importProducts(): void {
-    const byName = this.db.prepare("SELECT id FROM products WHERE lower(name) = lower(?) LIMIT 1");
+    const byName = this.idsByName("products");
     for (const p of this.data.products) {
-      const found = byName.get(p.name) as { id: string } | null;
-      let productId = found?.id;
+      let productId = byName.get(p.name.toLowerCase());
       if (!productId) {
         productId = productService.createProduct({
           name: p.name,
@@ -487,6 +494,7 @@ class ImportRun {
           unit: this.ensureUnit(p.unit) ?? "piece",
           tax_id: this.taxFor(p.taxes.filter((t) => t.fixedAmount === null)).tax_id,
         }).id;
+        byName.set(p.name.toLowerCase(), productId);
         this.out.will_create.products++;
       }
       this.productIds.set(p.id, productId);
@@ -1026,7 +1034,7 @@ class ImportRun {
         notes: extra.length > 0 ? extra.join("\n") : null,
       });
       if (e.receiptPath) {
-        const entry = this.backup.zip.find((z) => z.name === e.receiptPath);
+        const entry = this.backup.zip.file(e.receiptPath);
         let saved = false;
         if (entry && entry.uncompressedSize <= 10 * 1024 * 1024) {
           try {
