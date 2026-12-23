@@ -105,8 +105,8 @@ to `total_revenue`, because that money was counted when it came in, but the invo
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `from_date` | string | Start date (ISO 8601) |
-| `to_date` | string | End date (ISO 8601) |
+| `date_from` | string | Start date (ISO 8601) |
+| `date_to` | string | End date (ISO 8601) |
 
 ## Revenue by Product
 
@@ -124,8 +124,8 @@ count there. The discount on a whole invoice comes off each of its lines in the 
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `from_date` | string | Start date (ISO 8601) |
-| `to_date` | string | End date (ISO 8601) |
+| `date_from` | string | Start date (ISO 8601) |
+| `date_to` | string | End date (ISO 8601) |
 
 ## By Currency
 
