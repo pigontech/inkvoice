@@ -23,6 +23,7 @@ import {
 import {
   calculateInvoiceTotals,
   grossUnitPrice,
+  type InvoiceTotals,
   netUnitPrice,
   priceLine,
   taxByRate,
@@ -524,6 +525,39 @@ export function storeLineTaxes(
     const parts = taxes[i].parts;
     if (parts) insertLineTaxes(kind, itemId, parts, lines[i].tax_amounts, lines[i].line_total);
   });
+}
+
+/**
+ * Stores amounts on an invoice that has them from elsewhere than its own
+ * prices: the last instalment of a quote, or a note that credits an invoice
+ * in full. They can differ by odd cents from what its lines work out to.
+ */
+export function storeAmounts(
+  id: string,
+  items: Pick<InvoiceWithItems["items"][number], "id" | "line_total" | "tax_amount" | "taxes">[],
+  totals: InvoiceTotals,
+): void {
+  const db = getDb();
+  db.transaction(() => {
+    for (const item of items) {
+      db.run("UPDATE invoice_items SET line_total = ?, tax_amount = ? WHERE id = ?", [
+        item.line_total,
+        item.tax_amount,
+        item.id,
+      ]);
+      for (const tax of item.taxes) {
+        db.run(
+          `UPDATE invoice_item_taxes SET taxable_amount = ?, tax_amount = ?
+           WHERE invoice_item_id = ? AND tax_definition_id = ?`,
+          [item.line_total, tax.tax_amount, item.id, tax.tax_id],
+        );
+      }
+    }
+    db.run(
+      "UPDATE invoices SET subtotal = ?, discount_amount = ?, tax_total = ?, total = ? WHERE id = ?",
+      [totals.subtotal, totals.discount_amount, totals.tax_total, totals.total, id],
+    );
+  })();
 }
 
 /**
@@ -1659,7 +1693,37 @@ export function createCreditNote(
     })),
   });
 
-  return { success: true, data: creditNote };
+  // A full credit note takes back the invoice's stored amounts, so no odd cent
+  // stays open. A line at another rate or price than the invoice's is left as
+  // it was worked out.
+  const mirrors =
+    !options.items &&
+    creditNote.items.every((item, i) => {
+      const credited = source.items[i];
+      return item.tax_rate === credited.tax_rate && credited.unit_price >= 0;
+    });
+  if (mirrors) {
+    storeAmounts(
+      creditNote.id,
+      creditNote.items.map((item, i) => ({
+        ...item,
+        line_total: 0 - source.items[i].line_total,
+        tax_amount: 0 - source.items[i].tax_amount,
+        taxes: item.taxes.map((tax, k) => ({
+          ...tax,
+          tax_amount: 0 - (source.items[i].taxes[k]?.tax_amount ?? 0),
+        })),
+      })),
+      {
+        subtotal: 0 - source.subtotal,
+        discount_amount: 0 - source.discount_amount,
+        tax_total: 0 - source.tax_total,
+        total: 0 - source.total,
+      },
+    );
+  }
+
+  return { success: true, data: getInvoice(creditNote.id)! };
 }
 
 export function listCreditNotes(invoiceId: string): (Invoice & { customer_name: string })[] {

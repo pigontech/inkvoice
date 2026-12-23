@@ -1,5 +1,5 @@
 import type { XmlProfile } from "../base-profile";
-import { esc } from "../en16931";
+import { decimal, esc } from "../en16931";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "../types";
 
 function amt(n: number): string {
@@ -239,7 +239,7 @@ export class UblPeppolProfile implements XmlProfile {
       lines.push(`    </cac:Item>`);
       lines.push(`    <cac:Price>`);
       lines.push(
-        `      <cbc:PriceAmount currencyID="${esc(data.currency)}">${amt(item.unit_price)}</cbc:PriceAmount>`,
+        `      <cbc:PriceAmount currencyID="${esc(data.currency)}">${decimal(item.unit_price, 2)}</cbc:PriceAmount>`,
       );
       lines.push(`    </cac:Price>`);
       lines.push(`  </cac:${lineTag}>`);

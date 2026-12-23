@@ -1,5 +1,5 @@
 import type { XmlProfile } from "../base-profile";
-import { esc } from "../en16931";
+import { decimal, esc } from "../en16931";
 import type { XmlInvoiceData } from "../types";
 
 function amt(n: number): string {
@@ -112,7 +112,7 @@ export class FatturaPaProfile implements XmlProfile {
       lines.push(`        <NumeroLinea>${i + 1}</NumeroLinea>`);
       lines.push(`        <Descrizione>${esc(item.description)}</Descrizione>`);
       lines.push(`        <Quantita>${item.quantity.toFixed(2)}</Quantita>`);
-      lines.push(`        <PrezzoUnitario>${amt(item.unit_price)}</PrezzoUnitario>`);
+      lines.push(`        <PrezzoUnitario>${decimal(item.unit_price, 2)}</PrezzoUnitario>`);
       lines.push(`        <PrezzoTotale>${amt(item.line_total)}</PrezzoTotale>`);
       lines.push(`        <AliquotaIVA>${amt(item.tax_rate)}</AliquotaIVA>`);
       lines.push(`      </DettaglioLinee>`);

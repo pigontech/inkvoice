@@ -97,7 +97,8 @@ When converting to instalments, each row defines one invoice:
 - Presets: **Deposit 50%** (50% today, 50% in 30 days) and **Equal split** (three equal parts).
 - Instalments must total 100%. The dialog validates this live and disables conversion until it resolves.
 - Discounts are carried over proportionally: a percentage discount scales with the subtotal, a fixed-amount discount is split across instalments in the same share.
-- Rounding drift is absorbed into the final invoice as a "Rounding adjustment" line, so the generated invoices exactly sum to the quote total.
+- The invoices add up to the quote exactly: the lines, the discount, the tax at each rate and the total. The last one takes the cents that rounding leaves, so its tax can differ by a few cents from its own lines. It is worked out from its lines again when you edit it.
+- A unit price gets more than two decimals where the share needs it (1,000 pieces at 0.05, half of it: 0.025).
 
 The quote is marked **Converted** and the quote view lists each generated invoice with its number, status, and total.
 

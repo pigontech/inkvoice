@@ -181,6 +181,8 @@ export function LineItemRow({
             value={item.unit_price}
             min={0}
             decimals={2}
+            // A share of a quote can need more: passing through must not round it.
+            maxDecimals={6}
             onValueChange={(v) => onUpdate(index, "unit_price", v)}
             aria-invalid={!!errors[`item_${index}_unit_price`]}
             className="text-right"

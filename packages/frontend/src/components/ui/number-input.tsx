@@ -13,7 +13,10 @@ interface NumberInputProps
   max?: number
   /** Rounds to exactly this many decimals and shows them all (2 shows 19.00). */
   decimals?: number
-  /** Rounds to at most this many decimals and shows no trailing zeros (3 shows 9.975 and 19). */
+  /**
+   * Rounds to at most this many decimals and shows no trailing zeros (3 shows 9.975 and 19).
+   * With `decimals` too, it shows at least that many (2 and 6 show 19.00 and 0.025).
+   */
   maxDecimals?: number
   allowNegative?: boolean
   integer?: boolean
@@ -47,8 +50,12 @@ function formatForDisplay(
   if (value === undefined || value === null || value === "") return ""
   const num = typeof value === "string" ? parseFloat(value) : value
   if (Number.isNaN(num)) return ""
+  if (maxDecimals !== undefined) {
+    const shown = String(parseFloat(num.toFixed(maxDecimals)))
+    const places = shown.split(".")[1]?.length ?? 0
+    return decimals !== undefined && places < decimals ? num.toFixed(decimals) : shown
+  }
   if (decimals !== undefined) return num.toFixed(decimals)
-  if (maxDecimals !== undefined) return String(parseFloat(num.toFixed(maxDecimals)))
   return String(num)
 }
 
@@ -100,7 +107,7 @@ function NumberInput({
     let final = Number.isNaN(parsed) ? min : parsed
     if (min !== undefined && final < min) final = min
     if (max !== undefined && final > max) final = max
-    const places = decimals ?? maxDecimals
+    const places = maxDecimals ?? decimals
     if (places !== undefined) final = parseFloat(final.toFixed(places))
     setDisplayValue(formatForDisplay(final, decimals, maxDecimals))
     onValueChange(final)

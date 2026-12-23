@@ -108,10 +108,11 @@ describe("quote to instalment invoices", () => {
     if (!res.success) return;
 
     const sumTotal = res.data.invoices.reduce((a, i) => a + i.total, 0);
-    expect(sumTotal).toBe(quote.total);
+    expect(sumTotal).toBeCloseTo(quote.total, 10);
 
+    // 33.33 + 33.32 + 33.34, on the quote's own line.
     const last = getInvoice(res.data.invoices[2].id)!;
-    expect(last.items.some((it) => it.description === "Rounding adjustment")).toBe(true);
+    expect(last.items.map((it) => it.line_total)).toEqual([33.34]);
   });
 
   test("rejects instalments that do not total 100%", () => {

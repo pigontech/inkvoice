@@ -1,20 +1,22 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
+import type { InvoiceWithItems } from "../types/invoice";
 import type { Quote, QuoteItem, QuoteStatus, QuoteWithItems } from "../types/quote";
 import { round2 } from "../utils/currency";
 import { earliestToday, moveWithIssueDate, todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { generateQuoteNumber } from "../utils/invoice-number";
 import { dueDateFor } from "../utils/payment-terms";
+import { type StoredTaxLine, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
 import { newDocumentCurrency } from "./exchange-rate.service";
 import {
   createInvoice,
   entryLines,
   getInvoice,
   priceLines,
+  storeAmounts,
   storeLineTaxes,
-  updateInvoice,
 } from "./invoice.service";
 import { documentTaxSummary, withLineTaxes } from "./line-taxes";
 import { currentInvoices, onCurrentInvoice } from "./merged-drafts";
@@ -707,6 +709,89 @@ export function listQuoteInstalments(
 
 const FALLBACK_LABELS = ["Deposit", "Stage 2", "Stage 3", "Stage 4", "Stage 5"];
 
+/**
+ * The unit price that makes a line come to `amount`: in cents where that
+ * works out, otherwise with as many decimals as it takes.
+ */
+function unitPriceFor(amount: number, quantity: number): number {
+  if (!quantity) return 0;
+  const exact = amount / quantity;
+  for (const decimals of [2, 4, 6]) {
+    const price = Number(exact.toFixed(decimals));
+    if (round2(price * quantity) === amount) return price;
+  }
+  return exact;
+}
+
+/** The amounts of the one invoice the whole quote would make. */
+function wholeInvoice(
+  items: ReturnType<typeof entryLines>,
+  quote: Pick<QuoteWithItems, "discount_type" | "discount_value" | "prices_include_tax">,
+) {
+  const taxes = items.map((item) => resolveLineTax(item, "definition"));
+  const { totals, lines } = priceLines(items, taxes, {
+    discount_type: quote.discount_type,
+    discount_value: quote.discount_value,
+    prices_include_tax: !!quote.prices_include_tax,
+  });
+  return {
+    ...totals,
+    items: lines.map((line, i) => ({
+      line_total: line.line_total,
+      tax_amount: line.tax_amount,
+      tax_rate: taxes[i].rate,
+      taxes: taxes[i].parts?.map((part, k) => ({
+        tax_rate: part.rate,
+        tax_amount: line.tax_amounts[k],
+      })),
+    })),
+  };
+}
+
+/**
+ * Gives the last instalment what the others left of the whole invoice: per
+ * line, of the discount and of the tax at each rate. Each invoice rounds its
+ * own tax, so three thirds of 100.00 at 20 % would otherwise charge 20.01.
+ */
+function settleLastInstalment(
+  invoices: InvoiceWithItems[],
+  whole: ReturnType<typeof wholeInvoice>,
+): void {
+  const last = invoices[invoices.length - 1];
+  const earlier = invoices.slice(0, -1);
+  const rest = (total: number, of: (invoice: InvoiceWithItems) => number) =>
+    round2(total - earlier.reduce((sum, invoice) => sum + of(invoice), 0));
+
+  const items = last.items.map((item, i) => ({
+    ...item,
+    line_total: rest(whole.items[i].line_total, (inv) => inv.items[i].line_total),
+  }));
+  const discount = rest(whole.discount_amount, (inv) => inv.discount_amount);
+
+  const taxAt = (lines: StoredTaxLine[], discountAmount: number, rate: number) =>
+    taxByRate(lines, discountAmount).find((r) => r.rate === rate)?.tax ?? 0;
+  for (const { rate, tax } of taxByRate(whole.items, whole.discount_amount)) {
+    const missing = round2(
+      rest(tax, (inv) => taxAt(inv.items, inv.discount_amount, rate)) -
+        taxAt(items, discount, rate),
+    );
+    if (missing === 0) continue;
+    // The largest line at this rate takes the odd cents.
+    const taxed = items.filter((item) => storedLineTaxes(item).some((t) => t.tax_rate === rate));
+    const line = taxed.reduce((a, b) => (Math.abs(b.line_total) > Math.abs(a.line_total) ? b : a));
+    line.tax_amount = round2(line.tax_amount + missing);
+    const part = line.taxes?.find((t) => t.tax_rate === rate);
+    if (part) part.tax_amount = round2(part.tax_amount + missing);
+  }
+
+  storeAmounts(last.id, items, {
+    subtotal: rest(whole.subtotal, (inv) => inv.subtotal),
+    discount_amount: discount,
+    tax_total: rest(whole.tax_total, (inv) => inv.tax_total),
+    total: rest(whole.total, (inv) => inv.total),
+  });
+}
+
 export function convertQuoteToInvoices(
   quoteId: string,
   instalments: QuoteInstalmentInput[],
@@ -736,9 +821,10 @@ export function convertQuoteToInvoices(
   }
   if (!instalments.length) return { success: false, error: "At least one instalment is required" };
 
-  // Resolve each instalment to a percentage of the quote total.
+  // Resolve each instalment to a percentage of the quote total. An amount
+  // keeps its exact share: 6.43 % of 7,777 would be 500.06, not 500.
   const percentages: number[] = instalments.map((inst) =>
-    inst.unit === "amount" ? round2((inst.value / existing.total) * 100) : inst.value,
+    inst.unit === "amount" ? (inst.value / existing.total) * 100 : inst.value,
   );
   const sum = round2(percentages.reduce((a, b) => a + b, 0));
   if (Math.abs(sum - 100) > 0.01) return { success: false, error: "Instalments must total 100%" };
@@ -750,6 +836,7 @@ export function convertQuoteToInvoices(
   // tax-inclusive like the quote.
   const inclusive = !!existing.prices_include_tax;
   const quoteLines = entryLines(existing.items, inclusive);
+  const whole = wholeInvoice(quoteLines, existing);
 
   const invoices: {
     id: string;
@@ -759,10 +846,18 @@ export function convertQuoteToInvoices(
     percent: number;
   }[] = [];
 
+  // The share invoiced so far, as each instalment is made. The last one ends
+  // at the whole quote.
+  let invoiced = 0;
   db.transaction(() => {
     instalments.forEach((inst, idx) => {
       const pct = percentages[idx];
-      const scale = pct / 100;
+      const before = invoiced;
+      invoiced = idx === instalments.length - 1 ? 1 : before + pct / 100;
+      // What this instalment takes of an amount. Rounding the running total,
+      // not each share, makes the shares add up to the amount.
+      const shareOf = (amount: number) =>
+        round2(round2(amount * invoiced) - round2(amount * before));
       const label =
         inst.label?.trim() ||
         (idx === instalments.length - 1
@@ -775,12 +870,13 @@ export function convertQuoteToInvoices(
       // amount discount is scaled by the same share.
       const scaledDiscountValue =
         existing.discount_type === "amount"
-          ? round2(existing.discount_value * scale)
+          ? shareOf(existing.discount_value)
           : existing.discount_value;
 
-      const items = quoteLines.map((item) => ({
+      const items = quoteLines.map((item, i) => ({
         ...item,
-        unit_price: round2(item.unit_price * scale),
+        unit_price: unitPriceFor(shareOf(item.quantity * item.unit_price), item.quantity),
+        sort_order: i,
       }));
 
       const invoice = createInvoice({
@@ -806,43 +902,14 @@ export function convertQuoteToInvoices(
         invoice_number: invoice.invoice_number,
         label,
         dueDate,
-        percent: pct,
+        percent: round2(pct),
       });
     });
 
-    // Absorb rounding drift so the instalments exactly sum to the quote total.
-    const sumTotal = round2(invoices.reduce((a, b) => a + getInvoice(b.id)!.total, 0));
-    const diff = round2(existing.total - sumTotal);
-    if (Math.abs(diff) > 0.009) {
-      const last = invoices[invoices.length - 1];
-      const lastInvoice = getInvoice(last.id)!;
-      const adjustedItems = [
-        ...entryLines(lastInvoice.items, inclusive),
-        {
-          product_id: null,
-          description: "Rounding adjustment",
-          quantity: 1,
-          unit_price: diff,
-          unit: "piece",
-          tax_id: null,
-          tax_rate: 0,
-          sort_order: lastInvoice.items.length,
-        },
-      ];
-      updateInvoice(last.id, {
-        customer_id: existing.customer_id,
-        issue_date: today,
-        due_date: lastInvoice.due_date || null,
-        notes: existing.notes,
-        currency: existing.currency,
-        locale: existing.locale,
-        discount_type: lastInvoice.discount_type,
-        discount_value: lastInvoice.discount_value,
-        template_id: existing.template_id,
-        prices_include_tax: inclusive,
-        items: adjustedItems,
-      });
-    }
+    settleLastInstalment(
+      invoices.map((inv) => getInvoice(inv.id)!),
+      whole,
+    );
 
     const insertStmt = db.prepare(
       "INSERT INTO quote_instalments (id, quote_id, invoice_id, seq, percent, label, due_date) VALUES (?, ?, ?, ?, ?, ?, ?)",
