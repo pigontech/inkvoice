@@ -96,6 +96,9 @@ Updating the quote sets it again. A quote that went out before Inkvoice 0.8.0 ha
 Unit prices are net unless the body sets `prices_include_tax: true`; the lines
 are stored net either way, as on invoices.
 
+An entry of `items` can be a heading, a text or a subtotal, with the same `kind`
+[as on invoices](./invoices.md#headings-texts-and-subtotals).
+
 The service date (date of supply) is `service_date`, or a period from
 `service_period_start` to `service_period_end`, with the same rules as on
 invoices.

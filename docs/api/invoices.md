@@ -111,6 +111,29 @@ included). The tax is then taken out of the lines, so the invoice total is the
 gross amount sent, and the lines are stored and returned with their net unit
 prices (up to six decimals). The invoice keeps `prices_include_tax: 1`.
 
+### Headings, texts and subtotals
+
+An entry of `items` can have a `kind`: `item` (the default), `heading`, `text` or `subtotal`. The other
+kinds need only a `description`, and a subtotal not even that: without one it is called "Subtotal" in the
+invoice's language.
+
+```json
+"items": [
+  { "kind": "heading", "description": "Design" },
+  { "description": "Logo", "quantity": 1, "unit_price": 400 },
+  { "kind": "text", "description": "Three drafts, one of them in colour" },
+  { "kind": "subtotal" }
+]
+```
+
+They are stored with quantity, price and tax `0` and change no total. A document needs at least one item
+(`400` otherwise). The amount of a subtotal is not in the response: it is the sum of the `line_total` of
+the items above it, back to the last heading or subtotal.
+
+An update that sends the lines without any `kind`, as clients from before do, keeps the headings,
+texts and subtotals: a line with the same text and quantity 0 stays what it was. The same goes for
+quotes.
+
 ### Tax rounding
 
 The tax is rounded once per tax rate: the rate times the net total of its lines,
@@ -271,6 +294,9 @@ discount, zero rates left out:
   { "tax_id": "qst-uuid", "name": "QST", "rate": 9.975, "amount": 2.69 }
 ]
 ```
+
+Each line has a `kind`: `item`, `heading`, `text` or `subtotal`
+([Headings, texts and subtotals](#headings-texts-and-subtotals)).
 
 A line that a [late fee](/features/invoices#late-fees) added has `is_late_fee: 1`, every other line `0`.
 A duplicate, a quote made from the invoice and the next invoices of a schedule leave it out.
@@ -833,7 +859,7 @@ POST /api/v1/invoices/:id/credit-note
 
 Generates a draft credit note from a sent, partially paid, paid, overdue or complete invoice. With
 no body it reverses every line. To credit part of the invoice, list the lines and how much of each
-to credit (at most the invoiced quantity); a fixed document discount shrinks with the credited
+to credit (at most the invoiced quantity, and only lines of the kind `item`); a fixed document discount shrinks with the credited
 share. An optional reason goes into the credit note's notes, on the line under the invoice reference
 ("Credit note for invoice INV-2026-0007."). The reference is written in the language of the invoice,
 else of the customer, else of the workspace.

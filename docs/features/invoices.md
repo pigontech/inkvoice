@@ -29,7 +29,7 @@ An invoice can also carry the mark **Disputed** beside its status, see
 
 1. Navigate to **Invoices** and click **New invoice**
 2. Pick a customer, or add a new one from the customer list
-3. Add items: type to search your product catalog, or describe the work. Enter moves to the next line, Shift+Enter starts a new line inside the item text, and **Same as last time** copies the lines of the customer's last invoice
+3. Add items: type to search your product catalog, or describe the work. Enter moves to the next line, Shift+Enter starts a new line inside the item text, and **Same as last time** copies the lines of the customer's last invoice. A longer invoice can have [headings, texts and subtotals](#headings-texts-and-subtotals)
 4. Choose when the invoice is due: on receipt, in 7 to 60 days, or on a date you pick
 5. Review the totals (subtotal, discount, subtotal after discount, tax, total). The preview beside the form shows the invoice as it will print
 6. **Send invoice** to email it, or **Save draft** to finish it later
@@ -88,6 +88,31 @@ worked out once per tax rate, on the total of the lines with that rate after the
 A unit price shows the decimals it has, on the invoice page and on the PDF: 1,000 × 0.025 = 25.00.
 One that was worked out and has more than six, such as a third of 100, shows as few as still give
 the line's amount. With **Prices include tax**, the net unit prices on the PDF are rounded to cents.
+
+### Headings, texts and subtotals
+
+**Heading, text or subtotal** beside **Add item** puts a line between the items that has no quantity, price
+or tax:
+
+- **Heading**: starts a section, such as "Design" or "March".
+- **Text**: a note between the items, up to 500 characters.
+- **Subtotal**: adds up the items above it, back to the last heading or subtotal. It is worked out
+  each time the invoice is shown, so it follows every change. Leave its text empty and it is called
+  "Subtotal" in the language of the invoice.
+
+Drag any line by its handle to move it. A subtotal adds the amounts that the lines above it show: before
+the discount, and without tax on the invoice. While you edit an invoice whose prices include tax, the
+lines show amounts with tax, and so does the subtotal.
+
+These lines change no total, and an invoice needs at least one item. They stay when you duplicate an
+invoice, turn a quote into an invoice, merge drafts, credit the whole invoice or bill it again with a
+[recurring invoice](./recurring.md). A credit note for some of the items has only those. Reports, CSV and
+accounting exports leave them out, and an e-invoice carries headings and texts as
+[notes](./e-invoicing.md).
+
+The built-in templates print them. A template you edited or made yourself prints them too, as rows with
+their text, and with the amount of a subtotal in the column of the line total.
+[Template Variables](../TEMPLATE_VARIABLES.md#line-items) shows how to give each kind its own look.
 
 ### More than one tax on a line
 
