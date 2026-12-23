@@ -590,7 +590,9 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
     const invoiceNumber = ownNumber || generateDraftNumber();
 
     // Totals use the same rate each line is stored with.
-    const taxes = data.items.map((item) => resolveLineTax(item, "definition"));
+    // A credit note takes back what was charged, so its lines keep their rates.
+    const prefer = data.type === "credit_note" ? "line" : "definition";
+    const taxes = data.items.map((item) => resolveLineTax(item, prefer));
     const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
 
     db.run(
@@ -1534,6 +1536,7 @@ export function createCreditNote(
       unit: item.unit,
       tax_id: item.tax_id,
       tax_rate: item.tax_rate,
+      taxes: item.taxes,
       sort_order: item.sort_order,
     })),
   });

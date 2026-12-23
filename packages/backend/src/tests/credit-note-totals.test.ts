@@ -7,6 +7,7 @@ import { createCustomer } from "../services/customer.service";
 import { createCreditNote, createInvoice, getInvoice, markSent } from "../services/invoice.service";
 import { buildInvoiceContext, renderInvoiceHtml } from "../services/pdf.service";
 import { updateSettings } from "../services/settings.service";
+import { createTaxDefinition, updateTaxDefinition } from "../services/tax.service";
 import { resetEnvCache } from "../utils/env";
 
 // A credit note made from an invoice reverses that invoice: same lines, same
@@ -88,6 +89,30 @@ describe("credit note totals", () => {
     expect(inv.exchange_rate).toBe(1.08);
     expect(credit.currency).toBe("EUR");
     expect(credit.exchange_rate).toBe(1.08);
+  });
+
+  test("the credit note keeps the invoice's tax rate after the tax was changed", () => {
+    const vat = createTaxDefinition({ name: "VAT", rate: 19 });
+    const items = [{ description: "Work", quantity: 1, unit_price: 100, tax_id: vat.id }];
+    const plain = createInvoice({ customer_id: customerId, issue_date: "2026-11-01", items });
+    const inclusive = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-11-01",
+      items,
+      prices_include_tax: true,
+    });
+    updateTaxDefinition(vat.id, { name: "VAT", rate: 16 });
+    for (const inv of [plain, inclusive]) {
+      markSent(inv.id);
+      const credit = createCreditNote(inv.id);
+      if (!credit.success) throw new Error(credit.error);
+      expect(credit.data.items[0].tax_rate).toBe(19);
+      expect(credit.data.tax_total).toBe(-inv.tax_total);
+      expect(credit.data.total).toBe(-inv.total);
+      expect(getInvoice(inv.id)!.open_amount).toBe(inv.total);
+      markSent(credit.data.id);
+      expect(getInvoice(inv.id)!.open_amount).toBe(0);
+    }
   });
 
   test("the print PDF shows a credit note's discount as a plus so the totals add up", () => {

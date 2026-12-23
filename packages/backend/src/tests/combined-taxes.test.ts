@@ -392,8 +392,22 @@ describe("invoices with a combined tax", () => {
       body: JSON.stringify({}),
     });
     const credit = ((await cn.json()) as any).data;
-    expect(credit.items[0].taxes.map((t: any) => t.tax_amount)).toEqual([-1.35, -2.69]);
-    expect(credit.total).toBe(-31.03);
+    // The edit above left the invoice with QST at 10 %, and that is what comes off.
+    expect(credit.items[0].taxes.map((t: any) => t.tax_amount)).toEqual([-1.35, -2.7]);
+    expect(credit.total).toBe(-31.04);
+  });
+
+  test("a credit note keeps the invoice's rates after a tax was changed", async () => {
+    const invoice = await createInvoice([book(gstQst)]);
+    await send("POST", `/api/v1/invoices/${invoice.id}/mark-sent`, {});
+    await send("PUT", `/api/v1/tax-definitions/${qst}`, { name: "QST", rate: 20 });
+    try {
+      const credit = await send("POST", `/api/v1/invoices/${invoice.id}/credit-note`, {});
+      expect(credit.body.data.items[0].taxes.map((t: any) => t.tax_rate)).toEqual([5, 9.975]);
+      expect(credit.body.data.total).toBe(-31.03);
+    } finally {
+      await send("PUT", `/api/v1/tax-definitions/${qst}`, { name: "QST", rate: 9.975 });
+    }
   });
 
   test("merging drafts keeps each line's taxes", async () => {
