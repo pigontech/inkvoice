@@ -145,6 +145,7 @@ export function LineItemRow({
           </label>
           <div className="flex">
             <NumberInput
+              live
               id={fieldId("qty")}
               value={item.quantity}
               min={0}
@@ -177,6 +178,7 @@ export function LineItemRow({
             {t("invoice_form.col_price")}
           </label>
           <NumberInput
+            live
             id={fieldId("price")}
             value={item.unit_price}
             min={0}

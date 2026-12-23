@@ -61,6 +61,7 @@ export function TotalsSummary({
             <option value="amount">{t("common.fixed")}</option>
           </NativeSelect>
           <NumberInput
+            live
             value={discountValue}
             min={0}
             decimals={2}

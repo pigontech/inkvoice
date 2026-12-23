@@ -59,6 +59,12 @@ function activeMarks() {
   return displayFormats.numberFormat ? NUMBER_MARKS[displayFormats.numberFormat] : undefined;
 }
 
+/** The decimal mark amounts are shown with: that of the number format, else of the interface language. */
+export function decimalMark(): string {
+  const parts = new Intl.NumberFormat(getCurrentLocale()).formatToParts(0.5);
+  return activeMarks()?.decimal ?? parts.find((p) => p.type === "decimal")?.value ?? ".";
+}
+
 // "always" groups four-digit numbers too; the ES2020 typings only know booleans.
 const ALWAYS_GROUP = { useGrouping: "always" } as unknown as Intl.NumberFormatOptions;
 

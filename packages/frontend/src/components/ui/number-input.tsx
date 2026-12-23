@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useEffect, useRef, useState } from "react"
 import { Input } from "@/components/ui/input"
+import { readNumber } from "@/lib/read-number"
 import { cn } from "@/lib/utils"
 
 interface NumberInputProps
@@ -20,26 +21,14 @@ interface NumberInputProps
   maxDecimals?: number
   allowNegative?: boolean
   integer?: boolean
+  /** Reports the value while it is typed too, for totals that count along; else once the field is left. */
+  live?: boolean
 }
 
+/** What stays of the text while it is typed: digits, marks, and a minus in front where one may be. */
 function sanitize(input: string, opts: { allowNegative: boolean; integer: boolean }): string {
-  let result = ""
-  let hasDecimal = false
-  let hasNegative = false
-
-  for (let i = 0; i < input.length; i++) {
-    const ch = input[i]
-    if (ch === "-" && opts.allowNegative && i === 0 && !hasNegative) {
-      hasNegative = true
-      result += ch
-    } else if (ch === "." && !opts.integer && !hasDecimal) {
-      hasDecimal = true
-      result += ch
-    } else if (ch >= "0" && ch <= "9") {
-      result += ch
-    }
-  }
-  return result
+  const minus = opts.allowNegative && /^[-\u2212]/.test(input) ? "-" : ""
+  return minus + input.replace(opts.integer ? /\D/g : /[^\d.,\s'\u2019]/g, "")
 }
 
 function formatForDisplay(
@@ -59,6 +48,11 @@ function formatForDisplay(
   return String(num)
 }
 
+/** True while a `live` field is being typed in, so a page that saves by itself can wait for the end. */
+function isTypingNumber(): boolean {
+  return document.querySelector("[data-typing]") !== null
+}
+
 function NumberInput({
   value,
   onValueChange,
@@ -69,12 +63,14 @@ function NumberInput({
   maxDecimals,
   allowNegative = false,
   integer = false,
+  live = false,
   className,
   onFocus: onFocusProp,
   onBlur: onBlurProp,
   ...props
 }: NumberInputProps) {
   const isFocused = useRef(false)
+  const [typing, setTyping] = useState(false)
   const [displayValue, setDisplayValue] = useState(() =>
     formatForDisplay(value, decimals, maxDecimals),
   )
@@ -91,24 +87,34 @@ function NumberInput({
     onFocusProp?.(e)
   }
 
+  const rounded = (number: number) => {
+    const places = maxDecimals ?? decimals
+    return places === undefined ? number : parseFloat(number.toFixed(places))
+  }
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = sanitize(e.target.value, { allowNegative, integer })
     setDisplayValue(raw)
+    if (!live) return
+    setTyping(true)
+    // The lowest value waits until the field is left, as "0" may become 0.5, and so does one out of range.
+    const typed = rounded(readNumber(raw))
+    if (typed > min && (max === undefined || typed <= max)) onValueChange(typed)
   }
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     isFocused.current = false
+    setTyping(false)
     if (onEmpty && displayValue.trim() === "") {
       onEmpty()
       onBlurProp?.(e)
       return
     }
-    const parsed = parseFloat(displayValue)
+    const parsed = readNumber(displayValue)
     let final = Number.isNaN(parsed) ? min : parsed
     if (min !== undefined && final < min) final = min
     if (max !== undefined && final > max) final = max
-    const places = maxDecimals ?? decimals
-    if (places !== undefined) final = parseFloat(final.toFixed(places))
+    final = rounded(final)
     setDisplayValue(formatForDisplay(final, decimals, maxDecimals))
     onValueChange(final)
     onBlurProp?.(e)
@@ -121,6 +127,7 @@ function NumberInput({
       inputMode={integer ? "numeric" : "decimal"}
       className={cn("tabular-nums", className)}
       value={displayValue}
+      data-typing={typing || undefined}
       onFocus={handleFocus}
       onChange={handleChange}
       onBlur={handleBlur}
@@ -128,4 +135,4 @@ function NumberInput({
   )
 }
 
-export { NumberInput, formatForDisplay }
+export { NumberInput, formatForDisplay, isTypingNumber }

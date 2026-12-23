@@ -43,7 +43,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NumberInput } from "@/components/ui/number-input";
+import { isTypingNumber, NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
@@ -443,11 +443,13 @@ export default function InvoiceForm({ onSave }: Props) {
   );
 
   // Autosave, new and edited invoices alike: 1.5 s after the last change, once
-  // the invoice is valid. A new invoice becomes a draft at that point.
+  // the invoice is valid. A new invoice becomes a draft at that point. A number that
+  // is still being typed waits: leaving its field starts the time again.
   useEffect(() => {
     if (initialLoadRef.current) return;
     if (Object.keys(validate(form, items)).length > 0) return;
     const timer = setTimeout(async () => {
+      if (isTypingNumber()) return;
       setSaveStatus("saving");
       try {
         await save(true);
