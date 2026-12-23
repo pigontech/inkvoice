@@ -523,13 +523,11 @@ export default function InvoiceView({ onBack }: Props) {
                   <Send className="h-4 w-4 mr-1" /> {t("invoices.mark_sent")}
                 </Button>
               )}
-              {["draft", "sent"].includes(invoice.status) &&
-                invoice.type !== "credit_note" &&
-                can("invoices", "publish") && (
-                  <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
-                    <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
-                  </Button>
-                )}
+              {["draft", "sent"].includes(invoice.status) && can("invoices", "publish") && (
+                <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
+                  <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
+                </Button>
+              )}
               {/* A bad debt can still be paid late. */}
               {(isOpen || invoice.status === "written_off") &&
                 invoice.open_amount > 0 &&
