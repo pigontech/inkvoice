@@ -12,7 +12,7 @@ Every user turns it on for their own account. Any app that shows time-based code
 4. Enter the code the app shows.
 5. Save the ten recovery codes. They are shown only once.
 
-Your other browsers and phones are signed out. The Inkvoice mobile app needs a version that asks for the code: an older one shows a message instead of signing in. [API tokens](/api/integrations) keep working.
+Your other browsers and phones are signed out. The Inkvoice mobile app needs version 1.3.0 or newer: an older one shows a message instead of signing in. [API tokens](/api/integrations) keep working.
 
 A setup you don't finish ends after 30 minutes or ten wrong codes. Start again then: the app needs the new key.
 
