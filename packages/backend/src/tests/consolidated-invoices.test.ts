@@ -272,11 +272,13 @@ describe("Consolidated invoices — backend", () => {
     expect(data.error).toContain("different currencies");
   });
 
-  test("PDF renders per-source headers and subtotal rows", async () => {
+  test("PDF renders a header and a subtotal row per draft date", async () => {
     const inv1 = await createDraft({
+      issue_date: "2026-06-01",
       items: [{ description: "Alpha", quantity: 1, unit_price: 10 }],
     });
     const inv2 = await createDraft({
+      issue_date: "2026-07-01",
       items: [{ description: "Beta", quantity: 1, unit_price: 20 }],
     });
     const res = await consolidate({
@@ -286,8 +288,8 @@ describe("Consolidated invoices — backend", () => {
     const data = ((await res.json()) as any).data;
 
     const html = renderInvoiceHtml(data.id)!;
-    expect(html).toContain(inv1.invoice_number);
-    expect(html).toContain(inv2.invoice_number);
+    expect(html).toContain("2026-06-01");
+    expect(html).toContain("2026-07-01");
     expect(html).toMatch(/Subtotal/);
     expect(html).toContain("Alpha");
     expect(html).toContain("Beta");

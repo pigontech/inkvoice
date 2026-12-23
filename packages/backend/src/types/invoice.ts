@@ -125,6 +125,9 @@ export interface InvoiceConsolidationSource {
   id: string;
   invoice_number: string;
   issue_date: string;
+  service_date: string | null;
+  service_period_start: string | null;
+  service_period_end: string | null;
   subtotal: number;
   total: number;
   items: InvoiceItem[];

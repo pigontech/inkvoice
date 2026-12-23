@@ -1,19 +1,20 @@
 import Mustache from "mustache";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
-import type { LineTax } from "../types/invoice";
+import type { InvoiceConsolidation, InvoiceConsolidationSource, LineTax } from "../types/invoice";
 import { cashDiscountDeadline, cashDiscountOn, hasCashDiscount } from "../utils/cash-discount";
 import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
 import { formatCurrency, round2 } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
 import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
+import { isDraftNumber } from "../utils/invoice-number";
 import { statusForCustomer } from "../utils/invoice-status";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { localizeUnit } from "../utils/units";
-import { getInvoice } from "./invoice.service";
+import { getConsolidation, getInvoice } from "./invoice.service";
 import { listPayments } from "./payment.service";
 import { getQuote } from "./quote.service";
 import { getAllSettings } from "./settings.service";
@@ -172,12 +173,63 @@ function companyContext(settings: Record<string, string>, locale: string) {
   };
 }
 
+type PrintedLine = Pick<
+  InvoiceConsolidationSource["items"][number],
+  "description" | "quantity" | "unit_price"
+>;
+
+/**
+ * The drafts a merged invoice was made of, as long as its lines are still
+ * theirs: the same texts and quantities in the same order, and the prices to
+ * the cent. Null once either side has changed. A draft that was merged itself
+ * stands for the drafts in it.
+ */
+function mergedDrafts(
+  lines: PrintedLine[],
+  consolidation: InvoiceConsolidation | null | undefined,
+): InvoiceConsolidationSource[] | null {
+  if (!consolidation) return null;
+  const drafts = consolidation.sources.flatMap(
+    (source) => mergedDrafts(source.items, getConsolidation(source.id)) ?? [source],
+  );
+  const theirs = drafts.flatMap((draft) => draft.items);
+  const unchanged =
+    lines.length === theirs.length &&
+    lines.every(
+      (line, i) =>
+        line.description === theirs[i].description &&
+        line.quantity === theirs[i].quantity &&
+        round2(Math.abs(line.unit_price - theirs[i].unit_price)) <= 0.01,
+    );
+  return unchanged ? drafts : null;
+}
+
+/**
+ * A merged invoice's own lines under the heading of the draft they came from.
+ * Drafts with the same heading share a group, and one group needs no heading:
+ * null then, as for every other invoice.
+ */
+function linesByDraft<T extends PrintedLine>(
+  lines: T[],
+  consolidation: InvoiceConsolidation | undefined,
+  headingOf: (draft: InvoiceConsolidationSource) => string,
+): { heading: string; lines: T[] }[] | null {
+  const groups = new Map<string, T[]>();
+  let next = 0;
+  for (const draft of mergedDrafts(lines, consolidation) ?? []) {
+    const own = lines.slice(next, next + draft.items.length);
+    next += own.length;
+    const heading = headingOf(draft);
+    if (own.length > 0) groups.set(heading, [...(groups.get(heading) ?? []), ...own]);
+  }
+  if (groups.size < 2) return null;
+  return [...groups].map(([heading, own]) => ({ heading, lines: own }));
+}
+
 export function buildInvoiceContext(invoiceId: string) {
   const invoice = getInvoice(invoiceId);
   if (!invoice) return null;
-  const namesTaxes =
-    invoice.items.some(hasCombinedTax) ||
-    !!invoice.consolidation?.sources.some((source) => source.items.some(hasCombinedTax));
+  const namesTaxes = invoice.items.some(hasCombinedTax);
 
   const settings = getAllSettings();
   const db = getDb();
@@ -208,6 +260,28 @@ export function buildInvoiceContext(invoiceId: string) {
     round2(invoice.total - amountPaid - cashDiscountApplied - smallDifference),
   );
   const status = statusForCustomer(invoice);
+
+  const date = (day: string) => formatDateStr(day, dateFormat, localeOverride);
+  const money = (amount: number) => formatCurrency(amount, currency, numberFormat, localeOverride);
+  const printedLine = (item: (typeof invoice.items)[number]) => ({
+    description: item.description,
+    quantity: item.quantity,
+    unit: localizeUnit(item.unit, locale),
+    unit_price: item.unit_price,
+    formatted_unit_price: money(item.unit_price),
+    ...lineTax(item, namesTaxes),
+    line_total: item.line_total,
+    formatted_line_total: money(item.line_total),
+  });
+  // When the work of a draft was done, else when the draft was made. Its number
+  // only when somebody gave it one: a placeholder means nothing to a customer.
+  const groups = linesByDraft(invoice.items, invoice.consolidation, (draft) => {
+    const when =
+      draft.service_period_start && draft.service_period_end
+        ? `${date(draft.service_period_start)} - ${date(draft.service_period_end)}`
+        : date(draft.service_date ?? draft.issue_date);
+    return isDraftNumber(draft.invoice_number) ? when : `${draft.invoice_number} · ${when}`;
+  });
 
   return {
     invoice_number: invoice.invoice_number,
@@ -254,52 +328,22 @@ export function buildInvoiceContext(invoiceId: string) {
           tax_id: customer.tax_id,
         }
       : {},
-    items: invoice.items.map((item) => ({
-      description: item.description,
-      quantity: item.quantity,
-      unit: localizeUnit(item.unit, locale),
-      unit_price: item.unit_price,
-      formatted_unit_price: formatCurrency(item.unit_price, currency, numberFormat, localeOverride),
-      ...lineTax(item, namesTaxes),
-      line_total: item.line_total,
-      formatted_line_total: formatCurrency(item.line_total, currency, numberFormat, localeOverride),
-    })),
-    consolidated: invoice.consolidation
-      ? {
-          name: invoice.consolidation.name,
-          sources: invoice.consolidation.sources.map((source) => ({
-            invoice_number: source.invoice_number,
-            issue_date: formatDateStr(source.issue_date, dateFormat, localeOverride),
-            items: source.items.map((item) => ({
-              description: item.description,
-              quantity: item.quantity,
-              unit: localizeUnit(item.unit, locale),
-              unit_price: item.unit_price,
-              formatted_unit_price: formatCurrency(
-                item.unit_price,
-                currency,
-                numberFormat,
-                localeOverride,
-              ),
-              ...lineTax(item, namesTaxes),
-              line_total: item.line_total,
-              formatted_line_total: formatCurrency(
-                item.line_total,
-                currency,
-                numberFormat,
-                localeOverride,
-              ),
-            })),
-            subtotal: source.subtotal,
-            formatted_subtotal: formatCurrency(
-              source.subtotal,
-              currency,
-              numberFormat,
-              localeOverride,
-            ),
-          })),
-        }
-      : null,
+    items: invoice.items.map(printedLine),
+    // The heading goes where the templates print a draft's number. `issue_date`
+    // is null rather than left out, or they would print the invoice's.
+    consolidated: groups && {
+      name: groups.map((group) => group.heading).join(", "),
+      sources: groups.map((group) => {
+        const subtotal = round2(group.lines.reduce((sum, item) => sum + item.line_total, 0));
+        return {
+          invoice_number: group.heading,
+          issue_date: null,
+          items: group.lines.map(printedLine),
+          subtotal,
+          formatted_subtotal: money(subtotal),
+        };
+      }),
+    },
     formatted_subtotal: formatCurrency(invoice.subtotal, currency, numberFormat, localeOverride),
     // Positive document discounts (invoices). Credit notes keep a separate flag
     // so older custom templates that hardcode &minus; do not flip the sign.
@@ -322,10 +366,7 @@ export function buildInvoiceContext(invoiceId: string) {
     tax_summary: templateTaxSummary(invoice.tax_summary, (amount) =>
       formatCurrency(amount, currency, numberFormat, localeOverride),
     ),
-    tax_registrations: taxRegistrations([
-      ...invoice.items,
-      ...(invoice.consolidation?.sources.flatMap((source) => source.items) ?? []),
-    ]),
+    tax_registrations: taxRegistrations(invoice.items),
     formatted_total: formatCurrency(invoice.total, currency, numberFormat, localeOverride),
     has_payments: amountPaid > 0,
     formatted_amount_paid: formatCurrency(amountPaid, currency, numberFormat, localeOverride),

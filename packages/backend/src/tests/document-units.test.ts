@@ -72,7 +72,7 @@ test("a quote and the invoices inside a consolidated one do too", async () => {
   const quote = await post("/quotes", document());
   expect(buildQuoteContext(quote.id)?.items.map((item) => item.unit)).toEqual(german);
 
-  const hours = await post("/invoices", document(["hour"]));
+  const hours = await post("/invoices", { ...document(["hour"]), issue_date: "2026-01-31" });
   const pieces = await post("/invoices", document(["piece"]));
   const merged = await post("/invoices/consolidate", {
     customer_id: customerId,

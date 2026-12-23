@@ -389,7 +389,7 @@ export function listInvoices(params: InvoiceListParams): PaginatedResponse<Invoi
  * (the source invoices and their line items, in merge order) so downstream
  * consumers — PDF rendering, the detail view — can group line items per source.
  */
-function getConsolidation(invoiceId: string): InvoiceConsolidation | null {
+export function getConsolidation(invoiceId: string): InvoiceConsolidation | null {
   const db = getDb();
   const group = db
     .query("SELECT g.id, g.name FROM invoice_groups g WHERE g.consolidated_invoice_id = ?")
@@ -398,31 +398,22 @@ function getConsolidation(invoiceId: string): InvoiceConsolidation | null {
 
   const members = db
     .query(
-      `SELECT m.invoice_id, i.invoice_number, i.issue_date, i.subtotal, i.total
+      `SELECT i.id, i.invoice_number, i.issue_date, i.service_date, i.service_period_start,
+              i.service_period_end, i.subtotal, i.total
        FROM invoice_group_members m
        JOIN invoices i ON i.id = m.invoice_id
        WHERE m.group_id = ?
        ORDER BY m.rowid`,
     )
-    .all(group.id) as {
-    invoice_id: string;
-    invoice_number: string;
-    issue_date: string;
-    subtotal: number;
-    total: number;
-  }[];
+    .all(group.id) as Omit<InvoiceConsolidationSource, "items">[];
 
   const sources: InvoiceConsolidationSource[] = members.map((m) => ({
-    id: m.invoice_id,
-    invoice_number: m.invoice_number,
-    issue_date: m.issue_date,
-    subtotal: m.subtotal,
-    total: m.total,
+    ...m,
     items: withLineTaxes(
       "invoice",
       db
         .query("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at")
-        .all(m.invoice_id) as InvoiceItem[],
+        .all(m.id) as InvoiceItem[],
     ),
   }));
 
