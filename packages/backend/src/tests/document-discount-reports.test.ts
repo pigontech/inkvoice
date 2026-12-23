@@ -1,7 +1,7 @@
 /**
  * The discount on a whole document in the tax summary, the QuickBooks and Xero
- * exports and revenue by product (PIG-251). They used to add up the lines as
- * they were before it, so they showed more VAT than was charged.
+ * exports and revenue by product. They used to add up the lines as they were
+ * before it, so they showed more VAT than was charged.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";

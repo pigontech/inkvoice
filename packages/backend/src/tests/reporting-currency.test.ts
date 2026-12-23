@@ -1,6 +1,6 @@
 /**
- * Changing the reporting currency (PIG-252): every stored rate is one to it, so
- * all of them change with it, and the figures of a document stay as they are.
+ * Changing the reporting currency: every stored rate is one to it, so all of
+ * them change with it, and the figures of a document stay as they are.
  */
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";

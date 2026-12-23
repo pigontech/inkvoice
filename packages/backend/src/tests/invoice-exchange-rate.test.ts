@@ -1,7 +1,7 @@
 /**
- * The exchange rate of an invoice that is out already (PIG-250): it can change
- * in every status, only reports follow, and Reports finds the old invoices
- * that count 1:1.
+ * The exchange rate of an invoice that is out already: it can change in every
+ * status, only reports follow, and Reports finds the old invoices that count
+ * 1:1.
  */
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";

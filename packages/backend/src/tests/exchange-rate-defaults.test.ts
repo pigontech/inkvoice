@@ -1,6 +1,6 @@
 /**
- * The exchange rate of a document that comes without one (PIG-250). It used to
- * be 1, so the reports counted 1,000 USD as 1,000 EUR.
+ * The exchange rate of a document that comes without one. It used to be 1, so
+ * the reports counted 1,000 USD as 1,000 EUR.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
