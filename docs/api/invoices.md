@@ -248,7 +248,10 @@ sets all three, so a missing one becomes `null`.
 DELETE /api/v1/invoices/:id
 ```
 
-Only draft invoices can be deleted.
+Moves the invoice to the [trash](#trash), whatever its status. Its public link stops working, lists and
+reports leave it out, and its number stays taken. `400` when there is no such invoice or it is in the
+trash already. To cancel an invoice the customer has, void it or issue a [credit note](#credit-note)
+instead.
 
 ## Publish
 
@@ -758,3 +761,16 @@ background, one after the other. Credit notes marked as paid get their
 GET /api/v1/invoices/trash/list
 POST /api/v1/invoices/trash/batch
 ```
+
+**Request Body:**
+
+```json
+{
+  "action": "restore",
+  "ids": ["uuid-1", "uuid-2"]
+}
+```
+
+`action` is `restore` or `permanent-delete`, which removes the invoices with their payments and files
+and can't be undone. An invoice that a credit note or a recurring invoice refers to stays in the trash
+and is listed in `errors` with the reason, next to the counts `succeeded` and `failed`.
