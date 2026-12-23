@@ -12,7 +12,7 @@ Shows collected tax amounts grouped by tax rate over a date range. Useful for ta
 
 - Filter by date range
 - Grouped by tax definition (e.g., "VAT 20%", "GST 10%"); a combined tax such as GST + QST shows each of its taxes on its own row
-- Shows taxable amount and tax collected
+- Shows taxable amount and tax collected, both after the document discount, as the invoice charged them
 
 ### Aging Report
 

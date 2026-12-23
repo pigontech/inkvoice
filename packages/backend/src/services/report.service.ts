@@ -1,12 +1,95 @@
 import { getDb } from "../database/connection";
 import { todayIso } from "../utils/date";
+import { allocateProportionally, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
 import { getBaseCurrency } from "./exchange-rate.service";
+import { withLineTaxes } from "./line-taxes";
 import { MONEY_CAME_IN, OPEN_AMOUNT, SETTLED } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
 interface DateRangeParams {
   date_from?: string;
   date_to?: string;
+}
+
+const NO_TAX = "No Tax";
+
+/**
+ * What document discounts take off the tax summary, per tax and rate, in the
+ * base currency. Lines are stored before the document discount, so each
+ * invoice's discount comes off its rates the way its own total was worked out.
+ * An invoice whose stored tax is still the tax of its full lines was charged
+ * without that reduction, so it keeps its lines' amounts.
+ */
+function documentDiscounts(where: string, queryParams: string[]) {
+  const db = getDb();
+  const invoices = db
+    .query(
+      `SELECT i.id, i.discount_amount, i.tax_total, COALESCE(i.exchange_rate, 1) AS exchange_rate
+       FROM invoices i ${where} AND i.discount_amount <> 0`,
+    )
+    .all(...queryParams) as {
+    id: string;
+    discount_amount: number;
+    tax_total: number;
+    exchange_rate: number;
+  }[];
+  const linesOf = db.prepare(
+    "SELECT id, line_total, tax_amount, tax_rate, tax_id FROM invoice_items WHERE invoice_id = ?",
+  );
+
+  const byTax: { tax_name: string; tax_rate: number; taxable: number; tax: number }[] = [];
+  let total = 0;
+  for (const invoice of invoices) {
+    const lines = withLineTaxes(
+      "invoice",
+      linesOf.all(invoice.id) as {
+        id: string;
+        line_total: number;
+        tax_amount: number;
+        tax_rate: number;
+        tax_id: string | null;
+      }[],
+    );
+    const rates = taxByRate(lines, invoice.discount_amount);
+    const fullTax = lines.reduce((sum, line) => sum + line.tax_amount, 0);
+    const reducedTax = rates.reduce((sum, r) => sum + r.tax, 0);
+    if (Math.abs(fullTax - invoice.tax_total) < Math.abs(reducedTax - invoice.tax_total)) continue;
+
+    total += invoice.discount_amount * invoice.exchange_rate;
+    for (const rate of rates) {
+      // Different taxes at one rate share its discount by their lines.
+      const names = new Map<string, { net: number; tax: number }>();
+      for (const line of lines) {
+        for (const tax of storedLineTaxes(line)) {
+          if (tax.tax_rate !== rate.rate) continue;
+          const name = tax.tax_name ?? NO_TAX;
+          const entry = names.get(name) ?? { net: 0, tax: 0 };
+          entry.net += line.line_total;
+          entry.tax += tax.tax_amount;
+          names.set(name, entry);
+        }
+      }
+      const entries = [...names.values()];
+      const rateTax = entries.reduce((sum, e) => sum + e.tax, 0);
+      const taxable = allocateProportionally(
+        rate.discount,
+        entries.map((e) => e.net),
+      );
+      const tax = allocateProportionally(
+        rateTax - rate.tax,
+        entries.map((e) => e.tax),
+      );
+      [...names.keys()].forEach((tax_name, i) => {
+        byTax.push({
+          tax_name,
+          tax_rate: rate.rate,
+          taxable: taxable[i] * invoice.exchange_rate,
+          tax: tax[i] * invoice.exchange_rate,
+        });
+      });
+    }
+  }
+  return { byTax, total };
 }
 
 export function getTaxSummary(params: DateRangeParams) {
@@ -36,7 +119,7 @@ export function getTaxSummary(params: DateRangeParams) {
       `SELECT tax_name, tax_rate, SUM(taxable) as taxable_amount, SUM(tax) as tax_collected
        FROM (
          SELECT
-           COALESCE(t.name, 'No Tax') as tax_name,
+           COALESCE(t.name, '${NO_TAX}') as tax_name,
            ii.tax_rate as tax_rate,
            ii.line_total * COALESCE(i.exchange_rate, 1) as taxable,
            ii.tax_amount * COALESCE(i.exchange_rate, 1) as tax
@@ -86,6 +169,18 @@ export function getTaxSummary(params: DateRangeParams) {
     }),
     { taxable_amount: -repeated, tax_collected: 0 },
   );
+
+  // A discount on a combined line is in each of its parts' rows, but comes off
+  // the total once.
+  const discounts = documentDiscounts(where, queryParams);
+  totals.taxable_amount -= discounts.total;
+  for (const { tax_name, tax_rate, taxable, tax } of discounts.byTax) {
+    totals.tax_collected -= tax;
+    const row = rows.find((r) => r.tax_name === tax_name && r.tax_rate === tax_rate);
+    if (!row) continue;
+    row.taxable_amount -= taxable;
+    row.tax_collected -= tax;
+  }
 
   return { rows, totals };
 }
