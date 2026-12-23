@@ -73,7 +73,8 @@ export default function Login() {
   const { t } = useTranslation();
   const plural = usePlural();
 
-  const { validateAll, onBlur, onChange, getError } = useFormValidation({
+  // Checked on submit only: whoever opens the language menu first has not left out a field.
+  const { validateAll, onChange, getError } = useFormValidation({
     username: [required(t("validation.required", { field: t("auth.username") }))],
     password: [required(t("validation.required", { field: t("auth.password") }))],
   });
@@ -219,7 +220,6 @@ export default function Login() {
           <Input
             value={form.username}
             onChange={update("username")}
-            onBlur={() => onBlur("username", form)}
             aria-invalid={!!getError("username")}
             autoComplete="username"
             // Back from the code step the name is still there.
@@ -230,7 +230,6 @@ export default function Login() {
           <PasswordInput
             value={form.password}
             onChange={update("password")}
-            onBlur={() => onBlur("password", form)}
             aria-invalid={!!getError("password")}
             autoComplete="current-password"
             autoFocus={!!form.username}
