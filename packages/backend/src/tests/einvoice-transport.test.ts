@@ -875,6 +875,17 @@ describe("participant registration (§10)", () => {
 describe("peppol.sh driver (stubbed fetch)", () => {
   let originalFetch: typeof fetch;
 
+  /** Answers for the sender's company at the provider; everything else goes to `stub`. */
+  function withCompany(
+    stub: (url: unknown, init: unknown) => Promise<Response>,
+    peppolId: string | null = "0208:A",
+  ): typeof fetch {
+    return (async (url: unknown, init: unknown) =>
+      String(url).includes("/v1/companies/") && (init as RequestInit).method === "GET"
+        ? Response.json({ id: "com", peppol_id: peppolId })
+        : stub(url, init)) as unknown as typeof fetch;
+  }
+
   beforeAll(() => {
     originalFetch = globalThis.fetch;
     process.env.PEPPOL_SH_API_KEY = "test-key";
@@ -893,13 +904,13 @@ describe("peppol.sh driver (stubbed fetch)", () => {
   test("send builds the DocumentCreate body with auth + company scoping", async () => {
     updateSettings({ peppol_company_id: "com_abc" });
     const calls: Array<{ url: string; init: RequestInit }> = [];
-    globalThis.fetch = (async (url: unknown, init: unknown) => {
+    globalThis.fetch = withCompany(async (url: unknown, init: unknown) => {
       calls.push({ url: String(url), init: init as RequestInit });
       return new Response(JSON.stringify({ id: "prov-1", status: "queued" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
-    }) as unknown as typeof fetch;
+    });
 
     const receipt = await peppolShTransport.send(sendCtx("INV-1"));
     expect(receipt.providerMessageId).toBe("prov-1");
@@ -946,10 +957,10 @@ describe("peppol.sh driver (stubbed fetch)", () => {
   test("a document discount goes out per VAT rate, on a credit note in positive amounts", async () => {
     updateSettings({ peppol_company_id: "com_abc" });
     let body: any;
-    globalThis.fetch = (async (_url: unknown, init: unknown) => {
+    globalThis.fetch = withCompany(async (_url: unknown, init: unknown) => {
       body = JSON.parse(String((init as RequestInit).body));
       return new Response(JSON.stringify({ id: "prov-1", status: "queued" }), { status: 200 });
-    }) as unknown as typeof fetch;
+    });
     const send = (id: string, documentType: SendContext["documentType"]) =>
       peppolShTransport.send({ ...sendCtx("x"), documentType, data: buildXmlInvoiceData(id) });
     // The provider works out the total from what it gets.
@@ -1020,10 +1031,10 @@ describe("peppol.sh driver (stubbed fetch)", () => {
   ): Promise<any> {
     updateSettings({ peppol_company_id: "com_abc" });
     let body: any;
-    globalThis.fetch = (async (_url: unknown, init: unknown) => {
+    globalThis.fetch = withCompany(async (_url: unknown, init: unknown) => {
       body = JSON.parse(String((init as RequestInit).body));
       return new Response(JSON.stringify({ id: "prov-1", status: "queued" }), { status: 200 });
-    }) as unknown as typeof fetch;
+    });
     const ctx = sendCtx("INV-9");
     await peppolShTransport.send({
       ...ctx,
@@ -1180,32 +1191,64 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     expect(getSetting("peppol_company_id")).toBe("com_new");
   });
 
+  test("a changed sender identity reaches the company at the provider before the document", async () => {
+    updateSettings({ peppol_company_id: "com_old" });
+    const calls: string[] = [];
+    let patched: unknown;
+    const stub = async (url: unknown, init: unknown) => {
+      const { method, body } = init as RequestInit;
+      calls.push(`${method} ${String(url).replace("https://api.peppol.sh", "")}`);
+      if (method === "PATCH") patched = JSON.parse(String(body));
+      return Response.json({ id: "prov-3", status: "queued" });
+    };
+
+    globalThis.fetch = withCompany(stub, "9925:BE0123456789");
+    await peppolShTransport.send(sendCtx("INV-3"));
+    expect(calls).toEqual(["PATCH /v1/companies/com_old", "POST /v1/documents"]);
+    expect(patched).toEqual({ peppol_id: "0208:A", country: "BE", tax_id: "BE0123456789" });
+
+    // The same one in other letters is the same one.
+    calls.length = 0;
+    globalThis.fetch = withCompany(stub, "0208:a");
+    await peppolShTransport.send(sendCtx("INV-4"));
+    expect(calls).toEqual(["POST /v1/documents"]);
+
+    // Refused by the provider: its reason shows, and nothing is sent.
+    globalThis.fetch = withCompany(
+      async () => Response.json({ error: { message: "Use 9932 (UK VAT)" } }, { status: 400 }),
+      null,
+    );
+    await expect(peppolShTransport.send(sendCtx("INV-5"))).rejects.toMatchObject({
+      statusCode: 400,
+      message: "peppol.sh PATCH /v1/companies/com_old failed (400): Use 9932 (UK VAT)",
+    });
+  });
+
   test("maps provider errors to TransportHttpError with retryability", async () => {
-    globalThis.fetch = (async () =>
-      new Response("nope", { status: 400 })) as unknown as typeof fetch;
+    globalThis.fetch = withCompany(async () => new Response("nope", { status: 400 }));
     await expect(peppolShTransport.send(sendCtx("INV"))).rejects.toMatchObject({
       statusCode: 400,
     });
 
     // The provider's own reason is what the send panel shows.
     const missing = { code: "de_domestic_fields_missing", message: "from.phone is missing" };
-    globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ error: missing }), { status: 422 })) as unknown as typeof fetch;
+    globalThis.fetch = withCompany(
+      async () => new Response(JSON.stringify({ error: missing }), { status: 422 }),
+    );
     await expect(peppolShTransport.send(sendCtx("INV"))).rejects.toMatchObject({
       statusCode: 422,
       message: "peppol.sh POST /v1/documents failed (422): from.phone is missing",
     });
 
-    globalThis.fetch = (async () =>
-      new Response("busy", { status: 429 })) as unknown as typeof fetch;
+    globalThis.fetch = withCompany(async () => new Response("busy", { status: 429 }));
     const err429 = await peppolShTransport.send(sendCtx("INV")).catch((e) => e);
     expect(err429).toBeInstanceOf(TransportHttpError);
     expect(err429.isRetryable()).toBe(true);
 
     // Network-level failure has no status code and is retryable.
-    globalThis.fetch = (async () => {
+    globalThis.fetch = withCompany(async () => {
       throw new TypeError("fetch failed");
-    }) as unknown as typeof fetch;
+    });
     const netErr = await peppolShTransport.send(sendCtx("INV")).catch((e) => e);
     expect(netErr).toBeInstanceOf(TransportHttpError);
     expect(netErr.statusCode).toBeNull();
@@ -1414,7 +1457,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     });
     try {
       const calls: Array<{ url: string; init: RequestInit }> = [];
-      globalThis.fetch = (async (url: unknown, init: unknown) => {
+      globalThis.fetch = withCompany(async (url: unknown, init: unknown) => {
         const u = String(url);
         calls.push({ url: u, init: init as RequestInit });
         if (u.includes("/v1/lookup/")) {
@@ -1436,7 +1479,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
-      }) as unknown as typeof fetch;
+      }, "0208:0123456789");
 
       // Enqueue: the orchestrator runs the real driver's SMP lookup first.
       const enq = await authed(`/api/v1/einvoices/${invoiceId}/transmit`, { method: "POST" });
@@ -1507,7 +1550,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     });
     try {
       const calls: Array<{ url: string; init: RequestInit }> = [];
-      globalThis.fetch = (async (url: unknown, init: unknown) => {
+      globalThis.fetch = withCompany(async (url: unknown, init: unknown) => {
         const u = String(url);
         calls.push({ url: u, init: init as RequestInit });
         if (u.includes("/v1/lookup/")) {
@@ -1528,7 +1571,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
         // Permanent 4xx: the provider accepted nothing and retries would not
         // plausibly succeed, so the orchestrator must fail the row at once.
         return new Response("provider says no", { status: 400 });
-      }) as unknown as typeof fetch;
+      }, "0208:0123456789");
 
       const enq = await authed(`/api/v1/einvoices/${invoiceId}/transmit`, { method: "POST" });
       expect(enq.status).toBe(201);

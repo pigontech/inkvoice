@@ -10,6 +10,10 @@
 //                    (lazy: once per install, id cached in the `peppol_company_id`
 //                    setting; the caller's company must be KYC'd in the
 //                    peppol.sh dashboard before it can send)
+//   Identity:        GET /v1/companies/{id} → { peppol_id, ... } before each send;
+//                    PATCH /v1/companies/{id} { peppol_id, country, tax_id }
+//                    when Settings has another one. A document whose sender is
+//                    not the company's Peppol ID is refused (sender_not_registered).
 //   Send:            POST /v1/documents
 //                    Body: { company_id, idempotency_key, type, number,
 //                           issue_date, due_date, currency, buyer_reference,
@@ -71,6 +75,7 @@ const WEBHOOK_TIMESTAMP_WINDOW_MS = 5 * 60 * 1000;
 // the bottom of this file own the shape-to-type translation.
 const endpoints = {
   companies: () => "/v1/companies",
+  company: (id: string) => `/v1/companies/${encodeURIComponent(id)}`,
   documents: () => "/v1/documents",
   lookup: (scheme: string, value: string, domain: string) =>
     `/v1/lookup/${encodeURIComponent(scheme)}:${encodeURIComponent(value)}?domain=${domain}`,
@@ -312,7 +317,7 @@ interface ApiCallOptions {
 }
 
 async function callApi(
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   opts: ApiCallOptions = {},
 ): Promise<Record<string, unknown> & { httpStatus?: number; body?: string }> {
@@ -362,12 +367,31 @@ async function callApi(
   }
 }
 
-/** The sender company's provider-side id, provisioning it once per install. */
+/**
+ * The sender company's provider-side id. The company is made once per install
+ * and keeps the Peppol ID of that day, so it gets the current one when the
+ * sender identity in Settings has changed.
+ */
 async function ensureCompanyId(ctx: SendContext): Promise<string> {
-  const cached = getSetting("peppol_company_id");
-  if (cached) return cached;
-
   const supplier = ctx.data.supplier;
+  const cached = getSetting("peppol_company_id");
+  if (cached) {
+    const peppolId = `${ctx.sender.scheme}:${ctx.sender.value}`;
+    const company = await callApi("GET", endpoints.company(cached));
+    if (String(company.peppol_id ?? "").toLowerCase() !== peppolId.toLowerCase()) {
+      // The provider checks the new one against the country and the VAT ID.
+      await callApi("PATCH", endpoints.company(cached), {
+        body: {
+          peppol_id: peppolId,
+          country: supplier.country ?? undefined,
+          tax_id: supplier.tax_id ?? undefined,
+        },
+      });
+      logger.info({ companyId: cached }, "Changed the Peppol ID of the peppol.sh company");
+    }
+    return cached;
+  }
+
   const res = await callApi("POST", endpoints.companies(), {
     body: {
       name: supplier.name || "Inkvoice",
