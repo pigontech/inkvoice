@@ -99,7 +99,8 @@ sent again on its own, because it may have arrived.
 **Enable portal** on a customer's page gives them a private link to all their invoices and credit
 notes, except drafts and what is in the trash. They need no password: whoever has the link can open
 it, so it goes to the customer's main email address only. **Disable portal** ends the link at once,
-and a new one is made when you turn the portal on again.
+and a new one is made when you turn the portal on again. On Inkvoice Cloud, turning the portal on is
+part of Pro.
 
 The portal has the name and logo of your business at the top. The customer sees the status of each
 invoice and what is still open. They open the invoice, download its files and a year of invoices at
