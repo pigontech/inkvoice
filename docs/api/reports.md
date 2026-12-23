@@ -118,7 +118,7 @@ GET /api/v1/reports/revenue-by-product/csv
 The lines of the same invoices and of all others that count in `total_revenue`
 [on the dashboard](#dashboard-stats), in full and before tax, less the lines of the credit notes that
 count there. The discount on a whole invoice comes off each of its lines in the same share, in
-`total_revenue` and in `average_price`.
+`total_revenue` and in `average_price`. `quantity_sold` is less what was credited.
 
 **Query Parameters:**
 

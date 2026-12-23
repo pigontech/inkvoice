@@ -208,6 +208,8 @@ export function getRevenueByProduct(params: DateRangeParams): {
                 * COALESCE((i.subtotal - i.discount_amount) / NULLIF(i.subtotal, 0), 1)
                 * COALESCE(${KEPT_TOTAL} / NULLIF(i.total, 0), 1)
                 * COALESCE(i.exchange_rate, 1))`;
+  // The lines of a credit note have a negative price and a positive quantity.
+  const quantity = "SUM(IIF(i.type = 'credit_note', -ABS(ii.quantity), ii.quantity))";
   const conditions = [`(${MONEY_CAME_IN} OR ${SETTLED})`, "i.deleted_at IS NULL"];
   const queryParams: string[] = [];
 
@@ -224,9 +226,9 @@ export function getRevenueByProduct(params: DateRangeParams): {
   const aggregates = db
     .query(
       `SELECT COALESCE(p.name, ii.description) as product_name,
-              SUM(ii.quantity) as quantity_sold,
+              ${quantity} as quantity_sold,
               ${revenue} as total_revenue,
-              ROUND(${revenue} * 1.0 / SUM(ii.quantity), 2) as average_price
+              COALESCE(ROUND(${revenue} * 1.0 / ${quantity}, 2), 0) as average_price
        FROM invoice_items ii
        JOIN invoices i ON ii.invoice_id = i.id
        LEFT JOIN products p ON ii.product_id = p.id
@@ -242,7 +244,7 @@ export function getRevenueByProduct(params: DateRangeParams): {
     .query(
       `SELECT COALESCE(p.name, ii.description) as product_name,
               strftime('%Y-%m', i.issue_date) as month,
-              SUM(ii.quantity) as quantity
+              ${quantity} as quantity
        FROM invoice_items ii
        JOIN invoices i ON ii.invoice_id = i.id
        LEFT JOIN products p ON ii.product_id = p.id

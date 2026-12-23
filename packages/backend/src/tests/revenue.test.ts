@@ -158,6 +158,37 @@ describe("credit notes", () => {
     markComplete(note.data.id);
     expect(revenue()).toMatchObject(paidBack);
   });
+
+  test("take their quantity off by product, and leave the average price", () => {
+    const customer_id = createCustomer({ name: "Posters" }).id;
+    const range = { date_from: "2026-11-01", date_to: "2026-11-30" };
+    const posters = () => getRevenueByProduct(range).rows.find((r) => r.product_name === "Poster");
+    const id = finaliseForSending(
+      createInvoice({
+        customer_id,
+        issue_date: "2026-11-02",
+        currency: "EUR",
+        items: [{ description: "Poster", quantity: 10, unit_price: 45 }],
+      }).id,
+    )!.id;
+    const credit = (quantity: number) => {
+      const item_id = getInvoice(id)!.items[0]!.id;
+      const note = createCreditNote(id, { items: [{ item_id, quantity }] });
+      if (!note.success) throw new Error(note.error);
+      getDb().run("UPDATE invoices SET issue_date = '2026-11-20' WHERE id = ?", [note.data.id]);
+      finaliseForSending(note.data.id);
+    };
+    credit(2);
+    pay(id, 360);
+    expect(posters()).toMatchObject({
+      quantity_sold: 8,
+      total_revenue: 360,
+      average_price: 45,
+      monthly_quantities: [8],
+    });
+    credit(8);
+    expect(posters()).toMatchObject({ quantity_sold: 0, total_revenue: 0, average_price: 0 });
+  });
 });
 
 describe("the dashboard and profit and loss", () => {
