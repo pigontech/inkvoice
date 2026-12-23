@@ -151,7 +151,7 @@ function creditNoteContext(
 }
 
 /**
- * Build an EPC ("GiroCode") QR code for the outstanding balance, so European
+ * Build an EPC ("GiroCode") QR code for what is open on the invoice, so European
  * banking apps can pre-fill a SEPA transfer from the printed invoice.
  *
  * Returns null whenever the payment could not actually be made this way — the
@@ -163,7 +163,7 @@ function creditNoteContext(
  */
 function buildEpcQrContext(
   settings: Record<string, string>,
-  invoice: { invoice_number: string; currency: string; balanceDue: number },
+  invoice: { invoice_number: string; currency: string; open_amount: number },
 ): { image: string; payload: string } | null {
   if (settings.pdf_epc_qr_enabled !== "true") return null;
   const iban = (settings.company_iban || "").trim();
@@ -173,7 +173,7 @@ function buildEpcQrContext(
       name: (settings.company_account_holder || settings.company_name || "").trim(),
       iban,
       bic: (settings.company_bic || "").trim() || undefined,
-      amount: invoice.balanceDue,
+      amount: invoice.open_amount,
       currency: invoice.currency,
       remittance: invoice.invoice_number,
     });
@@ -331,10 +331,12 @@ export function buildInvoiceContext(invoiceId: string) {
     },
     watermark: buildWatermarkContext(settings, status),
     qr: buildQrContext(settings, invoice.share_token, "invoice"),
+    // Unlike the printed totals, it follows a credit note sent later: what is
+    // scanned is what gets paid.
     epc_qr: buildEpcQrContext(settings, {
       invoice_number: invoice.invoice_number,
       currency,
-      balanceDue,
+      open_amount: invoice.open_amount,
     }),
     customer: customer
       ? {
