@@ -20,6 +20,7 @@ import {
   Send,
   Share2,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -241,6 +242,10 @@ export default function InvoiceView({ onBack }: Props) {
         await api.undoWriteOff(id!);
         toast.success(t("invoices.toast_write_off_undone", { number: invoice.invoice_number }));
         fetchInvoice();
+      } else if (confirmAction.type === "undo-refund") {
+        await api.undoRefund(id!);
+        toast.success(t("invoices.toast_refund_undone", { number: invoice.invoice_number }));
+        fetchInvoice();
       } else if (confirmAction.type === "remove-dispute") {
         await api.endDispute(id!);
         toast.success(t("invoices.toast_dispute_removed", { number: invoice.invoice_number }));
@@ -284,6 +289,18 @@ export default function InvoiceView({ onBack }: Props) {
       type: "undo-write-off",
       title: t("write_off.confirm_undo_title"),
       description: t("write_off.confirm_undo"),
+    });
+  };
+
+  const canUndoRefund =
+    ["paid", "complete"].includes(invoice.status) &&
+    invoice.refunded_amount > 0 &&
+    can("invoices", "update");
+  const handleUndoRefund = () => {
+    setConfirmAction({
+      type: "undo-refund",
+      title: t("refund.confirm_undo_title"),
+      description: t("refund.confirm_undo"),
     });
   };
 
@@ -603,6 +620,11 @@ export default function InvoiceView({ onBack }: Props) {
                     <MessageCircleWarning className="h-4 w-4 mr-2" /> {t("invoices.remove_dispute")}
                   </DropdownMenuItem>
                 )}
+                {canUndoRefund && (
+                  <DropdownMenuItem onClick={handleUndoRefund}>
+                    <Undo2 className="h-4 w-4 mr-2" /> {t("invoices.undo_refund")}
+                  </DropdownMenuItem>
+                )}
                 {invoice.status === "sent" && can("invoices", "void") && (
                   <DropdownMenuItem
                     onClick={() =>
@@ -681,6 +703,7 @@ export default function InvoiceView({ onBack }: Props) {
           invoice.status !== "complete" && can("invoices", "void") ? handleUndoWriteOff : undefined
         }
         onRemoveDispute={can("invoices", "update") ? handleRemoveDispute : undefined}
+        onUndoRefund={canUndoRefund ? handleUndoRefund : undefined}
       />
 
       {/* Public share link panel */}
@@ -1052,6 +1075,7 @@ export default function InvoiceView({ onBack }: Props) {
             void: t("invoices.void"),
             unpublish: t("invoices.unpublish"),
             "undo-write-off": t("write_off.undo"),
+            "undo-refund": t("refund.undo"),
             "remove-dispute": t("dispute.remove"),
           }[confirmAction?.type ?? ""] ?? t("common.confirm")
         }

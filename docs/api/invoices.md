@@ -366,6 +366,17 @@ On a credit note this says that the money went back to the customer. No payment 
 day on which the customer had less credit than what goes back, and on an invoice. With nothing to pay
 back, only the status changes.
 
+## Undo a Refund
+
+```
+DELETE /api/v1/invoices/:id/refund
+```
+
+Takes back that the money for a credit note went back to the customer. The credit note, `paid` or
+`complete`, is `sent` again, with `refunded_amount` `0` and `refunded_on` `null`, and the customer has
+the credit again. It needs the permission to update invoices and returns the credit note. `400` when
+no refund is recorded on it.
+
 ## Mark as Sent
 
 ```

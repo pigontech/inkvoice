@@ -298,6 +298,7 @@
     "toast_voided": "{{number}} voided",
     "toast_written_off": "{{number}} written off",
     "toast_write_off_undone": "Write-off of {{number}} undone",
+    "toast_refund_undone": "Refund for {{number}} undone",
     "toast_disputed": "{{number}} marked as disputed",
     "toast_dispute_removed": "Dispute mark on {{number}} removed",
     "toast_marked_paid": "{{number}} marked as paid",
@@ -376,6 +377,7 @@
     "disputed_since": "Disputed since {{date}}",
     "mark_disputed": "Mark as disputed",
     "remove_dispute": "Remove the dispute mark",
+    "undo_refund": "Undo refund",
     "delete_invoice": "Delete invoice",
     "record_payment": "Record payment",
     "payment_history": "Payment history",
@@ -1489,6 +1491,7 @@
       "invoice_payment_unrecorded": "Online payment could not be recorded",
       "invoice_written_off": "Written off",
       "invoice_write_off_undone": "Write-off undone",
+      "invoice_refund_undone": "Refund undone",
       "invoice_disputed": "Marked as disputed",
       "invoice_dispute_note_changed": "Dispute note changed",
       "invoice_dispute_removed": "Dispute mark removed",
@@ -2302,7 +2305,10 @@
     "description": "This records that {{amount}} went back to the customer for {{number}}. Inkvoice sends no money itself.",
     "date": "Refund date",
     "line": "{{amount}} refunded to the customer on {{date}}",
-    "toast": "{{number}} marked as refunded"
+    "toast": "{{number}} marked as refunded",
+    "undo": "Undo",
+    "confirm_undo_title": "Undo the refund?",
+    "confirm_undo": "The credit note is open again, and the amount counts as credit of the customer."
   },
   "write_off": {
     "title": "Write off invoice",

@@ -298,6 +298,7 @@
     "toast_voided": "{{number}} storniert",
     "toast_written_off": "{{number}} ausgebucht",
     "toast_write_off_undone": "Ausbuchung von {{number}} rückgängig gemacht",
+    "toast_refund_undone": "Rückerstattung für {{number}} rückgängig gemacht",
     "toast_disputed": "{{number}} als strittig markiert",
     "toast_dispute_removed": "{{number}} ist nicht mehr als strittig markiert",
     "toast_marked_paid": "{{number}} als bezahlt markiert",
@@ -376,6 +377,7 @@
     "disputed_since": "Strittig seit {{date}}",
     "mark_disputed": "Als strittig markieren",
     "remove_dispute": "Markierung als strittig entfernen",
+    "undo_refund": "Rückerstattung rückgängig machen",
     "delete_invoice": "Rechnung löschen",
     "record_payment": "Zahlung erfassen",
     "payment_history": "Zahlungsverlauf",
@@ -1489,6 +1491,7 @@
       "invoice_payment_unrecorded": "Online-Zahlung konnte nicht erfasst werden",
       "invoice_written_off": "Ausgebucht",
       "invoice_write_off_undone": "Ausbuchung rückgängig gemacht",
+      "invoice_refund_undone": "Rückerstattung rückgängig gemacht",
       "invoice_disputed": "Als strittig markiert",
       "invoice_dispute_note_changed": "Notiz zur strittigen Rechnung geändert",
       "invoice_dispute_removed": "Markierung als strittig entfernt",
@@ -2302,7 +2305,10 @@
     "description": "Damit erfassen Sie, dass {{amount}} für {{number}} an den Kunden zurückgegangen sind. Inkvoice überweist selbst kein Geld.",
     "date": "Datum der Rückerstattung",
     "line": "{{amount}} am {{date}} an den Kunden zurückerstattet",
-    "toast": "{{number}} als erstattet markiert"
+    "toast": "{{number}} als erstattet markiert",
+    "undo": "Rückgängig machen",
+    "confirm_undo_title": "Rückerstattung rückgängig machen?",
+    "confirm_undo": "Die Gutschrift ist wieder offen, und der Betrag zählt wieder als Guthaben des Kunden."
   },
   "write_off": {
     "title": "Rechnung ausbuchen",

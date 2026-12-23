@@ -781,6 +781,11 @@ invoices.post("/:id/mark-paid", requirePermission("invoices", "update"), async (
   return c.json({ success: true, data: invoice, ...followUp });
 });
 
+invoices.delete("/:id/refund", requirePermission("invoices", "update"), (c) => {
+  const data = invoiceService.undoRefund(c.req.param("id"), signedIn(c));
+  return c.json({ success: true, data });
+});
+
 invoices.post("/:id/mark-complete", requirePermission("invoices", "update"), (c) => {
   const invoice = invoiceService.markComplete(c.req.param("id"));
   if (!invoice) {

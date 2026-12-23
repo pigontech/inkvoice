@@ -18,13 +18,15 @@ interface Props {
   onUndoWriteOff?: () => void;
   /** Left out when the user may not remove it. */
   onRemoveDispute?: () => void;
+  /** Left out when the user may not undo it. */
+  onUndoRefund?: () => void;
 }
 
 /**
  * What the business noted on an invoice for itself: that it is written off, or
  * disputed, or that the money for a credit note went back to the customer.
  */
-export function InvoiceNotices({ invoice, onUndoWriteOff, onRemoveDispute }: Props) {
+export function InvoiceNotices({ invoice, onUndoWriteOff, onRemoveDispute, onUndoRefund }: Props) {
   const { t } = useTranslation();
   const writeOff = invoice.write_off;
   return (
@@ -58,6 +60,7 @@ export function InvoiceNotices({ invoice, onUndoWriteOff, onRemoveDispute }: Pro
           icon={<Undo2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
           className="border-border bg-muted"
           note={null}
+          action={onUndoRefund && { label: t("refund.undo"), onClick: onUndoRefund }}
         >
           {t("refund.line", {
             amount: formatCurrency(invoice.refunded_amount, invoice.currency),

@@ -26,6 +26,7 @@ import {
   netUnitPrice,
   priceLine,
 } from "../utils/tax-calculator";
+import { logActivity } from "./activity.service";
 import { refundableAmount, refundFor } from "./credit-note-refund";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
@@ -1084,6 +1085,37 @@ export function settleInvoice(
 
   const invoice = getInvoice(id);
   return invoice && { invoice, payment };
+}
+
+/**
+ * Takes back that the money for a credit note went back to the customer. The
+ * credit note is open again, and the customer has the credit.
+ */
+export function undoRefund(id: string, by: PaidBy): InvoiceWithItems {
+  const note = getInvoice(id);
+  if (!note || note.deleted_at) throw new HttpError(404, "Invoice not found");
+  if (!["paid", "complete"].includes(note.status) || !note.refunded_amount) {
+    throw new HttpError(400, "No refund is recorded on this document");
+  }
+
+  getDb().run(
+    `UPDATE invoices SET status = 'sent', refunded_amount = 0, refunded_on = NULL,
+       updated_at = datetime('now') WHERE id = ?`,
+    [id],
+  );
+  logActivity({
+    user_id: by.id,
+    user_name: by.name,
+    action: "refund_undone",
+    resource_type: "invoice",
+    resource_id: id,
+    metadata: {
+      invoice_number: note.invoice_number,
+      amount: note.refunded_amount,
+      currency: note.currency,
+    },
+  });
+  return getInvoice(id)!;
 }
 
 export function markComplete(id: string): InvoiceWithItems | null {

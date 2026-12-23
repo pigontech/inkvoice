@@ -355,6 +355,9 @@ export const api = {
     }),
   undoWriteOff: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/write-off`, { method: "DELETE" }),
+  /** Takes back that the money for a credit note went back to the customer. */
+  undoRefund: (id: string) =>
+    request<{ success: boolean; data: any }>(`/invoices/${id}/refund`, { method: "DELETE" }),
   setInvoiceRate: (id: string, exchangeRate: number) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/exchange-rate`, {
       method: "PUT",

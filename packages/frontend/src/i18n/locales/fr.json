@@ -298,6 +298,7 @@
     "toast_voided": "{{number}} annulée",
     "toast_written_off": "{{number}} passée en perte",
     "toast_write_off_undone": "Passage en perte de {{number}} annulé",
+    "toast_refund_undone": "Remboursement de {{number}} annulé",
     "toast_disputed": "{{number}} marquée comme contestée",
     "toast_dispute_removed": "{{number}} n'est plus marquée comme contestée",
     "toast_marked_paid": "{{number}} marquée comme payée",
@@ -376,6 +377,7 @@
     "disputed_since": "Contestée depuis le {{date}}",
     "mark_disputed": "Marquer comme contestée",
     "remove_dispute": "Retirer la marque « contestée »",
+    "undo_refund": "Annuler le remboursement",
     "delete_invoice": "Supprimer la facture",
     "record_payment": "Enregistrer un paiement",
     "payment_history": "Historique des paiements",
@@ -1489,6 +1491,7 @@
       "invoice_payment_unrecorded": "Un paiement en ligne n'a pas pu être enregistré",
       "invoice_written_off": "Passée en perte",
       "invoice_write_off_undone": "Passage en perte annulé",
+      "invoice_refund_undone": "Remboursement annulé",
       "invoice_disputed": "Marquée comme contestée",
       "invoice_dispute_note_changed": "Note de contestation modifiée",
       "invoice_dispute_removed": "Marque « contestée » retirée",
@@ -2302,7 +2305,10 @@
     "description": "Ceci enregistre que {{amount}} ont été rendus au client pour {{number}}. Inkvoice n'envoie pas d'argent.",
     "date": "Date du remboursement",
     "line": "{{amount}} remboursés au client le {{date}}",
-    "toast": "{{number}} marqué comme remboursé"
+    "toast": "{{number}} marqué comme remboursé",
+    "undo": "Rouvrir",
+    "confirm_undo_title": "Annuler le remboursement ?",
+    "confirm_undo": "L'avoir est de nouveau ouvert, et le montant compte de nouveau comme crédit du client."
   },
   "write_off": {
     "title": "Passer la facture en perte",

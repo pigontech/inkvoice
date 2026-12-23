@@ -63,7 +63,7 @@ const PASSED_ON = [
     "rejected",
   ].map((a) => `quote_${a}`),
   ...["file_added", "file_changed", "file_removed"].map((a) => `invoice_${a}`),
-  ...["written_off", "write_off_undone"].map((a) => `invoice_${a}`),
+  ...["written_off", "write_off_undone", "refund_undone"].map((a) => `invoice_${a}`),
   ...["disputed", "dispute_note_changed", "dispute_removed"].map((a) => `invoice_${a}`),
 ];
 

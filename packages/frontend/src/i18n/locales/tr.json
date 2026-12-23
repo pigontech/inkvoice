@@ -298,6 +298,7 @@
     "toast_voided": "{{number}} iptal edildi",
     "toast_written_off": "{{number}} kayıttan düşüldü",
     "toast_write_off_undone": "{{number}} için kayıttan düşme geri alındı",
+    "toast_refund_undone": "{{number}} için geri ödeme kaydı geri alındı",
     "toast_disputed": "{{number}} itirazlı olarak işaretlendi",
     "toast_dispute_removed": "{{number}} üzerindeki itiraz işareti kaldırıldı",
     "toast_marked_paid": "{{number}} ödendi olarak işaretlendi",
@@ -376,6 +377,7 @@
     "disputed_since": "{{date}} tarihinden beri itirazlı",
     "mark_disputed": "İtirazlı olarak işaretle",
     "remove_dispute": "İtiraz işaretini kaldır",
+    "undo_refund": "Geri ödeme kaydını geri al",
     "delete_invoice": "Faturayı sil",
     "record_payment": "Ödeme kaydet",
     "payment_history": "Ödeme geçmişi",
@@ -1489,6 +1491,7 @@
       "invoice_payment_unrecorded": "Çevrimiçi ödeme kaydedilemedi",
       "invoice_written_off": "Kayıttan düşüldü",
       "invoice_write_off_undone": "Kayıttan düşme geri alındı",
+      "invoice_refund_undone": "Geri ödeme kaydı geri alındı",
       "invoice_disputed": "İtirazlı olarak işaretlendi",
       "invoice_dispute_note_changed": "İtiraz notu değiştirildi",
       "invoice_dispute_removed": "İtiraz işareti kaldırıldı",
@@ -2302,7 +2305,10 @@
     "description": "{{number}} için müşteriye {{amount}} geri ödendiği kaydedilir. Inkvoice kendisi para göndermez.",
     "date": "Geri ödeme tarihi",
     "line": "{{amount}}, {{date}} tarihinde müşteriye geri ödendi",
-    "toast": "{{number}} geri ödendi olarak işaretlendi"
+    "toast": "{{number}} geri ödendi olarak işaretlendi",
+    "undo": "Geri al",
+    "confirm_undo_title": "Geri ödeme kaydı geri alınsın mı?",
+    "confirm_undo": "Alacak dekontu yeniden açık olur ve tutar yeniden müşterinin kredisi sayılır."
   },
   "write_off": {
     "title": "Faturayı kayıttan düş",

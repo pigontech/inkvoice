@@ -167,6 +167,9 @@ After it, the credit note is **Paid** and says how much went back and when. The 
 [account statement](/features/customers#account-statements), comes off the revenue of the customer
 and is in the [files for your accountant](/features/accounting-export).
 
+Marked the wrong one, or with the wrong day? **Undo** on the line that names the refund, or **Undo
+refund** in the menu, opens the credit note again, and the amount is credit of the customer once more.
+
 A credit note with nothing to pay back has **Mark paid** instead, which only changes its status.
 Marking several at once records each refund with today's date. A credit note takes no payment of its
 own.

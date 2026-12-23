@@ -16,6 +16,7 @@ import {
   deleteInvoice,
   finaliseForSending,
   getInvoice,
+  markComplete,
   publishInvoice,
   voidInvoice,
 } from "../services/invoice.service";
@@ -277,6 +278,86 @@ describe("marking a credit note as paid", () => {
     await markPaid(early, { refunded_on: "2026-03-20" });
     expect(refund(early)).toMatchObject({ refunded_amount: 80, refunded_on: "2026-03-20" });
     expect(refund(note).refundable_amount).toBe(119);
+  });
+});
+
+describe("undoing a refund", () => {
+  const undo = (id: string) => call("DELETE", `/invoices/${id}/refund`);
+
+  test("the credit note is open again, and the customer has the credit", async () => {
+    const id = invoice("2026-03-01", 119);
+    pay(id, "2026-03-05", 119);
+    markComplete(id);
+    const note = credit(id, "2026-03-10");
+    const before = [getInvoice(id), getInvoice(note)];
+    for (const complete of [false, true]) {
+      await markPaid(note, { refunded_on: "2026-03-12" });
+      if (complete) markComplete(note);
+      expect([available(), closing()]).toEqual([0, 0]);
+      const undone = await undo(note);
+      expect(undone.status).toBe(200);
+      expect(undone.data).toMatchObject({ id: note, status: "sent", refundable_amount: 119 });
+      const now = [getInvoice(id), getInvoice(note)];
+      for (const doc of [...before, ...now]) doc!.updated_at = "";
+      expect(now).toEqual(before);
+      expect([available(), closing()]).toEqual([119, -119]);
+    }
+    const entries = getDb()
+      .query(
+        `SELECT user_name, metadata FROM activity_log
+         WHERE action = 'refund_undone' AND resource_type = 'invoice' AND resource_id = ?`,
+      )
+      .all(note) as { user_name: string; metadata: string }[];
+    expect(entries.map((e) => [e.user_name, JSON.parse(e.metadata)])).toEqual(
+      Array(2).fill([
+        "admin",
+        { invoice_number: before[1]!.invoice_number, amount: 119, currency: "EUR" },
+      ]),
+    );
+  });
+
+  test("only where one is recorded", async () => {
+    const id = invoice("2026-03-01", 100);
+    const needed = credit(id, "2026-03-10");
+    await markPaid(needed);
+    const open = credited();
+    const voided = credited();
+    await markPaid(voided);
+    voidInvoice(voided);
+    for (const doc of [id, needed, open, voided]) {
+      expect(await undo(doc)).toMatchObject({
+        status: 400,
+        error: "No refund is recorded on this document",
+      });
+    }
+    expect(refund(voided)).toMatchObject({ status: "voided", refunded_amount: 119 });
+    const deleted = credited();
+    await markPaid(deleted);
+    deleteInvoice(deleted);
+    expect((await undo(deleted)).status).toBe(404);
+    expect((await undo("none")).status).toBe(404);
+    expect(refund(deleted)).toMatchObject({ status: "paid", refunded_amount: 119 });
+  });
+
+  test("needs the permission to update invoices", async () => {
+    const note = credited();
+    await markPaid(note);
+    const undoAs = async (username: string, action: string) => {
+      const password = "Passw0rd!long";
+      const { data } = await call("POST", "/users", { username, password });
+      await call("PUT", `/users/${data.id}/permissions`, {
+        permissions: ["read", action].map((action) => ({ resource: "invoices", action })),
+      });
+      const login = await call("POST", "/auth/login", { username, password });
+      const res = await app.request(`/api/v1/invoices/${note}/refund`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${login.data.token}` },
+      });
+      return res.status;
+    };
+    expect(await undoAs("voider", "void")).toBe(403);
+    expect(refund(note).refunded_amount).toBe(119);
+    expect(await undoAs("editor", "update")).toBe(200);
   });
 });
 

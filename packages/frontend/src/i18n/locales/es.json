@@ -298,6 +298,7 @@
     "toast_voided": "{{number}} anulada",
     "toast_written_off": "{{number}} dada de baja",
     "toast_write_off_undone": "Baja de {{number}} deshecha",
+    "toast_refund_undone": "Reembolso de {{number}} deshecho",
     "toast_disputed": "{{number}} marcada en disputa",
     "toast_dispute_removed": "Marca de disputa de {{number}} quitada",
     "toast_marked_paid": "{{number}} marcada como pagada",
@@ -376,6 +377,7 @@
     "disputed_since": "En disputa desde el {{date}}",
     "mark_disputed": "Marcar en disputa",
     "remove_dispute": "Quitar la marca de disputa",
+    "undo_refund": "Deshacer el reembolso",
     "delete_invoice": "Eliminar factura",
     "record_payment": "Registrar pago",
     "payment_history": "Historial de pagos",
@@ -1489,6 +1491,7 @@
       "invoice_payment_unrecorded": "No se pudo registrar un pago en línea",
       "invoice_written_off": "Dada de baja",
       "invoice_write_off_undone": "Baja deshecha",
+      "invoice_refund_undone": "Reembolso deshecho",
       "invoice_disputed": "Marcada en disputa",
       "invoice_dispute_note_changed": "Nota de disputa modificada",
       "invoice_dispute_removed": "Marca de disputa quitada",
@@ -2302,7 +2305,10 @@
     "description": "Se registra que se han devuelto {{amount}} al cliente por {{number}}. Inkvoice no envía dinero.",
     "date": "Fecha del reembolso",
     "line": "{{amount}} reembolsados al cliente el {{date}}",
-    "toast": "{{number}} marcada como reembolsada"
+    "toast": "{{number}} marcada como reembolsada",
+    "undo": "Deshacer",
+    "confirm_undo_title": "¿Deshacer el reembolso?",
+    "confirm_undo": "La nota de crédito vuelve a estar abierta y el importe vuelve a contar como crédito del cliente."
   },
   "write_off": {
     "title": "Dar de baja la factura",
