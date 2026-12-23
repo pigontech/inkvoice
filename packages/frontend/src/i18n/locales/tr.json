@@ -513,7 +513,7 @@
     "select_country": "Ülke seçin…",
     "tax_id": "Vergi No",
     "language": "Tercih edilen dil",
-    "language_hint": "Bu müşterinin PDF'lerindeki para birimi, tarih ve ülke adları için kullanılır.",
+    "language_hint": "Hesap özetleri, ödeme onayları ve yerleşik e-postalar bu dilde gider. PDF'lerde tutarların, tarihlerin ve ülke adlarının yazımını belirler.",
     "language_default": "Sistem varsayılanı",
     "default_template": "Varsayılan şablon",
     "default_template_hint": "Fatura veya teklif belirli bir şablon seçilmediğinde bu müşteri için kullanılan PDF şablonu.",

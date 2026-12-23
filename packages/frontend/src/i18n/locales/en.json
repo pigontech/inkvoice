@@ -513,7 +513,7 @@
     "select_country": "Select country…",
     "tax_id": "Tax ID",
     "language": "Preferred language",
-    "language_hint": "Used for currency, dates, and country names on this customer's PDFs.",
+    "language_hint": "Statements, payment confirmations and the built-in emails are in this language. On PDFs it sets how amounts, dates and country names are written.",
     "language_default": "Use system default",
     "default_template": "Default template",
     "default_template_hint": "Used as the PDF template for this customer when an invoice or quote has none set.",

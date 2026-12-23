@@ -513,7 +513,7 @@
     "select_country": "Land auswählen…",
     "tax_id": "USt-IdNr.",
     "language": "Bevorzugte Sprache",
-    "language_hint": "Wird für Währung, Datumsangaben und Ländernamen auf den PDFs dieses Kunden verwendet.",
+    "language_hint": "Kontoauszüge, Zahlungsbestätigungen und die eingebauten E-Mails sind in dieser Sprache. Auf PDFs bestimmt sie die Schreibweise von Beträgen, Datumsangaben und Ländernamen.",
     "language_default": "Systemstandard verwenden",
     "default_template": "Standardvorlage",
     "default_template_hint": "Wird als PDF-Vorlage für diesen Kunden verwendet, wenn für eine Rechnung oder ein Angebot keine festgelegt ist.",

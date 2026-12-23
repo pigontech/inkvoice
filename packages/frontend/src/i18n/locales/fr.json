@@ -513,7 +513,7 @@
     "select_country": "Sélectionner un pays…",
     "tax_id": "Identifiant fiscal",
     "language": "Langue préférée",
-    "language_hint": "Utilisée pour la devise, les dates et les noms de pays sur les PDF de ce client.",
+    "language_hint": "Les relevés, les confirmations de paiement et les e-mails intégrés sont dans cette langue. Sur les PDF, elle détermine l'écriture des montants, des dates et des noms de pays.",
     "language_default": "Utiliser la valeur par défaut du système",
     "default_template": "Modèle par défaut",
     "default_template_hint": "Utilisé comme modèle PDF pour ce client lorsqu'une facture ou un devis n'en a pas.",
