@@ -1322,9 +1322,22 @@ export interface CreateConsolidatedData {
 }
 
 /**
+ * A line that was entered with tax, as the net line it is on an invoice without:
+ * up to a cent apart. Else a credit note, which prices the lines again, would not
+ * take back the same amount.
+ */
+function pricedNet(item: InvoiceWithItems["items"][number]) {
+  const tax_rates = item.taxes.map((tax) => tax.tax_rate);
+  const { tax_amounts, ...priced } = priceLine({ ...item, tax_rates }, false);
+  const taxes = item.taxes.map((tax, i) => ({ ...tax, tax_amount: tax_amounts[i] }));
+  return { ...item, ...priced, taxes };
+}
+
+/**
  * Merge several draft invoices for one customer into a new consolidated draft.
  * The source line items are copied verbatim (reusing their stored line totals
- * guarantees the merged totals are the exact sum of the sources), a single
+ * guarantees the merged totals are the exact sum of the sources, except when
+ * only some have prices including tax, see `pricedNet`), a single
  * optional discount is applied to the merged subtotal, what the drafts agree on
  * stays (`keptFromDrafts`), and the consolidation is recorded in
  * `invoice_groups` so the PDF can group items per source invoice. The drafts go
@@ -1399,24 +1412,26 @@ export function createConsolidated(
     const id = crypto.randomBytes(16).toString("hex");
     const number = generateDraftNumber();
 
+    const today = todayIso();
+    const { tags, ...kept } = keptFromDrafts(sources, today);
+
     // Flatten items in source order, re-numbering sort_order across the merge.
-    const itemRows: InvoiceItem[] = [];
+    const itemRows: InvoiceWithItems["items"] = [];
     let sortOrder = 0;
     for (const source of sources) {
+      const toNet = !!source.prices_include_tax && !kept.prices_include_tax;
       for (const item of source.items) {
-        itemRows.push({ ...item, sort_order: sortOrder++ });
+        itemRows.push({ ...(toNet ? pricedNet(item) : item), sort_order: sortOrder++ });
       }
     }
 
-    const today = todayIso();
-    const { tags, ...kept } = keptFromDrafts(sources, today);
     const { discount_type, discount_value } =
       data.discount_type === undefined
         ? kept
         : { discount_type: data.discount_type || null, discount_value: data.discount_value ?? 0 };
 
-    // Exact sum of the stored line/tax values so the merged totals match the
-    // sources regardless of tax-inclusive pricing or rounding mode.
+    // Exact sum of the stored line/tax values, so the merged totals match the
+    // sources. Only a line that was priced anew can be a cent off.
     const subtotal = round2(itemRows.reduce((sum, item) => sum + item.line_total, 0));
     let discountAmount = 0;
     if (discount_type === "percentage" && discount_value) {
@@ -1496,7 +1511,7 @@ export function createConsolidated(
         item.sort_order,
       );
       // A combined tax's parts come along as they were priced.
-      copyLineTaxes("invoice", item.id, itemId);
+      copyLineTaxes("invoice", item, itemId);
     }
     setItemTags(id, "invoice", tags);
     mergeAttachments(order, id);

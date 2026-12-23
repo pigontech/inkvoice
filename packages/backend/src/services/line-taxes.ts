@@ -55,18 +55,22 @@ export function insertLineTaxes(
   });
 }
 
-/** Copies a line's combined tax parts to another line, as they are. */
-export function copyLineTaxes(kind: DocumentKind, fromItemId: string, toItemId: string): void {
+/** Copies a line's combined tax parts to another line, with the amounts of `from`. */
+export function copyLineTaxes(
+  kind: DocumentKind,
+  from: { id: string; line_total: number; taxes: LineTax[] },
+  toItemId: string,
+): void {
   const { table, itemColumn } = STORAGE[kind];
   const db = getDb();
   const rows = db
     .query(`SELECT * FROM ${table} WHERE ${itemColumn} = ? ORDER BY sort_order, rowid`)
-    .all(fromItemId) as Record<string, unknown>[];
+    .all(from.id) as Record<string, unknown>[];
   const insert = db.prepare(
     `INSERT INTO ${table} (id, ${itemColumn}, tax_definition_id, tax_name, tax_rate,
      category_code, taxable_amount, tax_amount, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  for (const row of rows) {
+  rows.forEach((row, i) => {
     insert.run(
       crypto.randomBytes(16).toString("hex"),
       toItemId,
@@ -74,11 +78,11 @@ export function copyLineTaxes(kind: DocumentKind, fromItemId: string, toItemId: 
       row.tax_name as string,
       row.tax_rate as number,
       row.category_code as string | null,
-      row.taxable_amount as number,
-      row.tax_amount as number,
+      from.line_total,
+      from.taxes[i].tax_amount,
       row.sort_order as number,
     );
-  }
+  });
 }
 
 /**

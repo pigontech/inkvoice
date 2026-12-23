@@ -331,7 +331,7 @@ Merge several draft invoices for one customer into a single consolidated draft:
 
 What the new draft gets:
 
-- **Line items** of every draft, the oldest draft first. The merged subtotal, tax and total are the sum of the drafts.
+- **Line items** of every draft, the oldest draft first. The merged subtotal, tax and total are the sum of the drafts. When only some of the drafts have prices including tax, the merged one has prices without tax, and rounding can move its total by a cent.
 - **Notes, tags and files** of every draft. A note or a file that several drafts have comes once. Together the files have to fit on one invoice ([Files](#files)).
 - **What the drafts agree on**: language, payment terms, days until the due date, template, early payment discount and a discount in percent. What differs is left empty, and with different languages the merged draft is in the customer's. A fixed discount is not carried over either, and the dialog says so when a discount is lost.
 - **Service date**: from the first date of supply to the last, when every draft has one.

@@ -20,7 +20,9 @@ import {
 import { createCustomer } from "../services/customer.service";
 import { createExpense, getExpense, listExpenses } from "../services/expense.service";
 import {
+  copyLines,
   createConsolidated,
+  createCreditNote,
   createInvoice,
   deleteInvoice,
   getInvoice,
@@ -41,6 +43,7 @@ import {
 } from "../services/quote.service";
 import { createRecurring } from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
+import { createTaxDefinition } from "../services/tax.service";
 import { moveWithIssueDate, todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
@@ -320,6 +323,28 @@ describe("a merged draft keeps", () => {
     // The same number, but an amount off each draft, not a share.
     const fixed: Draft = { discount_type: "amount", discount_value: 10 };
     expect(merge(draft(fixed), draft(fixed))).toMatchObject({ discount_type: null, total: 200 });
+  });
+
+  test("net prices when only some were entered with tax, and a credit note takes back every cent", () => {
+    const gst = createTaxDefinition({ name: "GST", rate: 5 }).id;
+    const qst = createTaxDefinition({ name: "QST", rate: 9.975 }).id;
+    const both = { ...line("Both", 1.03), taxes: [gst, qst].map((tax_id) => ({ tax_id })) };
+    const gross = draft({ prices_include_tax: true, items: [line("Gross", 1.03, 1, 19), both] });
+    const merged = merge(gross, draft({ items: [line("Net", 0.33, 1, 19)] }));
+    // As if the lines had been typed in on an invoice without tax in its prices.
+    const same = getInvoice(draft({ items: copyLines(merged) }))!;
+    for (const [i, item] of merged.items.entries()) {
+      const { line_total, tax_amount, taxes } = same.items[i];
+      expect(item).toMatchObject({
+        line_total,
+        tax_amount,
+        taxes: taxes.map((tax) => ({ tax_amount: tax.tax_amount })),
+      });
+    }
+    expect(merged.total).toBe(same.total);
+    markSent(merged.id);
+    const note = createCreditNote(merged.id);
+    expect(note.success && note.data.total).toBe(-merged.total);
   });
 
   test("the time the work took, from the earliest day to the latest", () => {
