@@ -32,6 +32,7 @@ export default defineConfig({
           { text: "Getting Started", link: "/guide/getting-started" },
           { text: "Configuration", link: "/guide/configuration" },
           { text: "Deployment", link: "/guide/deployment" },
+          { text: "Mobile App", link: "/guide/mobile-app" },
           { text: "Moving from Cloud", link: "/guide/move-from-cloud" },
           { text: "Migrate from Crater", link: "/guide/migrate-from-crater" },
           { text: "Migrate from InvoiceShelf", link: "/guide/migrate-from-invoiceshelf" },
