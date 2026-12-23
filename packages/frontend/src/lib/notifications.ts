@@ -1,4 +1,5 @@
 import { serverTime } from "@/lib/date";
+import { MESSAGES_HASH } from "@/lib/invoice-messages";
 
 /**
  * The activity actions the bell shows. Everything else (logins, deletes, edits,
@@ -29,7 +30,7 @@ interface Entry {
   resource_id: string | null;
 }
 
-/** The text for an entry: what happened, and to which kind of record. */
+/** The text for an entry: what happened, and to which kind of record. A message's needs `name`. */
 export function notificationLabel({ action, resource_type }: Entry): string {
   return resource_type === "quote"
     ? `notifications.quote_${action}`
@@ -37,9 +38,11 @@ export function notificationLabel({ action, resource_type }: Entry): string {
 }
 
 /** The page an entry opens, or null when it has none. */
-export function notificationPath({ resource_type, resource_id }: Entry): string | null {
+export function notificationPath({ action, resource_type, resource_id }: Entry): string | null {
   if (!resource_id) return null;
-  if (resource_type === "invoice") return `/invoices/${resource_id}`;
+  if (resource_type === "invoice") {
+    return `/invoices/${resource_id}${action === "portal_comment" ? MESSAGES_HASH : ""}`;
+  }
   if (resource_type === "quote") return `/quotes/${resource_id}`;
   return resource_type === "user" ? "/users" : null;
 }

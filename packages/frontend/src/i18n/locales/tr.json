@@ -1344,6 +1344,8 @@
     "notify_on_invoice_view_hint": "Bir müşteri her faturanın paylaşım bağlantısını ilk açtığında şirket adresinize tek seferlik bir e-posta gönderir.",
     "notify_on_quote_answer": "Bir müşteri teklifi kabul ettiğinde veya reddettiğinde bana e-posta gönder",
     "notify_on_quote_answer_hint": "Bir müşteri teklif sayfasında yanıt verir vermez şirket adresinize bir e-posta gönderir.",
+    "notify_on_customer_message": "Bir müşteri portalda mesaj yazdığında bana e-posta gönder",
+    "notify_on_customer_message_hint": "Mesajı içeren bir e-postayı şirket adresinize gönderir. Yanıtı faturanın sayfasından yazarsınız.",
     "stripe_title": "Stripe çevrimiçi ödemeler",
     "stripe_info": "Stripe anahtarları ortam değişkenleri ile yapılandırılır (STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET).",
     "stripe_enable": "Genel fatura sayfalarında Stripe ödemelerini etkinleştir",
@@ -1518,7 +1520,8 @@
       "invoice_imported": "Faturalar içe aktarıldı",
       "invoice_sent": "Fatura gönderildi",
       "invoice_viewed": "Fatura görüntülendi",
-      "invoice_portal_comment": "Portalda yorum",
+      "invoice_portal_comment": "Müşteriden mesaj",
+      "invoice_message_sent": "Müşteriye mesaj",
       "invoice_paid": "Fatura ödendi",
       "invoice_completed": "Fatura tamamlandı",
       "invoice_voided": "Fatura iptal edildi",
@@ -1924,7 +1927,7 @@
     "quote_accepted": "Teklif kabul edildi",
     "quote_rejected": "Teklif reddedildi",
     "action_completed": "Fatura tamamlandı",
-    "action_portal_comment": "Yeni portal yorumu",
+    "action_portal_comment": "{{name}} mesaj yazdı",
     "action_create_credit_note": "Alacak dekontu oluşturuldu",
     "action_update_permissions": "İzinler değişti"
   },
@@ -2107,7 +2110,8 @@
     "no_recipient": "Gönderilecek e-posta adresi yok",
     "not_configured": "E-posta ayarlanmadı",
     "not_delivered": "E-posta teslim edilemedi",
-    "refused": "Posta sunucusu {{to}} adresini reddetti"
+    "refused": "Posta sunucusu {{to}} adresini reddetti",
+    "no_public_address": "Bu sunucunun genel adresi ayarlanmadı"
   },
   "a11y": {
     "skip_to_content": "İçeriğe atla",
@@ -2129,7 +2133,7 @@
     "ask_question": "Soru sor",
     "messages_count": "Mesajlar ({{count}})",
     "messages_failed": "Mesajlar yüklenemedi.",
-    "no_comments": "Henüz mesaj yok. Bir tane gönderin, size geri döneriz.",
+    "no_comments": "Henüz mesaj yok. Bu faturayla ilgili bir sorunuz varsa bize buradan yazın.",
     "comment_placeholder": "Bir mesaj yazın…",
     "comment_failed": "Mesajınız gönderilemedi. Lütfen tekrar deneyin.",
     "send": "Gönder",
@@ -2423,6 +2427,23 @@
     "invoice_first": "Önce faturayı doldurun. Dosyalar faturanın taslağıyla birlikte saklanır.",
     "gone": "Bu dosya artık faturada yok.",
     "load_failed": "Dosyalar yüklenemedi."
+  },
+  "invoice_messages": {
+    "title": "Mesajlar",
+    "empty": "Henüz mesaj yok.",
+    "customer": "Müşteri",
+    "field": "Müşteriye mesaj",
+    "sending": "Gönderiliyor…",
+    "notice_email": "Müşteri, mesajınızı portalının bağlantısıyla birlikte {{email}} adresine e-posta olarak alır.",
+    "notice_draft": "Taslak için e-posta gönderilmez. Müşteri mesajı, fatura gönderildikten sonra portalında görür.",
+    "notice_no_portal": "Müşterinin çalışan bir portal bağlantısı olmadığı için mesajınızdan haberi olmaz. Portalı müşterinin sayfasından açın.",
+    "notice_no_address": "Müşterinin kayıtlı bir adresi olmadığı için e-posta gönderilmez. Mesajı portalında görür.",
+    "notice_not_configured": "E-posta ayarlanmadığı için müşteriye e-posta gönderilmez. Mesajı portalında görür.",
+    "saved": "Mesaj kaydedildi",
+    "emailed": "Mesaj {{email}} adresine gönderildi",
+    "emailing": "Mesaj kaydedildi. {{email}} adresine e-posta gönderiliyor.",
+    "untold": "Mesajınız kaydedildi ama müşteriye e-posta ile haber verilemedi: {{error}}",
+    "not_sent": "Mesajınız gönderilmedi. Metin hâlâ alanda duruyor."
   },
   "date_picker": {
     "open_calendar": "Tarih seç",

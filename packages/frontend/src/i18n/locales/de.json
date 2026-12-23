@@ -1344,6 +1344,8 @@
     "notify_on_invoice_view_hint": "Sendet eine einmalige E-Mail an Ihre Firmenadresse, wenn ein Kunde den Freigabelink einer Rechnung zum ersten Mal öffnet.",
     "notify_on_quote_answer": "E-Mail an mich senden, wenn ein Kunde ein Angebot annimmt oder ablehnt",
     "notify_on_quote_answer_hint": "Sendet eine E-Mail an Ihre Firmenadresse, sobald ein Kunde auf der Seite des Angebots antwortet.",
+    "notify_on_customer_message": "E-Mail an mich senden, wenn ein Kunde im Portal eine Nachricht schreibt",
+    "notify_on_customer_message_hint": "Sendet eine E-Mail mit der Nachricht an Ihre Firmenadresse. Sie antworten auf der Seite der Rechnung.",
     "stripe_title": "Stripe-Onlinezahlungen",
     "stripe_info": "Stripe-Schlüssel werden über Umgebungsvariablen konfiguriert (STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET).",
     "stripe_enable": "Stripe-Zahlungen auf öffentlichen Rechnungsseiten aktivieren",
@@ -1518,7 +1520,8 @@
       "invoice_imported": "Rechnungen importiert",
       "invoice_sent": "Rechnung gesendet",
       "invoice_viewed": "Rechnung angesehen",
-      "invoice_portal_comment": "Kommentar im Portal",
+      "invoice_portal_comment": "Nachricht vom Kunden",
+      "invoice_message_sent": "Nachricht an den Kunden",
       "invoice_paid": "Rechnung bezahlt",
       "invoice_completed": "Rechnung abgeschlossen",
       "invoice_voided": "Rechnung storniert",
@@ -1924,7 +1927,7 @@
     "quote_rejected": "Angebot abgelehnt",
     "action_completed": "Rechnung abgeschlossen",
     "action_viewed": "Rechnung vom Kunden angesehen",
-    "action_portal_comment": "Neuer Portal-Kommentar",
+    "action_portal_comment": "Nachricht von {{name}}",
     "action_create_credit_note": "Gutschrift erstellt",
     "action_update_permissions": "Berechtigungen geändert"
   },
@@ -2107,7 +2110,8 @@
     "no_recipient": "Keine E-Mail-Adresse für den Versand",
     "not_configured": "Der E-Mail-Versand ist nicht eingerichtet",
     "not_delivered": "Die E-Mail konnte nicht zugestellt werden",
-    "refused": "Der Mailserver hat {{to}} abgelehnt"
+    "refused": "Der Mailserver hat {{to}} abgelehnt",
+    "no_public_address": "Die öffentliche Adresse dieses Servers ist nicht eingerichtet"
   },
   "a11y": {
     "skip_to_content": "Zum Inhalt springen",
@@ -2129,7 +2133,7 @@
     "ask_question": "Frage stellen",
     "messages_count": "Nachrichten ({{count}})",
     "messages_failed": "Die Nachrichten konnten nicht geladen werden.",
-    "no_comments": "Noch keine Nachrichten. Schreiben Sie uns, wir melden uns bei Ihnen.",
+    "no_comments": "Noch keine Nachrichten. Schreiben Sie uns hier, wenn Sie eine Frage zu dieser Rechnung haben.",
     "comment_placeholder": "Nachricht schreiben…",
     "comment_failed": "Ihre Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
     "send": "Senden",
@@ -2423,6 +2427,23 @@
     "invoice_first": "Füllen Sie zuerst die Rechnung aus. Dateien werden mit ihrem Entwurf gespeichert.",
     "gone": "Diese Datei gehört nicht mehr zur Rechnung.",
     "load_failed": "Die Dateien konnten nicht geladen werden."
+  },
+  "invoice_messages": {
+    "title": "Nachrichten",
+    "empty": "Noch keine Nachrichten.",
+    "customer": "Kunde",
+    "field": "Nachricht an den Kunden",
+    "sending": "Wird gesendet…",
+    "notice_email": "Der Kunde erhält Ihre Nachricht per E-Mail an {{email}}, mit einem Link zu seinem Portal.",
+    "notice_draft": "Zu einem Entwurf geht keine E-Mail hinaus. Der Kunde sieht die Nachricht in seinem Portal, sobald die Rechnung versendet ist.",
+    "notice_no_portal": "Der Kunde erfährt nichts von Ihrer Nachricht, weil er keinen gültigen Portal-Link hat. Schalten Sie das Portal auf der Seite des Kunden ein.",
+    "notice_no_address": "Der Kunde erhält keine E-Mail, weil keine Adresse für ihn gespeichert ist. Er sieht die Nachricht in seinem Portal.",
+    "notice_not_configured": "Der Kunde erhält keine E-Mail, weil der E-Mail-Versand nicht eingerichtet ist. Er sieht die Nachricht in seinem Portal.",
+    "saved": "Nachricht gespeichert",
+    "emailed": "Nachricht an {{email}} gesendet",
+    "emailing": "Nachricht gespeichert. Die E-Mail an {{email}} ist unterwegs.",
+    "untold": "Ihre Nachricht ist gespeichert, aber der Kunde wurde nicht per E-Mail benachrichtigt: {{error}}",
+    "not_sent": "Ihre Nachricht wurde nicht gesendet. Der Text steht noch im Feld."
   },
   "date_picker": {
     "open_calendar": "Datum wählen",

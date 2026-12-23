@@ -78,6 +78,7 @@ const NAMES: Record<string, string | [string, string]> = {
   email_footer_text: "settings.email_footer",
   notify_on_invoice_view: "settings.notifications_title",
   notify_on_quote_answer: "settings.notifications_title",
+  notify_on_customer_message: "settings.notifications_title",
   notify_on_auto_bill_failure: "settings.notifications_title",
   invoice_email_subject: ["settings.email_templates", "settings.email_template_invoice"],
   invoice_email_body: ["settings.email_templates", "settings.email_template_invoice"],

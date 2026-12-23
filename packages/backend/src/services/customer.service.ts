@@ -430,10 +430,14 @@ export function disableCustomerPortal(id: string): boolean {
   return true;
 }
 
-export function getCustomerPortalToken(id: string): string | null {
-  const db = getDb();
-  const row = db.query("SELECT token FROM portal_tokens WHERE customer_id = ?").get(id) as {
-    token: string;
-  } | null;
+/** The token of a customer's portal link, or null when the portal is off or the link has expired. */
+export function customerPortalToken(id: string): string | null {
+  const row = getDb()
+    .query(
+      `SELECT t.token FROM portal_tokens t JOIN customers c ON c.id = t.customer_id
+       WHERE t.customer_id = ? AND c.portal_enabled = 1
+         AND (t.expires_at IS NULL OR t.expires_at > datetime('now'))`,
+    )
+    .get(id) as { token: string } | null;
   return row?.token ?? null;
 }

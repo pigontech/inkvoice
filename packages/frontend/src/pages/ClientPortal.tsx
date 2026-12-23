@@ -1,10 +1,10 @@
 import { Download, FileText, MessageSquare } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { CustomerFiles } from "@/components/invoices/CustomerFiles";
-import { type InvoiceMessage, MessageList } from "@/components/invoices/MessageList";
+import { MessageList } from "@/components/invoices/MessageList";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTranslation } from "@/i18n";
 import type { CustomerFile } from "@/lib/invoice-files";
+import type { InvoiceMessage } from "@/lib/invoice-messages";
 import { getPortalPayHandler, payProblem, portalBalance } from "@/lib/portal-payment";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
@@ -43,6 +44,9 @@ const WIDE = "(min-width: 1024px)";
 export default function ClientPortal() {
   const { t } = useTranslation();
   const { token } = useParams<{ token: string }>();
+  // An email about a message leads to the messages of its invoice.
+  const [searchParams] = useSearchParams();
+  const wantedId = useRef(searchParams.get("invoice"));
   const [customer, setCustomer] = useState<PortalCustomer | null>(null);
   const [invoices, setInvoices] = useState<PortalInvoice[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[]>([]);
@@ -160,6 +164,18 @@ export default function ClientPortal() {
       setPostingId(null);
     }
   };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the list is there
+  useEffect(() => {
+    const id = wantedId.current;
+    if (loading || !id) return;
+    wantedId.current = null;
+    if (!invoices.some((inv) => inv.id === id)) return;
+    toggleComments(id);
+    requestAnimationFrame(() => {
+      document.getElementById(`invoice-${id}`)?.scrollIntoView({ block: "start" });
+    });
+  }, [loading, invoices]);
 
   const payHandler = getPortalPayHandler();
 
@@ -394,7 +410,10 @@ export default function ClientPortal() {
                   const open = openCommentsId === inv.id;
                   return (
                     <Fragment key={inv.id}>
-                      <tr className={cn("last:border-b-0", inv.files.length === 0 && "border-b")}>
+                      <tr
+                        id={`invoice-${inv.id}`}
+                        className={cn("last:border-b-0", inv.files.length === 0 && "border-b")}
+                      >
                         <td className="px-3 py-3 font-mono text-xs whitespace-nowrap">
                           {number(inv)}
                         </td>
@@ -442,7 +461,7 @@ export default function ClientPortal() {
             className="divide-y divide-border rounded-lg border bg-card"
           >
             {invoices.map((inv) => (
-              <li key={inv.id} className="space-y-3 p-4">
+              <li key={inv.id} id={`invoice-${inv.id}`} className="space-y-3 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                   <div className="font-mono text-sm">
                     {number(inv, "-my-2.5 inline-block py-2.5 [overflow-wrap:anywhere]")}

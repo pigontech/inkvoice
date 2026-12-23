@@ -620,6 +620,90 @@ invoice and credit note that is not a draft and not in the trash, newest first.
 | `files` | The files for the customer, also only while the link works. `GET /api/v1/public/portal/:token/invoices/:invoiceId/attachments/:attachmentId` downloads one |
 | `save_card_offered` | Whether the customer can save a card while paying |
 
+## Messages
+
+What the customer and you [write to each other](../features/customers.md#messages-about-an-invoice)
+about an invoice.
+
+### List
+
+```
+GET /api/v1/invoices/:id/comments
+```
+
+Oldest first. Also for an invoice in the trash.
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "7f0a...",
+      "author_type": "customer",
+      "author_name": "Harbor & Pine Ltd",
+      "body": "Which project is this?",
+      "created_at": "2026-12-23 09:14:02"
+    }
+  ],
+  "notice": { "status": "email", "to": "emma@harborpine.example" }
+}
+```
+
+`author_type` is `customer` or `staff`. `notice` says whether the customer gets an email about the
+next message you write:
+
+| `status` | Description |
+|----------|-------------|
+| `email` | Yes, at `to` |
+| `draft` | No, the customer doesn't see a draft |
+| `no_portal` | No, the portal is off or its link has expired |
+| `no_address` | No, the customer has no email address |
+| `not_configured` | No, email is not set up |
+
+### Write
+
+```
+POST /api/v1/invoices/:id/comments
+```
+
+**Request Body**
+
+```json
+{ "body": "The one in Porto." }
+```
+
+Up to 4,000 characters of plain text. The answer, `201`, is the message and what became of its email:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "91bc...",
+    "author_type": "staff",
+    "author_name": "maria",
+    "body": "The one in Porto.",
+    "created_at": "2026-12-23 09:20:41",
+    "email": { "status": "sent", "error": null }
+  }
+}
+```
+
+`email.status` is `sent`, `sending` when the mail server takes longer than a few seconds, `failed`
+with the reason in `error`, or `none` when `notice` said so. The message is saved in every case.
+
+### For the customer
+
+```
+GET /api/v1/public/portal/:token/invoices/:invoiceId/comments
+POST /api/v1/public/portal/:token/invoices/:invoiceId/comments
+```
+
+Without sign-in, for as long as the portal link works. The same fields, without `notice` and `email`,
+and `author_name` is the name of the business on its own messages. A message from here is emailed to
+the company address, unless `notify_on_customer_message` is off (see
+[Settings](./settings.md#notifications-about-messages)). The portal takes 10 messages in 10 minutes
+from one IP address, then it answers `429`.
+
 ## Duplicate
 
 ```

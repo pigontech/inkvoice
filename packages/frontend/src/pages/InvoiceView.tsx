@@ -33,6 +33,7 @@ import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import { DisputeDialog } from "@/components/invoices/DisputeDialog";
 import { EinvoicePanel } from "@/components/invoices/EinvoicePanel";
 import { InvoiceFilesCard } from "@/components/invoices/InvoiceFilesCard";
+import { InvoiceMessagesCard } from "@/components/invoices/InvoiceMessagesCard";
 import { InvoiceNotices, Notice } from "@/components/invoices/InvoiceNotices";
 import { useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
 import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
@@ -1053,6 +1054,12 @@ export default function InvoiceView({ onBack }: Props) {
       />
 
       <SentRemindersCard about="invoice" id={id!} />
+
+      <InvoiceMessagesCard
+        key={`messages-${id}`}
+        invoiceId={id!}
+        canWrite={can("invoices", "update")}
+      />
 
       {/* E-invoice (XRechnung / ZUGFeRD) */}
       {einvoiceEnabled && !inTrash && (

@@ -1,5 +1,6 @@
 import type { EinvoiceIssue } from "@/lib/einvoice-issues";
 import type { CustomerFile, InvoiceFile } from "@/lib/invoice-files";
+import type { InvoiceMessage, MessageEmail, MessageNotice } from "@/lib/invoice-messages";
 import type { PaymentConfirmation } from "@/lib/payment-confirmation";
 import type { ReleaseNotes } from "@/lib/release-notes";
 import type { SentStatement } from "@/lib/statement-log";
@@ -701,21 +702,14 @@ export const api = {
       { method: "DELETE" },
     ),
   getInvoiceComments: (invoiceId: string) =>
-    request<{
-      success: boolean;
-      data: {
-        id: string;
-        author_type: string;
-        author_name: string;
-        body: string;
-        created_at: string;
-      }[];
-    }>(`/invoices/${invoiceId}/comments`),
+    request<{ success: boolean; data: InvoiceMessage[]; notice: MessageNotice }>(
+      `/invoices/${invoiceId}/comments`,
+    ),
   postInvoiceComment: (invoiceId: string, body: string) =>
-    request<{ success: boolean; data: any }>(`/invoices/${invoiceId}/comments`, {
-      method: "POST",
-      body: JSON.stringify({ body }),
-    }),
+    request<{ success: boolean; data: InvoiceMessage & { email: MessageEmail } }>(
+      `/invoices/${invoiceId}/comments`,
+      { method: "POST", body: JSON.stringify({ body }) },
+    ),
 
   // Products
   listProducts: (params?: Record<string, string>) => {

@@ -1344,6 +1344,8 @@
     "notify_on_invoice_view_hint": "Envoie un e-mail unique à l'adresse de votre entreprise la première fois qu'un client ouvre le lien de partage de chaque facture.",
     "notify_on_quote_answer": "M'envoyer un e-mail quand un client accepte ou refuse un devis",
     "notify_on_quote_answer_hint": "Envoie un e-mail à l'adresse de votre entreprise dès qu'un client répond sur la page du devis.",
+    "notify_on_customer_message": "M'envoyer un e-mail quand un client écrit un message sur le portail",
+    "notify_on_customer_message_hint": "Envoie un e-mail avec le message à l'adresse de votre entreprise. Vous répondez sur la page de la facture.",
     "stripe_title": "Paiements en ligne Stripe",
     "stripe_info": "Les clés Stripe se configurent via des variables d'environnement (STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET).",
     "stripe_enable": "Activer les paiements Stripe sur les pages publiques des factures",
@@ -1518,7 +1520,8 @@
       "invoice_imported": "Factures importées",
       "invoice_sent": "Facture envoyée",
       "invoice_viewed": "Facture consultée",
-      "invoice_portal_comment": "Commentaire sur le portail",
+      "invoice_portal_comment": "Message du client",
+      "invoice_message_sent": "Message au client",
       "invoice_paid": "Facture payée",
       "invoice_completed": "Facture terminée",
       "invoice_voided": "Facture annulée",
@@ -1924,7 +1927,7 @@
     "quote_rejected": "Devis refusé",
     "action_completed": "Facture terminée",
     "action_viewed": "Facture consultée par le client",
-    "action_portal_comment": "Nouveau commentaire sur le portail",
+    "action_portal_comment": "Message de {{name}}",
     "action_create_credit_note": "Avoir créé",
     "action_update_permissions": "Autorisations modifiées"
   },
@@ -2107,7 +2110,8 @@
     "no_recipient": "Aucune adresse e-mail d'envoi",
     "not_configured": "L'e-mail n'est pas configuré",
     "not_delivered": "L'e-mail n'a pas pu être remis",
-    "refused": "Le serveur de messagerie a refusé {{to}}"
+    "refused": "Le serveur de messagerie a refusé {{to}}",
+    "no_public_address": "L'adresse publique de ce serveur n'est pas configurée"
   },
   "a11y": {
     "skip_to_content": "Aller au contenu",
@@ -2129,7 +2133,7 @@
     "ask_question": "Poser une question",
     "messages_count": "Messages ({{count}})",
     "messages_failed": "Les messages n'ont pas pu être chargés.",
-    "no_comments": "Aucun message pour l'instant. Envoyez-en un et nous vous répondrons.",
+    "no_comments": "Aucun message pour l'instant. Écrivez-nous ici si vous avez une question sur cette facture.",
     "comment_placeholder": "Écrivez un message…",
     "comment_failed": "Votre message n'a pas pu être envoyé. Veuillez réessayer.",
     "send": "Envoyer",
@@ -2423,6 +2427,23 @@
     "invoice_first": "Remplissez d'abord la facture. Les fichiers sont conservés avec son brouillon.",
     "gone": "Ce fichier n'est plus sur la facture.",
     "load_failed": "Les fichiers n'ont pas pu être chargés."
+  },
+  "invoice_messages": {
+    "title": "Messages",
+    "empty": "Aucun message pour l'instant.",
+    "customer": "Client",
+    "field": "Message au client",
+    "sending": "Envoi…",
+    "notice_email": "Le client reçoit votre message par e-mail à {{email}}, avec un lien vers son portail.",
+    "notice_draft": "Aucun e-mail n'est envoyé pour un brouillon. Le client voit le message sur son portail une fois la facture envoyée.",
+    "notice_no_portal": "Le client n'est pas informé de votre message, car il n'a pas de lien de portail valide. Activez le portail sur la page du client.",
+    "notice_no_address": "Le client ne reçoit pas d'e-mail, car aucune adresse n'est enregistrée pour lui. Il voit le message sur son portail.",
+    "notice_not_configured": "Le client ne reçoit pas d'e-mail, car l'e-mail n'est pas configuré. Il voit le message sur son portail.",
+    "saved": "Message enregistré",
+    "emailed": "Message envoyé à {{email}}",
+    "emailing": "Message enregistré. L'e-mail à {{email}} est en cours d'envoi.",
+    "untold": "Votre message est enregistré, mais le client n'a pas été prévenu par e-mail : {{error}}",
+    "not_sent": "Votre message n'a pas été envoyé. Il est toujours dans le champ."
   },
   "date_picker": {
     "open_calendar": "Choisir une date",

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createT } from "../i18n";
 import {
   isUnread,
   NOTIFICATION_ACTIONS,
@@ -31,5 +32,13 @@ describe("the bell", () => {
     expect(notificationLabel(paid)).toBe("notifications.action_paid");
     expect(notificationPath(paid)).toBe("/invoices/i1");
     expect(notificationPath({ ...paid, resource_id: null })).toBeNull();
+  });
+
+  test("a customer's message names them and opens the messages of the invoice", () => {
+    const entry = { action: "portal_comment", resource_type: "invoice", resource_id: "i1" };
+    expect(notificationPath(entry)).toBe("/invoices/i1#messages");
+    for (const lang of ["en", "tr", "es", "de", "fr"] as const) {
+      expect(createT(lang)(notificationLabel(entry), { name: "Ada" })).toContain("Ada");
+    }
   });
 });

@@ -1344,6 +1344,8 @@
     "notify_on_invoice_view_hint": "Envía un correo único a la dirección de su empresa la primera vez que un cliente abre el enlace compartido de cada factura.",
     "notify_on_quote_answer": "Enviarme un correo cuando un cliente acepte o rechace un presupuesto",
     "notify_on_quote_answer_hint": "Envía un correo a la dirección de su empresa en cuanto un cliente responde en la página del presupuesto.",
+    "notify_on_customer_message": "Enviarme un correo cuando un cliente escriba un mensaje en el portal",
+    "notify_on_customer_message_hint": "Envía un correo con el mensaje a la dirección de su empresa. Usted responde en la página de la factura.",
     "stripe_title": "Pagos en línea con Stripe",
     "stripe_info": "Las claves de Stripe se configuran mediante variables de entorno (STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET).",
     "stripe_enable": "Activar pagos con Stripe en las páginas públicas de facturas",
@@ -1518,7 +1520,8 @@
       "invoice_imported": "Facturas importadas",
       "invoice_sent": "Factura enviada",
       "invoice_viewed": "Factura vista",
-      "invoice_portal_comment": "Comentario en el portal",
+      "invoice_portal_comment": "Mensaje del cliente",
+      "invoice_message_sent": "Mensaje al cliente",
       "invoice_paid": "Factura pagada",
       "invoice_completed": "Factura completada",
       "invoice_voided": "Factura anulada",
@@ -1924,7 +1927,7 @@
     "quote_rejected": "Presupuesto rechazado",
     "action_completed": "Factura completada",
     "action_viewed": "Factura vista por el cliente",
-    "action_portal_comment": "Nuevo comentario en el portal",
+    "action_portal_comment": "Mensaje de {{name}}",
     "action_create_credit_note": "Nota de crédito creada",
     "action_update_permissions": "Permisos modificados"
   },
@@ -2107,7 +2110,8 @@
     "no_recipient": "No hay ninguna dirección de correo a la que enviar",
     "not_configured": "El correo no está configurado",
     "not_delivered": "No se pudo entregar el correo",
-    "refused": "El servidor de correo rechazó {{to}}"
+    "refused": "El servidor de correo rechazó {{to}}",
+    "no_public_address": "La dirección pública de este servidor no está configurada"
   },
   "a11y": {
     "skip_to_content": "Saltar al contenido",
@@ -2129,7 +2133,7 @@
     "ask_question": "Preguntar",
     "messages_count": "Mensajes ({{count}})",
     "messages_failed": "No se pudieron cargar los mensajes.",
-    "no_comments": "Aún no hay mensajes. Envíe uno y le responderemos.",
+    "no_comments": "Aún no hay mensajes. Escríbanos aquí si tiene alguna pregunta sobre esta factura.",
     "comment_placeholder": "Escriba un mensaje…",
     "comment_failed": "No se pudo enviar su mensaje. Inténtelo de nuevo.",
     "send": "Enviar",
@@ -2423,6 +2427,23 @@
     "invoice_first": "Rellene primero la factura. Los archivos se guardan con su borrador.",
     "gone": "Este archivo ya no está en la factura.",
     "load_failed": "No se pudieron cargar los archivos."
+  },
+  "invoice_messages": {
+    "title": "Mensajes",
+    "empty": "Aún no hay mensajes.",
+    "customer": "Cliente",
+    "field": "Mensaje al cliente",
+    "sending": "Enviando…",
+    "notice_email": "El cliente recibe su mensaje por correo en {{email}}, con un enlace a su portal.",
+    "notice_draft": "No se envía ningún correo por un borrador. El cliente ve el mensaje en su portal cuando se envíe la factura.",
+    "notice_no_portal": "El cliente no se entera de su mensaje porque no tiene un enlace al portal que funcione. Active el portal en la página del cliente.",
+    "notice_no_address": "El cliente no recibe ningún correo porque no tiene ninguna dirección guardada. Ve el mensaje en su portal.",
+    "notice_not_configured": "El cliente no recibe ningún correo porque el correo no está configurado. Ve el mensaje en su portal.",
+    "saved": "Mensaje guardado",
+    "emailed": "Mensaje enviado a {{email}}",
+    "emailing": "Mensaje guardado. El correo a {{email}} está en camino.",
+    "untold": "Su mensaje está guardado, pero no se avisó al cliente por correo: {{error}}",
+    "not_sent": "Su mensaje no se ha enviado. Sigue en el campo."
   },
   "date_picker": {
     "open_calendar": "Elegir fecha",

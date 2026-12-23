@@ -239,6 +239,18 @@ In the customer's language, else the workspace's.
 | `customer_name`  |                                                                        |
 | `portal_url`     | The customer's tokenized portal URL.                                   |
 
+### Message email, sent to a customer when you write about an invoice (not editable)
+
+In the language of the invoice, else the customer's, else the workspace's.
+
+| Token            | Notes                                                                  |
+| ---------------- | ---------------------------------------------------------------------- |
+| `company_name`   |                                                                        |
+| `customer_name`  |                                                                        |
+| `invoice_number` | An invoice's or a credit note's.                                       |
+| `message`        | As you typed it. HTML in it stays text.                                |
+| `portal_url`     | The customer's tokenized portal URL, at the messages of this invoice.  |
+
 ---
 
 ## Adding a new variable

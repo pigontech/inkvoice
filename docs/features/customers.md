@@ -94,6 +94,38 @@ An email that fails is tried again in the next two hourly runs. After that, the 
 shows the error with a **Send again** button. If the server stopped while sending one, it is not
 sent again on its own, because it may have arrived.
 
+## Client Portal
+
+**Enable portal** on a customer's page gives them a private link to all their invoices and credit
+notes, except drafts and what is in the trash. They need no password: whoever has the link can open
+it, so it goes to the customer's main email address only. **Disable portal** ends the link at once,
+and a new one is made when you turn the portal on again.
+
+In the portal, the customer sees the status of each invoice and what is still open. They open the
+invoice, download its files and a year of invoices at once, pay online if you take online payments,
+and remove a saved card.
+
+### Messages About an Invoice
+
+The customer can write to you about an invoice in the portal, and you answer on the invoice's page,
+under **Messages**. Both sides see every message and when it was written. On yours, the customer sees
+the name of your business, and your team sees who wrote it.
+
+- **When the customer writes**, the bell in the header names them and opens the invoice at the
+  message, and an email with the message goes to your company address. Turn that email off under
+  **Settings > Email > Notifications**.
+- **When you write**, the customer gets an email with your message and a link to the portal, in the
+  language of the invoice, or else theirs. The line under the field says so before you send, or why
+  there is no email: the portal is off, no address is saved, email is not set up, or the invoice is
+  still a draft. If the email can't be sent, your message is still saved and the page tells you.
+
+Answer on the invoice's page, not by replying to the email: a reply doesn't reach the customer.
+Writing needs the permission to change invoices; everybody who can see an invoice can read its
+messages. An invoice in the trash keeps them, but nobody can add one.
+
+Keep a message to the invoice: an offer or a request for a review can turn the email into
+advertising, which needs the customer's consent in many countries.
+
 ## Batch Operations
 
 Select multiple customers for bulk deletion. Customers with existing invoices cannot be deleted — remove or reassign their invoices first.

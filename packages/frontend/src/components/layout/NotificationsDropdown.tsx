@@ -103,6 +103,9 @@ export function NotificationsDropdown() {
             const unread = isUnread(item.created_at, lastReadAt);
             const path = notificationPath(item);
             const number = meta.invoice_number ?? meta.quote_number;
+            const name = activityActor(item, t);
+            // A message already says who wrote it.
+            const named = item.action === "portal_comment";
             return (
               <DropdownMenuItem
                 key={item.id}
@@ -116,7 +119,7 @@ export function NotificationsDropdown() {
                 />
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] leading-snug">
-                    <span className="font-medium">{t(notificationLabel(item))}</span>
+                    <span className="font-medium">{t(notificationLabel(item), { name })}</span>
                     {typeof number === "string" && (
                       <span className="text-muted-foreground"> · {number}</span>
                     )}
@@ -127,7 +130,7 @@ export function NotificationsDropdown() {
                     </div>
                   )}
                   <div className="text-[11px] text-muted-foreground mt-0.5">
-                    {item.user_name ? `${activityActor(item, t)} · ` : ""}
+                    {item.user_name && !named ? `${name} · ` : ""}
                     {formatRelativeTime(serverTime(item.created_at), t)}
                   </div>
                 </div>

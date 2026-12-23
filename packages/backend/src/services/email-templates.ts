@@ -5,6 +5,7 @@ import {
   amountPanel,
   businessHeader,
   button,
+  callout,
   emailDocument,
   emailMarkUrls,
   esc,
@@ -1930,5 +1931,225 @@ ${plain.open}: ${ctx.portal_url}
 ${plain.note}
 ${footer ? `\n---\n${footer}` : ""}`.trim();
 
+  return { subject, html, text };
+}
+
+/** The two emails about a message in the customer portal, with {from}, {customer} and {document} to fill in. */
+const MESSAGE_TEXTS: Record<
+  string,
+  {
+    /** What the message is about, as it stands inside a sentence. */
+    document: { invoice: string; credit_note: string };
+    to_customer: {
+      subject: string;
+      heading: string;
+      greeting: string;
+      intro: string;
+      open: string;
+      note: string;
+    };
+    to_business: { subject: string; heading: string; intro: string; open: string; reason: string };
+  }
+> = {
+  en: {
+    document: { invoice: "invoice {number}", credit_note: "credit note {number}" },
+    to_customer: {
+      subject: "Message from {from} about {document}",
+      heading: "A message for you",
+      greeting: "Hi {customer},",
+      intro: "{from} wrote to you about {document}:",
+      open: "Read and answer in the portal",
+      note: "The link opens your customer portal with all your invoices, without a password, so please don't share the link or forward this email.",
+    },
+    to_business: {
+      subject: "{customer} wrote about {document}",
+      heading: "Message from a customer",
+      intro: "{customer} wrote in the customer portal about {document}:",
+      open: "Read and answer",
+      reason:
+        "Please answer on the invoice's page: the customer doesn't get replies to this email. You're receiving it because emails about customers' messages are on in your settings.",
+    },
+  },
+  tr: {
+    document: {
+      invoice: "{number} numaralı fatura",
+      credit_note: "{number} numaralı alacak dekontu",
+    },
+    to_customer: {
+      subject: "{from}: {document} hakkında mesaj",
+      heading: "Size bir mesaj var",
+      greeting: "Merhaba {customer},",
+      intro: "{from}, {document} hakkında size yazdı:",
+      open: "Portalda oku ve yanıtla",
+      note: "Bağlantı, tüm faturalarınızın bulunduğu müşteri portalınızı parola istemeden açar. Bu yüzden lütfen bağlantıyı paylaşmayın ve bu e-postayı başkasına iletmeyin.",
+    },
+    to_business: {
+      subject: "{customer}, {document} hakkında yazdı",
+      heading: "Müşteriden mesaj",
+      intro: "{customer}, müşteri portalında {document} hakkında yazdı:",
+      open: "Oku ve yanıtla",
+      reason:
+        "Lütfen faturanın sayfasından yanıtlayın: bu e-postaya verilen yanıtlar müşteriye ulaşmaz. Bu e-postayı, ayarlarınızda müşteri mesajları için e-posta bildirimi açık olduğu için alıyorsunuz.",
+    },
+  },
+  de: {
+    document: { invoice: "Rechnung {number}", credit_note: "Rechnungskorrektur {number}" },
+    to_customer: {
+      subject: "Nachricht von {from} zu {document}",
+      heading: "Eine Nachricht für Sie",
+      greeting: "Hallo {customer},",
+      intro: "{from} hat Ihnen zu {document} geschrieben:",
+      open: "Im Portal lesen und antworten",
+      note: "Der Link öffnet Ihr Kundenportal mit allen Ihren Rechnungen, ohne Passwort. Bitte geben Sie deshalb weder den Link noch diese E-Mail weiter.",
+    },
+    to_business: {
+      subject: "{customer} hat zu {document} geschrieben",
+      heading: "Nachricht von einem Kunden",
+      intro: "{customer} hat im Kundenportal zu {document} geschrieben:",
+      open: "Lesen und antworten",
+      reason:
+        "Bitte antworten Sie auf der Seite der Rechnung: Antworten auf diese E-Mail erreichen den Kunden nicht. Sie erhalten sie, weil E-Mails zu Nachrichten von Kunden in Ihren Einstellungen eingeschaltet sind.",
+    },
+  },
+  es: {
+    document: { invoice: "la factura {number}", credit_note: "la nota de crédito {number}" },
+    to_customer: {
+      subject: "Mensaje de {from} sobre {document}",
+      heading: "Tiene un mensaje",
+      greeting: "Hola, {customer}:",
+      intro: "{from} le ha escrito sobre {document}:",
+      open: "Leer y responder en el portal",
+      note: "El enlace abre su portal del cliente, con todas sus facturas, sin contraseña. Por eso, no comparta el enlace ni reenvíe este correo.",
+    },
+    to_business: {
+      subject: "{customer} ha escrito sobre {document}",
+      heading: "Mensaje de un cliente",
+      intro: "{customer} ha escrito en el portal del cliente sobre {document}:",
+      open: "Leer y responder",
+      reason:
+        "Responda en la página de la factura: las respuestas a este correo no llegan al cliente. Lo recibe porque los avisos sobre mensajes de clientes están activados en su configuración.",
+    },
+  },
+  fr: {
+    document: { invoice: "la facture {number}", credit_note: "l'avoir {number}" },
+    to_customer: {
+      subject: "Message de {from} concernant {document}",
+      heading: "Un message pour vous",
+      greeting: "Bonjour {customer},",
+      intro: "{from} vous a écrit au sujet de {document} :",
+      open: "Lire et répondre sur le portail",
+      note: "Ce lien ouvre votre portail client, avec toutes vos factures, sans mot de passe. Merci de ne transmettre ni ce lien ni cet e-mail.",
+    },
+    to_business: {
+      subject: "{customer} a écrit concernant {document}",
+      heading: "Message d'un client",
+      intro: "{customer} a écrit sur le portail client au sujet de {document} :",
+      open: "Lire et répondre",
+      reason:
+        "Merci de répondre sur la page de la facture : les réponses à cet e-mail ne parviennent pas au client. Vous le recevez parce que les e-mails sur les messages des clients sont activés dans vos paramètres.",
+    },
+  },
+};
+
+interface MessageContext {
+  company_name: string;
+  type: "invoice" | "credit_note";
+  invoice_number: string;
+  /** As it was typed. */
+  message: string;
+}
+
+interface InvoiceMessageContext extends MessageContext {
+  /** Null when the customer has no name. */
+  customer_name: string | null;
+  /** The portal, at the messages of this invoice. */
+  portal_url: string;
+  /** The invoice's, the customer's or the workspace's language. */
+  locale?: string | null;
+}
+
+/** Tells a customer what the business wrote to them about an invoice. */
+export function invoiceMessageEmail(ctx: InvoiceMessageContext): RenderedEmail {
+  const { from_name: from, footer } = businessFrame(ctx.company_name);
+  const lang = emailLanguage(ctx.locale);
+  const L = MESSAGE_TEXTS[lang];
+  const words = L.to_customer;
+  const document = fill(L.document[ctx.type], { number: ctx.invoice_number });
+  const subject = fill(words.subject, { from, document });
+  const greeting = greet(words.greeting, ctx.customer_name, lang);
+  const html = emailDocument({
+    lang,
+    title: subject,
+    preheader: previewLine(ctx.message),
+    header: businessHeader(esc(from)),
+    body: [
+      eyebrow(esc(ctx.invoice_number)),
+      heading(esc(words.heading)),
+      paragraph(esc(greeting)),
+      paragraph(
+        fill(esc(words.intro), { from: strong(esc(from)), document: strong(esc(document)) }),
+      ),
+      callout("info", escLines(ctx.message)),
+      button(esc(words.open), ctx.portal_url),
+      note(esc(words.note), { space: 0 }),
+    ].join(""),
+    footer: businessFooter(footer),
+  });
+  const text = [
+    greeting,
+    fill(words.intro, { from, document }),
+    ctx.message,
+    `${words.open}: ${ctx.portal_url}`,
+    words.note,
+    footer ? `---\n${footer}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html, text };
+}
+
+interface CustomerMessageContext extends MessageContext {
+  customer_name: string;
+  /** The invoice in the app, when the server knows its public address. */
+  invoice_url: string | null;
+  /** The workspace's language. */
+  locale?: string | null;
+}
+
+/** Tells the business, in its own language, what a customer wrote in the portal. */
+export function customerMessageEmail(ctx: CustomerMessageContext): RenderedEmail {
+  const lang = emailLanguage(ctx.locale);
+  const L = MESSAGE_TEXTS[lang];
+  const words = L.to_business;
+  const document = fill(L.document[ctx.type], { number: ctx.invoice_number });
+  const values = { customer: ctx.customer_name, document };
+  const subject = fill(words.subject, values);
+  const html = emailDocument({
+    lang,
+    title: subject,
+    preheader: previewLine(ctx.message),
+    header: inkvoiceHeader({ context: esc(ctx.company_name), mark: mark() }),
+    body: [
+      eyebrow(esc(ctx.invoice_number)),
+      heading(esc(words.heading)),
+      paragraph(
+        fill(esc(words.intro), {
+          customer: strong(esc(ctx.customer_name)),
+          document: strong(esc(document)),
+        }),
+      ),
+      callout("info", escLines(ctx.message)),
+      button(esc(words.open), ctx.invoice_url),
+      note(esc(words.reason), { space: 0 }),
+    ].join(""),
+  });
+  const text = [
+    fill(words.intro, values),
+    ctx.message,
+    ctx.invoice_url ? `${words.open}: ${ctx.invoice_url}` : "",
+    words.reason,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   return { subject, html, text };
 }

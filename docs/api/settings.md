@@ -153,6 +153,12 @@ it creates.
 |---------|-------|
 | `notify_on_quote_answer` | `"false"` to get no email at the company address when a customer [accepts or rejects a quote](../features/quotes.md#when-a-customer-answers). On when never saved. |
 
+### Notifications about messages
+
+| Setting | Value |
+|---------|-------|
+| `notify_on_customer_message` | `"false"` to get no email at the company address when a customer [writes about an invoice](../features/customers.md#messages-about-an-invoice) in the portal. On when never saved. |
+
 ### Payment confirmations
 
 | Setting | Value |

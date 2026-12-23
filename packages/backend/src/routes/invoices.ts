@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
@@ -41,6 +40,12 @@ import {
   runInvoiceImport,
   suggestInvoiceImportMapping,
 } from "../services/invoice-import.service";
+import {
+  listMessages,
+  MAX_MESSAGE_LENGTH,
+  messageNotice,
+  writeToCustomer,
+} from "../services/invoice-message.service";
 import { setInvoiceRate, setMissingRates } from "../services/invoice-rate.service";
 import { invoiceEmailDraft, sendInvoiceEmail } from "../services/invoice-send.service";
 import { dispatchEvent } from "../services/outgoing-webhooks.service";
@@ -1209,18 +1214,16 @@ invoices.get("/:id/xml/:profileId", requirePermission("invoices", "read"), (c) =
   }
 });
 
-// Comment thread (staff side). Customer-side endpoints live under public.ts.
-invoices.get("/:id/comments", requirePermission("invoices", "read"), (c) => {
-  const db = getDb();
-  const id = c.req.param("id");
-  const exists = db.query("SELECT id FROM invoices WHERE id = ?").get(id);
-  if (!exists) return c.json({ success: false, error: "Invoice not found" }, 404);
-  const comments = db
-    .query(
-      "SELECT id, author_type, author_name, body, created_at FROM invoice_comments WHERE invoice_id = ? ORDER BY created_at ASC",
-    )
-    .all(id);
-  return c.json({ success: true, data: comments });
+// The messages with the customer (staff side). The customer's side, the portal,
+// is in public.ts. `notice` says whether they get an email about the next one.
+invoices.get("/:id/comments", requirePermission("invoices", "read"), async (c) => {
+  const invoice = invoiceService.getInvoice(c.req.param("id"));
+  if (!invoice) return c.json({ success: false, error: "Invoice not found" }, 404);
+  return c.json({
+    success: true,
+    data: listMessages(invoice.id),
+    notice: await messageNotice(invoice),
+  });
 });
 
 // E-invoice emission (XRechnung / ZUGFeRD). Emit stores the generated XML
@@ -1318,30 +1321,19 @@ invoices.delete("/:id/einvoices/:recordId", requirePermission("invoices", "delet
 });
 
 invoices.post("/:id/comments", requirePermission("invoices", "update"), async (c) => {
-  const db = getDb();
-  const id = c.req.param("id");
-  const exists = db.query("SELECT id FROM invoices WHERE id = ? AND deleted_at IS NULL").get(id);
-  if (!exists) return c.json({ success: false, error: "Invoice not found" }, 404);
+  const invoice = invoiceService.getInvoice(c.req.param("id"));
+  if (!invoice) return c.json({ success: false, error: "Invoice not found" }, 404);
 
   const body = (await c.req.json()) as { body?: string };
   const text = (body.body ?? "").trim();
   if (!text) return c.json({ success: false, error: "Comment body required" }, 400);
-  if (text.length > 4000) return c.json({ success: false, error: "Comment too long" }, 400);
+  if (text.length > MAX_MESSAGE_LENGTH) {
+    return c.json({ success: false, error: "Comment too long" }, 400);
+  }
 
-  const user = c.get("user") as { username?: string } | undefined;
-  const author = user?.username || "Staff";
-
-  const cid = crypto.randomBytes(16).toString("hex");
-  db.run(
-    "INSERT INTO invoice_comments (id, invoice_id, author_type, author_name, body) VALUES (?, ?, 'staff', ?, ?)",
-    [cid, id, author, text],
-  );
-  const created = db
-    .query(
-      "SELECT id, author_type, author_name, body, created_at FROM invoice_comments WHERE id = ?",
-    )
-    .get(cid);
-  return c.json({ success: true, data: created }, 201);
+  // The link in the email carries the portal credential, so its host is never the request's alone.
+  const message = await writeToCustomer(invoice, signedIn(c), text, publicOrigin(c));
+  return c.json({ success: true, data: message }, 201);
 });
 
 export { invoices };

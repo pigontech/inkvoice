@@ -6,6 +6,7 @@ export const OWN_REASONS: Record<string, string> = {
   "Email is not configured": "send_error.not_configured",
   "SMTP is not configured": "send_error.not_configured",
   "Email could not be delivered": "send_error.not_delivered",
+  "The public address is not set": "send_error.no_public_address",
 };
 const REFUSED = "The mail server refused ";
 

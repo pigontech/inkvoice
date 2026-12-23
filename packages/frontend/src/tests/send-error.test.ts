@@ -17,7 +17,7 @@ test("the server's own reasons are translated, the mail server's words stay", ()
 
 test("the server still gives them in these words", () => {
   const services = join(import.meta.dir, "../../../backend/src/services");
-  const source = ["email", "payment-confirmation", "statement-send"]
+  const source = ["email", "invoice-message", "payment-confirmation", "statement-send"]
     .map((name) => readFileSync(join(services, `${name}.service.ts`), "utf-8"))
     .join("\n");
   for (const reason of [...Object.keys(OWN_REASONS), "The mail server refused "]) {

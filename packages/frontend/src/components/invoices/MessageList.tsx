@@ -1,14 +1,6 @@
 import { activityTime } from "@/lib/activity";
+import type { InvoiceMessage } from "@/lib/invoice-messages";
 import { cn } from "@/lib/utils";
-
-/** A message about an invoice, from the customer in the portal or from the business. */
-export interface InvoiceMessage {
-  id: string;
-  author_type: string;
-  author_name: string | null;
-  body: string;
-  created_at: string;
-}
 
 /** The messages about an invoice, oldest first. The labels say who is who to the reader. */
 export function MessageList({

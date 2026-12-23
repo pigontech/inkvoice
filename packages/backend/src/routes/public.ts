@@ -11,6 +11,11 @@ import {
 } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
 import { getAttachmentContent, listCustomerFiles } from "../services/invoice-attachment.service";
+import {
+  listMessagesForCustomer,
+  MAX_MESSAGE_LENGTH,
+  writeToBusiness,
+} from "../services/invoice-message.service";
 import { BY_CLIENT } from "../services/invoice-paid";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import { OPEN_AMOUNT } from "../services/open-amount";
@@ -686,76 +691,43 @@ publicRoutes.get(
   },
 );
 
-// --- Invoice comment threads ---
+// --- Messages about an invoice ---
+
+/** The portal customer's own invoice, or the answer to send instead. */
+function portalInvoice(c: Context) {
+  const customer = resolvePortalCustomer(c.req.param("token") ?? "");
+  if (!customer) {
+    return c.json({ success: false, error: "Portal link not found or expired" }, 404);
+  }
+  const owns = getDb()
+    .query("SELECT id FROM invoices WHERE id = ? AND customer_id = ? AND deleted_at IS NULL")
+    .get(c.req.param("invoiceId") ?? "", customer.id) as { id: string } | null;
+  if (!owns) return c.json({ success: false, error: "Invoice not found" }, 404);
+  return { customer, invoiceId: owns.id };
+}
 
 publicRoutes.get("/portal/:token/invoices/:invoiceId/comments", (c) => {
-  const customer = resolvePortalCustomer(c.req.param("token"));
-  if (!customer) return c.json({ success: false, error: "Portal link not found or expired" }, 404);
-
-  const invoiceId = c.req.param("invoiceId");
-  const db = getDb();
-  const owns = db
-    .query("SELECT id FROM invoices WHERE id = ? AND customer_id = ? AND deleted_at IS NULL")
-    .get(invoiceId, customer.id);
-  if (!owns) return c.json({ success: false, error: "Invoice not found" }, 404);
-
-  const comments = db
-    .query(
-      `SELECT id, author_type, author_name, body, created_at
-       FROM invoice_comments WHERE invoice_id = ? ORDER BY created_at ASC`,
-    )
-    .all(invoiceId);
-  return c.json({ success: true, data: comments });
+  const found = portalInvoice(c);
+  if (found instanceof Response) return found;
+  return c.json({ success: true, data: listMessagesForCustomer(found.invoiceId) });
 });
 
-publicRoutes.post("/portal/:token/invoices/:invoiceId/comments", async (c) => {
-  const customer = resolvePortalCustomer(c.req.param("token"));
-  if (!customer) return c.json({ success: false, error: "Portal link not found or expired" }, 404);
+// Each message is an email to the business, so a link gets a few of them.
+const portalMessageLimit = bucketRateLimiter("portal-message", 10, 600);
 
-  const invoiceId = c.req.param("invoiceId");
-  const db = getDb();
-  const owns = db
-    .query("SELECT id FROM invoices WHERE id = ? AND customer_id = ? AND deleted_at IS NULL")
-    .get(invoiceId, customer.id);
-  if (!owns) return c.json({ success: false, error: "Invoice not found" }, 404);
+publicRoutes.post("/portal/:token/invoices/:invoiceId/comments", portalMessageLimit, async (c) => {
+  const found = portalInvoice(c);
+  if (found instanceof Response) return found;
 
   const body = (await c.req.json()) as { body?: string };
   const text = (body.body ?? "").trim();
   if (!text) return c.json({ success: false, error: "Comment body required" }, 400);
-  if (text.length > 4000) return c.json({ success: false, error: "Comment too long" }, 400);
-
-  const crypto = await import("node:crypto");
-  const id = crypto.randomBytes(16).toString("hex");
-  db.run(
-    "INSERT INTO invoice_comments (id, invoice_id, author_type, author_name, body) VALUES (?, ?, 'customer', ?, ?)",
-    [id, invoiceId, customer.name, text],
-  );
-
-  const created = db
-    .query(
-      "SELECT id, author_type, author_name, body, created_at FROM invoice_comments WHERE id = ?",
-    )
-    .get(id);
-
-  // Log the customer comment as an activity event so it shows up in the
-  // staff notifications dropdown.
-  const { logActivity } = await import("../services/activity.service");
-  const inv = db.query("SELECT invoice_number FROM invoices WHERE id = ?").get(invoiceId) as {
-    invoice_number: string;
-  } | null;
-  logActivity({
-    user_id: null,
-    user_name: customer.name,
-    action: "portal_comment",
-    resource_type: "invoice",
-    resource_id: invoiceId,
-    metadata: {
-      invoice_number: inv?.invoice_number,
-      preview: text.slice(0, 100),
-    },
-  });
-
-  return c.json({ success: true, data: created }, 201);
+  if (text.length > MAX_MESSAGE_LENGTH) {
+    return c.json({ success: false, error: "Comment too long" }, 400);
+  }
+  const invoice = invoiceService.getInvoice(found.invoiceId);
+  if (!invoice) return c.json({ success: false, error: "Invoice not found" }, 404);
+  return c.json({ success: true, data: writeToBusiness(invoice, found.customer.name, text) }, 201);
 });
 
 export { publicRoutes };

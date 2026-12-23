@@ -140,6 +140,7 @@ const ALLOWED_SETTINGS = new Set([
   "email_footer_text",
   "notify_on_invoice_view",
   "notify_on_quote_answer",
+  "notify_on_customer_message",
   "notify_on_auto_bill_failure",
   "invoice_email_subject",
   "invoice_email_body",

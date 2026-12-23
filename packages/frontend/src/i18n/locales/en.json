@@ -1344,6 +1344,8 @@
     "notify_on_invoice_view_hint": "Sends a one-time email to your company address the first time a client opens each invoice's share link.",
     "notify_on_quote_answer": "Email me when a client accepts or rejects a quote",
     "notify_on_quote_answer_hint": "Sends an email to your company address as soon as a client answers on the quote's page.",
+    "notify_on_customer_message": "Email me when a client writes a message in the portal",
+    "notify_on_customer_message_hint": "Sends an email with the message to your company address. You answer on the invoice's page.",
     "stripe_title": "Stripe online payments",
     "stripe_info": "Stripe keys are configured via environment variables (STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET).",
     "stripe_enable": "Enable Stripe payments on public invoice pages",
@@ -1518,7 +1520,8 @@
       "invoice_imported": "Invoices imported",
       "invoice_sent": "Invoice sent",
       "invoice_viewed": "Invoice viewed",
-      "invoice_portal_comment": "Comment in the portal",
+      "invoice_portal_comment": "Message from the customer",
+      "invoice_message_sent": "Message to the customer",
       "invoice_paid": "Invoice paid",
       "invoice_completed": "Invoice completed",
       "invoice_voided": "Invoice voided",
@@ -1924,7 +1927,7 @@
     "quote_rejected": "Quote rejected",
     "action_completed": "Invoice completed",
     "action_viewed": "Invoice viewed by client",
-    "action_portal_comment": "New portal comment",
+    "action_portal_comment": "Message from {{name}}",
     "action_create_credit_note": "Credit note created",
     "action_update_permissions": "Permissions changed"
   },
@@ -2107,7 +2110,8 @@
     "no_recipient": "No email address to send to",
     "not_configured": "Email is not set up",
     "not_delivered": "The email could not be delivered",
-    "refused": "The mail server refused {{to}}"
+    "refused": "The mail server refused {{to}}",
+    "no_public_address": "The public address of this server is not set"
   },
   "a11y": {
     "skip_to_content": "Skip to content",
@@ -2129,7 +2133,7 @@
     "ask_question": "Ask",
     "messages_count": "Messages ({{count}})",
     "messages_failed": "The messages could not be loaded.",
-    "no_comments": "No messages yet. Send one and we'll get back to you.",
+    "no_comments": "No messages yet. Write to us here if you have a question about this invoice.",
     "comment_placeholder": "Write a message…",
     "comment_failed": "Your message could not be sent. Please try again.",
     "send": "Send",
@@ -2423,6 +2427,23 @@
     "invoice_first": "Fill in the invoice first. Files are kept with its draft.",
     "gone": "This file is no longer on the invoice.",
     "load_failed": "The files could not be loaded."
+  },
+  "invoice_messages": {
+    "title": "Messages",
+    "empty": "No messages yet.",
+    "customer": "Customer",
+    "field": "Message to the customer",
+    "sending": "Sending…",
+    "notice_email": "The customer gets your message by email at {{email}}, with a link to their portal.",
+    "notice_draft": "No email goes out for a draft. The customer sees the message in their portal once the invoice is sent.",
+    "notice_no_portal": "The customer doesn't hear about your message, because they have no working portal link. Turn the portal on on the customer's page.",
+    "notice_no_address": "The customer gets no email, because no address is saved for them. They see the message in their portal.",
+    "notice_not_configured": "The customer gets no email, because email is not set up. They see the message in their portal.",
+    "saved": "Message saved",
+    "emailed": "Message sent to {{email}}",
+    "emailing": "Message saved. The email to {{email}} is on its way.",
+    "untold": "Your message is saved, but the customer was not told by email: {{error}}",
+    "not_sent": "Your message was not sent. It is still in the field."
   },
   "date_picker": {
     "open_calendar": "Choose date",
