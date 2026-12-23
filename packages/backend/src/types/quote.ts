@@ -1,3 +1,4 @@
+import type { LineKind } from "../utils/line-kinds";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
 import type { LineTax } from "./invoice";
 
@@ -45,6 +46,7 @@ export interface Quote {
 export interface QuoteItem {
   id: string;
   quote_id: string;
+  kind: LineKind;
   product_id: string | null;
   description: string;
   quantity: number;

@@ -7,6 +7,7 @@ import { round2 } from "../utils/currency";
 import { earliestToday, moveWithIssueDate, todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { generateQuoteNumber } from "../utils/invoice-number";
+import type { LineKind } from "../utils/line-kinds";
 import { dueDateFor } from "../utils/payment-terms";
 import { type StoredTaxLine, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
 import { newDocumentCurrency } from "./exchange-rate.service";
@@ -15,6 +16,7 @@ import {
   createInvoice,
   entryLines,
   getInvoice,
+  linesToStore,
   priceLines,
   storeAmounts,
   storeLineTaxes,
@@ -64,6 +66,8 @@ interface CreateQuoteData {
   prices_include_tax?: boolean | 0 | 1;
   tags?: string[];
   items: {
+    /** An item unless it says otherwise, as on invoices. */
+    kind?: LineKind;
     product_id?: string | null;
     description: string;
     quantity: number;
@@ -304,25 +308,26 @@ export function getQuote(id: string): QuoteWithItems | null {
 /** Stores a quote's lines, priced by priceLines, with their combined taxes' parts. */
 function insertQuoteItems(
   quoteId: string,
-  items: CreateQuoteData["items"],
+  items: ReturnType<typeof linesToStore>,
   taxes: ResolvedLineTax[],
   lines: ReturnType<typeof priceLines>["lines"],
 ): void {
   const itemStmt = getDb().prepare(
-    `INSERT INTO quote_items (id, quote_id, product_id, description, quantity, unit_price,
+    `INSERT INTO quote_items (id, quote_id, kind, product_id, description, quantity, unit_price,
      unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const itemIds = items.map((item, i) => {
     const itemId = crypto.randomBytes(16).toString("hex");
     itemStmt.run(
       itemId,
       quoteId,
+      item.kind,
       item.product_id || null,
       item.description,
       item.quantity,
       lines[i].unit_price,
-      item.unit || "piece",
+      item.unit,
       item.tax_id || null,
       taxes[i].rate,
       lines[i].tax_amount,
@@ -345,8 +350,9 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
 
     // Totals use the same rate each line is stored with. Tax-inclusive lines
     // are stored net, as on invoices.
-    const taxes = data.items.map((item) => resolveLineTax(item, "definition"));
-    const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
+    const items = linesToStore(data);
+    const taxes = items.map((item) => resolveLineTax(item, "definition"));
+    const { totals, lines, inclusive } = priceLines(items, taxes, data);
 
     db.run(
       `INSERT INTO quotes (id, quote_number, customer_id, status,
@@ -376,7 +382,7 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
         inclusive ? 1 : 0,
       ],
     );
-    insertQuoteItems(quoteId, data.items, taxes, lines);
+    insertQuoteItems(quoteId, items, taxes, lines);
 
     return quoteId;
   })();
@@ -422,8 +428,14 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
 
     // Totals use the same rate each line is stored with. A body without
     // prices_include_tax holds net prices, and so does one with the 0 or 1 of GET.
-    const taxes = data.items.map((item) => resolveLineTax(item, "definition"));
-    const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
+    const saved = db
+      .query(
+        "SELECT kind, description FROM quote_items WHERE quote_id = ? ORDER BY sort_order, created_at",
+      )
+      .all(id) as Pick<QuoteItem, "kind" | "description">[];
+    const items = linesToStore(data, saved);
+    const taxes = items.map((item) => resolveLineTax(item, "definition"));
+    const { totals, lines, inclusive } = priceLines(items, taxes, data);
 
     db.run(
       `UPDATE quotes SET quote_number = ?, customer_id = ?, issue_date = ?, valid_until = ?,
@@ -462,7 +474,7 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
       [id],
     );
     db.run("DELETE FROM quote_items WHERE quote_id = ?", [id]);
-    insertQuoteItems(id, data.items, taxes, lines);
+    insertQuoteItems(id, items, taxes, lines);
   })();
 
   if (data.tags) setItemTags(id, "quote", data.tags);

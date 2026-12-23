@@ -237,7 +237,7 @@ function invoiceBookings(opts: DatevOptions, kleinunternehmer: boolean): Booking
   }[];
   const groupsOf = db.prepare(
     `SELECT tax_rate, SUM(line_total) AS net, SUM(tax_amount) AS tax
-     FROM invoice_items WHERE invoice_id = ? GROUP BY tax_rate ORDER BY tax_rate DESC`,
+     FROM invoice_items WHERE invoice_id = ? AND kind = 'item' GROUP BY tax_rate ORDER BY tax_rate DESC`,
   );
 
   const bookings: Booking[] = [];

@@ -71,6 +71,7 @@ import { isAddressList, MAX_EXTRA_EMAILS, readBcc, readCc } from "../utils/email
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { HttpError } from "../utils/http-error";
 import { isDraftNumber } from "../utils/invoice-number";
+import { lineSchema } from "../utils/line-schema";
 import { readMultipart } from "../utils/multipart";
 import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
@@ -615,29 +616,6 @@ invoices.post("/consolidate", requirePermission("invoices", "create"), async (c)
 });
 
 // Parameterized routes — after all literal path routes
-const itemSchema = z.object({
-  product_id: z.string().optional().nullable(),
-  description: z.string().min(1).max(500),
-  quantity: z.number().min(0),
-  unit_price: z.number().min(0),
-  unit: z.string().max(20).optional(),
-  tax_id: z.string().optional().nullable(),
-  tax_rate: z.number().min(0).max(100).optional(),
-  // A combined tax's parts with the rates the line was priced with, as GET
-  // returns them; the server works the parts out from tax_id either way.
-  taxes: z
-    .array(
-      z.object({
-        tax_id: z.string().optional().nullable(),
-        tax_rate: z.number().min(0).max(100).optional().nullable(),
-      }),
-    )
-    .max(10)
-    .optional()
-    .nullable(),
-  sort_order: z.number().optional(),
-});
-
 // An ISO date (YYYY-MM-DD); "" clears it like null.
 const invoiceFields = z.object({
   customer_id: z.string().min(1),
@@ -673,7 +651,7 @@ const invoiceFields = z.object({
     )
     .nullish(),
   tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
-  items: z.array(itemSchema).min(1),
+  items: z.array(lineSchema).min(1),
 });
 
 const invoiceSchema = invoiceFields.superRefine(checkServicePeriod);

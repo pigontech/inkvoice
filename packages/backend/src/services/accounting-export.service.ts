@@ -92,7 +92,7 @@ export function getInvoiceExportRows(params: AccountingDateRange): InvoiceExport
         ii.tax_amount,
         t.name as tax_name
        FROM invoice_items ii
-       JOIN invoices i ON ii.invoice_id = i.id
+       JOIN invoices i ON ii.invoice_id = i.id AND ii.kind = 'item'
        LEFT JOIN customers c ON i.customer_id = c.id
        LEFT JOIN tax_definitions t ON ii.tax_id = t.id
        ${where}

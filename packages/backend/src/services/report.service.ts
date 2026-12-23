@@ -210,7 +210,11 @@ export function getRevenueByProduct(params: DateRangeParams): {
                 * COALESCE(i.exchange_rate, 1))`;
   // The lines of a credit note have a negative price and a positive quantity.
   const quantity = "SUM(IIF(i.type = 'credit_note', -ABS(ii.quantity), ii.quantity))";
-  const conditions = [`(${MONEY_CAME_IN} OR ${SETTLED})`, "i.deleted_at IS NULL"];
+  const conditions = [
+    `(${MONEY_CAME_IN} OR ${SETTLED})`,
+    "i.deleted_at IS NULL",
+    "ii.kind = 'item'",
+  ];
   const queryParams: string[] = [];
 
   if (params.date_from) {

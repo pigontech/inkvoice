@@ -484,6 +484,10 @@ export function documentLanguage(locale: string | null | undefined): DocumentLan
   return Object.hasOwn(DOCUMENT_WORDS, language) ? (language as DocumentLanguage) : "en";
 }
 
+/** The text of a subtotal between the lines that nobody gave one. */
+export const subtotalText = (locale: string | null | undefined) =>
+  DOCUMENT_WORDS[documentLanguage(locale)].subtotal;
+
 /** A pattern from the lists with its {name}, {date} or {currency} in place. */
 export function fill(pattern: string, values: Record<string, string>): string {
   return pattern.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);

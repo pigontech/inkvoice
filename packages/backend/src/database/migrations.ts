@@ -1861,6 +1861,17 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoices", "discount_offer_reduced", "REAL");
     },
   },
+  {
+    version: 62,
+    name: "line_kinds",
+    up: (db) => {
+      // What a line is (see line-kinds.ts). Every line so far is an item. The
+      // others have no quantity, price or tax, so sums over lines stay right.
+      for (const table of ["invoice_items", "quote_items"]) {
+        addColumnIfMissing(db, table, "kind", "TEXT NOT NULL DEFAULT 'item'");
+      }
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

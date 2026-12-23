@@ -20,6 +20,7 @@ import {
   generateInvoiceNumber,
   isDraftNumber,
 } from "../utils/invoice-number";
+import { isItem, type LineKind, storableLines } from "../utils/line-kinds";
 import {
   grossUnitPrice,
   type InvoiceTotals,
@@ -31,6 +32,7 @@ import { logActivity } from "./activity.service";
 import { refuseOverCredit } from "./credit-note-limit";
 import { refundableAmount, refundFor } from "./credit-note-refund";
 import { discountOffer, storeDiscountOffer } from "./discount-offer";
+import { subtotalText } from "./document-words";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
 import { mergeAttachments, removeInvoiceAttachments } from "./invoice-attachment.service";
@@ -104,6 +106,8 @@ interface CreateInvoiceData {
   tax_rounding?: TaxRounding;
   tags?: string[];
   items: {
+    /** An item unless it says otherwise (see `storableLines`). */
+    kind?: LineKind;
     product_id?: string | null;
     description: string;
     quantity: number;
@@ -491,6 +495,14 @@ export function getInvoice(id: string): InvoiceWithItems | null {
   };
 }
 
+/** The lines of an invoice or quote as they are stored: `saved` are the ones it has so far. */
+export function linesToStore<T extends CreateInvoiceData["items"][number]>(
+  data: { items: T[]; locale?: string | null },
+  saved?: Pick<InvoiceItem, "kind" | "description">[],
+) {
+  return storableLines(data.items, () => subtotalText(data.locale || getSetting("locale")), saved);
+}
+
 /**
  * Totals and stored amounts for the lines of an invoice. With tax-inclusive
  * prices the tax is taken out of the gross lines (so the total is what was
@@ -581,6 +593,7 @@ export function storeAmounts(
  */
 export function entryLines(
   items: {
+    kind: LineKind;
     product_id: string | null;
     description: string;
     quantity: number;
@@ -594,6 +607,7 @@ export function entryLines(
   inclusive: boolean,
 ) {
   return items.map((item) => ({
+    kind: item.kind,
     product_id: item.product_id,
     description: item.description,
     quantity: item.quantity,
@@ -662,8 +676,9 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
     // Totals use the same rate each line is stored with.
     // A credit note takes back what was charged, so its lines keep their rates.
     const prefer = data.type === "credit_note" ? "line" : "definition";
-    const taxes = data.items.map((item) => resolveLineTax(item, prefer));
-    const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
+    const items = linesToStore(data);
+    const taxes = items.map((item) => resolveLineTax(item, prefer));
+    const { totals, lines, inclusive } = priceLines(items, taxes, data);
 
     db.run(
       `INSERT INTO invoices (id, invoice_number, customer_id, status, type, reference_invoice_id,
@@ -706,21 +721,22 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
 
     // Insert items
     const itemStmt = db.prepare(
-      `INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price,
+      `INSERT INTO invoice_items (id, invoice_id, kind, product_id, description, quantity, unit_price,
        unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
-    const itemIds = data.items.map((item, i) => {
+    const itemIds = items.map((item, i) => {
       const itemId = crypto.randomBytes(16).toString("hex");
       itemStmt.run(
         itemId,
         invoiceId,
+        item.kind,
         item.product_id || null,
         item.description,
         item.quantity,
         lines[i].unit_price,
-        item.unit || "piece",
+        item.unit,
         item.tax_id || null,
         taxes[i].rate,
         lines[i].tax_amount,
@@ -805,8 +821,14 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
   db.transaction(() => {
     // Totals use the same rate each line is stored with. A body without
     // prices_include_tax holds net prices, and so does one with the 0 or 1 of GET.
-    const taxes = data.items.map((item) => resolveLineTax(item, "line"));
-    const { totals, lines, inclusive } = priceLines(data.items, taxes, data);
+    const saved = db
+      .query(
+        "SELECT kind, description FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at",
+      )
+      .all(id) as Pick<InvoiceItem, "kind" | "description">[];
+    const items = linesToStore(data, saved);
+    const taxes = items.map((item) => resolveLineTax(item, "line"));
+    const { totals, lines, inclusive } = priceLines(items, taxes, data);
 
     db.run(
       `UPDATE invoices SET customer_id = ?, issue_date = ?, due_date = ?,
@@ -854,21 +876,22 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
     );
     db.run("DELETE FROM invoice_items WHERE invoice_id = ?", [id]);
     const itemStmt = db.prepare(
-      `INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price,
+      `INSERT INTO invoice_items (id, invoice_id, kind, product_id, description, quantity, unit_price,
        unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
-    const itemIds = data.items.map((item, i) => {
+    const itemIds = items.map((item, i) => {
       const itemId = crypto.randomBytes(16).toString("hex");
       itemStmt.run(
         itemId,
         id,
+        item.kind,
         item.product_id || null,
         item.description,
         item.quantity,
         lines[i].unit_price,
-        item.unit || "piece",
+        item.unit,
         item.tax_id || null,
         taxes[i].rate,
         lines[i].tax_amount,
@@ -1555,15 +1578,16 @@ export function createConsolidated(
     );
 
     const itemStmt = db.prepare(
-      `INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price,
+      `INSERT INTO invoice_items (id, invoice_id, kind, product_id, description, quantity, unit_price,
        unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     itemRows.forEach((item, i) => {
       const itemId = crypto.randomBytes(16).toString("hex");
       itemStmt.run(
         itemId,
         id,
+        item.kind,
         item.product_id,
         item.description,
         item.quantity,
@@ -1652,13 +1676,13 @@ export function createCreditNote(
     };
   }
 
-  // A partial credit note reverses only the chosen lines, each up to its invoiced quantity.
+  // A partial credit note reverses only the chosen items, each up to its invoiced quantity.
   let lines = source.items.map((item) => ({ item, quantity: item.quantity }));
   if (options.items) {
     if (options.items.length === 0) {
       return { success: false, error: "Choose at least one line to credit" };
     }
-    const byId = new Map(source.items.map((item) => [item.id, item]));
+    const byId = new Map(source.items.filter(isItem).map((item) => [item.id, item]));
     // A line may be named more than once; its quantities count together.
     const asked = new Map<string, number>();
     lines = [];
@@ -1721,6 +1745,7 @@ export function createCreditNote(
     // And the same rounding, or the VAT would be cents away from the invoice's.
     tax_rounding: source.tax_rounding,
     items: lines.map(({ item, quantity }) => ({
+      kind: item.kind,
       product_id: item.product_id,
       description: item.description,
       quantity,

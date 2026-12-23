@@ -54,7 +54,7 @@ function toInvoice(rows: LineRow[]): InvoiceLines {
 }
 
 /**
- * The lines of the invoices `i` that `where` picks, one invoice at a time,
+ * The items of the invoices `i` that `where` picks, one invoice at a time,
  * each line with its share of what was charged (lineShares).
  */
 export function* invoiceLines(where: string, params: string[]): Generator<InvoiceLines> {
@@ -66,7 +66,7 @@ export function* invoiceLines(where: string, params: string[]): Generator<Invoic
               COALESCE(xt.name, x.tax_name) AS part_name, x.tax_rate AS part_rate,
               x.tax_amount AS part_amount
        FROM invoices i
-       JOIN invoice_items ii ON ii.invoice_id = i.id
+       JOIN invoice_items ii ON ii.invoice_id = i.id AND ii.kind = 'item'
        LEFT JOIN tax_definitions t ON t.id = ii.tax_id
        LEFT JOIN invoice_item_taxes x ON x.invoice_item_id = ii.id
        LEFT JOIN tax_definitions xt ON xt.id = x.tax_definition_id

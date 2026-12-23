@@ -12,10 +12,10 @@ import { CREDITED_AMOUNT, LIVE_CREDIT_NOTE } from "./open-amount";
 // to go through. That is a cent for each line at most, as in an import. Once the
 // total is reached nothing more is left, so those cents can't add up.
 
-/** SQL for the lines of a credit note, no more than its invoice `i` has: one named twice counts once. */
+/** SQL for the items of a credit note, no more than its invoice `i` has: one named twice counts once. */
 const LINES = (note: string) => `MIN(
-  (SELECT COUNT(*) FROM invoice_items l WHERE l.invoice_id = ${note}.id),
-  (SELECT COUNT(*) FROM invoice_items l WHERE l.invoice_id = i.id))`;
+  (SELECT COUNT(*) FROM invoice_items l WHERE l.invoice_id = ${note}.id AND l.kind = 'item'),
+  (SELECT COUNT(*) FROM invoice_items l WHERE l.invoice_id = i.id AND l.kind = 'item'))`;
 
 /**
  * SQL for what the issued credit notes of an invoice `i` take off beyond its

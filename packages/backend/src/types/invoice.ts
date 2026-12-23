@@ -1,3 +1,4 @@
+import type { LineKind } from "../utils/line-kinds";
 import type { TaxRounding, TaxSummaryRow } from "../utils/tax-calculator";
 
 export type InvoiceType = "invoice" | "credit_note";
@@ -116,6 +117,7 @@ export type InvoiceStatus =
 export interface InvoiceItem {
   id: string;
   invoice_id: string;
+  kind: LineKind;
   product_id: string | null;
   description: string;
   quantity: number;
