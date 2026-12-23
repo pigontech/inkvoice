@@ -91,6 +91,19 @@ Before your first invoice or expense, just pick another one. After that, every r
 
 To go back, change it again. Rates you had for single invoices don't come back exactly.
 
+### If you changed it in version 0.7.1 or older
+
+Up to that version only the currency changed, and the rates of all invoices and expenses stayed the ones to the old reporting currency. Reports, the dashboard, the tax summary and DATEV files are then off for everything from before that change. On Inkvoice Cloud, this is about every change for which Inkvoice did not ask you for a rate. To put it right, for example after a change from USD to EUR:
+
+1. On your own server, make a [backup](/guide/deployment#backups) first
+2. Under **Settings → General**, change the reporting currency back to USD, and give 1 as the rate. This is only a step in between
+3. Change it to EUR again, now with the real rate, such as 1 USD = 0.926 EUR
+4. Invoices and expenses in a third currency, such as GBP, that you made after the old change had the right rate, and steps 2 and 3 changed it too. Set it again by hand: on an invoice with **Change** next to **Exchange rate**, on an expense by editing it
+
+Everything in USD then counts with the rate from step 3, also what had a rate of its own.
+
+If you filed a tax return with the old figures, compare it with the tax summary afterwards, and ask your accountant or tax office about any difference. If your accountant already has a DATEV file from that time, do not import a new one, but tell your accountant.
+
 ## Dashboard
 
 The main dashboard provides at-a-glance metrics:
