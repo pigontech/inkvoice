@@ -227,6 +227,11 @@
         color: #555;
       }
 
+      /* Longer words than the English ones would make the whole page print smaller. */
+      html:not([lang="en"]) .footer {
+        gap: 4mm;
+      }
+
       .footer .col {
         flex: 1;
       }
@@ -237,6 +242,10 @@
         letter-spacing: 0.12em;
         color: #888;
         margin-bottom: 1.5mm;
+      }
+
+      html:not([lang="en"]) .footer .col .label {
+        letter-spacing: 0.02em;
       }
 
       .footer .notes p,

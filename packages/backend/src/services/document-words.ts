@@ -31,6 +31,8 @@ interface DocumentWords {
   bill_to: string;
   phone: string;
   tax_number: string;
+  /** The tax a new installation comes with, which is called "No Tax". */
+  no_tax: string;
   /** Your number for one tax, such as "GST No.". */
   registration: string;
   amounts_in: string;
@@ -100,6 +102,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     bill_to: "Bill to",
     phone: "Phone",
     tax_number: "Tax number",
+    no_tax: "No Tax",
     registration: "{name} No.",
     amounts_in: "All amounts in {currency}",
     description: "Description",
@@ -173,6 +176,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     bill_to: "Müşteri",
     phone: "Telefon",
     tax_number: "Vergi numarası",
+    no_tax: "Vergi yok",
     registration: "{name} numarası",
     amounts_in: "Tüm tutarlar {currency} cinsindendir",
     description: "Açıklama",
@@ -242,6 +246,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     bill_to: "Empfänger",
     phone: "Telefon",
     tax_number: "Steuernr.",
+    no_tax: "Ohne Steuer",
     registration: "{name}-Nr.",
     amounts_in: "Alle Beträge in {currency}",
     description: "Beschreibung",
@@ -316,6 +321,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     bill_to: "Cliente",
     phone: "Teléfono",
     tax_number: "Número fiscal",
+    no_tax: "Sin impuestos",
     registration: "N.º de {name}",
     amounts_in: "Todos los importes en {currency}",
     description: "Descripción",
@@ -390,6 +396,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     bill_to: "Client",
     phone: "Téléphone",
     tax_number: "Numéro fiscal",
+    no_tax: "Sans taxe",
     registration: "Numéro de {name}",
     amounts_in: "Tous les montants sont en {currency}",
     description: "Description",
@@ -548,6 +555,7 @@ export function documentTexts(document: {
   const {
     dated,
     until,
+    no_tax,
     registration,
     early_payment_discount_until: earlyPayment,
     valid_until,
@@ -578,8 +586,11 @@ export function documentTexts(document: {
     earlyPaymentUntil: (date: string) => fill(earlyPayment, { date }),
     /** A way to pay; one the list doesn't know stays as it was recorded. */
     method: (name: string) => (before ? name : (methods[name] ?? name)),
-    /** A total's tax that has no name of its own. */
-    unnamedTax: (rate: number) => (before ? `Tax ${rate}%` : words.tax),
+    /** The name of a tax in the totals. Yours stays as you typed it. */
+    taxTitle: (name: string | null, rate: number) => {
+      if (before) return name || `Tax ${rate}%`;
+      return name === "No Tax" ? no_tax : name || words.tax;
+    },
     /** A line's tax in a sentence: "VAT 20%". One that names its tax already stays as it is. */
     lineTax: (label: string, named: boolean) => {
       if (before) return `${label} tax`;

@@ -240,7 +240,7 @@ function getSampleContext() {
     has_discount: false,
     formatted_discount: money(0),
     tax_summary: [
-      { name: "VAT", label: texts.unnamedTax(10), rate: 10, formatted_amount: money(180) },
+      { name: "VAT", label: texts.taxTitle("", 10), rate: 10, formatted_amount: money(180) },
     ],
     formatted_total: money(1980),
     payment_terms: localizePaymentTerms("Net 30", locale),

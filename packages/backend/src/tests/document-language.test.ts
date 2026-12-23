@@ -334,7 +334,7 @@ describe("the tax's name", () => {
   });
 
   test("a line without a heading for it says it in words", () => {
-    const { lineTax, unnamedTax } = documentTexts({
+    const { lineTax, taxTitle } = documentTexts({
       kind: "invoice",
       locale: "en-US",
       currency: "USD",
@@ -343,6 +343,16 @@ describe("the tax's name", () => {
     });
     expect(lineTax("20%", false)).toBe("VAT 20%");
     expect(lineTax("GST 5%", true)).toBe("GST 5%");
-    expect(unnamedTax(20)).toBe("VAT");
+    expect(taxTitle("", 20)).toBe("VAT");
+    expect(taxTitle("Our tax", 20)).toBe("Our tax");
+    expect(taxTitle("No Tax", 0)).toBe("No Tax");
+    const german = documentTexts({
+      kind: "invoice",
+      locale: "de-DE",
+      currency: "EUR",
+      company: { country: "DE", tax_id: null },
+      customer: { country: "DE", tax_id: null },
+    });
+    expect(german.taxTitle("No Tax", 0)).toBe("Ohne Steuer");
   });
 });

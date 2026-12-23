@@ -36,11 +36,11 @@ import { getDefaultTemplate, getTemplate } from "./template.service";
 function templateTaxSummary(
   rows: TaxSummaryRow[],
   format: (amount: number) => string,
-  unnamedTax: (rate: number) => string,
+  taxTitle: (name: string | null, rate: number) => string,
 ): { name: string; label: string; rate: number; formatted_amount: string }[] {
   return rows.map((row) => ({
     name: row.name || `Tax ${row.rate}%`,
-    label: row.name || unnamedTax(row.rate),
+    label: taxTitle(row.name, row.rate),
     rate: row.rate,
     formatted_amount: format(row.amount),
   }));
@@ -496,7 +496,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       numberFormat,
       localeOverride,
     ),
-    tax_summary: templateTaxSummary(invoice.tax_summary, money, texts.unnamedTax),
+    tax_summary: templateTaxSummary(invoice.tax_summary, money, texts.taxTitle),
     tax_registrations: taxRegistrations(invoice.items, texts.registration),
     formatted_total: formatCurrency(invoice.total, currency, numberFormat, localeOverride),
     has_payments: amountPaid > 0,
@@ -675,7 +675,7 @@ export function buildQuoteContext(quoteId: string) {
     tax_summary: templateTaxSummary(
       quote.tax_summary,
       (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
-      texts.unnamedTax,
+      texts.taxTitle,
     ),
     tax_registrations: taxRegistrations(quote.items, texts.registration),
     formatted_total: formatCurrency(quote.total, currency, numberFormat, localeOverride),
