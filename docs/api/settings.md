@@ -26,8 +26,8 @@ For every signed-in user, whatever their role: the settings a new invoice or
 quote starts with, as stored. It returns `currency`, `base_currency`,
 `exchange_rate_auto_fetch`, `locale`, `date_format`, `number_format`,
 `fiscal_year_start_month`, `prices_include_tax`, `default_payment_terms`,
-`default_notes`, `default_quote_validity_days`, `default_quote_notes` and
-`payment_confirmation_enabled`. One that was never set is left out.
+`default_notes`, `default_quote_validity_days`, `default_quote_notes`,
+`payment_confirmation_enabled` and `company_country`. One that was never set is left out.
 `email_configured` (`"true"` or `"false"`) says whether the server can send
 email.
 

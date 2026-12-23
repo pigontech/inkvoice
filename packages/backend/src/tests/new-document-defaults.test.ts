@@ -110,6 +110,7 @@ describe("GET /workspace-defaults", () => {
       "default_quote_validity_days",
       "default_quote_notes",
       "payment_confirmation_enabled",
+      "company_country",
       "email_configured",
     ]);
     expect(Object.keys(data).filter((key) => !allowed.has(key))).toEqual([]);

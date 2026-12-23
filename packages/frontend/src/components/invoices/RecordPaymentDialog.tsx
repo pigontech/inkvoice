@@ -19,7 +19,8 @@ import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { toastPayment } from "@/lib/payment-confirmation";
-import { formatCurrency, round2 } from "@/lib/utils";
+import type { DiscountOffer } from "@/lib/portal-payment";
+import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -27,7 +28,9 @@ interface Props {
   invoiceId: string;
   balanceDue: number;
   currency: string;
-  /** Early-payment discount offer on the invoice, when configured. */
+  /** The early-payment discount the invoice offered its customer: what it says counts. */
+  offer?: DiscountOffer | null;
+  /** The discount set on an invoice that says nothing of it, when configured. */
   cashDiscount?: {
     type: string | null;
     value: number;
@@ -51,6 +54,7 @@ export function RecordPaymentDialog({
   invoiceId,
   balanceDue,
   currency,
+  offer = null,
   cashDiscount = null,
   recipients,
   onSuccess,
@@ -70,6 +74,13 @@ export function RecordPaymentDialog({
   const { dirty, markSaved } = useDirty({ amount, paymentDate, reference, notes, applyDiscount });
 
   const discountInfo = useMemo(() => {
+    if (offer) {
+      return {
+        available: offer.to_pay > 0 && offer.to_pay < balanceDue,
+        amount: round2(balanceDue - offer.to_pay),
+        deadline: offer.until,
+      };
+    }
     if (!cashDiscount || !cashDiscount.type || cashDiscount.days <= 0) {
       return { available: false, amount: 0, deadline: null };
     }
@@ -82,10 +93,11 @@ export function RecordPaymentDialog({
       amount,
       deadline: addDaysIso(cashDiscount.issueDate, cashDiscount.days),
     };
-  }, [cashDiscount, balanceDue]);
+  }, [offer, cashDiscount, balanceDue]);
 
-  const discountEligible =
-    discountInfo.available && !!discountInfo.deadline && paymentDate <= discountInfo.deadline;
+  const eligibleOn = (day: string) =>
+    discountInfo.available && !!discountInfo.deadline && day <= discountInfo.deadline;
+  const discountEligible = eligibleOn(paymentDate);
 
   useEffect(() => {
     if (open) {
@@ -107,13 +119,11 @@ export function RecordPaymentDialog({
     }
   }, [open, balanceDue, markSaved, resetConfirmation]);
 
-  const discountedAmount = discountEligible
-    ? round2(Math.max(0, balanceDue - discountInfo.amount))
-    : balanceDue;
+  const reducedAmount = round2(Math.max(0, balanceDue - discountInfo.amount));
 
   const handleToggleDiscount = (checked: boolean) => {
     setApplyDiscount(checked);
-    setAmount(checked ? discountedAmount : balanceDue);
+    setAmount(checked ? reducedAmount : balanceDue);
   };
 
   const handleSubmit = async () => {
@@ -129,7 +139,8 @@ export function RecordPaymentDialog({
         method,
         reference: reference || undefined,
         notes: notes || undefined,
-        apply_cash_discount: applyDiscount ? true : undefined,
+        // Without the discount an offer is turned down, whatever the amount.
+        apply_cash_discount: applyDiscount || (offer ? false : undefined),
         send_confirmation: confirmation.value,
       });
       toastPayment(t("record_payment.recorded"), res.confirmation, t);
@@ -161,6 +172,8 @@ export function RecordPaymentDialog({
               onValueChange={(v) => {
                 setAmount(v);
                 if (v > 0) setAmountError("");
+                // Exactly what the invoice asked for: the customer takes the offer.
+                if (offer) setApplyDiscount(discountEligible && v === reducedAmount);
               }}
             />
             {amount > balanceDue && (
@@ -173,17 +186,9 @@ export function RecordPaymentDialog({
               presets={["today", "yesterday"]}
               onChange={(nextDate) => {
                 setPaymentDate(nextDate);
-                if (applyDiscount) {
-                  const stillEligible =
-                    discountInfo.available &&
-                    !!discountInfo.deadline &&
-                    nextDate <= discountInfo.deadline;
-                  setAmount(
-                    stillEligible
-                      ? round2(Math.max(0, balanceDue - discountInfo.amount))
-                      : balanceDue,
-                  );
-                }
+                // The amount is what came in, so it stays when only the day is too late.
+                if (offer) setApplyDiscount(eligibleOn(nextDate) && amount === reducedAmount);
+                else if (applyDiscount && !eligibleOn(nextDate)) handleToggleDiscount(false);
               }}
             />
           </FormField>
@@ -199,7 +204,7 @@ export function RecordPaymentDialog({
                 <span className="text-xs text-muted-foreground">
                   {t("record_payment.cash_discount_detail", {
                     amount: formatCurrency(discountInfo.amount, currency),
-                    deadline: discountInfo.deadline,
+                    deadline: formatDate(discountInfo.deadline),
                   })}
                   {!discountEligible && ` · ${t("record_payment.cash_discount_expired")}`}
                 </span>

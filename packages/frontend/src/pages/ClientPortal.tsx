@@ -29,6 +29,8 @@ interface PortalInvoice {
   status: string;
   total: number;
   open_amount: number;
+  /** What settles it until a day, while its early-payment discount runs. */
+  early_payment: { amount: number; until: string } | null;
   currency: string;
   issue_date: string;
   due_date: string | null;
@@ -199,7 +201,7 @@ export default function ClientPortal() {
     try {
       const res = await payHandler({
         invoice_id: invoice.id,
-        amount: invoice.open_amount,
+        amount: invoice.early_payment?.amount ?? invoice.open_amount,
         currency: invoice.currency,
         description: `${t("public.invoice")} ${invoice.invoice_number}`,
       });
@@ -272,6 +274,15 @@ export default function ClientPortal() {
             {t("record_payment.balance_due", { amount: formatCurrency(balance, inv.currency) })}
           </span>
         )}
+        {balance !== null && inv.early_payment && (
+          <span className="ml-auto block max-w-60 text-xs font-normal text-muted-foreground">
+            {t("public.early_payment", {
+              reduced: formatCurrency(inv.early_payment.amount, inv.currency),
+              date: formatDate(inv.early_payment.until),
+              full: formatCurrency(balance, inv.currency),
+            })}
+          </span>
+        )}
       </>
     );
   };
@@ -300,7 +311,8 @@ export default function ClientPortal() {
   const payButton = (inv: PortalInvoice, size: "sm" | "lg") =>
     stripeEnabled &&
     payHandler &&
-    (portalBalance(inv) ?? 0) > 0 && (
+    (portalBalance(inv) ?? 0) > 0 &&
+    inv.early_payment?.amount !== 0 && (
       <Button
         size={size}
         className={cn(size === "lg" && "h-11 px-4")}

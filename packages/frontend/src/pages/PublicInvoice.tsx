@@ -5,8 +5,8 @@ import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
 import type { CustomerFile } from "@/lib/invoice-files";
-import { payProblem } from "@/lib/portal-payment";
-import { formatCurrency } from "@/lib/utils";
+import { type DiscountOffer, payProblem } from "@/lib/portal-payment";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function PublicInvoice() {
   const { t } = useTranslation();
@@ -105,6 +105,9 @@ export default function PublicInvoice() {
   }
 
   const balanceDue = invoiceData?.open_amount ?? 0;
+  // Until its last day, the reduced amount settles an invoice with a discount for paying early.
+  const offer: DiscountOffer | null = invoiceData?.discount_offer ?? null;
+  const early = offer?.running && offer.to_pay < balanceDue ? offer : null;
   const credited = invoiceData?.credited_amount ?? 0;
   const creditNotes: { invoice_number: string; share_token: string }[] =
     invoiceData?.credit_notes ?? [];
@@ -191,8 +194,20 @@ export default function PublicInvoice() {
           })}
         </p>
       )}
+      {early && (
+        <p className="px-4 pt-6 text-center">
+          <span className="block text-sm text-muted-foreground">{t("invoices.cash_discount")}</span>
+          <span className="font-medium tabular-nums">
+            {t("public.early_payment", {
+              reduced: formatCurrency(early.to_pay, invoiceData.currency),
+              date: formatDate(early.until),
+              full: formatCurrency(balanceDue, invoiceData.currency),
+            })}
+          </span>
+        </p>
+      )}
       {paymentMethods.length > 0 &&
-        balanceDue > 0 &&
+        (early ? early.to_pay : balanceDue) > 0 &&
         invoiceData?.status !== "paid" &&
         !invoiceData?.payment_processing && (
           <div className="flex flex-col items-center gap-3 py-6">

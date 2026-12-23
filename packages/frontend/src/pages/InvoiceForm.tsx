@@ -149,6 +149,8 @@ export default function InvoiceForm({ onSave }: Props) {
     (s) => s.settings.base_currency || s.settings.currency || "USD",
   );
 
+  const inBelgium = useSettingsStore((s) => s.settings.company_country?.toUpperCase() === "BE");
+
   const [touched, setTouched] = useState<Set<string>>(new Set());
 
   const markTouched = useCallback((field: string) => {
@@ -1067,6 +1069,11 @@ export default function InvoiceForm({ onSave }: Props) {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">{t("invoices.cash_discount_hint")}</p>
+              {form.cash_discount_type && (
+                <p className="text-xs text-muted-foreground">
+                  {t(inBelgium ? "invoices.cash_discount_belgium" : "invoices.cash_discount_shown")}
+                </p>
+              )}
             </div>
           </MoreOptionsSection>
         </div>

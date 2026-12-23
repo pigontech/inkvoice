@@ -1425,6 +1425,7 @@ export const api = {
           status: string;
           total: number;
           open_amount: number;
+          early_payment: { amount: number; until: string } | null;
           currency: string;
           issue_date: string;
           due_date: string | null;

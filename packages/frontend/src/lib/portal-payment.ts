@@ -3,6 +3,17 @@
 // button only when both the server reports payments as available and a
 // handler is registered.
 
+/** The discount an invoice offers its customer for paying early, as the server sends it. */
+export interface DiscountOffer {
+  /** The last day it counts. */
+  until: string;
+  full_amount: number;
+  reduced_amount: number;
+  /** What settles the invoice with it now. */
+  to_pay: number;
+  running: boolean;
+}
+
 export interface PortalPayRequest {
   invoice_id: string;
   amount: number;

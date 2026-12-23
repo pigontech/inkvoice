@@ -81,6 +81,7 @@ import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { isDraftNumber } from "@/lib/invoice-number";
 import { toastPayment } from "@/lib/payment-confirmation";
+import type { DiscountOffer } from "@/lib/portal-payment";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import { formatUnitPrice } from "@/lib/unit-price";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
@@ -225,6 +226,7 @@ export default function InvoiceView({ onBack }: Props) {
     !["draft", "voided"].includes(invoice.status) &&
     invoice.open_amount !== invoice.total;
   const isOpen = ["sent", "partially_paid", "overdue"].includes(invoice.status);
+  const offer: DiscountOffer | null = invoice.discount_offer;
 
   // The texts that name the document, in the words of a credit note where it is one.
   const words = (key: string) =>
@@ -1029,6 +1031,29 @@ export default function InvoiceView({ onBack }: Props) {
                 </span>
               </div>
             )}
+            {offer && (
+              <div className="text-sm">
+                <p className="text-muted-foreground">{t("invoices.cash_discount")}</p>
+                <p className="tabular-nums">
+                  {t("invoices.discount_offer", {
+                    reduced: formatCurrency(offer.reduced_amount, invoice.currency),
+                    full: formatCurrency(offer.full_amount, invoice.currency),
+                    date: formatDate(offer.until),
+                  })}
+                </p>
+                {showBalance && offer.running && offer.to_pay < invoice.open_amount && (
+                  <p className="tabular-nums">
+                    {t("record_payment.balance_due", {
+                      amount: t("public.early_payment", {
+                        reduced: formatCurrency(offer.to_pay, invoice.currency),
+                        date: formatDate(offer.until),
+                        full: formatCurrency(invoice.open_amount, invoice.currency),
+                      }),
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -1085,6 +1110,7 @@ export default function InvoiceView({ onBack }: Props) {
         invoiceId={id!}
         balanceDue={invoice.open_amount}
         currency={invoice.currency}
+        offer={invoice.discount_offer}
         cashDiscount={
           invoice.cash_discount_days > 0
             ? {
