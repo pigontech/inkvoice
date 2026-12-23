@@ -22,6 +22,7 @@ import {
   getInvoice,
   markComplete,
   markOverdueInvoices,
+  markPaid,
   permanentlyDeleteInvoice,
 } from "../services/invoice.service";
 import { OPEN_AMOUNT, openAmount } from "../services/open-amount";
@@ -483,6 +484,49 @@ describe("a payment of a completed invoice is deleted", () => {
     const { id, payments } = completed({}, 1000, 200);
     await remove(id, payments[1]!);
     expect(getInvoice(id)!).toMatchObject({ status: "complete", amount_paid: 1000 });
+  });
+});
+
+describe("the credit note of a completed invoice goes", () => {
+  /** 400 paid, 600 credited, complete. */
+  const completed = (due_date: string | null, paid = 400) => {
+    const { id } = sentInvoice({ due_date });
+    if (paid) pay(id, paid);
+    const note = credit(id, (1000 - paid) / 100);
+    if (!paid) markPaid(id);
+    expect(markComplete(id)!.status).toBe("complete");
+    return { id, note };
+  };
+
+  test.each([
+    ["voided", "overdue", daysAgo(1), 400],
+    ["voided", "partially_paid", daysAgo(-5), 400],
+    ["voided", "sent", null, 0],
+    ["deleted", "overdue", daysAgo(1), 400],
+    ["deleted", "partially_paid", null, 400],
+  ] as const)("%s: it is %s again", async (how, status, due_date, paid) => {
+    const { id, note } = completed(due_date, paid);
+    if (how === "voided") await call("POST", `/invoices/${note}/void`);
+    else await call("DELETE", `/invoices/${note}`);
+    expect(getInvoice(id)!).toMatchObject({ status, open_amount: 1000 - paid });
+    pay(id, 1000 - paid);
+    expect(getInvoice(id)!).toMatchObject({ status: "paid", open_amount: 0 });
+  });
+
+  test("with nothing open after it, it stays complete", async () => {
+    const { id } = sentInvoice();
+    pay(id, 1000);
+    const note = credit(id);
+    markComplete(id);
+    await call("POST", `/invoices/${note}/void`);
+    expect(getInvoice(id)!).toMatchObject({ status: "complete", open_amount: 0 });
+  });
+
+  test("a credit note that comes back settles it, and it is paid", async () => {
+    const { id, note } = completed(null);
+    await call("DELETE", `/invoices/${note}`);
+    await call("POST", `/invoices/${note}/restore`);
+    expect(getInvoice(id)!).toMatchObject({ status: "paid", open_amount: 0 });
   });
 });
 

@@ -89,8 +89,11 @@ export function recalculateInvoicePayments(invoiceId: string): boolean {
   const moneyIn = amountPaid + (invoice.cash_discount_applied || 0) > 0;
   let newStatus = invoice.status;
 
-  // Only auto-update status for non-draft, non-voided, non-complete invoices
-  if (!["draft", "voided", "complete"].includes(invoice.status)) {
+  // A draft or a voided invoice keeps its status, and so does a complete one
+  // with nothing open. With something open on it, it is an open invoice again.
+  if (invoice.status === "complete") {
+    if (open > 0) newStatus = openStatus({ ...invoice, amount_paid: amountPaid });
+  } else if (!["draft", "voided"].includes(invoice.status)) {
     if (open === 0 && moneyIn) {
       newStatus = "paid";
     } else if (badDebt) {
@@ -289,14 +292,6 @@ export function listPayments(invoiceId: string): Payment[] {
     .all(invoiceId) as Payment[];
 }
 
-/** A completed invoice with something open on it is an open invoice again. */
-function reopenComplete(invoiceId: string): void {
-  const db = getDb();
-  const invoice = db.query("SELECT * FROM invoices WHERE id = ?").get(invoiceId) as Invoice;
-  if (invoice.status !== "complete" || openAmount(invoice) === 0) return;
-  db.run("UPDATE invoices SET status = ? WHERE id = ?", [openStatus(invoice), invoiceId]);
-}
-
 export function deletePayment(
   invoiceId: string,
   paymentId: string,
@@ -323,7 +318,6 @@ export function deletePayment(
     db.run("UPDATE invoices SET cash_discount_applied = 0 WHERE id = ?", [payment.invoice_id]);
   }
   recalculateInvoicePayments(payment.invoice_id);
-  reopenComplete(payment.invoice_id);
   // A credit note can have payments from before refunds were kept. Without
   // them it is open again, and nothing went back.
   db.run(
