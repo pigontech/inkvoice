@@ -1701,7 +1701,8 @@ export function createCreditNote(
     service_date: source.service_date,
     service_period_start: source.service_period_start,
     service_period_end: source.service_period_end,
-    notes: reason ? `${reference}\n${reason}` : reference,
+    // The full stop is for templates that print the notes as one line.
+    notes: reason ? `${reference}.\n${reason}` : reference,
     currency: source.currency,
     // Same rate and document discount as the invoice, so the credit note
     // reverses exactly what was charged.

@@ -228,7 +228,7 @@ describe("partial credit notes", () => {
     const inv = sentInvoice();
     const result = createCreditNote(inv.id, { reason: "Returned goods" });
     if (!result.success) throw new Error(result.error);
-    expect(result.data.notes).toMatch(/^Credit note for invoice INV-\S+\nReturned goods$/);
+    expect(result.data.notes).toMatch(/^Credit note for invoice INV-[\w-]+\.\nReturned goods$/);
     expect(result.data.items).toHaveLength(2);
   });
 

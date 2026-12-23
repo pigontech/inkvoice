@@ -635,8 +635,9 @@ POST /api/v1/invoices/:id/credit-note
 Generates a draft credit note from a sent, partially paid, paid, overdue or complete invoice. With
 no body it reverses every line. To credit part of the invoice, list the lines and how much of each
 to credit (at most the invoiced quantity); a fixed document discount shrinks with the credited
-share. An optional reason goes into the credit note's notes, under the invoice reference. The
-reference is written in the language of the invoice, else of the customer, else of the workspace.
+share. An optional reason goes into the credit note's notes, on the line under the invoice reference
+("Credit note for invoice INV-2026-0007."). The reference is written in the language of the invoice,
+else of the customer, else of the workspace.
 
 **Request Body (optional):**
 
