@@ -472,7 +472,6 @@ const LABELS: Record<string, string> = {
   total: "Total",
   total_gross: "Total (incl. tax), without a tax Total",
   early_payment_discount: "Early payment discount",
-  early_payment_discount_until: "Early payment discount (if paid by ...), with its date",
   early_payment_discount_applied: "Early payment discount applied",
   amount_paid: "Amount paid",
   credit_notes: "Credit notes",
@@ -635,14 +634,9 @@ const TEMPLATE_VARIABLES = [
     group: "Cash Discount",
     vars: [
       {
-        tag: "has_cash_discount",
-        desc: "Boolean — an early-payment discount is offered and a balance remains",
+        tag: "early_payment_offer",
+        desc: "The early-payment discount the invoice offers, in one sentence, empty without one",
       },
-      {
-        tag: "cash_discount_deadline",
-        desc: "Formatted date by which payment must arrive to claim the discount",
-      },
-      { tag: "formatted_cash_discount", desc: "Formatted amount saved by paying early" },
       {
         tag: "has_cash_discount_applied",
         desc: "Boolean — the early-payment discount was already applied",

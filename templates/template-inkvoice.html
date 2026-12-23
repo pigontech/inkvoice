@@ -297,6 +297,13 @@
         font-weight: bold;
       }
 
+      .totals-box table td.offer {
+        max-width: 55mm;
+        padding-top: 1.5mm;
+        text-align: left;
+        white-space: normal;
+      }
+
       .footer {
         margin-top: 10mm;
         padding-top: 2mm;
@@ -512,12 +519,11 @@
               <td>{{labels.total_gross}}</td>
               <td>{{formatted_total}}</td>
             </tr>
-            {{#has_cash_discount}}
+            {{#early_payment_offer}}
             <tr>
-              <td>{{labels.early_payment_discount_until}}</td>
-              <td>&minus;{{formatted_cash_discount}}</td>
+              <td class="offer" colspan="2">{{early_payment_offer}}</td>
             </tr>
-            {{/has_cash_discount}}
+            {{/early_payment_offer}}
             {{#has_cash_discount_applied}}
             <tr>
               <td>{{labels.early_payment_discount_applied}}</td>

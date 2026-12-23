@@ -1,3 +1,6 @@
+import type { DiscountOffer, Invoice } from "../types/invoice";
+import { formatCurrency, formatNumber } from "../utils/currency";
+import { formatDateStr } from "../utils/date";
 import {
   countryCode,
   type DocumentLanguage,
@@ -56,7 +59,11 @@ interface DocumentWords {
   total: string;
   total_gross: string;
   early_payment_discount: string;
-  early_payment_discount_until: string;
+  /** What an invoice offers for paying early, in percent or as an amount. */
+  early_payment_percentage: string;
+  early_payment_amount: string;
+  /** What that comes to now, where a customer reads what to pay. */
+  early_payment_now: string;
   early_payment_discount_applied: string;
   amount_paid: string;
   credit_notes: string;
@@ -125,7 +132,9 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     total: "Total",
     total_gross: "Total (incl. tax)",
     early_payment_discount: "Early payment discount",
-    early_payment_discount_until: "Early payment discount (if paid by {date})",
+    early_payment_percentage: "{value}% discount if you pay by {date}: {reduced} instead of {full}",
+    early_payment_amount: "{value} discount if you pay by {date}: {reduced} instead of {full}",
+    early_payment_now: "{reduced} until {date}, then {open}",
     early_payment_discount_applied: "Early payment discount applied",
     amount_paid: "Amount paid",
     credit_notes: "Credit notes",
@@ -199,7 +208,11 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     total: "Toplam",
     total_gross: "Toplam (vergi dahil)",
     early_payment_discount: "Erken ödeme indirimi",
-    early_payment_discount_until: "Erken ödeme indirimi ({date} tarihine kadar ödenirse)",
+    early_payment_percentage:
+      "En geç {date} tarihinde öderseniz %{value} erken ödeme indirimi: {full} yerine {reduced}",
+    early_payment_amount:
+      "En geç {date} tarihinde öderseniz {value} erken ödeme indirimi: {full} yerine {reduced}",
+    early_payment_now: "{date} tarihine kadar (o gün dahil) {reduced}, sonra {open}",
     early_payment_discount_applied: "Uygulanan erken ödeme indirimi",
     amount_paid: "Ödenen tutar",
     credit_notes: "Alacak dekontları",
@@ -269,7 +282,10 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     total: "Gesamtbetrag",
     total_gross: "Gesamt (brutto)",
     early_payment_discount: "Skonto",
-    early_payment_discount_until: "Skonto (bei Zahlung bis {date})",
+    early_payment_percentage:
+      "{value} % Skonto, wenn Sie bis zum {date} zahlen: {reduced} statt {full}",
+    early_payment_amount: "{value} Skonto, wenn Sie bis zum {date} zahlen: {reduced} statt {full}",
+    early_payment_now: "{reduced} bis zum {date}, danach {open}",
     early_payment_discount_applied: "Skonto abgezogen",
     amount_paid: "Bezahlter Betrag",
     credit_notes: "Rechnungskorrekturen",
@@ -344,7 +360,11 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     total: "Total",
     total_gross: "Total (con impuestos)",
     early_payment_discount: "Descuento por pronto pago",
-    early_payment_discount_until: "Descuento por pronto pago (si paga hasta el {date})",
+    early_payment_percentage:
+      "Descuento por pronto pago del {value} % si paga a más tardar el {date}: {reduced} en lugar de {full}",
+    early_payment_amount:
+      "Descuento por pronto pago de {value} si paga a más tardar el {date}: {reduced} en lugar de {full}",
+    early_payment_now: "{reduced} hasta el {date} inclusive, después {open}",
     early_payment_discount_applied: "Descuento por pronto pago aplicado",
     amount_paid: "Importe pagado",
     credit_notes: "Notas de crédito",
@@ -419,8 +439,11 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     total: "Total",
     total_gross: "Total TTC",
     early_payment_discount: "Escompte pour paiement anticipé",
-    early_payment_discount_until:
-      "Escompte pour paiement anticipé (si payé au plus tard le {date})",
+    early_payment_percentage:
+      "Escompte de {value} % si vous payez au plus tard le {date} : {reduced} au lieu de {full}",
+    early_payment_amount:
+      "Escompte de {value} si vous payez au plus tard le {date} : {reduced} au lieu de {full}",
+    early_payment_now: "{reduced} jusqu'au {date} inclus, puis {open}",
     early_payment_discount_applied: "Escompte pour paiement anticipé déduit",
     amount_paid: "Montant payé",
     credit_notes: "Avoirs",
@@ -490,7 +513,6 @@ const ENGLISH_BEFORE: Partial<Words> = {
   due_date: "Due",
   bill_to: "Bill To",
   unit_price: "Unit Price",
-  early_payment_discount_until: "Early payment discount (due by {date})",
   amount_paid: "Amount Paid",
   amount_due: "Balance Due",
   payment_terms: "Payment Terms",
@@ -538,7 +560,6 @@ const WORDS_BEFORE: Record<string, { language: DocumentLanguage; words: Partial<
       customer_tax_id: "USt-IdNr.",
       customer_tax_id_full: "USt-IdNr. des Kunden",
       amounts_in: "Betrag in {currency}",
-      early_payment_discount_until: "Skonto (fällig bis {date})",
       method: "Methode",
     },
   },
@@ -578,7 +599,9 @@ export function documentTexts(document: {
     until,
     no_tax,
     registration,
-    early_payment_discount_until: earlyPayment,
+    early_payment_percentage,
+    early_payment_amount,
+    early_payment_now,
     valid_until,
     ...words
   }: Words = {
@@ -614,7 +637,6 @@ export function documentTexts(document: {
     dated: (date: string) => fill(dated, { date }),
     until: (date: string) => fill(until, { date }),
     registration: (name: string) => fill(registration, { name }),
-    earlyPaymentUntil: (date: string) => fill(earlyPayment, { date }),
     /** A way to pay; one the list doesn't know stays as it was recorded. */
     method: (name: string) => (before ? name : (methods[name] ?? name)),
     /** The name of a tax in the totals. Yours stays as you typed it. */
@@ -631,6 +653,48 @@ export function documentTexts(document: {
       return named ? label : `${name && !/\d/.test(name) ? name : words.tax} ${label}`;
     },
   };
+}
+
+/** How a document writes its amounts, its dates and a plain number. */
+export interface Formats {
+  money: (amount: number) => string;
+  date: (day: string) => string;
+  number: (value: number) => string;
+}
+
+/** With the `localeOverride` of `documentLocale`. */
+export function documentFormats(
+  currency: string,
+  settings: Record<string, string>,
+  localeOverride: string | undefined,
+): Formats {
+  const numbers = settings.number_format || undefined;
+  return {
+    money: (amount) => formatCurrency(amount, currency, numbers, localeOverride),
+    date: (day) => formatDateStr(day, settings.date_format || undefined, localeOverride),
+    number: (value) => formatNumber(value, numbers, localeOverride),
+  };
+}
+
+/**
+ * The early-payment discount an invoice offers, in one sentence: "2% discount
+ * if you pay by 10 January 2027: 980.00 instead of 1,000.00". The paper and the
+ * e-invoice both have it, as the invoice was issued.
+ */
+export function earlyPaymentOffer(
+  invoice: Pick<Invoice, "cash_discount_type" | "cash_discount_value">,
+  offer: Pick<DiscountOffer, "until" | "full_amount" | "reduced_amount">,
+  locale: string | null | undefined,
+  { money, date, number }: Formats,
+): string {
+  const words = DOCUMENT_WORDS[documentLanguage(locale)];
+  const { cash_discount_type: type, cash_discount_value: value } = invoice;
+  return fill(type === "amount" ? words.early_payment_amount : words.early_payment_percentage, {
+    value: type === "amount" ? money(value) : number(value),
+    date: date(offer.until),
+    reduced: money(offer.reduced_amount),
+    full: money(offer.full_amount),
+  });
 }
 
 /** The columns with the language of an invoice or a quote. */

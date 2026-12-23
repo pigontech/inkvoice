@@ -272,6 +272,12 @@
       color: #2c2a26;
       letter-spacing: -0.02em;
     }
+    .totals-offer {
+      padding: 8px 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #2c2a26;
+    }
 
     /* === FOOTER NOTES === */
     .footer-notes {
@@ -497,12 +503,9 @@
           <span class="t-label">{{labels.total}}</span>
           <span class="t-value">{{formatted_total}}</span>
         </div>
-        {{#has_cash_discount}}
-        <div class="totals-row discount">
-          <span class="t-label">{{labels.early_payment_discount_until}}</span>
-          <span class="t-value">&minus;{{formatted_cash_discount}}</span>
-        </div>
-        {{/has_cash_discount}}
+        {{#early_payment_offer}}
+        <div class="totals-offer">{{early_payment_offer}}</div>
+        {{/early_payment_offer}}
         {{#has_cash_discount_applied}}
         <div class="totals-row discount">
           <span class="t-label">{{labels.early_payment_discount_applied}}</span>

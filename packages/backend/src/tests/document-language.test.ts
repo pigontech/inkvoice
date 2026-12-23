@@ -132,7 +132,7 @@ describe("the word list", () => {
 
   test("has every word in every language, with the same values to fill in", () => {
     const english = flat(DOCUMENT_WORDS.en);
-    const holes = (text: string) => text.match(/\{\w+\}/g) ?? [];
+    const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
     for (const language of LANGUAGES) {
       const words = flat(DOCUMENT_WORDS[language]);
       expect(words.map(([key]) => key)).toEqual(english.map(([key]) => key));

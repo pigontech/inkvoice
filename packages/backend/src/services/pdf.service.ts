@@ -7,7 +7,7 @@ import type {
   InvoiceWithItems,
   LineTax,
 } from "../types/invoice";
-import { cashDiscountDeadline, cashDiscountOn, hasCashDiscount } from "../utils/cash-discount";
+import { cashDiscountOn } from "../utils/cash-discount";
 import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
 import { formatCurrency, round2 } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
@@ -20,7 +20,12 @@ import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
-import { type DocumentKind, documentTexts } from "./document-words";
+import {
+  type DocumentKind,
+  documentFormats,
+  documentTexts,
+  earlyPaymentOffer,
+} from "./document-words";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
 import { creditedAmount } from "./open-amount";
 import { listPayments, type Payment, paidAtIssue } from "./payment.service";
@@ -424,14 +429,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
           }
         : null,
     status,
-    labels: {
-      ...texts.labels,
-      early_payment_discount_until: hasCashDiscount(invoice)
-        ? texts.earlyPaymentUntil(
-            date(cashDiscountDeadline(invoice.issue_date, invoice.cash_discount_days)),
-          )
-        : null,
-    },
+    labels: texts.labels,
     ...creditNoteContext(invoice, date, texts.dated),
     company: {
       name: settings.company_name || "",
@@ -501,16 +499,21 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     formatted_small_difference: money(smallDifference),
     has_deductions: amountPaid + cashDiscountApplied + smallDifference + credited > 0,
     formatted_open_amount: money(invoice.open_amount),
-    has_cash_discount: hasCashDiscount(invoice) && balanceDue > 0,
+    // What the invoice offers for paying early, in one sentence.
+    early_payment_offer:
+      invoice.discount_offer &&
+      earlyPaymentOffer(
+        invoice,
+        invoice.discount_offer,
+        locale,
+        documentFormats(currency, settings, localeOverride),
+      ),
+    // Never true: a template from before `early_payment_offer` has a row here
+    // that takes the discount off above an amount due that is still in full.
+    has_cash_discount: false,
     cash_discount_value: invoice.cash_discount_value,
     cash_discount_days: invoice.cash_discount_days,
-    cash_discount_deadline: hasCashDiscount(invoice)
-      ? formatDateStr(
-          cashDiscountDeadline(invoice.issue_date, invoice.cash_discount_days),
-          dateFormat,
-          localeOverride,
-        )
-      : null,
+    cash_discount_deadline: null,
     formatted_cash_discount: formatCurrency(
       cashDiscountOn(balanceDue, {
         type: invoice.cash_discount_type,

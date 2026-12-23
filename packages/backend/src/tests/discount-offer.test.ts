@@ -58,7 +58,8 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  updateSettings({ company_country: "DE", currency: "EUR" });
+  // Without a country its day is never ahead of the one here.
+  updateSettings({ company_country: "", currency: "EUR" });
   customerId = createCustomer({ name: "Acme" }).id;
 });
 

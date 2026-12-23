@@ -50,6 +50,19 @@ export function formatCurrency(
   }
 }
 
+/** A plain number, such as a percentage, written like the amounts next to it. */
+export function formatNumber(n: number, numberFormat?: string, localeOverride?: string): string {
+  const options = { maximumFractionDigits: 4 };
+  try {
+    return new Intl.NumberFormat(
+      localeOverride || getLocaleForNumberFormat(numberFormat),
+      options,
+    ).format(n);
+  } catch {
+    return new Intl.NumberFormat("en-US", options).format(n);
+  }
+}
+
 /**
  * Decimal places a payment in this currency can carry, from ISO 4217 via Intl
  * (JPY 0, USD 2). Capped at 2 because amounts are stored to cents. An unknown

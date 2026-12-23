@@ -222,6 +222,12 @@
         font-variant-numeric: tabular-nums;
       }
 
+      .totals .offer {
+        padding: 1.5mm 0;
+        font-size: 9pt;
+        color: #444;
+      }
+
       .footer {
         margin-top: 16mm;
         padding-top: 6mm;
@@ -431,12 +437,9 @@
             <span>{{labels.total}}</span>
             <span class="v">{{formatted_total}}</span>
           </div>
-          {{#has_cash_discount}}
-          <div class="row discount">
-            <span>{{labels.early_payment_discount_until}}</span>
-            <span class="v">−{{formatted_cash_discount}}</span>
-          </div>
-          {{/has_cash_discount}}
+          {{#early_payment_offer}}
+          <div class="offer">{{early_payment_offer}}</div>
+          {{/early_payment_offer}}
           {{#has_cash_discount_applied}}
           <div class="row discount">
             <span>{{labels.early_payment_discount_applied}}</span>
