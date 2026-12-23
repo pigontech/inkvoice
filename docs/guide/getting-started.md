@@ -55,8 +55,8 @@ Putting this on the public internet? Terminate TLS in front of it, then switch t
 `COOKIE_SECURE: "true"` and add `ENABLE_HSTS: "true"`.
 :::
 
-The `latest` tag tracks `main`. For a stable deployment, pin a release tag such as
-`ghcr.io/pigontech/inkvoice:0.7.1`.
+The `latest` tag is the newest release. To choose yourself when to update, pin a release tag such as
+`ghcr.io/pigontech/inkvoice:0.7.1`. See [Which image tag](/guide/deployment#which-image-tag).
 
 ## Manual Setup
 

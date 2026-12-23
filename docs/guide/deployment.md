@@ -72,6 +72,19 @@ docker run -d \
   ghcr.io/pigontech/inkvoice:latest
 ```
 
+### Which image tag
+
+| Tag | What you get |
+|---|---|
+| `latest` | The newest release. It moves with every new version |
+| `0.8` | The newest release of 0.8, so fixes but no new features |
+| `0.8.0` | Exactly this release |
+| `edge` | The current state of `main`, before it is released. Only for trying things out |
+
+Up to version 0.7.1, `latest` was the state of `main`, as `edge` is now.
+
+An update can change the database, and an older version can't read it after that. So make a [backup](#backups) before you update, whatever tag you use, and read the [release notes](https://github.com/pigontech/inkvoice/releases).
+
 ## Reverse Proxy
 
 Inkvoice runs on a single port (default 3000). Place it behind your preferred reverse proxy for SSL termination.
@@ -180,6 +193,8 @@ An owner can also download the database under **Settings → Data** and put it b
 A proxy in front has to let the whole file through. Nginx needs the `client_max_body_size` above; Caddy and Traefik have no limit unless you set one. Cloudflare takes at most 100 MB on its Free and Pro plans. For a larger database, stop the app, move `invoice.db`, `invoice.db-wal` and `invoice.db-shm` out of the data folder, copy the backup there as `invoice.db` and start the app again. If you copied the files by hand, put back all the ones that were there.
 
 ## Updating
+
+Make a [backup](#backups) first. If you pinned a [tag](#which-image-tag), change it in your `docker-compose.yml`. Then:
 
 ```bash
 docker compose pull

@@ -1,12 +1,12 @@
 services:
   app:
     # Prebuilt multi-arch image (linux/amd64 + linux/arm64) - no build step needed.
-    # `latest` tracks main; pin a release tag (e.g. :0.7.1) for stable deployments.
+    # `latest` is the newest release; pin a tag (e.g. :0.7.1) to choose when to update.
     # To build from source instead: docker compose -f docker-compose.dev.yml up
     image: ghcr.io/pigontech/inkvoice:latest
     # Always re-check the registry on `up`. Without this, compose's default
     # pull policy is "missing": a locally cached :latest tag means a redeploy
-    # silently runs the stale image instead of the one CI just pushed.
+    # silently runs the stale image instead of the newest release.
     pull_policy: always
     ports:
       # Published on every host address by default. Behind a reverse proxy on
