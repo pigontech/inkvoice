@@ -170,6 +170,9 @@
         border-bottom: 1px solid #999;
       }
 
+      .items-table tbody tr.group-header {
+        break-after: avoid;
+      }
       .items-table tbody tr.group-header td {
         background-color: #f0f0f0;
         border-block: 1px solid #999;
@@ -177,9 +180,9 @@
         padding: 1.5mm 2.5mm;
       }
 
-      .items-table tbody tr.group-header .group-issue {
-        font-weight: normal;
-        color: #555;
+      .items-table tbody tr.line-text td {
+        white-space: pre-line;
+        color: #444;
       }
 
       .items-table tbody tr.group-subtotal td {
@@ -402,30 +405,24 @@
           </tr>
         </thead>
         <tbody>
-          {{#merged_drafts}}
-          {{#sources}}
+          {{#lines}}
+          {{#is_heading}}
           <tr class="group-header">
-            <td colspan="6">
-              {{invoice_number}}
-              {{#issue_date}}<span class="group-issue">&nbsp;&nbsp;{{issue_date}}</span>{{/issue_date}}
-            </td>
+            <td colspan="6">{{description}}</td>
           </tr>
-          {{#items}}
-          <tr>
-            <td class="description">{{description}}</td>
-            <td class="center">{{tax_label}}</td>
-            <td class="num">{{formatted_unit_price}}</td>
-            <td class="num">{{quantity}}</td>
-            <td class="center">{{unit}}</td>
-            <td class="num">{{formatted_line_total}}</td>
+          {{/is_heading}}
+          {{#is_text}}
+          <tr class="line-text">
+            <td colspan="6">{{description}}</td>
           </tr>
-          {{/items}}
+          {{/is_text}}
+          {{#is_subtotal}}
           <tr class="group-subtotal">
-            <td colspan="5" class="description">{{labels.subtotal}}</td>
-            <td class="num">{{formatted_subtotal}}</td>
+            <td colspan="5" class="description">{{description}}</td>
+            <td class="num">{{formatted_line_total}}</td>
           </tr>
-          {{/sources}}
-          {{#late_fees}}
+          {{/is_subtotal}}
+          {{#is_item}}
           <tr>
             <td class="description">{{description}}</td>
             <td class="center">{{tax_label}}</td>
@@ -434,19 +431,9 @@
             <td class="center">{{unit}}</td>
             <td class="num">{{formatted_line_total}}</td>
           </tr>
-          {{/late_fees}}
-          {{/merged_drafts}}
+          {{/is_item}}
+          {{/lines}}
           {{^merged_drafts}}
-          {{#items}}
-          <tr>
-            <td class="description">{{description}}</td>
-            <td class="center">{{tax_label}}</td>
-            <td class="num">{{formatted_unit_price}}</td>
-            <td class="num">{{quantity}}</td>
-            <td class="center">{{unit}}</td>
-            <td class="num">{{formatted_line_total}}</td>
-          </tr>
-          {{/items}}
           <tr class="empty-row">
             <td>&nbsp;</td>
             <td>&nbsp;</td>

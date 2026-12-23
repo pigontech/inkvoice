@@ -488,6 +488,10 @@ export function documentLanguage(locale: string | null | undefined): DocumentLan
 export const subtotalText = (locale: string | null | undefined) =>
   DOCUMENT_WORDS[documentLanguage(locale)].subtotal;
 
+/** Whether it is that text in one of the languages: it then prints in the one of its document. */
+export const isSubtotalText = (text: string) =>
+  Object.values(DOCUMENT_WORDS).some((words) => words.subtotal === text);
+
 /** A pattern from the lists with its {name}, {date} or {currency} in place. */
 export function fill(pattern: string, values: Record<string, string>): string {
   return pattern.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);

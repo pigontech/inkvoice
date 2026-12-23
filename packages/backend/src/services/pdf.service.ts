@@ -7,6 +7,7 @@ import type {
   InvoiceWithItems,
   LineTax,
 } from "../types/invoice";
+import type { QuoteWithItems } from "../types/quote";
 import { cashDiscountOn } from "../utils/cash-discount";
 import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
 import { formatCurrency, round2 } from "../utils/currency";
@@ -15,6 +16,7 @@ import { buildEpcPayload } from "../utils/epc-qr";
 import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
 import { statusForCustomer } from "../utils/invoice-status";
+import { type LineKind, subtotalAmounts } from "../utils/line-kinds";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
@@ -26,6 +28,7 @@ import {
   documentFormats,
   documentTexts,
   earlyPaymentOffer,
+  isSubtotalText,
 } from "./document-words";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
 import { creditedAmount } from "./open-amount";
@@ -268,6 +271,73 @@ function documentLanguageContext(
   return { locale, localeOverride, texts, before };
 }
 
+/** What a line is, for a template. */
+const kindFlags = (kind: LineKind) => ({
+  is_item: kind === "item",
+  is_text: kind === "text",
+  is_heading: kind === "heading",
+  is_subtotal: kind === "subtotal",
+});
+
+/**
+ * A line without a quantity and a price. Its tokens for them are empty, so a
+ * template that doesn't know the kinds prints its text and leaves the rest of
+ * the row blank. There a subtotal has its amount where a line has its total.
+ */
+const otherLine = (kind: Exclude<LineKind, "item">, description: string, amount = "") => ({
+  ...kindFlags(kind),
+  description,
+  quantity: "",
+  unit: "",
+  unit_price: "",
+  formatted_unit_price: "",
+  tax_rate: "",
+  tax_label: "",
+  tax_text: "",
+  line_total: "",
+  formatted_line_total: amount,
+  ...(kind === "subtotal" && { formatted_subtotal: amount }),
+});
+
+/** Prints lines that belong together: a subtotal adds up those above it. */
+function linePrinter(
+  document: Pick<InvoiceWithItems | QuoteWithItems, "items" | "prices_include_tax">,
+  {
+    locale,
+    texts,
+    money,
+    unitPrice,
+  }: {
+    locale: string;
+    texts: ReturnType<typeof documentTexts>;
+    money: (amount: number) => string;
+    unitPrice: (item: Parameters<typeof formatUnitPrice>[0], inclusive: boolean) => string;
+  },
+) {
+  const namesTaxes = document.items.some(hasCombinedTax);
+  return (lines: (typeof document.items)[number][]) => {
+    const subtotals = subtotalAmounts(lines, (line) => line.line_total);
+    return lines.map((line, i) => {
+      if (line.kind === "subtotal") {
+        const text = isSubtotalText(line.description) ? texts.labels.subtotal : line.description;
+        return otherLine("subtotal", text, money(subtotals[i] ?? 0));
+      }
+      if (line.kind !== "item") return otherLine(line.kind, line.description);
+      return {
+        ...kindFlags("item"),
+        description: line.description,
+        quantity: line.quantity,
+        unit: localizeUnit(line.unit, locale),
+        unit_price: line.unit_price,
+        formatted_unit_price: unitPrice(line, !!document.prices_include_tax),
+        ...lineTax(line, namesTaxes, texts.lineTax),
+        line_total: line.line_total,
+        formatted_line_total: money(line.line_total),
+      };
+    });
+  };
+}
+
 type PrintedLine = Pick<
   InvoiceConsolidationSource["items"][number],
   "description" | "quantity" | "unit_price"
@@ -340,7 +410,6 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
   const live = getInvoice(invoiceId);
   if (!live) return null;
   const invoice = options.asIssued ? atIssue(live) : { ...live, payments: listPayments(invoiceId) };
-  const namesTaxes = invoice.items.some(hasCombinedTax);
 
   const settings = getAllSettings();
   const db = getDb();
@@ -376,22 +445,14 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
 
   const date = (day: string) => formatDateStr(day, dateFormat, localeOverride);
   const money = (amount: number) => formatCurrency(amount, currency, numberFormat, localeOverride);
-  const printedLine = (item: (typeof invoice.items)[number]) => ({
-    description: item.description,
-    quantity: item.quantity,
-    unit: localizeUnit(item.unit, locale),
-    unit_price: item.unit_price,
-    formatted_unit_price: formatUnitPrice(
-      item,
-      !!invoice.prices_include_tax,
-      currency,
-      numberFormat,
-      localeOverride,
-    ),
-    ...lineTax(item, namesTaxes, texts.lineTax),
-    line_total: item.line_total,
-    formatted_line_total: money(item.line_total),
+  const printLines = linePrinter(invoice, {
+    locale,
+    texts,
+    money,
+    unitPrice: (item, inclusive) =>
+      formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride),
   });
+  const items = printLines(invoice.items);
   // When the work of a draft was done, else when the draft was made. Its number
   // only when somebody gave it one: a placeholder means nothing to a customer.
   // A late fee came later than the drafts, so it belongs to none of them.
@@ -413,13 +474,24 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       return {
         invoice_number: group.heading,
         issue_date: null,
-        items: group.lines.map(printedLine),
+        items: printLines(group.lines),
         subtotal,
         formatted_subtotal: money(subtotal),
       };
     }),
-    late_fees: lateFees.map(printedLine),
+    late_fees: printLines(lateFees),
   };
+  // The rows of the table in one list, with those headings and subtotals.
+  const lines = byDraft
+    ? [
+        ...byDraft.sources.flatMap((draft) => [
+          otherLine("heading", draft.invoice_number),
+          ...draft.items,
+          otherLine("subtotal", texts.labels.subtotal, draft.formatted_subtotal),
+        ]),
+        ...byDraft.late_fees,
+      ]
+    : items;
 
   return {
     invoice_number: invoice.invoice_number,
@@ -470,7 +542,9 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
           tax_id: customer.tax_id,
         }
       : {},
-    items: invoice.items.map(printedLine),
+    lines,
+    // The two parts of it, for a template from before `lines`.
+    items,
     merged_drafts: byDraft,
     // The same for a template from before `late_fees`: it has no place for a
     // fee, so an invoice with one prints as a plain list there.
@@ -564,6 +638,16 @@ function injectPrintStyles(html: string): string {
   return `${styles}${html}`;
 }
 
+/** A template from before `tax_label` prints a percent sign, which only an item needs. */
+const PERCENT = /\{\{\s*tax_rate\s*\}\}\s*%/g;
+
+function renderDocument(html: string, context: { items: { is_item: boolean }[] }): string {
+  const template = context.items.every((line) => line.is_item)
+    ? html
+    : html.replace(PERCENT, "{{#is_item}}$&{{/is_item}}");
+  return withDocumentCsp(injectPrintStyles(Mustache.render(template, context)));
+}
+
 /** The invoice as its template prints it: as it stands today, or `asIssued`. */
 export function renderInvoiceHtml(
   invoiceId: string,
@@ -574,7 +658,7 @@ export function renderInvoiceHtml(
   const template = invoice && templateFor(invoice);
   if (!context || !template) return null;
 
-  return withDocumentCsp(injectPrintStyles(Mustache.render(template.html_content, context)));
+  return renderDocument(template.html_content, context);
 }
 
 export function buildQuoteContext(quoteId: string) {
@@ -598,6 +682,13 @@ export function buildQuoteContext(quoteId: string) {
   );
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
+  const lines = linePrinter(quote, {
+    locale,
+    texts,
+    money: (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
+    unitPrice: (item, inclusive) =>
+      formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride),
+  })(quote.items);
 
   return {
     // Use invoice_number so existing templates work for quotes too
@@ -645,22 +736,8 @@ export function buildQuoteContext(quoteId: string) {
           tax_id: customer.tax_id,
         }
       : {},
-    items: quote.items.map((item) => ({
-      description: item.description,
-      quantity: item.quantity,
-      unit: localizeUnit(item.unit, locale),
-      unit_price: item.unit_price,
-      formatted_unit_price: formatUnitPrice(
-        item,
-        !!quote.prices_include_tax,
-        currency,
-        numberFormat,
-        localeOverride,
-      ),
-      ...lineTax(item, quote.items.some(hasCombinedTax), texts.lineTax),
-      line_total: item.line_total,
-      formatted_line_total: formatCurrency(item.line_total, currency, numberFormat, localeOverride),
-    })),
+    lines,
+    items: lines,
     formatted_subtotal: formatCurrency(quote.subtotal, currency, numberFormat, localeOverride),
     has_discount: quote.discount_amount > 0,
     formatted_discount: formatCurrency(
@@ -694,5 +771,5 @@ export function renderQuoteHtml(quoteId: string): string | null {
   const template = quote && templateFor(quote);
   if (!context || !template) return null;
 
-  return withDocumentCsp(injectPrintStyles(Mustache.render(template.html_content, context)));
+  return renderDocument(template.html_content, context);
 }

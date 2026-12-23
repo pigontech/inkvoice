@@ -222,21 +222,37 @@ Pulled from the **Settings** page.
 
 ### Line items
 
+`{{#lines}}` has every row of the table, in order. A line is an item, a heading, a text or a subtotal, and
+one of four flags says which:
+
 ```mustache
-{{#items}}
-  <tr>
-    <td>{{description}}</td>
-    <td>{{quantity}} {{unit}}</td>
-    <td>{{formatted_unit_price}}</td>
-    <td>{{tax_label}}</td>
-    <td>{{formatted_line_total}}</td>
-  </tr>
-{{/items}}
+{{#lines}}
+  {{#is_heading}}<tr><th colspan="5">{{description}}</th></tr>{{/is_heading}}
+  {{#is_text}}<tr><td colspan="5">{{description}}</td></tr>{{/is_text}}
+  {{#is_subtotal}}
+    <tr><td colspan="4">{{description}}</td><td>{{formatted_subtotal}}</td></tr>
+  {{/is_subtotal}}
+  {{#is_item}}
+    <tr>
+      <td>{{description}}</td>
+      <td>{{quantity}} {{unit}}</td>
+      <td>{{formatted_unit_price}}</td>
+      <td>{{tax_label}}</td>
+      <td>{{formatted_line_total}}</td>
+    </tr>
+  {{/is_item}}
+{{/lines}}
 ```
+
+You can leave the flags out and print the same cells for every line. On a heading, a text and a subtotal the
+tokens for quantity, unit, price, tax and total are empty, only a subtotal has its amount in
+`{{formatted_line_total}}`. A template from before the flags prints such a row without any change to it.
 
 | Token                          | Notes                                                |
 | ------------------------------ | ---------------------------------------------------- |
-| `{{description}}`              | Free text from the line item. May contain line breaks: give its cell `white-space: pre-line` to show them. |
+| `{{#is_item}}`, `{{#is_heading}}`, `{{#is_text}}`, `{{#is_subtotal}}` | What the line is. |
+| `{{formatted_subtotal}}`       | On a subtotal: what the items above it add up to, since the last heading or subtotal. Anywhere else in the table this is the subtotal of the document. |
+| `{{description}}`              | Free text from the line item, the text of a heading or the name of a subtotal. May contain line breaks: give its cell `white-space: pre-line` to show them. |
 | `{{quantity}}`                 | Number — format yourself if needed.                  |
 | `{{unit}}`                     | The unit in the document's language: `piece`, `hour`, `day` in English, `Stück`, `Stunde`, `Tag` in German. A unit you added prints as you typed it. |
 | `{{unit_price}}`               | Raw number.                                          |
@@ -249,8 +265,13 @@ Pulled from the **Settings** page.
 
 ### Merged drafts
 
-Only present on a [consolidated invoice](./features/invoices.md#consolidated-invoice) that prints its
-lines under the drafts they come from. Print either this section or `{{#items}}`, never both:
+A [consolidated invoice](./features/invoices.md#consolidated-invoice) can print its lines under the drafts
+they come from. In `{{#lines}}` each draft then starts with a heading (its date, and its number when you
+gave it one) and ends with a subtotal, and a late fee comes last. There is nothing to add for it.
+
+Templates from before `{{#lines}}` have these two instead, which still work. `{{#items}}` has the lines
+without the headings of the drafts, and `{{#merged_drafts}}` is only present on such an invoice. Print one
+of them, never both:
 
 ```mustache
 {{#merged_drafts}}
@@ -266,13 +287,8 @@ lines under the drafts they come from. Print either this section or `{{#items}}`
 {{/merged_drafts}}
 ```
 
-| Token              | Notes                                                                             |
-| ------------------ | --------------------------------------------------------------------------------- |
-| `{{#sources}}`     | One entry per heading. Inside: `{{invoice_number}}` (the heading: the draft's date, and its number when you gave it one), `{{#items}}` and `{{formatted_subtotal}}`. |
-| `{{#late_fees}}`   | The late fees on the invoice, which belong to no draft. They have the tokens of a line item. Leave them out and the lines no longer add up to the total. |
-
-Older templates use `{{#consolidated}}` for the same, without `late_fees`. It still works, but is absent
-on an invoice with a late fee, so such a template prints that invoice as a plain list.
+Older ones use `{{#consolidated}}` for the same, without `late_fees`. It still works, but is absent on an
+invoice with a late fee, so such a template prints that invoice as a plain list.
 
 ### Watermark (DRAFT / PAID / etc.)
 

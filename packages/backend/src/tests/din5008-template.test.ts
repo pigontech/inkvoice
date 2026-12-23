@@ -29,9 +29,9 @@ const render = (overrides: Record<string, unknown> = {}) =>
       phone: "+49 89 1111",
       email: "buchhaltung@beispiel.de",
     },
-    items: [
-      { description: "A", tax_rate: 19, tax_label: "19%" },
-      { description: "B", tax_rate: 0, tax_label: "0%" },
+    lines: [
+      { is_item: true, description: "A", tax_rate: 19, tax_label: "19%" },
+      { is_item: true, description: "B", tax_rate: 0, tax_label: "0%" },
     ],
     ...overrides,
   });

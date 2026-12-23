@@ -22,6 +22,7 @@ import {
   markSent,
   updateInvoice,
 } from "../services/invoice.service";
+import { renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
 import {
   convertQuoteToInvoices,
   convertToInvoice,
@@ -34,6 +35,7 @@ import {
 import { createRecurring, generateInvoice } from "../services/recurring.service";
 import { getRevenueByProduct } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
+import { createTemplate } from "../services/template.service";
 import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 import { subtotalAmounts } from "../utils/line-kinds";
@@ -265,6 +267,106 @@ describe("credit notes", () => {
     if (!result.success) throw new Error(result.error);
     expect(textsOf(result.data)).toEqual(["Design", "Sample"]);
     expect(createCreditNote(invoice.id, { items: [line(0)] }).success).toBe(false);
+  });
+});
+
+describe("on paper", () => {
+  /** The cells of every row, and what kind of row it is. */
+  const rows = (html: string | null) => {
+    const table = html?.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1] ?? "";
+    return [...table.matchAll(/<tr(?: class="([^"]*)")?>([\s\S]*?)<\/tr>/g)]
+      .filter(([, kind]) => kind !== "empty-row")
+      .map(([, kind, row]) => ({
+        kind,
+        cells: [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(([, cell]) =>
+          cell
+            .replace(/<[^>]*>/g, " ")
+            .replace(/\s+/g, " ")
+            .trim(),
+        ),
+      }));
+  };
+  const firstAndLast = (row: { cells: string[] }) => [row.cells[0], row.cells.at(-1)];
+  const templates = () =>
+    getDb().query("SELECT id, name FROM templates WHERE type = 'builtin'").all() as {
+      id: string;
+      name: string;
+    }[];
+
+  test("every built-in template shows the kinds, on an invoice and on a quote", () => {
+    expect(templates()).toHaveLength(5);
+    for (const { id: template_id } of templates()) {
+      const options = { template_id, locale: "en-US", currency: "USD" };
+      for (const html of [
+        renderInvoiceHtml(invoiceWith(LINES, options).id),
+        renderQuoteHtml(quoteWith(LINES, options).id),
+      ]) {
+        const printed = rows(html);
+        expect(printed.map((row) => row.kind)).toEqual([
+          "group-header",
+          undefined,
+          "line-text",
+          undefined,
+          "group-subtotal",
+          "group-header",
+          undefined,
+          "group-subtotal",
+        ]);
+        expect([0, 2, 5].map((i) => printed[i].cells)).toEqual([
+          ["Phase 1"],
+          ["Two rounds of changes"],
+          ["Phase 2"],
+        ]);
+        expect([4, 7].map((i) => firstAndLast(printed[i]))).toEqual([
+          ["Subtotal", "$169.92"],
+          ["Total of phase 2", "$12.50"],
+        ]);
+      }
+    }
+  });
+
+  test("a subtotal prints in the language of the document, whichever it was saved in", () => {
+    const { id } = invoiceWith(LINES, { locale: "de" });
+    getDb().run("UPDATE invoices SET locale = 'es' WHERE id = ?", [id]);
+    expect(rows(renderInvoiceHtml(id))[4].cells[0]).toBe("Subtotal");
+    getDb().run("UPDATE invoices SET locale = 'fr' WHERE id = ?", [id]);
+    expect(rows(renderInvoiceHtml(id))[4].cells[0]).toBe("Sous-total");
+    expect(getInvoice(id)!.items[4].description).toBe("Zwischensumme");
+  });
+
+  test("a template from before the kinds prints their text and no zeros", () => {
+    const ours = createTemplate({
+      name: "Ours",
+      html_content: `<table><tbody>{{#items}}<tr><td>{{description}}</td><td>{{quantity}} {{unit}}</td>
+        <td>{{formatted_unit_price}}</td><td>{{tax_rate}}%</td><td>{{tax_label}}</td>
+        <td>{{line_total}}</td><td>{{formatted_line_total}}</td></tr>{{/items}}</tbody></table>`,
+    });
+    const options = { template_id: ours.id, locale: "en-US", currency: "USD" };
+    const printed = rows(renderInvoiceHtml(invoiceWith(LINES, options).id)).map((r) => r.cells);
+    expect(printed[0]).toEqual(["Phase 1", "", "", "", "", "", ""]);
+    expect(printed[2]).toEqual(["Two rounds of changes", "", "", "", "", "", ""]);
+    expect(printed[4]).toEqual(["Subtotal", "", "", "", "", "", "$169.92"]);
+    expect(printed[6]).toEqual(["Sample", "1 piece", "$12.50", "0%", "0%", "12.5", "$12.50"]);
+  });
+
+  test("a merged invoice prints the lines of its drafts under their headings", () => {
+    const customer = createCustomer({ name: "Headed Co" }).id;
+    const drafts = ["2026-10-05", "2026-11-05"].map((issue_date) =>
+      invoiceWith([design, other("subtotal", "So far"), print], { issue_date }, customer),
+    );
+    const merged = createConsolidated({
+      customer_id: customer,
+      invoice_ids: drafts.map((d) => d.id),
+    });
+    for (const { id } of templates()) {
+      getDb().run("UPDATE invoices SET template_id = ? WHERE id = ?", [id, merged.id]);
+      const printed = rows(renderInvoiceHtml(merged.id));
+      expect(printed.map((row) => row.kind ?? "line")).toEqual(
+        Array(2).fill(["group-header", "line", "group-subtotal", "line", "group-subtotal"]).flat(),
+      );
+      expect(printed[7].cells.at(-1)).toContain("99.99");
+      expect(printed[9].cells.at(-1)).toContain("169.92");
+    }
   });
 });
 

@@ -189,6 +189,30 @@ function getSampleContext(html: string) {
   });
   const date = (day: string) => formatDateStr(day, settings.date_format || undefined);
   const money = (amount: number) => formatCurrency(amount, "USD", settings.number_format);
+  const lines = [
+    {
+      is_item: true,
+      description: "Web Design",
+      quantity: 1,
+      unit: localizeUnit("piece", locale),
+      formatted_unit_price: money(1500),
+      tax_rate: 10,
+      tax_label: "10%",
+      tax_text: texts.lineTax("10%", false),
+      formatted_line_total: money(1500),
+    },
+    {
+      is_item: true,
+      description: "Support",
+      quantity: 12,
+      unit: localizeUnit("hour", locale),
+      formatted_unit_price: money(25),
+      tax_rate: 10,
+      tax_label: "10%",
+      tax_text: texts.lineTax("10%", false),
+      formatted_line_total: money(300),
+    },
+  ];
   return {
     invoice_number: "INV-2026-0001",
     labels: texts.labels,
@@ -221,28 +245,8 @@ function getSampleContext(html: string) {
       country: "US",
       country_name: countryName("US", locale),
     },
-    items: [
-      {
-        description: "Web Design",
-        quantity: 1,
-        unit: localizeUnit("piece", locale),
-        formatted_unit_price: money(1500),
-        tax_rate: 10,
-        tax_label: "10%",
-        tax_text: texts.lineTax("10%", false),
-        formatted_line_total: money(1500),
-      },
-      {
-        description: "Support",
-        quantity: 12,
-        unit: localizeUnit("hour", locale),
-        formatted_unit_price: money(25),
-        tax_rate: 10,
-        tax_label: "10%",
-        tax_text: texts.lineTax("10%", false),
-        formatted_line_total: money(300),
-      },
-    ],
+    lines,
+    items: lines,
     formatted_subtotal: money(1800),
     has_discount: false,
     formatted_discount: money(0),
