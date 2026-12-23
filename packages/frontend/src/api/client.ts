@@ -1530,6 +1530,11 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(data),
     }),
+  /** Gives the webhook a new signing secret and returns it, this once. */
+  renewOutgoingWebhookSecret: (id: string) =>
+    request<{ success: boolean; data: { secret: string } }>(`/outgoing-webhooks/${id}/secret`, {
+      method: "POST",
+    }),
   deleteOutgoingWebhook: (id: string) => request(`/outgoing-webhooks/${id}`, { method: "DELETE" }),
   listWebhookDeliveries: (id: string, limit = 50) =>
     request<{
@@ -1544,6 +1549,8 @@ export const api = {
         error_message: string | null;
         attempt_count: number;
         created_at: string;
+        status: "pending" | "delivered" | "failed";
+        next_attempt_at: string | null;
       }>;
     }>(`/outgoing-webhooks/${id}/deliveries?limit=${limit}`),
   /** Sends one webhook.test event to the webhook and returns the logged delivery. */
