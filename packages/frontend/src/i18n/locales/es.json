@@ -416,6 +416,7 @@
     "cash_discount_value": "Valor del descuento",
     "cash_discount_days": "Válido por (días)",
     "cash_discount_hint": "Ofrezca un importe reducido si la factura se paga dentro de estos días desde su emisión.",
+    "discount_offer": "{{reduced}} en lugar de {{full}} si se paga a más tardar el {{date}}",
     "consolidate": "Consolidar",
     "consolidate_action": "Consolidar",
     "consolidated": "Borradores consolidados en una factura",

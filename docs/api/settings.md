@@ -251,7 +251,7 @@ and [quotes](../features/quotes.md#reminders) on their own.
 | `type` | For invoices `before_due`, `on_due` or `after_due`, for quotes `after_sent` or `before_expiry`. A type of the other target is rejected with `400`. |
 | `days_offset` | How many days before or after. `1` or more for quotes. Ignored for `on_due`. |
 | `view_condition` | Invoices only: `any` (when left out), `not_viewed` or `viewed`, by whether the customer has opened the invoice. |
-| `email_subject`, `email_body` | Plain text. Invoices fill in <code v-pre>{{customer_name}}</code>, <code v-pre>{{invoice_number}}</code>, <code v-pre>{{amount_due}}</code>, <code v-pre>{{due_date}}</code>, <code v-pre>{{total}}</code> and <code v-pre>{{viewed_date}}</code>, quotes <code v-pre>{{customer_name}}</code>, <code v-pre>{{quote_number}}</code>, <code v-pre>{{total}}</code> and <code v-pre>{{valid_until}}</code>. |
+| `email_subject`, `email_body` | Plain text. Invoices fill in <code v-pre>{{customer_name}}</code>, <code v-pre>{{invoice_number}}</code>, <code v-pre>{{amount_due}}</code>, <code v-pre>{{due_date}}</code>, <code v-pre>{{total}}</code>, <code v-pre>{{viewed_date}}</code> and <code v-pre>{{early_payment_offer}}</code> (empty when none runs), quotes <code v-pre>{{customer_name}}</code>, <code v-pre>{{quote_number}}</code>, <code v-pre>{{total}}</code> and <code v-pre>{{valid_until}}</code>. |
 | `is_active` | Off when left out on create. |
 
 `PUT` takes any of these fields and keeps the rest. Deleting a rule also deletes

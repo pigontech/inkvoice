@@ -818,6 +818,7 @@ describe("the examples in Settings", () => {
     amount_due: "€700.00",
     payment_date: "DAY",
     footer: "Acme Ltd",
+    early_payment_offer: "OFFER",
   };
 
   test("saved as templates, they give exactly the email that goes out without one", async () => {
@@ -865,6 +866,8 @@ nachfolgend finden Sie die Details zu Ihrer Rechnung:
 - Gesamtbetrag: {{total}}
 - Rechnungsnummer: {{invoice_number}}
 - Fällig am: {{due_date}}
+
+{{early_payment_offer}}
 
 Rechnung ansehen: {{public_url}}`,
     });

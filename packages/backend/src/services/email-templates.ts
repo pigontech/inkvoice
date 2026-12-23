@@ -277,6 +277,8 @@ interface DocumentEmail {
   currency: string;
   /** The due or valid-until date, formatted, or the invoice a credit note corrects. */
   detail: string | null;
+  /** The early-payment discount on an invoice while it is offered. */
+  offer?: string | null;
   public_url: string | null;
   custom_message?: string;
   from_name: string;
@@ -315,8 +317,9 @@ function documentEmail(
       esc(e.total),
       esc(currency),
       rows.map((r) => [esc(r.label), r.mono ? mono(esc(r.value)) : esc(r.value)]),
-      e.public_url ? 24 : 8,
+      e.public_url || e.offer ? 24 : 8,
     ),
+    e.offer ? paragraph(esc(e.offer)) : "",
     button(esc(L.view), e.public_url, { top: 0, space: 8 }),
   ].join("");
   const detail = e.detail ? `, ${fill(L.preheader.detail, { detail: e.detail })}` : "";
@@ -338,6 +341,7 @@ function documentEmail(
       `- ${words.total}: ${amount}`,
       ...rows.map((r) => `- ${r.label}: ${r.value}`),
     ].join("\n"),
+    e.offer,
     e.public_url ? `${L.view}: ${e.public_url}` : "",
     e.footer ? `---\n${e.footer}` : "",
   ]
@@ -376,6 +380,15 @@ function withCurrencyOnce(template: string, { total, currency }: Record<string, 
   return template.replace(/(\{\{\s*total\s*\}\})\s+\{\{\s*currency\s*\}\}/g, "$1");
 }
 
+/** Where a text for a customer names the early-payment discount an invoice offers. */
+export const OFFER_PLACEHOLDER = /\{\{\s*early_payment_offer\s*\}\}/;
+
+/** A text that names the offer on a line of its own, without that line when there is none. */
+export function withOfferLine(template: string, offer: unknown): string {
+  if (offer) return template;
+  return template.replace(/(\r?\n)*^[ \t]*\{\{\s*early_payment_offer\s*\}\}[ \t]*$/gm, "");
+}
+
 /**
  * The bundled email with a saved subject or body in its place. Each is
  * rendered through Mustache with the email's own values, and each left blank
@@ -392,7 +405,12 @@ function withSavedTemplate(
   const body = (getSetting(`${kind}_email_body`) || "").trim();
   const result = { ...bundled, lang };
   const render = (template: string) =>
-    Mustache.render(withCurrencyOnce(template, view), view, undefined, PLAIN);
+    Mustache.render(
+      withOfferLine(withCurrencyOnce(template, view), view.early_payment_offer),
+      view,
+      undefined,
+      PLAIN,
+    );
   if (subject) result.subject = render(subject);
   if (body) {
     result.text = render(body);
@@ -419,6 +437,8 @@ interface InvoiceEmailContext {
   total: string;
   currency: string;
   due_date: string | null;
+  /** The early-payment discount it offers, in one line, while that runs. */
+  early_payment_offer?: string | null;
   public_url: string | null;
   custom_message?: string;
   /** The invoice's, the customer's or the workspace's language. */
@@ -438,6 +458,7 @@ export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): CustomerEmail {
     ...frame,
     number: ctx.invoice_number,
     detail: ctx.due_date,
+    offer: ctx.early_payment_offer,
   });
   return withSavedTemplate("invoice", lang, bundled, templateValues(ctx, frame));
 }
@@ -521,6 +542,8 @@ interface DocumentReminder {
   /** Formatted with its currency. */
   amount: string;
   date: string | null;
+  /** The early-payment discount on an invoice while it is offered. */
+  offer?: string | null;
   public_url: string | null;
   /** The document's or the customer's language. */
   locale?: string | null;
@@ -546,7 +569,8 @@ function documentReminder(kind: "invoice" | "quote", ctx: DocumentReminder): Ren
     eyebrow(esc(ctx.number)),
     textParagraphs(ctx.body),
     `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`,
-    amountPanel(esc(L.amount), esc(ctx.amount), "", rows, ctx.public_url ? 24 : 8),
+    amountPanel(esc(L.amount), esc(ctx.amount), "", rows, ctx.public_url || ctx.offer ? 24 : 8),
+    ctx.offer ? paragraph(esc(ctx.offer)) : "",
     button(esc(L.view), ctx.public_url, { top: 0, space: 8 }),
   ].join("");
   const html = emailDocument({
@@ -562,6 +586,7 @@ function documentReminder(kind: "invoice" | "quote", ctx: DocumentReminder): Ren
     [`${L.amount}: ${ctx.amount}`, ctx.date ? `${L.date}: ${ctx.date}` : ""]
       .filter(Boolean)
       .join("\n"),
+    ctx.offer,
     ctx.public_url ? `${L.view}: ${ctx.public_url}` : "",
     footer ? `---\n${footer}` : "",
   ]
@@ -579,6 +604,8 @@ interface ReminderEmailContext {
   /** What is still open, formatted with its currency. */
   amount_due: string;
   due_date: string | null;
+  /** The early-payment discount, unless the body has it. */
+  early_payment_offer?: string | null;
   public_url: string | null;
   /** The invoice's or the customer's language. */
   locale?: string | null;
@@ -587,7 +614,8 @@ interface ReminderEmailContext {
 /** A payment reminder, with the invoice's open amount and its due date. */
 export function reminderEmail(ctx: ReminderEmailContext): RenderedEmail {
   const { invoice_number: number, amount_due: amount, due_date: date } = ctx;
-  return documentReminder("invoice", { ...ctx, number, amount, date });
+  const offer = ctx.early_payment_offer;
+  return documentReminder("invoice", { ...ctx, number, amount, date, offer });
 }
 
 interface QuoteReminderEmailContext {
@@ -961,6 +989,7 @@ export function builtInEmailTemplates(
     ...shared,
     number: "{{invoice_number}}",
     detail: "{{due_date}}",
+    offer: "{{early_payment_offer}}",
   });
   const quote = documentEmail("quote", lang, {
     ...shared,

@@ -103,7 +103,6 @@ the page is in each customer's language. Words you type yourself stay as they ar
 | `{{labels.total}}`                      | `Total`                                                       |
 | `{{labels.total_gross}}`                | `Total (incl. tax)`, or `Total` without a tax                 |
 | `{{labels.early_payment_discount}}`     | `Early payment discount`                                      |
-| `{{labels.early_payment_discount_until}}` | `Early payment discount (if paid by 14.12.2026)`. Empty for now, see [Cash discount](#cash-discount-early-payment-skonto) |
 | `{{labels.early_payment_discount_applied}}` | `Early payment discount applied`                              |
 | `{{labels.amount_paid}}`                | `Amount paid`                                                 |
 | `{{labels.credit_notes}}`               | `Credit notes`                                                |
@@ -146,14 +145,12 @@ All `formatted_*` values are pre-formatted with the active locale, currency, and
 
 ### Cash discount (early-payment / Skonto)
 
-Documents do not show the offer of an early-payment discount yet: `has_cash_discount` is false on every
-invoice. A discount that was taken is shown.
+An invoice that offers an early-payment discount says so in one sentence, in its own language. It is the
+offer as the invoice was issued, so it stays the same after the last day and after a payment.
 
 | Token                             | Type     | Notes                                                              |
 | --------------------------------- | -------- | ------------------------------------------------------------------ |
-| `{{#has_cash_discount}}`          | boolean  | True when an early-payment discount is offered and a balance remains. |
-| `{{cash_discount_deadline}}`      | string   | Locale-formatted date by which payment must arrive to claim the discount. |
-| `{{formatted_cash_discount}}`     | string   | Pre-formatted amount saved by paying early.                        |
+| `{{early_payment_offer}}`         | string \| null | `2% discount if you pay by 10 January 2027: 980.00 instead of 1,000.00`. Empty when the invoice offers none (use `{{#early_payment_offer}}…{{/early_payment_offer}}` to leave out its row). |
 | `{{#has_cash_discount_applied}}`  | boolean  | True once the early-payment discount has been applied.             |
 | `{{formatted_cash_discount_applied}}` | string | Pre-formatted discount amount given up.                           |
 
@@ -333,6 +330,7 @@ A currency without a symbol is named by its code in the amount already, as in `T
 | `total`                | Pre-formatted, with its currency symbol or code.                     |
 | `currency`             | The currency code, such as `EUR`.                                    |
 | `due_date`             | Pre-formatted, may be `null`.                                        |
+| `early_payment_offer`  | The early-payment discount the invoice offers, in one sentence, while it can still be taken. A line with nothing else on it is left out when there is none. |
 | `public_url`           | Public share link (only present if invoice is published).            |
 | `custom_message`       | Optional message passed by the sender.                               |
 | `footer`               | The `email_footer_text` setting.                                     |

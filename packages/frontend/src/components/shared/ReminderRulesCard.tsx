@@ -52,6 +52,12 @@ type Target = "invoice" | "quote";
 
 type RuleType = ReminderRule["type"];
 
+/** The placeholders whose name doesn't say what they stand for. */
+const TOKEN_HINTS: Record<string, string> = {
+  viewed_date: "reminder_rules.viewed_date_token",
+  early_payment_offer: "invoices.cash_discount",
+};
+
 /** When a rule can send; the first one is what a new rule starts with. */
 const TYPES: Record<Target, RuleType[]> = {
   invoice: ["before_due", "on_due", "after_due"],
@@ -339,6 +345,11 @@ function ReminderRuleDialog({
           due_date: formatDate(dueDate, formats.date_format),
           total,
           viewed_date: formatDate(addDaysIso(today, -2), formats.date_format),
+          early_payment_offer: t("invoices.discount_offer", {
+            reduced: formatCurrency(735, currency, formats.number_format),
+            full: formatCurrency(750, currency, formats.number_format),
+            date: formatDate(addDaysIso(today, 7), formats.date_format),
+          }),
         };
   const fill = (text: string) =>
     text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => sample[key] ?? match);
@@ -452,8 +463,7 @@ function ReminderRuleDialog({
             <TokenChips
               tokens={Object.keys(sample).map((name) => ({
                 token: `{{${name}}}`,
-                description:
-                  name === "viewed_date" ? t("reminder_rules.viewed_date_token") : undefined,
+                description: TOKEN_HINTS[name] && t(TOKEN_HINTS[name]),
               }))}
               targets={[
                 {

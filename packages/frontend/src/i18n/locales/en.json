@@ -416,6 +416,7 @@
     "cash_discount_value": "Discount value",
     "cash_discount_days": "Valid for (days)",
     "cash_discount_hint": "Offer a reduced amount if the invoice is paid within this many days of issue.",
+    "discount_offer": "{{reduced}} instead of {{full}} if paid by {{date}}",
     "consolidate": "Consolidate",
     "consolidate_action": "Consolidate",
     "consolidated": "Drafts merged into one invoice",

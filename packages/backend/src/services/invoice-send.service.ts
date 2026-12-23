@@ -1,9 +1,10 @@
-import { formatCurrency } from "../utils/currency";
+import { formatCurrency, formatNumber } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { parseAddressList } from "../utils/email-address";
 import { generateInvoiceNumber, isDraftNumber } from "../utils/invoice-number";
 import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
+import { offerLine } from "./discount-offer";
 import { checkEinvoice, emitEinvoice } from "./einvoice.service";
 import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.service";
 import {
@@ -133,15 +134,11 @@ export function emailFormats(
   const own = doc.locale || doc.customer?.language || undefined;
   const locale = own || settings.locale || undefined;
   const numberFormat = settings.number_format || undefined;
+  const numbers = own || (numberFormat ? undefined : locale);
   return {
     locale,
-    money: (amount: number) =>
-      formatCurrency(
-        amount,
-        doc.currency,
-        numberFormat,
-        own || (numberFormat ? undefined : locale),
-      ),
+    money: (amount: number) => formatCurrency(amount, doc.currency, numberFormat, numbers),
+    number: (value: number) => formatNumber(value, numberFormat, numbers),
     date: (day: string) => formatDateStr(day, settings.date_format || undefined, locale),
   };
 }
@@ -155,7 +152,8 @@ function deliveryEmail(
   settings: Record<string, string>,
   message?: string,
 ) {
-  const { locale, money, date } = emailFormats(invoice, settings);
+  const formats = emailFormats(invoice, settings);
+  const { locale, money, date } = formats;
   const shared = {
     company_name: settings.company_name || "Inkvoice",
     customer_name: invoice.customer?.name || null,
@@ -178,6 +176,7 @@ function deliveryEmail(
     ...shared,
     invoice_number: number,
     due_date: invoice.due_date ? date(invoice.due_date) : null,
+    early_payment_offer: offerLine(invoice.id, locale, formats),
   });
 }
 

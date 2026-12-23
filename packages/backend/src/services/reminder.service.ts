@@ -1,13 +1,13 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
-import { formatCurrency } from "../utils/currency";
-import { formatDateStr, toIsoDate } from "../utils/date";
+import { toIsoDate } from "../utils/date";
 import { invoiceRecipients } from "../utils/email-address";
 import { HttpError } from "../utils/http-error";
 import { configuredPublicOrigin } from "../utils/public-origin";
+import { offerLine } from "./discount-offer";
 import { isEmailConfigured, sendEmail } from "./email.service";
-import { reminderEmail } from "./email-templates";
-import { bccForSend } from "./invoice-send.service";
+import { OFFER_PLACEHOLDER, reminderEmail, withOfferLine } from "./email-templates";
+import { bccForSend, emailFormats } from "./invoice-send.service";
 import { OPEN_AMOUNT } from "./open-amount";
 import { getAllSettings } from "./settings.service";
 
@@ -273,8 +273,6 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
   // Amounts and dates read as they do on the invoice PDF: in the invoice's or
   // the customer's language when one is set, else in the workspace's formats.
   const settings = getAllSettings();
-  const dateFormat = settings.date_format || undefined;
-  const numberFormat = settings.number_format || undefined;
 
   let sent = 0;
   let errors = 0;
@@ -336,12 +334,16 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
         );
         if (!to) continue;
 
-        const own = inv.locale || inv.customer_language || undefined;
-        const locale = own || settings.locale || undefined;
-        const currency = inv.currency || settings.currency || "USD";
-        const money = (n: number) =>
-          formatCurrency(n, currency, numberFormat, own || (numberFormat ? undefined : locale));
-        const date = (d: string) => formatDateStr(d, dateFormat, locale);
+        const formats = emailFormats(
+          {
+            currency: inv.currency || settings.currency || "USD",
+            locale: inv.locale,
+            customer: { language: inv.customer_language },
+          },
+          settings,
+        );
+        const { locale, money, date } = formats;
+        const offer = offerLine(inv.id, locale, formats);
         const values: Record<string, string> = {
           customer_name: inv.customer_name || "",
           invoice_number: inv.invoice_number,
@@ -349,6 +351,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
           due_date: inv.due_date ? date(inv.due_date) : "",
           total: money(inv.total),
           viewed_date: inv.first_viewed_at ? date(inv.first_viewed_at.slice(0, 10)) : "",
+          early_payment_offer: offer ?? "",
         };
 
         // The rule body is plain text, and the customer name inside it is
@@ -358,7 +361,9 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
           company_name: settings.company_name || "Inkvoice",
           invoice_number: inv.invoice_number,
           subject: fillPlaceholders(rule.email_subject, values),
-          body: fillPlaceholders(rule.email_body, values),
+          body: fillPlaceholders(withOfferLine(rule.email_body, offer), values),
+          // Under the amount, unless the rule's own words have it.
+          early_payment_offer: OFFER_PLACEHOLDER.test(rule.email_body) ? null : offer,
           amount_due: values.amount_due,
           due_date: values.due_date || null,
           public_url:

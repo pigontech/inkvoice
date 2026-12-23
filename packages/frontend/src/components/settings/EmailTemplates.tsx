@@ -19,6 +19,7 @@ const VARIABLES: Record<EmailKind, string[]> = {
     "total",
     "currency",
     "due_date",
+    "early_payment_offer",
     "public_url",
     "custom_message",
     "footer",

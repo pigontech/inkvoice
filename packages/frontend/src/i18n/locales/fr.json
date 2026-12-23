@@ -416,6 +416,7 @@
     "cash_discount_value": "Montant de l'escompte",
     "cash_discount_days": "Valable (jours)",
     "cash_discount_hint": "Proposez un montant réduit si la facture est payée dans ce nombre de jours après son émission.",
+    "discount_offer": "{{reduced}} au lieu de {{full}} en cas de paiement au plus tard le {{date}}",
     "consolidate": "Consolider",
     "consolidate_action": "Consolider",
     "consolidated": "Brouillons consolidés en une facture",

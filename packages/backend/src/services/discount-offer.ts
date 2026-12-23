@@ -3,6 +3,13 @@ import type { DiscountOffer, Invoice } from "../types/invoice";
 import { cashDiscountDeadline, hasCashDiscount } from "../utils/cash-discount";
 import { currencyDecimals, round2 } from "../utils/currency";
 import { earliestTodayIn } from "../utils/date";
+import {
+  DOCUMENT_WORDS,
+  documentLanguage,
+  earlyPaymentOffer,
+  type Formats,
+  fill,
+} from "./document-words";
 import { creditedAmount, openAmount } from "./open-amount";
 import { getSetting } from "./settings.service";
 
@@ -135,4 +142,29 @@ export function toPay(
   const runs = offer && (day ? day <= offer.until : offer.running);
   if (!runs || offer.to_pay >= open) return { open, reduced: null, until: null };
   return { open, reduced: offer.to_pay, until: offer.until };
+}
+
+/**
+ * The line an email about an invoice has while its offer runs: the sentence of
+ * the paper, or once something was paid or credited, what the two amounts come
+ * to now ("Early payment discount: 480.00 until 10 January 2027, then 500.00").
+ */
+export function offerLine(
+  invoiceId: string,
+  locale: string | null | undefined,
+  formats: Formats,
+): string | null {
+  const invoice = readInvoice(invoiceId);
+  // A draft that is about to go out gets its offer when it does.
+  const offer = discountOffer(invoice);
+  const open = openAmount(invoice);
+  if (!offer?.running || offer.to_pay >= open) return null;
+  if (open === offer.full_amount) return earlyPaymentOffer(invoice, offer, locale, formats);
+  const words = DOCUMENT_WORDS[documentLanguage(locale)];
+  const now = fill(words.early_payment_now, {
+    date: formats.date(offer.until),
+    reduced: formats.money(offer.to_pay),
+    open: formats.money(open),
+  });
+  return `${words.early_payment_discount}${words.colon} ${now}`;
 }

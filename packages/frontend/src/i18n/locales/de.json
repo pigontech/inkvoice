@@ -416,6 +416,7 @@
     "cash_discount_value": "Rabattwert",
     "cash_discount_days": "Gültig für (Tage)",
     "cash_discount_hint": "Bieten Sie einen reduzierten Betrag an, wenn die Rechnung innerhalb dieser Tage nach Ausstellung bezahlt wird.",
+    "discount_offer": "{{reduced}} statt {{full}} bei Zahlung bis zum {{date}}",
     "consolidate": "Konsolidieren",
     "consolidate_action": "Konsolidieren",
     "consolidated": "Entwürfe zu einer Rechnung zusammengeführt",
