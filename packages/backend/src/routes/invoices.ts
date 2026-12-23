@@ -57,7 +57,8 @@ import { isRepeated } from "../services/recurring.service";
 import { getReminderLog } from "../services/reminder.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
 import { undoWriteOff, writeOffInvoice } from "../services/write-off.service";
-import type { Invoice } from "../types/invoice";
+import type { Invoice, InvoiceWithItems } from "../types/invoice";
+import { inBackground } from "../utils/background";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
@@ -97,6 +98,29 @@ function logInvoiceActivity(
     resource_type: "invoice",
     resource_id: invoice.id,
     metadata: { invoice_number: invoice.invoice_number, ...extraMetadata },
+  });
+}
+
+/**
+ * Tells the webhooks about invoices that were just created, sent or voided, one
+ * event for each. They go out in the background, one after the other.
+ */
+function tellWebhooks(
+  event: "invoice.created" | "invoice.sent" | "invoice.voided",
+  changed: InvoiceWithItems[],
+  extra?: Record<string, unknown>,
+) {
+  inBackground(async () => {
+    for (const { id, invoice_number, total, currency, customer } of changed) {
+      await dispatchEvent(event, {
+        invoice_id: id,
+        invoice_number,
+        ...(event === "invoice.created"
+          ? { total, currency }
+          : { customer_name: customer?.name ?? null }),
+        ...extra,
+      });
+    }
   });
 }
 
@@ -233,6 +257,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
   }
   const errors: { id: string; reason: string }[] = [];
   const paid: PaymentMade[] = [];
+  const sentOrVoided: InvoiceWithItems[] = [];
   let succeeded = 0;
 
   for (const id of parsed.ids) {
@@ -257,6 +282,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
         const result = invoiceService.markSent(id, signedIn(c));
         if (result) {
           logInvoiceActivity(c, "sent", result);
+          sentOrVoided.push(result);
           succeeded++;
         } else {
           errors.push({ id, reason: "Invoice not found or cannot be marked sent" });
@@ -265,6 +291,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
         const result = invoiceService.voidInvoice(id);
         if (result) {
           logInvoiceActivity(c, "voided", result);
+          sentOrVoided.push(result);
           succeeded++;
         } else {
           errors.push({ id, reason: "Invoice not found or already voided" });
@@ -281,6 +308,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
     confirm: send_confirmation,
     origin: publicOrigin(c) || undefined,
   });
+  tellWebhooks(action === "void" ? "invoice.voided" : "invoice.sent", sentOrVoided);
 
   return c.json({ success: true, data: { succeeded, failed: errors.length, errors } });
 });
@@ -560,24 +588,9 @@ invoices.post("/consolidate", requirePermission("invoices", "create"), async (c)
   const body = await c.req.json();
   const parsed = consolidateSchema.parse(body);
   const invoice = invoiceService.createConsolidated(parsed, signedIn(c));
-  logActivity({
-    user_id: c.get("userId"),
-    user_name: c.get("user")?.username,
-    action: "created",
-    resource_type: "invoice",
-    resource_id: invoice.id,
-    metadata: {
-      invoice_number: invoice.invoice_number,
-      consolidated_from: parsed.invoice_ids,
-    },
-  });
-  void dispatchEvent("invoice.created", {
-    invoice_id: invoice.id,
-    invoice_number: invoice.invoice_number,
-    total: invoice.total,
-    currency: invoice.currency,
-    consolidated_from: parsed.invoice_ids,
-  });
+  const from = { consolidated_from: parsed.invoice_ids };
+  logInvoiceActivity(c, "created", invoice, from);
+  tellWebhooks("invoice.created", [invoice], from);
   return c.json({ success: true, data: invoice }, 201);
 });
 
@@ -652,20 +665,8 @@ invoices.post("/", requirePermission("invoices", "create"), async (c) => {
   const body = await c.req.json();
   const parsed = invoiceSchema.parse(body);
   const invoice = invoiceService.createInvoice(parsed);
-  logActivity({
-    user_id: c.get("userId"),
-    user_name: c.get("user")?.username,
-    action: "created",
-    resource_type: "invoice",
-    resource_id: invoice.id,
-    metadata: { invoice_number: invoice.invoice_number },
-  });
-  void dispatchEvent("invoice.created", {
-    invoice_id: invoice.id,
-    invoice_number: invoice.invoice_number,
-    total: invoice.total,
-    currency: invoice.currency,
-  });
+  logInvoiceActivity(c, "created", invoice);
+  tellWebhooks("invoice.created", [invoice]);
   return c.json({ success: true, data: invoice }, 201);
 });
 
@@ -752,12 +753,7 @@ invoices.post("/:id/void", requirePermission("invoices", "void"), async (c) => {
     return c.json({ success: false, error: "Invoice not found or cannot be voided" }, 400);
   }
   logInvoiceActivity(c, "voided", invoice);
-  // Fire-and-forget — webhook failures must not block the user response.
-  void dispatchEvent("invoice.voided", {
-    invoice_id: invoice.id,
-    invoice_number: invoice.invoice_number,
-    customer_name: (invoice as { customer_name?: string }).customer_name ?? null,
-  });
+  tellWebhooks("invoice.voided", [invoice]);
   return c.json({ success: true, data: invoice });
 });
 
@@ -842,11 +838,7 @@ invoices.post("/:id/mark-sent", requirePermission("invoices", "update"), async (
     return c.json({ success: false, error: "Invoice not found or cannot be marked sent" }, 404);
   }
   logInvoiceActivity(c, "sent", invoice);
-  void dispatchEvent("invoice.sent", {
-    invoice_id: invoice.id,
-    invoice_number: invoice.invoice_number,
-    customer_name: (invoice as { customer_name?: string }).customer_name ?? null,
-  });
+  tellWebhooks("invoice.sent", [invoice]);
   return c.json({ success: true, data: invoice });
 });
 
@@ -861,6 +853,7 @@ invoices.post("/:id/duplicate", requirePermission("invoices", "create"), (c) => 
     return c.json({ success: false, error: "Invoice not found" }, 404);
   }
   logInvoiceActivity(c, "created", invoice, { duplicated_from: id });
+  tellWebhooks("invoice.created", [invoice]);
   return c.json({ success: true, data: invoice }, 201);
 });
 

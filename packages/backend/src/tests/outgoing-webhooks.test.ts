@@ -12,6 +12,7 @@ import {
   listDeliveries,
   retryDelivery,
 } from "../services/outgoing-webhooks.service";
+import { backgroundDone } from "../utils/background";
 import { resetEnvCache } from "../utils/env";
 import { setAddressResolver } from "../utils/ssrf-protection";
 
@@ -288,6 +289,98 @@ describe("send test", () => {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     expect(res.status).toBe(404);
+  });
+});
+
+describe("invoice.created, invoice.sent and invoice.voided", () => {
+  test("fire once for each invoice, also when it is duplicated or several change at once", async () => {
+    const realFetch = global.fetch;
+    let sent: { event: string; data: Record<string, unknown> }[] = [];
+    let atOnce = 0;
+    global.fetch = mock(async (_url: unknown, init?: RequestInit) => {
+      atOnce++;
+      await Bun.sleep(1);
+      expect(atOnce--).toBe(1);
+      const { event, data } = JSON.parse(init?.body as string);
+      sent.push({ event, data });
+      return new Response("ok", { status: 200 });
+    }) as unknown as typeof fetch;
+
+    /** What a request answers, and the webhooks that went out for it. */
+    const post = async (path: string, body?: unknown) => {
+      sent = [];
+      const res = await app.request(`/api/v1${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      await backgroundDone();
+      return { data: ((await res.json()) as { data: any }).data, sent };
+    };
+    const numberOf = (id: string) =>
+      (
+        getDb().query("SELECT invoice_number AS n FROM invoices WHERE id = ?").get(id) as {
+          n: string;
+        }
+      ).n;
+
+    try {
+      getDb().run("UPDATE outgoing_webhooks SET is_active = 0");
+      createWebhook({
+        name: "Invoices",
+        url: "https://example.test/invoices",
+        events: ["invoice.created", "invoice.sent", "invoice.voided"],
+      });
+      const customer = (await post("/customers", { name: "Several Ltd" })).data.id;
+      const create = () =>
+        post("/invoices", {
+          customer_id: customer,
+          issue_date: "2026-06-07",
+          currency: "EUR",
+          items: [{ description: "Work", quantity: 2, unit_price: 50 }],
+        });
+      const created = (invoice: { id: string }) => ({
+        event: "invoice.created",
+        data: {
+          invoice_id: invoice.id,
+          invoice_number: numberOf(invoice.id),
+          total: 100,
+          currency: "EUR",
+        },
+      });
+      const changed = (event: string) => (id: string) => ({
+        event,
+        data: { invoice_id: id, invoice_number: numberOf(id), customer_name: "Several Ltd" },
+      });
+
+      const one = await create();
+      expect(one.sent).toEqual([created(one.data)]);
+      const two = await post(`/invoices/${one.data.id}/duplicate`);
+      expect(two.data.id).not.toBe(one.data.id);
+      expect(two.sent).toEqual([created(two.data)]);
+      const three = await create();
+      const ids = [one.data.id, two.data.id, three.data.id];
+
+      const single = await post(`/invoices/${ids[1]}/mark-sent`);
+      expect(single.sent).toEqual([changed("invoice.sent")(ids[1])]);
+      // The second is sent already.
+      const several = await post("/invoices/batch", { action: "mark-sent", ids });
+      expect(several.data).toMatchObject({ succeeded: 2, failed: 1, errors: [{ id: ids[1] }] });
+      expect(several.sent).toEqual([ids[0], ids[2]].map(changed("invoice.sent")));
+      expect(numberOf(ids[0])).not.toStartWith("DRAFT");
+
+      const voided = await post(`/invoices/${ids[2]}/void`);
+      expect(voided.sent).toEqual([changed("invoice.voided")(ids[2])]);
+      const all = await post("/invoices/batch", { action: "void", ids });
+      expect(all.data).toMatchObject({ succeeded: 2, failed: 1, errors: [{ id: ids[2] }] });
+      expect(all.sent).toEqual([ids[0], ids[1]].map(changed("invoice.voided")));
+
+      const none = await post("/invoices/batch", { action: "void", ids });
+      expect(none.data).toMatchObject({ succeeded: 0, failed: 3 });
+      expect(none.sent).toEqual([]);
+    } finally {
+      global.fetch = realFetch;
+    }
   });
 });
 
