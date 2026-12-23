@@ -296,6 +296,10 @@ export const api = {
       };
     }>("/auth/me"),
 
+  // The signed-in user's own interface language, for every role
+  setMyLanguage: (language: string) =>
+    request("/auth/me", { method: "PUT", body: JSON.stringify({ language }) }),
+
   // Whether a newer release exists (admin only; cached server-side)
   getUpdateCheck: () => request<{ success: boolean; data: UpdateCheck }>("/settings/update-check"),
 

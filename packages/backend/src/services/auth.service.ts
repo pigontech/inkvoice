@@ -37,7 +37,7 @@ export function getCurrentUser(userId: string) {
   const db = getDb();
   const user = db
     .query(
-      "SELECT id, username, email, display_name, is_admin, role FROM users WHERE id = ? AND is_active = 1",
+      "SELECT id, username, email, display_name, is_admin, role, language FROM users WHERE id = ? AND is_active = 1",
     )
     .get(userId) as Omit<User, "password_hash" | "is_active" | "created_at" | "updated_at"> | null;
 
@@ -53,6 +53,14 @@ export function getCurrentUser(userId: string) {
     permissions,
     access: accessFor(!!user.is_admin, user.role, permissions),
   };
+}
+
+/** Stores the interface language a user picked for themselves; null forgets it. */
+export function setUserLanguage(userId: string, language: string | null): void {
+  getDb().run("UPDATE users SET language = ?, updated_at = datetime('now') WHERE id = ?", [
+    language,
+    userId,
+  ]);
 }
 
 /**

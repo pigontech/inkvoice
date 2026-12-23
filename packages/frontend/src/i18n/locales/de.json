@@ -1372,7 +1372,7 @@
     "tax_updated": "Steuerdefinition aktualisiert",
     "tax_deleted": "Steuerdefinition gelöscht",
     "language": "Sprache",
-    "language_hint": "Wählen Sie die Sprache der Benutzeroberfläche",
+    "language_hint": "Nur für Sie, in jedem Browser, in dem Sie sich anmelden. Andere Benutzer wählen ihre Sprache im Kontomenü.",
     "default_theme": "Design",
     "default_theme_hint": "Dieses Design sehen alle, die im Kontomenü kein eigenes gewählt haben. Es gilt auch für die Anmeldeseite und für die Seiten, die Ihre Kunden öffnen.",
     "stripe_sepa_enable": "SEPA-Lastschrift für Rechnungen in Euro anbieten",

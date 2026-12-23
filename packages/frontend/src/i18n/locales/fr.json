@@ -1372,7 +1372,7 @@
     "tax_updated": "Définition de taxe mise à jour",
     "tax_deleted": "Définition de taxe supprimée",
     "language": "Langue",
-    "language_hint": "Sélectionnez la langue de l'interface",
+    "language_hint": "Pour vous uniquement, dans chaque navigateur où vous vous connectez. Les autres utilisateurs choisissent la leur dans le menu du compte.",
     "default_theme": "Thème",
     "default_theme_hint": "L'apparence affichée à tous ceux qui n'ont pas choisi la leur dans le menu du compte. Elle s'applique aussi à la page de connexion et aux pages que vos clients ouvrent.",
     "stripe_sepa_enable": "Proposer le prélèvement SEPA sur les factures en euros",

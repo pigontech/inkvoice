@@ -54,6 +54,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useChooseLanguage } from "@/hooks/use-account-language";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/hooks/use-palette";
 import { useDirty } from "@/hooks/use-unsaved-changes";
@@ -144,7 +145,8 @@ function combinedTaxRate(components: { rate: number }[]): number {
 }
 
 export default function Settings() {
-  const { language, setLanguage, t } = useTranslation();
+  const { language, t } = useTranslation();
+  const chooseLanguage = useChooseLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const { tab: tabParam } = useParams<{ tab: string }>();
@@ -167,7 +169,8 @@ export default function Settings() {
   const isDemo = settings.demo_mode === "true";
   // The settings as last loaded or saved: the save bar shows when they differ.
   const [saved, setSaved] = useState<Record<string, string>>({});
-  const [pendingLanguage, setPendingLanguage] = useState<Language>(language);
+  // Picked here and not saved yet; null follows the language of the app.
+  const [pendingLanguage, setPendingLanguage] = useState<Language | null>(null);
   const [loading, setLoading] = useState(false);
   const [reportingRateOpen, setReportingRateOpen] = useState(false);
   const [emailError, setEmailError] = useState("");
@@ -297,8 +300,9 @@ export default function Settings() {
       // Show a new install-wide theme right away instead of on the next load.
       setInstallPalette(res.data.default_palette);
       await useSettingsStore.getState().fetchSettings();
-      if (pendingLanguage !== language) {
-        setLanguage(pendingLanguage);
+      if (pendingLanguage) {
+        await chooseLanguage(pendingLanguage);
+        setPendingLanguage(null);
       }
       toast.success(t("settings.settings_saved"));
     } catch (err: unknown) {
@@ -314,14 +318,14 @@ export default function Settings() {
   };
 
   const dirty =
-    pendingLanguage !== language ||
+    (pendingLanguage !== null && pendingLanguage !== language) ||
     Object.keys({ ...saved, ...settings }).some(
       (key) => (settings[key] ?? "") !== (saved[key] ?? ""),
     );
 
   const handleDiscard = () => {
     setSettings(saved);
-    setPendingLanguage(language);
+    setPendingLanguage(null);
     setEmailError("");
   };
 
@@ -635,7 +639,7 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <FormField label={t("settings.language")} hint={t("settings.language_hint")}>
                 <NativeSelect
-                  value={pendingLanguage}
+                  value={pendingLanguage ?? language}
                   onChange={(e) => setPendingLanguage(e.target.value as Language)}
                 >
                   {(Object.entries(languages) as [Language, string][]).map(([code, name]) => (

@@ -122,10 +122,13 @@ Returns the currently authenticated user's profile.
       "settings": ["read"],
       "tax_definitions": ["read"],
       "users": []
-    }
+    },
+    "language": "de"
   }
 }
 ```
+
+`language` is the interface language the user picked, or `null` until they pick one.
 
 `access` lists what the user may do on each resource (`read`, `create`,
 `update`, `delete`, `publish`, `void`, `export`), worked out from their role
@@ -138,6 +141,20 @@ Owners (`is_admin: true`) and users with the `Admin` role use the settings,
 users and outgoing webhook routes. Backups, restore and wipe (`/export`) stay
 with owners, and only an owner can create, change, sign out or remove an
 owner's account; an Admin gets `403` with `"code": "OWNER_ONLY"`.
+
+### Set your language
+
+```
+PUT /api/v1/auth/me
+```
+
+```json
+{ "language": "fr" }
+```
+
+Saves the interface language of the signed-in user, whatever their role: `en`,
+`tr`, `es`, `de`, `fr`, or `null` to go back to the browser's own choice. It
+needs a signed-in user, so an API token gets `403`. The demo doesn't store it.
 
 ## Two-Factor Authentication
 

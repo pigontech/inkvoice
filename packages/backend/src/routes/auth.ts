@@ -7,12 +7,14 @@ import { authMiddleware, bumpSessionVersion, currentSessionVersion } from "../mi
 import { bucketRateLimiter, codeRateLimiter, rateLimiter } from "../middleware/rate-limiter";
 import { logActivity } from "../services/activity.service";
 import { revokeAllTokens } from "../services/api-token.service";
-import { getCurrentUser, verifyCredentials } from "../services/auth.service";
+import { getCurrentUser, setUserLanguage, verifyCredentials } from "../services/auth.service";
 import { revokeAllDeviceSessions } from "../services/device-session.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { accountEmailLanguage, passwordResetEmail } from "../services/email-templates";
 import { getSystemMailSender } from "../services/system-mail";
 import { answerLoginChallenge, createLoginChallenge } from "../services/two-factor.service";
+import { UI_LANGUAGES } from "../types/user";
+import { getEnv } from "../utils/env";
 import { HttpError } from "../utils/http-error";
 import { type JWTPayload, verifyToken } from "../utils/jwt";
 import { hashPassword } from "../utils/password";
@@ -308,6 +310,22 @@ auth.get("/me", authMiddleware, async (c) => {
     ? { impersonator_id: payload.impersonator_id, reason: payload.impersonation_reason ?? null }
     : null;
   return c.json({ success: true, data: { ...user, impersonation } });
+});
+
+const ownAccountSchema = z.object({ language: z.enum(UI_LANGUAGES).nullable() });
+
+// What users change about their own account, whatever their role.
+auth.put("/me", authMiddleware, async (c) => {
+  // These routes come before the scope check, and no integration needs this one.
+  if (c.get("apiToken")) {
+    return c.json({ success: false, error: "API tokens can't change the account" }, 403);
+  }
+  const { language } = ownAccountSchema.parse(await c.req.json());
+  const userId = c.get("userId");
+  // Every visitor of a demo shares one account, and support looking into
+  // someone's account must leave it as it is: there the pick stays in the browser.
+  if (!getEnv().DEMO_MODE && !c.get("user")?.impersonator_id) setUserLanguage(userId, language);
+  return c.json({ success: true, data: getCurrentUser(userId) });
 });
 
 export { auth };

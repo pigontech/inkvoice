@@ -1372,7 +1372,7 @@
     "tax_updated": "Tax definition updated",
     "tax_deleted": "Tax definition deleted",
     "language": "Language",
-    "language_hint": "Select the interface language",
+    "language_hint": "Only for you, in every browser you sign in with. Other users pick theirs in the account menu.",
     "default_theme": "Theme",
     "default_theme_hint": "The look everyone gets unless they pick their own in the account menu. It also applies to the sign-in page and to the pages your customers open.",
     "stripe_sepa_enable": "Offer SEPA Direct Debit on euro invoices",

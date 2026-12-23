@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 54", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(54);
+  test("migrations reach version 55", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(55);
   });
 
   describe("version 54", () => {

@@ -1372,7 +1372,7 @@
     "tax_updated": "Vergi tanımı güncellendi",
     "tax_deleted": "Vergi tanımı silindi",
     "language": "Dil",
-    "language_hint": "Arayüz dilini seçin",
+    "language_hint": "Yalnızca sizin için, giriş yaptığınız her tarayıcıda geçerlidir. Diğer kullanıcılar kendi dilini hesap menüsünden seçer.",
     "default_theme": "Tema",
     "default_theme_hint": "Hesap menüsünden kendi temasını seçmeyen herkes bu görünümü görür. Giriş sayfasında ve müşterilerinizin açtığı sayfalarda da geçerlidir.",
     "stripe_sepa_enable": "Euro faturalarda SEPA otomatik ödeme sun",

@@ -7,6 +7,8 @@ interface User {
   email: string | null;
   display_name: string | null;
   is_admin: boolean;
+  /** The interface language they picked; null or undefined until they do. */
+  language?: string | null;
   /** RBAC role ("Owner" | "Admin" | …); null/undefined on legacy rows. */
   role?: string | null;
   permissions?: { resource: string; action: string }[];

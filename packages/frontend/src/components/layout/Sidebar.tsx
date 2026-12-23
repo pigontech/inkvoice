@@ -9,6 +9,7 @@ import {
   FileCheck2,
   FileText,
   History,
+  Languages,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -32,6 +33,7 @@ import {
   useState,
 } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { api } from "@/api/client";
 import { openFeedback } from "@/components/FeedbackButton";
 import { InkvoiceIcon, InkvoiceLogo } from "@/components/InkvoiceLogo";
@@ -46,12 +48,17 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useChooseLanguage } from "@/hooks/use-account-language";
 import { useCan } from "@/hooks/use-can";
 import { PALETTES, parsePalette, usePalette } from "@/hooks/use-palette";
 import { type Theme, useTheme } from "@/hooks/use-theme";
-import { useTranslation } from "@/i18n";
+import { type Language, languages, useTranslation } from "@/i18n";
+import { formatApiError } from "@/lib/format-api-error";
 import { isOwner, managesWorkspace, roleName, userRole } from "@/lib/roles";
 import { type UpdateCheck, updateIndicator } from "@/lib/update-check";
 import { cn } from "@/lib/utils";
@@ -154,7 +161,8 @@ function useRailPeek(collapsed: boolean) {
 
 export function Sidebar({ collapsed }: { collapsed?: boolean }) {
   const { user, logout } = useAuthStore();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const chooseLanguage = useChooseLanguage();
   const { theme, setTheme } = useTheme();
   const { personal, installDefault, setPersonalPalette } = usePalette();
   const navigate = useNavigate();
@@ -403,6 +411,31 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
                 <CircleUser className="h-4 w-4 mr-2" />
                 {t("account.title")}
               </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Languages className="h-4 w-4" />
+                  {t("settings.language")}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup value={language}>
+                    {(Object.entries(languages) as [Language, string][]).map(([code, name]) => (
+                      // A click, not a change of value: picking the language this
+                      // browser already shows saves it to the account too.
+                      <DropdownMenuRadioItem
+                        key={code}
+                        value={code}
+                        lang={code}
+                        closeOnClick
+                        onClick={() =>
+                          chooseLanguage(code).catch((err) => toast.error(formatApiError(err, t)))
+                        }
+                      >
+                        {name}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               <DropdownMenuItem onClick={openFeedback}>
                 <MessageSquare className="h-4 w-4 mr-2" />
                 {t("feedback.button")}

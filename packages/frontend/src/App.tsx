@@ -5,6 +5,7 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
+import { useAccountLanguage } from "@/hooks/use-account-language";
 import { type Action, type Resource, useCan } from "@/hooks/use-can";
 import { setInstallPalette } from "@/hooks/use-palette";
 import { useTranslation } from "@/i18n";
@@ -170,6 +171,8 @@ function App() {
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
+
+  useAccountLanguage();
 
   // The install-wide theme is public, so it is read before sign-in and the
   // login, portal and shared document pages follow it too. Until it arrives

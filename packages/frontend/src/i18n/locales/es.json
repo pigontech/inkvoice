@@ -1372,7 +1372,7 @@
     "tax_updated": "Definición de impuesto actualizada",
     "tax_deleted": "Definición de impuesto eliminada",
     "language": "Idioma",
-    "language_hint": "Seleccione el idioma de la interfaz",
+    "language_hint": "Solo para usted, en todos los navegadores donde inicie sesión. Los demás usuarios eligen el suyo en el menú de la cuenta.",
     "default_theme": "Tema",
     "default_theme_hint": "El aspecto que ven todos los que no han elegido uno propio en el menú de la cuenta. También se aplica a la página de inicio de sesión y a las páginas que abren sus clientes.",
     "stripe_sepa_enable": "Ofrecer adeudo directo SEPA en facturas en euros",

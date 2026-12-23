@@ -70,12 +70,16 @@ function createT(lang: Language): TFunction {
   };
 }
 
+export function isLanguage(value: unknown): value is Language {
+  return typeof value === "string" && Object.keys(translations).includes(value);
+}
+
 const STORAGE_KEY = "inkvoice-lang";
 
 export function getSavedLanguage(): Language {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && saved in translations) return saved as Language;
+    if (isLanguage(saved)) return saved;
   } catch {}
   return "en";
 }

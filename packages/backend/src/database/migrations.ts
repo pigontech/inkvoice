@@ -1732,6 +1732,15 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 55,
+    name: "user_language",
+    up: (db) => {
+      // The language a user picked for the app, so it follows them to another
+      // browser or device. NULL until they pick one.
+      addColumnIfMissing(db, "users", "language", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

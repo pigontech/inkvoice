@@ -167,6 +167,7 @@ describe("POST /api/v1/auth/device-sessions", () => {
         "role",
         "permissions",
         "access",
+        "language",
       ].sort(),
     );
   });

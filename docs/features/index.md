@@ -35,7 +35,7 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 
 - **Multi-user** — Role-based access control with granular permissions
 - **[Two-factor authentication](/features/two-factor)**: A code from an authenticator app after the password, with recovery codes
-- **Multi-language** — English, Turkish, Spanish, German and French built-in, extensible to any language
+- **Multi-language** — English, Turkish, Spanish, German and French built-in, extensible to any language. Every user picks their own in the user menu, and it follows them to every browser they sign in with
 - **[Themes](/features/themes)**: Classic, Highlighter and Classic (Higher Contrast) color themes, set for the whole install and changeable per browser
 - **Dark mode** — System-aware theme with manual toggle
 - **Mobile responsive** — Full functionality on any screen size
