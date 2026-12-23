@@ -426,11 +426,9 @@ users.put("/:id/permissions", async (c) => {
 
   // Audit log: who changed which user's permissions, with the new set as
   // metadata so the change is reconstructable from the log alone.
-  const actorId = c.get("userId") as string | undefined;
-  const actor = actorId ? (userService.getUser(actorId) as { username?: string } | null) : null;
   logActivity({
-    user_id: actorId ?? null,
-    user_name: actor?.username ?? null,
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
     action: "update_permissions",
     resource_type: "user",
     resource_id: targetId,

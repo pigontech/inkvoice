@@ -43,7 +43,8 @@ export function logActivity(entry: {
 
 /**
  * An edit of a document. The form saves a draft a moment after every change, so
- * one person's edits in a row are one entry, at the time of the latest.
+ * one person's edits in a row are one entry, at the time of the latest. Whoever
+ * works in another person's account under a name of their own is not that person.
  */
 export function logEdit(entry: {
   user_id?: string | null;
@@ -56,17 +57,19 @@ export function logEdit(entry: {
     const db = getDb();
     const latest = db
       .query(
-        `SELECT id, user_id, action, created_at > datetime('now', '-1 hour') AS recent
+        `SELECT id, user_id, user_name, action, created_at > datetime('now', '-1 hour') AS recent
          FROM activity_log WHERE resource_type = ? AND resource_id = ?
          ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       )
       .get(entry.resource_type, entry.resource_id) as {
       id: string;
       user_id: string | null;
+      user_name: string | null;
       action: string;
       recent: number;
     } | null;
-    if (latest?.recent && latest.action === "updated" && latest.user_id === entry.user_id) {
+    const samePerson = latest?.user_id === entry.user_id && latest?.user_name === entry.user_name;
+    if (latest?.recent && latest.action === "updated" && samePerson) {
       db.run("DELETE FROM activity_log WHERE id = ?", [latest.id]);
     }
   } catch {

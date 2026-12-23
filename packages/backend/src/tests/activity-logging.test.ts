@@ -7,6 +7,7 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { setFallbackMailSender } from "../services/email.service";
 import { resetEnvCache } from "../utils/env";
+import { signToken } from "../utils/jwt";
 
 const TEST_DB = "./data/test-activity-logging.db";
 let app: Hono;
@@ -21,12 +22,12 @@ async function login(username: string, password: string): Promise<string> {
   return ((await res.json()) as { data: { token: string } }).data.token;
 }
 
-function authedJson(method: string, path: string, body?: unknown) {
+function authedJson(method: string, path: string, body?: unknown, token = adminToken) {
   return app.request(path, {
     method,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${adminToken}`,
+      Authorization: `Bearer ${token}`,
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -244,6 +245,48 @@ describe("activity logging for invoices, settings and e-invoices", () => {
     later(61);
     await authedJson("PUT", path, { ...body, notes: "ABCD" });
     expect(await actions()).toEqual(["created", "updated", "updated"]);
+  });
+
+  test("a session with a name of its own is logged under that name, next to the account's own entries", async () => {
+    const admin = getDb().query("SELECT id FROM users WHERE username = 'admin'").get() as {
+      id: string;
+    };
+    const helper = await signToken({ sub: admin.id, username: "Helper", is_admin: true });
+    const { id, body, path } = await newInvoice();
+    for (const [notes, token] of [
+      ["Mine", adminToken],
+      ["Changed by the helper", helper],
+      ["Changed again", helper],
+      ["Mine again", adminToken],
+    ]) {
+      later();
+      expect((await authedJson("PUT", path, { ...body, notes }, token)).status).toBe(200);
+    }
+    expect((await documentLog("invoice", id)).map((e) => [e.action, e.user_name])).toEqual([
+      ["created", "admin"],
+      ["updated", "admin"],
+      ["updated", "Helper"],
+      ["updated", "admin"],
+    ]);
+
+    const user = await authedJson("POST", "/api/v1/users", {
+      username: "colleague",
+      password: "colleaguepass123",
+    });
+    expect(user.status).toBe(201);
+    const colleague = ((await user.json()) as { data: { id: string } }).data.id;
+    const permissions = [{ resource: "invoices", action: "read" }];
+    const saved = await authedJson(
+      "PUT",
+      `/api/v1/users/${colleague}/permissions`,
+      { permissions },
+      helper,
+    );
+    expect(saved.status).toBe(200);
+    expect((await documentLog("user", colleague)).at(-1)).toMatchObject({
+      action: "update_permissions",
+      user_name: "Helper",
+    });
   });
 
   test("an overdue invoice emailed again, which changes nothing else", async () => {
