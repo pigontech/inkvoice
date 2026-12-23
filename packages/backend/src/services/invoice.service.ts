@@ -1418,6 +1418,10 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
     const emailTo = sources.some((s) => s.email_to)
       ? [...new Set(sources.flatMap((s) => s.recipients))].join(", ")
       : null;
+    // Dated today, it has the rate of a draft from today, else the one a new
+    // invoice starts with. A rate of 1 means that nobody gave the draft one.
+    const today = todayIso();
+    const sameDay = sources.find((s) => s.issue_date === today && s.exchange_rate !== 1);
 
     db.run(
       `INSERT INTO invoices (id, invoice_number, customer_id, status, type, issue_date,
@@ -1428,7 +1432,7 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
         id,
         number,
         data.customer_id,
-        todayIso(),
+        today,
         subtotal,
         taxTotal,
         data.discount_type || null,
@@ -1438,7 +1442,7 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
         notes,
         shared("payment_terms"),
         currency,
-        resolveExchangeRate(currency, sources[0].exchange_rate),
+        resolveExchangeRate(currency, sameDay?.exchange_rate),
         shared("locale"),
         emailTo,
       ],

@@ -6,6 +6,7 @@ import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { renderInvoiceHtml } from "../services/pdf.service";
+import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-consolidated-invoices.db";
@@ -141,6 +142,26 @@ describe("Consolidated invoices — backend", () => {
       ...german,
       payment_terms: null,
     });
+  });
+
+  test("takes the exchange rate that fits its date, not the first draft's", async () => {
+    const merge = async (...drafts: Record<string, unknown>[]) => {
+      const ids: string[] = [];
+      for (const draft of drafts) ids.push((await createDraft({ currency: "EUR", ...draft })).id);
+      const res = await consolidate({ customer_id: customerId, invoice_ids: ids });
+      const data = ((await res.json()) as any).data;
+      expect(data.issue_date).toBe(todayIso());
+      return data.exchange_rate;
+    };
+    const january = { issue_date: "2026-01-10", exchange_rate: 1.02 };
+    const march = { issue_date: "2026-03-10", exchange_rate: 1.08 };
+    // None is from today: the one a new invoice starts with, the rate used last.
+    expect(await merge(january, march)).toBe(1.08);
+    const today = { issue_date: todayIso(), exchange_rate: 1.17 };
+    expect(await merge(january, today, march)).toBe(1.17);
+    // Nobody gave the draft from today a rate.
+    const unrated = { currency: "GBP", issue_date: todayIso(), exchange_rate: 1 };
+    expect(await merge({ ...january, currency: "GBP" }, unrated)).toBe(1.02);
   });
 
   test("consolidated draft is editable and mark-sent assigns a number", async () => {
