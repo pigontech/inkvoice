@@ -17,6 +17,23 @@ export interface WriteOff {
   note: string | null;
 }
 
+/**
+ * The early-payment discount an invoice offers its customer: what the invoice
+ * says, which stays as it was issued, and what that comes to now. A draft has
+ * the one it would get.
+ */
+export interface DiscountOffer {
+  /** The last day of the offer, ISO date. */
+  until: string;
+  /** What was open when the invoice was issued, and what to pay with the discount. */
+  full_amount: number;
+  reduced_amount: number;
+  /** What settles the invoice until that day: what is open now, less what is left of the discount. */
+  to_pay: number;
+  /** Whether that day is not over yet where the business is. */
+  running: boolean;
+}
+
 export interface Invoice {
   id: string;
   invoice_number: string;
@@ -43,6 +60,10 @@ export interface Invoice {
   cash_discount_days: number;
   /** Amount actually given up via the early-payment discount. */
   cash_discount_applied: number;
+  /** The offer as it was issued (see `DiscountOffer`); null when it makes none. */
+  discount_offer_until: string | null;
+  discount_offer_full: number | null;
+  discount_offer_reduced: number | null;
   /** What was written off; null, and an amount of 0, when nothing was. */
   write_off_kind: WriteOffKind | null;
   written_off_at: string | null;
@@ -148,10 +169,16 @@ export interface InvoiceConsolidation {
   sources: InvoiceConsolidationSource[];
 }
 
-/** An invoice as the API returns it, with its write-off in one piece. */
+/** An invoice as the API returns it, with its write-off in one piece. Its offer is in `DiscountOffer`. */
 export type WithWriteOff<T extends Invoice = Invoice> = Omit<
   T,
-  "write_off_kind" | "written_off_at" | "written_off_amount" | "write_off_note"
+  | "write_off_kind"
+  | "written_off_at"
+  | "written_off_amount"
+  | "write_off_note"
+  | "discount_offer_until"
+  | "discount_offer_full"
+  | "discount_offer_reduced"
 > & { write_off: WriteOff | null };
 
 export interface InvoiceWithItems extends WithWriteOff {
@@ -169,6 +196,8 @@ export interface InvoiceWithItems extends WithWriteOff {
    * off and issued credit notes (see `openAmount`).
    */
   open_amount: number;
+  /** The early-payment discount it offers, null for none. */
+  discount_offer: DiscountOffer | null;
   /** What marking a credit note as paid now records as paid back (see `refundableAmount`). */
   refundable_amount: number;
   /** The number of the invoice a credit note corrects. */

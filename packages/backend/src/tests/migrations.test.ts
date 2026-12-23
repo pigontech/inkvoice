@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 60", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(60);
+  test("migrations reach version 61", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(61);
   });
 
   describe("version 54", () => {
@@ -592,6 +592,24 @@ describe("schema migration runner", () => {
     expect(db.query("SELECT copies_cash_discount FROM recurring_invoices").all()).toEqual([
       { copies_cash_discount: 0 },
     ]);
+  });
+
+  test("version 61 makes no invoice from before offer its early-payment discount", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      DELETE FROM schema_migrations WHERE version >= 61;
+      ALTER TABLE invoices DROP COLUMN discount_offer_until;
+      ALTER TABLE invoices DROP COLUMN discount_offer_full;
+      ALTER TABLE invoices DROP COLUMN discount_offer_reduced;
+      INSERT INTO customers (id, name) VALUES ('c-1', 'Customer');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date, status, total,
+        cash_discount_type, cash_discount_value, cash_discount_days)
+        VALUES ('i-1', 'INV-1', 'c-1', '2026-12-01', 'sent', 1000, 'percentage', 2, 3650);
+    `);
+    runWith(db, () => runMigrations());
+    expect(
+      db.query("SELECT discount_offer_until, cash_discount_value FROM invoices").all(),
+    ).toEqual([{ discount_offer_until: null, cash_discount_value: 2 }]);
   });
 
   test("version 57 marks the late fees invoices got, not a line someone entered", () => {

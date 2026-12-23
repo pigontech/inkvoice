@@ -30,6 +30,7 @@ import {
 import { logActivity } from "./activity.service";
 import { refuseOverCredit } from "./credit-note-limit";
 import { refundableAmount, refundFor } from "./credit-note-refund";
+import { discountOffer, storeDiscountOffer } from "./discount-offer";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
 import { mergeAttachments, removeInvoiceAttachments } from "./invoice-attachment.service";
@@ -318,7 +319,16 @@ export function countInvoices(
 
 /** A row with its write-off in one piece, null when nothing is written off. */
 function withWriteOff<T extends Invoice>(row: T): WithWriteOff<T> {
-  const { write_off_kind, written_off_at, written_off_amount, write_off_note, ...invoice } = row;
+  const {
+    write_off_kind,
+    written_off_at,
+    written_off_amount,
+    write_off_note,
+    discount_offer_until: _until,
+    discount_offer_full: _full,
+    discount_offer_reduced: _reduced,
+    ...invoice
+  } = row;
   const write_off = write_off_kind && {
     kind: write_off_kind,
     date: written_off_at ?? "",
@@ -463,6 +473,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
     items,
     tax_summary: documentTaxSummary(items, invoice.discount_amount),
     open_amount: openAmount(invoice),
+    discount_offer: discountOffer(invoice),
     refundable_amount: refundableAmount(invoice),
     consolidation,
     merged_into: mergedInto(id),
@@ -1324,6 +1335,7 @@ export function markSent(id: string, by: PaidBy = BY_SYSTEM): InvoiceWithItems |
         id,
       ]);
     }
+    storeDiscountOffer(id);
   })();
 
   // Earlier activity entries (e.g. "created") captured the draft placeholder

@@ -31,6 +31,28 @@ export function earliestToday(now = new Date()): string {
   return toIsoDate(new Date(now.getTime() - 12 * 60 * 60 * 1000));
 }
 
+/**
+ * The day it still is in a country, in the last of its time zones: a day before
+ * it has ended for every business there. Without a country it knows, it is
+ * `earliestToday`.
+ */
+export function earliestTodayIn(country: string | null | undefined, now = new Date()): string {
+  let zones: string[] = [];
+  try {
+    const place = new Intl.Locale(`und-${country}`) as Intl.Locale & {
+      getTimeZones?: () => string[] | undefined;
+      timeZones?: string[];
+    };
+    zones = place.getTimeZones?.() ?? place.timeZones ?? [];
+  } catch {
+    // No country, or not a code for one.
+  }
+  const days = zones.map((timeZone) =>
+    new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(now),
+  );
+  return days.sort()[0] ?? earliestToday(now);
+}
+
 /** The latest day it already is somewhere on earth (UTC+14). A day after it is in the future for everybody. */
 export function latestToday(now = new Date()): string {
   return toIsoDate(new Date(now.getTime() + 14 * 60 * 60 * 1000));

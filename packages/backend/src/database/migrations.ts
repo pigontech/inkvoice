@@ -1848,6 +1848,19 @@ const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 61,
+    name: "early_payment_discount_offer",
+    up: (db) => {
+      // The early-payment discount an invoice offers its customer, stored when
+      // it is issued (see discount-offer.ts): the last day, and what is open
+      // with and without it. NULL for no offer, which goes for every invoice
+      // from before: none of them told the customer about one.
+      addColumnIfMissing(db, "invoices", "discount_offer_until", "TEXT");
+      addColumnIfMissing(db, "invoices", "discount_offer_full", "REAL");
+      addColumnIfMissing(db, "invoices", "discount_offer_reduced", "REAL");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

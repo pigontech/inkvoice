@@ -11,6 +11,7 @@ import { round2 } from "../utils/currency";
 import { openStatus } from "../utils/invoice-status";
 import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
+import { discountOffer, toPay } from "./discount-offer";
 import { openAmount } from "./open-amount";
 
 export interface Payment {
@@ -118,41 +119,116 @@ export function recalculateInvoicePayments(invoiceId: string): boolean {
   return newStatus === "paid" && invoice.status !== "paid";
 }
 
+interface PaymentInput {
+  amount: number;
+  payment_date: string;
+  method?: string;
+  reference?: string;
+  notes?: string;
+}
+
+/** What a payment comes to, and the early-payment discount that goes with it. */
+interface Booking {
+  amount: number;
+  discount: number;
+}
+
+type PayableInvoice = Pick<
+  Invoice,
+  | "id"
+  | "type"
+  | "status"
+  | "total"
+  | "currency"
+  | "amount_paid"
+  | "issue_date"
+  | "cash_discount_type"
+  | "cash_discount_value"
+  | "cash_discount_days"
+  | "cash_discount_applied"
+  | "write_off_kind"
+  | "written_off_amount"
+  | "discount_offer_until"
+  | "discount_offer_full"
+  | "discount_offer_reduced"
+>;
+
+/**
+ * Records a payment somebody entered or a bank file has. With
+ * `apply_cash_discount` it has to be what settles the invoice with the
+ * early-payment discount, in time. When that is left out, a payment of exactly
+ * the reduced amount an invoice offers its customer, in time, takes it too.
+ */
 export function recordPayment(
   invoiceId: string,
-  data: {
-    amount: number;
-    payment_date: string;
-    method?: string;
-    reference?: string;
-    notes?: string;
-    apply_cash_discount?: boolean;
-  },
+  data: PaymentInput & { apply_cash_discount?: boolean },
+): RecordPaymentResult {
+  return bookPayment(invoiceId, data, (invoice) => {
+    if (data.apply_cash_discount) return claimDiscount(invoice, data);
+    const { amount } = data;
+    const { open, reduced } = toPay(invoice, data.payment_date);
+    const takesOffer = data.apply_cash_discount === undefined && round2(amount) === reduced;
+    return { amount, discount: takesOffer ? round2(open - reduced) : 0 };
+  });
+}
+
+/**
+ * Records a payment a gateway confirmed. `agreedDiscount` is what the checkout
+ * took off for paying early: it was agreed when the customer started to pay,
+ * so it counts however long the confirmation takes, but never for more than is
+ * open besides the payment. Only for what a gateway has verified: no request
+ * may bring a discount in here.
+ */
+export function recordGatewayPayment(
+  invoiceId: string,
+  data: PaymentInput,
+  agreedDiscount = 0,
+): RecordPaymentResult {
+  const { amount } = data;
+  return bookPayment(invoiceId, data, (invoice) => ({
+    amount,
+    discount: Math.max(0, Math.min(agreedDiscount, round2(openAmount(invoice) - amount))),
+  }));
+}
+
+/** The early-payment discount for a payment that has to take it, or why it can't. */
+function claimDiscount(invoice: PayableInvoice, data: PaymentInput): Booking | string {
+  const config: CashDiscountConfig = {
+    type: invoice.cash_discount_type,
+    value: invoice.cash_discount_value,
+    days: invoice.cash_discount_days,
+  };
+  if (!hasCashDiscount(config)) return "This invoice has no early-payment discount";
+  // An invoice that told its customer what to pay goes by that. For any other,
+  // the discount is on what is open.
+  const offered = discountOffer(invoice);
+  const inTime = offered
+    ? data.payment_date <= offered.until
+    : isWithinCashDiscountWindow(invoice.issue_date, data.payment_date, config.days || 0);
+  if (!inTime) return "Early-payment discount window has passed";
+  if (invoice.status === "paid") return "Invoice is already paid";
+  const balance = openAmount(invoice);
+  const discount = offered
+    ? round2(balance - offered.to_pay)
+    : cashDiscountOn(balance, { type: config.type!, value: config.value!, days: config.days! });
+  const amount = round2(balance - discount);
+  if (Math.abs(round2(data.amount) - amount) > 0.01) {
+    return "Payment amount must equal the discounted balance";
+  }
+  return { amount, discount };
+}
+
+/** Books a payment with the early-payment discount that goes with it, both or neither. */
+function bookPayment(
+  invoiceId: string,
+  data: PaymentInput,
+  bookingFor: (invoice: PayableInvoice) => Booking | string,
 ): RecordPaymentResult {
   const db = getDb();
 
   const invoice = db
-    .query(
-      `SELECT id, type, status, total, currency, amount_paid, issue_date, cash_discount_type,
-              cash_discount_value, cash_discount_days, cash_discount_applied, write_off_kind,
-              written_off_amount
-       FROM invoices WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .get(invoiceId) as {
-    id: string;
-    type: Invoice["type"];
-    status: string;
-    total: number;
-    currency: string;
-    amount_paid: number;
-    issue_date: string;
-    cash_discount_type: string | null;
-    cash_discount_value: number;
-    cash_discount_days: number;
-    cash_discount_applied: number;
-    write_off_kind: Invoice["write_off_kind"];
-    written_off_amount: number;
-  } | null;
+    .query("SELECT * FROM invoices WHERE id = ? AND deleted_at IS NULL")
+    .get(invoiceId) as PayableInvoice | null;
 
   if (!invoice) return { success: false, error: "Invoice not found" };
   if (invoice.type === "credit_note") {
@@ -170,57 +246,35 @@ export function recordPayment(
   }
   if (data.amount <= 0) return { success: false, error: "Payment amount must be greater than 0" };
 
-  let effectiveAmount = data.amount;
-
-  // Early-payment (cash) discount: allow settling for less than the balance on
-  // condition the payment arrives inside the discount window.
-  if (data.apply_cash_discount) {
-    const config: CashDiscountConfig = {
-      type: invoice.cash_discount_type,
-      value: invoice.cash_discount_value,
-      days: invoice.cash_discount_days,
-    };
-    const balance = openAmount(invoice);
-    if (!hasCashDiscount(config)) {
-      return { success: false, error: "This invoice has no early-payment discount" };
-    }
-    if (!isWithinCashDiscountWindow(invoice.issue_date, data.payment_date, config.days || 0)) {
-      return { success: false, error: "Early-payment discount window has passed" };
-    }
-    if (invoice.status === "paid") {
-      return { success: false, error: "Invoice is already paid" };
-    }
-    const discount = cashDiscountOn(balance, {
-      type: config.type!,
-      value: config.value!,
-      days: config.days!,
-    });
-    if (Math.abs(round2(data.amount) - round2(balance - discount)) > 0.01) {
-      return { success: false, error: "Payment amount must equal the discounted balance" };
-    }
-    effectiveAmount = round2(balance - discount);
-    db.run(
-      "UPDATE invoices SET cash_discount_applied = cash_discount_applied + ?, updated_at = datetime('now') WHERE id = ?",
-      [discount, invoiceId],
-    );
-  }
+  const booking = bookingFor(invoice);
+  if (typeof booking === "string") return { success: false, error: booking };
+  const { amount, discount } = booking;
 
   const id = crypto.randomBytes(16).toString("hex");
-  db.run(
-    `INSERT INTO payments (id, invoice_id, amount, payment_date, method, reference, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [
-      id,
-      invoiceId,
-      effectiveAmount,
-      data.payment_date,
-      data.method || "bank_transfer",
-      data.reference || null,
-      data.notes || null,
-    ],
-  );
-
-  const settled = recalculateInvoicePayments(invoiceId);
+  // Together, so that a payment refused for a reference it already has takes
+  // no discount either.
+  const settled = db.transaction(() => {
+    if (discount > 0) {
+      db.run(
+        "UPDATE invoices SET cash_discount_applied = cash_discount_applied + ?, updated_at = datetime('now') WHERE id = ?",
+        [discount, invoiceId],
+      );
+    }
+    db.run(
+      `INSERT INTO payments (id, invoice_id, amount, payment_date, method, reference, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        invoiceId,
+        amount,
+        data.payment_date,
+        data.method || "bank_transfer",
+        data.reference || null,
+        data.notes || null,
+      ],
+    );
+    return recalculateInvoicePayments(invoiceId);
+  })();
   const payment = db.query("SELECT * FROM payments WHERE id = ?").get(id) as Payment;
   return { success: true, data: payment, settled };
 }

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { runPluginMigrations } from "../plugins/runner";
 import { createCustomer, enableCustomerPortal } from "../services/customer.service";
+import { storeDiscountOffer } from "../services/discount-offer";
 import { createExpense, saveExpenseReceipt } from "../services/expense.service";
 import { createInvoice, getInvoice } from "../services/invoice.service";
 import { addAttachment } from "../services/invoice-attachment.service";
@@ -909,6 +910,7 @@ function seedAll(): Record<string, number> {
         "UPDATE invoices SET status = 'sent', is_published = 1, share_token = ? WHERE id = ?",
         [hex(), invoiceId],
       );
+      storeDiscountOffer(invoiceId, day(spec.issued));
       if (spec.viewed !== undefined) {
         db.run("UPDATE invoices SET first_viewed_at = ?, last_viewed_at = ? WHERE id = ?", [
           stamp(spec.issued + spec.viewed, 14, 12),

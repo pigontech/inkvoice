@@ -327,11 +327,13 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
       locale: template.locale,
       discount_type: template.discount_type,
       discount_value: template.discount_value,
-      ...(recurring.copies_cash_discount && {
-        cash_discount_type: template.cash_discount_type,
-        cash_discount_value: template.cash_discount_value,
-        cash_discount_days: template.cash_discount_days,
-      }),
+      // One that charges by itself offers nothing for paying early.
+      ...(recurring.copies_cash_discount &&
+        recurring.auto_bill !== 1 && {
+          cash_discount_type: template.cash_discount_type,
+          cash_discount_value: template.cash_discount_value,
+          cash_discount_days: template.cash_discount_days,
+        }),
       template_id: template.template_id,
       email_to: template.email_to,
       prices_include_tax: !!template.prices_include_tax,
