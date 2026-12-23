@@ -116,6 +116,9 @@ export function CreditNoteDialog({
     invoice.discount_type ?? "",
     discountValue,
   );
+  // In full it is the invoice's own total, which its lines can miss by a cent: the last instalment
+  // of a quote takes the odd cents of the others.
+  const total = scope === "full" ? invoice.total : totals.total;
 
   const live = existing.filter((cn) => cn.status !== "voided");
   const left = Math.max(0, round2(live.reduce((sum, cn) => sum + cn.total, invoice.total)));
@@ -248,7 +251,7 @@ export function CreditNoteDialog({
           <div className="flex items-baseline justify-between border-t pt-3">
             <span className="text-sm text-muted-foreground">{t("credit_note_dialog.total")}</span>
             <span className="text-base font-semibold tabular-nums">
-              {money(lines.length ? -Math.abs(totals.total) : 0)}
+              {money(lines.length ? -Math.abs(total) : 0)}
             </span>
           </div>
         </div>
