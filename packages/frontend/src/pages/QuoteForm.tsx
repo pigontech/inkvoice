@@ -23,6 +23,7 @@ import {
   type CustomerDetails,
   genKey,
   type LineItem,
+  lineErrors,
   type TaxDef,
   type TemplateOption,
 } from "@/components/invoice-form/types";
@@ -179,14 +180,7 @@ export default function QuoteForm() {
       if (serviceError) newErrors.service_date = serviceError;
       if (numberTaken && f.quote_number.trim() === numberTaken)
         newErrors.quote_number = t("quote_form.number_taken");
-      itms.forEach((item, i) => {
-        if (!item.description.trim())
-          newErrors[`item_${i}_description`] = t("validation.description_required");
-        if (item.quantity <= 0) newErrors[`item_${i}_quantity`] = t("validation.must_be_positive");
-        if (item.unit_price < 0)
-          newErrors[`item_${i}_unit_price`] = t("validation.must_be_non_negative");
-      });
-      return newErrors;
+      return { ...newErrors, ...lineErrors(itms, t) };
     },
     [t, numberTaken],
   );
@@ -643,7 +637,7 @@ export default function QuoteForm() {
   ].filter((chip): chip is string => !!chip);
 
   const previewId = isEdit ? (id ?? null) : createdId;
-  const itemsDone = items.every((it) => it.description.trim() && it.quantity > 0);
+  const itemsDone = Object.keys(lineErrors(items, t)).length === 0;
   const validityDone =
     !!form.issue_date && !errors.valid_until && !(validityChoice === CUSTOM && !form.valid_until);
 

@@ -1,5 +1,9 @@
+import type { TFunction } from "@/i18n";
+import { isItem, type LineKind } from "@/lib/line-kinds";
+
 export interface LineItem {
   _key: string;
+  kind: LineKind;
   product_id: string;
   description: string;
   quantity: number;
@@ -134,6 +138,7 @@ export function genKey(): string {
 export function blankItem(sortOrder: number, tax: TaxDef | null): LineItem {
   return {
     _key: genKey(),
+    kind: "item",
     product_id: "",
     description: "",
     quantity: 1,
@@ -146,13 +151,37 @@ export function blankItem(sortOrder: number, tax: TaxDef | null): LineItem {
   };
 }
 
+/** A new heading, text or subtotal: no quantity, no price and no tax. */
+export function otherLine(kind: Exclude<LineKind, "item">, sortOrder: number): LineItem {
+  return { ...blankItem(sortOrder, null), kind, quantity: 0 };
+}
+
+export const isOtherLine = (
+  item: LineItem,
+): item is LineItem & { kind: Exclude<LineKind, "item"> } => !isItem(item);
+
+/** What is wrong with the lines, by the names the form gives their fields. */
+export function lineErrors(items: LineItem[], t: TFunction): Record<string, string> {
+  const errors: Record<string, string> = {};
+  items.forEach((item, i) => {
+    // A subtotal without a text gets its word from the server.
+    if (!item.description.trim() && item.kind !== "subtotal")
+      errors[`item_${i}_description`] = t("validation.description_required");
+    if (isOtherLine(item)) return;
+    if (item.quantity <= 0) errors[`item_${i}_quantity`] = t("validation.must_be_positive");
+    if (item.unit_price < 0) errors[`item_${i}_unit_price`] = t("validation.must_be_non_negative");
+  });
+  return errors;
+}
+
 export function isBlankItem(item: LineItem): boolean {
-  return !item.product_id && !item.description.trim() && item.unit_price === 0;
+  return isItem(item) && !item.product_id && !item.description.trim() && item.unit_price === 0;
 }
 
 /** A stored invoice or quote line, in the shape the form edits. */
 export function fromApiItem(it: any, index: number): Omit<LineItem, "_key"> {
   return {
+    kind: it.kind || "item",
     product_id: it.product_id || "",
     description: it.description,
     quantity: it.quantity,

@@ -1,13 +1,27 @@
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { History, Plus } from "lucide-react";
+import { AlignLeft, ChevronDown, Heading, History, Plus, Sigma } from "lucide-react";
 import type { LineItemsState } from "@/components/invoice-form/hooks";
 import type { CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LINE_GRID, LineItemRow } from "@/components/invoice-form/LineItemRow";
-import type { PreviousLines, TaxDef } from "@/components/invoice-form/types";
+import { KIND_LABELS, OtherLineRow } from "@/components/invoice-form/OtherLineRow";
+import { isOtherLine, type PreviousLines, type TaxDef } from "@/components/invoice-form/types";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/i18n";
-import { cn } from "@/lib/utils";
+import { isItem, subtotalAmounts } from "@/lib/line-kinds";
+import { cn, round2 } from "@/lib/utils";
+
+const OTHER_KINDS = [
+  { kind: "heading", icon: Heading, hint: "invoice_form.kind_heading_hint" },
+  { kind: "text", icon: AlignLeft, hint: "invoice_form.kind_text_hint" },
+  { kind: "subtotal", icon: Sigma, hint: "invoice_form.kind_subtotal_hint" },
+] as const;
 
 interface LineItemsEditorProps {
   kind: "invoice" | "quote";
@@ -34,6 +48,8 @@ export function LineItemsEditor({
 }: LineItemsEditorProps) {
   const { t } = useTranslation();
   const { items } = lines;
+  // What the lines above a subtotal show, so with the tax in it when the prices have it.
+  const subtotals = subtotalAmounts(items, (item) => round2(item.quantity * item.unit_price));
   const previousLabel = (() => {
     if (!previous) return "";
     const vars = { count: previous.items.length, number: previous.number };
@@ -86,23 +102,38 @@ export function LineItemsEditor({
             strategy={verticalListSortingStrategy}
           >
             <div className="@min-[640px]/items:pt-1.5">
-              {items.map((item, i) => (
-                <LineItemRow
-                  key={item._key}
-                  item={item}
-                  index={i}
-                  products={products}
-                  taxDefs={taxDefs}
-                  currency={currency}
-                  errors={errors}
-                  canRemove={items.length > 1}
-                  itemInputId={lines.lineInputId(item._key)}
-                  onPick={lines.pickProduct}
-                  onUpdate={lines.updateItem}
-                  onRemove={lines.removeItem}
-                  onEnter={lines.handleLineEnter}
-                />
-              ))}
+              {items.map((item, i) =>
+                isOtherLine(item) ? (
+                  <OtherLineRow
+                    key={item._key}
+                    item={item}
+                    index={i}
+                    currency={currency}
+                    amount={subtotals[i]}
+                    error={errors[`item_${i}_description`]}
+                    inputId={lines.lineInputId(item._key)}
+                    onUpdate={lines.updateItem}
+                    onRemove={lines.removeItem}
+                    onEnter={lines.handleLineEnter}
+                  />
+                ) : (
+                  <LineItemRow
+                    key={item._key}
+                    item={item}
+                    index={i}
+                    products={products}
+                    taxDefs={taxDefs}
+                    currency={currency}
+                    errors={errors}
+                    canRemove={items.filter(isItem).length > 1}
+                    itemInputId={lines.lineInputId(item._key)}
+                    onPick={lines.pickProduct}
+                    onUpdate={lines.updateItem}
+                    onRemove={lines.removeItem}
+                    onEnter={lines.handleLineEnter}
+                  />
+                ),
+              )}
             </div>
           </SortableContext>
         </DndContext>
@@ -118,6 +149,29 @@ export function LineItemsEditor({
           <Plus className="h-4 w-4" />
           {t("invoice_form.add_item")}
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button type="button" variant="ghost" className="text-muted-foreground" />}
+          >
+            {t("invoice_form.add_other")}
+            <ChevronDown className="h-4 w-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-auto">
+            {OTHER_KINDS.map(({ kind, icon: Icon, hint }) => (
+              <DropdownMenuItem
+                key={kind}
+                className="items-start"
+                onClick={() => lines.addOther(kind)}
+              >
+                <Icon className="mt-0.5 mr-1" />
+                <span className="flex flex-col">
+                  {t(KIND_LABELS[kind])}
+                  <span className="text-xs text-muted-foreground">{t(hint)}</span>
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <span className="text-xs text-muted-foreground">{t("invoice_form.enter_hint")}</span>
       </div>
     </>

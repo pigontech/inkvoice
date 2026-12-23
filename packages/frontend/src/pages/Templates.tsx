@@ -557,7 +557,11 @@ const TEMPLATE_VARIABLES = [
     group: "Line Items",
     section: true,
     vars: [
-      { tag: "description", desc: "Item description" },
+      { tag: "#is_item", desc: "Section: only on an item" },
+      { tag: "#is_heading", desc: "Section: only on a heading" },
+      { tag: "#is_text", desc: "Section: only on a text" },
+      { tag: "#is_subtotal", desc: "Section: only on a subtotal" },
+      { tag: "description", desc: "Item description, or the text of any other line" },
       { tag: "quantity", desc: "Quantity" },
       { tag: "unit", desc: "Unit (piece, hour, kg, etc.)" },
       { tag: "unit_price", desc: "Raw unit price number" },
@@ -567,6 +571,7 @@ const TEMPLATE_VARIABLES = [
       { tag: "tax_text", desc: "The same with the tax's name, e.g. VAT 20%" },
       { tag: "line_total", desc: "Raw line total number" },
       { tag: "formatted_line_total", desc: "Formatted line total" },
+      { tag: "formatted_subtotal", desc: "On a subtotal: what the items above it add up to" },
     ],
   },
   {

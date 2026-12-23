@@ -26,7 +26,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
-import { lineTaxRates, type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
+import { type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
 import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
 import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
@@ -37,6 +37,7 @@ import { InvoiceMessagesCard } from "@/components/invoices/InvoiceMessagesCard";
 import { InvoiceNotices, Notice } from "@/components/invoices/InvoiceNotices";
 import { useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
 import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
+import { LinesTable } from "@/components/invoices/LinesTable";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
 import { RefundDialog } from "@/components/invoices/RefundDialog";
@@ -62,19 +63,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
 import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { usePlural } from "@/hooks/use-plural";
-import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
@@ -83,7 +75,6 @@ import { isDraftNumber } from "@/lib/invoice-number";
 import { toastPayment } from "@/lib/payment-confirmation";
 import type { DiscountOffer } from "@/lib/portal-payment";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
-import { formatUnitPrice } from "@/lib/unit-price";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -95,7 +86,6 @@ export default function InvoiceView({ onBack }: Props) {
   const { t } = useTranslation();
   const plural = usePlural();
   const numberLabel = useInvoiceNumberLabel();
-  const unitLabel = useUnitLabel();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
   const franceEnabled = useSettingsStore((s) => s.settings.france_enabled === "true");
@@ -935,36 +925,11 @@ export default function InvoiceView({ onBack }: Props) {
           <CardTitle className="text-sm">{t("invoices.line_items")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("invoices.description")}</TableHead>
-                <TableHead className="text-right">{t("invoices.qty")}</TableHead>
-                <TableHead>{t("invoices.unit")}</TableHead>
-                <TableHead className="text-right">{t("invoices.unit_price")}</TableHead>
-                <TableHead className="text-right">{t("invoices.tax")}</TableHead>
-                <TableHead className="text-right">{t("common.total")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {invoice.items?.map((item: any) => (
-                <TableRow key={item.id}>
-                  <TableCell className="whitespace-pre-line">{item.description}</TableCell>
-                  <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {item.unit ? unitLabel(item.unit) : ""}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatUnitPrice(item, invoice.currency, !!invoice.prices_include_tax)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{lineTaxRates(item)}</TableCell>
-                  <TableCell className="text-right tabular-nums font-medium">
-                    {formatCurrency(item.line_total, invoice.currency)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <LinesTable
+            lines={invoice.items ?? []}
+            currency={invoice.currency}
+            pricesIncludeTax={!!invoice.prices_include_tax}
+          />
         </CardContent>
       </Card>
 

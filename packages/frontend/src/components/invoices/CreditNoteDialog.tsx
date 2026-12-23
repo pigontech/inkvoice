@@ -19,6 +19,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
 import { creditLimitText, formatApiError } from "@/lib/format-api-error";
+import { isItem, type LineKind } from "@/lib/line-kinds";
 import { formatUnitPrice } from "@/lib/unit-price";
 import { formatCurrency, round2 } from "@/lib/utils";
 
@@ -29,6 +30,7 @@ interface InvoiceLine {
   unit_price: number;
   tax_id?: string | null;
   tax_rate: number;
+  kind?: LineKind;
   /** A combined tax's parts. */
   taxes?: { tax_id: string | null; tax_rate: number }[];
 }
@@ -83,10 +85,11 @@ export function CreditNoteDialog({
   }, [open]);
 
   const money = (n: number) => formatCurrency(n, invoice.currency);
+  const items = invoice.items.filter(isItem);
   const lines =
     scope === "full"
-      ? invoice.items.map((item) => ({ item, quantity: item.quantity }))
-      : invoice.items
+      ? items.map((item) => ({ item, quantity: item.quantity }))
+      : items
           .filter((item) => chosen[item.id] !== undefined)
           .map((item) => ({ item, quantity: chosen[item.id] }));
 
@@ -95,7 +98,7 @@ export function CreditNoteDialog({
   if (scope === "lines" && invoice.discount_type === "amount" && discountValue) {
     const net = (rows: { item: InvoiceLine; quantity: number }[]) =>
       rows.reduce((sum, r) => sum + Math.abs(r.quantity * r.item.unit_price), 0);
-    const full = net(invoice.items.map((item) => ({ item, quantity: item.quantity })));
+    const full = net(items.map((item) => ({ item, quantity: item.quantity })));
     discountValue = full > 0 ? round2(discountValue * (net(lines) / full)) : 0;
   }
   // Tax-inclusive lines are priced from their gross prices, as the server does it.
@@ -199,7 +202,7 @@ export function CreditNoteDialog({
 
           {scope === "lines" && (
             <ul className="max-h-64 divide-y overflow-y-auto rounded-md border">
-              {invoice.items.map((item) => {
+              {items.map((item) => {
                 const on = chosen[item.id] !== undefined;
                 const boxId = `cn-line-${item.id}`;
                 return (

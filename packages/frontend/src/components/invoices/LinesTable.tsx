@@ -1,0 +1,95 @@
+import { lineTaxRates } from "@/components/invoice-form/types";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useUnitLabel } from "@/hooks/use-unit-label";
+import { useTranslation } from "@/i18n";
+import { isItem, type LineKind, subtotalAmounts } from "@/lib/line-kinds";
+import { formatUnitPrice } from "@/lib/unit-price";
+import { cn, formatCurrency } from "@/lib/utils";
+
+interface DocumentLine {
+  id: string;
+  kind?: LineKind;
+  description: string;
+  quantity: number;
+  unit?: string | null;
+  unit_price: number;
+  tax_rate: number;
+  taxes?: { tax_rate: number }[] | null;
+  line_total: number;
+}
+
+interface LinesTableProps {
+  lines: DocumentLine[];
+  currency: string;
+  pricesIncludeTax: boolean;
+}
+
+/** The lines of a saved invoice or quote, on its page. */
+export function LinesTable({ lines, currency, pricesIncludeTax }: LinesTableProps) {
+  const { t } = useTranslation();
+  const unitLabel = useUnitLabel();
+  const subtotals = subtotalAmounts(lines, (line) => line.line_total);
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t("invoices.description")}</TableHead>
+          <TableHead className="text-right">{t("invoices.qty")}</TableHead>
+          <TableHead>{t("invoices.unit")}</TableHead>
+          <TableHead className="text-right">{t("invoices.unit_price")}</TableHead>
+          <TableHead className="text-right">{t("invoices.tax")}</TableHead>
+          <TableHead className="text-right">{t("common.total")}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {lines.map((line, i) => {
+          const subtotal = subtotals[i];
+          if (!isItem(line)) {
+            return (
+              <TableRow key={line.id}>
+                <TableCell
+                  colSpan={subtotal === null ? 6 : 5}
+                  className={cn(
+                    "whitespace-pre-line",
+                    line.kind === "text" ? "text-muted-foreground" : "font-semibold",
+                  )}
+                >
+                  {line.description}
+                </TableCell>
+                {subtotal !== null && (
+                  <TableCell className="text-right font-semibold tabular-nums">
+                    {formatCurrency(subtotal, currency)}
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          }
+          return (
+            <TableRow key={line.id}>
+              <TableCell className="whitespace-pre-line">{line.description}</TableCell>
+              <TableCell className="text-right tabular-nums">{line.quantity}</TableCell>
+              <TableCell className="text-muted-foreground">
+                {line.unit ? unitLabel(line.unit) : ""}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatUnitPrice(line, currency, pricesIncludeTax)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{lineTaxRates(line)}</TableCell>
+              <TableCell className="text-right tabular-nums font-medium">
+                {formatCurrency(line.line_total, currency)}
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}

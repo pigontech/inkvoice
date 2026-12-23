@@ -1,4 +1,5 @@
 import type { LineItem, LineTaxPart } from "@/components/invoice-form/types";
+import { isItem, type LineKind } from "@/lib/line-kinds";
 import { round2 } from "@/lib/utils";
 
 export interface TaxLine {
@@ -175,6 +176,7 @@ function shareTaxPerRate(lines: PricedLine[], sets: RateSet[]): void {
  */
 export function computeTotals(
   items: (Pick<LineItem, "quantity" | "unit_price" | "tax_id" | "tax_rate"> & {
+    kind?: LineKind;
     taxes?: LineTaxPart[];
   })[],
   pricesIncludeTax: boolean,
@@ -182,7 +184,7 @@ export function computeTotals(
   discountValue: number,
   taxRounding: TaxRounding = "rate",
 ): InvoiceTotals {
-  const lines = items.map((item): PricedLine => {
+  const lines = items.filter(isItem).map((item): PricedLine => {
     // A combined tax works out each of its taxes on the line amount.
     const parts =
       item.taxes && item.taxes.length > 1

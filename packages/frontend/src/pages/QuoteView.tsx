@@ -18,8 +18,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
-import { lineTaxRates, type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
+import { type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
 import { Notice } from "@/components/invoices/InvoiceNotices";
+import { LinesTable } from "@/components/invoices/LinesTable";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -39,23 +40,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Separator } from "@/components/ui/separator";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
-import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { invoiceNumberLabel } from "@/lib/invoice-number";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
-import { formatUnitPrice } from "@/lib/unit-price";
 import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 
 interface InstalmentRow {
@@ -81,7 +72,6 @@ export default function QuoteView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const unitLabel = useUnitLabel();
   // Quotes are covered by the invoices permission.
   const mayDo = useCan();
   const [quote, setQuote] = useState<any>(null);
@@ -613,36 +603,11 @@ export default function QuoteView() {
           <CardTitle className="text-sm">{t("quotes.line_items")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("quotes.description")}</TableHead>
-                <TableHead className="text-right">{t("quotes.qty")}</TableHead>
-                <TableHead>{t("quotes.unit")}</TableHead>
-                <TableHead className="text-right">{t("quotes.unit_price")}</TableHead>
-                <TableHead className="text-right">{t("quotes.tax")}</TableHead>
-                <TableHead className="text-right">{t("common.total")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {quote.items?.map((item: any) => (
-                <TableRow key={item.id}>
-                  <TableCell className="whitespace-pre-line">{item.description}</TableCell>
-                  <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {item.unit ? unitLabel(item.unit) : ""}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatUnitPrice(item, quote.currency, !!quote.prices_include_tax)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{lineTaxRates(item)}</TableCell>
-                  <TableCell className="text-right tabular-nums font-medium">
-                    {formatCurrency(item.line_total, quote.currency)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <LinesTable
+            lines={quote.items ?? []}
+            currency={quote.currency}
+            pricesIncludeTax={!!quote.prices_include_tax}
+          />
         </CardContent>
       </Card>
 

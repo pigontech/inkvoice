@@ -16,10 +16,12 @@ import {
   genKey,
   isBlankItem,
   type LineItem,
+  otherLine,
   type PreviousLines,
   type TaxDef,
   taxParts,
 } from "@/components/invoice-form/types";
+import type { LineKind } from "@/lib/line-kinds";
 
 /**
  * The lines of an invoice or quote: editing, catalog picks, reordering, and
@@ -121,6 +123,18 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
     [defaultTax],
   );
 
+  /** A heading, a text or a subtotal; the first two go above the empty line that waits for an item. */
+  const addOther = (kind: Exclude<LineKind, "item">) => {
+    const line = otherLine(kind, 0);
+    focusKeyRef.current = line._key;
+    setItems((prev) => {
+      const last = prev[prev.length - 1];
+      const above = kind !== "subtotal" && last && isBlankItem(last);
+      const lines = above ? [...prev.slice(0, -1), line, last] : [...prev, line];
+      return lines.map((it, i) => ({ ...it, sort_order: i }));
+    });
+  };
+
   const removeItem = (index: number) => {
     setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== index)));
   };
@@ -159,6 +173,7 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
     pickProduct,
     updateItem,
     addItem,
+    addOther,
     removeItem,
     handleLineEnter,
     loadItems,

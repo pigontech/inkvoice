@@ -23,6 +23,7 @@ import {
   type CustomerDetails,
   genKey,
   type LineItem,
+  lineErrors,
   type TaxDef,
   type TemplateOption,
 } from "@/components/invoice-form/types";
@@ -180,14 +181,7 @@ export default function InvoiceForm({ onSave }: Props) {
         newErrors.due_date = t("validation.due_date_after_issue");
       const serviceError = serviceDatesError(f, t);
       if (serviceError) newErrors.service_date = serviceError;
-      itms.forEach((item, i) => {
-        if (!item.description.trim())
-          newErrors[`item_${i}_description`] = t("validation.description_required");
-        if (item.quantity <= 0) newErrors[`item_${i}_quantity`] = t("validation.must_be_positive");
-        if (item.unit_price < 0)
-          newErrors[`item_${i}_unit_price`] = t("validation.must_be_non_negative");
-      });
-      return newErrors;
+      return { ...newErrors, ...lineErrors(itms, t) };
     },
     [t],
   );
@@ -665,7 +659,7 @@ export default function InvoiceForm({ onSave }: Props) {
   ].filter((chip): chip is string => !!chip);
 
   const previewId = isEdit ? (id ?? null) : createdId;
-  const itemsDone = items.every((it) => it.description.trim() && it.quantity > 0);
+  const itemsDone = Object.keys(lineErrors(items, t)).length === 0;
   const isDraftNumber = !form.invoice_number || form.invoice_number.startsWith("DRAFT-");
 
   const moreSummary = (() => {
