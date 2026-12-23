@@ -6,7 +6,11 @@ import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import { checkEinvoice, emitEinvoice } from "./einvoice.service";
 import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.service";
-import { invoiceDeliveryEmail, plainTextEmailHtml } from "./email-templates";
+import {
+  creditNoteDeliveryEmail,
+  invoiceDeliveryEmail,
+  plainTextEmailHtml,
+} from "./email-templates";
 import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
 import * as invoiceService from "./invoice.service";
 import { getAttachmentContent, listCustomerFiles } from "./invoice-attachment.service";
@@ -152,16 +156,28 @@ function deliveryEmail(
   message?: string,
 ) {
   const { locale, money, date } = emailFormats(invoice, settings);
-  return invoiceDeliveryEmail({
+  const shared = {
     company_name: settings.company_name || "Inkvoice",
     customer_name: invoice.customer?.name || null,
-    invoice_number: number,
     total: money(invoice.total),
     currency: invoice.currency,
-    due_date: invoice.due_date ? date(invoice.due_date) : null,
     public_url: publicUrl,
     custom_message: message,
     locale,
+  };
+  if (invoice.type === "credit_note") {
+    const corrected = invoiceService.correctedInvoice(invoice.reference_invoice_id);
+    const from = corrected?.issue_date ? ` (${date(corrected.issue_date)})` : "";
+    return creditNoteDeliveryEmail({
+      ...shared,
+      credit_note_number: number,
+      corrected_invoice: corrected && `${corrected.number}${from}`,
+    });
+  }
+  return invoiceDeliveryEmail({
+    ...shared,
+    invoice_number: number,
+    due_date: invoice.due_date ? date(invoice.due_date) : null,
   });
 }
 

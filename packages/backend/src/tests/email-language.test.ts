@@ -16,6 +16,7 @@ import { type OutgoingEmail, setFallbackMailSender } from "../services/email.ser
 import {
   autoBillFailedEmail,
   builtInEmailTemplates,
+  creditNoteDeliveryEmail,
   invoiceDeliveryEmail,
   invoiceViewedEmail,
   mandateRevokedNote,
@@ -26,7 +27,12 @@ import {
   quoteDeliveryEmail,
   userInviteEmail,
 } from "../services/email-templates";
-import { createInvoice, finaliseForSending, getInvoice } from "../services/invoice.service";
+import {
+  createCreditNote,
+  createInvoice,
+  finaliseForSending,
+  getInvoice,
+} from "../services/invoice.service";
 import { sendInvoiceEmail } from "../services/invoice-send.service";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import { createQuote } from "../services/quote.service";
@@ -122,6 +128,14 @@ const invoice = (customerId: string, locale: string | null = null) =>
     items: [{ description: "Work", quantity: 1, unit_price: 1200 }],
   }).id;
 
+const creditNote = (customerId: string) => {
+  const id = invoice(customerId);
+  finaliseForSending(id);
+  const credit = createCreditNote(id);
+  if (!credit.success) throw new Error(credit.error);
+  return credit.data.id;
+};
+
 const quote = (customerId: string, locale: string | null = null) =>
   createQuote({
     customer_id: customerId,
@@ -155,6 +169,18 @@ describe("the built-in texts", () => {
       currency: "EUR",
       valid_until: "DATE",
       public_url: "https://x.test/q",
+      locale,
+    });
+
+  const creditNoteEmail = (locale: string, corrected_invoice: string | null = "INV-1 (DATE)") =>
+    creditNoteDeliveryEmail({
+      company_name: "Acme",
+      customer_name: "Ann",
+      credit_note_number: "CN-1",
+      total: "-€1,200.00",
+      currency: "EUR",
+      corrected_invoice,
+      public_url: "https://x.test/c",
       locale,
     });
 
@@ -243,6 +269,75 @@ Voir la facture: https://x.test/i`);
     ]);
   });
 
+  test("the credit note email names the invoice it corrects, and no due date", () => {
+    const text = (locale: string) => {
+      const { subject, text } = creditNoteEmail(locale);
+      return `${subject}\n\n${text}`;
+    };
+    expect(text("en")).toBe(`Credit note CN-1 from Acme
+
+Credit note CN-1
+
+Dear Ann,
+
+Please find the details of your credit note:
+- Total: -€1,200.00 EUR
+- Credit Note Number: CN-1
+- For Invoice: INV-1 (DATE)
+
+View credit note: https://x.test/c`);
+    expect(text("tr")).toBe(`Acme: CN-1 numaralı alacak dekontunuz
+
+Alacak dekontu CN-1
+
+Merhaba Ann,
+
+Alacak dekontunuzun ayrıntıları aşağıdadır:
+- Toplam: -€1,200.00
+- Alacak dekontu numarası: CN-1
+- İlgili fatura: INV-1 (DATE)
+
+Alacak dekontunu görüntüle: https://x.test/c`);
+    expect(text("de")).toBe(`Gutschrift CN-1 von Acme
+
+Gutschrift CN-1
+
+Hallo Ann,
+
+nachfolgend finden Sie die Details zu Ihrer Gutschrift:
+- Gesamtbetrag: -€1,200.00
+- Gutschriftsnummer: CN-1
+- Zur Rechnung: INV-1 (DATE)
+
+Gutschrift ansehen: https://x.test/c`);
+    expect(text("es")).toBe(`Nota de crédito CN-1 de Acme
+
+Nota de crédito CN-1
+
+Hola, Ann:
+
+Estos son los datos de su nota de crédito:
+- Total: -€1,200.00
+- Número de nota de crédito: CN-1
+- Factura rectificada: INV-1 (DATE)
+
+Ver nota de crédito: https://x.test/c`);
+    expect(text("fr")).toBe(`Acme : votre avoir CN-1
+
+Avoir CN-1
+
+Bonjour Ann,
+
+Voici le détail de votre avoir :
+- Total: -€1,200.00
+- Numéro d'avoir: CN-1
+- Facture concernée: INV-1 (DATE)
+
+Voir l'avoir: https://x.test/c`);
+    // A credit note that names no invoice has no such line.
+    expect(creditNoteEmail("en", null).text).not.toContain("For Invoice");
+  });
+
   test("the inbox line names the amount, the date and the link", () => {
     const line = (html: string) => /mso-hide:all[^>]*>([^&]*(?:&#39;[^&]*)*)/.exec(html)?.[1];
     expect(LANGUAGES.map((locale) => line(invoiceEmail(locale).html))).toEqual([
@@ -252,11 +347,18 @@ Voir la facture: https://x.test/i`);
       "€1,200.00, fällig am DATE. Online ansehen.",
       "€1,200.00, échéance le DATE. À consulter en ligne.",
     ]);
+    expect(LANGUAGES.map((locale) => line(creditNoteEmail(locale).html))).toEqual([
+      "-€1,200.00 EUR, for invoice INV-1 (DATE). View it online.",
+      "-€1,200.00, ilgili fatura INV-1 (DATE). Çevrimiçi görüntüleyin.",
+      "-€1,200.00, de la factura INV-1 (DATE). Puede verla en línea.",
+      "-€1,200.00, zur Rechnung INV-1 (DATE). Online ansehen.",
+      "-€1,200.00, sur la facture INV-1 (DATE). À consulter en ligne.",
+    ]);
   });
 
   test("the HTML says the same as the text, in the same language", () => {
     for (const locale of LANGUAGES) {
-      for (const email of [invoiceEmail(locale), quoteEmail(locale)]) {
+      for (const email of [invoiceEmail(locale), creditNoteEmail(locale), quoteEmail(locale)]) {
         expect(htmlLang(email.html)).toBe(locale);
         expect(email.lang).toBe(locale);
         const html = email.html.replaceAll("&#39;", "'");
@@ -368,6 +470,7 @@ Voir la facture: https://x.test/i`);
       });
       for (const { subject, text } of [
         invoiceEmail(locale),
+        creditNoteEmail(locale),
         quoteEmail(locale),
         viewed,
         ...problems,
@@ -436,11 +539,12 @@ describe("whose language it is", () => {
 });
 
 describe("what goes out", () => {
-  test("is what the send dialog shows, for invoices and quotes in every language", async () => {
+  test("is what the send dialog shows, for every document in every language", async () => {
     for (const language of LANGUAGES) {
       const to = customer(language);
       for (const [kind, id] of [
         ["invoices", invoice(to)],
+        ["invoices", creditNote(to)],
         ["quotes", quote(to)],
       ]) {
         const draft = await call("POST", `/${kind}/${id}/email-draft`);
@@ -487,6 +591,28 @@ describe("what goes out", () => {
     const other = invoice(customer("de"));
     await call("POST", `/invoices/${other}/send`, { body: "Sayın Ann, teşekkürler." });
     expect(htmlLang(sent[1].html)).toBe("tr");
+  });
+
+  test("a credit note never takes the text saved for invoices", async () => {
+    updateSettings({
+      invoice_email_subject: "Please pay {{invoice_number}}",
+      invoice_email_body: "Pay {{total}} by {{due_date}}.",
+    });
+    const id = creditNote(customer("de"));
+    const corrected = getInvoice(id)!.reference_invoice_number;
+    const draft = await call("POST", `/invoices/${id}/email-draft`);
+    expect(draft.subject).toBe(`Gutschrift ${draft.number} von Acme`);
+    expect(draft.body).toContain(`- Zur Rechnung: ${corrected} (7. Dez. 2026)`);
+    expect(draft.body).not.toMatch(/Fällig|Pay/);
+    // Typed in the dialog, it goes out as typed.
+    sent.length = 0;
+    await call("POST", `/invoices/${id}/send`, { subject: "Moin", body: "Hier die Gutschrift." });
+    expect(sent[0].subject).toBe("Moin");
+    expect(sent[0].text).toBe("Hier die Gutschrift.");
+    // The invoice still goes out with the saved text.
+    expect((await call("POST", `/invoices/${invoice(customer("de"))}/email-draft`)).body).toBe(
+      "Pay 1.200,00\u00a0€ by 21. Dez. 2026.",
+    );
   });
 
   test("a recurring invoice and an automatic charge send the same text", async () => {

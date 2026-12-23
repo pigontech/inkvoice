@@ -77,7 +77,7 @@ export function plainTextEmailHtml(text: string, lang = workspaceLanguage()): st
   });
 }
 
-/** The words of the bundled invoice and quote emails, with {number} and the like to fill in. */
+/** The words of the bundled invoice, credit note and quote emails, with {number} and the like to fill in. */
 interface DocumentTexts {
   subject: string;
   /** The label above the headline. */
@@ -89,14 +89,16 @@ interface DocumentTexts {
   intro_text?: string;
   total: string;
   number: string;
-  /** The label of the due or valid-until date. */
-  date: string;
+  /** The label of the due or valid-until date, or of the invoice a credit note corrects. */
+  detail: string;
   view: string;
-  /** The line inbox lists show after the subject: the amount, the date and the link. */
-  preheader: { date: string; view: string };
+  /** The line inbox lists show after the subject: the amount, the detail and the link. */
+  preheader: { detail: string; view: string };
 }
 
-const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>> = {
+type DocumentKind = "invoice" | "credit_note" | "quote";
+
+const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
   en: {
     invoice: {
       subject: "Invoice {number} from {from}",
@@ -107,9 +109,22 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro_text: "Please find the details of your invoice:",
       total: "Total",
       number: "Invoice Number",
-      date: "Due Date",
+      detail: "Due Date",
       view: "View invoice",
-      preheader: { date: "due {date}", view: "View it online." },
+      preheader: { detail: "due {detail}", view: "View it online." },
+    },
+    credit_note: {
+      subject: "Credit note {number} from {from}",
+      kind: "Credit note",
+      title: "Credit note {number}",
+      greeting: "Dear {customer},",
+      intro: "Please find the details of your credit note below:",
+      intro_text: "Please find the details of your credit note:",
+      total: "Total",
+      number: "Credit Note Number",
+      detail: "For Invoice",
+      view: "View credit note",
+      preheader: { detail: "for invoice {detail}", view: "View it online." },
     },
     quote: {
       subject: "Quote {number} from {from}",
@@ -120,9 +135,9 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro_text: "Please find the details of your quote:",
       total: "Total",
       number: "Quote Number",
-      date: "Valid Until",
+      detail: "Valid Until",
       view: "View quote",
-      preheader: { date: "valid until {date}", view: "View it online." },
+      preheader: { detail: "valid until {detail}", view: "View it online." },
     },
   },
   tr: {
@@ -134,9 +149,21 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro: "Faturanızın ayrıntıları aşağıdadır:",
       total: "Toplam",
       number: "Fatura numarası",
-      date: "Son ödeme tarihi",
+      detail: "Son ödeme tarihi",
       view: "Faturayı görüntüle",
-      preheader: { date: "son ödeme tarihi {date}", view: "Çevrimiçi görüntüleyin." },
+      preheader: { detail: "son ödeme tarihi {detail}", view: "Çevrimiçi görüntüleyin." },
+    },
+    credit_note: {
+      subject: "{from}: {number} numaralı alacak dekontunuz",
+      kind: "Alacak dekontu",
+      title: "Alacak dekontu {number}",
+      greeting: "Merhaba {customer},",
+      intro: "Alacak dekontunuzun ayrıntıları aşağıdadır:",
+      total: "Toplam",
+      number: "Alacak dekontu numarası",
+      detail: "İlgili fatura",
+      view: "Alacak dekontunu görüntüle",
+      preheader: { detail: "ilgili fatura {detail}", view: "Çevrimiçi görüntüleyin." },
     },
     quote: {
       subject: "{from}: {number} numaralı teklifimiz",
@@ -146,9 +173,9 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro: "Teklifimizin ayrıntıları aşağıdadır:",
       total: "Toplam",
       number: "Teklif numarası",
-      date: "Geçerlilik tarihi",
+      detail: "Geçerlilik tarihi",
       view: "Teklifi görüntüle",
-      preheader: { date: "{date} tarihine kadar geçerli", view: "Çevrimiçi görüntüleyin." },
+      preheader: { detail: "{detail} tarihine kadar geçerli", view: "Çevrimiçi görüntüleyin." },
     },
   },
   de: {
@@ -160,9 +187,21 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro: "nachfolgend finden Sie die Details zu Ihrer Rechnung:",
       total: "Gesamtbetrag",
       number: "Rechnungsnummer",
-      date: "Fällig am",
+      detail: "Fällig am",
       view: "Rechnung ansehen",
-      preheader: { date: "fällig am {date}", view: "Online ansehen." },
+      preheader: { detail: "fällig am {detail}", view: "Online ansehen." },
+    },
+    credit_note: {
+      subject: "Gutschrift {number} von {from}",
+      kind: "Gutschrift",
+      title: "Gutschrift {number}",
+      greeting: "Hallo {customer},",
+      intro: "nachfolgend finden Sie die Details zu Ihrer Gutschrift:",
+      total: "Gesamtbetrag",
+      number: "Gutschriftsnummer",
+      detail: "Zur Rechnung",
+      view: "Gutschrift ansehen",
+      preheader: { detail: "zur Rechnung {detail}", view: "Online ansehen." },
     },
     quote: {
       subject: "Angebot {number} von {from}",
@@ -172,9 +211,9 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro: "nachfolgend finden Sie die Details zu unserem Angebot:",
       total: "Gesamtbetrag",
       number: "Angebotsnummer",
-      date: "Gültig bis",
+      detail: "Gültig bis",
       view: "Angebot ansehen",
-      preheader: { date: "gültig bis {date}", view: "Online ansehen." },
+      preheader: { detail: "gültig bis {detail}", view: "Online ansehen." },
     },
   },
   es: {
@@ -186,9 +225,21 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro: "Estos son los datos de su factura:",
       total: "Total",
       number: "Número de factura",
-      date: "Fecha de vencimiento",
+      detail: "Fecha de vencimiento",
       view: "Ver factura",
-      preheader: { date: "con vencimiento el {date}", view: "Puede verla en línea." },
+      preheader: { detail: "con vencimiento el {detail}", view: "Puede verla en línea." },
+    },
+    credit_note: {
+      subject: "Nota de crédito {number} de {from}",
+      kind: "Nota de crédito",
+      title: "Nota de crédito {number}",
+      greeting: "Hola, {customer}:",
+      intro: "Estos son los datos de su nota de crédito:",
+      total: "Total",
+      number: "Número de nota de crédito",
+      detail: "Factura rectificada",
+      view: "Ver nota de crédito",
+      preheader: { detail: "de la factura {detail}", view: "Puede verla en línea." },
     },
     quote: {
       subject: "Presupuesto {number} de {from}",
@@ -198,9 +249,9 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro: "Estos son los datos de nuestro presupuesto:",
       total: "Total",
       number: "Número de presupuesto",
-      date: "Válido hasta",
+      detail: "Válido hasta",
       view: "Ver presupuesto",
-      preheader: { date: "válido hasta el {date}", view: "Puede verlo en línea." },
+      preheader: { detail: "válido hasta el {detail}", view: "Puede verlo en línea." },
     },
   },
   fr: {
@@ -212,9 +263,21 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro: "Voici le détail de votre facture :",
       total: "Total",
       number: "Numéro de facture",
-      date: "Date d'échéance",
+      detail: "Date d'échéance",
       view: "Voir la facture",
-      preheader: { date: "échéance le {date}", view: "À consulter en ligne." },
+      preheader: { detail: "échéance le {detail}", view: "À consulter en ligne." },
+    },
+    credit_note: {
+      subject: "{from} : votre avoir {number}",
+      kind: "Avoir",
+      title: "Avoir {number}",
+      greeting: "Bonjour {customer},",
+      intro: "Voici le détail de votre avoir :",
+      total: "Total",
+      number: "Numéro d'avoir",
+      detail: "Facture concernée",
+      view: "Voir l'avoir",
+      preheader: { detail: "sur la facture {detail}", view: "À consulter en ligne." },
     },
     quote: {
       subject: "{from} : notre devis {number}",
@@ -224,9 +287,9 @@ const DOCUMENT_TEXTS: Record<string, Record<"invoice" | "quote", DocumentTexts>>
       intro: "Voici le détail de notre devis :",
       total: "Total",
       number: "Numéro de devis",
-      date: "Valable jusqu'au",
+      detail: "Valable jusqu'au",
       view: "Voir le devis",
-      preheader: { date: "valable jusqu'au {date}", view: "À consulter en ligne." },
+      preheader: { detail: "valable jusqu'au {detail}", view: "À consulter en ligne." },
     },
   },
 };
@@ -249,8 +312,8 @@ interface DocumentEmail {
   /** Formatted. */
   total: string;
   currency: string;
-  /** The due or valid-until date, formatted. */
-  date: string | null;
+  /** The due or valid-until date, formatted, or the invoice a credit note corrects. */
+  detail: string | null;
   public_url: string | null;
   custom_message?: string;
   from_name: string;
@@ -258,7 +321,7 @@ interface DocumentEmail {
 }
 
 /** The bundled email for a document: greeting, the total with its details, and a link. */
-function documentEmail(kind: "invoice" | "quote", lang: string, e: DocumentEmail): RenderedEmail {
+function documentEmail(kind: DocumentKind, lang: string, e: DocumentEmail): RenderedEmail {
   const L = DOCUMENT_TEXTS[lang][kind];
   const title = fill(L.title, { number: e.number });
   const greeting = greet(L.greeting, e.customer_name, lang);
@@ -270,7 +333,7 @@ function documentEmail(kind: "invoice" | "quote", lang: string, e: DocumentEmail
   const rows: Array<{ label: string; value: string; mono?: boolean }> = [
     { label: L.number, value: e.number, mono: true },
   ];
-  if (e.date) rows.push({ label: L.date, value: e.date });
+  if (e.detail) rows.push({ label: L.detail, value: e.detail });
   const body = [
     eyebrow(esc(L.kind)),
     heading(esc(title)),
@@ -286,11 +349,11 @@ function documentEmail(kind: "invoice" | "quote", lang: string, e: DocumentEmail
     ),
     button(esc(L.view), e.public_url, { top: 0, space: 8 }),
   ].join("");
-  const date = e.date ? `, ${fill(L.preheader.date, { date: e.date })}` : "";
+  const detail = e.detail ? `, ${fill(L.preheader.detail, { detail: e.detail })}` : "";
   const html = emailDocument({
     lang,
     title,
-    preheader: `${amount}${date}.${e.public_url ? ` ${L.preheader.view}` : ""}`,
+    preheader: `${amount}${detail}.${e.public_url ? ` ${L.preheader.view}` : ""}`,
     header: businessHeader(esc(e.from_name)),
     body,
     footer: businessFooter(e.footer),
@@ -404,9 +467,30 @@ export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): CustomerEmail {
     ...ctx,
     ...frame,
     number: ctx.invoice_number,
-    date: ctx.due_date,
+    detail: ctx.due_date,
   });
   return withSavedTemplate("invoice", lang, bundled, templateValues(ctx, frame));
+}
+
+interface CreditNoteEmailContext extends Omit<InvoiceEmailContext, "invoice_number" | "due_date"> {
+  credit_note_number: string;
+  /** The number and date of the invoice it corrects, null when it names none. */
+  corrected_invoice: string | null;
+}
+
+/**
+ * Render a credit note's delivery email. It is always the bundled one: the
+ * text saved under Settings > Email is written for invoices, and asks for money.
+ */
+export function creditNoteDeliveryEmail(ctx: CreditNoteEmailContext): CustomerEmail {
+  const lang = emailLanguage(ctx.locale);
+  const email = documentEmail("credit_note", lang, {
+    ...ctx,
+    ...businessFrame(ctx.company_name),
+    number: ctx.credit_note_number,
+    detail: ctx.corrected_invoice,
+  });
+  return { ...email, lang };
 }
 
 interface QuoteEmailContext {
@@ -435,7 +519,7 @@ export function quoteDeliveryEmail(ctx: QuoteEmailContext): CustomerEmail {
     ...ctx,
     ...frame,
     number: ctx.quote_number,
-    date: ctx.valid_until,
+    detail: ctx.valid_until,
   });
   return withSavedTemplate("quote", lang, bundled, templateValues(ctx, frame));
 }
@@ -991,12 +1075,12 @@ export function builtInEmailTemplates(
   const invoice = documentEmail("invoice", lang, {
     ...shared,
     number: "{{invoice_number}}",
-    date: "{{due_date}}",
+    detail: "{{due_date}}",
   });
   const quote = documentEmail("quote", lang, {
     ...shared,
     number: "{{quote_number}}",
-    date: "{{valid_until}}",
+    detail: "{{valid_until}}",
   });
   const payment = bundledPaymentEmail(lang, {
     ...shared,
