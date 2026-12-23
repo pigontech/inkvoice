@@ -581,6 +581,7 @@ export default function InvoiceView({ onBack }: Props) {
                   )}
                 {isOpen &&
                   invoice.type !== "credit_note" &&
+                  invoice.open_amount > 0 &&
                   !invoice.disputed_at &&
                   can("invoices", "update") && (
                     <DropdownMenuItem onClick={() => setDisputeOpen(true)}>

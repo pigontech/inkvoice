@@ -30,6 +30,7 @@ export function disputeInvoice(id: string, note: string | null, by: PaidBy): Inv
       "Only sent, partially paid or overdue invoices can be marked as disputed",
     );
   }
+  if (invoice.open_amount <= 0) throw new HttpError(400, "Nothing is open on this invoice");
   getDb().run(
     `UPDATE invoices SET disputed_at = COALESCE(disputed_at, ?), dispute_note = ?,
        updated_at = datetime('now') WHERE id = ?`,

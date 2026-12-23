@@ -261,7 +261,10 @@ describe("the mark", () => {
     const note = createCreditNote(open);
     if (!note.success) throw new Error(note.error);
     finaliseForSending(note.data.id);
+    // Credited in full, it is still sent, with nothing left to contest.
+    expect(getInvoice(open)).toMatchObject({ status: "sent", open_amount: 0 });
     for (const [id, status] of [
+      [open, 400],
       [draft, 400],
       [paid, 400],
       [voided, 400],
