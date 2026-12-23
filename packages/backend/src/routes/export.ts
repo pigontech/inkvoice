@@ -339,8 +339,17 @@ exportRoutes.post("/restore", restoreAvailable, restoreFormLimit, async (c) => {
   }
 });
 
-/** The highest migration an uploaded database says it has; 0 when it says none. */
-function schemaVersion(incoming: Database): number {
+type SchemaRow = { type: string; name: string; sql: string | null };
+
+const isVirtual = (row: SchemaRow) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(row.sql ?? "");
+
+/**
+ * The highest migration an uploaded database says it has; 0 when it says none.
+ * Only a plain table is asked: reading a view or a virtual table runs it.
+ */
+function schemaVersion(incoming: Database, objects: SchemaRow[]): number {
+  const table = objects.find((row) => row.name === "schema_migrations");
+  if (table?.type !== "table" || isVirtual(table)) return 0;
   try {
     const row = incoming.query("SELECT MAX(version) AS version FROM schema_migrations").get();
     return Number((row as { version: unknown }).version) || 0;
@@ -357,17 +366,15 @@ function schemaVersion(incoming: Database): number {
  * come along. Plain tables and indexes hold data and are fine.
  */
 function unexpectedSchemaObjects(incoming: Database, live: Database): string[] {
-  type Row = { type: string; name: string; sql: string | null };
   const listing = "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'";
-  const key = (row: Row) => JSON.stringify([row.type, row.name, row.sql]);
-  const known = new Set((live.query(listing).all() as Row[]).map(key));
+  const key = (row: SchemaRow) => JSON.stringify([row.type, row.name, row.sql]);
+  const known = new Set((live.query(listing).all() as SchemaRow[]).map(key));
+  const rows = incoming.query(listing).all() as SchemaRow[];
   // An older backup has the triggers of its time. runMigrations replaces them.
-  const then = schemaAtVersion(schemaVersion(incoming));
-  for (const row of then.query(listing).all() as Row[]) known.add(key(row));
+  const then = schemaAtVersion(schemaVersion(incoming, rows));
+  for (const row of then.query(listing).all() as SchemaRow[]) known.add(key(row));
   then.close();
 
-  const isVirtual = (row: Row) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(row.sql ?? "");
-  const rows = incoming.query(listing).all() as Row[];
   const virtualNames = rows.filter(isVirtual).map((r) => r.name);
   const foreign: string[] = [];
   for (const row of rows) {

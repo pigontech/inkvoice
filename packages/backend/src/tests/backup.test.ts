@@ -398,6 +398,23 @@ describe("POST /export/restore", () => {
     );
   });
 
+  // Only the refusal says whether it was read: with the 46 it holds, the old
+  // search trigger next to it counts as the app's own.
+  test.each([
+    ["view", "CREATE VIEW schema_migrations AS SELECT 46 AS version"],
+    ["table", "CREATE VIRTUAL TABLE schema_migrations USING fts5(version)"],
+  ])("does not read the version of a backup from a %s that would run", async (type, sql) => {
+    const older = olderDatabase(46);
+    older.exec(`DROP TABLE schema_migrations; ${sql};`);
+    if (type === "table") older.exec("INSERT INTO schema_migrations VALUES (46)");
+    const res = await upload(older.serialize());
+    older.close();
+    expect(res.status).toBe(400);
+    const { error } = (await res.json()) as { error: string };
+    expect(error).toContain(`${type} schema_migrations`);
+    expect(error).toContain("trigger customers_fts_update");
+  });
+
   test.each([
     ["the file as the body", upload],
     ["a form", uploadForm],
