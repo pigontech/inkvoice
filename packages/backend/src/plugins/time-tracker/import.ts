@@ -1,0 +1,410 @@
+// Import of time entries from the CSV another time tracker exports: Harvest's
+// detailed time report ("Export all time") and FreshBooks' Time Entry Details.
+// Both keep a day and a number of hours and no start times, so an entry comes
+// in with its day (entry_day). Customers and projects are matched by name and
+// created when they are missing. The same file can be imported twice: entries
+// that are there already are skipped.
+
+import { getDb } from "../../database/connection";
+import { createCustomer } from "../../services/customer.service";
+import { newDocumentCurrency } from "../../services/exchange-rate.service";
+import { detectDateOrder, parseAmount, parseDate } from "../../services/invoice-import.service";
+import { getAllSettings } from "../../services/settings.service";
+import { suggestMapping } from "../../utils/csv-mapping";
+import { currencyCode } from "../../utils/currency-code";
+import { createProject, startOfDayEntry } from "./service";
+
+export const TIME_IMPORT_FIELDS = [
+  "date",
+  "hours",
+  "client",
+  "project",
+  "task",
+  "notes",
+  "billable",
+  "invoiced",
+  "status",
+  "rate",
+  "currency",
+  "first_name",
+  "last_name",
+  "person",
+  "email",
+] as const;
+export type TimeImportField = (typeof TIME_IMPORT_FIELDS)[number];
+
+export const REQUIRED_TIME_IMPORT_FIELDS: TimeImportField[] = ["date", "hours"];
+
+const HEADER_ALIASES: Record<TimeImportField, string[]> = {
+  date: ["date", "day", "spent date", "start date"],
+  hours: ["hours", "duration", "time", "hours decimal", "duration decimal", "duration h"],
+  client: ["client", "client name", "customer", "customer name", "company"],
+  project: ["project", "project name"],
+  task: ["task", "service", "task name", "service name"],
+  notes: ["notes", "note", "description"],
+  billable: ["billable"],
+  invoiced: ["invoiced", "billed"],
+  status: ["status"],
+  rate: ["billable rate", "hourly rate", "rate"],
+  currency: ["currency", "currency code"],
+  first_name: ["first name"],
+  last_name: ["last name"],
+  person: ["team member", "user", "person", "member"],
+  email: ["email", "user email", "e mail"],
+};
+
+export function suggestTimeImportMapping(headers: string[]): Record<string, TimeImportField> {
+  return suggestMapping(headers, HEADER_ALIASES);
+}
+
+/** The project of an entry whose file names no client and no project. */
+const NO_PROJECT = "Internal";
+
+/** FreshBooks' client for a business's own work: "Internal (Your Business Name)". */
+const INTERNAL_CLIENT = /^internal(\s*\(.*\))?$/i;
+
+const MAX_HOURS = 1000;
+
+/**
+ * Hours as exported: "1.5", "1,5", "1:30", "1h 30m", "45m", "1.234,5". A single
+ * comma or dot is always the decimal sign: no entry has 1250 hours.
+ */
+export function parseHours(raw: string | undefined): number | null {
+  const s = (raw ?? "").trim().toLowerCase();
+  if (!s) return null;
+  let m = s.match(/^(\d+):([0-5]\d)(?::([0-5]\d))?$/);
+  if (m) return +m[1] + +m[2] / 60 + +(m[3] ?? 0) / 3600;
+  m = s.match(/^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?$/);
+  if (m && (m[1] || m[2])) return +(m[1] ?? 0) + +(m[2] ?? 0) / 60;
+  if (/^-?\d*[.,]\d+$/.test(s)) return Number(s.replace(",", "."));
+  return parseAmount(s);
+}
+
+/** Yes or no as exported; null when the cell says neither. */
+function parseFlag(raw: string | undefined): boolean | null {
+  const s = (raw ?? "").trim().toLowerCase();
+  if (/^(yes|y|true|1|x)$/.test(s)) return true;
+  if (/^(no|n|false|0)$/.test(s)) return false;
+  return null;
+}
+
+type Row = Partial<Record<TimeImportField, string>>;
+
+interface PlannedEntry {
+  day: string;
+  seconds: number;
+  /** Name of the client, "" for none. */
+  client: string;
+  project: string;
+  description: string | null;
+  person: string;
+  billable: boolean;
+  invoiced: boolean;
+  rate: number | null;
+  currency: string | null;
+}
+
+export interface TimeImportPerson {
+  /** The name in the file, "" when it names nobody. */
+  name: string;
+  entries: number;
+  /** The account with this name or email address. */
+  user_id: string | null;
+}
+
+export interface TimeImportPlan {
+  entries: PlannedEntry[];
+  people: TimeImportPerson[];
+  /** Rows with no time on them. */
+  skipped_empty: number;
+  errors: { row: number; reason: string }[];
+}
+
+const key = (name: string) => name.trim().toLowerCase();
+
+/** Reads the file, without looking at what is in Inkvoice already. */
+export function planTimeImport(
+  headers: string[],
+  rows: string[][],
+  mapping: Record<string, TimeImportField>,
+): TimeImportPlan {
+  const records = rows.map((cells) => {
+    const data: Row = {};
+    headers.forEach((_, col) => {
+      const field = mapping[String(col)];
+      const value = (cells[col] ?? "").trim();
+      if (field && value && data[field] === undefined) data[field] = value;
+    });
+    return data;
+  });
+  const order = detectDateOrder(
+    records.map((r) => r.date ?? ""),
+    getAllSettings().date_format,
+  );
+
+  const plan: TimeImportPlan = { entries: [], people: [], skipped_empty: 0, errors: [] };
+  const people = new Map<string, { name: string; entries: number; email: string | null }>();
+  for (const [i, r] of records.entries()) {
+    // A line of totals names no day.
+    if (!r.date && !(r.project || r.client || r.task || r.notes)) continue;
+    const fail = (reason: string) => plan.errors.push({ row: i + 2, reason });
+    const day = parseDate(r.date, order);
+    if (!day) {
+      fail(r.date ? `Unreadable date "${r.date}"` : "Missing date");
+      continue;
+    }
+    const hours = r.hours ? parseHours(r.hours) : 0;
+    if (hours === null || hours < 0 || hours > MAX_HOURS) {
+      fail(`${hours === null ? "Unreadable hours" : "Hours out of range:"} "${r.hours}"`);
+      continue;
+    }
+    const seconds = Math.round(hours * 3600);
+    if (seconds === 0) {
+      plan.skipped_empty++;
+      continue;
+    }
+
+    const status = key(r.status ?? "");
+    const nonBillable = /non[- ]?billable|unbillable/.test(status);
+    const billable = parseFlag(r.billable) ?? !nonBillable;
+    const invoiced = parseFlag(r.invoiced) ?? (/^(billed|invoiced|paid)$/.test(status) || false);
+    const client = INTERNAL_CLIENT.test(r.client ?? "") ? "" : (r.client ?? "");
+    const person =
+      [r.first_name, r.last_name].filter(Boolean).join(" ") || r.person || r.email || "";
+    const seen = people.get(key(person));
+    if (seen) {
+      seen.entries++;
+      seen.email ??= r.email ?? null;
+    } else people.set(key(person), { name: person, entries: 1, email: r.email ?? null });
+
+    plan.entries.push({
+      day,
+      seconds,
+      client,
+      project: r.project || client || NO_PROJECT,
+      description: [r.task, r.notes].filter(Boolean).join(": ") || null,
+      person,
+      billable,
+      invoiced,
+      rate: parseAmount(r.rate),
+      currency: currencyCode(r.currency),
+    });
+  }
+
+  const users = getDb().query("SELECT id, username, email, display_name FROM users").all() as {
+    id: string;
+    username: string;
+    email: string | null;
+    display_name: string | null;
+  }[];
+  for (const p of people.values()) {
+    const is = (value: string | null, wanted: string | null) =>
+      !!value && !!wanted && key(value) === key(wanted);
+    const user =
+      users.find((u) => is(u.email, p.email)) ??
+      users.find((u) => is(u.display_name, p.name) || is(u.username, p.name));
+    plan.people.push({ name: p.name, entries: p.entries, user_id: user?.id ?? null });
+  }
+  return plan;
+}
+
+export interface TimeImportResult {
+  created: number;
+  /** Hours of the entries that are new, which should be the file's own total. */
+  hours: number;
+  new_customers: number;
+  new_projects: number;
+  /** Entries that are in Inkvoice already. */
+  skipped_existing: number;
+  /** Customers whose invoices are in another currency than their rates in the file. */
+  other_currency: string[];
+}
+
+/** The rate most of a project's billable entries have, for the time tracked from now on. */
+function usualRate(entries: PlannedEntry[]): number | null {
+  const counts = new Map<number, number>();
+  for (const e of entries) {
+    if (e.billable && e.rate) counts.set(e.rate, (counts.get(e.rate) ?? 0) + 1);
+  }
+  let best: number | null = null;
+  for (const [rate, n] of counts) if (best === null || n > counts.get(best)!) best = rate;
+  return best;
+}
+
+/** The dry run went through; its writes are taken back. */
+class DryRun extends Error {}
+
+/**
+ * Writes the plan, all of it or nothing. `people` gives the account of each
+ * name in the file; a name without one gets `fallbackUser`. A dry run does the
+ * same and takes it back, so it counts what the import will do.
+ */
+export function runTimeImport(
+  plan: TimeImportPlan,
+  opts: { people: Record<string, string>; fallbackUser: string; dryRun: boolean },
+): TimeImportResult {
+  const db = getDb();
+  const out: TimeImportResult = {
+    created: 0,
+    hours: 0,
+    new_customers: 0,
+    new_projects: 0,
+    skipped_existing: 0,
+    other_currency: [],
+  };
+  const userIds = new Set(
+    (db.query("SELECT id FROM users").all() as { id: string }[]).map((u) => u.id),
+  );
+  const owners = new Map<string, string>();
+  for (const p of plan.people) {
+    const chosen = opts.people[p.name] ?? p.user_id;
+    owners.set(p.name, chosen && userIds.has(chosen) ? chosen : opts.fallbackUser);
+  }
+
+  const run = db.transaction(() => {
+    const customers = new Map<string, string>();
+    for (const c of db.query("SELECT id, name FROM customers ORDER BY created_at, rowid").all() as {
+      id: string;
+      name: string;
+    }[]) {
+      if (!customers.has(key(c.name))) customers.set(key(c.name), c.id);
+    }
+    const projects = new Map<string, { id: string; rate: number | null }>();
+    const projectKey = (name: string, customer: string | null) =>
+      JSON.stringify([key(name), customer]);
+    for (const p of db
+      .query("SELECT id, name, customer_id, default_rate FROM tt_projects ORDER BY rowid")
+      .all() as {
+      id: string;
+      name: string;
+      customer_id: string | null;
+      default_rate: number | null;
+    }[]) {
+      const k = projectKey(p.name, p.customer_id);
+      if (!projects.has(k)) projects.set(k, { id: p.id, rate: p.default_rate });
+    }
+
+    // Everything about one project at a time.
+    const groups = new Map<string, PlannedEntry[]>();
+    for (const e of plan.entries) {
+      const k = JSON.stringify([key(e.client), key(e.project)]);
+      const list = groups.get(k);
+      if (list) list.push(e);
+      else groups.set(k, [e]);
+    }
+
+    const existing = db.prepare(
+      `SELECT entry_day, user_id, duration_seconds, description
+         FROM tt_time_entries WHERE project_id = ? AND entry_day IS NOT NULL`,
+    );
+    const insert = db.prepare(
+      `INSERT INTO tt_time_entries
+         (id, project_id, description, started_at, ended_at, duration_seconds, entry_day, rate,
+          billable, is_billed, user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+
+    for (const entries of groups.values()) {
+      const { client, project: name } = entries[0];
+      let customerId: string | null = null;
+      if (client) {
+        const found = customers.get(key(client));
+        if (found) customerId = found;
+        else {
+          const currency = entries.find((e) => e.currency)?.currency;
+          customerId = createCustomer({ name: client, currency: currency ?? undefined }).id;
+          customers.set(key(client), customerId);
+          out.new_customers++;
+        }
+      }
+
+      const k = projectKey(name, customerId);
+      let project = projects.get(k);
+      if (!project) {
+        const rate = usualRate(entries);
+        project = {
+          id: createProject({
+            name,
+            customer_id: customerId,
+            default_rate: rate,
+            billable: entries.some((e) => e.billable),
+          }).id,
+          rate,
+        };
+        projects.set(k, project);
+        out.new_projects++;
+      }
+
+      if (customerId && entries.some((e) => e.rate && e.currency)) {
+        const invoiceCurrency = newDocumentCurrency(customerId);
+        if (
+          entries.some((e) => e.rate && e.currency && e.currency !== invoiceCurrency) &&
+          !out.other_currency.includes(client)
+        ) {
+          out.other_currency.push(client);
+        }
+      }
+
+      // How often each entry is there already: a file may hold the same entry
+      // twice, and then both of them count.
+      const entryKey = (day: string, user: string, seconds: number, text: string | null) =>
+        JSON.stringify([day, user, seconds, text ?? ""]);
+      const present = new Map<string, number>();
+      for (const row of existing.all(project.id) as {
+        entry_day: string;
+        user_id: string;
+        duration_seconds: number;
+        description: string | null;
+      }[]) {
+        const id = entryKey(row.entry_day, row.user_id, row.duration_seconds, row.description);
+        present.set(id, (present.get(id) ?? 0) + 1);
+      }
+
+      // An entry without a rate follows its project's, now and when that
+      // changes. Billable time the file gives no rate, next to time that has
+      // one, was worth nothing there and stays that way.
+      const hasRates = entries.some((e) => e.rate);
+      const rateOf = (e: PlannedEntry, projectRate: number | null) => {
+        if (e.rate) return e.rate;
+        const free = hasRates || (e.rate === 0 && projectRate !== null);
+        return e.billable && free ? 0 : null;
+      };
+
+      for (const e of entries) {
+        const user = owners.get(e.person) ?? opts.fallbackUser;
+        const id = entryKey(e.day, user, e.seconds, e.description);
+        const there = present.get(id) ?? 0;
+        if (there > 0) {
+          present.set(id, there - 1);
+          out.skipped_existing++;
+          continue;
+        }
+        const start = startOfDayEntry(e.day);
+        insert.run(
+          crypto.randomUUID().replace(/-/g, ""),
+          project.id,
+          e.description,
+          start,
+          new Date(Date.parse(start) + e.seconds * 1000).toISOString(),
+          e.seconds,
+          e.day,
+          rateOf(e, project.rate),
+          e.billable ? 1 : 0,
+          e.invoiced ? 1 : 0,
+          user,
+        );
+        out.created++;
+        out.hours += e.seconds / 3600;
+      }
+    }
+    if (opts.dryRun) throw new DryRun();
+  });
+
+  try {
+    run();
+  } catch (err) {
+    if (!(err instanceof DryRun)) throw err;
+  }
+  out.hours = Math.round(out.hours * 100) / 100;
+  return out;
+}

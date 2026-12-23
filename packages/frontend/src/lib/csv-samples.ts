@@ -1,4 +1,4 @@
-export type CsvImportResource = "customers" | "products" | "expenses" | "invoices";
+export type CsvImportResource = "customers" | "products" | "expenses" | "invoices" | "time";
 
 /**
  * Example files for the CSV imports. The headers are the field names the
@@ -127,6 +127,11 @@ const SAMPLES: Record<CsvImportResource, string[][]> = {
       "0",
       "Thank you for your business",
     ],
+  ],
+  time: [
+    ["date", "hours", "client", "project", "task", "notes", "billable", "rate", "person"],
+    ["2026-01-12", "2.5", "Example Studio LLC", "Website", "Design", "Home page", "yes", "95", ""],
+    ["2026-01-13", "1:30", "Example Studio LLC", "Website", "Support", "", "no", "", ""],
   ],
 };
 

@@ -30,7 +30,7 @@ function parse(text: string): string[][] {
 }
 
 describe("sample CSV files", () => {
-  for (const resource of ["customers", "products", "expenses", "invoices"] as const) {
+  for (const resource of ["customers", "products", "expenses", "invoices", "time"] as const) {
     test(`${resource}: every row has a cell for each header`, () => {
       const [header, ...rows] = parse(sampleCsv(resource));
       expect(rows.length).toBeGreaterThan(0);

@@ -456,9 +456,11 @@ Export your invoice list as a CSV file from the Invoices page. The export includ
 
 **Invoices → Import** brings in your invoice history as CSV from another invoicing app, such as Harvest, FreshBooks or Invoice Ninja.
 
-1. Export your invoices from the other app as CSV. In Invoice Ninja v5, use **Reports → Invoice** (or **Invoice Item** for line items) and **Export**. In Harvest, use **Invoices → Report → Export invoices to CSV** (or **Export line items to CSV**). Wave has no invoice CSV export of its own; its Wave Connect add-on can download invoices to a Google Sheet, which you can save as CSV.
+1. Export your invoices from the other app as CSV. In Invoice Ninja v5, use **Reports → Invoice** (or **Invoice Item** for line items) and **Export**. Wave has no invoice CSV export of its own; its Wave Connect add-on can download invoices to a Google Sheet, which you can save as CSV.
 2. Drop the file on the import dialog, or click to choose it. Inkvoice suggests which column is which (Invoice Ninja's column names are recognised exactly); check the matches. The invoice number, customer name and issue date are required.
 3. Preview the import. It lists any rows it can't use and why, how many customers it will create and how many invoices already exist.
+
+Coming from Harvest or FreshBooks? Pick the app in the dialog, and it says where to find the export. For Harvest, drop the invoice report and the line items together. Customers and [time entries](/features/plugins#time-tracking) have the same choice. See [Migrate from Harvest](/guide/migrate-from-harvest) and [Migrate from FreshBooks](/guide/migrate-from-freshbooks).
 
 Coming from Crater or InvoiceShelf? Pick **Crater or InvoiceShelf backup** in the same dialog and drop the app's backup zip. It brings line items, payments, quotes, recurring invoices and expenses too, and checks the totals before it saves anything. See [Migrate from Crater](/guide/migrate-from-crater).
 
@@ -472,5 +474,7 @@ How the import works:
 - **Customers are matched by name**, ignoring case, and created when missing.
 - **Invoices without a currency** in the file get the customer's, or your workspace's when the customer has none.
 - **Safe to repeat.** An invoice number that already exists is skipped.
-- **Totals are checked.** An invoice whose line items don't add up to the total in the file is not imported and is listed with both amounts. Credit notes (negative amounts) are not imported.
+- **Totals are checked.** An invoice whose line items don't add up to the total in the file is not imported and is listed with both amounts. Credit notes (a negative total) are not imported, while a single negative line, such as a discount, is.
+- **Closed without the money.** When the file has a balance column and an invoice shows a balance of 0 but was not paid in full, what is open is [written off](#writing-off) as a bad debt. The preview lists those invoices.
+- **Partly paid without an amount.** When the file only says that an invoice is partly paid, it comes in as unpaid and the preview lists its number, so you can record the payment.
 - Amounts may use either decimal separator (`1,234.50` or `1.234,50`). For dates like `03/04/2026`, the day/month order is read from the file, or from your date format setting when every date in the file is ambiguous.

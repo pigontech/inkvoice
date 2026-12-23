@@ -157,4 +157,17 @@ export const timeTrackerMigrations: PluginMigration[] = [
       `);
     },
   },
+  {
+    // An entry typed in for a day, or imported from an app that keeps no
+    // times, has a day and no start time. Its start is noon UTC, so that
+    // everything that sorts and filters by it keeps working, and this column
+    // says which day it belongs to in every time zone.
+    version: 4,
+    name: "entries_with_a_day_only",
+    up: (db) => {
+      const columns = db.query("PRAGMA table_info(tt_time_entries)").all() as { name: string }[];
+      if (columns.some((column) => column.name === "entry_day")) return;
+      db.exec("ALTER TABLE tt_time_entries ADD COLUMN entry_day TEXT");
+    },
+  },
 ];

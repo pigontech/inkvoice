@@ -34,6 +34,8 @@ export default defineConfig({
           { text: "Deployment", link: "/guide/deployment" },
           { text: "Moving from Cloud", link: "/guide/move-from-cloud" },
           { text: "Migrate from Crater", link: "/guide/migrate-from-crater" },
+          { text: "Migrate from Harvest", link: "/guide/migrate-from-harvest" },
+          { text: "Migrate from FreshBooks", link: "/guide/migrate-from-freshbooks" },
         ],
       },
       {

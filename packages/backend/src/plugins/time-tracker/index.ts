@@ -9,7 +9,15 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requireApiScope } from "../../middleware/api-token-scope";
 import { requirePermission } from "../../middleware/auth";
+import { parseCsv } from "../../utils/csv-parser";
 import { registerBackendPlugin } from "../registry";
+import {
+  planTimeImport,
+  REQUIRED_TIME_IMPORT_FIELDS,
+  runTimeImport,
+  suggestTimeImportMapping,
+  TIME_IMPORT_FIELDS,
+} from "./import";
 import { timeTrackerMigrations } from "./migrations";
 import * as svc from "./service";
 
@@ -73,9 +81,11 @@ routes.delete("/projects/:id", (c) => {
 const entrySchema = z.object({
   project_id: z.string().min(1),
   description: z.string().nullable().optional(),
-  started_at: z.string().min(1),
+  // The start, or the day (YYYY-MM-DD) of an entry without one.
+  started_at: z.string().min(1).optional(),
   ended_at: z.string().nullable().optional(),
   duration_seconds: z.number().int().nonnegative().nullable().optional(),
+  entry_day: z.iso.date().nullable().optional(),
   rate: z.number().nonnegative().nullable().optional(),
   billable: z.boolean().optional(),
 });
@@ -200,6 +210,85 @@ routes.post(
     return c.json(ok(result), 201);
   },
 );
+
+// --- Import from another time tracker ---------------------------------------
+
+// The same two steps as the core CSV imports: a preview with a suggested
+// mapping, and the import, dry run first. Admins only: it writes entries for
+// everybody, and projects. It creates customers too, so an API token with
+// scopes needs that one.
+
+// The body carries the file as JSON text, under the 10 MB every request has.
+const MAX_IMPORT_CHARS = 8_000_000;
+
+const importSchema = z.object({
+  csv: z.string().min(1).max(MAX_IMPORT_CHARS),
+  mapping: z.record(z.string(), z.enum(TIME_IMPORT_FIELDS)),
+  /** Name in the file to the id of the account that gets the entries. */
+  people: z.record(z.string(), z.string()).default({}),
+  dry_run: z.boolean().default(false),
+});
+
+routes.post("/import/preview", async (c) => {
+  if (!isAdmin(c)) return c.json({ success: false, error: "Forbidden" }, 403);
+  const file = (await c.req.parseBody()).csv;
+  if (!(file instanceof File)) {
+    return c.json({ success: false, error: "No CSV file provided" }, 400);
+  }
+  if (file.size > MAX_IMPORT_CHARS) {
+    return c.json(
+      { success: false, error: "CSV file too large (max 8MB). Export a shorter period at a time." },
+      400,
+    );
+  }
+  const parsed = parseCsv(await file.text());
+  if (parsed.headers.length === 0) {
+    return c.json({ success: false, error: "CSV has no header row" }, 400);
+  }
+  return c.json(
+    ok({
+      headers: parsed.headers,
+      sample_rows: parsed.rows.slice(0, 5),
+      total_rows: parsed.rows.length,
+      suggested_mapping: suggestTimeImportMapping(parsed.headers),
+      available_fields: TIME_IMPORT_FIELDS,
+    }),
+  );
+});
+
+routes.post("/import", requireApiScope("customers", "write"), async (c) => {
+  if (!isAdmin(c)) return c.json({ success: false, error: "Forbidden" }, 403);
+  const parsed = importSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, error: "Invalid import" }, 400);
+  const mapped = new Set(Object.values(parsed.data.mapping));
+  const missing = REQUIRED_TIME_IMPORT_FIELDS.filter((f) => !mapped.has(f));
+  if (missing.length > 0) {
+    return c.json(
+      { success: false, error: `Mapping must include ${missing.map((f) => `'${f}'`).join(", ")}` },
+      400,
+    );
+  }
+
+  const csv = parseCsv(parsed.data.csv);
+  const plan = planTimeImport(csv.headers, csv.rows, parsed.data.mapping);
+  const result = runTimeImport(plan, {
+    people: parsed.data.people,
+    fallbackUser: actor(c).userId,
+    dryRun: parsed.data.dry_run,
+  });
+  const { created, new_customers, ...rest } = result;
+  const report = {
+    ...rest,
+    new_customers,
+    skipped_empty: plan.skipped_empty,
+    people: plan.people,
+    errors: plan.errors,
+  };
+  if (parsed.data.dry_run) return c.json(ok({ dry_run: true, would_create: created, ...report }));
+  return c.json(
+    ok({ created, customers_created: new_customers, failed: plan.errors.length, ...report }),
+  );
+});
 
 registerBackendPlugin({
   id: "time-tracker",

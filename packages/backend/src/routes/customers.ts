@@ -1,8 +1,14 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { requirePermission } from "../middleware/auth";
+import { hasPermission, requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
 import * as customerService from "../services/customer.service";
+import {
+  CUSTOMER_IMPORT_FIELDS,
+  planCustomerImport,
+  runCustomerImport,
+  suggestCustomerImportMapping,
+} from "../services/customer-import.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
 import { renderStatementHtml } from "../services/statement.service";
 import { listSentStatements, sendStatement } from "../services/statement-send.service";
@@ -11,7 +17,7 @@ import type { Customer } from "../types/customer";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
-import { isAddressList, isEmailAddress, MAX_EXTRA_EMAILS } from "../utils/email-address";
+import { isAddressList, MAX_EXTRA_EMAILS } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { customersHaveOwnSequence, numberSequence } from "../utils/invoice-number";
 import { publicOrigin } from "../utils/public-origin";
@@ -284,27 +290,10 @@ const batchSchema = z.object({
  * Splitting the steps keeps the client logic simple and lets us reject
  * malformed files before touching the DB.
  */
-const CUSTOMER_FIELDS = [
-  "name",
-  "contact_person",
-  "email",
-  "extra_emails",
-  "phone",
-  "address_line1",
-  "address_line2",
-  "city",
-  "state",
-  "postal_code",
-  "country",
-  "tax_id",
-  "notes",
-] as const;
-type CustomerField = (typeof CUSTOMER_FIELDS)[number];
-
 const importMappingSchema = z.object({
   csv: z.string().min(1).max(5_000_000),
   /** Map CSV column index → customer field name. Indexes outside the file are ignored. */
-  mapping: z.record(z.string(), z.enum(CUSTOMER_FIELDS)),
+  mapping: z.record(z.string(), z.enum(CUSTOMER_IMPORT_FIELDS)),
   dry_run: z.boolean().default(false),
 });
 
@@ -323,39 +312,14 @@ customers.post("/import/preview", requirePermission("customers", "create"), asyn
     return c.json({ success: false, error: "CSV has no header row" }, 400);
   }
 
-  // Heuristic auto-mapping: if a CSV header matches a known field name (case
-  // / whitespace insensitive), suggest it. The UI uses this as the default.
-  const suggested: Record<string, CustomerField> = {};
-  parsed.headers.forEach((h, i) => {
-    const norm = h.toLowerCase().trim().replace(/\s+/g, "_");
-    for (const f of CUSTOMER_FIELDS) {
-      if (norm === f || norm === f.replace("_", "")) {
-        suggested[String(i)] = f;
-        break;
-      }
-    }
-    // Common aliases
-    if (!suggested[String(i)]) {
-      if (norm === "vat" || norm === "vat_number" || norm === "tax_number") {
-        suggested[String(i)] = "tax_id";
-      } else if (norm === "zip" || norm === "zipcode") {
-        suggested[String(i)] = "postal_code";
-      } else if (norm === "address" || norm === "street") {
-        suggested[String(i)] = "address_line1";
-      } else if (norm === "contact" || norm === "contact_name" || norm === "attention") {
-        suggested[String(i)] = "contact_person";
-      }
-    }
-  });
-
   return c.json({
     success: true,
     data: {
       headers: parsed.headers,
       sample_rows: parsed.rows.slice(0, 5),
       total_rows: parsed.rows.length,
-      suggested_mapping: suggested,
-      available_fields: CUSTOMER_FIELDS,
+      suggested_mapping: suggestCustomerImportMapping(parsed.headers),
+      available_fields: CUSTOMER_IMPORT_FIELDS,
     },
   });
 });
@@ -368,71 +332,42 @@ customers.post("/import", requirePermission("customers", "create"), async (c) =>
     return c.json({ success: false, error: "CSV is empty" }, 400);
   }
 
-  // Resolve mapping: { columnIndex: field } → flat array of field-or-null per column
-  const mappingByIndex: (CustomerField | null)[] = csv.headers.map((_, i) => {
-    return parsed.mapping[String(i)] ?? null;
-  });
-
-  // The "name" field is required for every customer
-  if (!mappingByIndex.includes("name")) {
+  // Every customer needs a name, and a person's can be in two columns.
+  const nameFields = ["name", "first_name", "last_name"];
+  if (!csv.headers.some((_, i) => nameFields.includes(parsed.mapping[String(i)] ?? ""))) {
     return c.json({ success: false, error: "Mapping must include the 'name' field" }, 400);
   }
 
-  const errors: { row: number; reason: string }[] = [];
-  const validRows: Partial<Customer>[] = [];
-
-  csv.rows.forEach((row, idx) => {
-    const customer: Partial<Customer> = {};
-    mappingByIndex.forEach((field, colIdx) => {
-      if (field) {
-        const value = (row[colIdx] ?? "").trim();
-        if (value) (customer as Record<string, string>)[field] = value;
-      }
-    });
-    if (!customer.name) {
-      // Row +2 because header is row 1 and idx is 0-based
-      errors.push({ row: idx + 2, reason: "Missing required field 'name'" });
-      return;
+  const plan = planCustomerImport(csv.headers, csv.rows, parsed.mapping);
+  if (!hasPermission(c.get("user"), "customers", "update")) {
+    for (const { row, name } of plan.update.splice(0)) {
+      plan.errors.push({ row, reason: `${name} is there already, and you cannot edit customers` });
     }
-    if (customer.email && !isEmailAddress(customer.email)) {
-      errors.push({ row: idx + 2, reason: `Invalid email: ${customer.email}` });
-      return;
-    }
-    if (!isAddressList(customer.extra_emails, MAX_EXTRA_EMAILS)) {
-      errors.push({ row: idx + 2, reason: `Invalid extra emails: ${customer.extra_emails}` });
-      return;
-    }
-    validRows.push(customer);
-  });
+  }
 
   if (parsed.dry_run) {
     return c.json({
       success: true,
       data: {
         dry_run: true,
-        would_create: validRows.length,
-        errors,
-        first_preview: validRows.slice(0, 3),
+        would_create: plan.create.length,
+        would_update: plan.update.length,
+        skipped_existing: plan.skipped_existing,
+        errors: plan.errors,
+        first_preview: plan.create.slice(0, 3),
       },
     });
   }
 
-  let created = 0;
-  for (const data of validRows) {
-    try {
-      customerService.createCustomer(data);
-      created++;
-    } catch (err) {
-      errors.push({
-        row: validRows.indexOf(data) + 2,
-        reason: err instanceof Error ? err.message : "Insert failed",
-      });
-    }
-  }
-
+  const done = runCustomerImport(plan);
   return c.json({
     success: true,
-    data: { created, failed: errors.length, errors },
+    data: {
+      ...done,
+      skipped_existing: plan.skipped_existing,
+      failed: plan.errors.length,
+      errors: plan.errors,
+    },
   });
 });
 

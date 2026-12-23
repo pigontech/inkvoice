@@ -1,0 +1,204 @@
+import { getDb } from "../database/connection";
+import type { Customer } from "../types/customer";
+import { countryCode } from "../utils/country";
+import { suggestMapping } from "../utils/csv-mapping";
+import {
+  isAddressList,
+  isEmailAddress,
+  MAX_EXTRA_EMAILS,
+  parseAddressList,
+} from "../utils/email-address";
+import { createCustomer, updateCustomer } from "./customer.service";
+
+// Import of customers from a CSV. Rows of the same company become one customer:
+// Harvest and FreshBooks write one row for each contact, and Harvest keeps the
+// addresses in a second file. A customer that is in Inkvoice already is
+// completed, never overwritten, so a file can be imported twice.
+
+export const CUSTOMER_IMPORT_FIELDS = [
+  "name",
+  "contact_person",
+  "first_name",
+  "last_name",
+  "email",
+  "extra_emails",
+  "phone",
+  "address_line1",
+  "address_line2",
+  "city",
+  "state",
+  "postal_code",
+  "country",
+  "tax_id",
+  "notes",
+] as const;
+export type CustomerImportField = (typeof CUSTOMER_IMPORT_FIELDS)[number];
+
+const HEADER_ALIASES: Record<CustomerImportField, string[]> = {
+  name: ["name", "client name", "organization", "company", "company name", "client", "customer"],
+  contact_person: ["contact person", "contactperson", "contact", "contact name", "attention"],
+  first_name: ["first name"],
+  last_name: ["last name"],
+  email: ["email", "e mail", "email address"],
+  extra_emails: ["extra emails", "extraemails"],
+  phone: ["phone", "office phone", "phone number", "telephone", "mobile phone"],
+  address_line1: ["address line1", "address line 1", "addressline1", "address", "street"],
+  address_line2: ["address line2", "address line 2", "addressline2"],
+  city: ["city"],
+  state: ["state", "province state", "state province", "province"],
+  postal_code: ["postal code", "postalcode", "zip", "zipcode", "zip code", "postcode"],
+  country: ["country"],
+  tax_id: ["tax id", "taxid", "vat", "vat number", "tax number"],
+  notes: ["notes"],
+};
+
+export function suggestCustomerImportMapping(
+  headers: string[],
+): Record<string, CustomerImportField> {
+  return suggestMapping(headers, HEADER_ALIASES);
+}
+
+/** What belongs to the company. Two rows that differ in it are two customers. */
+const COMPANY_FIELDS = [
+  "address_line1",
+  "address_line2",
+  "city",
+  "state",
+  "postal_code",
+  "country",
+  "tax_id",
+] as const;
+/** What belongs to a person there. */
+const CONTACT_FIELDS = ["contact_person", "email", "phone"] as const;
+
+type Fields = Partial<
+  Record<Exclude<CustomerImportField, "first_name" | "last_name">, string | null>
+>;
+
+export interface CustomerImportPlan {
+  create: Fields[];
+  update: { id: string; row: number; name: string; data: Customer }[];
+  /** Customers in Inkvoice the file has nothing to add to. */
+  skipped_existing: number;
+  errors: { row: number; reason: string }[];
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Whether two records can be one customer: nothing they both say differs. */
+function agree(a: Fields, b: Fields, fields: readonly (keyof Fields)[]): boolean {
+  return fields.every((f) => !a[f] || !b[f] || same(a[f], b[f]));
+}
+
+/** One more contact of a company, or the same customer once more. */
+function isSameCustomer(a: Fields, b: Fields): boolean {
+  if (!agree(a, b, COMPANY_FIELDS)) return false;
+  // Without the name of a contact, another email address is another customer.
+  return (!!a.contact_person && !!b.contact_person) || agree(a, b, CONTACT_FIELDS);
+}
+
+/** What `more` adds to a customer. Another contact's address becomes an extra one. */
+function additions(to: Fields, more: Fields): Fields {
+  const out: Fields = {};
+  const sameContact = agree(to, more, CONTACT_FIELDS);
+  for (const f of [...COMPANY_FIELDS, "notes"] as const) if (!to[f] && more[f]) out[f] = more[f];
+  if (sameContact) {
+    for (const f of CONTACT_FIELDS) if (!to[f] && more[f]) out[f] = more[f];
+  }
+  const extras = parseAddressList(to.extra_emails ?? "") ?? [];
+  const known = new Set([to.email ?? out.email ?? "", ...extras].map((a) => a.toLowerCase()));
+  const others = [
+    ...(sameContact || !more.email ? [] : [more.email]),
+    ...(parseAddressList(more.extra_emails ?? "") ?? []),
+  ].filter((a) => !known.has(a.toLowerCase()));
+  if (others.length > 0 && extras.length < MAX_EXTRA_EMAILS) {
+    out.extra_emails = [...extras, ...others].slice(0, MAX_EXTRA_EMAILS).join(", ");
+  }
+  return out;
+}
+
+function readRow(data: Partial<Record<CustomerImportField, string>>): Fields {
+  const { first_name, last_name, ...rest } = data;
+  const out: Fields = rest;
+  const person = [first_name, last_name].filter(Boolean).join(" ");
+  if (!out.name) out.name = person;
+  else if (person && !out.contact_person) out.contact_person = person;
+  // An address in one cell, over several lines.
+  const lines = (out.address_line1 ?? "").split(/\s*\n\s*/).filter(Boolean);
+  if (lines.length > 1 && !out.address_line2) {
+    out.address_line1 = lines[0];
+    out.address_line2 = lines.slice(1).join(", ");
+  }
+  if (out.country) out.country = countryCode(out.country) ?? out.country;
+  return out;
+}
+
+export function planCustomerImport(
+  headers: string[],
+  rows: string[][],
+  mapping: Record<string, CustomerImportField>,
+): CustomerImportPlan {
+  const plan: CustomerImportPlan = { create: [], update: [], skipped_existing: 0, errors: [] };
+  const byName = new Map<string, { row: number; data: Fields }[]>();
+  for (const [i, cells] of rows.entries()) {
+    const data: Partial<Record<CustomerImportField, string>> = {};
+    headers.forEach((_, col) => {
+      const field = mapping[String(col)];
+      // Exports put an apostrophe before what a spreadsheet would run: "'+49 40 1".
+      const value = (cells[col] ?? "").trim().replace(/^'(?=[=+@-])/, "");
+      if (field && value && data[field] === undefined) data[field] = value;
+    });
+    // Row +2 because the header is row 1 and i starts at 0.
+    const fail = (reason: string) => plan.errors.push({ row: i + 2, reason });
+    const customer = readRow(data);
+    if (!customer.name) {
+      fail("Missing required field 'name'");
+      continue;
+    }
+    if (customer.email && !isEmailAddress(customer.email)) {
+      fail(`Invalid email: ${customer.email}`);
+      continue;
+    }
+    if (!isAddressList(customer.extra_emails, MAX_EXTRA_EMAILS)) {
+      fail(`Invalid extra emails: ${customer.extra_emails}`);
+      continue;
+    }
+    const key = customer.name.toLowerCase();
+    const list = byName.get(key) ?? [];
+    byName.set(key, list);
+    const known = list.find((other) => isSameCustomer(other.data, customer));
+    if (known) Object.assign(known.data, additions(known.data, customer));
+    else list.push({ row: i + 2, data: customer });
+  }
+
+  const existing = new Map<string, Customer[]>();
+  for (const c of getDb().query("SELECT * FROM customers ORDER BY created_at, rowid").all()) {
+    const customer = c as Customer;
+    const key = customer.name.toLowerCase();
+    existing.set(key, [...(existing.get(key) ?? []), customer]);
+  }
+  for (const [key, list] of byName) {
+    for (const { row, data } of list) {
+      const found = existing.get(key)?.find((c) => isSameCustomer(c, data));
+      if (!found) {
+        plan.create.push(data);
+        continue;
+      }
+      const added = additions(found, data);
+      if (Object.keys(added).length === 0) plan.skipped_existing++;
+      else {
+        const update = { ...found, ...added } as Customer;
+        plan.update.push({ id: found.id, row, name: found.name, data: update });
+      }
+    }
+  }
+  return plan;
+}
+
+export function runCustomerImport(plan: CustomerImportPlan): { created: number; updated: number } {
+  return getDb().transaction(() => {
+    for (const data of plan.create) createCustomer(data as Partial<Customer>);
+    for (const { id, data } of plan.update) updateCustomer(id, data);
+    return { created: plan.create.length, updated: plan.update.length };
+  })();
+}
