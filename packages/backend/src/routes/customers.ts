@@ -12,6 +12,7 @@ import {
   suggestCustomerImportMapping,
 } from "../services/customer-import.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
+import { dispatchEvent } from "../services/outgoing-webhooks.service";
 import { renderStatementHtml } from "../services/statement.service";
 import { listSentStatements, sendStatement } from "../services/statement-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
@@ -226,6 +227,10 @@ customers.post("/", requirePermission("customers", "create"), async (c) => {
     resource_type: "customer",
     resource_id: customer.id,
     metadata: { customer_name: customer.name },
+  });
+  void dispatchEvent("customer.created", {
+    customer_id: customer.id,
+    customer_name: customer.name,
   });
   return c.json({ success: true, data: customer }, 201);
 });

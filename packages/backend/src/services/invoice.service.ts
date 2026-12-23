@@ -235,7 +235,8 @@ export function markOverdueInvoices(): number {
   const db = getDb();
   const due = db
     .query(
-      `SELECT i.id, i.invoice_number, i.total, i.currency, i.due_date, c.name AS customer_name
+      `SELECT i.id, i.invoice_number, i.total, i.amount_paid, i.currency, i.due_date, i.customer_id,
+              c.name AS customer_name
        FROM invoices i LEFT JOIN customers c ON i.customer_id = c.id
        WHERE i.status IN ('sent', 'partially_paid') AND i.due_date IS NOT NULL
          AND i.due_date < ? AND i.deleted_at IS NULL AND ${OPEN_AMOUNT} > 0`,
@@ -244,8 +245,10 @@ export function markOverdueInvoices(): number {
     id: string;
     invoice_number: string;
     total: number;
+    amount_paid: number;
     currency: string;
     due_date: string;
+    customer_id: string;
     customer_name: string | null;
   }>;
   if (due.length === 0) return 0;
@@ -260,8 +263,10 @@ export function markOverdueInvoices(): number {
       invoice_id: inv.id,
       invoice_number: inv.invoice_number,
       total: inv.total,
+      amount_paid: inv.amount_paid,
       currency: inv.currency,
       due_date: inv.due_date,
+      customer_id: inv.customer_id,
       customer_name: inv.customer_name,
     });
   }

@@ -191,6 +191,17 @@ function formatPayload(
         customer_name?: string;
       };
       message = `:moneybag: Invoice *${inv.invoice_number ?? ""}* paid by *${inv.customer_name ?? ""}*: ${inv.total ?? ""} ${inv.currency ?? ""}`;
+    } else if (event_type === "payment.received") {
+      const p = data as {
+        invoice_number?: string;
+        amount?: number;
+        currency?: string;
+        customer_name?: string;
+      };
+      message = `:moneybag: Payment of ${p.amount ?? ""} ${p.currency ?? ""} received from *${p.customer_name ?? ""}* for invoice *${p.invoice_number ?? ""}*`;
+    } else if (event_type === "customer.created") {
+      const { customer_name } = data as { customer_name?: string };
+      message = `:bust_in_silhouette: New customer *${customer_name ?? ""}*`;
     } else if (event_type === "invoice.sent") {
       const inv = data as { invoice_number?: string; customer_name?: string };
       message = `:envelope: Invoice *${inv.invoice_number ?? ""}* sent to *${inv.customer_name ?? ""}*`;

@@ -16,6 +16,7 @@ import {
   setWebhookDatabaseAccess,
 } from "../services/outgoing-webhooks.service";
 import { runScheduledTasks } from "../services/scheduler";
+import { backgroundDone } from "../utils/background";
 import { resetEnvCache } from "../utils/env";
 import { signToken } from "../utils/jwt";
 import { setAddressResolver } from "../utils/ssrf-protection";
@@ -316,7 +317,7 @@ test("the secret is shown when it is made and never again", async () => {
   const created = await call("POST", "/outgoing-webhooks", {
     name: "Books",
     url: "https://books.test/hook",
-    events: ["invoice.paid"],
+    events: ["payment.received"],
   });
   expect(created.status).toBe(201);
   const { id, secret } = created.data;
@@ -334,4 +335,56 @@ test("the secret is shown when it is made and never again", async () => {
     `sha256=${crypto.createHmac("sha256", renewed.data.secret).update(calls[0].body).digest("hex")}`,
   );
   expect((await call("POST", "/outgoing-webhooks/none/secret")).status).toBe(404);
+});
+
+test("a new customer and each payment are events, a customer's used credit is not", async () => {
+  getDb().run(`UPDATE outgoing_webhooks
+    SET events = '["customer.created","payment.received","invoice.paid"]'`);
+  const customer = (await call("POST", "/customers", { name: "Ada Ltd" })).data;
+  await until(() => calls.length === 1);
+  expect(calls[0]).toMatchObject({
+    event: "customer.created",
+    data: { customer_id: customer.id, customer_name: "Ada Ltd" },
+  });
+  const invoice = (
+    await call("POST", "/invoices", {
+      customer_id: customer.id,
+      issue_date: "2026-12-01",
+      currency: "EUR",
+      items: [{ description: "Work", quantity: 1, unit_price: 100 }],
+    })
+  ).data;
+  await call("POST", `/invoices/${invoice.id}/mark-sent`);
+  const { invoice_number } = (await call("GET", `/invoices/${invoice.id}`)).data;
+  const pay = (amount: number) =>
+    call("POST", `/invoices/${invoice.id}/payments`, { amount, payment_date: "2026-12-05" });
+
+  calls = [];
+  await pay(40);
+  await pay(60);
+  await backgroundDone();
+  expect(calls.map((c) => c.event)).toEqual([
+    "payment.received",
+    "payment.received",
+    "invoice.paid",
+  ]);
+  expect(calls[0].data).toEqual({
+    payment_id: expect.any(String),
+    invoice_id: invoice.id,
+    invoice_number,
+    amount: 40,
+    currency: "EUR",
+    method: expect.any(String),
+    payment_date: "2026-12-05",
+    customer_name: "Ada Ltd",
+    action: "payment.received",
+  });
+
+  const { paymentMade } = await import("../services/payment-follow-up.service");
+  const { data } = await call("GET", `/invoices/${invoice.id}/payments`);
+  calls = [];
+  const payment = { ...data[0], method: "credit" };
+  paymentMade({ invoiceId: invoice.id, payment, settled: false }, {});
+  await backgroundDone();
+  expect(calls).toEqual([]);
 });
