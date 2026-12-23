@@ -5,6 +5,7 @@ import { statementRecipients } from "../utils/email-address";
 import { isEmailConfigured } from "./email.service";
 import { OPEN_AMOUNT, SMALL_DIFFERENCE } from "./open-amount";
 import { advanceDate } from "./recurring.service";
+import { JUST_IMPORTED } from "./reminder.service";
 import { closeInterruptedSends } from "./send-log";
 import { getAllSettings, getSetting, updateSettings } from "./settings.service";
 import { DISCOUNT_DATE } from "./statement.service";
@@ -229,10 +230,17 @@ function pendingCustomers(filter: StatementFilter, period: Period, customerId?: 
   ).filter(hasAddress);
 }
 
+const waitsAfterImport = (customerId: string) =>
+  getDb()
+    .query(`SELECT 1 FROM invoices i WHERE i.customer_id = ? AND ${JUST_IMPORTED} LIMIT 1`)
+    .get(customerId) !== null;
+
 /**
  * Sends the statements that are due. Called on every scheduler run: one that
  * stops early, because of the limits above, `budgetMs` or the mail server,
- * leaves the next run date where it is, and the next call carries on.
+ * leaves the next run date where it is, and the next call carries on. So does
+ * one with customers whose invoices were just imported: they get theirs a day
+ * after the import.
  *
  * The period is the last full one before the latest day the schedule ran on,
  * not before today. So a run that carries on past midnight, or catches up on a
@@ -267,6 +275,7 @@ export async function processAllStatements(
     ) {
       return result;
     }
+    if (waitsAfterImport(id)) continue;
     // Paid, opted out or sent by hand since the list was made.
     if (pendingCustomers(filter, period, id).length === 0) continue;
 

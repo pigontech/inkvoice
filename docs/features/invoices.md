@@ -321,7 +321,7 @@ How the import works:
 
 - **One row per invoice or per line item.** Rows that share an invoice number become one invoice. Without line item columns, each invoice gets one line for its subtotal, with the tax rate worked out from the subtotal and tax.
 - **Numbers, dates and status stay as they were.** Paid and partly paid invoices get a payment for the amount paid, dated on the paid date (or the due date). Cancelled, reversed and written-off invoices are imported as void, drafts as drafts, and everything else as sent, or as overdue when it is past due.
-- **Nothing is sent or charged.** No email goes out, no e-invoice is transmitted, and late fees are never added to imported invoices. Payment reminders still follow your reminder rules for invoices that fall due after the import.
+- **Nothing is sent or charged.** No email goes out, no e-invoice is transmitted, and late fees are never added to imported invoices. Payment reminders and automatic statements that you have switched on leave the imported invoices alone for a day, then follow your settings.
 - **Customers are matched by name**, ignoring case, and created when missing.
 - **Invoices without a currency** in the file get the customer's, or your workspace's when the customer has none.
 - **Safe to repeat.** An invoice number that already exists is skipped.

@@ -251,6 +251,15 @@ export function fillPlaceholders(text: string, values: Record<string, string>): 
   return text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match);
 }
 
+/**
+ * SQL for whether an import brought an invoice `i` within the last day. Only an
+ * import blocks the late fees of an invoice from the start. Automatic mail
+ * passes over it, so that nobody hears of an old invoice before the people who
+ * moved here have looked at what came across.
+ */
+export const JUST_IMPORTED =
+  "(i.late_fee_blocked = 1 AND i.created_at > datetime('now', '-1 day'))";
+
 /** Sends the reminders for invoices that are due today. The ones for quotes are in quote-reminder.service.ts. */
 export async function processAllReminders(): Promise<{ sent: number; errors: number }> {
   if (!(await isEmailConfigured())) return { sent: 0, errors: 0 };
@@ -311,6 +320,7 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
            AND i.deleted_at IS NULL
            AND i.disputed_at IS NULL
            AND i.due_date = ?
+           AND NOT ${JUST_IMPORTED}
            AND ${OPEN_AMOUNT} > 0
            AND (c.email IS NOT NULL OR i.email_to IS NOT NULL)
            ${viewFilter(rule.view_condition)}

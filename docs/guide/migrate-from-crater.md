@@ -60,7 +60,7 @@ If a row would differ, the preview lists each one with the value in the backup a
 
 What the import never does:
 
-- **It sends nothing.** No email goes out, no webhook fires, nobody is charged, and no late fees are added to imported invoices.
+- **It sends nothing.** No email goes out, no webhook fires, nobody is charged, and no late fees are added to imported invoices. Payment reminders and automatic statements that you have switched on leave the imported invoices alone for a day, then follow your settings.
 - **It brings no users or logins across.** Add your team in **Users**.
 - **It does not import twice.** Invoices and quotes whose number already exists are skipped, and expenses and recurring invoices that came from the same backup are recognised. Dropping the same zip again adds nothing.
 
