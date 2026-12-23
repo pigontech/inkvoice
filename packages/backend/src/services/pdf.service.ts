@@ -327,13 +327,32 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
   });
   // When the work of a draft was done, else when the draft was made. Its number
   // only when somebody gave it one: a placeholder means nothing to a customer.
-  const groups = linesByDraft(invoice.items, invoice.consolidation, (draft) => {
+  // A late fee came later than the drafts, so it belongs to none of them.
+  const lateFees = invoice.items.filter((item) => item.is_late_fee);
+  const billed = invoice.items.filter((item) => !item.is_late_fee);
+  const groups = linesByDraft(billed, invoice.consolidation, (draft) => {
     const when =
       draft.service_period_start && draft.service_period_end
         ? `${date(draft.service_period_start)} - ${date(draft.service_period_end)}`
         : date(draft.service_date ?? draft.issue_date);
     return isDraftNumber(draft.invoice_number) ? when : `${draft.invoice_number} · ${when}`;
   });
+  // The heading goes where the templates print a draft's number. `issue_date`
+  // is null rather than left out, or they would print the invoice's.
+  const byDraft = groups && {
+    name: groups.map((group) => group.heading).join(", "),
+    sources: groups.map((group) => {
+      const subtotal = round2(group.lines.reduce((sum, item) => sum + item.line_total, 0));
+      return {
+        invoice_number: group.heading,
+        issue_date: null,
+        items: group.lines.map(printedLine),
+        subtotal,
+        formatted_subtotal: money(subtotal),
+      };
+    }),
+    late_fees: lateFees.map(printedLine),
+  };
 
   return {
     invoice_number: invoice.invoice_number,
@@ -384,21 +403,10 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
         }
       : {},
     items: invoice.items.map(printedLine),
-    // The heading goes where the templates print a draft's number. `issue_date`
-    // is null rather than left out, or they would print the invoice's.
-    consolidated: groups && {
-      name: groups.map((group) => group.heading).join(", "),
-      sources: groups.map((group) => {
-        const subtotal = round2(group.lines.reduce((sum, item) => sum + item.line_total, 0));
-        return {
-          invoice_number: group.heading,
-          issue_date: null,
-          items: group.lines.map(printedLine),
-          subtotal,
-          formatted_subtotal: money(subtotal),
-        };
-      }),
-    },
+    merged_drafts: byDraft,
+    // The same for a template from before `late_fees`: it has no place for a
+    // fee, so an invoice with one prints as a plain list there.
+    consolidated: lateFees.length > 0 ? null : byDraft,
     formatted_subtotal: formatCurrency(invoice.subtotal, currency, numberFormat, localeOverride),
     // Positive document discounts (invoices). Credit notes keep a separate flag
     // so older custom templates that hardcode &minus; do not flip the sign.

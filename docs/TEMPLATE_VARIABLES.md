@@ -139,6 +139,33 @@ Pulled from the **Settings** page.
 | `{{line_total}}`               | Raw number.                                          |
 | `{{formatted_line_total}}`     | Pre-formatted with currency.                         |
 
+### Merged drafts
+
+Only present on a [consolidated invoice](./features/invoices.md#consolidated-invoice) that prints its
+lines under the drafts they come from. Print either this section or `{{#items}}`, never both:
+
+```mustache
+{{#merged_drafts}}
+  {{#sources}}
+    <tr><td colspan="2">{{invoice_number}}</td></tr>
+    {{#items}}<tr><td>{{description}}</td><td>{{formatted_line_total}}</td></tr>{{/items}}
+    <tr><td>Subtotal</td><td>{{formatted_subtotal}}</td></tr>
+  {{/sources}}
+  {{#late_fees}}<tr><td>{{description}}</td><td>{{formatted_line_total}}</td></tr>{{/late_fees}}
+{{/merged_drafts}}
+{{^merged_drafts}}
+  {{#items}}<tr><td>{{description}}</td><td>{{formatted_line_total}}</td></tr>{{/items}}
+{{/merged_drafts}}
+```
+
+| Token              | Notes                                                                             |
+| ------------------ | --------------------------------------------------------------------------------- |
+| `{{#sources}}`     | One entry per heading. Inside: `{{invoice_number}}` (the heading: the draft's date, and its number when you gave it one), `{{#items}}` and `{{formatted_subtotal}}`. |
+| `{{#late_fees}}`   | The late fees on the invoice, which belong to no draft. They have the tokens of a line item. Leave them out and the lines no longer add up to the total. |
+
+Older templates use `{{#consolidated}}` for the same, without `late_fees`. It still works, but is absent
+on an invoice with a late fee, so such a template prints that invoice as a plain list.
+
 ### Watermark (DRAFT / PAID / etc.)
 
 Only present when `Watermark enabled` is on **and** an image is uploaded.

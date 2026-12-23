@@ -388,7 +388,7 @@
           </tr>
         </thead>
         <tbody>
-          {{#consolidated}}
+          {{#merged_drafts}}
           {{#sources}}
           <tr class="group-header">
             <td colspan="6">
@@ -411,8 +411,18 @@
             <td class="num">{{formatted_subtotal}}</td>
           </tr>
           {{/sources}}
-          {{/consolidated}}
-          {{^consolidated}}
+          {{#late_fees}}
+          <tr>
+            <td class="description">{{description}}</td>
+            <td class="center">{{tax_label}}</td>
+            <td class="num">{{formatted_unit_price}}</td>
+            <td class="num">{{quantity}}</td>
+            <td class="center">{{unit}}</td>
+            <td class="num">{{formatted_line_total}}</td>
+          </tr>
+          {{/late_fees}}
+          {{/merged_drafts}}
+          {{^merged_drafts}}
           {{#items}}
           <tr>
             <td class="description">{{description}}</td>
@@ -431,7 +441,7 @@
             <td>&nbsp;</td>
             <td>&nbsp;</td>
           </tr>
-          {{/consolidated}}
+          {{/merged_drafts}}
         </tbody>
       </table>
 

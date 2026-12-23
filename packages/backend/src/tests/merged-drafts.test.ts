@@ -33,6 +33,7 @@ import {
   restoreInvoice,
   updateInvoice,
 } from "../services/invoice.service";
+import { applyLateFees } from "../services/late-fee.service";
 import { renderInvoiceHtml } from "../services/pdf.service";
 import {
   convertQuoteToInvoices,
@@ -45,6 +46,8 @@ import {
 import { createRecurring } from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
 import { createTaxDefinition } from "../services/tax.service";
+import { createTemplate } from "../services/template.service";
+import { round2 } from "../utils/currency";
 import { moveWithIssueDate, todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
@@ -131,7 +134,10 @@ function printed(invoiceId: string) {
     Math.round(100 * rows.reduce((s, r) => s + (r.kind === kind ? r.amount : 0), 0)) / 100;
   const { subtotal } = getInvoice(invoiceId)!;
   expect(sum("line")).toBe(subtotal);
-  if (rows.some((r) => r.kind === "group-header")) expect(sum("group-subtotal")).toBe(subtotal);
+  const fees = getInvoice(invoiceId)!.items.filter((item) => item.is_late_fee);
+  const fee = fees.reduce((total, item) => total + item.line_total, 0);
+  if (rows.some((r) => r.kind === "group-header"))
+    expect(sum("group-subtotal")).toBe(round2(subtotal - fee));
   return rows.map((r) =>
     r.kind === "group-header" ? `# ${r.text}` : r.kind === "line" ? r.text : `= ${r.amount}`,
   );
@@ -191,6 +197,58 @@ describe("a merged invoice prints", () => {
       for (const id of alone.drafts) deleteForGood(id);
       expect(printed(alone.id)).toEqual(["Design", "Hosting", "Support"]);
     }
+  });
+
+  describe("a late fee", () => {
+    // The merged invoices of the other tests are drafts, which get no fee.
+    const late = (template_id: string) => {
+      const { id } = merge(october(), november());
+      markSent(id);
+      getDb().run(
+        "UPDATE invoices SET template_id = ?, status = 'overdue', due_date = '2026-11-30' WHERE id = ?",
+        [template_id, id],
+      );
+      updateSettings({
+        late_fee_enabled: "true",
+        late_fee_type: "fixed",
+        late_fee_value: "25",
+        late_fee_grace_days: "0",
+        late_fee_frequency: "once",
+      });
+      expect(applyLateFees()).toBe(1);
+      updateSettings({ late_fee_enabled: "false" });
+      return id;
+    };
+
+    test("after the drafts and under none of them, in every template", () => {
+      for (const { id } of templates()) {
+        expect(printed(late(id))).toEqual([
+          "# 05.10.2026",
+          "Design",
+          "Hosting",
+          "= 229.97",
+          "# 05.11.2026",
+          "Support",
+          "= 80",
+          "Late payment fee",
+        ]);
+      }
+    });
+
+    test("in a template without a place for it, as one list", () => {
+      const row = "<tr><td>{{description}}</td><td>{{formatted_line_total}}</td></tr>";
+      const old = createTemplate({
+        name: "Ours",
+        html_content: `<table><tbody>{{#consolidated}}{{#sources}}
+          <tr class="group-header"><td>{{invoice_number}}</td></tr>{{#items}}${row}{{/items}}
+          <tr class="group-subtotal"><td>{{formatted_subtotal}}</td></tr>{{/sources}}{{/consolidated}}
+          {{^consolidated}}{{#items}}${row}{{/items}}{{/consolidated}}</tbody></table>`,
+      });
+      expect(printed(late(old.id))).toEqual(["Design", "Hosting", "Support", "Late payment fee"]);
+      const merged = merge(october(), november());
+      getDb().run("UPDATE invoices SET template_id = ? WHERE id = ?", [old.id, merged.id]);
+      expect(printed(merged.id).filter((row) => row.startsWith("#"))).toHaveLength(2);
+    });
   });
 
   test("the service date or period of a draft, and the number somebody gave it", () => {

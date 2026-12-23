@@ -371,7 +371,7 @@ The drafts have to belong to the same customer and share a currency.
 
 ### On the PDF
 
-The line items are grouped by draft, with a subtotal each. The heading is the draft's service date or period, else its issue date, and its number when you gave it one. Drafts with the same heading make one group, and with a single group there are no headings. As soon as you change the line items, the PDF prints them as a plain list, as on any invoice.
+The line items are grouped by draft, with a subtotal each. The heading is the draft's service date or period, else its issue date, and its number when you gave it one. Drafts with the same heading make one group, and with a single group there are no headings. A [late fee](#late-fees) comes after the groups, in the built-in templates. As soon as you change the line items, the PDF prints them as a plain list, as on any invoice.
 
 ### What happens to the drafts
 
