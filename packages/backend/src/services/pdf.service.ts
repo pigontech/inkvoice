@@ -14,7 +14,7 @@ import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { localizeUnit } from "../utils/units";
-import { getConsolidation, getInvoice } from "./invoice.service";
+import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
 import { listPayments } from "./payment.service";
 import { getQuote } from "./quote.service";
 import { getAllSettings } from "./settings.service";
@@ -125,6 +125,29 @@ function buildQrContext(
   } catch {
     return null;
   }
+}
+
+/**
+ * What a template needs to call a credit note one. An invoice has none of it,
+ * so `{{^document_title}}Invoice{{/document_title}}` works in every template.
+ */
+function creditNoteContext(
+  invoice: { type: string; reference_invoice_id: string | null },
+  formatDate: (day: string) => string,
+) {
+  if (invoice.type !== "credit_note") return {};
+  const corrected = correctedInvoice(invoice.reference_invoice_id);
+  return {
+    is_credit_note: true,
+    document_title: "Credit note",
+    // Absent when the note names no invoice, such as an imported one.
+    ...(corrected && {
+      corrected_invoice: {
+        number: corrected.number,
+        date: corrected.issue_date ? formatDate(corrected.issue_date) : null,
+      },
+    }),
+  };
 }
 
 /**
@@ -299,6 +322,7 @@ export function buildInvoiceContext(invoiceId: string) {
           }
         : null,
     status,
+    ...creditNoteContext(invoice, date),
     company: {
       name: settings.company_name || "",
       email: settings.company_email || "",

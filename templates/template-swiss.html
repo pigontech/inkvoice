@@ -289,7 +289,7 @@
       {{#company.logo}}<img src="{{company.logo}}" alt="">{{/company.logo}}
       <div class="brand-name">{{company.name}}</div>
     </div>
-    <div class="invoice-badge">Invoice</div>
+    <div class="invoice-badge">{{document_title}}{{^document_title}}Invoice{{/document_title}}</div>
   </div>
 
   <!-- HERO: INVOICE NUMBER -->
@@ -300,12 +300,20 @@
         <span class="date-label">Issued</span>
         <span class="date-value">{{issue_date}}</span>
       </div>
+      {{#corrected_invoice}}
+      <div class="date-item">
+        <span class="date-label">For invoice</span>
+        <span class="date-value">{{corrected_invoice.number}}{{#corrected_invoice.date}} dated {{corrected_invoice.date}}{{/corrected_invoice.date}}</span>
+      </div>
+      {{/corrected_invoice}}
+      {{^is_credit_note}}
       {{#due_date}}
       <div class="date-item">
-        <span class="date-label">Due</span>
+        <span class="date-label">{{#is_quote}}Valid until{{/is_quote}}{{^is_quote}}Due{{/is_quote}}</span>
         <span class="date-value">{{due_date}}</span>
       </div>
       {{/due_date}}
+      {{/is_credit_note}}
       {{#service_date}}
       <div class="date-item">
         <span class="date-label">Service date</span>
@@ -502,10 +510,12 @@
   <!-- FOOTER -->
   {{#payment_terms}}
   <div class="footer">
+    {{^is_credit_note}}
     <div class="footer-section">
       <div class="footer-title">Payment Terms</div>
       <div class="footer-text">{{payment_terms}}</div>
     </div>
+    {{/is_credit_note}}
     {{#notes}}
     <div class="footer-section">
       <div class="footer-title">Notes</div>

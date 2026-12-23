@@ -1747,6 +1747,16 @@ export function createCreditNote(
   return { success: true, data: getInvoice(creditNote.id)! };
 }
 
+/** The number and date of the invoice a credit note corrects, null when it names none. */
+export function correctedInvoice(
+  id: string | null,
+): { number: string; issue_date: string | null } | null {
+  if (!id) return null;
+  return getDb()
+    .query("SELECT invoice_number AS number, issue_date FROM invoices WHERE id = ?")
+    .get(id) as { number: string; issue_date: string | null } | null;
+}
+
 export function listCreditNotes(invoiceId: string): (Invoice & { customer_name: string })[] {
   const db = getDb();
   return db

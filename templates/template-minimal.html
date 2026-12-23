@@ -259,7 +259,7 @@
           <div class="brand-name">{{company.name}}</div>
         </div>
         <div class="doc-title">
-          <div class="label">{{#is_quote}}{{document_title}}{{/is_quote}}{{^is_quote}}Invoice{{/is_quote}}</div>
+          <div class="label">{{document_title}}{{^document_title}}Invoice{{/document_title}}</div>
           <div class="number">{{invoice_number}}</div>
         </div>
       </div>
@@ -292,10 +292,16 @@
         <div class="col">
           <div class="label">Issued</div>
           <div class="value">{{issue_date}}</div>
+          {{#corrected_invoice}}
+          <div class="label" style="margin-top: 4mm">For invoice</div>
+          <div class="value">{{corrected_invoice.number}}{{#corrected_invoice.date}} dated {{corrected_invoice.date}}{{/corrected_invoice.date}}</div>
+          {{/corrected_invoice}}
+          {{^is_credit_note}}
           {{#due_date}}
           <div class="label" style="margin-top: 4mm">{{#is_quote}}Valid until{{/is_quote}}{{^is_quote}}Due{{/is_quote}}</div>
           <div class="value">{{due_date}}</div>
           {{/due_date}}
+          {{/is_credit_note}}
           {{#service_date}}
           <div class="label" style="margin-top: 4mm">Service date</div>
           <div class="value">{{service_date}}</div>
@@ -448,6 +454,7 @@
       <div class="currency-note">All amounts in {{currency}}.</div>
 
       <div class="footer">
+        {{^is_credit_note}}
         {{#payment_terms}}
         <div class="col">
           <div class="label">Payment terms</div>
@@ -460,6 +467,7 @@
           <p>{{{company.bank_details}}}</p>
         </div>
         {{/company.bank_details}}
+        {{/is_credit_note}}
         {{#epc_qr}}
         <div class="epc-qr" style="display:flex;align-items:center;gap:10px;margin-top:12px">
           <img src="{{epc_qr.image}}" alt="SEPA payment QR code" style="width:24mm;height:24mm;flex:none">

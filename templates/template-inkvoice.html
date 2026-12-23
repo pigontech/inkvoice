@@ -320,14 +320,19 @@
         </div>
         <div class="header-right">
           <div class="invoice-title">
-            {{#is_quote}}{{document_title}}{{/is_quote}}{{^is_quote}}Invoice{{/is_quote}}
+            {{document_title}}{{^document_title}}Invoice{{/document_title}}
             {{invoice_number}}
           </div>
           <div class="meta">
-            <div>{{#is_quote}}Quote date{{/is_quote}}{{^is_quote}}Invoice date{{/is_quote}}: {{issue_date}}</div>
+            <div>{{document_title}}{{^document_title}}Invoice{{/document_title}} date: {{issue_date}}</div>
+            {{#corrected_invoice}}
+            <div>For invoice: {{corrected_invoice.number}}{{#corrected_invoice.date}} dated {{corrected_invoice.date}}{{/corrected_invoice.date}}</div>
+            {{/corrected_invoice}}
+            {{^is_credit_note}}
             {{#due_date}}
             <div>{{#is_quote}}Valid until{{/is_quote}}{{^is_quote}}Due date{{/is_quote}}: {{due_date}}</div>
             {{/due_date}}
+            {{/is_credit_note}}
             {{#service_date}}
             <div>Service date: {{service_date}}</div>
             {{/service_date}}
@@ -432,6 +437,7 @@
 
       <div class="bottom-section">
         <div class="payment-info">
+          {{^is_credit_note}}
           {{#payment_terms}}
           <div class="payment-terms-line">
             <strong>Payment Terms:</strong> &nbsp; {{payment_terms}}
@@ -439,10 +445,11 @@
           {{/payment_terms}}
           {{#company.bank_details}}
           <div class="bank-details">
-            <h4>Payment by transfer to the following bank account:</h4>
+            <h4>{{#is_quote}}Bank details:{{/is_quote}}{{^is_quote}}Payment by transfer to the following bank account:{{/is_quote}}</h4>
             <p>{{{company.bank_details}}}</p>
           </div>
           {{/company.bank_details}}
+          {{/is_credit_note}}
           {{#epc_qr}}
           <div class="epc-qr" style="display:flex;align-items:center;gap:10px;margin-top:12px">
             <img src="{{epc_qr.image}}" alt="SEPA payment QR code" style="width:24mm;height:24mm;flex:none">
@@ -549,9 +556,9 @@
 
       {{#qr}}
       <div style="margin-top: 6mm; display: flex; align-items: center; gap: 4mm">
-        <img src="{{qr.image}}" alt="View invoice online" style="width: 22mm; height: 22mm" />
+        <img src="{{qr.image}}" alt="View online" style="width: 22mm; height: 22mm" />
         <div style="font-size: 8.5pt; color: #555; line-height: 1.45">
-          <strong style="color: #222">View this invoice online</strong>
+          <strong style="color: #222">View this {{#is_quote}}quote{{/is_quote}}{{#is_credit_note}}credit note{{/is_credit_note}}{{^document_title}}invoice{{/document_title}} online</strong>
           <div>Scan the QR code to open the up-to-date version.</div>
         </div>
       </div>

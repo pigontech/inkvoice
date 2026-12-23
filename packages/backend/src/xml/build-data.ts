@@ -1,4 +1,5 @@
 import { getDb } from "../database/connection";
+import { correctedInvoice } from "../services/invoice.service";
 import { getAllSettings } from "../services/settings.service";
 import { companyBankText } from "../utils/company-details";
 import { round2 } from "../utils/currency";
@@ -174,7 +175,8 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       siren: (invoice.customer_siren as string) || null,
       siret: (invoice.customer_siret as string) || null,
     },
-    preceding_invoice: precedingInvoice(invoice.reference_invoice_id as string | null),
+    // BT-25/BT-26
+    preceding_invoice: correctedInvoice(invoice.reference_invoice_id as string | null),
     items,
     tax_breakdown,
   };
@@ -197,15 +199,6 @@ function prepaidAmount(invoice: Record<string, unknown>): number {
   // With no later payment, an early-payment discount was granted with these.
   if (prepaid === invoice.amount_paid) prepaid += Number(invoice.cash_discount_applied) || 0;
   return Math.min(round2(prepaid), Math.max(0, Number(invoice.total) || 0));
-}
-
-/** The invoice a credit note refers to (BT-25/BT-26). */
-function precedingInvoice(id: string | null): XmlInvoiceData["preceding_invoice"] {
-  if (!id) return null;
-  const row = getDb()
-    .query("SELECT invoice_number, issue_date FROM invoices WHERE id = ?")
-    .get(id) as { invoice_number: string; issue_date: string | null } | null;
-  return row ? { number: row.invoice_number, issue_date: row.issue_date } : null;
 }
 
 /** EN 16931 VAT category by rate (German 7 % is standard rated, "S"). */

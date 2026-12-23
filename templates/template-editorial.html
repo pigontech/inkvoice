@@ -313,7 +313,7 @@
     <!-- HEADER -->
     <div class="header">
       <div class="header-left">
-        <div class="invoice-word">Invoice</div>
+        <div class="invoice-word">{{document_title}}{{^document_title}}Invoice{{/document_title}}</div>
         <div class="invoice-number-line">
           No. <strong>{{invoice_number}}</strong>
         </div>
@@ -339,12 +339,20 @@
         <div class="date-group-label">Issued</div>
         <div class="date-group-value">{{issue_date}}</div>
       </div>
+      {{#corrected_invoice}}
+      <div class="date-group">
+        <div class="date-group-label">For invoice</div>
+        <div class="date-group-value">{{corrected_invoice.number}}{{#corrected_invoice.date}} dated {{corrected_invoice.date}}{{/corrected_invoice.date}}</div>
+      </div>
+      {{/corrected_invoice}}
+      {{^is_credit_note}}
       {{#due_date}}
       <div class="date-group">
-        <div class="date-group-label">Due</div>
+        <div class="date-group-label">{{#is_quote}}Valid until{{/is_quote}}{{^is_quote}}Due{{/is_quote}}</div>
         <div class="date-group-value">{{due_date}}</div>
       </div>
       {{/due_date}}
+      {{/is_credit_note}}
       {{#service_date}}
       <div class="date-group">
         <div class="date-group-label">Service date</div>
@@ -471,7 +479,7 @@
         </div>
         {{/tax_summary}}
         <div class="totals-grand">
-          <span class="t-label">Total Due</span>
+          <span class="t-label">Total{{^document_title}} Due{{/document_title}}</span>
           <span class="t-value">{{formatted_total}}</span>
         </div>
         {{#has_cash_discount}}
@@ -542,10 +550,12 @@
     <!-- FOOTER -->
     {{#payment_terms}}
     <div class="footer-notes">
+      {{^is_credit_note}}
       <div class="fn-block">
         <div class="fn-title">Payment Terms</div>
         <div class="fn-text">{{payment_terms}}</div>
       </div>
+      {{/is_credit_note}}
       {{#notes}}
       <div class="fn-block">
         <div class="fn-title">Notes</div>
