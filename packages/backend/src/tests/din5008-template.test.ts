@@ -1,11 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import Mustache from "mustache";
 import { readTemplateFile } from "../services/builtin-templates";
+import { documentTexts } from "../services/document-words";
 import { inlineAddress } from "../utils/html";
+
+const words = (kind: "invoice" | "quote") =>
+  documentTexts({
+    kind,
+    locale: "de-DE",
+    currency: "EUR",
+    company: { country: "DE", tax_id: null },
+    customer: { country: "DE", tax_id: null },
+  }).labels;
 
 const render = (overrides: Record<string, unknown> = {}) =>
   Mustache.render(readTemplateFile("template-din5008.html"), {
     invoice_number: "RE-1",
+    labels: words("invoice"),
     company: {
       name: "Muster GmbH",
       address_inline: inlineAddress("Musterstraße 1\n\n10115 Berlin"),
@@ -36,7 +47,7 @@ describe("DIN 5008 template", () => {
   });
 
   test("titles quotes in German", () => {
-    const html = render({ is_quote: true, document_title: "Quote" });
+    const html = render({ is_quote: true, document_title: "Quote", labels: words("quote") });
     expect(html).toContain("Angebot");
     expect(html).not.toContain("Quote");
   });

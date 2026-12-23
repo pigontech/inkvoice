@@ -78,8 +78,8 @@ describe("PDF payment breakdown", () => {
 
     const html = renderInvoiceHtml(inv.id)!;
     expect(html).toContain("Payments received");
-    expect(html).toContain("Balance Due");
-    expect(html).toContain("cash");
+    expect(html).toContain("Amount due");
+    expect(html).toContain("Cash");
     expect(html).toContain("75");
   });
 });
@@ -128,14 +128,8 @@ describe("what is still open, on paper", () => {
     return found;
   }
 
-  for (const { slug, name } of BUILTIN_TEMPLATES) {
+  for (const { name } of BUILTIN_TEMPLATES) {
     test(`${name} takes payments, credit notes and a small difference off the total`, () => {
-      const german = slug === "din5008";
-      const label = german
-        ? { paid: "Bezahlter Betrag", credited: "Rechnungskorrekturen", open: "Offener Betrag" }
-        : { paid: "Amount Paid", credited: "Credit notes", open: "Balance Due" };
-      const small = german ? "Ausgleich Restbetrag" : "Balance adjustment";
-
       const template = getDb().query("SELECT id FROM templates WHERE name = ?").get(name);
       const id = sent({ template_id: (template as { id: string }).id });
       expect(rows(id).slice(1)).toEqual([]);
@@ -145,18 +139,18 @@ describe("what is still open, on paper", () => {
       expect(rows(id).slice(1)).toEqual([]);
       credit(id, 1);
       expect(rows(id).slice(1)).toEqual([
-        [label.credited, "-100.00"],
-        [label.open, "900.00"],
+        ["Credit notes", "-100.00"],
+        ["Amount due", "900.00"],
       ]);
-      expect(renderInvoiceHtml(id)).not.toMatch(/Payments received|Erhaltene Zahlungen/);
+      expect(renderInvoiceHtml(id)).not.toContain("Payments received");
 
       pay(id, 899.5);
       writeOffInvoice(id, { kind: "small_difference" }, { name: "Test" });
       expect(rows(id).slice(1)).toEqual([
-        [label.paid, "-899.50"],
-        [label.credited, "-100.00"],
-        [small, "-0.50"],
-        [label.open, "0.00"],
+        ["Amount paid", "-899.50"],
+        ["Credit notes", "-100.00"],
+        ["Balance adjustment", "-0.50"],
+        ["Amount due", "0.00"],
       ]);
     });
   }
@@ -175,7 +169,7 @@ describe("what is still open, on paper", () => {
     const before = rows(id);
     writeOffInvoice(id, { kind: "bad_debt" }, { name: "Test" });
     expect(rows(id)).toEqual(before);
-    expect(before.at(-1)).toEqual(["Balance Due", "600.00"]);
+    expect(before.at(-1)).toEqual(["Amount due", "600.00"]);
   });
 
   test("a template without the new rows keeps figures that add up", () => {

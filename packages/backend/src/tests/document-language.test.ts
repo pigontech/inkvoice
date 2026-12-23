@@ -1,0 +1,314 @@
+// The paper speaks the customer's language: every built-in template, in every
+// language, as invoice, credit note and quote. What went out stays as it was.
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
+import { runMigrations } from "../database/migrations";
+import { seed } from "../database/seed";
+import { BUILTIN_TEMPLATES } from "../services/builtin-templates";
+import { createCustomer } from "../services/customer.service";
+import { DOCUMENT_WORDS, documentLanguage, documentTexts } from "../services/document-words";
+import {
+  createCreditNote,
+  createInvoice,
+  finaliseForSending,
+  getInvoice,
+} from "../services/invoice.service";
+import { recordPayment } from "../services/payment.service";
+import { buildInvoiceContext, renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
+import { createQuote, getQuote, publishQuote, updateQuote } from "../services/quote.service";
+import { updateSettings } from "../services/settings.service";
+import { createTemplate } from "../services/template.service";
+import { resetEnvCache } from "../utils/env";
+import { type DocumentLanguage, taxIdName, taxName } from "../utils/tax-name";
+
+const TEST_DB = "./data/test-document-language.db";
+const LANGUAGES = Object.keys(DOCUMENT_WORDS) as DocumentLanguage[];
+const LOCALES = { en: "en-GB", tr: "tr-TR", de: "de-DE", es: "es-ES", fr: "fr-FR" };
+
+beforeAll(async () => {
+  process.env.DATABASE_PATH = TEST_DB;
+  process.env.ADMIN_USER = "admin";
+  process.env.ADMIN_PASS = "testpass123";
+  process.env.JWT_SECRET = "test-secret-key-that-is-at-least-32-chars-long";
+  resetEnvCache();
+  initDatabase();
+  runMigrations();
+  await seed();
+  updateSettings({
+    locale: "en-GB",
+    company_name: "Acme",
+    company_country: "FR",
+    company_tax_id: "FR12345678901",
+    company_tax_number: "T-1",
+    company_phone: "0123",
+    company_iban: "DE89 3704 0044 0532 0130 00",
+    company_bic: "COBADEFFXXX",
+    pdf_epc_qr_enabled: "true",
+    pdf_qr_code_enabled: "true",
+    public_url: "https://billing.example.com",
+  });
+});
+
+afterAll(() => {
+  closeDatabase();
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      unlinkSync(`${TEST_DB}${suffix}`);
+    } catch {}
+  }
+});
+
+const templateId = (name: string) =>
+  (getDb().query("SELECT id FROM templates WHERE name = ?").get(name) as { id: string }).id;
+
+const customer = (language?: string) =>
+  createCustomer({ name: "Zz", country: "FR", tax_id: "FR99999999999", phone: "0456", language });
+
+const document = (customerId: string, name: string, extra = {}) => ({
+  customer_id: customerId,
+  template_id: templateId(name),
+  issue_date: "2026-12-01",
+  currency: "EUR",
+  service_period_start: "2026-11-01",
+  service_period_end: "2026-11-30",
+  notes: "Zz",
+  discount_type: "percentage" as const,
+  discount_value: 10,
+  items: [{ description: "Zz", quantity: 2, unit_price: 500, unit: "hour", tax_rate: 20 }],
+  ...extra,
+});
+
+function invoice(customerId: string, name: string, extra = {}): string {
+  const { id } = createInvoice({
+    ...document(customerId, name, extra),
+    due_date: "2026-12-31",
+    payment_terms: "Net 30",
+  });
+  return id;
+}
+
+function sent(customerId: string, name: string): string {
+  const id = invoice(customerId, name);
+  finaliseForSending(id);
+  return id;
+}
+
+function creditNote(invoiceId: string, items?: { item_id: string; quantity: number }[]): string {
+  const credit = createCreditNote(invoiceId, items && { items });
+  if (!credit.success) throw new Error(credit.error);
+  finaliseForSending(credit.data.id);
+  return credit.data.id;
+}
+
+const quote = (customerId: string, name: string) =>
+  createQuote({ ...document(customerId, name), valid_until: "2027-01-15" }).id;
+
+/** The texts on the page, one per element, and the ones for screen readers. */
+function texts(html: string | null): string[] {
+  const body = html!.slice(html!.indexOf("<body"));
+  const alts = [...body.matchAll(/ alt="([^"]+)"/g)].map(([, alt]) => alt);
+  return [...body.replace(/<!--[\s\S]*?-->/g, "").split(/<[^>]+>/), ...alts]
+    .map((text) =>
+      text
+        .replaceAll("&#39;", "'")
+        .replace(/&nbsp;|\s+/g, " ")
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+const langOf = (html: string | null) => html!.match(/<html lang="(\w+)">/)?.[1];
+
+describe("the word list", () => {
+  const flat = (words: object, path = ""): [string, string][] =>
+    Object.entries(words).flatMap(([key, value]) =>
+      typeof value === "string" ? [[path + key, value]] : flat(value, `${path + key}.`),
+    );
+
+  test("has every word in every language, with the same values to fill in", () => {
+    const english = flat(DOCUMENT_WORDS.en);
+    const holes = (text: string) => text.match(/\{\w+\}/g) ?? [];
+    for (const language of LANGUAGES) {
+      const words = flat(DOCUMENT_WORDS[language]);
+      expect(words.map(([key]) => key)).toEqual(english.map(([key]) => key));
+      for (const [i, [, text]] of words.entries()) {
+        expect(text.trim()).not.toBe("");
+        expect(holes(text)).toEqual(holes(english[i][1]));
+      }
+    }
+  });
+
+  test("calls the documents what the customer's page calls them", () => {
+    const locales = join(import.meta.dir, "../../../frontend/src/i18n/locales");
+    for (const language of LANGUAGES) {
+      const page = JSON.parse(readFileSync(join(locales, `${language}.json`), "utf-8")).public;
+      const { invoice, credit_note, quote } = page;
+      expect(DOCUMENT_WORDS[language].kinds).toEqual({ invoice, credit_note, quote });
+    }
+  });
+
+  test("a language without words of its own gets English ones", () => {
+    for (const locale of ["it-IT", "ja-JP", "xx", "", null, undefined]) {
+      expect(documentLanguage(locale)).toBe("en");
+    }
+    expect(documentLanguage("de-AT")).toBe("de");
+  });
+});
+
+describe.each(BUILTIN_TEMPLATES)("$name", ({ name }) => {
+  test.each(LANGUAGES)("prints invoices, credit notes and quotes in %s", (language) => {
+    const words = DOCUMENT_WORDS[language];
+    const customerId = customer(LOCALES[language]).id;
+    const invoiceId = sent(customerId, name);
+    recordPayment(invoiceId, { amount: 100, payment_date: "2026-12-05", method: "cash" });
+    const [item] = getInvoice(invoiceId)!.items;
+    const creditId = creditNote(invoiceId, [{ item_id: item.id, quantity: 1 }]);
+    const pages = {
+      invoice: renderInvoiceHtml(invoiceId),
+      credit_note: renderInvoiceHtml(creditId),
+      quote: renderQuoteHtml(quote(customerId, name)),
+    };
+    // What only another language says. A word can be the same in two.
+    const own = new Set(Object.values(words).filter((word) => typeof word === "string"));
+    const foreign = LANGUAGES.filter((other) => other !== language).flatMap((other) =>
+      Object.values(DOCUMENT_WORDS[other]).filter(
+        (word) => typeof word === "string" && !own.has(word) && !word.includes("{"),
+      ),
+    ) as string[];
+    for (const [kind, html] of Object.entries(pages) as [keyof typeof pages, string][]) {
+      const page = texts(html);
+      expect(langOf(html)).toBe(language);
+      expect(page.some((text) => text.startsWith(words.kinds[kind]))).toBe(true);
+      expect(page.join(" ")).toContain(words.description);
+      expect(page.join(" ")).toContain(taxName("FR", language));
+      for (const text of page) {
+        expect(foreign).not.toContain(text.replace(/\u00a0?:$/, ""));
+        // A label the context doesn't have leaves its colon or nothing behind.
+        expect(text).not.toMatch(/^:|\{|undefined|null/);
+      }
+    }
+    expect(texts(pages.invoice)).toContain(words.methods.cash);
+    expect(texts(pages.invoice)).toContain(words.credit_notes);
+    expect(texts(pages.credit_note).join(" ")).not.toContain(words.due_date);
+    expect(texts(pages.quote).join(" ")).toContain(words.valid_until);
+  });
+
+  test("what went out before the update keeps the words the template had", () => {
+    const customerId = customer("fr-FR").id;
+    const id = sent(customerId, name);
+    recordPayment(id, { amount: 100, payment_date: "2026-12-05", method: "bank_transfer" });
+    getDb().run("UPDATE invoices SET issued_locale = 'none' WHERE id = ?", [id]);
+    const html = renderInvoiceHtml(id);
+    const page = texts(html).join(" | ");
+    const [language, ...before] = {
+      Inkvoice: ["en", "To", "Sales tax", "U.P. (net)", "Total (excl.)", "Total (inc. tax)"],
+      Editorial: ["en", "Bill To", "Unit Price", "Tax", "Total Due", "Payment Terms"],
+      Swiss: ["en", "Bill To", "Unit Price", "Tax", "Total", "Payment Terms"],
+      Minimal: ["en", "Bill to", "Unit price", "All amounts in EUR.", "Payment terms"],
+      "DIN 5008": ["de", "USt.", "Einzelpreis (netto)", "Methode", "Betrag in EUR"],
+    }[name]!;
+    expect(langOf(html)).toBe(language);
+    for (const text of [...before, language === "de" ? "Offener Betrag" : "Balance Due"]) {
+      expect(` | ${page} | `).toContain(` | ${text} | `);
+    }
+    expect(page).toContain("bank_transfer");
+    expect(page).toContain("Tax 20% (20%)");
+    // Amounts were in the customer's language already.
+    expect(page).toMatch(/1\s080,00\s€/);
+  });
+});
+
+describe("the language of a document", () => {
+  const language = (id: string) => langOf(renderInvoiceHtml(id));
+  const setLanguage = (id: string, value: string | null) =>
+    getDb().run("UPDATE customers SET language = ? WHERE id = ?", [value, id]);
+
+  test("is its own, then the customer's, then the workspace's", () => {
+    const german = customer("de-DE").id;
+    expect(language(invoice(german, "Swiss", { locale: "es-ES" }))).toBe("es");
+    expect(language(invoice(german, "Swiss"))).toBe("de");
+    expect(language(invoice(customer().id, "Swiss"))).toBe("en");
+  });
+
+  test("stays the one it went out in", () => {
+    const { id } = customer("de-DE");
+    const draft = invoice(id, "Swiss");
+    const issued = sent(id, "Swiss");
+    const plain = customer();
+    const inWorkspaceLanguage = sent(plain.id, "Swiss");
+    const page = renderInvoiceHtml(issued);
+    const plainPage = renderInvoiceHtml(inWorkspaceLanguage);
+    setLanguage(id, "tr-TR");
+    setLanguage(plain.id, "tr-TR");
+    expect(renderInvoiceHtml(issued)).toBe(page);
+    expect(renderInvoiceHtml(inWorkspaceLanguage)).toBe(plainPage);
+    expect(language(draft)).toBe("tr");
+
+    updateSettings({ locale: "fr-FR" });
+    expect(texts(renderInvoiceHtml(inWorkspaceLanguage))).toContain("Bill to");
+    updateSettings({ locale: "en-GB" });
+  });
+
+  test("a quote that is out takes the customer's new language when it is edited", () => {
+    const { id } = customer("de-DE");
+    const quoteId = quote(id, "Swiss");
+    publishQuote(quoteId);
+    setLanguage(id, "es-ES");
+    expect(langOf(renderQuoteHtml(quoteId))).toBe("de");
+    updateQuote(quoteId, { ...document(id, "Swiss"), valid_until: "2027-01-20" });
+    expect(getQuote(quoteId)!.issued_locale).toBe("es-ES");
+    expect(langOf(renderQuoteHtml(quoteId))).toBe("es");
+  });
+});
+
+test("the variables from before keep their values, so other templates print as before", () => {
+  const customerId = customer("de-DE").id;
+  const { id: template_id } = createTemplate({
+    name: "Our own",
+    html_content:
+      "<p>{{document_title}}{{^document_title}}Invoice{{/document_title}}|{{#tax_summary}}{{name}}|{{/tax_summary}}{{#items}}{{tax_label}}|{{/items}}{{#payments}}{{method}}{{/payments}}</p>",
+  });
+  const id = invoice(customerId, "Swiss", { template_id });
+  finaliseForSending(id);
+  recordPayment(id, { amount: 100, payment_date: "2026-12-05", method: "cash" });
+  expect(renderInvoiceHtml(id)).toContain("<p>Invoice|Tax 20%|20%|cash</p>");
+  expect(renderInvoiceHtml(creditNote(id))).toContain("<p>Credit note|Tax 20%|20%|</p>");
+  expect(buildInvoiceContext(id)!.labels).toMatchObject({ title: "Rechnung", tax: "USt." });
+});
+
+describe("the tax's name", () => {
+  test("follows the country of the business and the language of the document", () => {
+    const names = (country: string | null) => LANGUAGES.map((l) => taxName(country, l));
+    expect(names("DE")).toEqual(["VAT", "KDV", "USt.", "IVA", "TVA"]);
+    expect(names("tr")).toEqual(names("DE"));
+    expect(taxName("CH", "de")).toBe("MWST");
+    expect(names("AU")).toEqual(Array(5).fill("GST"));
+    expect(names("US")[0]).toBe("Sales tax");
+    for (const country of ["CA", "XX", "", null]) {
+      expect(names(country)).toEqual(["Tax", "Vergi", "Steuer", "Impuesto", "Taxe"]);
+    }
+  });
+
+  test("a tax ID is a VAT ID where the country has them", () => {
+    expect(taxIdName("DE123456789", "DE", "de")).toBe("USt-IdNr.");
+    expect(taxIdName("EL123456789", null, "en")).toBe("VAT ID");
+    expect(taxIdName("B12345678", "ES", "es", "customer")).toBe("NIF del cliente");
+    expect(taxIdName("12-3456789", "US", "en")).toBe("Tax ID");
+  });
+
+  test("a line without a heading for it says it in words", () => {
+    const { lineTax, unnamedTax } = documentTexts({
+      kind: "invoice",
+      locale: "en-US",
+      currency: "USD",
+      company: { country: "GB", tax_id: null },
+      customer: { country: "GB", tax_id: null },
+    });
+    expect(lineTax("20%", false)).toBe("VAT 20%");
+    expect(lineTax("GST 5%", true)).toBe("GST 5%");
+    expect(unnamedTax(20)).toBe("VAT");
+  });
+});

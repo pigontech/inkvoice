@@ -168,7 +168,7 @@ describe("public share links for partially paid invoices", () => {
     const preview = await app.request(`/api/v1/public/invoices/${shareToken}/preview`);
     expect(preview.status).toBe(200);
     const html = await preview.text();
-    expect(html).toContain("Balance Due");
+    expect(html).toContain("Amount due");
     expect(html).toContain("120");
   });
 

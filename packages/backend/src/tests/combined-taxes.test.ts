@@ -575,8 +575,8 @@ describe("registration numbers", () => {
     expect(html).toContain("GST No.: 123456789 RT0001");
     expect(html).toContain("QST No.: 1234567890 TQ0001");
     expect(buildInvoiceContext(invoice.id)?.tax_registrations).toEqual([
-      { name: "GST", number: "123456789 RT0001" },
-      { name: "QST", number: "1234567890 TQ0001" },
+      { name: "GST", label: "GST No.", number: "123456789 RT0001" },
+      { name: "QST", label: "QST No.", number: "1234567890 TQ0001" },
     ]);
   });
 

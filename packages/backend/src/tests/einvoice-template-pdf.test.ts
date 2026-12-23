@@ -219,7 +219,7 @@ describe("the ZUGFeRD hybrid's visible layer", () => {
       const id = sent();
       const before = await hybrid(id);
       expect(before).toMatchObject({ prepaid: null, due: "1000.00" });
-      expect(before.page).not.toContain("Balance Due");
+      expect(before.page).not.toContain("Amount due");
 
       pay(id, 500, "2026-12-10");
       expect(await hybrid(id)).toEqual(before);
@@ -239,8 +239,8 @@ describe("the ZUGFeRD hybrid's visible layer", () => {
       pay(id, 300, "2026-11-28");
       const before = await hybrid(id);
       expect(before).toMatchObject({ prepaid: "300.00", due: "700.00" });
-      expect(before.page).toMatch(/Amount Paid[^€]*€300\.00/);
-      expect(before.page).toMatch(/Balance Due[^€]*€700\.00/);
+      expect(before.page).toMatch(/Amount paid[^€]*€300\.00/);
+      expect(before.page).toMatch(/Amount due[^€]*€700\.00/);
       pay(id, 200, "2026-12-10");
       credit(id, 2);
       expect(await hybrid(id)).toEqual(before);
@@ -257,8 +257,8 @@ describe("the ZUGFeRD hybrid's visible layer", () => {
       const discounted = await hybrid(id);
       expect(discounted).toMatchObject({ prepaid: "1000.00", due: "0.00" });
       expect(discounted.page).toMatch(/discount applied[^€]*€20\.00/);
-      expect(discounted.page).toMatch(/Amount Paid[^€]*€980\.00/);
-      expect(discounted.page).toMatch(/Balance Due[^€]*€0\.00/);
+      expect(discounted.page).toMatch(/Amount paid[^€]*€980\.00/);
+      expect(discounted.page).toMatch(/Amount due[^€]*€0\.00/);
 
       const later = sent(early);
       pay(later, 980, "2026-12-05", { apply_cash_discount: true });
@@ -270,7 +270,7 @@ describe("the ZUGFeRD hybrid's visible layer", () => {
       pay(much, 1100, "2026-12-01");
       const overpaid = await hybrid(much);
       expect(overpaid).toMatchObject({ prepaid: "1000.00", due: "0.00" });
-      expect(overpaid.page).toMatch(/Amount Paid[^€]*€1,000\.00/);
+      expect(overpaid.page).toMatch(/Amount paid[^€]*€1,000\.00/);
     });
 
     test("the status and the code to pay with don't contradict it", async () => {

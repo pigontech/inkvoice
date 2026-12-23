@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="{{labels.lang}}">
   <head>
     <meta charset="utf-8" />
     <style>
@@ -263,25 +263,25 @@
           <div class="brand-name">{{company.name}}</div>
         </div>
         <div class="doc-title">
-          <div class="label">{{document_title}}{{^document_title}}Invoice{{/document_title}}</div>
+          <div class="label">{{labels.title}}</div>
           <div class="number">{{invoice_number}}</div>
         </div>
       </div>
 
       <div class="meta">
         <div class="col">
-          <div class="label">From</div>
+          <div class="label">{{labels.from}}</div>
           <div class="value">
             <strong>{{company.name}}</strong>
             {{#company.address}}<p>{{{company.address}}}</p>{{/company.address}}
             {{#company.email}}<p>{{company.email}}</p>{{/company.email}}
             {{#company.phone}}<p>{{company.phone}}</p>{{/company.phone}}
-            {{#company.tax_id}}<p>VAT: {{company.tax_id}}</p>{{/company.tax_id}}
-            {{#tax_registrations}}<p>{{name}} No.: {{number}}</p>{{/tax_registrations}}
+            {{#company.tax_id}}<p>{{labels.tax_id}}{{labels.colon}} {{company.tax_id}}</p>{{/company.tax_id}}
+            {{#tax_registrations}}<p>{{label}}{{labels.colon}} {{number}}</p>{{/tax_registrations}}
           </div>
         </div>
         <div class="col">
-          <div class="label">Bill to</div>
+          <div class="label">{{labels.bill_to}}</div>
           <div class="value">
             <strong>{{customer.name}}</strong>
             {{#customer.contact_person}}<p>{{customer.contact_person}}</p>{{/customer.contact_person}}
@@ -290,29 +290,29 @@
             {{#customer.city}}<p>{{customer.city}}{{#customer.state}}, {{customer.state}}{{/customer.state}} {{customer.postal_code}}</p>{{/customer.city}}
             {{#customer.country_name}}<p>{{customer.country_name}}</p>{{/customer.country_name}}{{^customer.country_name}}{{#customer.country}}<p>{{customer.country}}</p>{{/customer.country}}{{/customer.country_name}}
             {{#customer.email}}<p>{{customer.email}}</p>{{/customer.email}}
-            {{#customer.tax_id}}<p>Tax ID: {{customer.tax_id}}</p>{{/customer.tax_id}}
+            {{#customer.tax_id}}<p>{{labels.customer_tax_id}}{{labels.colon}} {{customer.tax_id}}</p>{{/customer.tax_id}}
           </div>
         </div>
         <div class="col">
-          <div class="label">Issued</div>
+          <div class="label">{{labels.issued}}</div>
           <div class="value">{{issue_date}}</div>
           {{#corrected_invoice}}
-          <div class="label" style="margin-top: 4mm">For invoice</div>
-          <div class="value">{{corrected_invoice.number}}{{#corrected_invoice.date}} <span style="white-space: nowrap">dated {{corrected_invoice.date}}</span>{{/corrected_invoice.date}}</div>
+          <div class="label" style="margin-top: 4mm">{{labels.corrected_invoice}}</div>
+          <div class="value">{{corrected_invoice.number}}{{#corrected_invoice.dated}} <span style="white-space: nowrap">{{corrected_invoice.dated}}</span>{{/corrected_invoice.dated}}</div>
           {{/corrected_invoice}}
           {{^is_credit_note}}
           {{#due_date}}
-          <div class="label" style="margin-top: 4mm">{{#is_quote}}Valid until{{/is_quote}}{{^is_quote}}Due{{/is_quote}}</div>
+          <div class="label" style="margin-top: 4mm">{{labels.due_date}}</div>
           <div class="value">{{due_date}}</div>
           {{/due_date}}
           {{/is_credit_note}}
           {{#service_date}}
-          <div class="label" style="margin-top: 4mm">Service date</div>
+          <div class="label" style="margin-top: 4mm">{{labels.service_date}}</div>
           <div class="value">{{service_date}}</div>
           {{/service_date}}
           {{#service_period}}
-          <div class="label" style="margin-top: 4mm">Service period</div>
-          <div class="value">{{service_period.start}} to {{service_period.end}}</div>
+          <div class="label" style="margin-top: 4mm">{{labels.service_period}}</div>
+          <div class="value">{{service_period.start}} {{service_period.until}}</div>
           {{/service_period}}
         </div>
       </div>
@@ -321,10 +321,10 @@
         <table>
           <thead>
             <tr>
-              <th class="description">Description</th>
-              <th class="num">Qty</th>
-              <th class="num">Unit price</th>
-              <th class="num">Total</th>
+              <th class="description">{{labels.description}}</th>
+              <th class="num">{{labels.quantity}}</th>
+              <th class="num">{{labels.unit_price}}</th>
+              <th class="num">{{labels.line_total}}</th>
             </tr>
           </thead>
           <tbody>
@@ -340,7 +340,7 @@
             <tr>
               <td class="description">
                 <span class="item-text">{{description}}</span>
-                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_label}} tax{{/tax_rate}}</div>{{/unit}}
+                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_text}}{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>
               <td class="num">{{formatted_unit_price}}</td>
@@ -348,7 +348,7 @@
             </tr>
             {{/items}}
             <tr class="group-subtotal">
-              <td class="description" colspan="3">Subtotal</td>
+              <td class="description" colspan="3">{{labels.subtotal}}</td>
               <td class="num">{{formatted_subtotal}}</td>
             </tr>
             {{/sources}}
@@ -356,7 +356,7 @@
             <tr>
               <td class="description">
                 <span class="item-text">{{description}}</span>
-                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_label}} tax{{/tax_rate}}</div>{{/unit}}
+                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_text}}{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>
               <td class="num">{{formatted_unit_price}}</td>
@@ -369,7 +369,7 @@
             <tr>
               <td class="description">
                 <span class="item-text">{{description}}</span>
-                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_label}} tax{{/tax_rate}}</div>{{/unit}}
+                {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_text}}{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>
               <td class="num">{{formatted_unit_price}}</td>
@@ -384,70 +384,70 @@
       <div class="totals-wrap">
         <div class="totals">
           <div class="row">
-            <span>Subtotal</span>
+            <span>{{labels.subtotal}}</span>
             <span class="v">{{formatted_subtotal}}</span>
           </div>
           {{#has_discount}}
           <div class="row discount">
-            <span>Discount</span>
+            <span>{{labels.discount}}</span>
             <span class="v">−{{formatted_discount}}</span>
           </div>
           {{/has_discount}}
           {{#has_credit_discount}}
           <div class="row discount">
-            <span>Discount</span>
+            <span>{{labels.discount}}</span>
             <span class="v">+{{formatted_discount}}</span>
           </div>
           {{/has_credit_discount}}
           {{#has_subtotal_after_discount}}
           <div class="row">
-            <span>Subtotal after discount</span>
+            <span>{{labels.subtotal_after_discount}}</span>
             <span class="v">{{formatted_subtotal_after_discount}}</span>
           </div>
           {{/has_subtotal_after_discount}}
           {{#tax_summary}}
           <div class="row">
-            <span>{{name}} ({{rate}}%)</span>
+            <span>{{label}} ({{rate}}%)</span>
             <span class="v">{{formatted_amount}}</span>
           </div>
           {{/tax_summary}}
           <div class="row total">
-            <span>Total</span>
+            <span>{{labels.total}}</span>
             <span class="v">{{formatted_total}}</span>
           </div>
           {{#has_cash_discount}}
           <div class="row discount">
-            <span>Early payment discount (due by {{cash_discount_deadline}})</span>
+            <span>{{labels.early_payment_discount_until}}</span>
             <span class="v">−{{formatted_cash_discount}}</span>
           </div>
           {{/has_cash_discount}}
           {{#has_cash_discount_applied}}
           <div class="row discount">
-            <span>Early payment discount applied</span>
+            <span>{{labels.early_payment_discount_applied}}</span>
             <span class="v">−{{formatted_cash_discount_applied}}</span>
           </div>
           {{/has_cash_discount_applied}}
           {{#has_payments}}
           <div class="row">
-            <span>Amount Paid</span>
+            <span>{{labels.amount_paid}}</span>
             <span class="v">−{{formatted_amount_paid}}</span>
           </div>
           {{/has_payments}}
           {{#has_credit_notes_applied}}
           <div class="row">
-            <span>Credit notes</span>
+            <span>{{labels.credit_notes}}</span>
             <span class="v">−{{formatted_credit_notes_applied}}</span>
           </div>
           {{/has_credit_notes_applied}}
           {{#has_small_difference}}
           <div class="row">
-            <span>Balance adjustment</span>
+            <span>{{labels.balance_adjustment}}</span>
             <span class="v">−{{formatted_small_difference}}</span>
           </div>
           {{/has_small_difference}}
           {{#has_deductions}}
           <div class="row total">
-            <span>Balance Due</span>
+            <span>{{labels.amount_due}}</span>
             <span class="v">{{formatted_open_amount}}</span>
           </div>
           {{/has_deductions}}
@@ -456,21 +456,21 @@
 
       {{#has_payments}}
       <div style="margin-top: 6mm">
-        <div class="label">Payments received</div>
+        <div class="label">{{labels.payments_received}}</div>
         <table style="width: 100%; border-collapse: collapse; margin-top: 2mm">
           <thead>
             <tr>
-              <th style="text-align: left; padding: 1.2mm 2mm; border-bottom: 1px solid #ddd; text-transform: uppercase; font-size: 8pt">Date</th>
-              <th style="text-align: left; padding: 1.2mm 2mm; border-bottom: 1px solid #ddd; text-transform: uppercase; font-size: 8pt">Method</th>
-              <th style="text-align: left; padding: 1.2mm 2mm; border-bottom: 1px solid #ddd; text-transform: uppercase; font-size: 8pt">Reference</th>
-              <th style="text-align: right; padding: 1.2mm 2mm; border-bottom: 1px solid #ddd; text-transform: uppercase; font-size: 8pt">Amount</th>
+              <th style="text-align: left; padding: 1.2mm 2mm; border-bottom: 1px solid #ddd; text-transform: uppercase; font-size: 8pt">{{labels.date}}</th>
+              <th style="text-align: left; padding: 1.2mm 2mm; border-bottom: 1px solid #ddd; text-transform: uppercase; font-size: 8pt">{{labels.method}}</th>
+              <th style="text-align: left; padding: 1.2mm 2mm; border-bottom: 1px solid #ddd; text-transform: uppercase; font-size: 8pt">{{labels.reference}}</th>
+              <th style="text-align: right; padding: 1.2mm 2mm; border-bottom: 1px solid #ddd; text-transform: uppercase; font-size: 8pt">{{labels.amount}}</th>
             </tr>
           </thead>
           <tbody>
             {{#payments}}
             <tr>
               <td style="padding: 1.2mm 2mm; border-bottom: 1px solid #eee">{{payment_date}}</td>
-              <td style="padding: 1.2mm 2mm; border-bottom: 1px solid #eee">{{method}}</td>
+              <td style="padding: 1.2mm 2mm; border-bottom: 1px solid #eee">{{method_label}}</td>
               <td style="padding: 1.2mm 2mm; border-bottom: 1px solid #eee">{{reference}}</td>
               <td style="padding: 1.2mm 2mm; border-bottom: 1px solid #eee; text-align: right">{{formatted_amount}}</td>
             </tr>
@@ -480,41 +480,41 @@
       </div>
       {{/has_payments}}
 
-      <div class="currency-note">All amounts in {{currency}}.</div>
+      <div class="currency-note">{{labels.amounts_in}}</div>
 
       <div class="footer">
         {{^is_credit_note}}
         {{#payment_terms}}
         <div class="col">
-          <div class="label">Payment terms</div>
+          <div class="label">{{labels.payment_terms}}</div>
           <div>{{payment_terms}}</div>
         </div>
         {{/payment_terms}}
         {{#company.bank_details}}
         <div class="col bank">
-          <div class="label">Bank details</div>
+          <div class="label">{{labels.bank_details}}</div>
           <p>{{{company.bank_details}}}</p>
         </div>
         {{/company.bank_details}}
         {{/is_credit_note}}
         {{#epc_qr}}
         <div class="epc-qr" style="display:flex;align-items:center;gap:10px;margin-top:12px">
-          <img src="{{epc_qr.image}}" alt="SEPA payment QR code" style="width:24mm;height:24mm;flex:none">
+          <img src="{{epc_qr.image}}" alt="{{labels.payment_code}}" style="width:24mm;height:24mm;flex:none">
           <div style="font-size:8pt;line-height:1.35">
-            <strong>Scan to pay</strong><br>
-            Scan this code with your banking app to pre-fill the transfer.
+            <strong>{{labels.scan_to_pay}}</strong><br>
+            {{labels.scan_to_pay_hint}}
           </div>
         </div>
         {{/epc_qr}}
         {{#notes}}
         <div class="col notes">
-          <div class="label">Notes</div>
+          <div class="label">{{labels.notes}}</div>
           <p>{{notes}}</p>
         </div>
         {{/notes}}
         {{#qr}}
         <div class="col" style="flex: 0 0 auto; text-align: right">
-          <div class="label">View online</div>
+          <div class="label">{{labels.view_online_short}}</div>
           <img src="{{qr.image}}" alt="" style="width: 24mm; height: 24mm" />
         </div>
         {{/qr}}

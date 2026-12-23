@@ -217,19 +217,18 @@ describe("service date output", () => {
 
     for (const tmpl of BUILTIN_TEMPLATES) {
       const html = readTemplateFile(tmpl.file);
-      const german = tmpl.slug === "din5008";
       const singleHtml = Mustache.render(html, singleCtx);
-      expect(singleHtml).toContain(german ? "Leistungsdatum" : "Service date");
+      expect(singleHtml).toContain("Service date");
       expect(singleHtml).toContain(singleCtx.service_date!);
 
       const periodHtml = Mustache.render(html, periodCtx);
       const { start, end } = periodCtx.service_period!;
-      expect(periodHtml).toContain(german ? "Leistungszeitraum" : "Service period");
+      expect(periodHtml).toContain("Service period");
       expect(periodHtml).toContain(start);
-      expect(periodHtml).toContain(german ? `bis ${end}` : `${start} to ${end}`);
+      expect(periodHtml).toContain(`to ${end}`);
 
       const noneHtml = Mustache.render(html, noneCtx);
-      expect(noneHtml).not.toContain(german ? "Leistung" : "Service ");
+      expect(noneHtml).not.toContain("Service ");
     }
   });
 });

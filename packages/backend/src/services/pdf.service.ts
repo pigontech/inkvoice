@@ -20,6 +20,7 @@ import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
+import { type DocumentKind, documentLocale, documentTexts } from "./document-words";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
 import { creditedAmount } from "./open-amount";
 import { listPayments, type Payment, paidAtIssue } from "./payment.service";
@@ -35,9 +36,11 @@ import { getDefaultTemplate, getTemplate } from "./template.service";
 function templateTaxSummary(
   rows: TaxSummaryRow[],
   format: (amount: number) => string,
-): { name: string; rate: number; formatted_amount: string }[] {
+  unnamedTax: (rate: number) => string,
+): { name: string; label: string; rate: number; formatted_amount: string }[] {
   return rows.map((row) => ({
     name: row.name || `Tax ${row.rate}%`,
+    label: row.name || unnamedTax(row.rate),
     rate: row.rate,
     formatted_amount: format(row.amount),
   }));
@@ -53,20 +56,27 @@ function templateTaxSummary(
  * `tax_rate` stays the line's rate, except on a combined line: a template
  * written before `tax_label` prints `{{tax_rate}}%`, so there it gets the
  * label without its last % sign and still never shows the summed rate.
+ * `tax_text` is the label for a place without a heading: "VAT 20%".
  */
 function lineTax(
   item: { tax_rate: number; taxes?: LineTax[] },
   named: boolean,
-): { tax_rate: number | string; tax_label: string } {
+  inWords: (label: string, named: boolean) => string,
+): { tax_rate: number | string; tax_label: string; tax_text: string } {
   const taxes = item.taxes ?? [];
   const combined = taxes.length > 1;
   if (!combined && !(named && taxes.length === 1 && taxes[0].tax_name)) {
-    return { tax_rate: item.tax_rate, tax_label: `${item.tax_rate || 0}%` };
+    const rate = `${item.tax_rate || 0}%`;
+    return { tax_rate: item.tax_rate, tax_label: rate, tax_text: inWords(rate, false) };
   }
   const label = taxes
     .map((tax) => (tax.tax_name ? `${tax.tax_name} ${tax.tax_rate}%` : `${tax.tax_rate}%`))
     .join(" + ");
-  return { tax_rate: combined ? label.slice(0, -1) : item.tax_rate, tax_label: label };
+  return {
+    tax_rate: combined ? label.slice(0, -1) : item.tax_rate,
+    tax_label: label,
+    tax_text: inWords(label, true),
+  };
 }
 
 /** Whether a line has a combined tax, which makes every line of its document name its tax. */
@@ -77,7 +87,10 @@ const hasCombinedTax = (item: { taxes?: LineTax[] }) => (item.taxes?.length ?? 0
  * in the order the document first charges it: a Quebec invoice of $100 or more
  * must show both the GST and the QST number.
  */
-function taxRegistrations(items: { taxes?: LineTax[] }[]): { name: string; number: string }[] {
+function taxRegistrations(
+  items: { taxes?: LineTax[] }[],
+  labelFor: (name: string) => string,
+): { name: string; label: string; number: string }[] {
   const ids = [
     ...new Set(
       items
@@ -92,10 +105,10 @@ function taxRegistrations(items: { taxes?: LineTax[] }[]): { name: string; numbe
       `SELECT id, name, vendor_tax_id FROM tax_definitions WHERE id IN (${ids.map(() => "?").join(",")})`,
     )
     .all(...ids) as { id: string; name: string; vendor_tax_id: string | null }[];
-  const numbers = new Map<string, { name: string; number: string }>();
+  const numbers = new Map<string, { name: string; label: string; number: string }>();
   for (const row of rows) {
     const number = row.vendor_tax_id?.trim();
-    if (number) numbers.set(row.id, { name: row.name, number });
+    if (number) numbers.set(row.id, { name: row.name, label: labelFor(row.name), number });
   }
   return ids.flatMap((id) => numbers.get(id) ?? []);
 }
@@ -141,9 +154,11 @@ function buildQrContext(
 function creditNoteContext(
   invoice: { type: string; reference_invoice_id: string | null },
   formatDate: (day: string) => string,
+  dated: (date: string) => string,
 ) {
   if (invoice.type !== "credit_note") return {};
   const corrected = correctedInvoice(invoice.reference_invoice_id);
+  const date = corrected?.issue_date ? formatDate(corrected.issue_date) : null;
   return {
     is_credit_note: true,
     document_title: "Credit note",
@@ -151,7 +166,8 @@ function creditNoteContext(
     ...(corrected && {
       corrected_invoice: {
         number: corrected.number,
-        date: corrected.issue_date ? formatDate(corrected.issue_date) : null,
+        date,
+        dated: date && dated(date),
       },
     }),
   };
@@ -201,6 +217,51 @@ function companyContext(settings: Record<string, string>, locale: string) {
     logo: settings.company_logo || "",
     bank_details: escapeMultiline(companyBankText(settings, locale)),
   };
+}
+
+/**
+ * The template a document prints with: its own, else its customer's, else the
+ * default one. The customer's lets you bill one of them in a design of their
+ * own without setting it on every invoice.
+ */
+function templateFor(document: { template_id: string | null; customer_id: string }) {
+  const own = document.template_id ? getTemplate(document.template_id) : null;
+  if (own) return own;
+  const customer = getDb()
+    .query("SELECT default_template_id FROM customers WHERE id = ?")
+    .get(document.customer_id) as { default_template_id: string | null } | null;
+  const theirs = customer?.default_template_id ? getTemplate(customer.default_template_id) : null;
+  return theirs ?? getDefaultTemplate();
+}
+
+/** The language of a document and the words it prints in it. */
+function documentLanguageContext(
+  kind: DocumentKind,
+  document: {
+    locale: string | null;
+    issued_locale: string | null;
+    template_id: string | null;
+    customer_id: string;
+  },
+  customer: Customer | null,
+  settings: Record<string, string>,
+  currency: string,
+) {
+  const { locale, localeOverride, hadNoLanguage } = documentLocale(
+    document,
+    customer?.language,
+    settings,
+  );
+  const template = hadNoLanguage ? templateFor(document) : null;
+  const texts = documentTexts({
+    kind,
+    locale,
+    currency,
+    company: { country: settings.company_country, tax_id: settings.company_tax_id },
+    customer: { country: customer?.country, tax_id: customer?.tax_id },
+    before: template?.type === "builtin" ? template.name : undefined,
+  });
+  return { locale, localeOverride, texts };
 }
 
 type PrintedLine = Pick<
@@ -283,15 +344,14 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     .query("SELECT * FROM customers WHERE id = ?")
     .get(invoice.customer_id) as Customer | null;
 
-  // Locale precedence: explicit invoice locale > customer language > tenant default.
-  // The customer override lets you bill an international customer in their
-  // language without setting it on every invoice.
-  const customerLanguage = customer?.language || undefined;
-  const locale = invoice.locale || customerLanguage || settings.locale || "en-US";
-  const localeOverride = invoice.locale || customerLanguage || undefined;
-
-  // Batch-fetch all referenced tax definitions upfront (avoids N+1)
   const currency = invoice.currency || settings.currency || "USD";
+  const { locale, localeOverride, texts } = documentLanguageContext(
+    invoice.type === "credit_note" ? "credit_note" : "invoice",
+    invoice,
+    customer,
+    settings,
+    currency,
+  );
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
 
@@ -323,7 +383,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       numberFormat,
       localeOverride,
     ),
-    ...lineTax(item, namesTaxes),
+    ...lineTax(item, namesTaxes, texts.lineTax),
     line_total: item.line_total,
     formatted_line_total: money(item.line_total),
   });
@@ -369,10 +429,19 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
         ? {
             start: formatDateStr(invoice.service_period_start, dateFormat, localeOverride),
             end: formatDateStr(invoice.service_period_end, dateFormat, localeOverride),
+            until: texts.until(date(invoice.service_period_end)),
           }
         : null,
     status,
-    ...creditNoteContext(invoice, date),
+    labels: {
+      ...texts.labels,
+      early_payment_discount_until: hasCashDiscount(invoice)
+        ? texts.earlyPaymentUntil(
+            date(cashDiscountDeadline(invoice.issue_date, invoice.cash_discount_days)),
+          )
+        : null,
+    },
+    ...creditNoteContext(invoice, date, texts.dated),
     company: {
       name: settings.company_name || "",
       email: settings.company_email || "",
@@ -427,10 +496,8 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       numberFormat,
       localeOverride,
     ),
-    tax_summary: templateTaxSummary(invoice.tax_summary, (amount) =>
-      formatCurrency(amount, currency, numberFormat, localeOverride),
-    ),
-    tax_registrations: taxRegistrations(invoice.items),
+    tax_summary: templateTaxSummary(invoice.tax_summary, money, texts.unnamedTax),
+    tax_registrations: taxRegistrations(invoice.items, texts.registration),
     formatted_total: formatCurrency(invoice.total, currency, numberFormat, localeOverride),
     has_payments: amountPaid > 0,
     formatted_amount_paid: formatCurrency(amountPaid, currency, numberFormat, localeOverride),
@@ -473,6 +540,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     payments: invoice.payments.map((p) => ({
       payment_date: formatDateStr(p.payment_date, dateFormat, localeOverride),
       method: p.method,
+      method_label: texts.method(p.method),
       reference: p.reference,
       formatted_amount: formatCurrency(p.amount, currency, numberFormat, localeOverride),
     })),
@@ -498,25 +566,10 @@ export function renderInvoiceHtml(
   invoiceId: string,
   options: { asIssued?: boolean } = {},
 ): string | null {
-  const context = buildInvoiceContext(invoiceId, options);
-  if (!context) return null;
-
   const invoice = getInvoice(invoiceId);
-  // Resolution order: explicit invoice template > per-customer default > tenant default.
-  // The per-customer override lets you bill a customer in a specific template
-  // (e.g. their preferred branding) without setting it on every invoice.
-  let template = invoice?.template_id ? getTemplate(invoice.template_id) : null;
-  if (!template && invoice) {
-    const db = getDb();
-    const customer = db
-      .query("SELECT default_template_id FROM customers WHERE id = ?")
-      .get(invoice.customer_id) as { default_template_id: string | null } | null;
-    if (customer?.default_template_id) {
-      template = getTemplate(customer.default_template_id);
-    }
-  }
-  if (!template) template = getDefaultTemplate();
-  if (!template) return null;
+  const context = buildInvoiceContext(invoiceId, options);
+  const template = invoice && templateFor(invoice);
+  if (!context || !template) return null;
 
   return withDocumentCsp(injectPrintStyles(Mustache.render(template.html_content, context)));
 }
@@ -531,12 +584,14 @@ export function buildQuoteContext(quoteId: string) {
     .query("SELECT * FROM customers WHERE id = ?")
     .get(quote.customer_id) as Customer | null;
 
-  // Locale precedence matches buildInvoiceContext: explicit > customer > tenant default.
-  const customerLanguage = customer?.language || undefined;
-  const locale = quote.locale || customerLanguage || settings.locale || "en-US";
-  const localeOverride = quote.locale || customerLanguage || undefined;
-
   const currency = quote.currency || settings.currency || "USD";
+  const { locale, localeOverride, texts } = documentLanguageContext(
+    "quote",
+    quote,
+    customer,
+    settings,
+    currency,
+  );
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
 
@@ -555,10 +610,12 @@ export function buildQuoteContext(quoteId: string) {
         ? {
             start: formatDateStr(quote.service_period_start, dateFormat, localeOverride),
             end: formatDateStr(quote.service_period_end, dateFormat, localeOverride),
+            until: texts.until(formatDateStr(quote.service_period_end, dateFormat, localeOverride)),
           }
         : null,
     status: quote.status,
     is_quote: true,
+    labels: texts.labels,
     document_title: "Quote",
     company: {
       name: settings.company_name || "",
@@ -596,7 +653,7 @@ export function buildQuoteContext(quoteId: string) {
         numberFormat,
         localeOverride,
       ),
-      ...lineTax(item, quote.items.some(hasCombinedTax)),
+      ...lineTax(item, quote.items.some(hasCombinedTax), texts.lineTax),
       line_total: item.line_total,
       formatted_line_total: formatCurrency(item.line_total, currency, numberFormat, localeOverride),
     })),
@@ -615,10 +672,12 @@ export function buildQuoteContext(quoteId: string) {
       numberFormat,
       localeOverride,
     ),
-    tax_summary: templateTaxSummary(quote.tax_summary, (amount) =>
-      formatCurrency(amount, currency, numberFormat, localeOverride),
+    tax_summary: templateTaxSummary(
+      quote.tax_summary,
+      (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
+      texts.unnamedTax,
     ),
-    tax_registrations: taxRegistrations(quote.items),
+    tax_registrations: taxRegistrations(quote.items, texts.registration),
     formatted_total: formatCurrency(quote.total, currency, numberFormat, localeOverride),
     notes: quote.notes?.trim(),
     currency,
@@ -626,23 +685,10 @@ export function buildQuoteContext(quoteId: string) {
 }
 
 export function renderQuoteHtml(quoteId: string): string | null {
-  const context = buildQuoteContext(quoteId);
-  if (!context) return null;
-
   const quote = getQuote(quoteId);
-  // Resolution order: explicit quote template > per-customer default > tenant default.
-  let template = quote?.template_id ? getTemplate(quote.template_id) : null;
-  if (!template && quote) {
-    const db = getDb();
-    const customer = db
-      .query("SELECT default_template_id FROM customers WHERE id = ?")
-      .get(quote.customer_id) as { default_template_id: string | null } | null;
-    if (customer?.default_template_id) {
-      template = getTemplate(customer.default_template_id);
-    }
-  }
-  if (!template) template = getDefaultTemplate();
-  if (!template) return null;
+  const context = buildQuoteContext(quoteId);
+  const template = quote && templateFor(quote);
+  if (!context || !template) return null;
 
   return withDocumentCsp(injectPrintStyles(Mustache.render(template.html_content, context)));
 }

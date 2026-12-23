@@ -93,11 +93,6 @@ function words(file: string, context: unknown): string {
     .replace(/&nbsp;|\s+/g, " ");
 }
 
-const TEMPLATES = BUILTIN_TEMPLATES.map((template) => {
-  const german = template.file === "template-din5008.html";
-  return { ...template, german };
-});
-
 describe("the context of a document", () => {
   test("an invoice has none of the credit note's fields", () => {
     const context = buildInvoiceContext(invoiceId)!;
@@ -124,8 +119,8 @@ describe("the context of a document", () => {
     const context = buildInvoiceContext(credit.data.id)!;
     expect(context).toMatchObject({ is_credit_note: true });
     expect(context).not.toHaveProperty("corrected_invoice");
-    for (const { file } of TEMPLATES) {
-      expect(words(file, { ...context, notes: null })).not.toMatch(/For invoice|Zur Rechnung/i);
+    for (const { file } of BUILTIN_TEMPLATES) {
+      expect(words(file, { ...context, notes: null })).not.toMatch(/For invoice/i);
     }
   });
 });
@@ -163,18 +158,16 @@ test("a net price worked out from one including tax keeps the usual decimals", (
   expect(buildQuoteContext(quote.id)!.items[0].formatted_unit_price).toBe("€0.02");
 });
 
-describe.each(TEMPLATES)("$name", ({ file, german }) => {
+describe.each(BUILTIN_TEMPLATES)("$name", ({ file }) => {
   test("a credit note says that it is one and asks for no money", () => {
     const context = buildInvoiceContext(creditId)!;
     const page = words(file, { ...context, notes: null });
     const number = getInvoice(invoiceId)!.invoice_number;
-    expect(page).toContain(german ? "Rechnungskorrektur" : "Credit note");
-    expect(page).toContain(german ? `${number} vom 01.12.2026` : `${number} dated 01.12.2026`);
+    expect(page).toContain("Credit note");
+    expect(page).toContain(`${number} dated 01.12.2026`);
     expect(page).not.toContain(IBAN);
     // The only invoice on the page is the one it corrects.
-    expect(page.replace(/For invoice|Zur Rechnung|Rechnungskorrektur/gi, "")).not.toMatch(
-      /\binvoice\b|Rechnung|\bdue\b|\bpay|fällig|Zahlung|zahlbar/i,
-    );
+    expect(page.replace(/For invoice/i, "")).not.toMatch(/\binvoice\b|\bdue\b|\bpay/i);
     expect(page).toContain("-€600.00");
   });
 
@@ -187,17 +180,17 @@ describe.each(TEMPLATES)("$name", ({ file, german }) => {
 
   test("a quote says that it is one and is not due", () => {
     const page = words(file, buildQuoteContext(quoteId));
-    expect(page).toContain(german ? "Angebot" : "Quote");
-    expect(page).toMatch(german ? /Gültig bis:? ?\s?15\.01\.2027/ : /Valid until:? 15\.01\.2027/i);
-    expect(page).not.toMatch(/\binvoice\b|Rechnung|\bdue\b|\bpay|fällig|Zahlung/i);
+    expect(page).toContain("Quote");
+    expect(page).toMatch(/Valid until:? 15\.01\.2027/i);
+    expect(page).not.toMatch(/\binvoice\b|\bdue\b|\bpay/i);
   });
 
   test("an invoice still says so and asks for the money", () => {
     const page = words(file, buildInvoiceContext(sentInvoice()));
-    expect(page).toContain(german ? "Rechnung" : "Invoice");
-    expect(page).not.toMatch(/credit note|Rechnungskorrektur|\bquote\b|Angebot/i);
+    expect(page).toContain("Invoice");
+    expect(page).not.toMatch(/credit note|\bquote\b/i);
     expect(page).toContain("31.12.2026");
-    expect(page).toMatch(/Scan to pay|Banking-App/);
+    expect(page).toContain("Scan to pay");
   });
 
   test("notes keep their lines, without empty ones around them", () => {
