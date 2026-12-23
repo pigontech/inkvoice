@@ -121,7 +121,8 @@ const refund = (id: string) => {
   const { status, refunded_amount, refunded_on, refundable_amount } = getInvoice(id)!;
   return { status, refunded_amount, refunded_on, refundable_amount };
 };
-const statement = (from = "2026-01-01", to = "2026-12-31") =>
+/** Up to today, because a refund without a day is recorded today. */
+const statement = (from = "2026-01-01", to = todayIso()) =>
   buildStatementData(customerId, from, to)!;
 const closing = () => statement().closing_balance_raw;
 const available = () => getCustomer(customerId)!.available_credit;

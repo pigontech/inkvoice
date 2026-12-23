@@ -368,7 +368,9 @@ describe("the dashboard and profit and loss", () => {
     };
     const before = byMonth();
     const id = invoice({ issue_date: last });
-    credit(id, 0.6);
+    // Today is a day in UTC, which can still be in the month before.
+    const note = credit(id, 0.6);
+    getDb().run("UPDATE invoices SET issue_date = ? WHERE id = ?", [current, note]);
     pay(id, 400);
     const change = byMonth().map((places, i) => places.map((v, k) => v - before[i]![k]!));
     expect(change).toEqual([
