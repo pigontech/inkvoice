@@ -1915,7 +1915,7 @@
     "source_label": "Importar desde",
     "source_csv": "Archivo CSV",
     "source_backup": "Copia de seguridad de Crater o InvoiceShelf",
-    "backup_description": "Suba el .zip de copia de seguridad que Crater o InvoiceShelf crea en Ajustes > Copia de seguridad. Inkvoice lee el volcado de la base de datos y los recibos que contiene, muestra lo que va a añadir y compara los recuentos y los totales con la copia antes de guardar nada. No se envía ningún correo.",
+    "backup_description": "Suba el .zip de copia de seguridad que Crater o InvoiceShelf crea en Ajustes > Copia de seguridad. Inkvoice lee el volcado de la base de datos y los recibos que contiene, muestra lo que va a añadir y compara los recuentos y los totales con la copia antes de guardar nada. La copia también puede contener otras empresas, usuarios, contraseñas y ajustes: no se copian, y la copia de seguridad no se conserva. No se envía ningún correo.",
     "backup_choose_file": "Suelte aquí el .zip de la copia o haga clic para elegirlo",
     "backup_zip_only": "Solo ZIP",
     "backup_max_size": "máx. {{size}}",

@@ -1915,7 +1915,7 @@
     "source_label": "Nereden içe aktarılsın",
     "source_csv": "CSV dosyası",
     "source_backup": "Crater veya InvoiceShelf yedeği",
-    "backup_description": "Crater veya InvoiceShelf'in Ayarlar > Yedekleme bölümünde oluşturduğu yedek .zip dosyasını yükleyin. Inkvoice içindeki veritabanı dökümünü ve fişleri okur, nelerin ekleneceğini gösterir ve hiçbir şey kaydedilmeden önce sayıları ve toplamları yedekle karşılaştırır. Hiçbir e-posta gönderilmez.",
+    "backup_description": "Crater veya InvoiceShelf'in Ayarlar > Yedekleme bölümünde oluşturduğu yedek .zip dosyasını yükleyin. Inkvoice içindeki veritabanı dökümünü ve fişleri okur, nelerin ekleneceğini gösterir ve hiçbir şey kaydedilmeden önce sayıları ve toplamları yedekle karşılaştırır. Yedekte başka şirketler, kullanıcılar, parolalar ve ayarlar da olabilir: bunlar kopyalanmaz ve yedek saklanmaz. Hiçbir e-posta gönderilmez.",
     "backup_choose_file": "Yedek .zip dosyasını buraya bırakın veya seçmek için tıklayın",
     "backup_zip_only": "Yalnızca ZIP",
     "backup_max_size": "en fazla {{size}}",

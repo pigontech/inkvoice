@@ -1915,7 +1915,7 @@
     "source_label": "Importieren aus",
     "source_csv": "CSV-Datei",
     "source_backup": "Crater- oder InvoiceShelf-Backup",
-    "backup_description": "Laden Sie die Backup-ZIP hoch, die Crater oder InvoiceShelf unter Einstellungen > Backup erstellt. Inkvoice liest den Datenbank-Dump und die Belege darin, zeigt, was hinzukommt, und gleicht Anzahlen und Summen mit dem Backup ab, bevor etwas gespeichert wird. Es wird nichts per E-Mail versendet.",
+    "backup_description": "Laden Sie die Backup-ZIP hoch, die Crater oder InvoiceShelf unter Einstellungen > Backup erstellt. Inkvoice liest den Datenbank-Dump und die Belege darin, zeigt, was hinzukommt, und gleicht Anzahlen und Summen mit dem Backup ab, bevor etwas gespeichert wird. Das Backup kann auch andere Firmen, Benutzer, Passwörter und Einstellungen enthalten: Diese werden nicht übernommen, und das Backup wird nicht aufbewahrt. Es wird nichts per E-Mail versendet.",
     "backup_choose_file": "Backup-ZIP hier ablegen oder klicken, um sie auszuwählen",
     "backup_zip_only": "Nur ZIP",
     "backup_max_size": "max. {{size}}",

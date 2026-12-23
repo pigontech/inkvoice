@@ -1915,7 +1915,7 @@
     "source_label": "Import from",
     "source_csv": "CSV file",
     "source_backup": "Crater or InvoiceShelf backup",
-    "backup_description": "Upload the backup .zip that Crater or InvoiceShelf makes under Settings > Backup. Inkvoice reads the database dump and receipts inside it, shows what it will add, and checks the counts and totals against the backup before anything is saved. Nothing is emailed.",
+    "backup_description": "Upload the backup .zip that Crater or InvoiceShelf makes under Settings > Backup. Inkvoice reads the database dump and receipts inside it, shows what it will add, and checks the counts and totals against the backup before anything is saved. The backup can also hold other companies, users, passwords and settings: these are not copied, and the backup is not kept. Nothing is emailed.",
     "backup_choose_file": "Drop the backup .zip here, or click to choose it",
     "backup_zip_only": "ZIP only",
     "backup_max_size": "max {{size}}",
