@@ -8,6 +8,7 @@ import { logger } from "../utils/logger";
 import { startTransportWorker, stopTransportWorker } from "./einvoice-transport.service";
 import { loadRates } from "./exchange-rate.service";
 import { markOverdueInvoices } from "./invoice.service";
+import { deleteOldDeliveries } from "./outgoing-webhooks.service";
 import { autoExpireQuotes } from "./quote.service";
 import { processQuoteReminders } from "./quote-reminder.service";
 import { processAllDue } from "./recurring.service";
@@ -170,5 +171,12 @@ export async function runScheduledTasks(): Promise<void> {
     }
   } catch (err) {
     logger.error({ err }, "Scheduler auto-bill error");
+  }
+
+  try {
+    const deleted = deleteOldDeliveries();
+    if (deleted > 0) logger.info({ deleted }, "Scheduler: old webhook deliveries deleted");
+  } catch (err) {
+    logger.error({ err }, "Scheduler webhook delivery cleanup error");
   }
 }

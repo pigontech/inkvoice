@@ -12,6 +12,7 @@ import {
   listDeliveries,
   retryDelivery,
 } from "../services/outgoing-webhooks.service";
+import { runScheduledTasks } from "../services/scheduler";
 import { backgroundDone } from "../utils/background";
 import { resetEnvCache } from "../utils/env";
 import { setAddressResolver } from "../utils/ssrf-protection";
@@ -543,4 +544,17 @@ describe("delivery stays on public addresses", () => {
     );
     expect(moved.status).toBe(400);
   });
+});
+
+test("deliveries end after 30 days, with what was sent in them", async () => {
+  const hook = createWebhook({ name: "Kept", url: "https://example.com/hook", events: [] });
+  const add = (id: string, age: string) =>
+    getDb().run(
+      "INSERT INTO webhook_deliveries (id, webhook_id, event_type, created_at) VALUES (?, ?, 'invoice.paid', datetime('now', ?))",
+      [id, hook.id, age],
+    );
+  add("old", "-31 days");
+  add("recent", "-29 days");
+  await runScheduledTasks();
+  expect(listDeliveries(hook.id).map((d) => d.id)).toEqual(["recent"]);
 });

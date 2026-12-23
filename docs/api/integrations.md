@@ -123,3 +123,4 @@ The **Generic JSON** preset posts `{ "event", "data", "timestamp" }`; the
 **Slack** preset posts a readable `{ "text" }` message for a Slack incoming
 webhook. **Send test** posts a `webhook.test` event to the URL, even while the
 webhook is off, and the result shows under the webhook's recent deliveries.
+Deliveries are kept for 30 days.

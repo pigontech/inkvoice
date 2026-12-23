@@ -9,6 +9,9 @@ export type WebhookPreset = "generic" | "slack";
 /** How much of the receiver's answer is kept on the delivery row. */
 const RESPONSE_BODY_LIMIT = 4000;
 
+/** How long a delivery can be looked up. It holds what was sent, with customer names in it. */
+const DELIVERY_DAYS = 30;
+
 export interface OutgoingWebhook {
   id: string;
   name: string;
@@ -107,6 +110,13 @@ export function listDeliveries(webhookId: string, limit = 50): WebhookDelivery[]
   return db
     .query("SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC LIMIT ?")
     .all(webhookId, limit) as WebhookDelivery[];
+}
+
+/** Deletes the deliveries that are too old to look up. Returns how many there were. */
+export function deleteOldDeliveries(): number {
+  return getDb().run("DELETE FROM webhook_deliveries WHERE created_at < datetime('now', ?)", [
+    `-${DELIVERY_DAYS} days`,
+  ]).changes;
 }
 
 export function getDelivery(id: string): WebhookDelivery | null {
