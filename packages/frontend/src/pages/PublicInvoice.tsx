@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,6 +38,10 @@ export default function PublicInvoice() {
   const [saveCard, setSaveCard] = useState(false);
   const [sepaOffered, setSepaOffered] = useState(false);
   const [files, setFiles] = useState<CustomerFile[]>([]);
+  // The header above the page names the document too.
+  const setIsCreditNote = useOutletContext<((yes: boolean) => void) | undefined>();
+  const isCreditNote = invoiceData?.type === "credit_note";
+  useEffect(() => setIsCreditNote?.(isCreditNote), [setIsCreditNote, isCreditNote]);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,7 +165,7 @@ export default function PublicInvoice() {
         srcDoc={html}
         className="w-full border-0"
         style={{ minHeight: "900px" }}
-        title={t(invoiceData?.type === "credit_note" ? "public.credit_note" : "public.invoice")}
+        title={t(isCreditNote ? "public.credit_note" : "public.invoice")}
       />
       <CustomerFiles
         files={files}

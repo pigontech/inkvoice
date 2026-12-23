@@ -294,7 +294,7 @@
           <div class="value">{{issue_date}}</div>
           {{#corrected_invoice}}
           <div class="label" style="margin-top: 4mm">For invoice</div>
-          <div class="value">{{corrected_invoice.number}}{{#corrected_invoice.date}} dated {{corrected_invoice.date}}{{/corrected_invoice.date}}</div>
+          <div class="value">{{corrected_invoice.number}}{{#corrected_invoice.date}} <span style="white-space: nowrap">dated {{corrected_invoice.date}}</span>{{/corrected_invoice.date}}</div>
           {{/corrected_invoice}}
           {{^is_credit_note}}
           {{#due_date}}

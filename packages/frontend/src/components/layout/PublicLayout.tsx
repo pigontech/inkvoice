@@ -15,7 +15,11 @@ export function PublicLayout() {
   // The layout is shared by the public invoice and quote pages — pick the
   // label (header + document title) and preview endpoint by route.
   const isQuote = location.pathname.startsWith("/public/quote/");
-  const docLabel = isQuote ? t("public.quote") : t("public.invoice");
+  // Only the page itself knows that its invoice is a credit note, and says so.
+  const [isCreditNote, setIsCreditNote] = useState(false);
+  const docLabel = t(
+    isQuote ? "public.quote" : isCreditNote ? "public.credit_note" : "public.invoice",
+  );
 
   useEffect(() => {
     const previous = document.title;
@@ -88,7 +92,7 @@ export function PublicLayout() {
         )}
       </header>
       <main className="max-w-4xl mx-auto py-8 px-4">
-        <Outlet />
+        <Outlet context={setIsCreditNote} />
       </main>
       <iframe
         ref={printIframeRef}
