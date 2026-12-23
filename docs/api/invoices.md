@@ -231,6 +231,9 @@ discount, zero rates left out:
 ]
 ```
 
+A line that a [late fee](/features/invoices#late-fees) added has `is_late_fee: 1`, every other line `0`.
+A duplicate, a quote made from the invoice and the next invoices of a schedule leave it out.
+
 ## Update Invoice
 
 ```
