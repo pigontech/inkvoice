@@ -1137,7 +1137,7 @@
     "datev_debtor": "Borçlu hesabı",
     "datev_bank": "Banka hesabı",
     "datev_chart": "Hesap planı",
-    "datev_hint": "Bu numaraları vergi danışmanınız verir. Bir dosya tek bir mali yılı kapsar ve raporlama para birimi EUR olmalıdır. Gelirler %19, %7, küçük işletme, AB ters ibraz ve ihracat için otomatik hesaplara gider.",
+    "datev_hint": "Bu numaraları vergi danışmanınız verir. Bir dosya tek bir mali yılı kapsar ve raporlama para birimi EUR olmalıdır. Gelirler %19, %7, küçük işletme, AB tersine vergilendirme ve ihracat için otomatik hesaplara gider.",
     "datev_invoices_hint": "Faturalar ve alacak dekontları Buchungsstapel olarak, vergi oranı başına bir kayıt.",
     "datev_payments_hint": "Ödemeler Buchungsstapel olarak, banka karşılığı borçlu."
   },
