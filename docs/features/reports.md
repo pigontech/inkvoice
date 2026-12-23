@@ -8,7 +8,8 @@ To hand financial data to an accountant, see [Accounting Export](./accounting-ex
 
 ### Tax Summary
 
-Shows collected tax amounts grouped by tax rate over a date range. Useful for tax filing.
+Shows the taxable amount and the tax per rate for a period. You or your accountant can compare it with
+your books when you prepare a tax return.
 
 - Filter by date range
 - Grouped by tax definition (e.g., "VAT 20%", "GST 10%"); a combined tax such as GST + QST shows each of its taxes on its own row
