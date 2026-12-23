@@ -414,6 +414,8 @@ Coming from Harvest or FreshBooks? Pick the app in the dialog, and it says where
 
 Coming from Crater or InvoiceShelf? Pick **Crater or InvoiceShelf backup** in the same dialog and drop the app's backup zip. It brings line items, payments, quotes, recurring invoices and expenses too, and checks the totals before it saves anything. See [Migrate from Crater](/guide/migrate-from-crater).
 
+InvoicePlane has no export, and Akaunting spreads an invoice over several sheets. The guides have ready queries and formulas for both: [Migrate from InvoicePlane](/guide/migrate-from-invoiceplane) and [Migrate from Akaunting](/guide/migrate-from-akaunting).
+
 To see the layout Inkvoice reads without any matching, use **Download a sample CSV** in the import dialog. Customers, products and expenses have the same link in their import dialogs.
 
 How the import works:
