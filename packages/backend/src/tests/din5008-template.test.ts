@@ -9,6 +9,7 @@ const words = (kind: "invoice" | "quote") =>
     kind,
     locale: "de-DE",
     currency: "EUR",
+    totals: { taxed: true, discounted: false },
     company: { country: "DE", tax_id: null },
     customer: { country: "DE", tax_id: null },
   }).labels;

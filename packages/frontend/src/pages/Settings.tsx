@@ -1499,7 +1499,7 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label={t("settings.tax_label")}>
+                <FormField label={t("settings.tax_label")} hint={t("settings.tax_label_hint")}>
                   <Input
                     value={settings.tax_label || ""}
                     onChange={set("tax_label")}

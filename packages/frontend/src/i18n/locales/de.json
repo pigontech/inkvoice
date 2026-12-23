@@ -1298,6 +1298,7 @@
     "auto_fetch_rates_hint": "Neue Rechnungen und Ausgaben in einer Fremdwährung beginnen mit dem Tageskurs der Europäischen Zentralbank",
     "auto_fetch_rates_label": "Kurse automatisch abrufen",
     "tax_label": "Steuerbezeichnung",
+    "tax_label_hint": "Das Wort für die Steuer auf Ihren Dokumenten. Mit Tax steht dort das in Ihrem Land übliche, in der Sprache des Kunden.",
     "default_tax": "Voreingestellter Steuersatz",
     "default_tax_hint": "Neue Positionen in Rechnungen und Angeboten starten mit diesem Steuersatz.",
     "tax_label_placeholder": "Steuer, MwSt., USt. …",

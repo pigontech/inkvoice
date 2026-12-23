@@ -1298,6 +1298,7 @@
     "auto_fetch_rates_hint": "New invoices and expenses in a foreign currency start with today's rate from the European Central Bank",
     "auto_fetch_rates_label": "Auto-fetch rates",
     "tax_label": "Tax label",
+    "tax_label_hint": "The word for the tax on your documents. Leave it as Tax for the usual one in your country, in the customer's language.",
     "default_tax": "Default tax",
     "default_tax_hint": "New invoice and quote lines start with this tax.",
     "tax_label_placeholder": "Tax, VAT, GST…",

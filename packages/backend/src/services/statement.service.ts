@@ -214,7 +214,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     invoice: "Facture",
     credit_note: "Avoir",
     payment: "Paiement",
-    early_payment_discount: "Remise pour paiement anticipé",
+    early_payment_discount: "Escompte pour paiement anticipé",
     balance_adjustment: "Ajustement du solde",
     refund: "Remboursement",
     current: "Non échu",

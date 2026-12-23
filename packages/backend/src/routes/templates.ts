@@ -178,7 +178,13 @@ function getSampleContext() {
     kind: "invoice",
     locale,
     currency: "USD",
-    company: { country: settings.company_country, tax_id: null },
+    totals: { taxed: true, discounted: false },
+    company: {
+      country: settings.company_country,
+      postal_code: settings.company_postal_code,
+      tax_id: "CHE-123.456.789 MWST",
+      tax_label: settings.tax_label,
+    },
     customer: { country: "US", tax_id: null },
   });
   const date = (day: string) => formatDateStr(day, settings.date_format || undefined);

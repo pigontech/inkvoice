@@ -11,14 +11,20 @@ const EU = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO
 /** Countries that number their VAT payers with a VAT ID, which starts with their code. */
 const VAT_ID_COUNTRIES = new Set(`${EU} GB CH LI NO`.split(" "));
 
+/** What a VAT ID starts with: such a country's code, EL in Greece, XI in Northern Ireland. */
+const VAT_ID_PREFIXES = new Set([...VAT_ID_COUNTRIES, "EL", "XI"]);
+
 /** Countries with a value-added tax, whatever they call it at home. */
 const VAT_COUNTRIES = new Set([
   ...VAT_ID_COUNTRIES,
   ..."TR IS MC RS BA ME MK AL MD UA GE AM IL ZA AE SA BH OM EG KE NG GH MA TN".split(" "),
-  ..."MX AR CL CO EC UY PY BO GT SV CR VE TH VN PH KR ID CN KZ".split(" "),
+  ..."MX AR CL CO EC UY PY BO GT SV CR NI VE TH VN PH KR ID CN KZ".split(" "),
 ]);
 
 const GST_COUNTRIES = new Set(["AU", "NZ", "IN", "SG"]);
+
+/** Las Palmas, Santa Cruz de Tenerife, Ceuta and Melilla: in Spain, but without its VAT. */
+const SPAIN_WITHOUT_VAT = /^(35|38|51|52)/;
 
 interface TaxWords {
   vat: string;
@@ -87,19 +93,46 @@ const TAX_WORDS: Record<DocumentLanguage, TaxWords> = {
 
 const code = (country: string | null | undefined) => (country || "").trim().toUpperCase();
 
-/** "VAT", "GST", "Sales tax" or plain "Tax", for a business in `country`. */
-export function taxName(country: string | null | undefined, language: DocumentLanguage): string {
-  const words = TAX_WORDS[language];
+type TaxKind = "vat" | "gst" | "sales_tax" | "tax";
+
+export interface TaxedBusiness {
+  country: string | null | undefined;
+  postal_code?: string | null;
+  /** "Tax label" in Settings, "Tax" until someone changes it. */
+  tax_label?: string | null;
+}
+
+function taxKind({ country, postal_code }: TaxedBusiness): TaxKind {
   const seller = code(country);
-  if (language === "de" && (seller === "CH" || seller === "LI")) return "MWST";
-  if (VAT_COUNTRIES.has(seller)) return words.vat;
-  if (GST_COUNTRIES.has(seller)) return words.gst;
-  return seller === "US" ? words.sales_tax : words.tax;
+  if (seller === "ES" && SPAIN_WITHOUT_VAT.test((postal_code || "").trim())) return "tax";
+  if (VAT_COUNTRIES.has(seller)) return "vat";
+  if (GST_COUNTRIES.has(seller)) return "gst";
+  return seller === "US" ? "sales_tax" : "tax";
 }
 
 /**
- * What a tax ID is called: a VAT ID where the country has them, or where the
- * number itself starts with the code of one that does.
+ * What the business calls its tax: "VAT", "GST", "Sales tax" or plain "Tax" by
+ * its country, or the label from Settings. A label from the list, such as
+ * "VAT", is translated; any other is printed as typed.
+ */
+export function taxName(business: TaxedBusiness, language: DocumentLanguage): string {
+  const label = (business.tax_label || "").trim();
+  let kind = taxKind(business);
+  if (label && label !== "Tax") {
+    const kinds: TaxKind[] = ["vat", "gst", "sales_tax", "tax"];
+    const known = kinds.find((k) => Object.values(TAX_WORDS).some((words) => words[k] === label));
+    if (!known) return label;
+    kind = known;
+  }
+  const seller = code(business.country);
+  if (language === "de" && kind === "vat" && (seller === "CH" || seller === "LI")) return "MWST";
+  return TAX_WORDS[language][kind];
+}
+
+/**
+ * What a tax ID is called. The number decides, as people type any number there:
+ * a VAT ID starts with the code of a country that has them. Mexico's tax ID
+ * starts with letters of the name, which can look like one.
  */
 export function taxIdName(
   id: string | null | undefined,
@@ -108,10 +141,13 @@ export function taxIdName(
   whose: "own" | "customer" = "own",
 ): string {
   const words = TAX_WORDS[language];
-  const prefix = code(id).slice(0, 2).replace("EL", "GR");
-  const vat = VAT_ID_COUNTRIES.has(prefix) || VAT_ID_COUNTRIES.has(code(country));
+  const number = code(id);
+  const vat = VAT_ID_PREFIXES.has(number.slice(0, 2)) && code(country) !== "MX";
   if (language === "es" && code(country) === "ES") {
     return whose === "customer" ? "NIF del cliente" : "NIF";
+  }
+  if (language === "de" && vat && number.startsWith("CHE")) {
+    return whose === "customer" ? "MWST-Nr. des Kunden" : "MWST-Nr.";
   }
   if (whose === "customer") return vat ? words.customer_vat_id : words.customer_tax_id;
   return vat ? words.vat_id : words.tax_id;

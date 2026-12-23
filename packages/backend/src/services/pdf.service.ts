@@ -61,13 +61,17 @@ function templateTaxSummary(
 function lineTax(
   item: { tax_rate: number; taxes?: LineTax[] },
   named: boolean,
-  inWords: (label: string, named: boolean) => string,
+  inWords: (label: string, named: boolean, name?: string | null) => string,
 ): { tax_rate: number | string; tax_label: string; tax_text: string } {
   const taxes = item.taxes ?? [];
   const combined = taxes.length > 1;
   if (!combined && !(named && taxes.length === 1 && taxes[0].tax_name)) {
     const rate = `${item.tax_rate || 0}%`;
-    return { tax_rate: item.tax_rate, tax_label: rate, tax_text: inWords(rate, false) };
+    return {
+      tax_rate: item.tax_rate,
+      tax_label: rate,
+      tax_text: inWords(rate, false, taxes[0]?.tax_name),
+    };
   }
   const label = taxes
     .map((tax) => (tax.tax_name ? `${tax.tax_name} ${tax.tax_rate}%` : `${tax.tax_rate}%`))
@@ -246,6 +250,7 @@ function documentLanguageContext(
   customer: Customer | null,
   settings: Record<string, string>,
   currency: string,
+  totals: { tax_summary: unknown[]; discount_amount: number },
 ) {
   const { locale, localeOverride, hadNoLanguage } = documentLocale(
     document,
@@ -257,7 +262,13 @@ function documentLanguageContext(
     kind,
     locale,
     currency,
-    company: { country: settings.company_country, tax_id: settings.company_tax_id },
+    totals: { taxed: totals.tax_summary.length > 0, discounted: totals.discount_amount !== 0 },
+    company: {
+      country: settings.company_country,
+      postal_code: settings.company_postal_code,
+      tax_id: settings.company_tax_id,
+      tax_label: settings.tax_label,
+    },
     customer: { country: customer?.country, tax_id: customer?.tax_id },
     before: template?.type === "builtin" ? template.name : undefined,
   });
@@ -351,6 +362,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     customer,
     settings,
     currency,
+    invoice,
   );
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
@@ -591,6 +603,7 @@ export function buildQuoteContext(quoteId: string) {
     customer,
     settings,
     currency,
+    quote,
   );
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;

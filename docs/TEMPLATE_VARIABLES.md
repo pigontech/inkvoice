@@ -81,8 +81,8 @@ the page is in each customer's language. Words you type yourself stay as they ar
 | `{{labels.from}}`                       | `From`                                                        |
 | `{{labels.bill_to}}`                    | `Bill to`                                                     |
 | `{{labels.phone}}`                      | `Phone`                                                       |
-| `{{labels.tax_id}}`                     | `VAT ID` or `Tax ID`, by the country of your business         |
-| `{{labels.customer_tax_id}}`            | The same for the customer, by theirs                          |
+| `{{labels.tax_id}}`                     | `VAT ID` when it starts like one, such as `DE123456789`, else `Tax ID` |
+| `{{labels.customer_tax_id}}`            | The same for the customer                                     |
 | `{{labels.customer_tax_id_full}}`       | `Customer VAT ID` or `Customer tax ID`                        |
 | `{{labels.tax_number}}`                 | `Tax number`                                                  |
 | `{{labels.amounts_in}}`                 | `All amounts in EUR`, with the document's currency            |
@@ -91,15 +91,15 @@ the page is in each customer's language. Words you type yourself stay as they ar
 | `{{labels.unit}}`                       | `Unit`                                                        |
 | `{{labels.unit_price}}`                 | `Unit price`                                                  |
 | `{{labels.unit_price_net}}`             | `Unit price (net)`                                            |
-| `{{labels.tax}}`                        | `VAT`, `GST`, `Sales tax` or `Tax`, by the country of your business |
+| `{{labels.tax}}`                        | `VAT`, `GST`, `Sales tax` or `Tax`, by the country of your business, or your **Tax label** from Settings |
 | `{{labels.line_total}}`                 | `Amount`, of a line                                           |
 | `{{labels.line_total_net}}`             | `Total (net)`, of a line                                      |
 | `{{labels.subtotal}}`                   | `Subtotal`                                                    |
-| `{{labels.total_net}}`                  | `Total (excl. tax)`                                           |
+| `{{labels.total_net}}`                  | `Total (excl. tax)`, or `Subtotal` when a discount or no tax follows |
 | `{{labels.discount}}`                   | `Discount`                                                    |
 | `{{labels.subtotal_after_discount}}`    | `Subtotal after discount`                                     |
 | `{{labels.total}}`                      | `Total`                                                       |
-| `{{labels.total_gross}}`                | `Total (incl. tax)`                                           |
+| `{{labels.total_gross}}`                | `Total (incl. tax)`, or `Total` without a tax                 |
 | `{{labels.early_payment_discount}}`     | `Early payment discount`                                      |
 | `{{labels.early_payment_discount_until}}` | `Early payment discount (if paid by 14.12.2026)`, on an invoice that offers one |
 | `{{labels.early_payment_discount_applied}}` | `Early payment discount applied`                              |

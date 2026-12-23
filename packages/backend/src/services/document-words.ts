@@ -1,4 +1,4 @@
-import { type DocumentLanguage, taxIdName, taxName } from "../utils/tax-name";
+import { type DocumentLanguage, type TaxedBusiness, taxIdName, taxName } from "../utils/tax-name";
 
 /**
  * The words of invoices, credit notes and quotes in each language. The paper,
@@ -169,7 +169,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     valid_until: "Geçerlilik tarihi",
     corrected_invoice: "İlgili fatura",
     dated: "({date})",
-    service_date: "Hizmet tarihi",
+    service_date: "Teslim/hizmet tarihi",
     service_period: "Hizmet dönemi",
     until: "- {date}",
     from: "Düzenleyen",
@@ -314,7 +314,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     valid_until: "Válido hasta",
     corrected_invoice: "Factura rectificada",
     dated: "del {date}",
-    service_date: "Fecha de servicio",
+    service_date: "Fecha de la operación",
     service_period: "Periodo de servicio",
     until: "al {date}",
     from: "Emisor",
@@ -389,7 +389,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     valid_until: "Valable jusqu'au",
     corrected_invoice: "Facture concernée",
     dated: "du {date}",
-    service_date: "Date de prestation",
+    service_date: "Date de l'opération",
     service_period: "Période de prestation",
     until: "au {date}",
     from: "Émetteur",
@@ -412,9 +412,10 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     subtotal_after_discount: "Sous-total après remise",
     total: "Total",
     total_gross: "Total TTC",
-    early_payment_discount: "Remise pour paiement anticipé",
-    early_payment_discount_until: "Remise pour paiement anticipé (si payé au plus tard le {date})",
-    early_payment_discount_applied: "Remise pour paiement anticipé déduite",
+    early_payment_discount: "Escompte pour paiement anticipé",
+    early_payment_discount_until:
+      "Escompte pour paiement anticipé (si payé au plus tard le {date})",
+    early_payment_discount_applied: "Escompte pour paiement anticipé déduit",
     amount_paid: "Montant payé",
     credit_notes: "Avoirs",
     balance_adjustment: "Ajustement du solde",
@@ -535,6 +536,12 @@ interface Party {
   tax_id: string | null | undefined;
 }
 
+/** What the totals of a document have, which decides what its rows are called. */
+interface Totals {
+  taxed: boolean;
+  discounted: boolean;
+}
+
 /**
  * The words one document prints: `labels` for its template, and functions for
  * the words that go with a value. `before` is the template of a document that
@@ -544,11 +551,12 @@ export function documentTexts(document: {
   kind: DocumentKind;
   locale: string;
   currency: string;
-  company: Party;
+  totals: Totals;
+  company: Party & TaxedBusiness;
   customer: Party;
   before?: string;
 }) {
-  const { kind, currency, company, customer } = document;
+  const { kind, currency, totals, company, customer } = document;
   const before = WORDS_BEFORE[document.before ?? ""];
   const language = before?.language ?? documentLanguage(document.locale);
   const { kinds, issue_dates, view_online, methods, ...common } = DOCUMENT_WORDS[language];
@@ -562,13 +570,18 @@ export function documentTexts(document: {
     ...words
   }: Words = {
     ...common,
-    tax: taxName(company.country, language),
+    tax: taxName(company, language),
     tax_id: taxIdName(company.tax_id, company.country, language),
     customer_tax_id: taxIdName(customer.tax_id, customer.country, language),
     customer_tax_id_full: taxIdName(customer.tax_id, customer.country, language, "customer"),
     ...before?.words,
   };
   if (document.before === "Editorial" && kind === "invoice") words.total = "Total Due";
+  if (!before) {
+    // The net total is what is left after a discount, and "incl. tax" says that there is one.
+    if (totals.discounted || !totals.taxed) words.total_net = words.subtotal;
+    if (!totals.taxed) words.total_gross = words.total;
+  }
 
   return {
     labels: {
@@ -591,10 +604,13 @@ export function documentTexts(document: {
       if (before) return name || `Tax ${rate}%`;
       return name === "No Tax" ? no_tax : name || words.tax;
     },
-    /** A line's tax in a sentence: "VAT 20%". One that names its tax already stays as it is. */
-    lineTax: (label: string, named: boolean) => {
+    /**
+     * A line's tax in a sentence: "VAT 20%", or "IGIC 7%" with the name you gave
+     * it, unless that has a rate in it. One that names its tax already stays as it is.
+     */
+    lineTax: (label: string, named: boolean, name?: string | null) => {
       if (before) return `${label} tax`;
-      return named ? label : `${words.tax} ${label}`;
+      return named ? label : `${name && !/\d/.test(name) ? name : words.tax} ${label}`;
     },
   };
 }

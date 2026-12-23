@@ -185,7 +185,7 @@ describe.each(BUILTIN_TEMPLATES)("$name", ({ name }) => {
       expect(langOf(html)).toBe(language);
       expect(page.some((text) => text.startsWith(words.kinds[kind]))).toBe(true);
       expect(page.join(" ")).toContain(words.description);
-      expect(page.join(" ")).toContain(taxName("FR", language));
+      expect(page.join(" ")).toContain(taxName({ country: "FR" }, language));
       for (const text of page) {
         expect(foreign).not.toContain(text.replace(/\u00a0?:$/, ""));
         // A label the context doesn't have leaves its colon or nothing behind.
@@ -315,22 +315,70 @@ test("the editor's preview is in the workspace's language", async () => {
 
 describe("the tax's name", () => {
   test("follows the country of the business and the language of the document", () => {
-    const names = (country: string | null) => LANGUAGES.map((l) => taxName(country, l));
+    const names = (country: string | null, more = {}) =>
+      LANGUAGES.map((l) => taxName({ country, ...more }, l));
     expect(names("DE")).toEqual(["VAT", "KDV", "USt.", "IVA", "TVA"]);
     expect(names("tr")).toEqual(names("DE"));
-    expect(taxName("CH", "de")).toBe("MWST");
+    expect(taxName({ country: "CH" }, "de")).toBe("MWST");
     expect(names("AU")).toEqual(Array(5).fill("GST"));
     expect(names("US")[0]).toBe("Sales tax");
-    for (const country of ["CA", "XX", "", null]) {
-      expect(names(country)).toEqual(["Tax", "Vergi", "Steuer", "Impuesto", "Taxe"]);
+    const neutral = ["Tax", "Vergi", "Steuer", "Impuesto", "Taxe"];
+    for (const country of ["CA", "XX", "", null]) expect(names(country)).toEqual(neutral);
+    // Spain's VAT doesn't reach the Canary Islands, Ceuta and Melilla.
+    expect(names("ES", { postal_code: "28013" })).toEqual(names("DE"));
+    for (const postal_code of ["35001", "38320", "51001", "52001"]) {
+      expect(names("ES", { postal_code })).toEqual(neutral);
     }
   });
 
-  test("a tax ID is a VAT ID where the country has them", () => {
+  test("is the tax label from Settings once someone has changed it", () => {
+    const name = (tax_label: string, language: DocumentLanguage, country = "ES") =>
+      taxName({ country, tax_label }, language);
+    expect(name("Tax", "es")).toBe("IVA");
+    expect(name(" ", "es")).toBe("IVA");
+    expect(name("IGIC", "de")).toBe("IGIC");
+    expect(name("VAT", "de", "")).toBe("USt.");
+    expect(name("VAT", "de", "CH")).toBe("MWST");
+    expect(name("MwSt.", "de", "DE")).toBe("MwSt.");
+  });
+
+  test("a tax ID is a VAT ID when it starts like one", () => {
     expect(taxIdName("DE123456789", "DE", "de")).toBe("USt-IdNr.");
+    expect(taxIdName("12/345/67890", "DE", "de")).toBe("Steuernummer");
+    expect(taxIdName("81234567800012", "FR", "fr")).toBe("Identifiant fiscal");
     expect(taxIdName("EL123456789", null, "en")).toBe("VAT ID");
+    expect(taxIdName("XI123456789", "GB", "en")).toBe("VAT ID");
+    expect(taxIdName("CHE-123.456.789 MWST", "CH", "de")).toBe("MWST-Nr.");
+    expect(taxIdName("CHE-123.456.789 MWST", "CH", "de", "customer")).toBe("MWST-Nr. des Kunden");
+    expect(taxIdName("CHE-123.456.789 TVA", "CH", "fr")).toBe("Numéro de TVA");
     expect(taxIdName("B12345678", "ES", "es", "customer")).toBe("NIF del cliente");
+    expect(taxIdName("ROGM800101AB1", "MX", "es")).toBe("Identificación fiscal");
     expect(taxIdName("12-3456789", "US", "en")).toBe("Tax ID");
+  });
+
+  test("the totals say what they are", () => {
+    const labels = (locale: string, taxed: boolean, discounted: boolean, before?: string) => {
+      const { subtotal, total_net, total, total_gross } = documentTexts({
+        kind: "invoice",
+        locale,
+        currency: "EUR",
+        totals: { taxed, discounted },
+        company: { country: "DE", tax_id: null },
+        customer: { country: "DE", tax_id: null },
+        before,
+      }).labels;
+      return [subtotal, total_net, total, total_gross];
+    };
+    expect(labels("de-DE", true, false)).toEqual([
+      "Zwischensumme",
+      "Gesamt (netto)",
+      "Gesamtbetrag",
+      "Gesamt (brutto)",
+    ]);
+    // The net total comes after the discount, so the row before it isn't one.
+    expect(labels("de-DE", true, true)[1]).toBe("Zwischensumme");
+    expect(labels("en-US", false, false)).toEqual(["Subtotal", "Subtotal", "Total", "Total"]);
+    expect(labels("en-US", false, true, "Inkvoice")[1]).toBe("Total (excl. tax)");
   });
 
   test("a line without a heading for it says it in words", () => {
@@ -338,11 +386,14 @@ describe("the tax's name", () => {
       kind: "invoice",
       locale: "en-US",
       currency: "USD",
+      totals: { taxed: true, discounted: false },
       company: { country: "GB", tax_id: null },
       customer: { country: "GB", tax_id: null },
     });
     expect(lineTax("20%", false)).toBe("VAT 20%");
     expect(lineTax("GST 5%", true)).toBe("GST 5%");
+    expect(lineTax("7%", false, "IGIC")).toBe("IGIC 7%");
+    expect(lineTax("20%", false, "VAT 20%")).toBe("VAT 20%");
     expect(taxTitle("", 20)).toBe("VAT");
     expect(taxTitle("Our tax", 20)).toBe("Our tax");
     expect(taxTitle("No Tax", 0)).toBe("No Tax");
@@ -350,6 +401,7 @@ describe("the tax's name", () => {
       kind: "invoice",
       locale: "de-DE",
       currency: "EUR",
+      totals: { taxed: true, discounted: false },
       company: { country: "DE", tax_id: null },
       customer: { country: "DE", tax_id: null },
     });
