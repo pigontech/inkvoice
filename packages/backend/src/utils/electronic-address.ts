@@ -152,8 +152,9 @@ function isGln(id: string, country = ""): boolean {
  * A stored scheme and identifier as they go into an e-invoice and over the
  * network: the scheme as its code, the identifier without spaces and
  * separators. An identifier typed with its scheme in front
- * ("9930:DE123456789") is taken apart, unless another scheme is chosen. Null
- * without an identifier.
+ * ("9930:DE123456789") is taken apart, unless another scheme is chosen. A
+ * Belgian enterprise number (0208) is ten digits, so the "BE" of the VAT
+ * number goes. Null without an identifier.
  *
  * Without a scheme only a GLN can be told by its check digit; `country` is
  * where the business is.
@@ -177,5 +178,6 @@ export function electronicAddress(
   const digits = id.replace(/[.-]/g, "");
   if (!code && isGln(digits, country ?? "")) code = "0088";
   if (code && !KEEPS_SEPARATORS.has(code)) id = digits;
+  if (code === "0208") id = id.replace(/^BE(?=\d)/i, "");
   return id ? { scheme: code || null, id } : null;
 }

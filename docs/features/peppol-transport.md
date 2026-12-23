@@ -77,7 +77,7 @@ are the usual ones:
 | Country | Scheme | Number |
 |---|---|---|
 | Austria | `9914` | VAT number (UID) |
-| Belgium | `0208` | Enterprise number, without `BE` |
+| Belgium | `0208` | Enterprise number, ten digits |
 | Denmark | `0184` | CVR number |
 | Finland | `0216` | OVT code |
 | France | `0225` | E-invoicing address |
@@ -100,8 +100,10 @@ another one, and many have a GLN. EU VAT numbers include their country prefix
 
 The number can be typed as it is printed. Spaces go away, dots and hyphens too
 where the scheme has none (a Leitweg-ID keeps them), and a number with its
-scheme in front, such as `9930:DE123456789`, is taken apart. Through the API or
-an import, the names of the Peppol list work as well: `DE:VAT` is `9930`.
+scheme in front, such as `9930:DE123456789`, is taken apart. A Belgian
+enterprise number can have the `BE` of the VAT number in front, which goes away
+too. Through the API or an import, the names of the Peppol list work as well:
+`DE:VAT` is `9930`.
 
 ## What goes out with the document
 

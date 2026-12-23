@@ -39,6 +39,14 @@ describe("electronicAddress", () => {
     expect(at("EM", "max.mueller@shop-one.example")).toBe("EM:max.mueller@shop-one.example");
   });
 
+  test("a Belgian enterprise number has no BE in front, the VAT number keeps it", () => {
+    for (const typed of ["BE 0123.456.749", "be0123456749", "0123.456.749", "0208:BE0123456749"]) {
+      expect(at("0208", typed)).toBe("0208:0123456749");
+    }
+    expect(at(null, "0208:BE0123456749")).toBe("0208:0123456749");
+    expect(at("BE:VAT", "BE 0123.456.749")).toBe("9925:BE0123456749");
+  });
+
   test("without a scheme only a GLN with the right check digit is known", () => {
     expect(at(null, "4006381333931")).toBe("0088:4006381333931");
     expect(at(null, "400 6381 333931")).toBe("0088:4006381333931");
