@@ -23,7 +23,7 @@ tailscale serve --bg 3000
 2. The app checks the connection and shows the version of the server.
 3. Enter your username and password. With [two-factor authentication](/features/two-factor) on, the code comes next. That takes version 1.3.0 of the app or newer.
 
-[Single sign-on](/guide/configuration#single-sign-on-oidc) works in the browser only. Somebody whose account was created by single sign-on has no password yet: they choose **Forgot password?** on the sign-in page of the web app, or an owner or Admin sets a password for them under **Users**.
+[Single sign-on](/guide/configuration#single-sign-on-oidc) works in the browser only. Somebody whose account was created by single sign-on has no password yet: they choose **Forgot password?** on the sign-in page of the web app, which is there once the server can send email, or an owner or Admin sets a password for them under **Users**.
 
 ## Without a connection
 
