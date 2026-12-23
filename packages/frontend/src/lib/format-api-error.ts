@@ -1,5 +1,13 @@
 import { ApiError } from "@/api/client";
 import type { TFunction } from "@/i18n";
+import { formatCurrency } from "@/lib/utils";
+
+/** What can still be credited on an invoice that has credit notes, and what to do for more. */
+export function creditLimitText(amount: number, currency: string, t: TFunction): string {
+  return amount > 0
+    ? t("credit_note_dialog.limit", { amount: formatCurrency(amount, currency) })
+    : t("credit_note_dialog.limit_none");
+}
 
 /**
  * User-facing message for API failures and thrown errors.
@@ -26,6 +34,13 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("invoice_files.gone");
       case "CREDIT_NOTE":
         return t("invoices.credit_note_not_editable");
+      case "CREDIT_LIMIT": {
+        const { creditable_amount, currency } = err.data as {
+          creditable_amount: number;
+          currency: string;
+        };
+        return creditLimitText(creditable_amount, currency, t);
+      }
       case "IN_TRASH":
         return t("common.error_in_trash");
       case "PAYLOAD_TOO_LARGE":

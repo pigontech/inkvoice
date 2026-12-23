@@ -2323,8 +2323,8 @@
   "credit_note_dialog": {
     "title": "Gutschrift erstellen",
     "description": "Ein Gutschriftsentwurf zur Rechnung {{number}}. Sie können ihn vor dem Versand prüfen.",
-    "existing_one": "Zu dieser Rechnung gibt es bereits {{count}} Gutschrift über {{amount}}.",
-    "existing_other": "Zu dieser Rechnung gibt es bereits {{count}} Gutschriften über insgesamt {{amount}}.",
+    "limit": "Von dieser Rechnung können nur noch {{amount}} gutgeschrieben werden. Für einen höheren Betrag stornieren oder löschen Sie zuerst eine andere Gutschrift zu dieser Rechnung.",
+    "limit_none": "Diese Rechnung ist bereits vollständig gutgeschrieben. Stornieren oder löschen Sie zuerst eine andere Gutschrift zu dieser Rechnung.",
     "what": "Was gutgeschrieben wird",
     "whole_invoice": "Ganze Rechnung",
     "some_lines": "Einzelne Positionen",

@@ -29,6 +29,7 @@ export type ErrorCode =
   | "DEMO_UPLOADS_OFF"
   | "BASE_CURRENCY_RATE_MISSING"
   | "CREDIT_NOTE"
+  | "CREDIT_LIMIT"
   | "IN_TRASH"
   | "INTERNAL_ERROR";
 
@@ -36,17 +37,21 @@ export class HttpError extends Error {
   readonly status: number;
   readonly errors?: Record<string, string[]>;
   readonly code?: ErrorCode;
+  /** What the client needs to say it in its own words, such as an amount. */
+  readonly data?: Record<string, unknown>;
 
   constructor(
     status: number,
     message: string,
     errors?: Record<string, string[]>,
     code?: ErrorCode,
+    data?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "HttpError";
     this.status = status;
     this.errors = errors;
     this.code = code;
+    this.data = data;
   }
 }

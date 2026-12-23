@@ -374,7 +374,8 @@ On a credit note this says that the money went back to the customer. No payment 
 
 `refunded_on` is refused with `400` when it is in the future, before the credit note's own date, or a
 day on which the customer had less credit than what goes back, and on an invoice. With nothing to pay
-back, only the status changes.
+back, only the status changes, or it is refused with `409` and [`CREDIT_LIMIT`](#credit-note) when the
+other credit notes already cover the invoice.
 
 ## Undo a Refund
 
@@ -646,6 +647,24 @@ reference is written in the language of the invoice, else of the customer, else 
 }
 ```
 
+The credit notes of an invoice, drafts included and voided or deleted ones not, can't come to more than
+its total. Beyond that the answer is `409` with `CREDIT_LIMIT`, and `data` says what can still be
+credited. Credited in parts, rounding may take the last one over the total by up to a cent for each
+credited line; after it nothing more can be credited.
+
+```json
+{
+  "success": false,
+  "error": "Only €40.00 of this invoice can still be credited. To credit more, void or delete another of its credit notes first.",
+  "code": "CREDIT_LIMIT",
+  "data": { "creditable_amount": 40, "currency": "EUR" }
+}
+```
+
+The same answer comes from restoring a credit note out of the [trash](#trash) that no longer fits. An
+invoice credited too much before this limit stays as it is, but its credit notes are only [marked as
+sent](#mark-as-sent) or emailed up to the total, and only [paid back](#mark-as-paid) up to it.
+
 ## Record Payment
 
 ```
@@ -797,6 +816,9 @@ debt with today's date. With `mark-paid`, `send_confirmation` decides as for [Re
 Payment](#record-payment) whether the customers get a payment confirmation. The emails go out in the
 background, one after the other. Credit notes marked as paid get their
 [refund](#mark-as-paid) with today's date.
+
+The answer has the counts `succeeded` and `failed`, and `errors` with the `id` and `reason` of each that
+was not changed. A reason such as [`CREDIT_LIMIT`](#credit-note) also has its `code` and `data`.
 
 ## Trash
 

@@ -118,7 +118,7 @@ describe("the context of a document", () => {
   });
 
   test("a credit note without an invoice names none", () => {
-    const credit = createCreditNote(invoiceId);
+    const credit = createCreditNote(sentInvoice());
     if (!credit.success) throw new Error(credit.error);
     getDb().run("UPDATE invoices SET reference_invoice_id = NULL WHERE id = ?", [credit.data.id]);
     const context = buildInvoiceContext(credit.data.id)!;

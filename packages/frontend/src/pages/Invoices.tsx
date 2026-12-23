@@ -11,7 +11,7 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api, type InvoiceCounts, type InvoiceStatus } from "@/api/client";
+import { ApiError, api, type InvoiceCounts, type InvoiceStatus } from "@/api/client";
 import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { InvoiceNumber } from "@/components/invoices/InvoiceNumber";
 import { InvoiceAmount, InvoiceStatusCell } from "@/components/invoices/InvoiceStatus";
@@ -332,9 +332,13 @@ export default function Invoices() {
         toast.success(plural(`invoices.batch_done.${batchText}`, res.data.succeeded), {
           description: sendConfirmation && t("payment_confirmation.toast_background"),
         });
-      if (res.data.failed > 0)
+      const [first] = res.data.errors;
+      if (first)
         toast.error(plural("invoices.batch_not_changed", res.data.failed), {
-          description: res.data.errors[0]?.reason,
+          description: formatApiError(
+            new ApiError(first.reason, 409, undefined, first.code, first.data),
+            t,
+          ),
         });
       setSelected(new Set());
       fetchInvoices();

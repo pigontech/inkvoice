@@ -2323,8 +2323,8 @@
   "credit_note_dialog": {
     "title": "Crear nota de crédito",
     "description": "Una nota de crédito en borrador para la factura {{number}}. Puede revisarla antes de enviarla.",
-    "existing_one": "Esta factura ya tiene {{count}} nota de crédito, por {{amount}}.",
-    "existing_other": "Esta factura ya tiene {{count}} notas de crédito, por {{amount}} en total.",
+    "limit": "De esta factura solo se pueden abonar {{amount}} más. Para abonar un importe mayor, anule o elimine antes otra de sus notas de crédito.",
+    "limit_none": "Esta factura ya está abonada por completo. Anule o elimine antes otra de sus notas de crédito.",
     "what": "Qué abonar",
     "whole_invoice": "Factura completa",
     "some_lines": "Algunas líneas",

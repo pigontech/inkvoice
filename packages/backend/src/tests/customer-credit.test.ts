@@ -331,7 +331,7 @@ describe("an early-payment discount is no credit", () => {
     expect([available(), closing()]).toEqual([50, -50]);
   });
 
-  test("a credit note over more than the invoice gives the rest as credit", () => {
+  test("a credit note from before the limit, over more than the invoice, gives the rest as credit", () => {
     const { id } = createInvoice({
       customer_id: customerId,
       issue_date: "2026-03-10",
@@ -340,7 +340,7 @@ describe("an early-payment discount is no credit", () => {
       reference_invoice_id: settled(),
       items: [{ description: "Work", quantity: 1, unit_price: -120 }],
     });
-    finaliseForSending(id);
+    getDb().run("UPDATE invoices SET status = 'sent' WHERE id = ?", [id]);
     expect([available(), closing()]).toEqual([118, -118]);
   });
 

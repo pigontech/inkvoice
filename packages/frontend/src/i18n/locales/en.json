@@ -2323,8 +2323,8 @@
   "credit_note_dialog": {
     "title": "Create credit note",
     "description": "A draft credit note against invoice {{number}}. You can check it before you send it.",
-    "existing_one": "This invoice already has {{count}} credit note, for {{amount}}.",
-    "existing_other": "This invoice already has {{count}} credit notes, for {{amount}} in all.",
+    "limit": "Only {{amount}} of this invoice can still be credited. To credit more, void or delete another of its credit notes first.",
+    "limit_none": "This invoice is already credited in full. Void or delete another of its credit notes first.",
     "what": "What to credit",
     "whole_invoice": "Whole invoice",
     "some_lines": "Some lines",

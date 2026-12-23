@@ -17,9 +17,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
-import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
-import { formatApiError } from "@/lib/format-api-error";
+import { creditLimitText, formatApiError } from "@/lib/format-api-error";
 import { formatCurrency, round2 } from "@/lib/utils";
 
 interface InvoiceLine {
@@ -40,12 +39,13 @@ interface CreditNoteDialogProps {
     id: string;
     invoice_number: string;
     currency: string;
+    total: number;
     items: InvoiceLine[];
     discount_type?: string | null;
     discount_value?: number | null;
     prices_include_tax?: number | boolean | null;
   };
-  /** Credit notes already issued against the invoice, to warn before crediting twice. */
+  /** The invoice's credit notes, drafts too: all of them together can't be more than the invoice. */
   existing: { total: number; status: string }[];
   onCreated: (creditNote: { id: string; invoice_number: string }) => void;
 }
@@ -63,7 +63,6 @@ export function CreditNoteDialog({
   onCreated,
 }: CreditNoteDialogProps) {
   const { t } = useTranslation();
-  const plural = usePlural();
   const scopeId = useId();
   const reasonId = useId();
   const [scope, setScope] = useState<"full" | "lines">("full");
@@ -119,11 +118,13 @@ export function CreditNoteDialog({
   );
 
   const live = existing.filter((cn) => cn.status !== "voided");
-  const credited = live.reduce((sum, cn) => sum + Math.abs(cn.total), 0);
+  const left = Math.max(0, round2(live.reduce((sum, cn) => sum + cn.total, invoice.total)));
+  // Lines can still be changed to what is left, so for those the server says when it is too much.
+  const tooMuch = live.length > 0 && (left === 0 || (scope === "full" && left < invoice.total));
   const badQuantity = lines.some(
     ({ item, quantity }) => !(quantity > 0) || quantity > Math.abs(item.quantity),
   );
-  const canCreate = lines.length > 0 && !badQuantity && !saving;
+  const canCreate = lines.length > 0 && !badQuantity && !tooMuch && !saving;
 
   const toggle = (item: InvoiceLine, on: boolean) =>
     setChosen((c) => {
@@ -170,7 +171,7 @@ export function CreditNoteDialog({
           {live.length > 0 && (
             <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              {plural("credit_note_dialog.existing", live.length, { amount: money(credited) })}
+              {creditLimitText(left, invoice.currency, t)}
             </p>
           )}
 

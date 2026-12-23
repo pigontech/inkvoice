@@ -134,6 +134,14 @@ export class ApiError extends Error {
   }
 }
 
+/** Why one invoice of a batch was not changed, as ApiError has it. */
+interface BatchError {
+  id: string;
+  reason: string;
+  code?: string;
+  data?: unknown;
+}
+
 export interface TwoFactorStatus {
   enabled: boolean;
   enabled_at: string | null;
@@ -960,7 +968,7 @@ export const api = {
   batchTrashInvoices: (ids: string[], action: string) =>
     request<{
       success: boolean;
-      data: { succeeded: number; failed: number; errors: { id: string; reason: string }[] };
+      data: { succeeded: number; failed: number; errors: BatchError[] };
     }>("/invoices/trash/batch", {
       method: "POST",
       body: JSON.stringify({ ids, action }),
@@ -970,7 +978,7 @@ export const api = {
   batchInvoices: (ids: string[], action: string, sendConfirmation?: boolean) =>
     request<{
       success: boolean;
-      data: { succeeded: number; failed: number; errors: { id: string; reason: string }[] };
+      data: { succeeded: number; failed: number; errors: BatchError[] };
     }>("/invoices/batch", {
       method: "POST",
       body: JSON.stringify({ ids, action, send_confirmation: sendConfirmation }),

@@ -101,6 +101,14 @@ function logInvoiceActivity(
   });
 }
 
+/** Why one of a batch was not changed. */
+const batchError = (id: string, { message, code, data }: HttpError) => ({
+  id,
+  reason: message,
+  code,
+  data,
+});
+
 /**
  * Tells the webhooks about invoices that were just created, sent or voided, one
  * event for each. They go out in the background, one after the other.
@@ -206,7 +214,7 @@ const trashBatchSchema = z.object({
 invoices.post("/trash/batch", requirePermission("invoices", "delete"), async (c) => {
   const body = await c.req.json();
   const parsed = trashBatchSchema.parse(body);
-  const errors: { id: string; reason: string }[] = [];
+  const errors: { id: string; reason: string; code?: string; data?: unknown }[] = [];
   let succeeded = 0;
   // Credit notes go first, so a trash that holds an invoice and its credit
   // notes can be emptied in one go.
@@ -214,14 +222,19 @@ invoices.post("/trash/batch", requirePermission("invoices", "delete"), async (c)
     parsed.action === "restore" ? parsed.ids : invoiceService.creditNotesFirst(parsed.ids);
 
   for (const id of ids) {
-    const result =
-      parsed.action === "restore"
-        ? invoiceService.restoreInvoice(id, signedIn(c))
-        : invoiceService.permanentlyDeleteInvoice(id, signedIn(c));
-    if (result.success) {
-      succeeded++;
-    } else {
-      errors.push({ id, reason: result.error || "Failed" });
+    try {
+      const result =
+        parsed.action === "restore"
+          ? invoiceService.restoreInvoice(id, signedIn(c))
+          : invoiceService.permanentlyDeleteInvoice(id, signedIn(c));
+      if (result.success) {
+        succeeded++;
+      } else {
+        errors.push({ id, reason: result.error || "Failed" });
+      }
+    } catch (err) {
+      if (!(err instanceof HttpError)) throw err;
+      errors.push(batchError(id, err));
     }
   }
 
@@ -255,7 +268,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
   ) {
     return c.json({ success: false, error: "Forbidden" }, 403);
   }
-  const errors: { id: string; reason: string }[] = [];
+  const errors: { id: string; reason: string; code?: string; data?: unknown }[] = [];
   const paid: PaymentMade[] = [];
   const sentOrVoided: InvoiceWithItems[] = [];
   let succeeded = 0;
@@ -301,7 +314,9 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
         succeeded++;
       }
     } catch (err) {
-      errors.push({ id, reason: err instanceof HttpError ? err.message : "Unexpected error" });
+      errors.push(
+        err instanceof HttpError ? batchError(id, err) : { id, reason: "Unexpected error" },
+      );
     }
   }
   paymentMade(paid, signedIn(c), {

@@ -8,14 +8,16 @@ import { currencyDecimals, outstandingBalance, round2 } from "../utils/currency"
 // a draft or a voided invoice is not owed, whatever is open on it. A bad debt
 // is owed, so all of it stays open.
 
+/** SQL for the credit notes `cn` of an invoice `i` that are neither voided nor in the trash. */
+export const LIVE_CREDIT_NOTE = `cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
+    AND cn.status != 'voided' AND cn.deleted_at IS NULL`;
+
 /**
  * SQL for what the credit notes issued against an invoice `i` take off it:
- * every one past draft that is neither voided nor in the trash. Credit note
- * totals are negative; this is positive.
+ * every live one past draft. Credit note totals are negative; this is positive.
  */
 export const CREDITED_AMOUNT = `(SELECT COALESCE(SUM(-cn.total), 0) FROM invoices cn
-  WHERE cn.reference_invoice_id = i.id AND cn.type = 'credit_note'
-    AND cn.status NOT IN ('draft', 'voided') AND cn.deleted_at IS NULL)`;
+  WHERE ${LIVE_CREDIT_NOTE} AND cn.status != 'draft')`;
 
 /** SQL for the small difference written off on an invoice `i`, which settles it as a discount does. */
 export const SMALL_DIFFERENCE =

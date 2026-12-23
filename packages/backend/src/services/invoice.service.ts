@@ -29,6 +29,7 @@ import {
   taxByRate,
 } from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
+import { refuseOverCredit } from "./credit-note-limit";
 import { refundableAmount, refundFor } from "./credit-note-refund";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
@@ -936,7 +937,12 @@ export function restoreInvoice(
     .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id" | "invoice_number"> | null;
   if (!existing) return { success: false, error: "Invoice not found in trash" };
 
-  db.run("UPDATE invoices SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ?", [id]);
+  db.transaction(() => {
+    db.run("UPDATE invoices SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ?", [
+      id,
+    ]);
+    refuseOverCredit(id, "all");
+  }).immediate();
   logTrash("restored", id, existing.invoice_number, by);
   if (isIssuedCreditNote(existing)) creditNoteChanged(existing, by);
   return { success: true };
@@ -1160,12 +1166,14 @@ export function settleInvoice(
   const balance = openAmount(existing);
   let payment: Payment | null = null;
   if (isCreditNote) {
-    const refund = refundFor(existing, refundedOn);
-    db.run(
-      `UPDATE invoices SET status = 'paid', refunded_amount = ?, refunded_on = ?,
-         updated_at = datetime('now'), ${NO_DISPUTE} WHERE id = ?`,
-      [refund.amount, refund.day, id],
-    );
+    db.transaction(() => {
+      const refund = refundFor(existing, refundedOn);
+      db.run(
+        `UPDATE invoices SET status = 'paid', refunded_amount = ?, refunded_on = ?,
+           updated_at = datetime('now'), ${NO_DISPUTE} WHERE id = ?`,
+        [refund.amount, refund.day, id],
+      );
+    }).immediate();
   } else if (balance > 0) {
     const recorded = recordPaymentService(id, {
       amount: balance,
@@ -1278,6 +1286,7 @@ export function markSent(id: string, by: PaidBy = BY_SYSTEM): InvoiceWithItems |
   // Assign a real sequential number if currently using a draft placeholder
   let assignedNumber: string | null = null;
   db.transaction(() => {
+    if (existing.type === "credit_note") refuseOverCredit(id, "issued");
     if (isDraftNumber(existing.invoice_number)) {
       const MAX_RETRIES = 5;
       let assigned = false;
@@ -1681,7 +1690,7 @@ export function createCreditNote(
   // Tax-inclusive lines are credited from their gross prices, so the credit
   // note's total mirrors the invoice's to the cent.
   const inclusive = !!source.prices_include_tax;
-  const creditNote = createInvoice({
+  const note: CreateInvoiceData = {
     customer_id: source.customer_id,
     type: "credit_note",
     reference_invoice_id: source.id,
@@ -1707,48 +1716,50 @@ export function createCreditNote(
       product_id: item.product_id,
       description: item.description,
       quantity,
-      unit_price: -Math.abs(
-        inclusive ? grossUnitPrice(item.unit_price, item.tax_rate) : item.unit_price,
-      ),
+      unit_price: -(inclusive ? grossUnitPrice(item.unit_price, item.tax_rate) : item.unit_price),
       unit: item.unit,
       tax_id: item.tax_id,
       tax_rate: item.tax_rate,
       taxes: item.taxes,
       sort_order: item.sort_order,
     })),
-  });
+  };
+  const data = getDb()
+    .transaction(() => {
+      const creditNote = createInvoice(note);
+      // A full credit note takes back the invoice's stored amounts, so no odd cent
+      // stays open. A line at another rate than the invoice's is left as it was
+      // worked out.
+      const mirrors =
+        !options.items &&
+        creditNote.items.every((item, i) => item.tax_rate === source.items[i].tax_rate);
+      if (mirrors) {
+        storeAmounts(
+          creditNote.id,
+          creditNote.items.map((item, i) => ({
+            ...item,
+            line_total: 0 - source.items[i].line_total,
+            tax_amount: 0 - source.items[i].tax_amount,
+            taxes: item.taxes.map((tax, k) => ({
+              ...tax,
+              tax_amount: 0 - (source.items[i].taxes[k]?.tax_amount ?? 0),
+            })),
+          })),
+          {
+            subtotal: 0 - source.subtotal,
+            discount_amount: 0 - source.discount_amount,
+            tax_total: 0 - source.tax_total,
+            total: 0 - source.total,
+          },
+        );
+      }
+      // Goes by the stored total, so it comes after everything that sets the amounts.
+      refuseOverCredit(creditNote.id, "all");
+      return getInvoice(creditNote.id)!;
+    })
+    .immediate();
 
-  // A full credit note takes back the invoice's stored amounts, so no odd cent
-  // stays open. A line at another rate or price than the invoice's is left as
-  // it was worked out.
-  const mirrors =
-    !options.items &&
-    creditNote.items.every((item, i) => {
-      const credited = source.items[i];
-      return item.tax_rate === credited.tax_rate && credited.unit_price >= 0;
-    });
-  if (mirrors) {
-    storeAmounts(
-      creditNote.id,
-      creditNote.items.map((item, i) => ({
-        ...item,
-        line_total: 0 - source.items[i].line_total,
-        tax_amount: 0 - source.items[i].tax_amount,
-        taxes: item.taxes.map((tax, k) => ({
-          ...tax,
-          tax_amount: 0 - (source.items[i].taxes[k]?.tax_amount ?? 0),
-        })),
-      })),
-      {
-        subtotal: 0 - source.subtotal,
-        discount_amount: 0 - source.discount_amount,
-        tax_total: 0 - source.tax_total,
-        total: 0 - source.total,
-      },
-    );
-  }
-
-  return { success: true, data: getInvoice(creditNote.id)! };
+  return { success: true, data };
 }
 
 /** The number and date of the invoice a credit note corrects, null when it names none. */

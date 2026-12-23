@@ -23,6 +23,7 @@ export function errorHandler(err: Error, c: Context) {
         error: err.message,
         ...(err.code ? { code: err.code } : {}),
         ...(err.errors ? { errors: err.errors } : {}),
+        ...(err.data ? { data: err.data } : {}),
       },
       err.status as ContentfulStatusCode,
     );

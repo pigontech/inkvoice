@@ -2323,8 +2323,8 @@
   "credit_note_dialog": {
     "title": "Créer un avoir",
     "description": "Un avoir en brouillon pour la facture {{number}}. Vous pouvez le vérifier avant de l'envoyer.",
-    "existing_one": "Cette facture a déjà {{count}} avoir, pour {{amount}}.",
-    "existing_other": "Cette facture a déjà {{count}} avoirs, pour {{amount}} au total.",
+    "limit": "Il ne reste que {{amount}} à créditer sur cette facture. Pour créditer davantage, annulez ou supprimez d'abord un autre de ses avoirs.",
+    "limit_none": "Cette facture est déjà créditée en totalité. Annulez ou supprimez d'abord un autre de ses avoirs.",
     "what": "Ce qui est crédité",
     "whole_invoice": "Toute la facture",
     "some_lines": "Certaines lignes",

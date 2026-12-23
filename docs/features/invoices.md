@@ -182,6 +182,10 @@ Marked the wrong one, or with the wrong day? **Undo** on the line that names the
 refund** in the menu, opens the credit note again, and the amount is credit of the customer once more.
 Undo the refund before you void the credit note.
 
+All credit notes of an invoice together can't come to more than its total. The credit note dialog says
+how much can still be credited, drafts included. To credit more, void or delete another credit note of
+the invoice first. If an older invoice was credited twice, only its total can be paid back.
+
 A credit note with nothing to pay back has **Mark paid** instead, which only changes its status.
 Marking several at once records each refund with today's date. A credit note takes no payment of its
 own.

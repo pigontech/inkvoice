@@ -2323,8 +2323,8 @@
   "credit_note_dialog": {
     "title": "Alacak dekontu oluştur",
     "description": "{{number}} numaralı faturaya karşı taslak bir alacak dekontu. Göndermeden önce kontrol edebilirsiniz.",
-    "existing_one": "Bu faturanın zaten {{amount}} tutarında {{count}} alacak dekontu var.",
-    "existing_other": "Bu faturanın zaten toplam {{amount}} tutarında {{count}} alacak dekontu var.",
+    "limit": "Bu fatura için en fazla {{amount}} tutarında alacak dekontu daha oluşturulabilir. Daha fazlası için önce faturanın diğer alacak dekontlarından birini iptal edin veya silin.",
+    "limit_none": "Bu faturanın tamamı için zaten alacak dekontu var. Önce faturanın diğer alacak dekontlarından birini iptal edin veya silin.",
     "what": "Neyin iadesi yapılacak",
     "whole_invoice": "Faturanın tamamı",
     "some_lines": "Bazı satırlar",
