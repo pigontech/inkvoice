@@ -43,8 +43,9 @@ not subtract it again.
 
 Breaks down total revenue by customer over a date range. Shows which clients contribute the most to your business.
 
-An invoice counts as soon as money came in on it, with the amount paid, also while it is partially
-paid or overdue. The revenue on a customer's page is counted the same way.
+An invoice counts as soon as something was paid on it, with the amount paid, also while it is
+partially paid or overdue. A payment by credit adds nothing to the revenue, because that money was
+counted when it came in. The revenue on a customer's page is counted the same way.
 
 ### Revenue by Product
 

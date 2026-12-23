@@ -18,8 +18,9 @@ import { getAllSettings } from "./settings.service";
 // is booked gross from the debtor account (Soll) against an automatic revenue
 // account, which splits off the VAT itself, so no BU-Schlüssel is set. A
 // credit note is the same booking on the Haben side. A payment is booked from
-// the bank account against the debtor. Belegfeld 1 carries the invoice number
-// on both, so DATEV can clear the open item.
+// the bank account against the debtor; one by credit is not, since it moves no
+// money. Belegfeld 1 carries the invoice number on both, so DATEV can clear the
+// open item.
 
 export type DatevChart = "03" | "04";
 export type DatevDataset = "invoices" | "payments";
@@ -282,7 +283,8 @@ function paymentBookings(opts: DatevOptions): Booking[] {
        FROM payments p
        JOIN invoices i ON i.id = p.invoice_id
        LEFT JOIN customers c ON c.id = i.customer_id
-       WHERE i.deleted_at IS NULL AND p.payment_date >= ? AND p.payment_date <= ?
+       WHERE i.deleted_at IS NULL AND p.method IS NOT 'credit'
+         AND p.payment_date >= ? AND p.payment_date <= ?
        ORDER BY p.payment_date, i.invoice_number`,
     )
     .all(opts.from, opts.to) as {

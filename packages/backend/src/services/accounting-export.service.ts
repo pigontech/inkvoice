@@ -115,7 +115,10 @@ export function getInvoiceExportRows(params: AccountingDateRange): InvoiceExport
   });
 }
 
-/** One row per recorded payment (currency inherited from the invoice). */
+/**
+ * One row per payment that came in (currency inherited from the invoice). One
+ * by credit is no money on a bank account, so it is left out.
+ */
 export interface PaymentExportRow {
   payment_date: string;
   amount: number;
@@ -129,7 +132,7 @@ export interface PaymentExportRow {
 
 export function getPaymentExportRows(params: AccountingDateRange): PaymentExportRow[] {
   const db = getDb();
-  const conditions = ["i.deleted_at IS NULL"];
+  const conditions = ["i.deleted_at IS NULL", "p.method IS NOT 'credit'"];
   const queryParams: string[] = [];
   if (params.date_from) {
     conditions.push("p.payment_date >= ?");

@@ -1,9 +1,11 @@
 // A payment by credit moves credit the customer has to an invoice. It is not
-// money, so the statement and the credit that is left do not take it for a
-// payment that came in.
+// money: the statement, the credit that is left, revenue and the files for the
+// accountant do not take it for a payment that came in.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
+import type { Hono } from "hono";
+import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
@@ -17,6 +19,7 @@ import {
   voidInvoice,
 } from "../services/invoice.service";
 import { deletePayment, recordPayment } from "../services/payment.service";
+import { getRevenueByCustomer } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
 import { buildStatementData } from "../services/statement.service";
 import { lastFullPeriod, statementScheduleStatus } from "../services/statement-schedule.service";
@@ -24,6 +27,8 @@ import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-customer-credit.db";
+let app: Hono;
+let token: string;
 let customerId: string;
 
 beforeAll(async () => {
@@ -37,6 +42,13 @@ beforeAll(async () => {
   runMigrations();
   await seed();
   updateSettings({ currency: "EUR" });
+  app = createApp();
+  const login = await app.request("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "admin", password: "customercreditpass" }),
+  });
+  token = ((await login.json()) as { data: { token: string } }).data.token;
 });
 
 afterAll(() => {
@@ -273,5 +285,47 @@ describe("who gets a statement on their own", () => {
     expect(reached("activity")).toBe(before);
     pay(next, from, 1);
     expect(reached("activity")).toBe(before + 1);
+  });
+});
+
+describe("what came in", () => {
+  test("revenue by customer and on the customer's page counts the money once", () => {
+    const range = { date_from: "2026-01-01", date_to: "2026-12-31" };
+    hasCredit();
+    const next = invoice("2026-04-01", 200);
+    pay(next, "2026-04-02", 119, "credit");
+    pay(next, "2026-04-03", 81);
+    const { name, total_revenue } = getCustomer(customerId)!;
+    expect(total_revenue).toBe(200);
+    expect(getRevenueByCustomer(range).find((r) => r.customer_name === name)).toEqual({
+      customer_name: name,
+      invoice_count: 2,
+      total_revenue: 200,
+      average_invoice: 100,
+    });
+  });
+
+  test("the files for the accountant have no payment by credit", async () => {
+    hasCredit();
+    const next = invoice("2026-04-01", 200);
+    pay(next, "2026-04-02", 119, "credit");
+    pay(next, "2026-04-03", 81);
+    const number = getInvoice(next)!.invoice_number;
+    const file = async (path: string) => {
+      const res = await app.request(`/api/v1/reports/accounting-export/${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(res.status).toBe(200);
+      return (await res.text()).split("\n").filter((line) => line.includes(number));
+    };
+    const year = "dataset=payments&date_from=2026-01-01&date_to=2026-12-31";
+    for (const format of ["quickbooks", "xero"]) {
+      const rows = await file(`csv?${year}&format=${format}`);
+      expect(rows.length).toBe(1);
+      expect(rows[0]).toContain("81");
+    }
+    const datev = await file(`datev?${year}&consultant_number=29098&client_number=55003`);
+    expect(datev.length).toBe(1);
+    expect(datev[0]).toStartWith("81,00;");
   });
 });

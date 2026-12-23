@@ -36,11 +36,19 @@ export const OPEN_AMOUNT = `(
                - ${SMALL_DIFFERENCE} - ${CREDITED_AMOUNT} AS rest))`;
 
 /**
- * SQL for whether an invoice `i` counts as revenue: money came in on it,
+ * SQL for whether an invoice `i` counts as revenue: something was paid on it,
  * whatever its status is, unless it is a draft or voided.
  */
 export const MONEY_CAME_IN = `(i.amount_paid > 0 AND i.status NOT IN ('draft', 'voided')
   AND (i.type = 'invoice' OR i.type IS NULL))`;
+
+/**
+ * SQL for the money that came in on an invoice `i`, in its own currency: what
+ * was paid on it, without the credit of the customer that was used for it.
+ */
+export const MONEY_RECEIVED = `(i.amount_paid - (
+  SELECT COALESCE(SUM(p.amount), 0) FROM payments p
+  WHERE p.invoice_id = i.id AND p.method = 'credit'))`;
 
 /**
  * SQL for whether nothing more is expected on an invoice: it is paid or

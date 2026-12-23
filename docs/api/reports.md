@@ -94,8 +94,10 @@ GET /api/v1/reports/revenue-by-customer
 GET /api/v1/reports/revenue-by-customer/csv
 ```
 
-What was paid on each customer's invoices, in the base currency. An invoice counts once money came in,
-whatever its status is, unless it is a draft or voided.
+What was paid on each customer's invoices, in the base currency. An invoice counts once something was
+paid on it, whatever its status is, unless it is a draft or voided. A payment by `credit` adds nothing
+to `total_revenue`, because that money was counted when it came in, but the invoice is in
+`invoice_count` and `average_invoice`.
 
 **Query Parameters:**
 

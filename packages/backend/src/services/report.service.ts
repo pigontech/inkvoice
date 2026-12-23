@@ -4,7 +4,7 @@ import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { invoiceLines } from "./line-shares.service";
-import { KEPT_TOTAL, MONEY_CAME_IN, OPEN_AMOUNT, SETTLED } from "./open-amount";
+import { KEPT_TOTAL, MONEY_CAME_IN, MONEY_RECEIVED, OPEN_AMOUNT, SETTLED } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 
 export interface DateRangeParams {
@@ -160,8 +160,8 @@ export function getRevenueByCustomer(params: DateRangeParams) {
   return db
     .query(
       `SELECT c.name as customer_name, COUNT(*) as invoice_count,
-              SUM(i.amount_paid * COALESCE(i.exchange_rate, 1)) as total_revenue,
-              ROUND(SUM(i.amount_paid * COALESCE(i.exchange_rate, 1)) * 1.0 / COUNT(*), 2) as average_invoice
+              SUM(${MONEY_RECEIVED} * COALESCE(i.exchange_rate, 1)) as total_revenue,
+              ROUND(SUM(${MONEY_RECEIVED} * COALESCE(i.exchange_rate, 1)) * 1.0 / COUNT(*), 2) as average_invoice
        FROM invoices i
        JOIN customers c ON i.customer_id = c.id
        ${where}

@@ -585,7 +585,9 @@ POST /api/v1/invoices/:id/payments
 ```
 
 `method` is `bank_transfer`, `cash`, `card`, `check`, `credit` (customer credit used on the
-invoice) or `other`.
+invoice) or `other`. One by `credit` lowers what is open like any other, but it is no money that came
+in: revenue by customer and the accounting exports leave it out, and the
+[statement](./customers.md#account-statement) has it only as far as the customer had no credit.
 
 `send_confirmation` decides whether the customer gets a
 [payment confirmation](../features/payments.md#payment-confirmations) by email:
