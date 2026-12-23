@@ -542,6 +542,8 @@ export interface CashFlowForecastRow {
   expected_recurring: number;
   total: number;
   overdue_receivables: number;
+  /** Open on invoices without a due date; like the overdue ones on the first row only. */
+  undated_receivables: number;
 }
 
 export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
@@ -554,16 +556,18 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
     months.push(month.toISOString().slice(0, 7));
   }
 
-  // Past-due balances are collectible, but their collection month is unknown.
+  // Past-due balances, and those without a due date, are collectible, but their
+  // collection month is unknown.
   const outstandingRows = db
     .query(
-      `SELECT CASE WHEN i.due_date < ? THEN 'overdue' ELSE strftime('%Y-%m', i.due_date) END AS bucket,
+      `SELECT CASE WHEN i.due_date IS NULL THEN 'undated'
+                   WHEN i.due_date < ? THEN 'overdue'
+                   ELSE strftime('%Y-%m', i.due_date) END AS bucket,
               COALESCE(SUM(${OPEN_AMOUNT} * COALESCE(i.exchange_rate, 1)), 0) AS expected
        FROM invoices i
        WHERE i.status IN ('sent', 'overdue', 'partially_paid')
          AND i.deleted_at IS NULL
          AND (i.type = 'invoice' OR i.type IS NULL)
-         AND i.due_date IS NOT NULL
        GROUP BY bucket`,
     )
     .all(asOf) as { bucket: string; expected: number }[];
@@ -624,6 +628,7 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
       expected_recurring,
       total: expected_invoiced + expected_recurring,
       overdue_receivables: index === 0 ? (outstandingByBucket.get("overdue") ?? 0) : 0,
+      undated_receivables: index === 0 ? (outstandingByBucket.get("undated") ?? 0) : 0,
     };
   });
 }

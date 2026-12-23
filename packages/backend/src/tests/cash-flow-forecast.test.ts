@@ -5,14 +5,14 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { createInvoice, getInvoice } from "../services/invoice.service";
+import { createCreditNote, createInvoice, getInvoice } from "../services/invoice.service";
 import {
   createRecurring,
   generateInvoice,
   pauseRecurring,
   processAllDue,
 } from "../services/recurring.service";
-import { getCashFlowForecast } from "../services/report.service";
+import { getAgingReport, getCashFlowForecast } from "../services/report.service";
 import { resetEnvCache } from "../utils/env";
 import { signToken } from "../utils/jwt";
 
@@ -167,6 +167,12 @@ describe("cash-flow forecast, recurring invoices with a due date", () => {
     });
   });
 
+  test("the last day of the last month still counts, the day after does not", () => {
+    scheduleDueAfter(30, "2027-05-01"); // due 05-31
+    scheduleDueAfter(30, "2027-05-02"); // due 06-01
+    expect(expected()).toEqual({ "2027-05": 100 });
+  });
+
   test("two invoices can be due in one month and none in another", () => {
     // Made 01-31, 02-28, 03-28; due 03-02, 03-30, 04-27. The next is after the end date.
     scheduleDueAfter(30, "2027-01-31", "2027-03-31");
@@ -284,6 +290,7 @@ test("keeps past-due balances separate from expected cash and counts them once",
       expected_recurring: 0,
       total: 100,
       overdue_receivables: 190,
+      undated_receivables: 0,
     },
     {
       month: "2027-01",
@@ -291,12 +298,53 @@ test("keeps past-due balances separate from expected cash and counts them once",
       expected_recurring: 100,
       total: 200,
       overdue_receivables: 0,
+      undated_receivables: 0,
     },
   ]);
 });
 
+test("open invoices without a due date are one figure, outside the months and the overdue balance", () => {
+  getDb().run("UPDATE invoices SET deleted_at = '2026-12-01' WHERE id <> ?", [templateId]);
+  const open = (status: string, extra: Partial<Parameters<typeof createInvoice>[0]> = {}) => {
+    const { id } = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-11-01",
+      items: [{ description: "Synthetic service", quantity: 1, unit_price: 100, tax_rate: 0 }],
+      ...extra,
+    });
+    getDb().run("UPDATE invoices SET status = ? WHERE id = ?", [status, id]);
+    return id;
+  };
+  // 100, plus (100 - 40 paid) at 1.5, plus 100 less a credit note of 100.
+  open("sent");
+  const partly = open("partially_paid", { currency: "EUR", exchange_rate: 1.5 });
+  getDb().run("UPDATE invoices SET amount_paid = 40 WHERE id = ?", [partly]);
+  const note = createCreditNote(open("sent"));
+  if (!note.success) throw new Error(note.error);
+  getDb().run("UPDATE invoices SET status = 'sent' WHERE id = ?", [note.data.id]);
+  // Not open: a draft, a paid one, a voided one and one in the trash.
+  open("draft");
+  getDb().run("UPDATE invoices SET amount_paid = 100 WHERE id = ?", [open("paid")]);
+  open("voided");
+  getDb().run("UPDATE invoices SET deleted_at = '2026-12-02' WHERE id = ?", [open("sent")]);
+
+  const empty = {
+    expected_invoiced: 0,
+    expected_recurring: 0,
+    total: 0,
+    overdue_receivables: 0,
+    undated_receivables: 0,
+  };
+  expect(getCashFlowForecast(2)).toEqual([
+    { ...empty, month: "2026-12", undated_receivables: 190 },
+    { ...empty, month: "2027-01" },
+  ]);
+  // The aging report has the same amount as not yet due.
+  expect(getAgingReport().map((b) => b.total)).toEqual([190, 0, 0, 0, 0]);
+});
+
 describe("cash-flow forecast CSV", () => {
-  function sentInvoice(dueDate: string) {
+  function sentInvoice(dueDate: string | null) {
     const invoice = createInvoice({
       customer_id: customerId,
       issue_date: "2026-11-01",
@@ -332,6 +380,7 @@ describe("cash-flow forecast CSV", () => {
         "2026-12,0,0,0",
         "2027-01,100,0,100",
         "Overdue before 2026-12-18 (not in Total Expected),0,,",
+        "Without a due date (not in Total Expected),0,,",
       ].join("\r\n"),
     );
   });
@@ -345,6 +394,20 @@ describe("cash-flow forecast CSV", () => {
         "2026-12,0,0,0",
         "2027-01,100,0,100",
         "Overdue before 2026-12-18 (not in Total Expected),200,,",
+        "Without a due date (not in Total Expected),0,,",
+      ].join("\r\n"),
+    );
+  });
+
+  test("puts what is open without a due date on its own line too", async () => {
+    sentInvoice(null);
+    expect(await csv()).toBe(
+      [
+        "Month,Outstanding Invoices,Recurring Invoices,Total Expected",
+        "2026-12,0,0,0",
+        "2027-01,100,0,100",
+        "Overdue before 2026-12-18 (not in Total Expected),200,,",
+        "Without a due date (not in Total Expected),100,,",
       ].join("\r\n"),
     );
   });

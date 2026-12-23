@@ -1085,6 +1085,8 @@
     "tab_cash_flow": "Nakit akışı",
     "overdue_receivables": "Vadesi geçmiş alacaklar",
     "overdue_receivables_description": "Vadesi geçmiş açık bakiyeler. Tahsilat tarihi bilinmediği için aylık tahmine dahil edilmez.",
+    "undated_receivables": "Vade tarihi olmayan açık faturalar",
+    "undated_receivables_description": "Hangi ay tahsil edilecekleri bilinmediği için aylık tahmine dahil edilmez.",
     "expected_invoiced": "Açık faturalar",
     "expected_recurring": "Tekrarlanan faturalar",
     "expected_total": "Toplam beklenen",
