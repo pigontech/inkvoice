@@ -169,7 +169,7 @@ const CUSTOMERS: DemoCustomer[] = [
     currency: "EUR",
     tax_id: "DE987654321",
     language: "de",
-    einvoice_format: "xrechnung-ubl",
+    einvoice_format: "xrechnung",
     leitweg_id: "05315000-LINDENTAL-42",
     notes: "Public utility: invoices must arrive as XRechnung with the Leitweg-ID.",
     tags: ["eu", "e-invoice", "public-sector"],

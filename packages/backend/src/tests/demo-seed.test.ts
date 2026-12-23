@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
+import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed, seedDemoDataIfEmpty } from "../database/seed";
@@ -191,6 +192,34 @@ describe("demo time tracking seed", () => {
 });
 
 describe("demo dataset coverage", () => {
+  test("a visitor can save every sample customer as it is", async () => {
+    await bootFresh(true);
+    seedDemoDataIfEmpty();
+    const app = createApp();
+    const api = (method: string, path: string, body?: unknown, token = "") =>
+      app.request(`/api/v1${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    const login = await api("POST", "/auth/login", {
+      username: "admin",
+      password: "demoseedtestpass",
+    });
+    const { token } = ((await login.json()) as { data: { token: string } }).data;
+    const ids = getDb().query("SELECT id, name FROM customers").all() as {
+      id: string;
+      name: string;
+    }[];
+    for (const { id, name } of ids) {
+      const { data } = (await (await api("GET", `/customers/${id}`, undefined, token)).json()) as {
+        data: unknown;
+      };
+      const saved = await api("PUT", `/customers/${id}`, data, token);
+      expect({ name, status: saved.status }).toEqual({ name, status: 200 });
+    }
+  });
+
   test("puts something on every screen", async () => {
     await bootFresh(true);
     expect(seedDemoDataIfEmpty()).toBe(true);
