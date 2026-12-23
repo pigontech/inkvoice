@@ -28,7 +28,7 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 - **[Reports](/features/reports)** — Tax summaries, aging reports, and revenue breakdowns
 - **PDF Generation** — Generate and download professional PDFs from any invoice or quote
 - **Email Sending** — Send invoices and quotes directly from the app via SMTP
-- **Activity Log** — Track all changes across invoices, customers, and settings
+- **Activity Log**: Who created, edited, sent or deleted an invoice, a quote, a customer, a product or an expense, and which settings somebody changed (their names, never the values). For owners, under **Activity log**
 - **[Plugins](/features/plugins)**: Optional extensions like Time Tracking, enabled per install from Settings
 
 ## Platform

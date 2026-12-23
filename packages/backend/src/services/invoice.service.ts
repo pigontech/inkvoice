@@ -823,20 +823,42 @@ function creditNoteChanged(note: Pick<Invoice, "reference_invoice_id">, by: Paid
 const isIssuedCreditNote = (doc: Pick<Invoice, "type" | "status">) =>
   doc.type === "credit_note" && doc.status !== "draft" && doc.status !== "voided";
 
-export function deleteInvoice(id: string): { success: boolean; error?: string } {
+/** Notes in the activity log who moved a document to the trash, took it back or deleted it for good. */
+function logTrash(
+  action: "trashed" | "restored" | "deleted",
+  id: string,
+  invoice_number: string,
+  by: PaidBy,
+): void {
+  logActivity({
+    user_id: by.id,
+    user_name: by.name,
+    action,
+    resource_type: "invoice",
+    resource_id: id,
+    metadata: { invoice_number },
+  });
+}
+
+export function deleteInvoice(
+  id: string,
+  by: PaidBy = BY_SYSTEM,
+): { success: boolean; error?: string } {
   const db = getDb();
   const existing = db
     .query(
-      "SELECT type, status, reference_invoice_id FROM invoices WHERE id = ? AND deleted_at IS NULL",
+      `SELECT type, status, reference_invoice_id, invoice_number FROM invoices
+       WHERE id = ? AND deleted_at IS NULL`,
     )
-    .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id"> | null;
+    .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id" | "invoice_number"> | null;
   if (!existing) return { success: false, error: "Invoice not found" };
 
   db.run(
     "UPDATE invoices SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
     [id],
   );
-  if (isIssuedCreditNote(existing)) creditNoteChanged(existing, BY_SYSTEM);
+  logTrash("trashed", id, existing.invoice_number, by);
+  if (isIssuedCreditNote(existing)) creditNoteChanged(existing, by);
   return { success: true };
 }
 
@@ -847,21 +869,26 @@ export function restoreInvoice(
   const db = getDb();
   const existing = db
     .query(
-      "SELECT type, status, reference_invoice_id FROM invoices WHERE id = ? AND deleted_at IS NOT NULL",
+      `SELECT type, status, reference_invoice_id, invoice_number FROM invoices
+       WHERE id = ? AND deleted_at IS NOT NULL`,
     )
-    .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id"> | null;
+    .get(id) as Pick<Invoice, "type" | "status" | "reference_invoice_id" | "invoice_number"> | null;
   if (!existing) return { success: false, error: "Invoice not found in trash" };
 
   db.run("UPDATE invoices SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ?", [id]);
+  logTrash("restored", id, existing.invoice_number, by);
   if (isIssuedCreditNote(existing)) creditNoteChanged(existing, by);
   return { success: true };
 }
 
-export function permanentlyDeleteInvoice(id: string): { success: boolean; error?: string } {
+export function permanentlyDeleteInvoice(
+  id: string,
+  by: PaidBy = BY_SYSTEM,
+): { success: boolean; error?: string } {
   const db = getDb();
   const existing = db
-    .query("SELECT id FROM invoices WHERE id = ? AND deleted_at IS NOT NULL")
-    .get(id) as { id: string } | null;
+    .query("SELECT invoice_number FROM invoices WHERE id = ? AND deleted_at IS NOT NULL")
+    .get(id) as Pick<Invoice, "invoice_number"> | null;
   if (!existing) return { success: false, error: "Invoice not found in trash" };
 
   // Records that can't do without the invoice keep it.
@@ -905,6 +932,7 @@ export function permanentlyDeleteInvoice(id: string): { success: boolean; error?
     db.run("DELETE FROM invoices WHERE id = ?", [id]);
     removeItemTags(id, "invoice");
   })();
+  logTrash("deleted", id, existing.invoice_number, by);
   return { success: true };
 }
 

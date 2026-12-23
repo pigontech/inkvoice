@@ -1,5 +1,7 @@
 import type { TFunction } from "@/i18n";
 import { serverTime } from "@/lib/date";
+import { invoiceNumberLabel } from "@/lib/invoice-number";
+import { settingNames } from "@/lib/setting-names";
 import { formatCurrency, formatDate, formatNumber, getCurrentLocale } from "@/lib/utils";
 
 export interface ActivityEntry {
@@ -61,9 +63,11 @@ export function activityActor(
 }
 
 /** What names the record: its number or name, or the start of its id when the entry has neither. */
-function recordName(entry: ActivityEntry, meta: Metadata): string | null {
+function recordName(entry: ActivityEntry, meta: Metadata, t: TFunction): string | null {
+  const { invoice_number, changed } = meta;
+  if (entry.resource_type === "settings" && Array.isArray(changed)) return settingNames(changed, t);
   const names = [
-    meta.invoice_number,
+    typeof invoice_number === "string" && invoiceNumberLabel(invoice_number, t),
     meta.quote_number,
     meta.customer_name,
     meta.product_name,
@@ -82,10 +86,11 @@ function recordName(entry: ActivityEntry, meta: Metadata): string | null {
 /** The record an entry is about and what else it says, such as "INV-0012 · contract.pdf". */
 export function activityDetail(
   entry: ActivityEntry,
+  t: TFunction,
   plural: (key: string, count: number) => string,
 ): string {
   const meta = activityMetadata(entry);
-  const parts = [recordName(entry, meta)];
+  const parts = [recordName(entry, meta, t)];
   const { currency, from, to, amount, file, count, created, invoices } = meta;
   const rate = (value: number) => formatNumber(value, { maximumFractionDigits: 6 });
   if (typeof file === "string") parts.push(file);

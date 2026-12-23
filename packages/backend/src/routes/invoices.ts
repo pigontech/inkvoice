@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb } from "../database/connection";
 import { hasPermission, requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
-import { logActivity } from "../services/activity.service";
+import { logActivity, logEdit } from "../services/activity.service";
 import {
   backupImportLimits,
   previewBackupImport,
@@ -170,7 +170,7 @@ invoices.post("/trash/batch", requirePermission("invoices", "delete"), async (c)
     const result =
       parsed.action === "restore"
         ? invoiceService.restoreInvoice(id, signedIn(c))
-        : invoiceService.permanentlyDeleteInvoice(id);
+        : invoiceService.permanentlyDeleteInvoice(id, signedIn(c));
     if (result.success) {
       succeeded++;
     } else {
@@ -215,7 +215,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
   for (const id of parsed.ids) {
     try {
       if (parsed.action === "delete") {
-        const result = invoiceService.deleteInvoice(id);
+        const result = invoiceService.deleteInvoice(id, signedIn(c));
         if (result.success) {
           succeeded++;
         } else {
@@ -658,6 +658,13 @@ invoices.put("/:id", requirePermission("invoices", "update"), async (c) => {
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found or not editable" }, 404);
   }
+  logEdit({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    resource_type: "invoice",
+    resource_id: invoice.id,
+    metadata: { invoice_number: invoice.invoice_number },
+  });
   return c.json({ success: true, data: invoice });
 });
 
@@ -682,7 +689,7 @@ invoices.put("/:id/tags", requirePermission("invoices", "update"), async (c) => 
 });
 
 invoices.delete("/:id", requirePermission("invoices", "delete"), (c) => {
-  const result = invoiceService.deleteInvoice(c.req.param("id"));
+  const result = invoiceService.deleteInvoice(c.req.param("id"), signedIn(c));
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
@@ -1095,7 +1102,7 @@ invoices.post("/:id/restore", requirePermission("invoices", "delete"), (c) => {
 });
 
 invoices.delete("/:id/permanent", requirePermission("invoices", "delete"), (c) => {
-  const result = invoiceService.permanentlyDeleteInvoice(c.req.param("id"));
+  const result = invoiceService.permanentlyDeleteInvoice(c.req.param("id"), signedIn(c));
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }

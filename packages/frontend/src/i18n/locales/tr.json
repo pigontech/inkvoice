@@ -1464,6 +1464,7 @@
     "empty_kind_description": "Bu türde henüz bir kayıt yok.",
     "actor_client": "Müşteri",
     "actor_system": "Sistem",
+    "accent_color": "Vurgu rengi",
     "kind": {
       "invoice": "Fatura",
       "quote": "Teklif",
@@ -1478,6 +1479,10 @@
     },
     "log": {
       "invoice_created": "Fatura oluşturuldu",
+      "invoice_updated": "Fatura güncellendi",
+      "invoice_trashed": "Fatura çöp kutusuna taşındı",
+      "invoice_restored": "Fatura çöp kutusundan geri alındı",
+      "invoice_deleted": "Fatura kalıcı olarak silindi",
       "invoice_imported": "Faturalar içe aktarıldı",
       "invoice_sent": "Fatura gönderildi",
       "invoice_viewed": "Fatura görüntülendi",
@@ -1535,7 +1540,8 @@
       "user_two_factor_disabled": "İki adımlı doğrulama kapatıldı",
       "user_two_factor_disabled_by_admin": "Bir kullanıcının iki adımlı doğrulaması kapatıldı",
       "user_two_factor_recovery_codes": "Yeni kurtarma kodları oluşturuldu",
-      "user_two_factor_locked": "Çok fazla yanlış koddan sonra uygulama kodları kilitlendi"
+      "user_two_factor_locked": "Çok fazla yanlış koddan sonra uygulama kodları kilitlendi",
+      "settings_changed": "Ayarlar değiştirildi"
     }
   },
   "templates": {

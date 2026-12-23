@@ -1464,6 +1464,7 @@
     "empty_kind_description": "Nothing of this kind has been recorded yet.",
     "actor_client": "Client",
     "actor_system": "System",
+    "accent_color": "Accent color",
     "kind": {
       "invoice": "Invoice",
       "quote": "Quote",
@@ -1478,6 +1479,10 @@
     },
     "log": {
       "invoice_created": "Invoice created",
+      "invoice_updated": "Invoice updated",
+      "invoice_trashed": "Invoice moved to the trash",
+      "invoice_restored": "Invoice restored from the trash",
+      "invoice_deleted": "Invoice deleted for good",
       "invoice_imported": "Invoices imported",
       "invoice_sent": "Invoice sent",
       "invoice_viewed": "Invoice viewed",
@@ -1535,7 +1540,8 @@
       "user_two_factor_disabled": "Two-factor authentication turned off",
       "user_two_factor_disabled_by_admin": "Two-factor authentication turned off for a user",
       "user_two_factor_recovery_codes": "New recovery codes created",
-      "user_two_factor_locked": "App codes locked after too many wrong ones"
+      "user_two_factor_locked": "App codes locked after too many wrong ones",
+      "settings_changed": "Settings changed"
     }
   },
   "templates": {

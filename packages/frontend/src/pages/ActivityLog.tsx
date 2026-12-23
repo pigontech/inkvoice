@@ -139,7 +139,7 @@ export default function ActivityLog() {
         ) : (
           <div className="space-y-0.5">
             {entries.map((entry) => {
-              const detail = activityDetail(entry, plural);
+              const detail = activityDetail(entry, t, plural);
               return (
                 <div
                   key={entry.id}

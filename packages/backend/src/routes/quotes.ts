@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { requirePermission } from "../middleware/auth";
-import { logActivity } from "../services/activity.service";
+import { logActivity, logEdit } from "../services/activity.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { plainTextEmailHtml } from "../services/email-templates";
 import { isPdfRendererConfigured } from "../services/html-pdf.service";
@@ -161,7 +161,13 @@ quotes.put("/:id", requirePermission("invoices", "update"), async (c) => {
   if (!quote) {
     return c.json({ success: false, error: "Quote not found or not editable" }, 404);
   }
-  logQuoteActivity(c, "updated", quote);
+  logEdit({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    resource_type: "quote",
+    resource_id: quote.id,
+    metadata: { quote_number: quote.quote_number },
+  });
   return c.json({ success: true, data: quote });
 });
 

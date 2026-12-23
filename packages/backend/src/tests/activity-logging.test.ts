@@ -54,6 +54,12 @@ async function newInvoice(extra: Record<string, unknown> = {}) {
   return { id, body, path: `/api/v1/invoices/${id}` };
 }
 
+/** Makes every entry so far older, so that the order in the log is certain. */
+const later = (minutes = 1) =>
+  getDb().run("UPDATE activity_log SET created_at = datetime(created_at, ?)", [
+    `-${minutes} minutes`,
+  ]);
+
 function activityRows(resourceType: string): Array<{ action: string; metadata: string | null }> {
   return getDb()
     .query("SELECT action, metadata FROM activity_log WHERE resource_type = ? ORDER BY rowid")
@@ -151,7 +157,61 @@ describe("activity logging for customers, products, quotes", () => {
   });
 });
 
-describe("activity logging for invoices", () => {
+describe("activity logging for invoices and settings", () => {
+  test("who edited an invoice, moved it to the trash, took it back and deleted it", async () => {
+    const { id, body, path } = await newInvoice();
+    later();
+    expect((await authedJson("PUT", path, { ...body, notes: "Edited" })).status).toBe(200);
+    later();
+    expect((await authedJson("DELETE", path)).status).toBe(200);
+    later();
+    expect((await authedJson("POST", `${path}/restore`)).status).toBe(200);
+    later();
+    expect(
+      (await authedJson("POST", "/api/v1/invoices/batch", { ids: [id], action: "delete" })).status,
+    ).toBe(200);
+    later();
+    expect((await authedJson("DELETE", `${path}/permanent`)).status).toBe(200);
+
+    const log = await documentLog("invoice", id);
+    expect(log.map((e) => e.action)).toEqual([
+      "created",
+      "updated",
+      "trashed",
+      "restored",
+      "trashed",
+      "deleted",
+    ]);
+    for (const entry of log) {
+      expect(entry.user_name).toBe("admin");
+      expect(entry.metadata.invoice_number).toMatch(/^DRAFT-/);
+    }
+  });
+
+  test("the trash emptied in one go names who did it for each invoice", async () => {
+    const one = await newInvoice();
+    const two = await newInvoice();
+    const ids = [one.id, two.id];
+    await authedJson("POST", "/api/v1/invoices/batch", { ids, action: "delete" });
+    later();
+    await authedJson("POST", "/api/v1/invoices/trash/batch", { ids, action: "permanent-delete" });
+    for (const id of ids) {
+      const last = (await documentLog("invoice", id)).at(-1);
+      expect(last).toMatchObject({ action: "deleted", user_name: "admin" });
+    }
+  });
+
+  test("a person's edits in a row are one entry, until an hour has passed", async () => {
+    const { id, body, path } = await newInvoice();
+    later();
+    for (const notes of ["A", "AB", "ABC"]) await authedJson("PUT", path, { ...body, notes });
+    const actions = async () => (await documentLog("invoice", id)).map((e) => e.action);
+    expect(await actions()).toEqual(["created", "updated"]);
+    later(61);
+    await authedJson("PUT", path, { ...body, notes: "ABCD" });
+    expect(await actions()).toEqual(["created", "updated", "updated"]);
+  });
+
   test("a new credit note", async () => {
     const { path } = await newInvoice();
     await authedJson("POST", `${path}/mark-sent`);
@@ -165,5 +225,49 @@ describe("activity logging for invoices", () => {
       user_name: "admin",
       metadata: { invoice_number: note.invoice_number },
     });
+  });
+
+  test("changed settings, one entry per save, with their names and never their values", async () => {
+    getDb().run("DELETE FROM activity_log WHERE resource_type = 'settings'");
+    const read = await authedJson("GET", "/api/v1/settings");
+    const settings = ((await read.json()) as { data: Record<string, string> }).data;
+    // The Settings page sends back everything it has read.
+    const save = (change: Record<string, string>) =>
+      authedJson("PUT", "/api/v1/settings", { ...settings, ...change });
+
+    expect((await save({})).status).toBe(200);
+    expect(activityRows("settings")).toEqual([]);
+
+    const iban = "DE89370400440532013000";
+    const change = { company_iban: iban, company_name: "Secret Co", invoice_number_next: "77" };
+    expect((await save(change)).status).toBe(200);
+    const rows = activityRows("settings");
+    expect(rows.map((r) => r.action)).toEqual(["changed"]);
+    expect(JSON.parse(rows[0].metadata!).changed.sort()).toEqual([
+      "company_iban",
+      "company_name",
+      "invoice_number_next",
+    ]);
+    for (const value of [iban, "Secret Co", "77"]) expect(rows[0].metadata).not.toContain(value);
+
+    // The end of the first setup is nothing somebody changed.
+    await authedJson("PUT", "/api/v1/settings", { onboarding_completed: "true" });
+    expect(activityRows("settings")).toHaveLength(1);
+  });
+
+  test("an uploaded logo is a changed setting", async () => {
+    getDb().run("DELETE FROM activity_log WHERE resource_type = 'settings'");
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const form = new FormData();
+    form.append("logo", new File([png], "logo.png", { type: "image/png" }));
+    const res = await app.request("/api/v1/settings/logo", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: form,
+    });
+    expect(res.status).toBe(200);
+    expect(activityRows("settings")).toEqual([
+      { action: "changed", metadata: '{"changed":["company_logo"]}' },
+    ]);
   });
 });

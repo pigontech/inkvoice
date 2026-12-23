@@ -41,6 +41,40 @@ export function logActivity(entry: {
   }
 }
 
+/**
+ * An edit of a document. The form saves a draft a moment after every change, so
+ * one person's edits in a row are one entry, at the time of the latest.
+ */
+export function logEdit(entry: {
+  user_id?: string | null;
+  user_name?: string | null;
+  resource_type: string;
+  resource_id: string;
+  metadata?: Record<string, unknown>;
+}): void {
+  try {
+    const db = getDb();
+    const latest = db
+      .query(
+        `SELECT id, user_id, action, created_at > datetime('now', '-1 hour') AS recent
+         FROM activity_log WHERE resource_type = ? AND resource_id = ?
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(entry.resource_type, entry.resource_id) as {
+      id: string;
+      user_id: string | null;
+      action: string;
+      recent: number;
+    } | null;
+    if (latest?.recent && latest.action === "updated" && latest.user_id === entry.user_id) {
+      db.run("DELETE FROM activity_log WHERE id = ?", [latest.id]);
+    }
+  } catch {
+    // As in logActivity: the edit itself is saved.
+  }
+  logActivity({ ...entry, action: "updated" });
+}
+
 export function listActivity(params: {
   user_id?: string;
   resource_type?: string;

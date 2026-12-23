@@ -1,8 +1,9 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import Mustache from "mustache";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { seedDemoData } from "../database/seed";
+import { logActivity } from "../services/activity.service";
 import { isEmailConfigured, sendEmail, testConnection } from "../services/email.service";
 import { builtInEmailTemplates, EMAIL_TEMPLATE_KEYS } from "../services/email-templates";
 import { loadRates } from "../services/exchange-rate.service";
@@ -185,6 +186,20 @@ const ALLOWED_SETTINGS = new Set([
   "plugin_catalog_url",
   "default_palette",
 ]);
+
+/** One entry per save in the activity log: which settings changed, never their values. */
+function logSettingsChange(c: Context, changed: string[]) {
+  // The setup's own mark, which nobody sets by hand.
+  const names = changed.filter((key) => key !== "onboarding_completed");
+  if (!names.length) return;
+  logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
+    action: "changed",
+    resource_type: "settings",
+    metadata: { changed: names },
+  });
+}
 
 // Number patterns with neither a sequence nor a random token render the same
 // string every time, and invoice_number/quote_number are UNIQUE, so the second
@@ -418,6 +433,14 @@ settings.put("/", async (c) => {
     nextSequences.push({ kind, next: Number(value), pattern });
   }
 
+  const changed = Object.keys(filtered).filter(
+    (key) => ALLOWED_SETTINGS.has(key) && filtered[key] !== (current[key] ?? ""),
+  );
+  if (typeof defaultTaxId === "string" && defaultTaxId !== taxDefaults().default_tax_id) {
+    changed.push("default_tax_id");
+  }
+  for (const { kind } of nextSequences) changed.push(`${kind}_number_next`);
+
   updateSettings(filtered);
   // Automatic rates start with today's, not after the scheduler's next run.
   if (filtered.exchange_rate_auto_fetch === "true" && current.exchange_rate_auto_fetch !== "true") {
@@ -430,6 +453,7 @@ settings.put("/", async (c) => {
   }
   if (typeof defaultTaxId === "string") setDefaultTaxDefinition(defaultTaxId || null);
   for (const { kind, next, pattern } of nextSequences) setNextSequence(kind, next, pattern);
+  logSettingsChange(c, changed);
   const data = stripInternalSettings(getAllSettings());
   const emailConfigured = await isEmailConfigured();
   return c.json({
@@ -511,6 +535,7 @@ settings.post("/logo", async (c) => {
   const result = await readImageUpload(body.logo);
   if (!result.ok) return c.json({ success: false, error: result.error }, result.status);
   updateSettings({ company_logo: result.dataUri });
+  logSettingsChange(c, ["company_logo"]);
   return c.json({ success: true, data: { logo: result.dataUri } });
 });
 
@@ -519,6 +544,7 @@ settings.post("/watermark", async (c) => {
   const result = await readImageUpload(body.watermark);
   if (!result.ok) return c.json({ success: false, error: result.error }, result.status);
   updateSettings({ watermark_image: result.dataUri });
+  logSettingsChange(c, ["watermark_image"]);
   return c.json({ success: true, data: { watermark: result.dataUri } });
 });
 

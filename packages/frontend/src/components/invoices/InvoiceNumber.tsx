@@ -1,24 +1,12 @@
 import { Eye, Globe, ReceiptText } from "lucide-react";
 import { useTranslation } from "@/i18n";
+import { invoiceNumberLabel, isDraftNumber } from "@/lib/invoice-number";
 import { cn, formatDate } from "@/lib/utils";
 
-const DRAFT_PREFIX = "DRAFT-";
-
-/**
- * An invoice number as screens write it. A draft carries a placeholder number
- * ("DRAFT-9dc4c9") until it is sent; its prefix is written in the interface
- * language.
- */
+/** An invoice number as screens write it, see `invoiceNumberLabel`. */
 export function useInvoiceNumberLabel(): (invoiceNumber: string) => string {
   const { t } = useTranslation();
-  return (invoiceNumber) =>
-    invoiceNumber.startsWith(DRAFT_PREFIX)
-      ? `${t("invoices.draft_number_prefix")}-${invoiceNumber.slice(DRAFT_PREFIX.length)}`
-      : invoiceNumber;
-}
-
-export function isDraftNumber(invoiceNumber: string): boolean {
-  return invoiceNumber.startsWith(DRAFT_PREFIX);
+  return (invoiceNumber) => invoiceNumberLabel(invoiceNumber, t);
 }
 
 interface InvoiceNumberProps {

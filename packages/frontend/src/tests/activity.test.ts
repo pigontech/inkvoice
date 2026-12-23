@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createT, type Language } from "../i18n";
+import "../plugins/i18n";
 import {
   type ActivityEntry,
   activityActor,
@@ -10,6 +11,8 @@ import {
   activityLabel,
   activityTime,
 } from "../lib/activity";
+import { NOTIFICATION_ACTIONS } from "../lib/notifications";
+import { settingNames } from "../lib/setting-names";
 import { setDisplayFormats } from "../lib/utils";
 
 const LANGUAGES: Language[] = ["en", "tr", "es", "de", "fr"];
@@ -65,6 +68,7 @@ const PASSED_ON = [
   ...["file_added", "file_changed", "file_removed"].map((a) => `invoice_${a}`),
   ...["written_off", "write_off_undone", "refund_undone"].map((a) => `invoice_${a}`),
   ...["disputed", "dispute_note_changed", "dispute_removed"].map((a) => `invoice_${a}`),
+  ...["updated", "trashed", "restored", "deleted"].map((a) => `invoice_${a}`),
 ];
 
 describe("the activity log", () => {
@@ -100,7 +104,8 @@ describe("the activity log", () => {
   });
 
   test("says which record it is about and what changed", () => {
-    const detail = (over: Parameters<typeof entry>[0]) => activityDetail(entry(over), plural);
+    const detail = (over: Parameters<typeof entry>[0]) =>
+      activityDetail(entry(over), createT("en"), plural);
     expect(detail({ meta: { invoice_number: "INV-1" } })).toBe("INV-1");
     expect(detail({ meta: { invoice_number: "INV-1", file: "plan.pdf" } })).toBe(
       "INV-1 · plan.pdf",
@@ -117,6 +122,50 @@ describe("the activity log", () => {
     expect(detail({})).toBe("01234567");
     expect(detail({ resource_type: "user" })).toBe("");
     expect(detail({ metadata: "not json" })).toBe("01234567");
+  });
+
+  test("writes a draft's placeholder number in the interface language", () => {
+    const edited = entry({ action: "updated", meta: { invoice_number: "DRAFT-9dc4c9" } });
+    expect(activityDetail(edited, createT("de"), plural)).toBe("ENTWURF-9dc4c9");
+  });
+
+  test("names the settings that changed as the Settings page does", () => {
+    const settings = (changed: string[]) =>
+      entry({ action: "changed", resource_type: "settings", resource_id: null, meta: { changed } });
+    const t = createT("en");
+    expect(activityLabel(settings([]), t)).toBe("Settings changed");
+    expect(
+      activityDetail(
+        settings(["company_iban", "company_street", "company_city", "default_quote_notes"]),
+        t,
+        plural,
+      ),
+    ).toBe("IBAN, Address, Quote defaults: Default notes");
+    expect(activityDetail(settings(["added_later"]), t, plural)).toBe("added_later");
+  });
+
+  test("has a name in every language for each setting that can be saved", () => {
+    const route = join(import.meta.dir, "../../../backend/src/routes/settings.ts");
+    const list = /ALLOWED_SETTINGS = new Set\(\[([^\]]+)\]/.exec(readFileSync(route, "utf8"))?.[1];
+    const keys = [...(list ?? "").matchAll(/"(\w+)"/g)]
+      .map(([, key]) => key)
+      .filter((key) => key !== "onboarding_completed")
+      .concat("default_tax_id", "invoice_number_next", "quote_number_next");
+    expect(keys.length).toBeGreaterThan(70);
+    for (const language of LANGUAGES) {
+      const t = createT(language);
+      const missing = keys.filter((key) => {
+        const name = settingNames([key], t);
+        return name === key || /\w\.\w/.test(name);
+      });
+      expect({ language, missing }).toEqual({ language, missing: [] });
+    }
+  });
+
+  test("keeps routine changes out of the bell", () => {
+    for (const action of ["updated", "trashed", "restored", "deleted", "changed"]) {
+      expect(NOTIFICATION_ACTIONS).not.toContain(action);
+    }
   });
 
   test("shows the server's UTC time on the user's clock, in the workspace's date format", () => {

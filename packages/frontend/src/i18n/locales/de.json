@@ -1464,6 +1464,7 @@
     "empty_kind_description": "Für diese Art wurde noch nichts aufgezeichnet.",
     "actor_client": "Kunde",
     "actor_system": "System",
+    "accent_color": "Akzentfarbe",
     "kind": {
       "invoice": "Rechnung",
       "quote": "Angebot",
@@ -1478,6 +1479,10 @@
     },
     "log": {
       "invoice_created": "Rechnung erstellt",
+      "invoice_updated": "Rechnung aktualisiert",
+      "invoice_trashed": "Rechnung in den Papierkorb verschoben",
+      "invoice_restored": "Rechnung aus dem Papierkorb wiederhergestellt",
+      "invoice_deleted": "Rechnung endgültig gelöscht",
       "invoice_imported": "Rechnungen importiert",
       "invoice_sent": "Rechnung gesendet",
       "invoice_viewed": "Rechnung angesehen",
@@ -1535,7 +1540,8 @@
       "user_two_factor_disabled": "Zwei-Faktor-Authentifizierung ausgeschaltet",
       "user_two_factor_disabled_by_admin": "Zwei-Faktor-Authentifizierung eines Benutzers ausgeschaltet",
       "user_two_factor_recovery_codes": "Neue Wiederherstellungscodes erstellt",
-      "user_two_factor_locked": "App-Codes nach zu vielen falschen gesperrt"
+      "user_two_factor_locked": "App-Codes nach zu vielen falschen gesperrt",
+      "settings_changed": "Einstellungen geändert"
     }
   },
   "templates": {
