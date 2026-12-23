@@ -21,6 +21,7 @@ import {
 } from "../services/invoice.service";
 import { renderInvoiceHtml } from "../services/pdf.service";
 import { updateSettings } from "../services/settings.service";
+import { moveWithIssueDate, todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-merged-drafts.db";
@@ -218,5 +219,129 @@ describe("a merged invoice prints", () => {
       "# 05.11.2026",
       "# 02.12.2026",
     ]);
+  });
+});
+
+describe("a merged draft keeps", () => {
+  const terms: Draft = {
+    due_date: "2026-10-15",
+    service_date: "2026-09-30",
+    cash_discount_type: "percentage",
+    cash_discount_value: 2,
+    cash_discount_days: 10,
+    discount_type: "percentage",
+    discount_value: 10,
+    prices_include_tax: true,
+    locale: "de-DE",
+    payment_terms: "14 days",
+    notes: "Thank you",
+    tags: ["Retainer"],
+    items: [line("Work", 119, 1, 19)],
+  };
+  const NOTHING = {
+    due_date: null,
+    service_date: null,
+    service_period_start: null,
+    service_period_end: null,
+    cash_discount_type: null,
+    cash_discount_value: 0,
+    cash_discount_days: 0,
+    discount_type: null,
+    discount_value: 0,
+    prices_include_tax: 0,
+    template_id: null,
+    locale: null,
+    payment_terms: null,
+    notes: null,
+    tags: [],
+  };
+
+  test("what every draft has", () => {
+    const { id: template_id } = getDb().query("SELECT id FROM templates LIMIT 1").get() as {
+      id: string;
+    };
+    const merged = merge(
+      draft({ ...terms, template_id }),
+      // Other dates, but two weeks to pay as well.
+      draft({ ...terms, template_id, issue_date: "2026-11-10", due_date: "2026-11-24" }),
+    );
+    expect(merged).toMatchObject({
+      ...terms,
+      items: [{ description: "Work" }, { description: "Work" }],
+      issue_date: todayIso(),
+      due_date: moveWithIssueDate("2026-01-15", "2026-01-01", todayIso()),
+      prices_include_tax: 1,
+      template_id,
+      // 238.00 less 10%
+      subtotal: 200,
+      discount_amount: 20,
+      tax_total: 34.2,
+      total: 214.2,
+    });
+  });
+
+  test("nothing the drafts differ in", () => {
+    const other: Draft = {
+      due_date: "2026-10-31",
+      service_date: null,
+      cash_discount_type: "percentage",
+      cash_discount_value: 3,
+      cash_discount_days: 10,
+      discount_type: "percentage",
+      discount_value: 5,
+      prices_include_tax: false,
+      locale: "fr-FR",
+      payment_terms: "30 days",
+    };
+    const merged = merge(draft({ ...terms, notes: null, tags: [] }), draft(other));
+    expect(merged).toMatchObject(NOTHING);
+    expect(merge(draft(), draft())).toMatchObject(NOTHING);
+    // The same number, but an amount off each draft, not a share.
+    const fixed: Draft = { discount_type: "amount", discount_value: 10 };
+    expect(merge(draft(fixed), draft(fixed))).toMatchObject({ discount_type: null, total: 200 });
+  });
+
+  test("the time the work took, from the earliest day to the latest", () => {
+    const dates = (...drafts: Draft[]) => {
+      const m = merge(...drafts.map((extra) => draft(extra)));
+      return [m.service_date, m.service_period_start, m.service_period_end];
+    };
+    const period = { service_period_start: "2026-10-01", service_period_end: "2026-10-31" };
+    expect(dates(period, { service_date: "2026-09-15" })).toEqual([
+      null,
+      "2026-09-15",
+      "2026-10-31",
+    ]);
+    expect(dates(period, {})).toEqual([null, null, null]);
+  });
+
+  test("each note once and in order, and the tags of all drafts", () => {
+    const merged = merge(
+      draft({ notes: "Second floor", tags: ["Design"] }),
+      draft({ notes: "Thank you", tags: ["design", "Retainer"] }),
+      draft({ notes: "Second floor " }),
+      // What merging wrote itself up to 0.7.1.
+      draft({ notes: "Consolidated from DRAFT-1a2b3c, DRAFT-4d5e6f" }),
+    );
+    expect(merged.notes).toBe("Second floor\n\nThank you");
+    expect(merged.tags).toEqual(["Design", "Retainer"]);
+  });
+
+  test("no discount when the request takes it off, and the tax that belongs to another", () => {
+    const taxed = () =>
+      draft({ ...terms, prices_include_tax: false, items: [line("A", 100, 1, 20)] });
+    const merged = (discount: { discount_type: string | null; discount_value?: number }) => {
+      const m = createConsolidated({
+        customer_id: customerId,
+        invoice_ids: [taxed(), taxed()],
+        ...discount,
+      });
+      // The invoice prints these rows between its subtotal and its total.
+      expect(m.tax_summary.reduce((sum, row) => sum + row.amount, 0)).toBe(m.tax_total);
+      return [m.discount_amount, m.tax_total, m.total];
+    };
+    expect(merged({ discount_type: null })).toEqual([0, 40, 240]);
+    expect(merged({ discount_type: "percentage", discount_value: 50 })).toEqual([100, 20, 120]);
+    expect(merged({ discount_type: "amount", discount_value: 20 })).toEqual([20, 36, 216]);
   });
 });

@@ -468,16 +468,46 @@ describe("the bytes", () => {
     expect(await repeats(other)).toBe(false);
   });
 
-  test("a duplicate, a credit note and a consolidated invoice start without files", () => {
+  test("a duplicate and a credit note start without files", () => {
     const { id } = publicInvoice();
     add(id, "a.pdf");
     expect(rowsOf(duplicateInvoice(id)!.id)).toBe(0);
     const credit = createCreditNote(id, {});
     expect(credit.success && rowsOf(credit.data!.id)).toBe(0);
-    const drafts = [newInvoice(), newInvoice()];
-    for (const draft of drafts) add(draft, "b.pdf");
-    const joined = createConsolidated({ customer_id: customerId, invoice_ids: drafts });
-    expect(rowsOf(joined.id)).toBe(0);
+  });
+
+  test("a merged draft gets the files of its drafts, each once", () => {
+    const [first, second] = [newInvoice(), newInvoice()];
+    const sheet = pdf();
+    add(first, "Timesheet.pdf", false, sheet);
+    add(first, "Costs.pdf", false);
+    add(second, "Same timesheet.pdf", true, sheet);
+    const stored = storedFiles();
+    const { id } = createConsolidated({ customer_id: customerId, invoice_ids: [first, second] });
+    // The customer was to get the timesheet with one of the drafts.
+    expect(listAttachments(id).map((f) => [f.file_name, f.for_customer])).toEqual([
+      ["Timesheet.pdf", true],
+      ["Costs.pdf", false],
+    ]);
+    expect(storedFiles()).toBe(stored);
+  });
+
+  test("drafts with more files than an invoice can have are not merged", async () => {
+    const merging = async (files: number, size?: number) => {
+      const invoice_ids = [newInvoice(), newInvoice()];
+      for (const id of invoice_ids) {
+        for (let i = 0; i < files; i++) add(id, `${i}.pdf`, true, pdf(size));
+      }
+      const before = getDb().query("SELECT COUNT(*) AS n FROM invoices").get();
+      const res = await call("POST", "/invoices/consolidate", {
+        customer_id: customerId,
+        invoice_ids,
+      });
+      expect(getDb().query("SELECT COUNT(*) AS n FROM invoices").get()).toEqual(before);
+      return [res.status, (await json(res)).code];
+    };
+    expect(await merging(6)).toEqual([400, "TOO_MANY_FILES"]);
+    expect(await merging(1, 7 * MB)).toEqual([413, "FILES_TOO_LARGE"]);
   });
 });
 

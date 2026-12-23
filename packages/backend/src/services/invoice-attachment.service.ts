@@ -96,6 +96,26 @@ function attachmentFileName(name: string | undefined, type: UploadContentType): 
   return `${short || "file"}.${known ? ending : extensions[0]}`;
 }
 
+/** Refuses more files than an invoice can have, given what each of them weighs. */
+function requireRoom(sizes: number[]): void {
+  if (sizes.length > MAX_FILES_PER_INVOICE) {
+    throw new HttpError(
+      400,
+      `An invoice can have ${MAX_FILES_PER_INVOICE} files`,
+      undefined,
+      "TOO_MANY_FILES",
+    );
+  }
+  if (sizes.reduce((sum, size) => sum + size, 0) > MAX_BYTES_PER_INVOICE) {
+    throw new HttpError(
+      413,
+      "The files of an invoice can be 12 MB together",
+      undefined,
+      "FILES_TOO_LARGE",
+    );
+  }
+}
+
 function requireInvoice(invoiceId: string): void {
   const found = getDb()
     .query("SELECT 1 FROM invoices WHERE id = ? AND deleted_at IS NULL")
@@ -134,23 +154,7 @@ export function addAttachment(
   const sha256 = crypto.createHash("sha256").update(file.bytes).digest("hex");
   const id = crypto.randomBytes(16).toString("hex");
   db.transaction(() => {
-    const others = listAttachments(invoiceId);
-    if (others.length >= MAX_FILES_PER_INVOICE) {
-      throw new HttpError(
-        400,
-        `An invoice can have ${MAX_FILES_PER_INVOICE} files`,
-        undefined,
-        "TOO_MANY_FILES",
-      );
-    }
-    if (others.reduce((sum, other) => sum + other.size, size) > MAX_BYTES_PER_INVOICE) {
-      throw new HttpError(
-        413,
-        "The files of an invoice can be 12 MB together",
-        undefined,
-        "FILES_TOO_LARGE",
-      );
-    }
+    requireRoom([...listAttachments(invoiceId).map((other) => other.size), size]);
     db.run(
       "INSERT OR IGNORE INTO stored_files (sha256, content_type, size, content) VALUES (?, ?, ?, ?)",
       [sha256, type, size, file.bytes],
@@ -234,4 +238,43 @@ export function copyAttachments(fromInvoiceId: string, toInvoiceId: string): voi
      ORDER BY created_at, rowid`,
     [toInvoiceId, fromInvoiceId],
   );
+}
+
+/**
+ * Gives a merged invoice the files of its drafts. A file on several of them
+ * comes once, for the customer when it was on any.
+ */
+export function mergeAttachments(fromInvoiceIds: string[], toInvoiceId: string): void {
+  const db = getDb();
+  type Row = { file_sha256: string; for_customer: number; size: number } & Record<string, string>;
+  const files = new Map<string, Row>();
+  for (const id of fromInvoiceIds) {
+    const rows = db
+      .query(
+        `SELECT a.file_sha256, a.file_name, a.for_customer, a.created_by, a.created_at, f.size
+         ${FROM_ATTACHMENTS} ${IN_ORDER}`,
+      )
+      .all(id) as Row[];
+    for (const row of rows) {
+      const known = files.get(row.file_sha256);
+      if (!known) files.set(row.file_sha256, row);
+      else if (row.for_customer) known.for_customer = 1;
+    }
+  }
+  requireRoom([...files.values()].map((file) => file.size));
+  for (const file of files.values()) {
+    db.run(
+      `INSERT INTO document_attachments
+         (document_type, document_id, file_sha256, file_name, for_customer, created_by, created_at)
+       VALUES ('invoice', ?, ?, ?, ?, ?, ?)`,
+      [
+        toInvoiceId,
+        file.file_sha256,
+        file.file_name,
+        file.for_customer,
+        file.created_by,
+        file.created_at,
+      ],
+    );
+  }
 }

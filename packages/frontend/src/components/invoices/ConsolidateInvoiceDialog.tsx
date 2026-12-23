@@ -84,13 +84,25 @@ export function ConsolidateInvoiceDialog({
     });
   };
 
+  const chosen = drafts.filter((d) => selected.has(d.id));
+  // Only a discount in percent that every draft has stays.
+  const discountLost =
+    chosen.some((d) => d.discount_amount) &&
+    !chosen.every(
+      (d) => d.discount_type === "percentage" && d.discount_value === chosen[0].discount_value,
+    );
+
   const handleConsolidate = async () => {
     if (!customerId || selected.size < 2) return;
     setSaving(true);
     try {
       const res = await api.consolidateInvoices({
         customer_id: customerId,
-        invoice_ids: drafts.filter((d) => selected.has(d.id)).map((d) => d.id),
+        // The merged invoice starts with the oldest work; the list has the newest first.
+        invoice_ids: [...chosen]
+          .reverse()
+          .sort((a, b) => a.issue_date.localeCompare(b.issue_date))
+          .map((d) => d.id),
       });
       toast.success(t("invoices.consolidated"));
       onOpenChange(false);
@@ -172,7 +184,7 @@ export function ConsolidateInvoiceDialog({
               )}
             </div>
             <p className="text-xs text-muted-foreground">{t("invoices.consolidate_hint")}</p>
-            {drafts.some((d) => selected.has(d.id) && d.discount_amount) && (
+            {discountLost && (
               <p className="rounded-md bg-warning-soft p-3 text-xs text-warning">
                 {t("invoices.consolidate_discount_lost")}
               </p>

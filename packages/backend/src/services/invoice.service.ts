@@ -25,15 +25,17 @@ import {
   grossUnitPrice,
   netUnitPrice,
   priceLine,
+  taxByRate,
 } from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
 import { refundableAmount, refundFor } from "./credit-note-refund";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
-import { removeInvoiceAttachments } from "./invoice-attachment.service";
+import { mergeAttachments, removeInvoiceAttachments } from "./invoice-attachment.service";
 import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
 import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } from "./line-taxes";
+import { keptFromDrafts } from "./merged-drafts";
 import { OPEN_AMOUNT, openAmount, openAmounts } from "./open-amount";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import {
@@ -1301,6 +1303,7 @@ export function duplicateInvoice(id: string): InvoiceWithItems | null {
 export interface CreateConsolidatedData {
   customer_id: string;
   invoice_ids: string[];
+  /** Left out, a discount in percent that every draft has stays. */
   discount_type?: string | null;
   discount_value?: number;
 }
@@ -1309,8 +1312,9 @@ export interface CreateConsolidatedData {
  * Merge several draft invoices for one customer into a new consolidated draft.
  * The source line items are copied verbatim (reusing their stored line totals
  * guarantees the merged totals are the exact sum of the sources), a single
- * optional discount is applied to the merged subtotal, and the consolidation is
- * recorded in `invoice_groups` so the PDF can group items per source invoice.
+ * optional discount is applied to the merged subtotal, what the drafts agree on
+ * stays (`keptFromDrafts`), and the consolidation is recorded in
+ * `invoice_groups` so the PDF can group items per source invoice.
  */
 export function createConsolidated(data: CreateConsolidatedData): InvoiceWithItems {
   const db = getDb();
@@ -1387,60 +1391,68 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
       }
     }
 
+    const today = todayIso();
+    const { tags, ...kept } = keptFromDrafts(sources, today);
+    const { discount_type, discount_value } =
+      data.discount_type === undefined
+        ? kept
+        : { discount_type: data.discount_type || null, discount_value: data.discount_value ?? 0 };
+
     // Exact sum of the stored line/tax values so the merged totals match the
     // sources regardless of tax-inclusive pricing or rounding mode.
-    let subtotal = 0;
-    let taxTotal = 0;
-    for (const item of itemRows) {
-      subtotal += item.line_total;
-      taxTotal += item.tax_amount;
-    }
-    subtotal = round2(subtotal);
-    taxTotal = round2(taxTotal);
-
+    const subtotal = round2(itemRows.reduce((sum, item) => sum + item.line_total, 0));
     let discountAmount = 0;
-    if (data.discount_type === "percentage" && data.discount_value) {
-      discountAmount = round2(subtotal * (Math.min(data.discount_value, 100) / 100));
-    } else if (data.discount_type === "amount" && data.discount_value) {
-      discountAmount = round2(Math.min(data.discount_value, subtotal));
+    if (discount_type === "percentage" && discount_value) {
+      discountAmount = round2(subtotal * (Math.min(discount_value, 100) / 100));
+    } else if (discount_type === "amount" && discount_value) {
+      discountAmount = round2(Math.min(discount_value, subtotal));
     }
+    // A discount takes its share of the tax off each rate, as on any invoice.
+    const taxTotal = round2(
+      taxByRate(itemRows, discountAmount).reduce((sum, rate) => sum + rate.tax, 0),
+    );
     const total = round2(subtotal - discountAmount + taxTotal);
 
-    const notes = `Consolidated from ${sources.map((s) => s.invoice_number).join(", ")}`;
-    // What every draft has stays. Without a language of its own the merged one
-    // speaks the customer's.
-    const shared = (field: "locale" | "payment_terms") =>
-      sources.every((s) => s[field] === sources[0][field]) ? sources[0][field] : null;
     // Whoever was to get one of the drafts gets the merged one.
     const emailTo = sources.some((s) => s.email_to)
       ? [...new Set(sources.flatMap((s) => s.recipients))].join(", ")
       : null;
     // Dated today, it has the rate of a draft from today, else the one a new
     // invoice starts with. A rate of 1 means that nobody gave the draft one.
-    const today = todayIso();
     const sameDay = sources.find((s) => s.issue_date === today && s.exchange_rate !== 1);
 
     db.run(
-      `INSERT INTO invoices (id, invoice_number, customer_id, status, type, issue_date,
+      `INSERT INTO invoices (id, invoice_number, customer_id, status, type, issue_date, due_date,
+       service_date, service_period_start, service_period_end,
        subtotal, tax_total, discount_type, discount_value, discount_amount, total,
-       notes, payment_terms, currency, exchange_rate, locale, email_to)
-       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       cash_discount_type, cash_discount_value, cash_discount_days, prices_include_tax,
+       notes, payment_terms, currency, exchange_rate, locale, template_id, email_to)
+       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         number,
         data.customer_id,
         today,
+        kept.due_date,
+        kept.service_date,
+        kept.service_period_start,
+        kept.service_period_end,
         subtotal,
         taxTotal,
-        data.discount_type || null,
-        data.discount_value ?? 0,
+        discount_type,
+        discount_value,
         discountAmount,
         total,
-        notes,
-        shared("payment_terms"),
+        kept.cash_discount_type,
+        kept.cash_discount_value,
+        kept.cash_discount_days,
+        kept.prices_include_tax,
+        kept.notes,
+        kept.payment_terms,
         currency,
         resolveExchangeRate(currency, sameDay?.exchange_rate),
-        shared("locale"),
+        kept.locale,
+        kept.template_id,
         emailTo,
       ],
     );
@@ -1469,6 +1481,8 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
       // A combined tax's parts come along as they were priced.
       copyLineTaxes("invoice", item.id, itemId);
     }
+    setItemTags(id, "invoice", tags);
+    mergeAttachments(order, id);
 
     const groupId = crypto.randomBytes(16).toString("hex");
     db.run("INSERT INTO invoice_groups (id, name, consolidated_invoice_id) VALUES (?, ?, ?)", [
