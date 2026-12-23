@@ -111,8 +111,8 @@ You can add and change files at any time, also after the invoice was sent. The c
 you add later on the invoice link at once, but gets no email about it.
 
 A [recurring invoice](./recurring.md) brings the files of its template along every time, and the card
-says so on an invoice that is repeated. A duplicate, a credit note and a consolidated invoice start
-without files.
+says so on an invoice that is repeated. A [consolidated invoice](#consolidated-invoice) gets the files
+of its drafts. A duplicate and a credit note start without files.
 
 Files are stored in the database, so they are part of the SQLite backup. The JSON export, the CSV
 export and the customer portal's yearly download leave them out. An invoice in the trash keeps its
@@ -327,14 +327,27 @@ Merge several draft invoices for one customer into a single consolidated draft:
 2. Pick the target customer (defaults to the current invoice's customer).
 3. Select at least two draft invoices for that customer and confirm.
 
-How it works:
+What the new draft gets:
 
-- **Line items** from each source are copied in order into the new draft; the merged subtotal, tax, and total are the exact sum of the sources. Existing draft discounts are not carried over, and the dialog says so when a selected draft has one. Enter a discount on the merged draft, or apply a single one when consolidating via the API.
-- **Language and payment terms** stay when all sources have the same. With different languages the merged draft is in the customer's language, and with different payment terms it has none.
-- **Exchange rate**: the merged draft has today's date, so it gets the rate of a source from today, else the one a new invoice starts with.
-- **Source grouping** is preserved: the PDF and detail view group line items under their source invoice number, with a per-source subtotal row.
-- **Constraints**: sources must be drafts, belong to the same customer, and share a currency (mixing currencies is rejected).
-- The API route is `POST /api/v1/invoices/consolidate` with `{ customer_id, invoice_ids: string[], discount_type?, discount_value? }`; it returns the new consolidated draft.
+- **Line items** of every draft, the oldest draft first. The merged subtotal, tax and total are the sum of the drafts.
+- **Notes, tags and files** of every draft. A note or a file that several drafts have comes once. Together the files have to fit on one invoice ([Files](#files)).
+- **What the drafts agree on**: language, payment terms, days until the due date, template, early payment discount and a discount in percent. What differs is left empty, and with different languages the merged draft is in the customer's. A fixed discount is not carried over either, and the dialog says so when a discount is lost.
+- **Service date**: from the first date of supply to the last, when every draft has one.
+- **Exchange rate**: the merged draft has today's date, so it gets the rate of a draft from today, else the one a new invoice starts with.
+
+The drafts have to belong to the same customer and share a currency.
+
+### On the PDF
+
+The line items are grouped by draft, with a subtotal each. The heading is the draft's service date or period, else its issue date, and its number when you gave it one. Drafts with the same heading make one group, and with a single group there are no headings. As soon as you change the line items, the PDF prints them as a plain list, as on any invoice.
+
+### What happens to the drafts
+
+They go to the trash, so that nothing is billed twice. A draft that a [recurring invoice](./recurring.md) copies stays open. The page of a draft links to the invoice it was merged into.
+
+Tracked time, expenses and quotes that were billed on a draft count as billed on the merged invoice, also when you delete the draft for good. To take a merge back, move the merged invoice to the trash and restore the drafts: the work is billed on them again, as before. As long as the merged invoice is in the trash and the drafts are too, the tracked time can be billed anew.
+
+The API route is [`POST /api/v1/invoices/consolidate`](/api/invoices#consolidate-drafts).
 
 ## CSV Export
 

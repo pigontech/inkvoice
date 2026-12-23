@@ -583,6 +583,44 @@ POST /api/v1/invoices/:id/duplicate
 Creates a new draft invoice with the same customer and line items. It is issued
 today and due as many days later as the original was.
 
+## Consolidate Drafts
+
+```
+POST /api/v1/invoices/consolidate
+```
+
+Merges two or more draft invoices of a customer into a new draft. See
+[Consolidated Invoice](/features/invoices#consolidated-invoice) for what it takes from them and how it
+is printed. The line items follow the order of `invoice_ids`.
+
+**Request Body:**
+
+```json
+{
+  "customer_id": "customer-uuid",
+  "invoice_ids": ["uuid-1", "uuid-2"],
+  "discount_type": "percentage",
+  "discount_value": 10
+}
+```
+
+`discount_type` (`percentage` or `amount`) and `discount_value` are optional. Without `discount_type` a
+percentage that all drafts share stays; `null` leaves the discount out.
+
+**Response (201):** the new draft. The merged drafts are in the [trash](#trash), except one that a
+recurring invoice copies.
+
+| Status | Code | When |
+|--------|------|------|
+| `400` | | An invoice that is not a draft, belongs to another customer or has another currency |
+| `400` | `TOO_MANY_FILES` | The drafts have more than 10 different files |
+| `404` | | An invoice is not found, or in the trash |
+| `413` | `FILES_TOO_LARGE` | Their files are more than 12 MB |
+
+`GET` returns two fields about it, which the public invoice does not have. A merged invoice has
+`consolidation` with its drafts as `sources`. `merged_into` is the `id` and `invoice_number` of the
+invoice that a draft was merged into, or `null`.
+
 ## Credit Note
 
 ```
