@@ -288,6 +288,67 @@ await emit("31-xrechnung-partly-prepaid", await prepaid(xrechnung, 500));
 await emit("32-zugferd-prepaid", await prepaid(zugferd, 2332.4));
 await emit("33-xrechnung-prepaid", await prepaid(xrechnung, 2332.4));
 
+// Prices below a cent and quantities with three decimals: whoever multiplies the
+// two in the XML gets the line's amount (PEPPOL-EN16931-R120).
+const smallPrices = [
+  { description: "Etiketten", quantity: 8000, unit_price: 0.0125, unit: "piece", tax_id: T19, tax_rate: 19 },
+  { description: "Druckbogen", quantity: 10000, unit_price: 0.012345, unit: "piece", tax_id: T7, tax_rate: 7 },
+];
+const threeDecimals = [
+  { description: "Beratung (1 Stunde, 7 Minuten, 30 Sekunden)", quantity: 1.125, unit_price: 95, unit: "hour", tax_id: T19, tax_rate: 19 },
+];
+await emit("34-zugferd-small-prices", await invoice(zugferd, smallPrices));
+await emit("35-xrechnung-small-prices", await invoice(xrechnung, smallPrices));
+await emit("36-zugferd-three-decimals", await invoice(zugferd, threeDecimals));
+await emit("37-xrechnung-three-decimals", await invoice(xrechnung, threeDecimals));
+
+// Prices including tax: the net price of 10.00 at 19 % is 8.403361..., and a
+// large quantity shows every decimal that is missing.
+const grossPrices = [
+  { description: "Notizbücher", quantity: 1000, unit_price: 10, unit: "piece", tax_id: T19, tax_rate: 19 },
+  { description: "Broschüren", quantity: 7500, unit_price: 1.99, unit: "piece", tax_id: T7, tax_rate: 7 },
+];
+const inclusive = { prices_include_tax: true };
+await emit("38-zugferd-gross-prices", await invoice(zugferd, grossPrices, inclusive));
+await emit("39-xrechnung-gross-prices", await invoice(xrechnung, grossPrices, inclusive));
+
+// The last of three instalments of a quote, which takes the cents that the
+// others leave, and the credit note for it.
+const instalmentLines = [
+  { description: "Konzeption", quantity: 7.25, unit_price: 93.37, tax_id: T19, tax_rate: 19 },
+  { description: "Druckbogen", quantity: 3333, unit_price: 0.1799, tax_id: T7, tax_rate: 7 },
+  { description: "Reinzeichnung", quantity: 3, unit_price: 33.33, tax_id: T19, tax_rate: 19 },
+];
+const lastInstalment = async (customerId: string) => {
+  const quote = await json("POST", "/api/v1/quotes", {
+    customer_id: customerId,
+    issue_date: "2026-11-02",
+    valid_until: "2026-12-02",
+    currency: "EUR",
+    locale: "de",
+    items: instalmentLines,
+    discount_type: "percentage",
+    discount_value: 7.5,
+  });
+  const third = { value: 100 / 3, unit: "percent", due_offset_days: 14 };
+  const { invoices } = await json("POST", `/api/v1/quotes/${quote.id}/convert-invoices`, [
+    third,
+    third,
+    third,
+  ]);
+  const id = invoices.at(-1).id as string;
+  await api("POST", `/api/v1/invoices/${id}/mark-sent`);
+  return id;
+};
+const creditFor = async (id: string) =>
+  (await json("POST", `/api/v1/invoices/${id}/credit-note`)).id as string;
+const lastZugferd = await lastInstalment(zugferd);
+const lastXrechnung = await lastInstalment(xrechnung);
+await emit("40-zugferd-last-instalment", lastZugferd);
+await emit("41-xrechnung-last-instalment", lastXrechnung);
+await emit("42-zugferd-last-instalment-credit-note", await creditFor(lastZugferd));
+await emit("43-xrechnung-last-instalment-credit-note", await creditFor(lastXrechnung));
+
 // Kleinunternehmer (§ 19 UStG): no USt-IdNr, no VAT.
 await api("PUT", "/api/v1/settings", { einvoice_kleinunternehmer: "true", company_tax_id: "" });
 await emit("12-zugferd-kleinunternehmer", await invoice(zugferd, smallBusiness));
@@ -332,6 +393,18 @@ await emit(
   await invoice(frBuyer, [
     { description: "Création graphique", quantity: 8, unit_price: 90, unit: "hour", tax_id: TFR, tax_rate: 20 },
   ]),
+);
+// The French rules take four decimals for a quantity and six for a price.
+await emit(
+  "44-zugferd-france-decimals",
+  await invoice(
+    frBuyer,
+    [
+      { description: "Étiquettes", quantity: 15000, unit_price: 1.99, unit: "piece", tax_id: TFR, tax_rate: 20 },
+      { description: "Conseil", quantity: 1.33333, unit_price: 90, unit: "hour", tax_id: TFR, tax_rate: 20 },
+    ],
+    inclusive,
+  ),
 );
 
 closeDatabase();

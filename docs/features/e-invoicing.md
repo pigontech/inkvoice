@@ -94,6 +94,9 @@ What the output contains:
 - **Credit notes** (type 381) carry positive amounts and name the corrected invoice and its date
   (BT-25, BT-26). The PDF shows the same amounts with a minus sign.
 - A **document discount** is split per VAT rate and lowers each rate's taxable amount.
+- **Quantity times unit price** (BT-129, BT-146) comes within a cent of the line's net amount: a
+  quantity keeps its decimals, and a price has as many as that takes, up to ten (eight in
+  FatturaPA, six for a seller in France).
 - **Buyer reference** (BT-10, mandatory in XRechnung): the customer's Leitweg-ID, otherwise the
   invoice number.
 - **Electronic addresses** (BT-34/BT-49): your PEPPOL ID or email, the customer's Leitweg-ID,
@@ -182,7 +185,9 @@ DELETE /api/v1/einvoices/inbox/:id
 `.github/workflows/einvoice-conformance.yml` generates a set of German sample invoices with
 `scripts/einvoice-samples.ts` (19 %, 19 % + 7 %, discount, reverse charge, credit note,
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
-service period, intra-EU supply, two pages, paid in advance) and checks them with:
+service period, intra-EU supply, two pages, paid in advance, small prices, quantities with three
+decimals, prices including tax, the last instalment of a quote and its credit note) and checks
+them with:
 
 - the **KoSIT validator** with the **XRechnung 3.0.2 configuration**: XRechnung (UBL) and the
   ZUGFeRD XML (EN 16931, CII);

@@ -1,6 +1,7 @@
 import { round2 } from "../utils/currency";
 import { allocateProportionally } from "../utils/tax-calculator";
-import type { XmlInvoiceData } from "./types";
+import { isWorkedOutPrice } from "../utils/unit-price";
+import type { XmlInvoiceData, XmlLineItem } from "./types";
 
 // Shared EN 16931 view of an invoice for the XRechnung (UBL) and
 // ZUGFeRD/Factur-X (CII) profiles and the peppol.sh request. It turns the app's
@@ -22,7 +23,10 @@ export interface En16931Line {
   /** May be negative (a negative line), the price never is. */
   quantity: number;
   unit: string;
+  /** With all its decimals, for a provider that works out the line's amount itself. */
   price: number;
+  /** As the XML has it, see quantityAndPrice. */
+  xmlPrice: number;
   net: number;
   category: string;
   rate: number;
@@ -115,19 +119,18 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
   // The app stores credit notes with negative prices and totals.
   const sign = credit && data.total < 0 ? -1 : 1;
 
+  const limits = decimalLimits(data);
   const lines: En16931Line[] = data.items.map((item, i) => {
-    let quantity = item.quantity;
-    let price = item.unit_price * sign;
-    if (price < 0) {
-      price = -price;
-      quantity = -quantity;
-    }
+    const written = quantityAndPrice(item, data.prices_include_tax, limits);
+    const price = exactPrice(item, written.quantity);
+    const flip = price * sign < 0;
     return {
       index: i + 1,
       name: item.description,
-      quantity,
+      quantity: flip ? -written.quantity : written.quantity,
       unit: item.unit,
-      price,
+      price: Math.abs(price),
+      xmlPrice: Math.abs(written.price),
       net: round2(item.line_total * sign),
       category: en16931Category(item.tax_category_code, item.tax_rate, data),
       rate: item.tax_rate,
@@ -232,17 +235,85 @@ export function amt(n: number): string {
   return round2(n).toFixed(2);
 }
 
-/** Prices and quantities: up to four decimals, at least two for prices. */
-export function decimal(n: number, minDecimals = 0): string {
-  const fixed = (Math.round(n * 10000) / 10000).toFixed(4);
-  const trimmed = fixed.replace(/0+$/, "").replace(/\.$/, "");
-  const [, frac = ""] = trimmed.split(".");
-  return frac.length >= minDecimals ? trimmed : Number(trimmed).toFixed(minDecimals);
+/** Rounds to at most `decimals`, half away from zero, without floating-point noise (see round2). */
+function roundTo(n: number, decimals: number): number {
+  const [digits, exponent] = Math.abs(n).toExponential(14).split("e");
+  const rounded = Math.round(Number(`${digits}e${Number(exponent) + decimals}`));
+  return (Math.sign(n) * rounded) / 10 ** decimals || 0;
+}
+
+/** UBL and CII set no limit for quantities and prices; ten decimals are enough for any line. */
+const MAX_DECIMALS = 10;
+
+/** A number with the decimals it has, at least `min` and rounded to `max`; never as 1e-7. */
+export function decimal(n: number, min = 0, max = MAX_DECIMALS): string {
+  const rounded = roundTo(n, max);
+  let decimals = min;
+  while (decimals < max && Number(rounded.toFixed(decimals)) !== rounded) decimals++;
+  return rounded.toFixed(decimals);
+}
+
+/** The most decimals a format takes for a quantity and a unit price. */
+export interface DecimalLimits {
+  quantity: number;
+  price: number;
+}
+
+/** France does set one, for UBL and CII alike (BR-FR-DEC-02 and -03, G1.15 and G1.16). */
+export function decimalLimits(data: Pick<XmlInvoiceData, "supplier">): DecimalLimits {
+  return (data.supplier.country || "").toUpperCase() === "FR"
+    ? { quantity: 4, price: 6 }
+    : { quantity: MAX_DECIMALS, price: MAX_DECIMALS };
+}
+
+/**
+ * A line's quantity and unit price as the XML has them. Whoever multiplies the
+ * two has to come within a cent of the line's amount (SdI 00423; two cents in
+ * PEPPOL-EN16931-R120), so the quantity keeps all its decimals and the price
+ * those it is shown with, up to six. A price that was worked out (the net price
+ * of a gross one, a share of a quote) has four. Where that misses the amount by
+ * more than a cent, the price comes from the amount, with as many decimals as it
+ * takes.
+ */
+export function quantityAndPrice(
+  item: Pick<XmlLineItem, "quantity" | "unit_price" | "line_total" | "tax_rate">,
+  pricesIncludeTax: boolean | undefined,
+  max: DecimalLimits,
+): { quantity: number; price: number } {
+  const quantity = roundTo(item.quantity, max.quantity);
+  const shown = roundTo(item.unit_price, isWorkedOutPrice(item, !!pricesIncludeTax) ? 4 : 6);
+  if (!quantity || Math.abs(quantity * shown - item.line_total) < 0.01 + 1e-9) {
+    return { quantity, price: shown };
+  }
+  return { quantity, price: priceOfAmount(quantity, item.line_total, max.price) };
+}
+
+/** The price with the fewest decimals that makes a line's amount to the cent. */
+function priceOfAmount(quantity: number, amount: number, maxDecimals: number): number {
+  const exact = amount / quantity;
+  let decimals = 2;
+  while (decimals < maxDecimals && round2(quantity * roundTo(exact, decimals)) !== round2(amount)) {
+    decimals++;
+  }
+  return roundTo(exact, decimals);
+}
+
+/**
+ * The price for a provider that works out the line's amount itself: the stored
+ * one, all its decimals, unless that gives another amount than the invoice has.
+ */
+function exactPrice(
+  { unit_price, line_total }: Pick<XmlLineItem, "unit_price" | "line_total">,
+  quantity: number,
+): number {
+  return !quantity || round2(quantity * unit_price) === round2(line_total)
+    ? unit_price
+    : priceOfAmount(quantity, line_total, MAX_DECIMALS);
 }
 
 /** Percent without trailing zeros (19, 7, 0, 5.5). */
 export function percent(rate: number): string {
-  return decimal(rate);
+  return decimal(rate, 0, 4);
 }
 
 export function esc(s: string | null | undefined): string {

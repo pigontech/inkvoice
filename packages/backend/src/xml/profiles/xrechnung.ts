@@ -257,7 +257,7 @@ export class XRechnungProfile implements XmlProfile {
       L.push(`    </cac:Item>`);
       L.push(`    <cac:Price>`);
       L.push(
-        `      <cbc:PriceAmount currencyID="${cur}">${decimal(line.price, 2)}</cbc:PriceAmount>`,
+        `      <cbc:PriceAmount currencyID="${cur}">${decimal(line.xmlPrice, 2)}</cbc:PriceAmount>`,
       );
       L.push(`    </cac:Price>`);
       L.push(`  </cac:${lineTag}>`);

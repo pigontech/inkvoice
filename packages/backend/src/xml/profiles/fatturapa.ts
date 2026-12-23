@@ -1,6 +1,9 @@
 import type { XmlProfile } from "../base-profile";
-import { decimal, esc } from "../en16931";
+import { decimal, esc, quantityAndPrice } from "../en16931";
 import type { XmlInvoiceData } from "../types";
+
+/** The most decimals of a quantity and a unit price (QuantitaType, Amount8DecimalType). */
+const LIMITS = { quantity: 8, price: 8 };
 
 function amt(n: number): string {
   return n.toFixed(2);
@@ -108,11 +111,12 @@ export class FatturaPaProfile implements XmlProfile {
     lines.push(`    <DatiBeniServizi>`);
     for (let i = 0; i < data.items.length; i++) {
       const item = data.items[i];
+      const { quantity, price } = quantityAndPrice(item, data.prices_include_tax, LIMITS);
       lines.push(`      <DettaglioLinee>`);
       lines.push(`        <NumeroLinea>${i + 1}</NumeroLinea>`);
       lines.push(`        <Descrizione>${esc(item.description)}</Descrizione>`);
-      lines.push(`        <Quantita>${item.quantity.toFixed(2)}</Quantita>`);
-      lines.push(`        <PrezzoUnitario>${decimal(item.unit_price, 2)}</PrezzoUnitario>`);
+      lines.push(`        <Quantita>${decimal(quantity, 2)}</Quantita>`);
+      lines.push(`        <PrezzoUnitario>${decimal(price, 2)}</PrezzoUnitario>`);
       lines.push(`        <PrezzoTotale>${amt(item.line_total)}</PrezzoTotale>`);
       lines.push(`        <AliquotaIVA>${amt(item.tax_rate)}</AliquotaIVA>`);
       lines.push(`      </DettaglioLinee>`);

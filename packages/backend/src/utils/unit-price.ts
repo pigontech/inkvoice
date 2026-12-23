@@ -49,6 +49,11 @@ function isNetOfGross({ unit_price, tax_rate }: PricedItem): boolean {
   );
 }
 
+/** Whether a line's net price was worked out, from a gross price or from an amount. */
+export function isWorkedOutPrice(item: PricedItem, pricesIncludeTax: boolean): boolean {
+  return pricesIncludeTax || isNetOfGross(item) || ownDecimals(item.unit_price, 2) === null;
+}
+
 /**
  * The decimals a line's unit price is shown with: as many as the price has, up
  * to six and at least the usual ones of the currency, so 1,000 at 0.025 reads

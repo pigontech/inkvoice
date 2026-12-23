@@ -381,15 +381,148 @@ describe("XML", () => {
     expect(asked(119)).toEqual([fully, fully, fully, []]);
   });
 
-  test("PEPPOL BIS and FatturaPA keep a unit price's decimals: 1,000 x 0.025 is 25.00", () => {
-    const data = invoice({ items: [line({ quantity: 1000, unit_price: 0.025, line_total: 25 })] });
-    expect(new UblPeppolProfile().generateXml(data)).toContain(
-      '<cbc:PriceAmount currencyID="EUR">0.025</cbc:PriceAmount>',
-    );
-    expect(new FatturaPaProfile().generateXml(data)).toContain(
-      "<PrezzoUnitario>0.025</PrezzoUnitario>",
-    );
-    expect(new UblPeppolProfile().generateXml(invoice())).toContain(">100.00</cbc:PriceAmount>");
+  describe("quantity times unit price makes the line's amount", () => {
+    // Every format's lines as [quantity, unit price, amount]. UBL has the price
+    // after the amount, CII before the quantity.
+    const written = (data: XmlInvoiceData): Record<string, [string, string, string][]> => {
+      const read = (xml: string, quantity: string, price: string, amount: string) => {
+        const all = (tag: string) =>
+          [...xml.matchAll(new RegExp(`<${tag}(?: [^>]*)?>([^<]*)</`, "g"))].map((m) => m[1]);
+        return data.items.map((_, i): [string, string, string] => [
+          all(quantity)[i],
+          all(price)[i],
+          all(amount)[i],
+        ]);
+      };
+      const ubl = ["cbc:(?:Invoiced|Credited)Quantity", "cbc:PriceAmount"] as const;
+      const net = "cbc:LineExtensionAmount";
+      return {
+        // The document's own total has the same tag in UBL and comes first.
+        xrechnung: read(
+          new XRechnungProfile().generateXml(data).split("</cac:LegalMonetaryTotal>")[1],
+          ...ubl,
+          net,
+        ),
+        peppol: read(
+          new UblPeppolProfile().generateXml(data).split("</cac:LegalMonetaryTotal>")[1],
+          ...ubl,
+          net,
+        ),
+        zugferd: read(
+          new FacturxZugferdProfile().generateXml(data),
+          "ram:BilledQuantity",
+          "ram:ChargeAmount",
+          "ram:LineTotalAmount",
+        ),
+        fatturapa: read(
+          new FatturaPaProfile().generateXml(data),
+          "Quantita",
+          "PrezzoUnitario",
+          "PrezzoTotale",
+        ),
+      };
+    };
+    const expectAmounts = (lines: [string, string, string][]) => {
+      for (const [quantity, price, amount] of lines) {
+        expect(Math.abs(Number(quantity) * Number(price) - Number(amount))).toBeLessThan(0.010001);
+      }
+    };
+
+    test("a small price keeps its decimals, a quantity too", () => {
+      const lines = written(
+        invoice({
+          items: [
+            line({ quantity: 1000, unit_price: 0.025, line_total: 25 }),
+            line({ quantity: 10000, unit_price: 0.012345, line_total: 123.45, tax_rate: 7 }),
+            line({ quantity: 1.125, unit_price: 95, line_total: 106.88 }),
+            line({ quantity: 0.1 + 0.2, unit_price: 100, line_total: 30 }),
+            line({ quantity: 0.0000005, unit_price: 20000, line_total: 0.01 }),
+          ],
+        }),
+      );
+      for (const format of ["xrechnung", "peppol", "zugferd"]) {
+        expect(lines[format]).toEqual([
+          ["1000", "0.025", "25.00"],
+          ["10000", "0.012345", "123.45"],
+          ["1.125", "95.00", "106.88"],
+          ["0.3", "100.00", "30.00"],
+          ["0.0000005", "20000.00", "0.01"],
+        ]);
+      }
+      expect(lines.fatturapa).toEqual([
+        ["1000.00", "0.025", "25.00"],
+        ["10000.00", "0.012345", "123.45"],
+        ["1.125", "95.00", "106.88"],
+        ["0.30", "100.00", "30.00"],
+        ["0.0000005", "20000.00", "0.01"],
+      ]);
+    });
+
+    test("a net price of a gross one has four decimals, more where they are needed", () => {
+      const items = [
+        line({ quantity: 1, unit_price: 8.403361, line_total: 8.4 }),
+        line({ quantity: 200, unit_price: 8.403361, line_total: 1680.67 }),
+        line({ quantity: 1000, unit_price: 8.403361, line_total: 8403.36 }),
+        line({ quantity: 1e6, unit_price: 8.403361, line_total: 8403361.34 }),
+      ];
+      const lines = written(invoice({ prices_include_tax: true, items }));
+      for (const format of ["xrechnung", "peppol", "zugferd", "fatturapa"]) {
+        const prices = lines[format].map(([, price]) => price);
+        expect(prices).toEqual(["8.4034", "8.4034", "8.40336", "8.40336134"]);
+        expectAmounts(lines[format]);
+      }
+    });
+
+    test("a price that is a share of a quote comes from the amount, on its credit note too", () => {
+      const items = [
+        line({ quantity: 3333, unit_price: 0.06, line_total: 199.87, tax_rate: 7 }),
+        line({ quantity: 7.25, unit_price: 31.12, line_total: 225.64 }),
+      ];
+      const lines = written(invoice({ items }));
+      const credit = written(
+        invoice({
+          type: "credit_note",
+          total: -119,
+          items: items.map((item) => ({
+            ...item,
+            unit_price: -item.unit_price,
+            line_total: -item.line_total,
+          })),
+        }),
+      );
+      const [first] = lines.xrechnung;
+      expect(first).toEqual(["3333", "0.059967", "199.87"]);
+      for (const format of ["xrechnung", "peppol", "zugferd", "fatturapa"]) {
+        expectAmounts(lines[format]);
+        expectAmounts(credit[format]);
+      }
+      expect(credit.xrechnung).toEqual(lines.xrechnung);
+      expect(credit.zugferd).toEqual(lines.zugferd);
+    });
+
+    test("ten decimals at most, eight in FatturaPA, and in France four and six", () => {
+      const items = [
+        line({ quantity: 1 / 3, unit_price: 100, line_total: 33.33 }),
+        line({ quantity: 50000, unit_price: 1.658333, line_total: 82916.67, tax_rate: 20 }),
+      ];
+      const data = invoice({ prices_include_tax: true, items });
+      const lines = written(data);
+      expect(lines.xrechnung.map((l) => l.slice(0, 2))).toEqual([
+        ["0.3333333333", "100.00"],
+        ["50000", "1.6583334"],
+      ]);
+      expect(lines.fatturapa[0][0]).toBe("0.33333333");
+
+      const { supplier } = data;
+      const france = written({ ...data, supplier: { ...supplier, country: "FR" } });
+      for (const format of ["zugferd", "peppol"]) {
+        for (const [quantity, price] of france[format]) {
+          expect(quantity).toMatch(/^\d{1,19}(\.\d{1,4})?$/); // BR-FR-DEC-02
+          expect(price).toMatch(/^\d{1,19}(\.\d{1,6})?$/); // BR-FR-DEC-03
+        }
+        expect(france[format][0][0]).toBe("0.3333");
+      }
+    });
   });
 
   test("PEPPOL BIS and FatturaPA without a discount have no discount element", () => {

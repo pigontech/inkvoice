@@ -1,5 +1,5 @@
 import type { XmlProfile } from "../base-profile";
-import { decimal, esc } from "../en16931";
+import { decimal, decimalLimits, esc, quantityAndPrice } from "../en16931";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "../types";
 
 function amt(n: number): string {
@@ -220,12 +220,14 @@ export class UblPeppolProfile implements XmlProfile {
     // Line items
     const lineTag = isCredit ? "CreditNoteLine" : "InvoiceLine";
     const qtyTag = isCredit ? "CreditedQuantity" : "InvoicedQuantity";
+    const limits = decimalLimits(data);
     for (let i = 0; i < data.items.length; i++) {
       const item = data.items[i];
       const unitCode = mapUnitCode(item.unit);
+      const { quantity, price } = quantityAndPrice(item, data.prices_include_tax, limits);
       lines.push(`  <cac:${lineTag}>`);
       lines.push(`    <cbc:ID>${i + 1}</cbc:ID>`);
-      lines.push(`    <cbc:${qtyTag} unitCode="${unitCode}">${item.quantity}</cbc:${qtyTag}>`);
+      lines.push(`    <cbc:${qtyTag} unitCode="${unitCode}">${decimal(quantity)}</cbc:${qtyTag}>`);
       lines.push(
         `    <cbc:LineExtensionAmount currencyID="${esc(data.currency)}">${amt(item.line_total)}</cbc:LineExtensionAmount>`,
       );
@@ -239,7 +241,7 @@ export class UblPeppolProfile implements XmlProfile {
       lines.push(`    </cac:Item>`);
       lines.push(`    <cac:Price>`);
       lines.push(
-        `      <cbc:PriceAmount currencyID="${esc(data.currency)}">${decimal(item.unit_price, 2)}</cbc:PriceAmount>`,
+        `      <cbc:PriceAmount currencyID="${esc(data.currency)}">${decimal(price, 2)}</cbc:PriceAmount>`,
       );
       lines.push(`    </cac:Price>`);
       lines.push(`  </cac:${lineTag}>`);

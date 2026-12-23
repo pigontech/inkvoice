@@ -1033,6 +1033,25 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     return body;
   }
 
+  test("the provider gets a price that makes the amount, as it multiplies the two itself", async () => {
+    const item = (quantity: number, unit_price: number, line_total: number) => ({
+      quantity,
+      unit_price,
+      line_total,
+    });
+    const items = [
+      item(200, 8.403361, 1680.67), // 8.4034 as in the XML would make 1,680.68
+      item(3333, 0.06, 199.87), // the last instalment of a quote
+    ];
+    const body = await sentBody((data) => ({
+      prices_include_tax: true,
+      items: items.map((over) => ({ ...data.items[0], ...over })),
+    }));
+    expect(body.lines.map((l: { unit_price: number }) => l.unit_price)).toEqual([
+      8.403361, 0.059967,
+    ]);
+  });
+
   test("an invoice between two German companies carries what Germany asks for", async () => {
     const german = (d: SendContext["data"]) => ({
       supplier: {

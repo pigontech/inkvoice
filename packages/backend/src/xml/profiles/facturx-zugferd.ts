@@ -71,7 +71,7 @@ export class FacturxZugferdProfile implements XmlProfile {
       );
       L.push(`      <ram:SpecifiedLineTradeAgreement>`);
       L.push(
-        `        <ram:NetPriceProductTradePrice><ram:ChargeAmount>${decimal(line.price, 2)}</ram:ChargeAmount></ram:NetPriceProductTradePrice>`,
+        `        <ram:NetPriceProductTradePrice><ram:ChargeAmount>${decimal(line.xmlPrice, 2)}</ram:ChargeAmount></ram:NetPriceProductTradePrice>`,
       );
       L.push(`      </ram:SpecifiedLineTradeAgreement>`);
       L.push(
