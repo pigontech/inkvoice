@@ -2,6 +2,7 @@ import { Layers, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -35,6 +36,7 @@ export function ConsolidateInvoiceDialog({
   onConsolidated,
 }: Props) {
   const { t } = useTranslation();
+  const numberLabel = useInvoiceNumberLabel();
   const customerFieldId = useId();
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<any[]>([]);
@@ -108,7 +110,8 @@ export function ConsolidateInvoiceDialog({
             <Layers className="h-4 w-4" /> {t("invoices.consolidate")}
           </DialogTitle>
         </DialogHeader>
-        <div className="space-y-4 py-2">
+        {/* min-w-0: a long customer name is cut, instead of making the dialog wider. */}
+        <div className="min-w-0 space-y-4 py-2">
           <div className="space-y-1.5">
             <label htmlFor={customerFieldId} className="block text-sm font-medium">
               {t("invoices.customer")}
@@ -154,11 +157,14 @@ export function ConsolidateInvoiceDialog({
                       checked={selected.has(d.id)}
                       onCheckedChange={(checked) => toggle(d.id, checked === true)}
                     />
-                    <span className="text-sm font-medium truncate">{d.invoice_number}</span>
-                    <span className="text-xs text-muted-foreground truncate">
+                    <span className="text-sm font-medium truncate">
+                      {numberLabel(d.invoice_number)}
+                    </span>
+                    {/* The same on every row, so the number and the amount go first. */}
+                    <span className="hidden shrink-[9999] text-xs text-muted-foreground truncate sm:inline">
                       {d.customer_name}
                     </span>
-                    <span className="ml-auto text-sm tabular-nums font-medium">
+                    <span className="ml-auto shrink-0 text-sm tabular-nums font-medium">
                       {formatCurrency(d.total, d.currency)}
                     </span>
                   </label>
