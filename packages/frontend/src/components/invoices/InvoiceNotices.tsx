@@ -72,7 +72,8 @@ export function InvoiceNotices({ invoice, onUndoWriteOff, onRemoveDispute, onUnd
   );
 }
 
-function Notice({
+/** A line above a document that says something about its state, with at most one thing to do about it. */
+export function Notice({
   icon,
   className,
   note,
@@ -81,7 +82,7 @@ function Notice({
 }: {
   icon: ReactNode;
   className: string;
-  note: string | null;
+  note?: string | null;
   action?: { label: string; onClick: () => void };
   children: ReactNode;
 }) {

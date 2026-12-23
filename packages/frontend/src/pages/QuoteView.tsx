@@ -51,6 +51,7 @@ import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { invoiceNumberLabel } from "@/lib/invoice-number";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 
@@ -506,7 +507,7 @@ export default function QuoteView() {
                       className="font-medium text-primary hover:underline truncate"
                       onClick={() => navigate(`/invoices/${inst.invoice_id}`)}
                     >
-                      {inst.invoice_number}
+                      {invoiceNumberLabel(inst.invoice_number, t)}
                     </button>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">

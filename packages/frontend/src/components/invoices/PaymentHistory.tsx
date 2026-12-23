@@ -41,6 +41,8 @@ interface Props {
   currency: string;
   /** Who the invoice's emails go to. */
   recipients: string[];
+  /** Shows the payments without anything to do about them. */
+  readOnly?: boolean;
   /** A payment was deleted, or its confirmation sent. */
   onChanged: () => void;
 }
@@ -55,13 +57,14 @@ export function PaymentHistory({
   openAmount,
   currency,
   recipients,
+  readOnly = false,
   onChanged,
 }: Props) {
   const { t } = useTranslation();
   const can = useCan();
-  const canEdit = can("invoices", "update");
+  const canEdit = can("invoices", "update") && !readOnly;
   const emailReady = useSettingsStore((s) => s.settings.email_configured === "true");
-  const canSend = can("invoices", "publish") && emailReady && recipients.length > 0;
+  const canSend = can("invoices", "publish") && emailReady && recipients.length > 0 && !readOnly;
   const [sendFor, setSendFor] = useState<Payment | null>(null);
   const [sending, setSending] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);

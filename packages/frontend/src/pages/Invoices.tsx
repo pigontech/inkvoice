@@ -794,13 +794,11 @@ export default function Invoices() {
                   key={inv.id}
                   data-state={selected.has(inv.id) ? "selected" : undefined}
                   className={cn(
-                    isTrash
-                      ? "hover:bg-accent/50 transition-colors"
-                      : "cursor-pointer hover:bg-accent/50 transition-colors",
+                    "cursor-pointer hover:bg-accent/50 transition-colors",
                     isOverdue && "row-overdue",
                     highlightId === inv.id && "row-just-created",
                   )}
-                  onClick={isTrash ? undefined : () => navigate(`/invoices/${inv.id}`)}
+                  onClick={() => navigate(`/invoices/${inv.id}`)}
                 >
                   {canBatch && (
                     <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>

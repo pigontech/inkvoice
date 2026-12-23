@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -172,9 +172,9 @@ export function ConsolidateInvoiceDialog({
                     <span className="text-sm font-medium truncate">
                       {numberLabel(d.invoice_number)}
                     </span>
-                    {/* The same on every row, so the number and the amount go first. */}
-                    <span className="hidden shrink-[9999] text-xs text-muted-foreground truncate sm:inline">
-                      {d.customer_name}
+                    {/* Drafts have no number yet: the date tells them apart, here and on the PDF. */}
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatDate(d.issue_date)}
                     </span>
                     <span className="ml-auto shrink-0 text-sm tabular-nums font-medium">
                       {formatCurrency(d.total, d.currency)}
