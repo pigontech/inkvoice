@@ -1727,7 +1727,7 @@
     "method_card": "Carte",
     "method_check": "Chèque",
     "method_other": "Autre",
-    "method_credit": "Crédit (note de crédit)",
+    "method_credit": "Crédit (avoir)",
     "available_credit": "Le client dispose de {{amount}} de crédit disponible. Appliquez-le via Enregistrer le paiement après l'envoi.",
     "reference": "Numéro de référence",
     "notes": "Notes",

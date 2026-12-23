@@ -1727,7 +1727,7 @@
     "method_card": "Kredi kartı",
     "method_check": "Çek",
     "method_other": "Diğer",
-    "method_credit": "Kredi (kredi notu)",
+    "method_credit": "Kredi (alacak dekontu)",
     "available_credit": "Müşterinin {{amount}} kullanılabilir kredisi var. Gönderdikten sonra Ödeme Kaydet ile uygulayın.",
     "reference": "Referans numarası",
     "notes": "Notlar",
