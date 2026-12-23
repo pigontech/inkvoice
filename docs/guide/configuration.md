@@ -255,6 +255,9 @@ your own `ADMIN_PASS` alongside `DEMO_MODE=true`, no credentials are shown, so
 enabling demo mode on an instance that holds real data can never publish its
 password.
 
-Visitors can't add files to an invoice, because all of them share one account
-and a file would be open to anybody with the invoice link until the next reset.
-The sample data has an invoice with a file, so they still see how it looks.
+Visitors can't upload files, because all of them share one account and
+everybody would see what one of them uploads until the next reset. That covers
+files on invoices, receipts, the logo and the watermark, incoming e-invoices,
+the import of a Crater or InvoiceShelf backup, and restoring a backup; the API
+answers `403` with the code `DEMO_UPLOADS_OFF`. The sample data has an invoice
+with a file, so they still see how it looks.

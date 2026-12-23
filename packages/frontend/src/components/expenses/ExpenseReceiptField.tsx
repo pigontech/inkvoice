@@ -4,6 +4,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
 import { formatFileSize, RECEIPT_ACCEPT } from "@/lib/receipt-file";
 import { cn, getCurrentLocale } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
   /** The attached file: one the server holds, or one chosen for an expense not saved yet. */
@@ -29,9 +30,10 @@ export function ExpenseReceiptField({
   onRemove,
 }: Props) {
   const { t } = useTranslation();
+  const isDemo = useSettingsStore((s) => s.settings.demo_mode === "true");
   const input = useRef<HTMLInputElement>(null);
 
-  const picker = canEdit && (
+  const picker = canEdit && !isDemo && (
     <input
       ref={input}
       type="file"
@@ -49,6 +51,8 @@ export function ExpenseReceiptField({
   if (!file) {
     if (!canEdit)
       return <p className="text-sm text-muted-foreground">{t("expenses.no_receipt")}</p>;
+    if (isDemo)
+      return <p className="text-sm text-muted-foreground">{t("common.error_demo_uploads")}</p>;
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {picker}
@@ -101,16 +105,18 @@ export function ExpenseReceiptField({
         )}
         {canEdit && (
           <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => input.current?.click()}
-            >
-              {busy ? <Loader2 className="animate-spin" /> : <Upload />}
-              {t("expenses.receipt_replace")}
-            </Button>
+            {!isDemo && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => input.current?.click()}
+              >
+                {busy ? <Loader2 className="animate-spin" /> : <Upload />}
+                {t("expenses.receipt_replace")}
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"

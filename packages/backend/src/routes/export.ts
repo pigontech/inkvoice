@@ -14,6 +14,7 @@ import { todayIso } from "../utils/date";
 import { getEnv } from "../utils/env";
 import { HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
+import { refuseUploadInDemo } from "../utils/uploaded-file";
 
 const exportRoutes = new Hono();
 
@@ -257,6 +258,7 @@ async function saveBackupUpload(c: Context, path: string): Promise<void> {
  *   7. Run migrations so older snapshots get any newly-added columns.
  */
 exportRoutes.post("/restore", restoreAvailable, restoreFormLimit, async (c) => {
+  refuseUploadInDemo();
   const dbPath = getEnv().DATABASE_PATH;
   const ts = todayIso();
   const sidePath = `${dbPath}.replaced-${ts}-${Date.now()}`;

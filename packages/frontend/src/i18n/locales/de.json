@@ -49,6 +49,7 @@
     "error_session_expired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
     "error_forbidden": "Sie haben keine Berechtigung dafür.",
     "error_demo_account_locked": "Dies ist das gemeinsame Demo-Konto. Benutzername, Passwort und Status sind gesperrt, damit sich auch die nächsten Besucher anmelden können, und das Konto kann nicht gelöscht werden.",
+    "error_demo_uploads": "In der Demo können Sie keine Dateien hochladen, weil alle anderen Besucher sie sehen würden.",
     "error_request_too_large": "Die Anfrage ist zu groß. Versuchen Sie eine kleinere Datei oder weniger Einträge.",
     "error_server": "Auf dem Server ist ein Fehler aufgetreten. Bitte versuchen Sie es später erneut.",
     "error_unavailable": "Dieser Dienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es erneut.",

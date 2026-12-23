@@ -7,7 +7,12 @@ import * as expenseService from "../services/expense.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
-import { MAX_UPLOAD_BYTES, readUpload, uploadResponse } from "../utils/uploaded-file";
+import {
+  MAX_UPLOAD_BYTES,
+  readUpload,
+  refuseUploadInDemo,
+  uploadResponse,
+} from "../utils/uploaded-file";
 
 const expenses = new Hono();
 
@@ -302,6 +307,7 @@ expenses.post(
   requirePermission("expenses", "update"),
   uploadLimit(MAX_UPLOAD_BYTES),
   async (c) => {
+    refuseUploadInDemo();
     const id = c.req.param("id");
     if (!expenseService.getExpense(id)) {
       return c.json({ success: false, error: "Expense not found" }, 404);

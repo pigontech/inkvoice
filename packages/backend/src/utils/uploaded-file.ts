@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { getEnv } from "./env";
 import { HttpError } from "./http-error";
 
 // Files people upload: the receipt of an expense and the files of an invoice.
@@ -70,6 +71,16 @@ export function cleanFileName(name: string | undefined): string {
     })
     .join("")
     .trim();
+}
+
+/**
+ * Every visitor of a demo has the same account, so what one of them uploads
+ * would be on the pages of all the others until the next reset.
+ */
+export function refuseUploadInDemo(): void {
+  if (getEnv().DEMO_MODE) {
+    throw new HttpError(403, "The demo takes no files", undefined, "DEMO_UPLOADS_OFF");
+  }
 }
 
 /**

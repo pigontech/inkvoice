@@ -38,6 +38,7 @@ import {
   numberSequence,
   setNextSequence,
 } from "../utils/invoice-number";
+import { refuseUploadInDemo } from "../utils/uploaded-file";
 import { isDestructiveDbOpsEnabled } from "./export";
 
 const settings = new Hono();
@@ -261,6 +262,7 @@ settings.put("/", async (c) => {
   for (const key of ["company_logo", "watermark_image"] as const) {
     const value = filtered[key];
     if (value === undefined || value === current[key] || value === "") continue;
+    refuseUploadInDemo();
     if (!IMAGE_DATA_URI.test(value)) {
       return c.json(
         { success: false, error: `Setting "${key}" must be set by uploading an image` },
@@ -531,6 +533,7 @@ async function readImageUpload(
 }
 
 settings.post("/logo", async (c) => {
+  refuseUploadInDemo();
   const body = await c.req.parseBody();
   const result = await readImageUpload(body.logo);
   if (!result.ok) return c.json({ success: false, error: result.error }, result.status);
@@ -540,6 +543,7 @@ settings.post("/logo", async (c) => {
 });
 
 settings.post("/watermark", async (c) => {
+  refuseUploadInDemo();
   const body = await c.req.parseBody();
   const result = await readImageUpload(body.watermark);
   if (!result.ok) return c.json({ success: false, error: result.error }, result.status);

@@ -28,6 +28,7 @@ import {
   TransportWebhookSizeError,
 } from "../services/einvoice-transport.service";
 import { getFranceTransport, listTransports } from "../services/einvoice-transports/registry";
+import { refuseUploadInDemo } from "../utils/uploaded-file";
 
 // E-invoice inbox: receive, list, inspect and archive incoming
 // XRechnung/ZUGFeRD documents (mandatory in Germany since 1 Jan 2025).
@@ -45,6 +46,7 @@ einvoices.get("/inbox", requirePermission("invoices", "read"), (c) => {
 });
 
 einvoices.post("/inbox/import", requirePermission("invoices", "create"), async (c) => {
+  refuseUploadInDemo();
   const body = await c.req.parseBody();
   const file = body.file;
   if (!file || typeof file === "string") {

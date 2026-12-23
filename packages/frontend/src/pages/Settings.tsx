@@ -163,6 +163,7 @@ export default function Settings() {
         : "general";
   const pricesTaxId = useId();
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const isDemo = settings.demo_mode === "true";
   // The settings as last loaded or saved: the save bar shows when they differ.
   const [saved, setSaved] = useState<Record<string, string>>({});
   const [pendingLanguage, setPendingLanguage] = useState<Language>(language);
@@ -866,8 +867,8 @@ export default function Settings() {
               </CardContent>
             </Card>
 
-            {/* A deployment can disable restore and wipe; the backend then refuses them. */}
-            {settings.destructive_db_ops !== "false" && (
+            {/* A deployment can disable restore and wipe, and a demo takes no files; the backend then refuses them. */}
+            {settings.destructive_db_ops !== "false" && !isDemo && (
               <Card className="mt-4">
                 <CardHeader>
                   <CardTitle className="text-sm">{t("settings.restore_section")}</CardTitle>
@@ -920,7 +921,7 @@ export default function Settings() {
                       : t("settings.load_sample_data")}
                   </Button>
                 </div>
-                {settings.demo_mode === "true" && (
+                {isDemo && (
                   <div className="pt-4 border-t">
                     <p className="text-sm text-muted-foreground mb-2">
                       {t("settings.demo_reset_description")}
@@ -1221,17 +1222,23 @@ export default function Settings() {
                       </Button>
                     </div>
                   )}
-                  <label className="cursor-pointer">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="peer sr-only"
-                      onChange={handleLogoUpload}
-                    />
-                    <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
-                      <Upload className="h-4 w-4" /> {t("settings.upload_logo")}
-                    </div>
-                  </label>
+                  {isDemo ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("common.error_demo_uploads")}
+                    </p>
+                  ) : (
+                    <label className="cursor-pointer">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="peer sr-only"
+                        onChange={handleLogoUpload}
+                      />
+                      <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
+                        <Upload className="h-4 w-4" /> {t("settings.upload_logo")}
+                      </div>
+                    </label>
+                  )}
                 </div>
                 {logoColors.length > 0 && (
                   <div className="mt-3">
@@ -1289,17 +1296,23 @@ export default function Settings() {
                       </Button>
                     </div>
                   )}
-                  <label className="cursor-pointer">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="peer sr-only"
-                      onChange={handleWatermarkUpload}
-                    />
-                    <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
-                      <Upload className="h-4 w-4" /> {t("settings.upload_watermark")}
-                    </div>
-                  </label>
+                  {isDemo ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("common.error_demo_uploads")}
+                    </p>
+                  ) : (
+                    <label className="cursor-pointer">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="peer sr-only"
+                        onChange={handleWatermarkUpload}
+                      />
+                      <div className="flex items-center gap-2 px-4 py-2 border rounded-lg text-sm hover:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
+                        <Upload className="h-4 w-4" /> {t("settings.upload_watermark")}
+                      </div>
+                    </label>
+                  )}
                 </div>
                 {settings.watermark_image && (
                   <label className="mt-3 inline-flex items-center gap-2 text-sm">

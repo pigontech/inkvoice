@@ -61,14 +61,18 @@ import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
 import { isAddressList, MAX_EXTRA_EMAILS, readBcc, readCc } from "../utils/email-address";
-import { getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { HttpError } from "../utils/http-error";
 import { isDraftNumber } from "../utils/invoice-number";
 import { readMultipart } from "../utils/multipart";
 import { publicOrigin } from "../utils/public-origin";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
-import { MAX_UPLOAD_BYTES, readUpload, uploadResponse } from "../utils/uploaded-file";
+import {
+  MAX_UPLOAD_BYTES,
+  readUpload,
+  refuseUploadInDemo,
+  uploadResponse,
+} from "../utils/uploaded-file";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { getProfile, listProfiles } from "../xml/profile-registry";
 
@@ -484,6 +488,7 @@ invoices.post("/import/backup/preview", ...backupUpload, async (c) => {
 });
 
 invoices.post("/import/backup", ...backupUpload, async (c) => {
+  refuseUploadInDemo();
   const { bytes, companyId } = await readBackupUpload(c);
   const { refusal_status, ...result } = runBackupImport(bytes, companyId);
   if (result.refusal && result.differences.length === 0) {
@@ -982,11 +987,7 @@ invoices.post(
   requirePermission("invoices", "update"),
   uploadLimit(MAX_UPLOAD_BYTES),
   async (c) => {
-    // Every visitor of a demo has the same account, so anybody could put a file
-    // behind a public link of its domain, where it would stay until the reset.
-    if (getEnv().DEMO_MODE) {
-      throw new HttpError(403, "The demo takes no files", undefined, "DEMO_UPLOADS_OFF");
-    }
+    refuseUploadInDemo();
     const id = c.req.param("id");
     if (!invoiceService.getInvoice(id)) {
       return c.json({ success: false, error: "Invoice not found" }, 404);
