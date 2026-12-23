@@ -2124,6 +2124,7 @@
     "ask_question": "Frage stellen",
     "no_comments": "Noch keine Nachrichten. Schreiben Sie uns, wir melden uns bei Ihnen.",
     "comment_placeholder": "Nachricht schreiben…",
+    "comment_failed": "Ihre Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
     "send": "Senden",
     "you": "Sie",
     "staff": "Team",

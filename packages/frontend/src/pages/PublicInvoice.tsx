@@ -5,14 +5,8 @@ import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
 import type { CustomerFile } from "@/lib/invoice-files";
+import { payProblem } from "@/lib/portal-payment";
 import { formatCurrency } from "@/lib/utils";
-
-/** Why an online payment could not start, by the server's code. */
-const PAY_PROBLEMS: Record<string, string> = {
-  NOTHING_DUE: "public.nothing_due",
-  PAYMENT_PROCESSING: "public.payment_processing",
-  PAYMENT_UNAVAILABLE: "public.payment_unavailable",
-};
 
 export default function PublicInvoice() {
   const { t } = useTranslation();
@@ -134,10 +128,10 @@ export default function PublicInvoice() {
       if (data.success && data.data?.url) {
         window.location.href = data.data.url;
       } else {
-        toast.error(t(PAY_PROBLEMS[data.code] ?? "public.payment_failed"));
+        toast.error(t(payProblem(data.code)));
       }
     } catch {
-      toast.error(t("public.payment_failed"));
+      toast.error(t(payProblem()));
     } finally {
       setPaying(null);
     }

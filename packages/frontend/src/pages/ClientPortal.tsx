@@ -2,7 +2,7 @@ import { Download, FileText, MessageSquare } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
 import type { CustomerFile } from "@/lib/invoice-files";
-import { getPortalPayHandler, portalBalance } from "@/lib/portal-payment";
+import { getPortalPayHandler, payProblem, portalBalance } from "@/lib/portal-payment";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 interface PortalCustomer {
@@ -140,7 +140,7 @@ export default function ClientPortal() {
       }));
       setDraftComment((prev) => ({ ...prev, [invoiceId]: "" }));
     } catch {
-      // Silent — surface a toast in a future iteration if needed.
+      toast.error(t("portal.comment_failed"));
     } finally {
       setPostingId(null);
     }
@@ -160,9 +160,11 @@ export default function ClientPortal() {
       });
       if (res?.url) {
         window.location.href = res.url;
+      } else {
+        toast.error(t(payProblem()));
       }
-    } catch {
-      // Payment session creation failed silently
+    } catch (err) {
+      toast.error(t(payProblem(err instanceof ApiError ? err.code : undefined)));
     } finally {
       setPayingId(null);
     }

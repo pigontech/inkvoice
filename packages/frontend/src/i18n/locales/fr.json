@@ -2124,6 +2124,7 @@
     "ask_question": "Poser une question",
     "no_comments": "Aucun message pour l'instant. Envoyez-en un et nous vous répondrons.",
     "comment_placeholder": "Écrivez un message…",
+    "comment_failed": "Votre message n'a pas pu être envoyé. Veuillez réessayer.",
     "send": "Envoyer",
     "you": "Vous",
     "staff": "Équipe",

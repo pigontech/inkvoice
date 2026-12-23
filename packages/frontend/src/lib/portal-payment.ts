@@ -32,3 +32,14 @@ export function setPortalPayHandler(fn: PortalPayHandler | null): void {
 export function getPortalPayHandler(): PortalPayHandler | null {
   return handler;
 }
+
+const PAY_PROBLEMS: Record<string, string> = {
+  NOTHING_DUE: "public.nothing_due",
+  PAYMENT_PROCESSING: "public.payment_processing",
+  PAYMENT_UNAVAILABLE: "public.payment_unavailable",
+};
+
+/** The text that says why an online payment could not start, by the server's code. */
+export function payProblem(code?: string): string {
+  return PAY_PROBLEMS[code ?? ""] ?? "public.payment_failed";
+}

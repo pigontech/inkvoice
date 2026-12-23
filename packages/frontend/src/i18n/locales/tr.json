@@ -2124,6 +2124,7 @@
     "ask_question": "Soru sor",
     "no_comments": "Henüz mesaj yok. Bir tane gönderin, size geri döneriz.",
     "comment_placeholder": "Bir mesaj yazın…",
+    "comment_failed": "Mesajınız gönderilemedi. Lütfen tekrar deneyin.",
     "send": "Gönder",
     "you": "Siz",
     "staff": "Ekip",
