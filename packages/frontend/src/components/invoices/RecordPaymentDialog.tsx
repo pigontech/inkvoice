@@ -169,6 +169,7 @@ export function RecordPaymentDialog({
               currency={currency}
               value={amount}
               min={0.01}
+              live
               onValueChange={(v) => {
                 setAmount(v);
                 if (v > 0) setAmountError("");
