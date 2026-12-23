@@ -84,6 +84,8 @@ Once a quote is accepted, click **Convert to invoice**. A dialog offers two mode
 - **Single invoice** — creates one draft invoice with the same customer, line items, and totals. The quote is linked to the resulting invoice for traceability. The invoice starts with your default payment terms and their due date.
 - **Split into instalments** — creates several draft invoices that add up to the quote total (e.g. a deposit plus staged payments).
 
+A quote from version 0.7.1 or older keeps its amounts, but its invoices round the tax once per tax rate ([Tax rounding](/api/invoices#tax-rounding)). The single invoice, or the instalments together, can then be a few cents away from the quote.
+
 ## Instalments
 
 When converting to instalments, each row defines one invoice:
