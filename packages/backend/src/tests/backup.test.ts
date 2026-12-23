@@ -5,12 +5,14 @@ import { existsSync, fstatSync, readdirSync, readFileSync, rmSync, unlinkSync } 
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { LATEST_MIGRATION_VERSION, runMigrations, schemaAtVersion } from "../database/migrations";
 import { seed } from "../database/seed";
 import { listen } from "../index";
+import { getBackendPlugins, registerBackendPlugin } from "../plugins/registry";
+import { runPluginMigrations } from "../plugins/runner";
 import {
   setDestructiveDbOpsEnabled,
   setMaxRestoreBytes,
@@ -51,6 +53,7 @@ beforeAll(async () => {
 
   initDatabase();
   runMigrations();
+  runPluginMigrations();
   await seed();
   app = createApp();
   adminToken = await login("admin", "backuptestpass");
@@ -340,16 +343,45 @@ describe("POST /export/restore", () => {
     });
   });
 
-  /** A database as an older version of the app left it, with one customer. */
-  function olderDatabase(version: number): Database {
+  /**
+   * A database as an older version of the app left it, with one customer and
+   * its plugins at the versions of that time, by their id.
+   */
+  function olderDatabase(version: number, plugins: Record<string, number> = {}): Database {
     const db = schemaAtVersion(version);
     db.exec(`CREATE TABLE schema_migrations (
       version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT (datetime('now')));`);
     for (let v = 1; v <= version; v++) {
       db.run("INSERT INTO schema_migrations (version, name) VALUES (?, 'then')", [v]);
     }
+    db.exec(`CREATE TABLE plugin_schema_migrations (
+      plugin_id TEXT NOT NULL, version INTEGER NOT NULL, name TEXT NOT NULL,
+      applied_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (plugin_id, version));`);
+    for (const plugin of getBackendPlugins()) {
+      for (const migration of plugin.migrations) {
+        if (migration.version > (plugins[plugin.id] ?? 0)) continue;
+        migration.up(db);
+        db.run("INSERT INTO plugin_schema_migrations (plugin_id, version, name) VALUES (?, ?, ?)", [
+          plugin.id,
+          migration.version,
+          migration.name,
+        ]);
+      }
+    }
     db.run("INSERT INTO customers (id, name) VALUES ('older', 'Older Customer')");
     return db;
+  }
+
+  /** Puts back the database that was live before a test restored another one. */
+  async function restoreAgain(before: Uint8Array, restored: Response) {
+    adminToken = await login("admin", "backuptestpass");
+    for (const res of [restored, await upload(before)]) {
+      const { data } = (await res.json()) as { data: { previous_db_kept_at: string } };
+      for (const suffix of ["", "-wal", "-shm"]) {
+        rmSync(data.previous_db_kept_at + suffix, { force: true });
+      }
+    }
+    adminToken = await login("admin", "backuptestpass");
   }
 
   const searchTrigger = (db: Database) =>
@@ -369,32 +401,125 @@ describe("POST /export/restore", () => {
     const current = searchTrigger(getDb());
     const res = await upload(older.serialize());
     older.close();
-    const { data } = (await res.json()) as { data: { previous_db_kept_at: string } };
     expect(res.status).toBe(200);
     expect(getDb().query("SELECT name FROM customers").all()).toEqual([{ name: "Older Customer" }]);
     expect(getDb().query("SELECT MAX(version) AS v FROM schema_migrations").get()).toEqual({
       v: LATEST_MIGRATION_VERSION,
     });
     expect(searchTrigger(getDb())).toBe(current);
-
-    adminToken = await login("admin", "backuptestpass");
-    const back = await upload(today);
-    const kept = ((await back.json()) as { data: { previous_db_kept_at: string } }).data;
-    for (const path of [data.previous_db_kept_at, kept.previous_db_kept_at]) {
-      for (const suffix of ["", "-wal", "-shm"]) rmSync(path + suffix, { force: true });
-    }
-    adminToken = await login("admin", "backuptestpass");
+    await restoreAgain(today, res);
   });
 
-  test("refuses an older backup whose trigger has the app's name and another text", async () => {
-    const older = olderDatabase(46);
-    older.exec(`DROP TRIGGER customers_fts_update;
-      CREATE TRIGGER customers_fts_update AFTER UPDATE ON customers BEGIN DELETE FROM payments; END;`);
+  const pluginTriggers = (db: Database, prefix: string) =>
+    db
+      .query(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE ? ORDER BY 1",
+      )
+      .all(`${prefix}%`) as { name: string; sql: string }[];
+
+  // The time tracker as it was in 0.3.0 to 0.4.0 (1) and in 0.5.0 to 0.7.1 (2).
+  test.each([
+    [33, 1],
+    [39, 2],
+    [46, 2],
+  ])("restores a backup of migration %i with version %i of the time tracker", async (version, tracker) => {
+    const today = await snapshot();
+    const current = pluginTriggers(getDb(), "tt_");
+    expect(current).toHaveLength(3);
+    const older = olderDatabase(version, { "time-tracker": tracker });
+    expect(pluginTriggers(older, "tt_")).not.toEqual(current);
+    // Two drafts that were merged, the first of them deleted afterwards: its time was set free.
+    for (const [id, deleted] of [
+      ["first", "2026-05-01 10:00:00"],
+      ["second", null],
+      ["merged", null],
+    ]) {
+      older.run(
+        `INSERT INTO invoices (id, invoice_number, customer_id, issue_date, status, deleted_at)
+         VALUES (?, ?, 'older', '2026-04-30', 'draft', ?)`,
+        [id, `DRAFT-${id}`, deleted],
+      );
+    }
+    older.exec(`
+      INSERT INTO invoice_groups (id, name, consolidated_invoice_id) VALUES ('g', 'April', 'merged');
+      INSERT INTO invoice_group_members (group_id, invoice_id) VALUES ('g', 'first'), ('g', 'second');
+      INSERT INTO tt_projects (id, name) VALUES ('p', 'Project');
+      INSERT INTO tt_time_entries (id, project_id, started_at, is_billed, invoice_id, user_id) VALUES
+        ('on-first', 'p', '2026-04-02', 0, 'first', 'u'),
+        ('on-second', 'p', '2026-04-03', 1, 'second', 'u'),
+        ('on-none', 'p', '2026-04-04', 0, NULL, 'u');`);
+
+    const res = await upload(older.serialize());
+    older.close();
+    expect(res.status).toBe(200);
+    expect(pluginTriggers(getDb(), "tt_")).toEqual(current);
+    expect(
+      getDb().query("SELECT id, is_billed FROM tt_time_entries ORDER BY started_at").all(),
+    ).toEqual([
+      { id: "on-first", is_billed: 1 },
+      { id: "on-second", is_billed: 1 },
+      { id: "on-none", is_billed: 0 },
+    ]);
+    await restoreAgain(today, res);
+  });
+
+  test("restores a backup with an older version of any plugin", async () => {
+    const trigger = (table: string) => `DROP TRIGGER IF EXISTS restore_probe_added;
+      CREATE TRIGGER restore_probe_added AFTER INSERT ON customers
+      BEGIN INSERT INTO ${table} VALUES (NEW.id); END;`;
+    registerBackendPlugin({
+      id: "restore-probe",
+      version: "1.2.0",
+      routes: new Hono(),
+      // The newest first: the order in the list says nothing.
+      migrations: [
+        { version: 3, name: "three", up: (db) => db.exec(trigger("restore_probe_new")) },
+        {
+          version: 1,
+          name: "one",
+          up: (db) => db.exec(`CREATE TABLE restore_probe (id TEXT); ${trigger("restore_probe")}`),
+        },
+        {
+          version: 2,
+          name: "two",
+          up: (db) => db.exec("CREATE TABLE restore_probe_new (id TEXT)"),
+        },
+      ],
+    });
+    try {
+      const today = await snapshot();
+      for (const version of [1, 2]) {
+        const older = olderDatabase(46, { "restore-probe": version });
+        const res = await upload(older.serialize());
+        older.close();
+        expect(res.status).toBe(200);
+        const [added] = pluginTriggers(getDb(), "restore_probe");
+        expect(added.sql).toContain("INSERT INTO restore_probe_new");
+        await restoreAgain(today, res);
+      }
+    } finally {
+      const all = getBackendPlugins();
+      all.splice(
+        all.findIndex((plugin) => plugin.id === "restore-probe"),
+        1,
+      );
+    }
+  });
+
+  test.each([
+    ["customers_fts_update", "AFTER UPDATE ON customers"],
+    ["tt_invoice_trashed", "AFTER UPDATE OF deleted_at ON invoices"],
+    ["tt_invoice_purged", "BEFORE DELETE ON invoices"],
+  ])("refuses an older backup whose trigger %s has another text", async (name, when) => {
+    const older = olderDatabase(46, { "time-tracker": 2 });
+    older.exec(
+      `DROP TRIGGER ${name}; CREATE TRIGGER ${name} ${when} BEGIN DELETE FROM payments; END;`,
+    );
     const res = await upload(older.serialize());
     older.close();
     expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: string }).error).toContain(
-      "trigger customers_fts_update",
+    expect(((await res.json()) as { error: string }).error).toBe(
+      `Backup contains schema objects this app does not create: trigger ${name}`,
     );
   });
 

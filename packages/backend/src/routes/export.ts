@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
-import { runMigrations, schemaAtVersion } from "../database/migrations";
+import { LATEST_MIGRATION_VERSION, runMigrations, schemaAtVersion } from "../database/migrations";
 import { seed } from "../database/seed";
 import { MAX_RESTORE_BYTES, uploadLimit } from "../middleware/body-limits";
-import { runPluginMigrations } from "../plugins/runner";
+import { replayPluginMigrations, runPluginMigrations } from "../plugins/runner";
 import { stripInternalSettings } from "../services/settings.service";
 import { todayIso } from "../utils/date";
 import { getEnv } from "../utils/env";
@@ -363,19 +363,28 @@ function schemaVersion(incoming: Database, objects: SchemaRow[]): number {
 /**
  * Triggers, views and virtual tables in an uploaded database that neither the
  * live schema (built by this app's migrations) nor the schema of the version
- * the upload comes from has with the same SQL. A trigger in a restored file
- * would run on every later write, so only the ones the migrations create may
- * come along. Plain tables and indexes hold data and are fine.
+ * the upload comes from nor any version of a plugin has with the same SQL. A
+ * trigger in a restored file would run on every later write, so only the ones
+ * the migrations create may come along. Plain tables and indexes hold data and
+ * are fine.
  */
 function unexpectedSchemaObjects(incoming: Database, live: Database): string[] {
   const listing = "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'";
   const key = (row: SchemaRow) => JSON.stringify([row.type, row.name, row.sql]);
-  const known = new Set((live.query(listing).all() as SchemaRow[]).map(key));
+  const known = new Set<string>();
+  const learn = (db: Database) => {
+    for (const row of db.query(listing).all() as SchemaRow[]) known.add(key(row));
+  };
+  learn(live);
   const rows = incoming.query(listing).all() as SchemaRow[];
   // An older backup has the triggers of its time. runMigrations replaces them.
   const then = schemaAtVersion(schemaVersion(incoming, rows));
-  for (const row of then.query(listing).all() as SchemaRow[]) known.add(key(row));
+  learn(then);
   then.close();
+  // The same for the plugins, which count their versions on their own.
+  const plugins = schemaAtVersion(LATEST_MIGRATION_VERSION);
+  replayPluginMigrations(plugins, () => learn(plugins));
+  plugins.close();
 
   const virtualNames = rows.filter(isVirtual).map((r) => r.name);
   const foreign: string[] = [];

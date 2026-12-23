@@ -7,7 +7,10 @@
 import type { Database } from "bun:sqlite";
 import { getDb } from "../database/connection";
 import { logger } from "../utils/logger";
-import { getBackendPlugins } from "./registry";
+import { getBackendPlugins, type PluginMigration } from "./registry";
+
+const inOrder = (migrations: PluginMigration[]) =>
+  [...migrations].sort((a, b) => a.version - b.version);
 
 export function runPluginMigrations(db?: Database): void {
   const plugins = getBackendPlugins();
@@ -29,9 +32,7 @@ export function runPluginMigrations(db?: Database): void {
       .query("SELECT MAX(version) as v FROM plugin_schema_migrations WHERE plugin_id = ?")
       .get(plugin.id) as { v: number | null };
     const currentVersion = row.v ?? 0;
-    const pending = plugin.migrations
-      .filter((m) => m.version > currentVersion)
-      .sort((a, b) => a.version - b.version);
+    const pending = inOrder(plugin.migrations).filter((m) => m.version > currentVersion);
 
     for (const migration of pending) {
       target.transaction(() => {
@@ -45,6 +46,20 @@ export function runPluginMigrations(db?: Database): void {
         { plugin: plugin.id, version: migration.version, name: migration.name },
         "Applied plugin migration",
       );
+    }
+  }
+}
+
+/**
+ * Takes an empty database with the core schema through every version of every
+ * plugin and calls `then` after each. For who has to know what an older version
+ * created, such as the triggers in a backup of its time.
+ */
+export function replayPluginMigrations(db: Database, then: () => void): void {
+  for (const plugin of getBackendPlugins()) {
+    for (const migration of inOrder(plugin.migrations)) {
+      migration.up(db);
+      then();
     }
   }
 }
