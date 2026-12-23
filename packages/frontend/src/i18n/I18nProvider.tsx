@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createT, getSavedLanguage, I18nContext, type Language, saveLanguage } from "./index";
+import { createT, getLanguage, I18nContext, type Language, saveLanguage } from "./index";
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLang] = useState<Language>(getSavedLanguage);
+  const [language, setLang] = useState<Language>(getLanguage);
 
   useEffect(() => {
     document.documentElement.lang = language;

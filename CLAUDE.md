@@ -498,7 +498,7 @@ The app supports multiple languages via a lightweight, custom i18n system (no ex
 - Translation files: `packages/frontend/src/i18n/en.ts` (English, source of truth for types) plus `tr.ts`, `es.ts`, `de.ts`, `fr.ts` matching its shape
 - Context & hook: `packages/frontend/src/i18n/index.ts` exports `useTranslation()` hook
 - Provider: `packages/frontend/src/i18n/I18nProvider.tsx` wraps the app in `main.tsx`
-- Language preference stored in `localStorage` under key `inkvoice-lang`
+- Language preference stored in `localStorage` under key `inkvoice-lang` and in the user's account; until one is picked, the app opens in the browser's language (`getLanguage()`)
 - Language switcher in the Header component (globe icon)
 
 ### Translation Key Structure

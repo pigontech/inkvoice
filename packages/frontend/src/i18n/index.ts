@@ -76,12 +76,24 @@ export function isLanguage(value: unknown): value is Language {
 
 const STORAGE_KEY = "inkvoice-lang";
 
-export function getSavedLanguage(): Language {
+/** The first language the browser asks for that the app has, else English: "de-AT" is German. */
+export function browserLanguage(): Language {
+  const browser = typeof navigator === "undefined" ? undefined : navigator;
+  const wanted = browser?.languages?.length ? browser.languages : [browser?.language];
+  for (const tag of wanted) {
+    const language = tag?.split("-")[0].toLowerCase();
+    if (isLanguage(language)) return language;
+  }
+  return "en";
+}
+
+/** The language picked in this browser, else the browser's own, which is not saved. */
+export function getLanguage(): Language {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (isLanguage(saved)) return saved;
   } catch {}
-  return "en";
+  return browserLanguage();
 }
 
 export function saveLanguage(lang: Language) {

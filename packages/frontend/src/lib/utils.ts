@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { getLanguage, type Language } from "@/i18n";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -17,20 +18,17 @@ export function safeLocale(locale: string | null | undefined, fallback = "en-US"
   }
 }
 
+const LOCALES: Record<Language, string> = {
+  en: "en-US",
+  tr: "tr-TR",
+  de: "de-DE",
+  es: "es-ES",
+  fr: "fr-FR",
+};
+
+/** The locale screens write dates and amounts in: that of the interface language. */
 export function getCurrentLocale(): string {
-  try {
-    const lang = localStorage.getItem("inkvoice-lang") || "en";
-    const localeMap: Record<string, string> = {
-      en: "en-US",
-      tr: "tr-TR",
-      de: "de-DE",
-      es: "es-ES",
-      fr: "fr-FR",
-    };
-    return localeMap[lang] || "en-US";
-  } catch {
-    return "en-US";
-  }
+  return LOCALES[getLanguage()];
 }
 
 /**
