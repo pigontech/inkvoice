@@ -9,10 +9,11 @@ import { SMALL_DIFFERENCE } from "./open-amount";
 // Free credit is what the customer has beyond what the invoices needed: what an
 // invoice was paid or credited too much, and credit notes without an invoice. A
 // payment by credit is no money that comes in. As far as there is free credit
-// when it is made, it only moves that to an invoice, so the balance stays. The
-// rest of it has no source in Inkvoice and lowers the balance, as credit taken
-// over from another tool does. So the balance is always what is open on the
-// invoices less the free credit.
+// when it is made, it only moves that to an invoice, so the balance stays. What
+// something later needs, such as an invoice that was paid before its date, is
+// not free. The rest of the payment has no source in Inkvoice and lowers the
+// balance, as credit taken over from another tool does. So the balance is
+// always what is open on the invoices less the free credit.
 
 export interface AccountEntry {
   kind: "invoice" | "credit_note" | "payment" | "early_payment_discount" | "balance_adjustment";
@@ -21,7 +22,7 @@ export interface AccountEntry {
   number: string;
   /** What it adds to the balance; negative when it lowers it. */
   change: number;
-  /** The free credit after it. Below zero when credit that was used is gone since. */
+  /** The free credit after it. */
   free: number;
 }
 
@@ -85,24 +86,37 @@ const ACCOUNT = `
     AND i.status NOT IN ('draft', 'voided') AND ${SMALL_DIFFERENCE} > 0
   ORDER BY date, step, created_at, position, kind DESC`;
 
-/** How much of a payment by credit the free credit covers. A rest below half a cent is none. */
-const covered = (amount: number, free: number) =>
-  amount <= free + 0.005 ? amount : Math.max(0, free);
-
 /** Everything on a customer's account, oldest first. */
 export function customerAccount(customerId: string): AccountEntry[] {
   const rows = getDb().query(ACCOUNT).all({ $customer: customerId }) as AccountRow[];
+  const changes = rows.map((row) => row.amount * (row.exchange_rate || 1));
+
+  // The credit there is after each entry, before any of it is used.
   /** What is left of each invoice; below zero is what it has too much. */
   const rests = new Map<string, number>();
-  let free = 0;
-  return rows.map(({ kind, date, number, amount, exchange_rate, invoice_id, by_credit }) => {
-    const base = amount * (exchange_rate || 1);
-    const used = by_credit ? covered(-base, free) : 0;
+  let credit = 0;
+  const credits = rows.map(({ invoice_id }, n) => {
     const before = (invoice_id && rests.get(invoice_id)) || 0;
-    if (invoice_id) rests.set(invoice_id, before + base);
-    free += invoice_id ? Math.min(0, before) - Math.min(0, before + base) : -base;
-    free -= used;
-    return { kind, date, number, change: base + used, free };
+    const after = before + changes[n];
+    if (invoice_id) rests.set(invoice_id, after);
+    credit += invoice_id ? Math.min(0, before) - Math.min(0, after) : -changes[n];
+    return credit;
+  });
+  /** The least of it from each entry on. */
+  const lowest = credits.slice();
+  for (let n = lowest.length - 2; n >= 0; n--) lowest[n] = Math.min(lowest[n], lowest[n + 1]);
+
+  let used = 0;
+  return rows.map(({ kind, date, number, by_credit }, n) => {
+    let change = changes[n];
+    if (by_credit) {
+      const free = Math.min(credits[n - 1] ?? 0, lowest[n]) - used;
+      // A rest below half a cent is none.
+      const covered = -change <= free + 0.005 ? -change : Math.max(0, free);
+      used += covered;
+      change += covered;
+    }
+    return { kind, date, number, change, free: credits[n] - used };
   });
 }
 

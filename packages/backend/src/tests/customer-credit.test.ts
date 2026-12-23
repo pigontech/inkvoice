@@ -193,6 +193,22 @@ describe("the statement", () => {
     expect(months[2]!.aging.map((bucket) => bucket.raw)).toEqual([-20, 0, 50, 0, 0]);
   });
 
+  test("what an invoice was paid before its date is no credit for another one", () => {
+    pay(invoice("2026-05-01", 50), "2026-03-01", 50);
+    expect(available()).toBe(0);
+    pay(invoice("2026-04-01", 100), "2026-04-02", 50, "credit");
+    expect(lines("2026-04-01")).toEqual([
+      "04-01 Invoice 100",
+      "04-02 Payment -50",
+      "05-01 Invoice 50",
+    ]);
+    expect(closing()).toBe(50);
+    // What is paid beyond that one is.
+    pay(invoice("2026-05-02", 50), "2026-03-01", 70);
+    expect(available()).toBe(0);
+    expect(closing()).toBe(50);
+  });
+
   test("goes by the base currency", () => {
     const id = invoice("2026-03-01", 100, { currency: "USD", exchange_rate: 0.5 });
     pay(id, "2026-03-05", 100);
