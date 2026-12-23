@@ -257,7 +257,7 @@
     "empty_title": "Henüz fatura yok",
     "empty_description": "Müşterilerinizin ne borçlu olduğunu takip etmek için ilk faturanızı oluşturun.",
     "trash_empty": "Çöp kutusu boş.",
-    "trash_empty_description": "Silinen faturalar 30 gün boyunca burada bekler, sonra kalıcı olarak silinir.",
+    "trash_empty_description": "Silinen faturalar buraya gelir. Siz geri yükleyene veya kalıcı olarak silene kadar burada kalır.",
     "days_overdue": "{{count}}g gecikti",
     "viewed": "Görüntülendi",
     "viewed_on": "Müşteri tarafından {{date}} tarihinde görüntülendi",

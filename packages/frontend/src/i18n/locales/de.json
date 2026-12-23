@@ -257,7 +257,7 @@
     "empty_title": "Noch keine Rechnungen",
     "empty_description": "Erstellen Sie Ihre erste Rechnung, um den Überblick über offene Forderungen zu behalten.",
     "trash_empty": "Der Papierkorb ist leer.",
-    "trash_empty_description": "Gelöschte Rechnungen bleiben hier 30 Tage, bevor sie endgültig entfernt werden.",
+    "trash_empty_description": "Gelöschte Rechnungen landen hier. Sie bleiben, bis Sie sie wiederherstellen oder endgültig löschen.",
     "days_overdue": "{{count}} T. überfällig",
     "viewed": "Angesehen",
     "viewed_on": "Vom Kunden angesehen am {{date}}",

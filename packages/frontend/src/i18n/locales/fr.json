@@ -257,7 +257,7 @@
     "empty_title": "Aucune facture pour l'instant",
     "empty_description": "Créez votre première facture pour suivre ce que vos clients vous doivent.",
     "trash_empty": "La corbeille est vide.",
-    "trash_empty_description": "Les factures supprimées restent ici 30 jours avant d'être définitivement effacées.",
+    "trash_empty_description": "Les factures supprimées arrivent ici. Elles y restent jusqu'à ce que vous les restauriez ou les supprimiez définitivement.",
     "days_overdue": "{{count}}j de retard",
     "viewed": "Consultée",
     "viewed_on": "Consultée par le client le {{date}}",

@@ -257,7 +257,7 @@
     "empty_title": "No invoices yet",
     "empty_description": "Create your first invoice to start tracking what your customers owe.",
     "trash_empty": "Trash is empty.",
-    "trash_empty_description": "Deleted invoices land here for 30 days before they're gone for good.",
+    "trash_empty_description": "Deleted invoices land here. They stay until you restore them or delete them for good.",
     "days_overdue": "{{count}}d overdue",
     "viewed": "Viewed",
     "viewed_on": "Viewed by client on {{date}}",

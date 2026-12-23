@@ -257,7 +257,7 @@
     "empty_title": "Aún no hay facturas",
     "empty_description": "Cree su primera factura para empezar a controlar lo que le deben sus clientes.",
     "trash_empty": "La papelera está vacía.",
-    "trash_empty_description": "Las facturas eliminadas permanecen aquí 30 días antes de borrarse definitivamente.",
+    "trash_empty_description": "Las facturas eliminadas llegan aquí. Permanecen hasta que las restaure o las elimine definitivamente.",
     "days_overdue": "{{count}}d de retraso",
     "viewed": "Vista",
     "viewed_on": "Vista por el cliente el {{date}}",
