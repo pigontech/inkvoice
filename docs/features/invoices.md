@@ -323,10 +323,10 @@ fee too. Such a copied fee counts as an ordinary line, also in the template invo
 
 ## Early Payment Discount (Skonto)
 
-An invoice can offer a discount for paying early:
+An invoice can have a discount for paying early:
 
 - In the **totals** section of the invoice form, set a discount type (`%` or fixed amount), a discount value, and the number of days the offer is valid from the issue date.
-- The PDF shows the savings and the deadline (e.g. `Early payment discount (due by 2026-01-15)`).
+- Your customer does not see it: it is not on the PDF, the shared page, the emails or the e-invoice. Write the offer into the payment terms or the notes yourself, for example `2% discount if you pay by 10 January 2027: 980.00 instead of 1,000.00`.
 - When recording a payment inside the window, tick **Apply early-payment discount**; the amount is prefilled to the discounted balance and the invoice settles as paid.
 - If the discount window has passed, the option is disabled. Deleting the payment that used the discount takes the discount back as well. The discount belongs to the latest payment, so deleting an earlier one leaves it.
 

@@ -59,7 +59,8 @@ The amounts of a credit note are negative.
 
 The words of the built-in templates, in the language of the document: English, German, French, Spanish
 or Turkish, and English for any other. It is the document's own language, else the customer's, else that
-of your **Region** setting. Write `{{labels.bill_to}}` where a template of your own says "Bill to", and
+of your **Region** setting. A template can have a language of its own instead of the last one, as DIN 5008
+has with `<html data-default-lang="de">`. Write `{{labels.bill_to}}` where a template of your own says "Bill to", and
 the page is in each customer's language. Words you type yourself stay as they are.
 
 ```mustache
@@ -102,7 +103,7 @@ the page is in each customer's language. Words you type yourself stay as they ar
 | `{{labels.total}}`                      | `Total`                                                       |
 | `{{labels.total_gross}}`                | `Total (incl. tax)`, or `Total` without a tax                 |
 | `{{labels.early_payment_discount}}`     | `Early payment discount`                                      |
-| `{{labels.early_payment_discount_until}}` | `Early payment discount (if paid by 14.12.2026)`, on an invoice that offers one |
+| `{{labels.early_payment_discount_until}}` | `Early payment discount (if paid by 14.12.2026)`. Empty for now, see [Cash discount](#cash-discount-early-payment-skonto) |
 | `{{labels.early_payment_discount_applied}}` | `Early payment discount applied`                              |
 | `{{labels.amount_paid}}`                | `Amount paid`                                                 |
 | `{{labels.credit_notes}}`               | `Credit notes`                                                |
@@ -144,6 +145,9 @@ All `formatted_*` values are pre-formatted with the active locale, currency, and
 | `{{formatted_total}}`       | string  | Grand total.                                                           |
 
 ### Cash discount (early-payment / Skonto)
+
+Documents do not show the offer of an early-payment discount yet: `has_cash_discount` is false on every
+invoice. A discount that was taken is shown.
 
 | Token                             | Type     | Notes                                                              |
 | --------------------------------- | -------- | ------------------------------------------------------------------ |
