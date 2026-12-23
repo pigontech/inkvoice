@@ -30,6 +30,8 @@ export type ErrorCode =
   | "BASE_CURRENCY_RATE_MISSING"
   | "CREDIT_NOTE"
   | "CREDIT_LIMIT"
+  | "CUSTOM_FIELD_IN_USE"
+  | "TOO_MANY_FIELDS"
   | "IN_TRASH"
   | "INTERNAL_ERROR";
 

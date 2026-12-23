@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 63", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(63);
+  test("migrations reach version 64", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(64);
   });
 
   describe("version 54", () => {
@@ -627,6 +627,41 @@ describe("schema migration runner", () => {
     `);
     expect(markdown("invoices")).toEqual({ draft: 0, later: 1, sent: 0 });
     expect(markdown("quotes")).toEqual({ draft: 1, public: 0 });
+  });
+
+  test("version 64 prints no fields of the customer on what went out before", () => {
+    runWith(db, () => runMigrations());
+    for (const table of ["invoices", "quotes"]) {
+      for (const event of ["insert", "update"]) {
+        db.exec(`DROP TRIGGER ${table}_customer_fields_${event}`);
+      }
+      db.exec(`ALTER TABLE ${table} DROP COLUMN customer_fields`);
+    }
+    db.exec(`
+      DELETE FROM schema_migrations WHERE version >= 64;
+      INSERT INTO customers (id, name, custom_values) VALUES ('c-1', 'Customer', '["now"]');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date, status) VALUES
+        ('sent', 'INV-1', 'c-1', '2026-12-01', 'sent'), ('draft', 'INV-2', 'c-1', '2026-12-01', 'draft');
+      INSERT INTO quotes (id, quote_number, customer_id, issue_date, status, is_published) VALUES
+        ('public', 'Q-1', 'c-1', '2026-12-01', 'draft', 1), ('draft', 'Q-2', 'c-1', '2026-12-01', 'draft', 0);
+    `);
+    runWith(db, () => runMigrations());
+    const fields = (table: string) =>
+      Object.fromEntries(db.query(`SELECT id, customer_fields FROM ${table}`).values());
+    expect(fields("invoices")).toEqual({ draft: null, sent: "[]" });
+    expect(fields("quotes")).toEqual({ draft: null, public: "[]" });
+
+    // Going out fixes them, and a quote that is edited gets the ones of that day.
+    db.exec(`
+      UPDATE invoices SET status = 'sent' WHERE id = 'draft';
+      UPDATE quotes SET is_published = 1 WHERE id = 'draft';
+      UPDATE customers SET custom_values = '["later"]';
+      UPDATE invoices SET status = 'paid';
+      UPDATE quotes SET status = 'sent' WHERE id = 'draft';
+      UPDATE quotes SET customer_fields = NULL WHERE id = 'public';
+    `);
+    expect(fields("invoices")).toEqual({ draft: '["now"]', sent: "[]" });
+    expect(fields("quotes")).toEqual({ draft: '["now"]', public: '["later"]' });
   });
 
   test("version 61 makes no invoice from before offer its early-payment discount", () => {

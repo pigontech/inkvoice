@@ -11,6 +11,8 @@ import {
   previewBackupImport,
   runBackupImport,
 } from "../services/backup-import.service";
+import { fieldColumn, importableFields, withFieldColumns } from "../services/custom-field-csv";
+import { customFieldValues } from "../services/custom-fields.service";
 import { disputeInvoice, endDispute } from "../services/dispute.service";
 import {
   checkEinvoice,
@@ -63,6 +65,7 @@ import { isRepeated } from "../services/recurring.service";
 import { getReminderLog } from "../services/reminder.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
 import { undoWriteOff, writeOffInvoice } from "../services/write-off.service";
+import type { CustomFieldValues } from "../types/custom-field";
 import type { Invoice, InvoiceWithItems } from "../types/invoice";
 import { inBackground } from "../utils/background";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
@@ -353,7 +356,7 @@ invoices.put("/exchange-rate", requirePermission("invoices", "update"), async (c
 });
 
 // CSV export — before parameterized routes
-type InvoiceRow = Invoice & { customer_name: string };
+type InvoiceRow = Invoice & CustomFieldValues & { customer_name: string };
 
 const invoiceCsvColumns: CsvColumn<InvoiceRow>[] = [
   { header: "Invoice Number", key: "invoice_number" },
@@ -389,7 +392,7 @@ invoices.get("/export/csv", requirePermission("invoices", "export"), (c) => {
 
   const headers = csvHeaders(`invoices-${todayIso()}.csv`);
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
-  return c.body(buildCsv(rows, invoiceCsvColumns));
+  return c.body(buildCsv(rows, withFieldColumns(invoiceCsvColumns, "document")));
 });
 
 // Credit note routes
@@ -403,7 +406,7 @@ invoices.get("/next-cn-number", requirePermission("invoices", "read"), (c) => {
 // mapping) and then import with a mapping, dry run first.
 const invoiceImportSchema = z.object({
   csv: z.string().min(1).max(5_000_000),
-  mapping: z.record(z.string(), z.enum(INVOICE_IMPORT_FIELDS)),
+  mapping: z.record(z.string(), z.enum(INVOICE_IMPORT_FIELDS).or(fieldColumn("document"))),
   dry_run: z.boolean().default(false),
 });
 
@@ -446,6 +449,7 @@ invoices.post("/import/preview", requirePermission("invoices", "create"), async 
       total_rows: parsed.rows.length,
       suggested_mapping: suggestInvoiceImportMapping(parsed.headers),
       available_fields: INVOICE_IMPORT_FIELDS,
+      custom_fields: importableFields("document"),
     },
   });
 });
@@ -672,6 +676,7 @@ const invoiceFields = z.object({
     )
     .nullish(),
   tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
+  custom_fields: customFieldValues("document"),
   items: z.array(lineSchema).min(1),
 });
 

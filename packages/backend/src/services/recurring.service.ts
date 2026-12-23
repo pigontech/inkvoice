@@ -338,6 +338,7 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
       email_to: template.email_to,
       prices_include_tax: !!template.prices_include_tax,
       tags: template.tags,
+      custom_fields: template.custom_fields,
       items: copyLines(template),
     });
     copyAttachments(template.id, invoice.id);

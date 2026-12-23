@@ -5,6 +5,7 @@ import { getDb } from "../database/connection";
 import { requirePermission } from "../middleware/auth";
 import { notInTrash } from "../middleware/not-in-trash";
 import { logActivity, logEdit } from "../services/activity.service";
+import { customFieldValues } from "../services/custom-fields.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
 import { plainTextEmailHtml } from "../services/email-templates";
 import { isPdfRendererConfigured } from "../services/html-pdf.service";
@@ -113,6 +114,7 @@ const quoteSchema = z
     locale: z.string().max(10).optional().nullable(),
     template_id: z.string().optional().nullable(),
     tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
+    custom_fields: customFieldValues("document"),
     items: z.array(lineSchema).min(1),
   })
   .superRefine(checkServicePeriod);

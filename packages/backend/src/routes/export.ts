@@ -57,6 +57,7 @@ exportRoutes.get("/backup", (c) => {
   );
 
   const customers = db.query("SELECT * FROM customers").all();
+  const customFields = db.query("SELECT * FROM custom_fields").all();
   const products = db.query("SELECT * FROM products").all();
   const taxDefinitions = db.query("SELECT * FROM tax_definitions").all();
   const taxGroupComponents = db.query("SELECT * FROM tax_group_components").all();
@@ -96,6 +97,7 @@ exportRoutes.get("/backup", (c) => {
     data: {
       settings: settingsObj,
       customers,
+      custom_fields: customFields,
       products,
       tax_definitions: taxDefinitions,
       tax_group_components: taxGroupComponents,

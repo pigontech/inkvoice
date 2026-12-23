@@ -61,6 +61,11 @@ export function keptFromDrafts(drafts: InvoiceWithItems[], today: string) {
     prices_include_tax: drafts.every((d) => d.prices_include_tax) ? 1 : 0,
     notes: [...new Set(notes)].join("\n\n") || null,
     tags: drafts.flatMap((d) => d.tags),
+    custom_fields: Object.fromEntries(
+      Object.entries(drafts[0].custom_fields).filter(
+        ([key, value]) => same([value, ...drafts.map((d) => d.custom_fields[key])]) !== null,
+      ),
+    ),
   };
 }
 

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
+import type { CustomFieldValues, FieldValue } from "../types/custom-field";
 import type { Customer } from "../types/customer";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
@@ -11,6 +12,7 @@ import {
   numberSequence,
   renamedInvoiceStart,
 } from "../utils/invoice-number";
+import { fieldMatches, replaceFields, withCustomFields } from "./custom-fields.service";
 import { freeCredit } from "./customer-account";
 import { MONEY_KEPT, OPEN_AMOUNT } from "./open-amount";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
@@ -27,7 +29,7 @@ interface CustomerListParams {
 
 export function listCustomers(
   params: CustomerListParams,
-): PaginatedResponse<Customer & { invoice_count: number; tags: string[] }> {
+): PaginatedResponse<Customer & CustomFieldValues & { invoice_count: number; tags: string[] }> {
   const db = getDb();
   const { search, page, limit, tags, updated_since } = params;
   const offset = (page - 1) * limit;
@@ -39,9 +41,10 @@ export function listCustomers(
 
   if (search) {
     conditions.push(
-      "(name LIKE ? OR email LIKE ? OR extra_emails LIKE ? OR contact_person LIKE ?)",
+      `(name LIKE ? OR email LIKE ? OR extra_emails LIKE ? OR contact_person LIKE ?
+        OR ${fieldMatches("c.custom_values")})`,
     );
-    queryParams.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+    queryParams.push(...Array(5).fill(`%${search}%`));
   }
   if (updated_since) {
     conditions.push("updated_at >= ?");
@@ -82,12 +85,10 @@ export function listCustomers(
     items.map((i) => i.id),
     "customer",
   );
-  const taggedItems: (Customer & { invoice_count: number; tags: string[] })[] = items.map(
-    (item) => ({
-      ...item,
-      tags: tagsMap.get(item.id) ?? [],
-    }),
-  );
+  const taggedItems = items.map((item) => ({
+    ...withCustomFields(item),
+    tags: tagsMap.get(item.id) ?? [],
+  }));
 
   return {
     items: taggedItems,
@@ -105,17 +106,21 @@ export function countCustomers(): { total: number } {
   return { total: all.count };
 }
 
-export function listCustomersForExport(params: { search?: string; tags?: string }): Customer[] {
+export function listCustomersForExport(params: {
+  search?: string;
+  tags?: string;
+}): (Customer & CustomFieldValues)[] {
   const db = getDb();
   const conditions: string[] = [];
   const queryParams: (string | number)[] = [];
 
   if (params.search) {
     conditions.push(
-      "(name LIKE ? OR email LIKE ? OR extra_emails LIKE ? OR contact_person LIKE ?)",
+      `(name LIKE ? OR email LIKE ? OR extra_emails LIKE ? OR contact_person LIKE ?
+        OR ${fieldMatches("c.custom_values")})`,
     );
     const like = `%${params.search}%`;
-    queryParams.push(like, like, like, like);
+    queryParams.push(like, like, like, like, like);
   }
   if (params.tags) {
     const names = params.tags
@@ -136,25 +141,27 @@ export function listCustomersForExport(params: { search?: string; tags?: string 
   }
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  return db
+  const rows = db
     .query(`SELECT * FROM customers c ${where} ORDER BY c.created_at DESC`)
     .all(...queryParams) as Customer[];
+  return rows.map(withCustomFields);
 }
 
 export function getCustomer(id: string):
-  | (Customer & {
-      invoice_count: number;
-      total_revenue: number;
-      last_invoice_date: string | null;
-      /** What is still open on the customer's invoices, in the base currency. */
-      outstanding: number;
-      /** What the customer has beyond what the invoices needed, in the base currency. */
-      available_credit: number;
-      portal_token: string | null;
-      /** Where statements go: the picked addresses, or the main one. */
-      statement_recipients: string[];
-      tags: string[];
-    })
+  | (Customer &
+      CustomFieldValues & {
+        invoice_count: number;
+        total_revenue: number;
+        last_invoice_date: string | null;
+        /** What is still open on the customer's invoices, in the base currency. */
+        outstanding: number;
+        /** What the customer has beyond what the invoices needed, in the base currency. */
+        available_credit: number;
+        portal_token: string | null;
+        /** Where statements go: the picked addresses, or the main one. */
+        statement_recipients: string[];
+        tags: string[];
+      })
   | null {
   const db = getDb();
   const customer = db.query("SELECT * FROM customers WHERE id = ?").get(id) as Customer | null;
@@ -183,7 +190,7 @@ export function getCustomer(id: string):
   } | null;
 
   return {
-    ...customer,
+    ...withCustomFields(customer),
     ...stats,
     tags: getTagsForItem(id, "customer"),
     available_credit: round2(freeCredit(id, todayIso())),
@@ -194,6 +201,8 @@ export function getCustomer(id: string):
 
 type CustomerInput = Partial<Omit<Customer, "invoice_number_start">> & {
   tags?: string[];
+  /** Values of custom fields by key, checked already. Left out on an update, they stay. */
+  custom_fields?: Record<string, FieldValue>;
   /** The sequence their next invoice takes; null goes back to the usual one. */
   invoice_number_next?: number | null;
 };
@@ -223,7 +232,9 @@ function invoiceNumberStart(
   return customerInvoiceStart(data.name!, next);
 }
 
-export function createCustomer(data: CustomerInput): Customer & { tags: string[] } {
+export function createCustomer(
+  data: CustomerInput,
+): Customer & CustomFieldValues & { tags: string[] } {
   const db = getDb();
   const numberStart = invoiceNumberStart(data);
   const id = crypto.randomBytes(16).toString("hex");
@@ -264,9 +275,10 @@ export function createCustomer(data: CustomerInput): Customer & { tags: string[]
 
   if (data.invoice_number_next && numberStart) dropSharedInvoiceStarts(data.name!, id);
   if (data.tags) setItemTags(id, "customer", data.tags);
+  replaceFields("customers", id, data.custom_fields);
 
   return {
-    ...(db.query("SELECT * FROM customers WHERE id = ?").get(id) as Customer),
+    ...withCustomFields(db.query("SELECT * FROM customers WHERE id = ?").get(id) as Customer),
     tags: getTagsForItem(id, "customer"),
   };
 }
@@ -274,7 +286,7 @@ export function createCustomer(data: CustomerInput): Customer & { tags: string[]
 export function updateCustomer(
   id: string,
   data: CustomerInput,
-): (Customer & { tags: string[] }) | null {
+): (Customer & CustomFieldValues & { tags: string[] }) | null {
   const db = getDb();
   const existing = db
     .query(
@@ -342,9 +354,10 @@ export function updateCustomer(
 
   if (data.invoice_number_next && numberStart) dropSharedInvoiceStarts(data.name!, id);
   if (data.tags) setItemTags(id, "customer", data.tags);
+  replaceFields("customers", id, data.custom_fields);
 
   return {
-    ...(db.query("SELECT * FROM customers WHERE id = ?").get(id) as Customer),
+    ...withCustomFields(db.query("SELECT * FROM customers WHERE id = ?").get(id) as Customer),
     tags: getTagsForItem(id, "customer"),
   };
 }

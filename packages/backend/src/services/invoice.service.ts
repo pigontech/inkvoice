@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
+import type { CustomFieldValues, FieldValue } from "../types/custom-field";
 import type {
   Invoice,
   InvoiceConsolidation,
@@ -31,6 +32,14 @@ import {
 import { logActivity } from "./activity.service";
 import { refuseOverCredit } from "./credit-note-limit";
 import { refundableAmount, refundFor } from "./credit-note-refund";
+import {
+  fieldMatches,
+  fieldsFromCustomer,
+  keptLineFields,
+  replaceFields,
+  storeFields,
+  withCustomFields,
+} from "./custom-fields.service";
 import { discountOffer, storeDiscountOffer } from "./discount-offer";
 import { usesMarkdown } from "./document-text";
 import { subtotalText } from "./document-words";
@@ -106,6 +115,11 @@ interface CreateInvoiceData {
   /** "rate" unless the invoice has to match one that was rounded per line. */
   tax_rounding?: TaxRounding;
   tags?: string[];
+  /**
+   * Values of custom fields by key, checked already. Left out, a new document
+   * takes over what its customer has, and an update keeps the stored ones.
+   */
+  custom_fields?: Record<string, FieldValue>;
   items: {
     /** An item unless it says otherwise (see `storableLines`). */
     kind?: LineKind;
@@ -123,6 +137,8 @@ interface CreateInvoiceData {
      */
     taxes?: { tax_id?: string | null; tax_rate?: number | null }[] | null;
     sort_order?: number;
+    /** Left out on an update, the line keeps those of the stored line with its text. */
+    custom_fields?: Record<string, FieldValue>;
   }[];
 }
 
@@ -160,8 +176,13 @@ function buildInvoiceFilters(params: InvoiceFilterParams): {
   if (params.search) {
     // Match the customer name too, so searching "Acme" surfaces Acme's
     // invoices. Queries using this filter must LEFT JOIN customers c.
-    conditions.push("(i.invoice_number LIKE ? OR c.name LIKE ?)");
-    queryParams.push(`%${params.search}%`, `%${params.search}%`);
+    const like = `%${params.search}%`;
+    conditions.push(
+      `(i.invoice_number LIKE ? OR c.name LIKE ? OR ${fieldMatches("i.custom_values")}
+        OR i.id IN (SELECT l.invoice_id FROM invoice_items l
+                    WHERE l.custom_values IS NOT NULL AND ${fieldMatches("l.custom_values")}))`,
+    );
+    queryParams.push(like, like, like, like);
   }
   if (params.updated_since) {
     conditions.push("i.updated_at >= ?");
@@ -345,7 +366,8 @@ function withWriteOff<T extends Invoice>(row: T): WithWriteOff<T> {
 
 type InvoiceListItem = WithWriteOff<
   Invoice & { customer_name: string; open_amount: number; tags: string[] }
->;
+> &
+  CustomFieldValues;
 
 export function listInvoices(params: InvoiceListParams): PaginatedResponse<InvoiceListItem> {
   const db = getDb();
@@ -383,7 +405,7 @@ export function listInvoices(params: InvoiceListParams): PaginatedResponse<Invoi
   const tags = getTagsForItems(ids, "invoice");
   const open = openAmounts(ids);
   const taggedItems: InvoiceListItem[] = items.map((item) => ({
-    ...withWriteOff(item),
+    ...withCustomFields(withWriteOff(item)),
     open_amount: open.get(item.id) ?? 0,
     tags: tags.get(item.id) ?? [],
   }));
@@ -435,7 +457,7 @@ export function getConsolidation(invoiceId: string): InvoiceConsolidation | null
       db
         .query("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at")
         .all(m.id) as InvoiceItem[],
-    ),
+    ).map(withCustomFields),
   }));
 
   return { group_id: group.id, name: group.name, sources };
@@ -469,12 +491,12 @@ export function getInvoice(id: string): InvoiceWithItems | null {
     db
       .query("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at")
       .all(id) as InvoiceItem[],
-  );
+  ).map(withCustomFields);
 
   const consolidation = getConsolidation(id) ?? undefined;
 
   return {
-    ...withWriteOff(invoice),
+    ...withCustomFields(withWriteOff(invoice)),
     markdown: Number(usesMarkdown(invoice)),
     items,
     tax_summary: documentTaxSummary(items, invoice.discount_amount),
@@ -497,10 +519,15 @@ export function getInvoice(id: string): InvoiceWithItems | null {
   };
 }
 
+/** What an update reads from the lines a document has so far. */
+export type SavedLine = Pick<InvoiceItem, "kind" | "description"> & {
+  custom_values: string | null;
+};
+
 /** The lines of an invoice or quote as they are stored: `saved` are the ones it has so far. */
 export function linesToStore<T extends CreateInvoiceData["items"][number]>(
   data: { items: T[]; locale?: string | null },
-  saved?: Pick<InvoiceItem, "kind" | "description">[],
+  saved?: SavedLine[],
 ) {
   return storableLines(data.items, () => subtotalText(data.locale || getSetting("locale")), saved);
 }
@@ -605,6 +632,7 @@ export function entryLines(
     tax_rate: number;
     taxes?: { tax_id: string | null; tax_rate: number }[];
     sort_order: number;
+    custom_fields: Record<string, FieldValue>;
   }[],
   inclusive: boolean,
 ) {
@@ -622,6 +650,7 @@ export function entryLines(
       ? { taxes: item.taxes.map((t) => ({ tax_id: t.tax_id, tax_rate: t.tax_rate })) }
       : {}),
     sort_order: item.sort_order,
+    custom_fields: item.custom_fields,
   }));
 }
 
@@ -748,6 +777,16 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
       return itemId;
     });
     storeLineTaxes("invoice", itemIds, taxes, lines);
+    storeFields(
+      "invoices",
+      [invoiceId],
+      [data.custom_fields ?? fieldsFromCustomer(data.customer_id)],
+    );
+    storeFields(
+      "invoice_items",
+      itemIds,
+      items.map((item) => item.custom_fields),
+    );
 
     return invoiceId;
   })();
@@ -825,9 +864,9 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
     // prices_include_tax holds net prices, and so does one with the 0 or 1 of GET.
     const saved = db
       .query(
-        "SELECT kind, description FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at",
+        "SELECT kind, description, custom_values FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, created_at",
       )
-      .all(id) as Pick<InvoiceItem, "kind" | "description">[];
+      .all(id) as SavedLine[];
     const items = linesToStore(data, saved);
     const taxes = items.map((item) => resolveLineTax(item, "line"));
     const { totals, lines, inclusive } = priceLines(items, taxes, data);
@@ -903,6 +942,8 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
       return itemId;
     });
     storeLineTaxes("invoice", itemIds, taxes, lines);
+    replaceFields("invoices", id, data.custom_fields);
+    storeFields("invoice_items", itemIds, keptLineFields(items, saved));
   })();
 
   if (data.tags) setItemTags(id, "invoice", data.tags);
@@ -1062,7 +1103,7 @@ export function creditNotesFirst(ids: string[]): string[] {
 export function listTrashedInvoices(params: {
   page: number;
   limit: number;
-}): PaginatedResponse<WithWriteOff<Invoice & { customer_name: string }>> {
+}): PaginatedResponse<WithWriteOff<Invoice & { customer_name: string }> & CustomFieldValues> {
   const db = getDb();
   const { page, limit } = params;
   const offset = (page - 1) * limit;
@@ -1080,7 +1121,7 @@ export function listTrashedInvoices(params: {
     .all(limit, offset) as (Invoice & { customer_name: string })[];
 
   return {
-    items: items.map(withWriteOff),
+    items: items.map((item) => withCustomFields(withWriteOff(item))),
     total: countRow.count,
     page,
     limit,
@@ -1412,6 +1453,7 @@ export function duplicateInvoice(id: string): InvoiceWithItems | null {
     email_to: existing.email_to,
     prices_include_tax: !!existing.prices_include_tax,
     tags: existing.tags,
+    custom_fields: existing.custom_fields,
     items: copyLines(existing),
   });
 }
@@ -1503,7 +1545,7 @@ export function createConsolidated(
     const number = generateDraftNumber();
 
     const today = todayIso();
-    const { tags, ...kept } = keptFromDrafts(sources, today);
+    const { tags, custom_fields, ...kept } = keptFromDrafts(sources, today);
 
     // Flatten items in source order, re-numbering sort_order across the merge.
     const itemRows: InvoiceWithItems["items"] = [];
@@ -1584,7 +1626,7 @@ export function createConsolidated(
        unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    itemRows.forEach((item, i) => {
+    const itemIds = itemRows.map((item, i) => {
       const itemId = crypto.randomBytes(16).toString("hex");
       itemStmt.run(
         itemId,
@@ -1602,7 +1644,14 @@ export function createConsolidated(
         item.sort_order,
       );
       copyLineTaxes("invoice", item.id, itemId, lines[i]);
+      return itemId;
     });
+    storeFields("invoices", [id], [custom_fields]);
+    storeFields(
+      "invoice_items",
+      itemIds,
+      itemRows.map((item) => item.custom_fields),
+    );
     setItemTags(id, "invoice", tags);
     mergeAttachments(order, id);
 
@@ -1631,17 +1680,18 @@ export function getNextNumber(): string {
 
 export function listInvoicesForExport(
   params: InvoiceFilterParams,
-): (Invoice & { customer_name: string })[] {
+): (Invoice & CustomFieldValues & { customer_name: string })[] {
   const db = getDb();
   const { where, queryParams } = buildInvoiceFilters(params);
 
-  return db
+  const rows = db
     .query(
       `SELECT i.*, c.name as customer_name FROM invoices i
        LEFT JOIN customers c ON i.customer_id = c.id
        ${where} ORDER BY i.created_at DESC`,
     )
     .all(...queryParams) as (Invoice & { customer_name: string })[];
+  return rows.map(withCustomFields);
 }
 
 /** Which lines of the invoice a partial credit note reverses, and how much of each. */
@@ -1746,6 +1796,7 @@ export function createCreditNote(
     prices_include_tax: inclusive,
     // And the same rounding, or the VAT would be cents away from the invoice's.
     tax_rounding: source.tax_rounding,
+    custom_fields: source.custom_fields,
     items: lines.map(({ item, quantity }) => ({
       kind: item.kind,
       product_id: item.product_id,
@@ -1757,6 +1808,7 @@ export function createCreditNote(
       tax_rate: item.tax_rate,
       taxes: item.taxes,
       sort_order: item.sort_order,
+      custom_fields: item.custom_fields,
     })),
   };
   const data = getDb()
@@ -1807,9 +1859,11 @@ export function correctedInvoice(
     .get(id) as { number: string; issue_date: string | null } | null;
 }
 
-export function listCreditNotes(invoiceId: string): (Invoice & { customer_name: string })[] {
+export function listCreditNotes(
+  invoiceId: string,
+): (Invoice & CustomFieldValues & { customer_name: string })[] {
   const db = getDb();
-  return db
+  const rows = db
     .query(
       `SELECT i.*, c.name as customer_name FROM invoices i
        LEFT JOIN customers c ON i.customer_id = c.id
@@ -1817,6 +1871,7 @@ export function listCreditNotes(invoiceId: string): (Invoice & { customer_name: 
        ORDER BY i.created_at DESC`,
     )
     .all(invoiceId) as (Invoice & { customer_name: string })[];
+  return rows.map(withCustomFields);
 }
 
 export function getNextCreditNoteNumber(): string {

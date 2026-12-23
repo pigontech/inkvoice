@@ -1,5 +1,6 @@
 import type { LineKind } from "../utils/line-kinds";
 import type { TaxRounding, TaxSummaryRow } from "../utils/tax-calculator";
+import type { CustomFieldValues } from "./custom-field";
 
 export type InvoiceType = "invoice" | "credit_note";
 
@@ -163,7 +164,7 @@ export interface InvoiceConsolidationSource {
   service_period_end: string | null;
   subtotal: number;
   total: number;
-  items: InvoiceItem[];
+  items: (InvoiceItem & CustomFieldValues)[];
 }
 
 /** Present on an invoice that is the product of consolidating several drafts. */
@@ -185,8 +186,8 @@ export type WithWriteOff<T extends Invoice = Invoice> = Omit<
   | "discount_offer_reduced"
 > & { write_off: WriteOff | null };
 
-export interface InvoiceWithItems extends WithWriteOff {
-  items: (InvoiceItem & { taxes: LineTax[] })[];
+export interface InvoiceWithItems extends WithWriteOff, CustomFieldValues {
+  items: (InvoiceItem & { taxes: LineTax[] } & CustomFieldValues)[];
   /** The tax rows of the totals: one per tax, after the document discount. */
   tax_summary: TaxSummaryRow[];
   /** Free-form tag names attached to this invoice. */

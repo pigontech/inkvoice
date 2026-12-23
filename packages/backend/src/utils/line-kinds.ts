@@ -51,6 +51,7 @@ const NO_ITEM = {
   tax_id: null,
   tax_rate: 0,
   taxes: null,
+  custom_fields: undefined,
 };
 
 /**

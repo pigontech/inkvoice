@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import { logger } from "../utils/logger";
 import { publicFetchError, readBody, safeFetch } from "../utils/safe-fetch";
+import { withCustomFields } from "./custom-fields.service";
 
 export type WebhookPreset = "generic" | "slack";
 
@@ -247,6 +248,15 @@ export async function sendTestEvent(webhookId: string): Promise<WebhookDelivery 
   return getDelivery(logDelivery(webhook, TEST_EVENT, data, result));
 }
 
+/** What an event says, with the custom fields of the invoice or quote it is about, if that has any. */
+function withFieldsOf(data: Record<string, unknown>): Record<string, unknown> {
+  const [table, id] = data.quote_id ? ["quotes", data.quote_id] : ["invoices", data.invoice_id];
+  if (typeof id !== "string") return data;
+  const row = getDb().query(`SELECT custom_values FROM ${table} WHERE id = ?`).get(id);
+  const { custom_fields } = withCustomFields(row ?? {});
+  return Object.keys(custom_fields).length > 0 ? { ...data, custom_fields } : data;
+}
+
 /**
  * Fire a webhook event to all matching subscribers. Each delivery is logged
  * to webhook_deliveries (success or failure) so the UI can show recent
@@ -260,6 +270,8 @@ export async function dispatchEvent(
   const webhooks = db
     .query("SELECT * FROM outgoing_webhooks WHERE is_active = 1")
     .all() as OutgoingWebhook[];
+  if (webhooks.length === 0) return;
+  const payload = withFieldsOf(data);
 
   for (const webhook of webhooks) {
     let events: string[] = [];
@@ -270,8 +282,8 @@ export async function dispatchEvent(
     }
     if (!events.includes(event_type)) continue;
 
-    const result = await deliver(webhook, event_type, data);
-    logDelivery(webhook, event_type, data, result);
+    const result = await deliver(webhook, event_type, payload);
+    logDelivery(webhook, event_type, payload, result);
   }
 }
 

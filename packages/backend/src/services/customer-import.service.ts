@@ -1,4 +1,5 @@
 import { getDb } from "../database/connection";
+import type { CustomFieldValues, FieldValue } from "../types/custom-field";
 import type { Customer } from "../types/customer";
 import { countryCode } from "../utils/country";
 import { suggestMapping } from "../utils/csv-mapping";
@@ -8,6 +9,8 @@ import {
   MAX_EXTRA_EMAILS,
   parseAddressList,
 } from "../utils/email-address";
+import { type FieldColumn, fieldReader, suggestFieldColumns } from "./custom-field-csv";
+import { withCustomFields } from "./custom-fields.service";
 import { createCustomer, updateCustomer } from "./customer.service";
 
 // Import of customers from a CSV. Rows of the same company become one customer:
@@ -54,8 +57,8 @@ const HEADER_ALIASES: Record<CustomerImportField, string[]> = {
 
 export function suggestCustomerImportMapping(
   headers: string[],
-): Record<string, CustomerImportField> {
-  return suggestMapping(headers, HEADER_ALIASES);
+): Record<string, CustomerImportField | FieldColumn> {
+  return suggestFieldColumns("customer", headers, suggestMapping(headers, HEADER_ALIASES));
 }
 
 /** What belongs to the company. Two rows that differ in it are two customers. */
@@ -71,13 +74,14 @@ const COMPANY_FIELDS = [
 /** What belongs to a person there. */
 const CONTACT_FIELDS = ["contact_person", "email", "phone"] as const;
 
-type Fields = Partial<
+type Texts = Partial<
   Record<Exclude<CustomerImportField, "first_name" | "last_name">, string | null>
 >;
+type Fields = Texts & { custom_fields?: Record<string, FieldValue> };
 
 export interface CustomerImportPlan {
   create: Fields[];
-  update: { id: string; row: number; name: string; data: Customer }[];
+  update: { id: string; row: number; name: string; data: Customer & CustomFieldValues }[];
   /** Customers in Inkvoice the file has nothing to add to. */
   skipped_existing: number;
   errors: { row: number; reason: string }[];
@@ -86,7 +90,7 @@ export interface CustomerImportPlan {
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Whether two records can be one customer: nothing they both say differs. */
-function agree(a: Fields, b: Fields, fields: readonly (keyof Fields)[]): boolean {
+function agree(a: Fields, b: Fields, fields: readonly (keyof Texts)[]): boolean {
   return fields.every((f) => !a[f] || !b[f] || same(a[f], b[f]));
 }
 
@@ -114,6 +118,10 @@ function additions(to: Fields, more: Fields): Fields {
   if (others.length > 0 && extras.length < MAX_EXTRA_EMAILS) {
     out.extra_emails = [...extras, ...others].slice(0, MAX_EXTRA_EMAILS).join(", ");
   }
+  const custom = { ...more.custom_fields, ...to.custom_fields };
+  if (Object.keys(custom).length > Object.keys(to.custom_fields ?? {}).length) {
+    out.custom_fields = custom;
+  }
   return out;
 }
 
@@ -133,11 +141,15 @@ function readRow(data: Partial<Record<CustomerImportField, string>>): Fields {
   return out;
 }
 
+const isTextField = (field: string): field is CustomerImportField =>
+  (CUSTOMER_IMPORT_FIELDS as readonly string[]).includes(field);
+
 export function planCustomerImport(
   headers: string[],
   rows: string[][],
-  mapping: Record<string, CustomerImportField>,
+  mapping: Record<string, CustomerImportField | FieldColumn>,
 ): CustomerImportPlan {
+  const readFields = fieldReader("customer", rows, mapping);
   const plan: CustomerImportPlan = { create: [], update: [], skipped_existing: 0, errors: [] };
   const byName = new Map<string, { row: number; data: Fields }[]>();
   for (const [i, cells] of rows.entries()) {
@@ -146,7 +158,8 @@ export function planCustomerImport(
       const field = mapping[String(col)];
       // Exports put an apostrophe before what a spreadsheet would run: "'+49 40 1".
       const value = (cells[col] ?? "").trim().replace(/^'(?=[=+@-])/, "");
-      if (field && value && data[field] === undefined) data[field] = value;
+      if (!field || !isTextField(field)) return;
+      if (value && data[field] === undefined) data[field] = value;
     });
     // Row +2 because the header is row 1 and i starts at 0.
     const fail = (reason: string) => plan.errors.push({ row: i + 2, reason });
@@ -163,6 +176,12 @@ export function planCustomerImport(
       fail(`Invalid extra emails: ${customer.extra_emails}`);
       continue;
     }
+    const custom = readFields(cells);
+    if ("error" in custom) {
+      fail(custom.error);
+      continue;
+    }
+    if (Object.keys(custom.values).length > 0) customer.custom_fields = custom.values;
     const key = customer.name.toLowerCase();
     const list = byName.get(key) ?? [];
     byName.set(key, list);
@@ -171,9 +190,9 @@ export function planCustomerImport(
     else list.push({ row: i + 2, data: customer });
   }
 
-  const existing = new Map<string, Customer[]>();
+  const existing = new Map<string, (Customer & CustomFieldValues)[]>();
   for (const c of getDb().query("SELECT * FROM customers ORDER BY created_at, rowid").all()) {
-    const customer = c as Customer;
+    const customer = withCustomFields(c as Customer);
     const key = customer.name.toLowerCase();
     existing.set(key, [...(existing.get(key) ?? []), customer]);
   }

@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { hasPermission, requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
+import { fieldColumn, importableFields, withFieldColumns } from "../services/custom-field-csv";
+import { customFieldValues } from "../services/custom-fields.service";
 import * as customerService from "../services/customer.service";
 import {
   CUSTOMER_IMPORT_FIELDS,
@@ -13,6 +15,7 @@ import { deleteMethod, listMethodsForCustomer } from "../services/customer-payme
 import { renderStatementHtml } from "../services/statement.service";
 import { listSentStatements, sendStatement } from "../services/statement-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
+import type { CustomFieldValues } from "../types/custom-field";
 import type { Customer } from "../types/customer";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
@@ -51,7 +54,7 @@ customers.get("/counts", requirePermission("customers", "read"), (c) => {
 });
 
 // CSV export — before parameterized routes
-const customerCsvColumns: CsvColumn<Customer>[] = [
+const customerCsvColumns: CsvColumn<Customer & CustomFieldValues>[] = [
   { header: "Name", key: "name" },
   { header: "Contact Person", key: "contact_person" },
   { header: "Email", key: "email" },
@@ -76,7 +79,7 @@ customers.get("/export/csv", requirePermission("customers", "export"), (c) => {
 
   const headers = csvHeaders(`customers-${todayIso()}.csv`);
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
-  return c.body(buildCsv(rows, customerCsvColumns));
+  return c.body(buildCsv(rows, withFieldColumns(customerCsvColumns, "customer")));
 });
 
 // The number the next invoice to a customer of this name gets (or would get at
@@ -205,6 +208,7 @@ const customerSchema = z.object({
   // what is set, null goes back to the usual sequence.
   invoice_number_next: z.number().int().min(1).max(999_999_999).nullish(),
   tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
+  custom_fields: customFieldValues("customer"),
 });
 
 const tagListSchema = z.object({
@@ -293,7 +297,7 @@ const batchSchema = z.object({
 const importMappingSchema = z.object({
   csv: z.string().min(1).max(5_000_000),
   /** Map CSV column index → customer field name. Indexes outside the file are ignored. */
-  mapping: z.record(z.string(), z.enum(CUSTOMER_IMPORT_FIELDS)),
+  mapping: z.record(z.string(), z.enum(CUSTOMER_IMPORT_FIELDS).or(fieldColumn("customer"))),
   dry_run: z.boolean().default(false),
 });
 
@@ -320,6 +324,7 @@ customers.post("/import/preview", requirePermission("customers", "create"), asyn
       total_rows: parsed.rows.length,
       suggested_mapping: suggestCustomerImportMapping(parsed.headers),
       available_fields: CUSTOMER_IMPORT_FIELDS,
+      custom_fields: importableFields("customer"),
     },
   });
 });

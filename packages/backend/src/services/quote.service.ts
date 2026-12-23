@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
+import type { CustomFieldValues, FieldValue } from "../types/custom-field";
 import type { InvoiceWithItems } from "../types/invoice";
 import type { Quote, QuoteItem, QuoteStatus, QuoteWithItems } from "../types/quote";
 import { round2 } from "../utils/currency";
@@ -10,6 +11,14 @@ import { generateQuoteNumber } from "../utils/invoice-number";
 import type { LineKind } from "../utils/line-kinds";
 import { dueDateFor } from "../utils/payment-terms";
 import { type StoredTaxLine, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
+import {
+  fieldMatches,
+  fieldsFromCustomer,
+  keptLineFields,
+  replaceFields,
+  storeFields,
+  withCustomFields,
+} from "./custom-fields.service";
 import { usesMarkdown } from "./document-text";
 import { newDocumentCurrency } from "./exchange-rate.service";
 import {
@@ -19,6 +28,7 @@ import {
   getInvoice,
   linesToStore,
   priceLines,
+  type SavedLine,
   storeAmounts,
   storeLineTaxes,
 } from "./invoice.service";
@@ -66,6 +76,8 @@ interface CreateQuoteData {
    */
   prices_include_tax?: boolean | 0 | 1;
   tags?: string[];
+  /** Values of custom fields by key, as on invoices. */
+  custom_fields?: Record<string, FieldValue>;
   items: {
     /** An item unless it says otherwise, as on invoices. */
     kind?: LineKind;
@@ -80,6 +92,7 @@ interface CreateQuoteData {
     /** A combined tax's parts, as GET returns them in `taxes`. */
     taxes?: { tax_id?: string | null; tax_rate?: number | null }[] | null;
     sort_order?: number;
+    custom_fields?: Record<string, FieldValue>;
   }[];
 }
 
@@ -122,8 +135,12 @@ function buildQuoteFilters(params: QuoteFilterParams): {
   if (params.search) {
     // Match the customer name too, so searching "Acme" surfaces Acme's
     // quotes. Queries using this filter must LEFT JOIN customers c.
-    conditions.push("(q.quote_number LIKE ? OR c.name LIKE ?)");
-    queryParams.push(`%${params.search}%`, `%${params.search}%`);
+    conditions.push(
+      `(q.quote_number LIKE ? OR c.name LIKE ? OR ${fieldMatches("q.custom_values")}
+        OR q.id IN (SELECT l.quote_id FROM quote_items l
+                    WHERE l.custom_values IS NOT NULL AND ${fieldMatches("l.custom_values")}))`,
+    );
+    queryParams.push(...Array(4).fill(`%${params.search}%`));
   }
   if (params.updated_since) {
     conditions.push("q.updated_at >= ?");
@@ -223,7 +240,7 @@ export function countQuotes(
 
 export function listQuotes(
   params: QuoteListParams,
-): PaginatedResponse<Quote & { customer_name: string; tags: string[] }> {
+): PaginatedResponse<Quote & CustomFieldValues & { customer_name: string; tags: string[] }> {
   const db = getDb();
 
   // Auto-expire quotes past their valid_until date
@@ -255,7 +272,7 @@ export function listQuotes(
 
   return {
     items: onCurrentInvoice(items, "converted_invoice_id").map((item) => ({
-      ...item,
+      ...withCustomFields(item),
       tags: tags.get(item.id) ?? [],
     })),
     total: countRow.count,
@@ -290,10 +307,10 @@ export function getQuote(id: string): QuoteWithItems | null {
     db
       .query("SELECT * FROM quote_items WHERE quote_id = ? ORDER BY sort_order, created_at")
       .all(id) as QuoteItem[],
-  );
+  ).map(withCustomFields);
 
   return {
-    ...quote,
+    ...withCustomFields(quote),
     markdown: Number(usesMarkdown(quote)),
     items,
     tax_summary: documentTaxSummary(items, quote.discount_amount),
@@ -313,6 +330,7 @@ function insertQuoteItems(
   items: ReturnType<typeof linesToStore>,
   taxes: ResolvedLineTax[],
   lines: ReturnType<typeof priceLines>["lines"],
+  saved: SavedLine[] = [],
 ): void {
   const itemStmt = getDb().prepare(
     `INSERT INTO quote_items (id, quote_id, kind, product_id, description, quantity, unit_price,
@@ -339,6 +357,7 @@ function insertQuoteItems(
     return itemId;
   });
   storeLineTaxes("quote", itemIds, taxes, lines);
+  storeFields("quote_items", itemIds, keptLineFields(items, saved));
 }
 
 export function createQuote(data: CreateQuoteData): QuoteWithItems {
@@ -385,6 +404,7 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
       ],
     );
     insertQuoteItems(quoteId, items, taxes, lines);
+    storeFields("quotes", [quoteId], [data.custom_fields ?? fieldsFromCustomer(data.customer_id)]);
 
     return quoteId;
   })();
@@ -432,9 +452,9 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
     // prices_include_tax holds net prices, and so does one with the 0 or 1 of GET.
     const saved = db
       .query(
-        "SELECT kind, description FROM quote_items WHERE quote_id = ? ORDER BY sort_order, created_at",
+        "SELECT kind, description, custom_values FROM quote_items WHERE quote_id = ? ORDER BY sort_order, created_at",
       )
-      .all(id) as Pick<QuoteItem, "kind" | "description">[];
+      .all(id) as SavedLine[];
     const items = linesToStore(data, saved);
     const taxes = items.map((item) => resolveLineTax(item, "definition"));
     const { totals, lines, inclusive } = priceLines(items, taxes, data);
@@ -445,7 +465,7 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
        subtotal = ?, tax_total = ?, discount_type = ?, discount_value = ?,
        discount_amount = ?, total = ?, notes = ?,
        currency = ?, locale = ?, template_id = ?, prices_include_tax = ?,
-       issued_locale = NULL, markdown = NULL, updated_at = datetime('now') WHERE id = ?`,
+       issued_locale = NULL, markdown = NULL, customer_fields = NULL, updated_at = datetime('now') WHERE id = ?`,
       [
         quoteNumber,
         data.customer_id,
@@ -476,7 +496,8 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
       [id],
     );
     db.run("DELETE FROM quote_items WHERE quote_id = ?", [id]);
-    insertQuoteItems(id, items, taxes, lines);
+    insertQuoteItems(id, items, taxes, lines, saved);
+    replaceFields("quotes", id, data.custom_fields);
   })();
 
   if (data.tags) setItemTags(id, "quote", data.tags);
@@ -600,6 +621,7 @@ export function duplicateQuote(id: string): QuoteWithItems | null {
     template_id: existing.template_id,
     prices_include_tax: inclusive,
     tags: existing.tags,
+    custom_fields: existing.custom_fields,
     items: entryLines(existing.items, inclusive),
   });
 }
@@ -645,6 +667,7 @@ export function convertToInvoice(
       template_id: existing.template_id,
       prices_include_tax: inclusive,
       tags: existing.tags,
+      custom_fields: existing.custom_fields,
       items: entryLines(existing.items, inclusive),
     });
 
@@ -909,6 +932,7 @@ export function convertQuoteToInvoices(
         template_id: existing.template_id,
         prices_include_tax: inclusive,
         tags: existing.tags,
+        custom_fields: existing.custom_fields,
         items,
       });
 
@@ -988,6 +1012,7 @@ export function createQuoteFromInvoice(
     template_id: source.template_id,
     prices_include_tax: inclusive,
     tags: source.tags,
+    custom_fields: source.custom_fields,
     items: copyLines(source),
   });
   return { success: true, data: quote };

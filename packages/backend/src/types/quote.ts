@@ -1,5 +1,6 @@
 import type { LineKind } from "../utils/line-kinds";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
+import type { CustomFieldValues } from "./custom-field";
 import type { LineTax } from "./invoice";
 
 export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected" | "expired" | "converted";
@@ -64,8 +65,8 @@ export interface QuoteItem {
   taxes?: LineTax[];
 }
 
-export interface QuoteWithItems extends Quote {
-  items: (QuoteItem & { taxes: LineTax[] })[];
+export interface QuoteWithItems extends Quote, CustomFieldValues {
+  items: (QuoteItem & { taxes: LineTax[] } & CustomFieldValues)[];
   /** The tax rows of the totals: one per tax, after the document discount. */
   tax_summary: TaxSummaryRow[];
   tags: string[];

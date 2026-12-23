@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono";
 import { getDb } from "../database/connection";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { backupImportLimits } from "../services/backup-import.service";
+import { withoutCustomFields } from "../services/custom-fields.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
 import { toPay } from "../services/discount-offer";
 import { refusalIssue } from "../services/einvoice-validator.service";
@@ -199,6 +200,7 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
   // Tags are the business's own labels, a write-off, a dispute, a refund, the
   // drafts it merged and the rate its reports use are its own affair, and the
   // link may reach someone who shouldn't see the customer's other addresses.
+  // Custom fields are on the document itself, as far as customers may see them.
   const {
     tags: _tags,
     email_to: _emailTo,
@@ -210,6 +212,8 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
     refunded_on: _refundedOn,
     refundable_amount: _refundableAmount,
     exchange_rate: _exchangeRate,
+    custom_fields: _customFields,
+    custom_field_labels: _customFieldLabels,
     consolidation: _consolidation,
     merged_into: _mergedInto,
     ...publicInvoice
@@ -220,6 +224,7 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
     data: {
       invoice: {
         ...publicInvoice,
+        items: invoice.items.map(withoutCustomFields),
         status: statusForCustomer(invoice),
         payment_processing: getProcessingPayment(invoice.id),
         credited_amount: creditedAmount(invoice.id),
@@ -344,12 +349,13 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
 
   const settings = getAllSettings();
   // Tags are the business's own labels, and whom it emailed is its own affair.
-  const { tags: _tags, sent_to: _sentTo, ...publicQuote } = quote;
+  // Custom fields are on the document itself, as far as customers may see them.
+  const { tags: _tags, sent_to: _sentTo, ...publicQuote } = withoutCustomFields(quote);
 
   return c.json({
     success: true,
     data: {
-      quote: publicQuote,
+      quote: { ...publicQuote, items: quote.items.map(withoutCustomFields) },
       settings: {
         company_name: settings.company_name,
         company_email: settings.company_email,

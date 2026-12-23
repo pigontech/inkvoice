@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { customFieldValues } from "../services/custom-fields.service";
 import { isItem, LINE_KINDS } from "./line-kinds";
 
 const line = z
@@ -24,6 +25,7 @@ const line = z
       .optional()
       .nullable(),
     sort_order: z.number().optional(),
+    custom_fields: customFieldValues("line_item"),
   })
   .superRefine((value, ctx) => {
     const text = isItem(value) ? value.description : value.description.trim();

@@ -1,8 +1,10 @@
 import { getDb } from "../database/connection";
+import type { FieldValue } from "../types/custom-field";
 import { suggestMapping } from "../utils/csv-mapping";
 import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
+import { type FieldColumn, fieldReader, suggestFieldColumns } from "./custom-field-csv";
 import * as customerService from "./customer.service";
 import * as invoiceService from "./invoice.service";
 import { knownInvoiceExport } from "./invoice-import-formats";
@@ -77,6 +79,7 @@ export interface PlannedInvoice {
   status: "draft" | "sent" | "paid" | "partially_paid" | "void";
   currency: string | null;
   notes: string | null;
+  custom_fields: Record<string, FieldValue>;
   items: PlannedItem[];
   discount: Discount | null;
   total: number;
@@ -161,8 +164,11 @@ const HEADER_ALIASES: Record<InvoiceImportField, string[]> = {
 
 /** Column index to field, for headers that match a known name. Each field
  *  goes to one column, and each column gets the field it names most exactly. */
-export function suggestInvoiceImportMapping(headers: string[]): Record<string, InvoiceImportField> {
-  return knownInvoiceExport(headers) ?? suggestMapping(headers, HEADER_ALIASES);
+export function suggestInvoiceImportMapping(
+  headers: string[],
+): Record<string, InvoiceImportField | FieldColumn> {
+  const known = knownInvoiceExport(headers) ?? suggestMapping(headers, HEADER_ALIASES);
+  return suggestFieldColumns("document", headers, known);
 }
 
 // ---- Value parsing -------------------------------------------------------
@@ -381,9 +387,13 @@ function headerTax(data: Row): TaxedAmount | null {
 export function planInvoiceImport(
   headers: string[],
   rows: string[][],
-  mapping: Record<string, InvoiceImportField>,
+  mapping: Record<string, InvoiceImportField | FieldColumn>,
 ): ImportPlan {
-  const fieldByIndex = headers.map((_, i) => mapping[String(i)] ?? null);
+  const readFields = fieldReader("document", rows, mapping);
+  const fieldByIndex = headers.map((_, i) => {
+    const field = mapping[String(i)];
+    return INVOICE_IMPORT_FIELDS.find((known) => known === field) ?? null;
+  });
   const records: { row: number; data: Row }[] = rows.map((r, idx) => {
     const data: Row = {};
     fieldByIndex.forEach((field, col) => {
@@ -580,6 +590,18 @@ export function planInvoiceImport(
       continue;
     }
 
+    // Each of the custom fields from the first row that has it.
+    const custom = recs.map((r) => readFields(rows[r.row - 2]));
+    const unread = custom.find((own) => "error" in own);
+    if (unread && "error" in unread) {
+      fail(unread.error);
+      continue;
+    }
+    const customFields = Object.assign(
+      {},
+      ...custom.map((own) => ("values" in own ? own.values : {})).reverse(),
+    );
+
     const paidAmount = pick("amount_paid");
     let status = mapStatus(head.status) ?? "sent";
     const invoiceTotal = best.total;
@@ -611,6 +633,7 @@ export function planInvoiceImport(
       status,
       currency,
       notes: head.notes || null,
+      custom_fields: customFields,
       items,
       discount: best.way.discount,
       total: invoiceTotal,
@@ -683,6 +706,7 @@ export function runInvoiceImport(plan: ImportPlan): {
           due_date: inv.due_date,
           currency: inv.currency ?? undefined,
           notes: inv.notes,
+          custom_fields: inv.custom_fields,
           discount_type: inv.discount?.type,
           discount_value: inv.discount?.value,
           items: inv.items.map((i, n) => ({ ...i, sort_order: n })),

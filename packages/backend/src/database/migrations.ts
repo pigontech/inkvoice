@@ -1905,6 +1905,63 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 64,
+    name: "custom_fields",
+    up: (db) => {
+      // Fields of the business's own on customers, documents and lines. A record
+      // stores its values as a list, each with the label and type of its field.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS custom_fields (
+          id TEXT PRIMARY KEY,
+          place TEXT NOT NULL,
+          key TEXT NOT NULL,
+          label TEXT NOT NULL,
+          type TEXT NOT NULL,
+          options TEXT,
+          old_options TEXT,
+          required INTEGER NOT NULL DEFAULT 0,
+          show_on_documents INTEGER NOT NULL DEFAULT 1,
+          position INTEGER NOT NULL DEFAULT 0,
+          archived_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(place, key)
+        );
+      `);
+      for (const table of ["customers", "invoices", "quotes", "invoice_items", "quote_items"]) {
+        addColumnIfMissing(db, table, "custom_values", "TEXT");
+      }
+
+      // The fields of the customer as they were when a document went out. A draft
+      // prints those the customer has now, and what is out already prints none.
+      const issued = {
+        invoices: { when: "status <> 'draft'", columns: "status" },
+        quotes: {
+          when: "(status <> 'draft' OR is_published = 1)",
+          columns: "status, is_published, customer_fields",
+        },
+      };
+      for (const [table, { when, columns }] of Object.entries(issued)) {
+        addColumnIfMissing(db, table, "customer_fields", "TEXT");
+        db.exec(
+          `UPDATE ${table} SET customer_fields = '[]' WHERE ${when} AND customer_fields IS NULL`,
+        );
+        for (const [name, event] of [
+          ["insert", "INSERT"],
+          ["update", `UPDATE OF ${columns}`],
+        ]) {
+          db.exec(`
+            CREATE TRIGGER IF NOT EXISTS ${table}_customer_fields_${name} AFTER ${event} ON ${table}
+            WHEN NEW.customer_fields IS NULL AND ${when.replace(/status|is_published/g, "NEW.$&")} BEGIN
+              UPDATE ${table} SET customer_fields = COALESCE(
+                (SELECT custom_values FROM customers WHERE id = NEW.customer_id), '[]'
+              ) WHERE id = NEW.id;
+            END;
+          `);
+        }
+      }
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

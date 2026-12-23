@@ -15,6 +15,7 @@ import { pluginsAdminRoutes } from "./plugins/routes";
 import { activity } from "./routes/activity";
 import { apiTokens } from "./routes/api-tokens";
 import { auth } from "./routes/auth";
+import { customFields } from "./routes/custom-fields";
 import { customers } from "./routes/customers";
 import { dashboard } from "./routes/dashboard";
 import { deviceSessions } from "./routes/device-sessions";
@@ -170,6 +171,7 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.route("/api/v1/einvoices", einvoices);
   app.route("/api/v1/quotes", quotes);
   app.route("/api/v1/customers", customers);
+  app.route("/api/v1/custom-fields", customFields);
   app.route("/api/v1/products", products);
   app.route("/api/v1/expenses", expenses);
   app.route("/api/v1/exchange-rate", exchangeRate);

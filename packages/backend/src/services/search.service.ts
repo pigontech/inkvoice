@@ -1,4 +1,5 @@
 import { getDb } from "../database/connection";
+import { searchFields } from "./custom-fields.service";
 
 export type SearchKind = "invoice" | "customer" | "product";
 
@@ -70,6 +71,15 @@ export function search(
     )
     .all(...params, limit) as { kind: SearchKind; id: string; snippet: string; rank: number }[];
 
+  // The index doesn't have the custom fields, so their hits follow, after the others.
+  const found = new Set(rows.map((row) => row.id));
+  for (const kind of ["invoice", "customer"] as const) {
+    if (options.kind && options.kind !== kind) continue;
+    if (options.kinds && !options.kinds.includes(kind)) continue;
+    for (const { id, value } of searchFields(kind, trimmed, limit)) {
+      if (!found.has(id) && rows.length < limit) rows.push({ kind, id, snippet: value, rank: 0 });
+    }
+  }
   if (rows.length === 0) return [];
 
   // Resolve titles by joining each id back to its source table.
