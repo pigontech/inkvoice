@@ -61,6 +61,15 @@ covers all of it.
 What was written off on an invoice comes off all of its lines in the same share.
 The lines of a credit note come off when it counts on the dashboard, see below.
 
+### Cash Flow
+
+Shows the money you can expect per month, for the current month and the ones after it:
+
+- **Outstanding invoices**: what is still open on the invoices due in that month
+- **Recurring invoices**: what your active [schedules](./recurring.md) will bill, in the month those invoices are due. With 30 days to pay, an invoice made on 20 January counts in February. A schedule whose template has no due date counts in the month its invoice is made
+
+Two amounts have no month, so they are shown above the chart and are not in the total: **Overdue receivables**, and **Open invoices without a due date**. The CSV has them on two lines below the months.
+
 ### By Currency
 
 Shows how much you invoiced in each currency and what that is in the reporting currency, see [Several currencies](#several-currencies).

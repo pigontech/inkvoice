@@ -283,9 +283,9 @@ reports.get("/cash-flow-forecast/csv", invoicesExport, (c) => {
     expected_recurring: number | null;
     total: number | null;
   };
-  // The past-due balance has no collection month, so it is one labelled line after the
-  // months, with Recurring and Total Expected left empty: the Total Expected column
-  // still adds up to the months alone.
+  // The balances that are past due or have no due date have no collection month, so each
+  // is one labelled line after the months, with Recurring and Total Expected left empty:
+  // the Total Expected column still adds up to the months alone.
   const rows: Row[] = [
     ...data.map(({ month, expected_invoiced, expected_recurring, total }) => ({
       month,
@@ -296,6 +296,12 @@ reports.get("/cash-flow-forecast/csv", invoicesExport, (c) => {
     {
       month: `Overdue before ${date} (not in Total Expected)`,
       expected_invoiced: data[0]?.overdue_receivables ?? 0,
+      expected_recurring: null,
+      total: null,
+    },
+    {
+      month: "Without a due date (not in Total Expected)",
+      expected_invoiced: data[0]?.undated_receivables ?? 0,
       expected_recurring: null,
       total: null,
     },

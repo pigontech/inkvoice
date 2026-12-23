@@ -1111,6 +1111,8 @@
     "tab_cash_flow": "Trésorerie",
     "overdue_receivables": "Créances échues",
     "overdue_receivables_description": "Soldes impayés après leur échéance. Ils sont exclus des prévisions mensuelles, car la date d’encaissement est inconnue.",
+    "undated_receivables": "Factures impayées sans date d’échéance",
+    "undated_receivables_description": "Elles sont exclues des prévisions mensuelles, car le mois d’encaissement est inconnu.",
     "expected_invoiced": "Factures impayées",
     "expected_recurring": "Factures récurrentes",
     "expected_total": "Total attendu",

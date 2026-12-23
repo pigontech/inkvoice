@@ -1111,6 +1111,8 @@
     "tab_cash_flow": "Flujo de caja",
     "overdue_receivables": "Cuentas por cobrar vencidas",
     "overdue_receivables_description": "Saldos pendientes después de su vencimiento. Se excluyen de la previsión mensual porque se desconoce la fecha de cobro.",
+    "undated_receivables": "Facturas pendientes sin fecha de vencimiento",
+    "undated_receivables_description": "Se excluyen de la previsión mensual porque se desconoce el mes de cobro.",
     "expected_invoiced": "Facturas pendientes",
     "expected_recurring": "Facturas recurrentes",
     "expected_total": "Total previsto",
