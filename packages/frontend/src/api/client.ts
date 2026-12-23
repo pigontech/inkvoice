@@ -1425,6 +1425,7 @@ export const api = {
         customer: { name: string; email: string };
         invoices: Array<{
           id: string;
+          type: string;
           invoice_number: string;
           status: string;
           total: number;
@@ -1432,8 +1433,12 @@ export const api = {
           currency: string;
           issue_date: string;
           due_date: string | null;
+          share_token: string | null;
+          message_count: number;
           files: CustomerFile[];
         }>;
+        stripe_enabled: boolean;
+        save_card_offered: boolean;
       };
     }>(`/public/portal/${token}`),
   portalFileUrl: (token: string, invoiceId: string, fileId: string) =>

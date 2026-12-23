@@ -2122,6 +2122,8 @@
     "portal_expired": "Ce lien de portail a expiré.",
     "download_year": "Télécharger l'année :",
     "ask_question": "Poser une question",
+    "messages_count": "Messages ({{count}})",
+    "messages_failed": "Les messages n'ont pas pu être chargés.",
     "no_comments": "Aucun message pour l'instant. Envoyez-en un et nous vous répondrons.",
     "comment_placeholder": "Écrivez un message…",
     "comment_failed": "Votre message n'a pas pu être envoyé. Veuillez réessayer.",

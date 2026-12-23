@@ -2122,6 +2122,8 @@
     "portal_expired": "This portal link has expired.",
     "download_year": "Download year:",
     "ask_question": "Ask",
+    "messages_count": "Messages ({{count}})",
+    "messages_failed": "The messages could not be loaded.",
     "no_comments": "No messages yet. Send one and we'll get back to you.",
     "comment_placeholder": "Write a message…",
     "comment_failed": "Your message could not be sent. Please try again.",

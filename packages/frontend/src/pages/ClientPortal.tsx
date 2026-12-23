@@ -1,14 +1,16 @@
 import { Download, FileText, MessageSquare } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { CustomerFiles } from "@/components/invoices/CustomerFiles";
+import { type InvoiceMessage, MessageList } from "@/components/invoices/MessageList";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTranslation } from "@/i18n";
 import type { CustomerFile } from "@/lib/invoice-files";
 import { getPortalPayHandler, payProblem, portalBalance } from "@/lib/portal-payment";
@@ -21,6 +23,7 @@ interface PortalCustomer {
 
 interface PortalInvoice {
   id: string;
+  type: string;
   invoice_number: string;
   status: string;
   total: number;
@@ -28,16 +31,14 @@ interface PortalInvoice {
   currency: string;
   issue_date: string;
   due_date: string | null;
+  /** Null while the invoice has no public link. */
+  share_token: string | null;
+  message_count: number;
   files: CustomerFile[];
 }
 
-interface PortalComment {
-  id: string;
-  author_type: string;
-  author_name: string;
-  body: string;
-  created_at: string;
-}
+/** From here on the table has room for 99.999.999,99, a long status and both buttons in German. */
+const WIDE = "(min-width: 1024px)";
 
 export default function ClientPortal() {
   const { t } = useTranslation();
@@ -46,15 +47,19 @@ export default function ClientPortal() {
   const [invoices, setInvoices] = useState<PortalInvoice[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[]>([]);
   const [stripeEnabled, setStripeEnabled] = useState(false);
+  const [saveCardOffered, setSaveCardOffered] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [payingId, setPayingId] = useState<string | null>(null);
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
-  const [commentsByInvoice, setCommentsByInvoice] = useState<Record<string, PortalComment[]>>({});
+  const [commentsByInvoice, setCommentsByInvoice] = useState<Record<string, InvoiceMessage[]>>({});
+  const [failedComments, setFailedComments] = useState<Record<string, boolean>>({});
   const [draftComment, setDraftComment] = useState<Record<string, string>>({});
   const [postingId, setPostingId] = useState<string | null>(null);
   const [removingMethodId, setRemovingMethodId] = useState<string | null>(null);
   const [removingMethod, setRemovingMethod] = useState(false);
+  // Only one of the two layouts is on the page, and what is open or half written is kept up here.
+  const wide = useMediaQuery(WIDE);
 
   useEffect(() => {
     if (!token) return;
@@ -69,7 +74,8 @@ export default function ClientPortal() {
         if (!cancelled) {
           setCustomer(res.data.customer);
           setInvoices(res.data.invoices);
-          setStripeEnabled(!!(res.data as any).stripe_enabled);
+          setStripeEnabled(!!res.data.stripe_enabled);
+          setSaveCardOffered(!!res.data.save_card_offered);
           setPaymentMethods(pmRes.data);
           setLoading(false);
         }
@@ -110,21 +116,24 @@ export default function ClientPortal() {
     return Array.from(yearSet).sort((a, b) => b - a);
   }, [invoices]);
 
-  const toggleComments = async (invoiceId: string) => {
+  const loadComments = async (invoiceId: string) => {
     if (!token) return;
+    setFailedComments((prev) => ({ ...prev, [invoiceId]: false }));
+    try {
+      const res = await api.getPortalInvoiceComments(token, invoiceId);
+      setCommentsByInvoice((prev) => ({ ...prev, [invoiceId]: res.data }));
+    } catch {
+      setFailedComments((prev) => ({ ...prev, [invoiceId]: true }));
+    }
+  };
+
+  const toggleComments = (invoiceId: string) => {
     if (openCommentsId === invoiceId) {
       setOpenCommentsId(null);
       return;
     }
     setOpenCommentsId(invoiceId);
-    if (!commentsByInvoice[invoiceId]) {
-      try {
-        const res = await api.getPortalInvoiceComments(token, invoiceId);
-        setCommentsByInvoice((prev) => ({ ...prev, [invoiceId]: res.data }));
-      } catch {
-        // Leave undefined; UI shows empty state.
-      }
-    }
+    if (!commentsByInvoice[invoiceId]) void loadComments(invoiceId);
   };
 
   const submitComment = async (invoiceId: string) => {
@@ -134,11 +143,17 @@ export default function ClientPortal() {
     setPostingId(invoiceId);
     try {
       const res = await api.postPortalInvoiceComment(token, invoiceId, body);
-      setCommentsByInvoice((prev) => ({
-        ...prev,
-        [invoiceId]: [...(prev[invoiceId] || []), res.data],
-      }));
       setDraftComment((prev) => ({ ...prev, [invoiceId]: "" }));
+      const earlier = commentsByInvoice[invoiceId];
+      if (earlier) {
+        setCommentsByInvoice((prev) => ({
+          ...prev,
+          [invoiceId]: [...(prev[invoiceId] ?? earlier), res.data],
+        }));
+      } else {
+        // The messages before it are not on the page yet.
+        await loadComments(invoiceId);
+      }
     } catch {
       toast.error(t("portal.comment_failed"));
     } finally {
@@ -190,6 +205,137 @@ export default function ClientPortal() {
     );
   }
 
+  const number = (inv: PortalInvoice, className?: string) => (
+    <>
+      {inv.share_token ? (
+        <Link
+          to={`/public/invoice/${inv.share_token}`}
+          className={cn(
+            "font-medium text-primary underline underline-offset-4 hover:no-underline",
+            className,
+          )}
+        >
+          {inv.invoice_number}
+        </Link>
+      ) : (
+        <span className={className}>{inv.invoice_number}</span>
+      )}
+      {inv.type === "credit_note" && (
+        <span className="block font-sans text-xs text-muted-foreground">
+          {t("public.credit_note")}
+        </span>
+      )}
+    </>
+  );
+
+  const status = (inv: PortalInvoice) => (
+    <StatusBadge status={inv.status}>{t(`invoices.status_${inv.status}`)}</StatusBadge>
+  );
+
+  const amounts = (inv: PortalInvoice) => {
+    const balance = portalBalance(inv);
+    return (
+      <>
+        {formatCurrency(inv.total, inv.currency)}
+        {balance !== null && balance !== inv.total && (
+          <span className="block text-xs font-normal text-muted-foreground">
+            {t("record_payment.balance_due", { amount: formatCurrency(balance, inv.currency) })}
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const askButton = (
+    inv: PortalInvoice,
+    look: { variant: "ghost" | "outline"; size: "sm" | "lg" },
+  ) => {
+    const count = commentsByInvoice[inv.id]?.length ?? inv.message_count ?? 0;
+    return (
+      <Button
+        {...look}
+        className={cn(look.size === "lg" && "h-11 px-4")}
+        onClick={() => toggleComments(inv.id)}
+        aria-expanded={openCommentsId === inv.id}
+        aria-controls={`comments-${inv.id}`}
+      >
+        <MessageSquare className="h-3.5 w-3.5" />
+        {count > 0
+          ? t("portal.messages_count", { count: String(count) })
+          : t("portal.ask_question")}
+      </Button>
+    );
+  };
+
+  const payButton = (inv: PortalInvoice, size: "sm" | "lg") =>
+    stripeEnabled &&
+    payHandler &&
+    (portalBalance(inv) ?? 0) > 0 && (
+      <Button
+        size={size}
+        className={cn(size === "lg" && "h-11 px-4")}
+        onClick={() => handlePay(inv)}
+        disabled={payingId === inv.id}
+      >
+        {payingId === inv.id ? t("public.redirecting") : t("portal.pay_now")}
+      </Button>
+    );
+
+  const files = (inv: PortalInvoice) =>
+    token && (
+      <CustomerFiles
+        files={inv.files}
+        url={(file) => api.portalFileUrl(token, inv.id, file.id)}
+        className="max-w-xl"
+      />
+    );
+
+  const thread = (inv: PortalInvoice) => {
+    const comments = commentsByInvoice[inv.id];
+    return (
+      <div className="max-w-2xl space-y-3">
+        {comments?.length ? (
+          <MessageList
+            messages={comments}
+            customerLabel={t("portal.you")}
+            staffLabel={t("portal.staff")}
+          />
+        ) : failedComments[inv.id] ? (
+          <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <span className="text-destructive">{t("portal.messages_failed")}</span>
+            <Button variant="outline" size="lg" onClick={() => loadComments(inv.id)}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t(comments ? "portal.no_comments" : "common.loading")}
+          </p>
+        )}
+        <div className="space-y-2">
+          <Textarea
+            rows={2}
+            value={draftComment[inv.id] || ""}
+            onChange={(e) => setDraftComment((prev) => ({ ...prev, [inv.id]: e.target.value }))}
+            placeholder={t("portal.comment_placeholder")}
+            aria-label={t("portal.comment_placeholder")}
+            maxLength={4000}
+          />
+          <div className="flex justify-end">
+            <Button
+              size={wide ? "sm" : "lg"}
+              className={cn(!wide && "h-11 px-4")}
+              onClick={() => submitComment(inv.id)}
+              disabled={postingId === inv.id || !(draftComment[inv.id] || "").trim()}
+            >
+              {postingId === inv.id ? t("common.saving") : t("portal.send")}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="flex items-center justify-between px-6 h-14 border-b bg-card">
@@ -199,7 +345,7 @@ export default function ClientPortal() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto py-8 px-4">
+      <main className="max-w-5xl mx-auto py-8 px-4">
         {customer && (
           <div className="mb-6">
             <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
@@ -208,11 +354,6 @@ export default function ClientPortal() {
             {customer.email && <p className="text-muted-foreground">{customer.email}</p>}
           </div>
         )}
-
-        <div className="mb-8">
-          <h2 className="text-lg font-semibold mb-3">{t("portal.saved_cards")}</h2>
-          <PaymentMethodList methods={paymentMethods} onRemove={(id) => setRemovingMethodId(id)} />
-        </div>
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{t("portal.view_invoices")}</h2>
@@ -223,7 +364,7 @@ export default function ClientPortal() {
                 <a
                   key={y}
                   href={api.portalYearZipUrl(token, y)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-mono hover:bg-accent transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-mono hover:bg-accent transition-colors max-sm:py-2.5"
                 >
                   <Download className="h-3 w-3" />
                   {y}
@@ -235,86 +376,47 @@ export default function ClientPortal() {
 
         {invoices.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">{t("portal.no_invoices")}</div>
-        ) : (
+        ) : wide ? (
           <div className="rounded-lg border bg-card overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/50">
-                  <th className="text-left px-4 py-3 font-medium">#</th>
-                  <th className="text-left px-4 py-3 font-medium">{t("invoices.issue_date")}</th>
-                  <th className="text-left px-4 py-3 font-medium">{t("invoices.due_date")}</th>
-                  <th className="text-left px-4 py-3 font-medium">{t("invoices.status")}</th>
-                  <th className="text-right px-4 py-3 font-medium">{t("common.total")}</th>
-                  <th className="text-right px-4 py-3 font-medium" />
+                  <th className="text-left px-3 py-3 font-medium">#</th>
+                  <th className="text-left px-3 py-3 font-medium">{t("invoices.issue_date")}</th>
+                  <th className="text-left px-3 py-3 font-medium">{t("invoices.due_date")}</th>
+                  <th className="text-left px-3 py-3 font-medium">{t("invoices.status")}</th>
+                  <th className="text-right px-3 py-3 font-medium">{t("common.total")}</th>
+                  <th className="text-right px-3 py-3 font-medium" />
                 </tr>
               </thead>
               <tbody>
                 {invoices.map((inv) => {
                   const open = openCommentsId === inv.id;
-                  const comments = commentsByInvoice[inv.id] || [];
-                  const balance = portalBalance(inv);
                   return (
                     <Fragment key={inv.id}>
                       <tr className={cn("last:border-b-0", inv.files.length === 0 && "border-b")}>
-                        <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">
-                          {inv.invoice_number}
+                        <td className="px-3 py-3 font-mono text-xs whitespace-nowrap">
+                          {number(inv)}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           {formatDate(inv.issue_date)}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           {inv.due_date ? formatDate(inv.due_date) : "-"}
                         </td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={inv.status}>
-                            {t(`invoices.status_${inv.status}`)}
-                          </StatusBadge>
-                        </td>
-                        <td className="px-4 py-3 text-right font-medium">
-                          {formatCurrency(inv.total, inv.currency)}
-                          {balance !== null && balance !== inv.total && (
-                            <span className="block text-xs font-normal text-muted-foreground">
-                              {t("record_payment.balance_due", {
-                                amount: formatCurrency(balance, inv.currency),
-                              })}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-3 py-3">{status(inv)}</td>
+                        <td className="px-3 py-3 text-right font-medium">{amounts(inv)}</td>
+                        <td className="px-3 py-3 text-right">
                           <div className="inline-flex items-center gap-2 justify-end">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => toggleComments(inv.id)}
-                              aria-expanded={open}
-                              aria-controls={`comments-${inv.id}`}
-                            >
-                              <MessageSquare className="h-3.5 w-3.5" />
-                              {comments.length > 0 ? comments.length : t("portal.ask_question")}
-                            </Button>
-                            {stripeEnabled && payHandler && balance !== null && balance > 0 && (
-                              <Button
-                                size="sm"
-                                onClick={() => handlePay(inv)}
-                                disabled={payingId === inv.id}
-                              >
-                                {payingId === inv.id
-                                  ? t("public.redirecting")
-                                  : t("portal.pay_now")}
-                              </Button>
-                            )}
+                            {askButton(inv, { variant: "ghost", size: "sm" })}
+                            {payButton(inv, "sm")}
                           </div>
                         </td>
                       </tr>
-                      {token && inv.files.length > 0 && (
+                      {inv.files.length > 0 && (
                         <tr className="border-b last:border-b-0">
-                          <td colSpan={6} className="px-4 pb-4">
-                            {/* The table scrolls sideways on a phone; the files stay in view. */}
-                            <CustomerFiles
-                              files={inv.files}
-                              url={(file) => api.portalFileUrl(token, inv.id, file.id)}
-                              className="sticky left-4 w-[calc(100vw-4rem)] max-w-xl"
-                            />
+                          <td colSpan={6} className="px-3 pb-4">
+                            {files(inv)}
                           </td>
                         </tr>
                       )}
@@ -323,68 +425,8 @@ export default function ClientPortal() {
                           id={`comments-${inv.id}`}
                           className="bg-muted/30 border-b last:border-b-0"
                         >
-                          <td colSpan={6} className="px-4 py-4">
-                            <div className="space-y-3 max-w-2xl">
-                              {comments.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                  {t("portal.no_comments")}
-                                </p>
-                              ) : (
-                                <ul className="space-y-2">
-                                  {comments.map((c) => (
-                                    <li
-                                      key={c.id}
-                                      className={`rounded-md p-3 text-sm ${
-                                        c.author_type === "staff"
-                                          ? "bg-primary/5 border border-primary/20"
-                                          : "bg-card border"
-                                      }`}
-                                    >
-                                      <div className="flex items-center justify-between mb-1">
-                                        <span className="text-xs font-medium">
-                                          {c.author_name}
-                                          <span className="text-muted-foreground ml-1.5">
-                                            ·{" "}
-                                            {c.author_type === "staff"
-                                              ? t("portal.staff")
-                                              : t("portal.you")}
-                                          </span>
-                                        </span>
-                                        <span className="text-xs text-muted-foreground">
-                                          {formatDate(c.created_at)}
-                                        </span>
-                                      </div>
-                                      <p className="whitespace-pre-wrap">{c.body}</p>
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                              <div className="space-y-2">
-                                <Textarea
-                                  rows={2}
-                                  value={draftComment[inv.id] || ""}
-                                  onChange={(e) =>
-                                    setDraftComment((prev) => ({
-                                      ...prev,
-                                      [inv.id]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder={t("portal.comment_placeholder")}
-                                  maxLength={4000}
-                                />
-                                <div className="flex justify-end">
-                                  <Button
-                                    size="sm"
-                                    onClick={() => submitComment(inv.id)}
-                                    disabled={
-                                      postingId === inv.id || !(draftComment[inv.id] || "").trim()
-                                    }
-                                  >
-                                    {postingId === inv.id ? t("common.saving") : t("portal.send")}
-                                  </Button>
-                                </div>
-                              </div>
-                            </div>
+                          <td colSpan={6} className="px-3 py-4">
+                            {thread(inv)}
                           </td>
                         </tr>
                       )}
@@ -393,6 +435,48 @@ export default function ClientPortal() {
                 })}
               </tbody>
             </table>
+          </div>
+        ) : (
+          <ul
+            aria-label={t("portal.view_invoices")}
+            className="divide-y divide-border rounded-lg border bg-card"
+          >
+            {invoices.map((inv) => (
+              <li key={inv.id} className="space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                  <div className="font-mono text-sm">
+                    {number(inv, "-my-2.5 inline-block py-2.5 [overflow-wrap:anywhere]")}
+                  </div>
+                  {status(inv)}
+                </div>
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 text-sm">
+                  <p className="text-muted-foreground">
+                    {t(inv.due_date ? "invoices.due_date" : "invoices.issue_date")}
+                    <span className="block text-foreground">
+                      {formatDate(inv.due_date ?? inv.issue_date)}
+                    </span>
+                  </p>
+                  <p className="ml-auto text-right text-base font-medium">{amounts(inv)}</p>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2 *:grow sm:*:grow-0">
+                  {payButton(inv, "lg")}
+                  {askButton(inv, { variant: "outline", size: "lg" })}
+                </div>
+                {files(inv)}
+                {openCommentsId === inv.id && <div id={`comments-${inv.id}`}>{thread(inv)}</div>}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Without a saved card, only where the customer can save one. */}
+        {(paymentMethods.length > 0 || saveCardOffered) && (
+          <div className="mt-8">
+            <h2 className="text-lg font-semibold mb-3">{t("portal.saved_cards")}</h2>
+            <PaymentMethodList
+              methods={paymentMethods}
+              onRemove={(id) => setRemovingMethodId(id)}
+            />
           </div>
         )}
       </main>

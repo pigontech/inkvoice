@@ -2122,6 +2122,8 @@
     "portal_expired": "Dieser Portal-Link ist abgelaufen.",
     "download_year": "Jahr herunterladen:",
     "ask_question": "Frage stellen",
+    "messages_count": "Nachrichten ({{count}})",
+    "messages_failed": "Die Nachrichten konnten nicht geladen werden.",
     "no_comments": "Noch keine Nachrichten. Schreiben Sie uns, wir melden uns bei Ihnen.",
     "comment_placeholder": "Nachricht schreiben…",
     "comment_failed": "Ihre Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",

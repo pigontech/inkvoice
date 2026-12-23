@@ -573,9 +573,52 @@ GET /api/v1/public/invoices/:shareToken/attachments/:attachmentId   (20 a minute
 ```
 
 Without sign-in, for as long as the share link works: the files with `for_customer: true`, each with
-`id`, `file_name`, `content_type` and `size`, and one of them as a download. In the customer portal,
-each invoice of `GET /api/v1/public/portal/:token` lists them as `files`, and
-`GET /api/v1/public/portal/:token/invoices/:invoiceId/attachments/:attachmentId` downloads one.
+`id`, `file_name`, `content_type` and `size`, and one of them as a download. In the
+[customer portal](#customer-portal), each invoice lists them as `files`.
+
+## Customer Portal
+
+```
+GET /api/v1/public/portal/:token
+```
+
+Without sign-in, for as long as the portal link works: the customer's `name` and `email`, and every
+invoice and credit note that is not a draft and not in the trash, newest first.
+
+```json
+{
+  "success": true,
+  "data": {
+    "customer": { "name": "Harbor & Pine Ltd", "email": "emma@harborpine.example" },
+    "invoices": [
+      {
+        "id": "5c1d...",
+        "type": "invoice",
+        "invoice_number": "INV-0049",
+        "status": "partially_paid",
+        "total": 1450,
+        "open_amount": 950,
+        "currency": "EUR",
+        "issue_date": "2026-11-26",
+        "due_date": "2026-12-26",
+        "share_token": "9b27...",
+        "message_count": 2,
+        "files": []
+      }
+    ],
+    "stripe_enabled": false,
+    "save_card_offered": true
+  }
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `type` | `invoice` or `credit_note` |
+| `share_token` | For the page of the invoice, `/public/invoice/:shareToken`, and the routes under `/api/v1/public/invoices/:shareToken`. `null` while the invoice has no working link: it was never shared, sharing was stopped, or it is voided |
+| `message_count` | How many messages the customer and you have written about this invoice |
+| `files` | The files for the customer, also only while the link works. `GET /api/v1/public/portal/:token/invoices/:invoiceId/attachments/:attachmentId` downloads one |
+| `save_card_offered` | Whether the customer can save a card while paying |
 
 ## Duplicate
 

@@ -506,15 +506,17 @@ publicRoutes.get("/portal/:token", (c) => {
   // Get all non-draft, non-deleted invoices for this customer
   const rows = db
     .query(
-      `SELECT i.id, i.invoice_number, i.status, i.total, i.amount_paid,
+      `SELECT i.id, i.type, i.invoice_number, i.status, i.total, i.amount_paid,
               ${OPEN_AMOUNT} AS open_amount, i.currency, i.issue_date, i.due_date,
-              i.is_published
+              i.is_published, i.share_token,
+              (SELECT COUNT(*) FROM invoice_comments m WHERE m.invoice_id = i.id) AS message_count
        FROM invoices i
        WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status != 'draft'
        ORDER BY i.issue_date DESC`,
     )
     .all(portalToken.customer_id) as Array<{
     id: string;
+    type: string;
     invoice_number: string;
     status: InvoiceStatus;
     total: number;
@@ -524,14 +526,18 @@ publicRoutes.get("/portal/:token", (c) => {
     issue_date: string;
     due_date: string | null;
     is_published: number;
+    share_token: string | null;
+    message_count: number;
   }>;
-  const invoices = rows.map(({ amount_paid, is_published, ...invoice }) => ({
-    ...invoice,
-    status: statusForCustomer({ ...invoice, amount_paid }),
-    files: hasPublicFiles({ status: invoice.status, is_published })
-      ? listCustomerFiles(invoice.id)
-      : [],
-  }));
+  const invoices = rows.map(({ amount_paid, is_published, share_token, ...invoice }) => {
+    const linked = hasPublicLink({ status: invoice.status, is_published });
+    return {
+      ...invoice,
+      status: statusForCustomer({ ...invoice, amount_paid }),
+      share_token: linked ? share_token : null,
+      files: linked ? listCustomerFiles(invoice.id) : [],
+    };
+  });
 
   // Whether an online "Pay now" session can be offered for these invoices.
   let stripeEnabled = false;
@@ -547,6 +553,9 @@ publicRoutes.get("/portal/:token", (c) => {
       customer: { name: customer.name, email: customer.email },
       invoices,
       stripe_enabled: stripeEnabled,
+      // A card is saved while paying, here or on the page of an invoice.
+      save_card_offered:
+        stripeEnabled || listEnabledGatewayMeta().some((gateway) => gateway.id === "stripe"),
     },
   });
 });
@@ -653,8 +662,8 @@ publicRoutes.get("/portal/:token/invoices.zip", async (c) => {
   });
 });
 
-/** The portal gives an invoice's files while its public link does: published, and not voided. */
-function hasPublicFiles(invoice: { status: string; is_published: number }): boolean {
+/** Whether an invoice's public link works: published, and not voided. Its files go with it. */
+function hasPublicLink(invoice: { status: string; is_published: number }): boolean {
   return invoice.is_published === 1 && invoiceService.SHAREABLE_STATUSES.includes(invoice.status);
 }
 
@@ -669,7 +678,7 @@ publicRoutes.get(
     }
     const invoice = invoiceService.getInvoice(invoiceId);
     const file =
-      invoice?.customer_id === customer.id && !invoice.deleted_at && hasPublicFiles(invoice)
+      invoice?.customer_id === customer.id && !invoice.deleted_at && hasPublicLink(invoice)
         ? getAttachmentContent(invoiceId, attachmentId, { forCustomer: true })
         : null;
     if (!file) return c.json({ success: false, error: "File not found" }, 404);

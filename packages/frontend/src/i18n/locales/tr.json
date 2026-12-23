@@ -2122,6 +2122,8 @@
     "portal_expired": "Bu portal bağlantısının süresi dolmuş.",
     "download_year": "Yılı indir:",
     "ask_question": "Soru sor",
+    "messages_count": "Mesajlar ({{count}})",
+    "messages_failed": "Mesajlar yüklenemedi.",
     "no_comments": "Henüz mesaj yok. Bir tane gönderin, size geri döneriz.",
     "comment_placeholder": "Bir mesaj yazın…",
     "comment_failed": "Mesajınız gönderilemedi. Lütfen tekrar deneyin.",

@@ -48,7 +48,7 @@ export function PaymentMethodList({ methods, onRemove, readOnly = false }: Payme
           <div className="flex items-center gap-2 min-w-0">
             <CreditCard className="h-4 w-4 text-muted-foreground shrink-0" />
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-sm font-medium truncate">
+              <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
                 {m.method_type === "sepa_debit"
                   ? t("portal.sepa_line", { last4: m.last4 || "----" })
                   : t("portal.card_line", {
@@ -69,6 +69,7 @@ export function PaymentMethodList({ methods, onRemove, readOnly = false }: Payme
             <Button
               size="icon-sm"
               variant="ghost"
+              className="max-sm:size-11"
               onClick={() => onRemove(m.id)}
               aria-label={t("portal.remove_card")}
             >
