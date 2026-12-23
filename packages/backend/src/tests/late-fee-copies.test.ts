@@ -1,5 +1,6 @@
 // A late fee is for paying one invoice late, so it stays on that invoice: the
-// invoices a schedule makes from it, a duplicate and the forecast are without it.
+// invoices a schedule makes from it, a duplicate, a quote and the forecast are
+// without it.
 import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
@@ -14,6 +15,7 @@ import {
   markSent,
 } from "../services/invoice.service";
 import { applyLateFees } from "../services/late-fee.service";
+import { createQuoteFromInvoice } from "../services/quote.service";
 import { createRecurring, generateInvoice } from "../services/recurring.service";
 import { getCashFlowForecast } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
@@ -114,6 +116,15 @@ describe("an invoice with two late fees", () => {
     const copy = duplicateInvoice(lateInvoice())!;
     expect(lines(copy.id)).toEqual([["Retainer", 1000]]);
     expect(copy.total).toBe(1200);
+  });
+
+  test("a quote made from the invoice is without them", () => {
+    const quote = createQuoteFromInvoice(lateInvoice());
+    if (!quote.success) throw new Error(quote.error);
+    expect(quote.data.items.map((i) => [i.description, i.line_total])).toEqual([
+      ["Retainer", 1000],
+    ]);
+    expect(quote.data.total).toBe(1200);
   });
 
   test("a fee someone entered as a line is copied like any other", () => {
