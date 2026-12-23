@@ -84,7 +84,8 @@ turns it on under **Settings → Plugins**; it then adds **Bank import** to the 
 - Tick **Email a confirmation to each customer** to send every customer whose
   payment was recorded a [payment confirmation](./payments.md#payment-confirmations).
 - Importing the same file again records nothing twice.
-- Needs the permission to edit invoices. Files can be up to 5 MB.
+- Needs the permission to edit invoices. A scoped API token needs `invoices:write`
+  next to `plugins:camt-import:write`. Files can be up to 5 MB.
 
 ## Planned plugins
 

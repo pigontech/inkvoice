@@ -402,6 +402,48 @@ describe("the import route", () => {
     expect(body.data.rows[0].status).toBe("paid");
   });
 
+  test("a scoped API token also needs invoices:write", async () => {
+    const inv = newInvoice();
+    const upload = async (scopes: string[], amt: string) => {
+      const created = await app.request("/api/v1/api-tokens", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: scopes.join(" "), scopes }),
+      });
+      const bearer = ((await created.json()) as any).data.token;
+      const xml = document(txn({ e2e: inv.invoice_number, amt, ccy: "USD", val: "20261215" }));
+      const form = new FormData();
+      form.append("file", new File([xml], "statement.xml", { type: "application/xml" }));
+      const res = await app.request("/api/v1/plugins/camt-import/import", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${bearer}` },
+        body: form,
+      });
+      return { status: res.status, body: (await res.json()) as any };
+    };
+
+    // Without it a token neither learns what is open nor records a payment.
+    for (const scopes of [
+      ["plugins:camt-import:write"],
+      ["plugins:camt-import:write", "invoices:read"],
+    ]) {
+      for (const amt of ["1", "100"]) {
+        const refused = await upload(scopes, amt);
+        expect(refused.status).toBe(403);
+        expect(refused.body).toEqual({
+          success: false,
+          error: "API token is missing the 'invoices:write' scope",
+        });
+      }
+    }
+    expect(paymentsFor(inv.id)).toHaveLength(0);
+
+    const both = await upload(["plugins:camt-import:write", "invoices:write"], "100");
+    expect(both.status).toBe(200);
+    expect(both.body.data.rows[0].status).toBe("paid");
+    expect(paymentsFor(inv.id)).toHaveLength(1);
+  });
+
   test("a file that is not a statement answers 400", async () => {
     const form = new FormData();
     form.append("file", new File(["<html></html>"], "notes.xml", { type: "application/xml" }));
