@@ -929,6 +929,17 @@ invoices.post("/:id/send", requirePermission("invoices", "publish"), async (c) =
       result.status,
     );
   }
+  // Every time it goes out, so that the log has the last one too.
+  const id = c.req.param("id");
+  const by = signedIn(c);
+  logActivity({
+    user_id: by.id,
+    user_name: by.name,
+    action: "sent",
+    resource_type: "invoice",
+    resource_id: id,
+    metadata: { invoice_number: invoiceService.getInvoice(id)?.invoice_number },
+  });
   return c.json({ success: true, data: { message: "Invoice sent" } });
 });
 

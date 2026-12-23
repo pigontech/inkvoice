@@ -567,6 +567,14 @@ export default function InvoiceView({ onBack }: Props) {
                     </span>
                   </DropdownMenuItem>
                 )}
+                {/* Sent before: the customer asks for it again, or lost it. */}
+                {["partially_paid", "overdue"].includes(invoice.status) &&
+                  invoice.type !== "credit_note" &&
+                  can("invoices", "publish") && (
+                    <DropdownMenuItem onClick={() => setSendDialogOpen(true)}>
+                      <Send className="h-4 w-4 mr-2" /> {t("invoices.send")}
+                    </DropdownMenuItem>
+                  )}
                 {can("invoices", "create") && (
                   <DropdownMenuItem onClick={handleDuplicate}>
                     <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}

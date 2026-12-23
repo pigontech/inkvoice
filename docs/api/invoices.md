@@ -402,7 +402,8 @@ POST /api/v1/invoices/:id/send
 ```
 
 Sends the invoice to the customer via email. Requires SMTP configuration. A draft gets its
-number and is published first.
+number and is published first. An invoice that went out before can be sent again and keeps its status,
+and every email is in the activity log.
 
 **Request Body (all optional):**
 

@@ -5,6 +5,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { setFallbackMailSender } from "../services/email.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-activity-logging.db";
@@ -210,6 +211,47 @@ describe("activity logging for invoices, settings and e-invoices", () => {
     later(61);
     await authedJson("PUT", path, { ...body, notes: "ABCD" });
     expect(await actions()).toEqual(["created", "updated", "updated"]);
+  });
+
+  test("an overdue invoice emailed again, which changes nothing else", async () => {
+    const { id, path } = await newInvoice({ due_date: "2026-06-21" });
+    await authedJson("POST", `${path}/mark-sent`);
+    await authedJson("POST", `${path}/publish`);
+    await authedJson("POST", `${path}/payments`, { amount: 40, method: "cash" });
+    const db = getDb();
+    db.run("UPDATE invoices SET status = 'overdue' WHERE id = ?", [id]);
+    db.run(
+      `INSERT INTO reminder_rules (id, name, days_offset, type, email_subject, email_body, is_active)
+       VALUES ('two', 'Two days late', 2, 'after_due', 'Late', 'Please pay', 1)`,
+    );
+    db.run("INSERT INTO reminder_log (invoice_id, rule_id) VALUES (?, 'two')", [id]);
+    later();
+    const stored = () => [
+      db.query("SELECT * FROM invoices WHERE id = ?").get(id),
+      db.query("SELECT * FROM reminder_log WHERE invoice_id = ?").all(id),
+      db.query("SELECT * FROM payments WHERE invoice_id = ?").all(id),
+    ];
+    const before = stored();
+    const sent: string[] = [];
+    setFallbackMailSender({
+      isAvailable: async () => true,
+      send: async ({ to }) => {
+        sent.push(to);
+        return { success: true };
+      },
+    });
+    try {
+      const res = await authedJson("POST", `${path}/send`, { to: "billing@log.test" });
+      expect(res.status).toBe(200);
+    } finally {
+      setFallbackMailSender(null);
+    }
+    expect(sent).toEqual(["billing@log.test"]);
+    expect(stored()).toEqual(before);
+    expect((await documentLog("invoice", id)).at(-1)).toMatchObject({
+      action: "sent",
+      user_name: "admin",
+    });
   });
 
   test("a new credit note", async () => {
