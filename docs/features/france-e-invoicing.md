@@ -24,8 +24,8 @@ Cloud. A managed delivery path through Qonto, an approved platform, is planned f
 Inkvoice Cloud; this page will say when it is available.
 
 Until then, Inkvoice produces the Factur-X hybrid PDF (PDF/A-3 with the EN 16931 XML
-inside) and you deliver it yourself, for example by uploading it to the PA you already
-use.
+inside), but French platforms also check rules of their own, and Inkvoice does not cover
+all of them yet. Ask your platform before you rely on the file.
 
 ## Factur-X output
 

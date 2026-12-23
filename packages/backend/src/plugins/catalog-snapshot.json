@@ -72,7 +72,7 @@
       "id": "france",
       "name": "France Managed Delivery",
       "tagline": "Delivery of French e-invoices through an approved platform (planned).",
-      "description": "Planned: delivery of French e-invoices through an approved platform\n(plateforme agréée) connected to Inkvoice Cloud. It is not available yet, and\nenabling the plugin does not send anything over the French network.\n\nFactur-X output (EN 16931 profile), SIREN and SIRET fields on customers and\nthe franchise en base exemption are built into the self-hosted app today.\nUntil delivery is ready, you can download the Factur-X and upload it to the\napproved platform you use.\n",
+      "description": "Planned: delivery of French e-invoices through an approved platform\n(plateforme agréée) connected to Inkvoice Cloud. It is not available yet, and\nenabling the plugin does not send anything over the French network.\n\nFactur-X output (EN 16931 profile), SIREN and SIRET fields on customers and\nthe franchise en base exemption are built into the self-hosted app today.\nApproved platforms also check rules of their own for France, and Inkvoice does\nnot cover all of them yet. Ask your platform before you rely on the file.\n",
       "category": "compliance",
       "status": "available",
       "availability": "cloud",
