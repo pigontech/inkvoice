@@ -70,6 +70,8 @@ export interface Invoice {
   last_viewed_at: string | null;
   is_published: number;
   locale: string | null;
+  /** The language it went out in, 'none' when that was before documents had one; null until then. */
+  issued_locale: string | null;
   template_id: string | null;
   /** The customer's addresses picked for this invoice; null means the main one. */
   email_to: string | null;

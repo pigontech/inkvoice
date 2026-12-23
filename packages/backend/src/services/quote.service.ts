@@ -431,7 +431,7 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
        subtotal = ?, tax_total = ?, discount_type = ?, discount_value = ?,
        discount_amount = ?, total = ?, notes = ?,
        currency = ?, locale = ?, template_id = ?, prices_include_tax = ?,
-       updated_at = datetime('now') WHERE id = ?`,
+       issued_locale = NULL, updated_at = datetime('now') WHERE id = ?`,
       [
         quoteNumber,
         data.customer_id,

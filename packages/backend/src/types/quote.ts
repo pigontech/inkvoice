@@ -22,6 +22,8 @@ export interface Quote {
   is_published: number;
   converted_invoice_id: string | null;
   locale: string | null;
+  /** The language it went out in, 'none' when that was before documents had one; null until then. */
+  issued_locale: string | null;
   template_id: string | null;
   /** Entered prices include tax; lines are stored net (as on invoices). */
   prices_include_tax: number;

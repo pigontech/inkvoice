@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 58", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(58);
+  test("migrations reach version 59", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(59);
   });
 
   describe("version 54", () => {
@@ -528,6 +528,51 @@ describe("schema migration runner", () => {
     expect(db.query("SELECT * FROM invoices ORDER BY id").all()).toEqual(
       before.map((row) => ({ ...row, ...none })),
     );
+  });
+
+  test("version 59 marks what went out before, and writes the language of what goes out after", () => {
+    runWith(db, () => runMigrations());
+    for (const table of ["invoices", "quotes"]) {
+      for (const event of ["insert", "update"]) {
+        db.exec(`DROP TRIGGER ${table}_issued_locale_${event}`);
+      }
+      db.exec(`ALTER TABLE ${table} DROP COLUMN issued_locale`);
+    }
+    db.exec(`
+      DELETE FROM schema_migrations WHERE version >= 59;
+      INSERT INTO customers (id, name, language) VALUES ('de', 'Kunde', 'de-DE'), ('any', 'Customer', NULL);
+      INSERT INTO settings (key, value) VALUES ('locale', 'fr-FR')
+        ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date, status) VALUES
+        ('sent', 'INV-1', 'de', '2026-12-01', 'sent'), ('draft', 'INV-2', 'de', '2026-12-01', 'draft');
+      INSERT INTO quotes (id, quote_number, customer_id, issue_date, status, is_published) VALUES
+        ('sent', 'Q-1', 'de', '2026-12-01', 'accepted', 0),
+        ('public', 'Q-2', 'de', '2026-12-01', 'draft', 1),
+        ('draft', 'Q-3', 'de', '2026-12-01', 'draft', 0);
+    `);
+    runWith(db, () => runMigrations());
+    const languages = (table: string) =>
+      Object.fromEntries(db.query(`SELECT id, issued_locale FROM ${table} ORDER BY id`).values());
+    expect(languages("invoices")).toEqual({ draft: null, sent: "none" });
+    expect(languages("quotes")).toEqual({ draft: null, public: "none", sent: "none" });
+
+    // Imported as sent, a draft that is sent, and one with a language of its own.
+    db.exec(`
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date, status, locale) VALUES
+        ('import', 'INV-3', 'any', '2026-12-01', 'paid', NULL),
+        ('own', 'INV-4', 'de', '2026-12-01', 'draft', 'es-ES');
+      UPDATE invoices SET status = 'sent' WHERE id IN ('draft', 'own', 'sent');
+      UPDATE quotes SET is_published = 1 WHERE id = 'draft';
+      UPDATE customers SET language = 'tr-TR';
+      UPDATE invoices SET status = 'paid';
+    `);
+    expect(languages("invoices")).toEqual({
+      draft: "de-DE",
+      import: "fr-FR",
+      own: "es-ES",
+      sent: "none",
+    });
+    expect(languages("quotes")).toEqual({ draft: "de-DE", public: "none", sent: "none" });
   });
 
   test("version 57 marks the late fees invoices got, not a line someone entered", () => {

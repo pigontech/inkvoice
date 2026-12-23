@@ -1780,6 +1780,52 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoices", "tax_rounding", "TEXT NOT NULL DEFAULT 'line'");
     },
   },
+  {
+    version: 59,
+    name: "language_of_issued_documents",
+    up: (db) => {
+      // The language a document went out in, so it stays the same when the
+      // customer's or the workspace's changes later. NULL until then. 'none'
+      // is for what went out before documents had a language: it keeps the
+      // words of its template (see documentLocale).
+      for (const table of ["invoices", "quotes"]) {
+        addColumnIfMissing(db, table, "issued_locale", "TEXT");
+      }
+      db.exec(`
+        UPDATE invoices SET issued_locale = 'none' WHERE status <> 'draft' AND issued_locale IS NULL;
+        UPDATE quotes SET issued_locale = 'none'
+        WHERE (status <> 'draft' OR is_published = 1) AND issued_locale IS NULL;
+      `);
+
+      // Triggers, because documents go out in many places: sending, marking,
+      // publishing, an answered quote, every import.
+      const issued = {
+        invoices: { when: "NEW.status <> 'draft'", columns: "status" },
+        quotes: {
+          when: "(NEW.status <> 'draft' OR NEW.is_published = 1)",
+          columns: "status, is_published, issued_locale",
+        },
+      };
+      for (const [table, { when, columns }] of Object.entries(issued)) {
+        for (const [name, event] of [
+          ["insert", "INSERT"],
+          ["update", `UPDATE OF ${columns}`],
+        ]) {
+          db.exec(`
+            CREATE TRIGGER IF NOT EXISTS ${table}_issued_locale_${name} AFTER ${event} ON ${table}
+            WHEN NEW.issued_locale IS NULL AND ${when} BEGIN
+              UPDATE ${table} SET issued_locale = COALESCE(
+                NULLIF(NEW.locale, ''),
+                (SELECT NULLIF(language, '') FROM customers WHERE id = NEW.customer_id),
+                (SELECT NULLIF(value, '') FROM settings WHERE key = 'locale'),
+                'en-US'
+              ) WHERE id = NEW.id;
+            END;
+          `);
+        }
+      }
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
