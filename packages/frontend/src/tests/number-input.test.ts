@@ -17,6 +17,14 @@ describe("formatForDisplay", () => {
     expect(formatForDisplay(9.9754, undefined, 3)).toBe("9.975");
   });
 
+  test("both show at least the one and at most the other", () => {
+    expect(formatForDisplay(19, 2, 6)).toBe("19.00");
+    expect(formatForDisplay(5.5, 2, 6)).toBe("5.50");
+    expect(formatForDisplay(0.025, 2, 6)).toBe("0.025");
+    expect(formatForDisplay(14.9714, 2, 6)).toBe("14.9714");
+    expect(formatForDisplay(1200, undefined, 0)).toBe("1200");
+  });
+
   test("an empty value stays empty", () => {
     expect(formatForDisplay("", undefined, 3)).toBe("");
     expect(formatForDisplay(null, 2)).toBe("");

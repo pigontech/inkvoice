@@ -381,6 +381,17 @@ describe("XML", () => {
     expect(asked(119)).toEqual([fully, fully, fully, []]);
   });
 
+  test("PEPPOL BIS and FatturaPA keep a unit price's decimals: 1,000 x 0.025 is 25.00", () => {
+    const data = invoice({ items: [line({ quantity: 1000, unit_price: 0.025, line_total: 25 })] });
+    expect(new UblPeppolProfile().generateXml(data)).toContain(
+      '<cbc:PriceAmount currencyID="EUR">0.025</cbc:PriceAmount>',
+    );
+    expect(new FatturaPaProfile().generateXml(data)).toContain(
+      "<PrezzoUnitario>0.025</PrezzoUnitario>",
+    );
+    expect(new UblPeppolProfile().generateXml(invoice())).toContain(">100.00</cbc:PriceAmount>");
+  });
+
   test("PEPPOL BIS and FatturaPA without a discount have no discount element", () => {
     expect(new UblPeppolProfile().generateXml(invoice())).not.toContain("<cac:AllowanceCharge>");
     expect(new FatturaPaProfile().generateXml(invoice())).not.toContain("<ScontoMaggiorazione>");
