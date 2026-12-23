@@ -4,7 +4,8 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
-import { createInvoice, listInvoices, markSent } from "../services/invoice.service";
+import { createInvoice, getInvoice, listInvoices, markSent } from "../services/invoice.service";
+import { convertQuoteToInvoices, createQuote } from "../services/quote.service";
 import { getAllSettings, updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -135,5 +136,58 @@ describe("late fee engine (fixed, monthly)", () => {
 
     const second = listAll().items.find((i) => i.id === inv.id)!;
     expect(second.total).toBe(120);
+  });
+});
+
+describe("late fee on the amounts of a sent invoice", () => {
+  const amounts = (id: string) => {
+    const inv = getInvoice(id)!;
+    return [inv.subtotal, inv.discount_amount, inv.tax_total, inv.total];
+  };
+
+  beforeAll(() => {
+    updateSettings({
+      late_fee_enabled: "true",
+      late_fee_type: "fixed",
+      late_fee_value: "5",
+      late_fee_grace_days: "0",
+      late_fee_frequency: "once",
+    });
+  });
+
+  test("a last instalment keeps the odd cent of its tax", () => {
+    const quote = createQuote({
+      customer_id: createCustomer({ name: "Zeta" }).id,
+      issue_date: dueDaysAgo(10),
+      items: [{ description: "Work", quantity: 1, unit_price: 100, tax_rate: 20 }],
+    });
+    const res = convertQuoteToInvoices(
+      quote.id,
+      [33.33, 33.33, 33.34].map((value) => ({ value, unit: "percent", due_offset_days: 0 })),
+    );
+    if (!res.success) throw new Error(res.error);
+    const { id } = res.data.invoices[2];
+    markSent(id);
+    getDb().run("UPDATE invoices SET due_date = ? WHERE id = ?", [dueDaysAgo(5), id]);
+    // 20.00 less 6.67 twice. 33.34 at 20 % alone would be 6.67.
+    expect(amounts(id)).toEqual([33.34, 0, 6.66, 40]);
+
+    listAll();
+    expect(amounts(id)).toEqual([38.34, 0, 6.66, 45]);
+  });
+
+  test("a percentage discount still counts on the fee", () => {
+    const inv = createInvoice({
+      customer_id: createCustomer({ name: "Eta" }).id,
+      issue_date: dueDaysAgo(10),
+      due_date: dueDaysAgo(5),
+      discount_type: "percentage",
+      discount_value: 10,
+      items: [{ description: "Work", quantity: 1, unit_price: 100, tax_rate: 20 }],
+    });
+    markSent(inv.id);
+    listAll();
+    // 105 less 10 %, and 20 % of the 90 that are left of the work.
+    expect(amounts(inv.id)).toEqual([105, 10.5, 18, 112.5]);
   });
 });

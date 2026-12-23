@@ -2,13 +2,17 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import { round2 } from "../utils/currency";
 import { todayIso, toIsoDate } from "../utils/date";
-import { calculateInvoiceTotals, grossUnitPrice } from "../utils/tax-calculator";
+import {
+  calculateInvoiceTotals,
+  grossUnitPrice,
+  type InvoiceTotals,
+} from "../utils/tax-calculator";
 import { logActivity } from "./activity.service";
 import { lineTaxesOf } from "./line-taxes";
 import { CREDITED_AMOUNT, OPEN_AMOUNT } from "./open-amount";
 import { getAllSettings } from "./settings.service";
 
-interface EligibleInvoice {
+interface EligibleInvoice extends InvoiceTotals {
   id: string;
   /** What a percentage is taken from. */
   base: number;
@@ -42,8 +46,8 @@ const FEE_LINE: Record<string, string> = {
  * lower it.
  *
  * The fee is added as a non-taxable line item, in the language of the invoice,
- * the customer or the workspace, and the invoice totals are recomputed from its
- * line items, so the balance due always reflects it. "once" blocks further fees
+ * the customer or the workspace, and what it changes is added to the invoice
+ * totals, so the balance due always reflects it. "once" blocks further fees
  * (`late_fee_blocked`); "monthly" re-applies when `late_fee_next_date` is
  * reached while still overdue.
  * Idempotent: safe to call on every list/view.
@@ -67,8 +71,8 @@ export function applyLateFees(): number {
 
   const eligible = db
     .query(
-      `SELECT i.id, i.total - ${CREDITED_AMOUNT} AS base, i.discount_type, i.discount_value,
-              i.prices_include_tax, COALESCE(NULLIF(i.locale, ''), c.language) AS language
+      `SELECT i.id, i.total - ${CREDITED_AMOUNT} AS base, i.subtotal, i.tax_total, i.discount_amount, i.total,
+              i.discount_type, i.discount_value, i.prices_include_tax, COALESCE(NULLIF(i.locale, ''), c.language) AS language
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
        WHERE i.status = 'overdue'
          AND i.deleted_at IS NULL
@@ -122,17 +126,25 @@ export function applyLateFees(): number {
       // Lines are stored net; tax-inclusive ones are priced from their gross
       // price again, so their tax stays what it was.
       const inclusive = inv.prices_include_tax === 1;
-      const totals = calculateInvoiceTotals(
-        items.map((i) => ({
-          quantity: i.quantity,
-          unit_price: inclusive ? grossUnitPrice(i.unit_price, i.tax_rate) : i.unit_price,
-          tax_rate: i.tax_rate,
-          tax_rates: taxes.get(i.id)?.map((tax) => tax.tax_rate),
-        })),
-        inv.discount_type,
-        inv.discount_value,
-        { pricesIncludeTax: inclusive },
-      );
+      const priced = (lines: typeof items) =>
+        calculateInvoiceTotals(
+          lines.map((i) => ({
+            quantity: i.quantity,
+            unit_price: inclusive ? grossUnitPrice(i.unit_price, i.tax_rate) : i.unit_price,
+            tax_rate: i.tax_rate,
+            tax_rates: taxes.get(i.id)?.map((tax) => tax.tax_rate),
+          })),
+          inv.discount_type,
+          inv.discount_value,
+          { pricesIncludeTax: inclusive },
+        );
+      // Only what the fee changes goes on top of the stored amounts. They can
+      // differ by odd cents from what the lines work out to (storeAmounts), and
+      // the tax that was already invoiced has to stay.
+      const before = priced(items.filter((i) => i.id !== feeId));
+      const after = priced(items);
+      const withFee = (field: keyof InvoiceTotals) =>
+        round2(inv[field] + after[field] - before[field]);
 
       const nextDate = frequency === "monthly" ? addDaysIso(today, 30) : null;
       db.run(
@@ -141,10 +153,10 @@ export function applyLateFees(): number {
              late_fee_blocked = ?, late_fee_next_date = ?, updated_at = datetime('now')
          WHERE id = ?`,
         [
-          totals.subtotal,
-          totals.tax_total,
-          totals.discount_amount,
-          totals.total,
+          withFee("subtotal"),
+          withFee("tax_total"),
+          withFee("discount_amount"),
+          withFee("total"),
           frequency === "once" ? 1 : 0,
           nextDate,
           inv.id,
