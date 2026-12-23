@@ -319,10 +319,14 @@ export function percent(rate: number): string {
   return decimal(rate, 0, 4);
 }
 
+/** A text without the characters that XML doesn't allow, even escaped. */
+export function xmlText(s: string): string {
+  return s.replace(/[^\P{Cc}\t\n\r]|[\uFFFE\uFFFF]/gu, "");
+}
+
 export function esc(s: string | null | undefined): string {
   if (!s) return "";
-  return s
-    .replace(/[^\P{Cc}\t\n\r]|[\uFFFE\uFFFF]/gu, "") // not allowed in XML, even escaped
+  return xmlText(s)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

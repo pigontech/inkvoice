@@ -10,6 +10,7 @@ import { FatturaPaProfile } from "../xml/profiles/fatturapa";
 import { UblPeppolProfile } from "../xml/profiles/ubl-peppol";
 import { XRechnungProfile } from "../xml/profiles/xrechnung";
 import type { XmlInvoiceData, XmlLineItem } from "../xml/types";
+import { ublNote, ublPaymentTerms } from "../xml/ubl-text";
 
 // Unit tests for the EN 16931 layer behind XRechnung and ZUGFeRD. The full
 // check against the official KoSIT validator runs in CI
@@ -294,6 +295,83 @@ describe("XML", () => {
     const xml = new FacturxZugferdProfile().generateXml(invoice());
     expect(xml).toContain("<ram:ApplicableHeaderTradeDelivery />");
     expect(xml).not.toContain("<ram:BillingSpecifiedPeriod>");
+  });
+
+  describe("a # that no code is meant by", () => {
+    // What the validators read: the rules of BR-CL-08 and BR-DE-18, word for word.
+    const noteCode = (note: string) => note.split("#").length > 2 && note.split("#")[1];
+    const refusedTerms = (terms: string) => {
+      const skonto =
+        /(^|\r?\n)#(SKONTO)#TAGE=([0-9]+#PROZENT=[0-9]+\.[0-9]{2})(#BASISBETRAG=-?[0-9]+\.[0-9]{2})?#$/;
+      const codes = terms.split(/\r?\n/).filter((line) => line.trim().startsWith("#"));
+      return codes.some(
+        (line) => !skonto.test(line.trim()) || !/^\s*\n/.test(terms.split(/#.+#/).at(-1) ?? ""),
+      );
+    };
+
+    test("a note keeps its words behind a real subject code", () => {
+      for (const note of [
+        "Bestellung #1, #2",
+        "#1, #2",
+        "#\u{1F4E6}12#",
+        "#a\r\nb#",
+        "#XYZ# Text",
+      ]) {
+        expect(ublNote(note)).toBe(`#AAI#${note}`);
+        expect(noteCode(ublNote(note))).toBe("AAI");
+      }
+      // Nothing between the marks that could be a code, or a code that is meant.
+      for (const note of ["Bestellung #1", "#1 und #2", "Danke!", "##", "#REG#HRB 12345"]) {
+        expect(ublNote(note)).toBe(note);
+      }
+    });
+
+    test("no line of the payment terms starts with it", () => {
+      const terms = "#1: 50 % bei Auftrag\r\n  #2: Rest nach Abnahme\nZahlbar auf Konto #3";
+      expect(refusedTerms(terms)).toBe(true);
+      expect(ublPaymentTerms(terms)).toBe(
+        "- #1: 50 % bei Auftrag\n- #2: Rest nach Abnahme\nZahlbar auf Konto #3",
+      );
+      expect(refusedTerms(ublPaymentTerms(terms))).toBe(false);
+      expect(ublPaymentTerms("Zahlbar in 14 Tagen\r\nauf Konto #3")).toBe(
+        "Zahlbar in 14 Tagen\r\nauf Konto #3",
+      );
+    });
+
+    test("an early payment discount typed as XRechnung wants it stays one", () => {
+      const discount = "#SKONTO#TAGE=14#PROZENT=2.00#";
+      expect(ublPaymentTerms(`${discount}\nSonst 30 Tage`)).toBe(`${discount}\nSonst 30 Tage`);
+      expect(ublPaymentTerms(`30 Tage\n${discount}`)).toBe(`30 Tage\n${discount}\n`);
+      for (const terms of [
+        `30 Tage\n${discount}`,
+        `${discount}\n#5: Rest`,
+        `${discount}\nKonto #1 oder #2`,
+        `${discount} 14 Tage`,
+        "#SKONTO#TAGE=14#PROZENT=2#",
+      ]) {
+        expect(refusedTerms(terms)).toBe(true);
+        expect(refusedTerms(ublPaymentTerms(terms))).toBe(false);
+      }
+    });
+
+    test("XRechnung and PEPPOL use both, ZUGFeRD sends the texts as they are", () => {
+      const data = invoice({
+        notes: "Bestellung #1, #2",
+        payment_terms: "#1: sofort",
+        items: [line({ description: "#1, #2 geliefert" })],
+      });
+      for (const profile of [new XRechnungProfile(), new UblPeppolProfile()]) {
+        const xml = profile.generateXml(data);
+        expect(xml).toContain("<cbc:Note>#AAI#Bestellung #1, #2</cbc:Note>");
+        expect(xml).toContain(
+          "<cac:PaymentTerms><cbc:Note>- #1: sofort</cbc:Note></cac:PaymentTerms>",
+        );
+        expect(xml).toContain("<cbc:Name>#1, #2 geliefert</cbc:Name>");
+      }
+      const xml = new FacturxZugferdProfile().generateXml(data);
+      expect(xml).toContain("<ram:Content>Bestellung #1, #2</ram:Content>");
+      expect(xml).toContain("<ram:Description>#1: sofort</ram:Description>");
+    });
   });
 
   test("PEPPOL BIS: the same UBL elements, in schema order", () => {

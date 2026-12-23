@@ -114,6 +114,11 @@ What the output contains:
   receiver ID or email. A receiver ID needs its scheme: without one, only a GLN (recognised by
   its check digit) is used, and for any other number the customer's email takes its place, with a
   warning. PEPPOL has no address type for an email, so there the missing scheme is an error.
+- **A `#` in your own words** is text, although XRechnung and PEPPOL read it as the start of a code
+  in two places. A note such as "Order #1, #2" is sent as `#AAI#Order #1, #2` (AAI: general
+  information), and a line of the payment terms that starts with `#` gets a dash in front. The page
+  shows both as you typed them. A subject code in a note (`#REG#...`) and a discount written as
+  `#SKONTO#TAGE=14#PROZENT=2.00#` on a line of its own stay what they are.
 - **Service date** (Leistungsdatum, § 14 Abs. 4 Nr. 6 UStG), set on the invoice form as one
   date or a period: a date is sent as the actual delivery date (BT-72), a period as the
   invoicing period (BG-14). The hybrid PDF prints it too.

@@ -463,6 +463,38 @@ await api("POST", `/api/v1/invoices/${paidLater}/payments`, {
 });
 await emit("53-zugferd-paid-later", paidLater);
 
+// A "#" in a free text: the validators read a line of the payment terms that
+// starts with one as an early payment discount (BR-DE-18), and three characters
+// between two of them in a note as its subject code (BR-CL-08).
+const hashTerms = {
+  payment_terms: "#1: 50 % bei Auftrag\n#2: Rest innerhalb von 14 Tagen",
+};
+const hashNote = { notes: "Bestellung #1, #2" };
+const hashLines = [{ ...standard[0], description: "#1, #2: Konzeption und Beratung" }, standard[1]];
+await emit("54-xrechnung-hash-terms", await invoice(xrechnung, standard, hashTerms));
+await emit("55-xrechnung-hash-note", await invoice(xrechnung, standard, hashNote));
+await emit("56-xrechnung-hash-line", await invoice(xrechnung, hashLines));
+const hashEverywhere = { ...hashTerms, ...hashNote };
+await emit("57-zugferd-hash", await invoice(zugferd, hashLines, hashEverywhere));
+
+// The formats that KoSIT and Mustang don't know, each in a folder of its own,
+// for its own validator.
+async function other(profile: string, name: string, invoiceId: string) {
+  mkdirSync(join(outDir, profile), { recursive: true });
+  const xml = await api("GET", `/api/v1/invoices/${invoiceId}/xml/${profile}`);
+  writeFileSync(join(outDir, profile, `${name}.xml`), await xml.text());
+}
+const peppolBuyer = await customer({
+  ...buyer,
+  einvoice_receiver_id: "DE987654321",
+  einvoice_receiver_scheme: "9930",
+});
+await api("PUT", "/api/v1/settings", {
+  company_peppol_id: "DE123456789",
+  company_peppol_scheme: "9930",
+});
+await other("ubl-peppol", "58-hash", await invoice(peppolBuyer, hashLines, hashEverywhere));
+
 closeDatabase();
 for (const f of readdirSync(outDir)) if (f.startsWith("samples.db")) rmSync(join(outDir, f));
 console.log(`Wrote ${readdirSync(outDir).length} files to ${outDir}`);

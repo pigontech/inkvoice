@@ -51,6 +51,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { getEnv } from "../../utils/env";
 import { logger } from "../../utils/logger";
 import { cleanIban, type En16931VatGroup, prepareEn16931 } from "../../xml/en16931";
+import { ublNote } from "../../xml/ubl-text";
 import { getSetting, updateSettings } from "../settings.service";
 import {
   type EinvoiceTransport,
@@ -488,7 +489,7 @@ function buildDocumentBody(ctx: SendContext, companyId: string): Record<string, 
           reference: d.invoice_number,
         }
       : undefined,
-    note: d.notes ?? undefined,
+    note: d.notes ? ublNote(d.notes) : undefined,
     // Only for an invoice already paid in part or in full; it is the total otherwise.
     amount_due: doc.prepaid ? doc.due : undefined,
   };

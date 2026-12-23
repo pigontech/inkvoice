@@ -1,6 +1,7 @@
 import type { XmlProfile } from "../base-profile";
 import { decimal, decimalLimits, esc, quantityAndPrice } from "../en16931";
 import type { XmlInvoiceData, XmlLineItem, XmlTaxBreakdown } from "../types";
+import { ublNote, ublPaymentTerms } from "../ubl-text";
 
 function amt(n: number): string {
   return n.toFixed(2);
@@ -48,7 +49,7 @@ export class UblPeppolProfile implements XmlProfile {
       `  <cbc:${isCredit ? "CreditNoteTypeCode" : "InvoiceTypeCode"}>${isCredit ? "381" : "380"}</cbc:${isCredit ? "CreditNoteTypeCode" : "InvoiceTypeCode"}>`,
     );
     if (data.notes) {
-      lines.push(`  <cbc:Note>${esc(data.notes)}</cbc:Note>`);
+      lines.push(`  <cbc:Note>${esc(ublNote(data.notes))}</cbc:Note>`);
     }
     lines.push(`  <cbc:DocumentCurrencyCode>${esc(data.currency)}</cbc:DocumentCurrencyCode>`);
 
@@ -161,7 +162,7 @@ export class UblPeppolProfile implements XmlProfile {
     // Payment terms
     if (data.payment_terms) {
       lines.push(
-        `  <cac:PaymentTerms><cbc:Note>${esc(data.payment_terms)}</cbc:Note></cac:PaymentTerms>`,
+        `  <cac:PaymentTerms><cbc:Note>${esc(ublPaymentTerms(data.payment_terms))}</cbc:Note></cac:PaymentTerms>`,
       );
     }
 
