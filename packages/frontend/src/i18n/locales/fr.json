@@ -1865,6 +1865,7 @@
     "empty": "Aucun appareil connecté.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_macos": "macOS",
     "platform_browser": "Navigateur",
     "last_seen": "Dernière activité {{time}}",
     "never_seen": "Pas encore utilisé",

@@ -208,6 +208,21 @@ describe("POST /api/v1/auth/device-sessions", () => {
     expect(current.platform).toBe("browser");
   });
 
+  test("accepts a Mac app and lists it as one", async () => {
+    const { res, body } = await signIn("admin", ADMIN_PASS, {
+      name: "Office Mac",
+      platform: "macos",
+      model: "Mac16,12",
+      os_version: "27.2",
+      app_version: "1.0.0",
+    });
+    expect(res.status).toBe(201);
+
+    const list = await request("/api/v1/auth/device-sessions", { bearer: body.data.token });
+    const current = ((await list.json()) as any).data.find((s: any) => s.current);
+    expect(current).toMatchObject({ name: "Office Mac", platform: "macos", os_version: "27.2" });
+  });
+
   test("validates the device", async () => {
     const missingName = await signIn("admin", ADMIN_PASS, { platform: "ios" });
     expect(missingName.res.status).toBe(400);

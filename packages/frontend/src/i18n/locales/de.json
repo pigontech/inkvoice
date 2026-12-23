@@ -1865,6 +1865,7 @@
     "empty": "Keine Geräte angemeldet.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_macos": "macOS",
     "platform_browser": "Browser",
     "last_seen": "Zuletzt aktiv {{time}}",
     "never_seen": "Noch nicht verwendet",

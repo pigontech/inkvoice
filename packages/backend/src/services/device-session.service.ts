@@ -14,7 +14,7 @@ export const DEVICE_TOKEN_PREFIX = "ink_dev_";
 /** last_seen_at / expires_at are written at most this often per session. */
 export const DEVICE_SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
-export type DevicePlatform = "ios" | "android" | "browser";
+export type DevicePlatform = "ios" | "android" | "macos" | "browser";
 
 export interface DeviceInfo {
   name: string;

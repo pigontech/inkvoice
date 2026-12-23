@@ -1865,6 +1865,7 @@
     "empty": "No hay dispositivos con sesión iniciada.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_macos": "macOS",
     "platform_browser": "Navegador",
     "last_seen": "Última actividad {{time}}",
     "never_seen": "Aún sin usar",

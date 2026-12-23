@@ -1865,6 +1865,7 @@
     "empty": "No devices are signed in.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_macos": "macOS",
     "platform_browser": "Browser",
     "last_seen": "Last active {{time}}",
     "never_seen": "Not used yet",

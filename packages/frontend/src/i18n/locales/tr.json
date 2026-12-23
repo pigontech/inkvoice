@@ -1865,6 +1865,7 @@
     "empty": "Oturum açık cihaz yok.",
     "platform_ios": "iOS",
     "platform_android": "Android",
+    "platform_macos": "macOS",
     "platform_browser": "Tarayıcı",
     "last_seen": "Son etkinlik {{time}}",
     "never_seen": "Henüz kullanılmadı",
