@@ -1,6 +1,6 @@
 # Accounting Export
 
-Inkvoice can export your invoices, payments and expenses as CSV files formatted for import into **QuickBooks Online** or **Xero**, and invoices and payments as a **DATEV** Buchungsstapel for a German tax advisor. It's a one-way hand-off — Inkvoice does not sync data back — so you can keep invoicing in Inkvoice while your accountant books the figures in their ledger.
+Inkvoice can export your invoices, payments and expenses as CSV files formatted for import into **QuickBooks Online** or **Xero**, and invoices and payments as a **DATEV** Buchungsstapel for a German tax advisor. It's a one-way hand-off: Inkvoice does not sync data back, so you can keep invoicing in Inkvoice while your accountant books the figures in their ledger.
 
 ## How it works
 
@@ -13,13 +13,13 @@ Open **Reports → Accounting export** and:
 
 ## What's exported
 
-- **Invoices** — finalized invoices (`sent`, `paid`, `partially paid`, `overdue`, `written off`, `complete`), filtered by issue date, **one row per line item** grouped by invoice number. Drafts, voided invoices and credit notes are excluded.
-- **Payments** — recorded payments, filtered by payment date, as a **bank-statement-style CSV** you import to a bank/clearing account and reconcile against the invoices. A payment by credit is no money on the account, so it is left out: apply that credit to the invoice in your ledger. A credit note that was [paid back](/features/invoices#credit-notes-and-refunds) has a row with a negative amount.
-- **Expenses** — expenses, filtered by expense date, mapped to **bills / purchases**.
+- **Invoices:** finalized invoices (`sent`, `paid`, `partially paid`, `overdue`, `written off`, `complete`), filtered by issue date, **one row per line item** grouped by invoice number. Drafts, voided invoices and credit notes are excluded.
+- **Payments:** recorded payments, filtered by payment date, as a **bank-statement-style CSV** you import to a bank/clearing account and reconcile against the invoices. A payment by credit is no money on the account, so it is left out: apply that credit to the invoice in your ledger. A credit note that was [paid back](/features/invoices#credit-notes-and-refunds) has a row with a negative amount.
+- **Expenses:** expenses, filtered by expense date, mapped to **bills / purchases**.
 
 ## Conventions
 
-- **Native amounts.** Figures are exported in each document's own currency, with a `Currency` column. QuickBooks/Xero perform any currency conversion on their side — there is no base-currency consolidation here.
+- **Native amounts.** Figures are exported in each document's own currency, with a `Currency` column. QuickBooks/Xero perform any currency conversion on their side. There is no base-currency consolidation here.
 - **Discounts are in the lines.** A discount on the whole invoice is spread over its lines, so price, amount and tax of each line are what is left after it, and the lines add up to what the customer owes. There is no separate discount line: QuickBooks does not import negative lines, and Xero takes a discount only as a percentage of a line. An invoice from before version 0.3.4 charged the tax on the amount before that discount. The Xero file has that tax, but QuickBooks works the tax out itself from the lines, so it comes to less there than on the invoice: correct it by hand.
 - **ISO dates.** Dates are `YYYY-MM-DD`. If your accounting organization expects a different date format, adjust it during import.
 
@@ -27,8 +27,8 @@ Open **Reports → Accounting export** and:
 
 Xero's invoice/bill import requires an **Account Code** and **Tax Type** on every line, which Inkvoice can't know from your chart of accounts. The export fills them with safe defaults you should review:
 
-- **Account Code** — taken from the export panel (default `200` for sales, `400` for expenses). Change these to match your Xero accounts.
-- **Tax Type** — `Tax Exempt` for zero-rate lines, otherwise `Tax on Sales` / `Tax on Purchases`. The actual tax value is always in the `TaxAmount` column. Adjust the tax type to match your org's configured rates if needed.
+- **Account Code:** taken from the export panel (default `200` for sales, `400` for expenses). Change these to match your Xero accounts.
+- **Tax Type:** `Tax Exempt` for zero-rate lines, otherwise `Tax on Sales` / `Tax on Purchases`. The actual tax value is always in the `TaxAmount` column. Adjust the tax type to match your org's configured rates if needed.
 
 Xero does not import a line amount, it multiplies quantity and unit price. So `UnitAmount` has four decimals where two do not give the amount on the invoice, for example after a discount or when your prices include tax. If four are not enough either, which takes a large quantity, the line has quantity `1` and its whole amount as the price.
 
@@ -61,7 +61,7 @@ Xero does not import a line amount, it multiplies quantity and unit price. So `U
 | Customer | Customer name |
 | InvoiceDate | Issue date |
 | DueDate | Due date |
-| Item(Product/Service) | Blank — map a default product/service on import |
+| Item(Product/Service) | Blank (map a default product/service on import) |
 | ItemDescription | Line item description |
 | ItemQuantity | Line quantity |
 | ItemRate | Line unit price after the invoice discount |
