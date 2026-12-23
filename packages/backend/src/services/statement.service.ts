@@ -5,6 +5,7 @@ import { companyAddressText, countryName } from "../utils/company-details";
 import { formatCurrency, round2 } from "../utils/currency";
 import { formatDateStr, todayIso } from "../utils/date";
 import { escapeLines, escapeMultiline, withDocumentCsp } from "../utils/html";
+import { customerAccount, DISCOUNT_DATE } from "./customer-account";
 import { SMALL_DIFFERENCE } from "./open-amount";
 import { getAllSettings } from "./settings.service";
 import { STATEMENT_TEMPLATE } from "./statement-template";
@@ -13,7 +14,8 @@ import { STATEMENT_TEMPLATE } from "./statement-template";
 // over a date range with a running balance, a closing balance, and an aging
 // summary footer. Amounts are consolidated into the business base currency
 // using each document's frozen exchange_rate (= 1 for single-currency users),
-// matching the multi-currency consolidated reporting.
+// matching the multi-currency consolidated reporting. What is on the account,
+// and in which order, is in customer-account.ts.
 
 export interface StatementLine {
   raw_date: string;
@@ -62,23 +64,6 @@ export interface StatementData {
   i18n: Record<string, string>;
   /** The language the labels are in, such as "de". */
   lang: string;
-}
-
-interface DocRow {
-  invoice_number: string;
-  issue_date: string;
-  total: number;
-  exchange_rate: number | null;
-  type: string | null;
-}
-
-interface PaymentRow {
-  /** Which label the line gets. */
-  kind: "payment" | "early_payment_discount" | "balance_adjustment";
-  date: string;
-  amount: number;
-  invoice_number: string;
-  exchange_rate: number | null;
 }
 
 interface AgingRow {
@@ -237,13 +222,6 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
 };
 
 /**
- * SQL for the day an invoice `i` got its early-payment discount. The discount
- * has no date of its own: it comes with the latest payment.
- */
-export const DISCOUNT_DATE = `COALESCE(
-  (SELECT MAX(p.payment_date) FROM payments p WHERE p.invoice_id = i.id), i.issue_date)`;
-
-/**
  * Splits a balance by how long its invoices have been due. What the open
  * invoices don't account for, such as an overpayment or a credit note on a paid
  * invoice, goes into the first bucket, so the buckets always add up to `balance`.
@@ -303,117 +281,33 @@ export function buildStatementData(
   const fmt = (n: number) => formatCurrency(round2(n), currency, numberFormat, localeOverride);
   const fdate = (d: string) => formatDateStr(d, dateFormat, localeOverride);
 
-  // Documents (invoices + credit notes), excluding drafts and voided. Credit
-  // notes carry a negative total, so a document's signed base contribution is
-  // simply total * exchange_rate.
-  const docs = db
-    .query(
-      `SELECT invoice_number, issue_date, total, exchange_rate, type
-       FROM invoices
-       WHERE customer_id = ? AND deleted_at IS NULL
-         AND status NOT IN ('draft', 'voided')
-       ORDER BY issue_date ASC, created_at ASC`,
-    )
-    .all(customerId) as DocRow[];
-
-  // What was paid, and right after an invoice's latest payment the discount it
-  // was settled with. A small difference written off closes the balance on its
-  // own date. A bad debt is still owed, so it has no line.
-  const payments = db
-    .query(
-      `SELECT 'payment' AS kind, p.payment_date AS date, p.amount, i.invoice_number,
-              i.exchange_rate, p.rowid AS position
-       FROM payments p
-       JOIN invoices i ON p.invoice_id = i.id
-       WHERE i.customer_id = $customer AND i.deleted_at IS NULL AND i.status != 'voided'
-       UNION ALL
-       SELECT 'early_payment_discount', ${DISCOUNT_DATE}, i.cash_discount_applied,
-              i.invoice_number, i.exchange_rate, p.rowid
-       FROM invoices i
-       LEFT JOIN payments p ON p.rowid = (
-         SELECT l.rowid FROM payments l WHERE l.invoice_id = i.id
-         ORDER BY l.payment_date DESC, l.rowid DESC LIMIT 1)
-       WHERE i.customer_id = $customer AND i.deleted_at IS NULL
-         AND i.status NOT IN ('draft', 'voided') AND i.cash_discount_applied > 0
-       UNION ALL
-       SELECT 'balance_adjustment', i.written_off_at, ${SMALL_DIFFERENCE},
-              i.invoice_number, i.exchange_rate, p.rowid
-       FROM invoices i
-       LEFT JOIN payments p ON p.rowid = (
-         SELECT l.rowid FROM payments l WHERE l.invoice_id = i.id
-         ORDER BY l.payment_date DESC, l.rowid DESC LIMIT 1)
-       WHERE i.customer_id = $customer AND i.deleted_at IS NULL
-         AND i.status NOT IN ('draft', 'voided') AND ${SMALL_DIFFERENCE} > 0
-       ORDER BY date, position, kind DESC`,
-    )
-    .all({ $customer: customerId }) as PaymentRow[];
-
-  // Opening balance = everything dated strictly before `from`.
+  // What is dated before `from` is in the opening balance, what is dated after
+  // `to` is not in the statement.
   let opening = 0;
-  for (const d of docs) {
-    if (d.issue_date < from) opening += d.total * (d.exchange_rate || 1);
-  }
-  for (const p of payments) {
-    if (p.date < from) opening -= p.amount * (p.exchange_rate || 1);
-  }
-
-  // Period transactions, merged and date-sorted (documents before payments on
-  // the same day for a stable, readable order).
-  type Txn = {
-    raw_date: string;
-    sort: number;
-    reference: string;
-    description: string;
-    delta: number;
-    isCharge: boolean;
-  };
-  const txns: Txn[] = [];
-  for (const d of docs) {
-    if (d.issue_date < from || d.issue_date > to) continue;
-    const base = d.total * (d.exchange_rate || 1);
-    const isCredit = d.type === "credit_note";
-    txns.push({
-      raw_date: d.issue_date,
-      sort: 0,
-      reference: d.invoice_number,
-      description: isCredit ? labels.credit_note : labels.invoice,
-      delta: base,
-      isCharge: !isCredit,
-    });
-  }
-  for (const p of payments) {
-    if (p.date < from || p.date > to) continue;
-    const base = p.amount * (p.exchange_rate || 1);
-    txns.push({
-      raw_date: p.date,
-      sort: 1,
-      reference: p.invoice_number,
-      description: labels[p.kind],
-      delta: -base,
-      isCharge: false,
-    });
-  }
-  txns.sort((a, b) =>
-    a.raw_date < b.raw_date ? -1 : a.raw_date > b.raw_date ? 1 : a.sort - b.sort,
-  );
-
-  let running = opening;
-  const lines: StatementLine[] = txns.map((tx) => {
-    running += tx.delta;
+  let running = 0;
+  const lines: StatementLine[] = [];
+  for (const entry of customerAccount(customerId)) {
+    if (entry.date > to) continue;
+    running += entry.change;
+    if (entry.date < from) {
+      opening = running;
+      continue;
+    }
+    // Credit the customer had was only moved to an invoice.
+    if (entry.kind === "payment" && entry.change === 0) continue;
     // Charge column shows positive debits; the credit column shows the absolute
     // value of payments, discounts, write-offs and credit notes (all reduce the balance).
-    const charge = tx.isCharge ? fmt(tx.delta) : "";
-    const credit = !tx.isCharge ? fmt(Math.abs(tx.delta)) : "";
-    return {
-      raw_date: tx.raw_date,
-      date: fdate(tx.raw_date),
-      reference: tx.reference,
-      description: tx.description,
-      charge,
-      credit,
+    const isCharge = entry.kind === "invoice";
+    lines.push({
+      raw_date: entry.date,
+      date: fdate(entry.date),
+      reference: entry.number,
+      description: labels[entry.kind],
+      charge: isCharge ? fmt(entry.change) : "",
+      credit: isCharge ? "" : fmt(Math.abs(entry.change)),
       balance: fmt(running),
-    };
-  });
+    });
+  }
 
   // Aging as of `to`, like the closing balance: only invoices, payments,
   // discounts, small differences and credit notes dated up to then count.

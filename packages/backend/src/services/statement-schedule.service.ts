@@ -2,13 +2,13 @@ import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
 import { todayIso, toIsoDate } from "../utils/date";
 import { statementRecipients } from "../utils/email-address";
+import { balanceOn, DISCOUNT_DATE } from "./customer-account";
 import { isEmailConfigured } from "./email.service";
 import { OPEN_AMOUNT, SMALL_DIFFERENCE } from "./open-amount";
 import { advanceDate } from "./recurring.service";
 import { JUST_IMPORTED } from "./reminder.service";
 import { closeInterruptedSends } from "./send-log";
 import { getAllSettings, getSetting, updateSettings } from "./settings.service";
-import { DISCOUNT_DATE } from "./statement.service";
 import { MAY_RETRY, sendStatement } from "./statement-send.service";
 
 // Statements that go out on their own: every week, month or quarter, on a day
@@ -166,6 +166,18 @@ const CLOSING_BALANCE = `(
        AND i.status NOT IN ('draft', 'voided') AND i.written_off_at <= $to))`;
 
 /**
+ * Whether a customer used credit on an invoice. How much of it lowers the
+ * balance depends on the credit there was at that point, which SQL can't
+ * follow, so CLOSING_BALANCE is not theirs and matchingCustomers() asks for it.
+ */
+const USED_CREDIT = `EXISTS (
+  SELECT 1 FROM payments p JOIN invoices i ON p.invoice_id = i.id
+  WHERE i.customer_id = c.id AND i.deleted_at IS NULL AND i.status != 'voided'
+    AND p.method = 'credit' AND p.payment_date <= $to)`;
+
+const OWES = `(${USED_CREDIT} OR ${CLOSING_BALANCE} > 0.005)`;
+
+/**
  * Whether an invoice `i` can be the reason to send a statement. One written
  * off as a bad debt or in dispute cannot, although a statement that goes out
  * for another invoice still lists it as open.
@@ -181,8 +193,8 @@ const stillOwed = (condition = "") => `EXISTS (
     AND ${OPEN_AMOUNT} > 0)`;
 
 const FILTER_SQL: Record<StatementFilter, string> = {
-  open: `${CLOSING_BALANCE} > 0.005 AND ${stillOwed()}`,
-  overdue: `${CLOSING_BALANCE} > 0.005 AND ${stillOwed("AND i.due_date < $today")}`,
+  open: `${OWES} AND ${stillOwed()}`,
+  overdue: `${OWES} AND ${stillOwed("AND i.due_date < $today")}`,
   activity: `(EXISTS (
       SELECT 1 FROM invoices i
       WHERE i.customer_id = c.id AND i.deleted_at IS NULL
@@ -191,7 +203,7 @@ const FILTER_SQL: Record<StatementFilter, string> = {
     OR EXISTS (
       SELECT 1 FROM payments p JOIN invoices i ON p.invoice_id = i.id
       WHERE i.customer_id = c.id AND i.deleted_at IS NULL
-        AND i.status != 'voided' AND ${GIVES_REASON}
+        AND i.status != 'voided' AND ${GIVES_REASON} AND p.method IS NOT 'credit'
         AND p.payment_date BETWEEN $from AND $to))`,
 };
 
@@ -204,12 +216,17 @@ function matchingCustomers(
   condition = "",
   params: Record<string, string> = {},
 ): Recipient[] {
-  return getDb()
+  const customers = getDb()
     .query(
-      `SELECT c.id, c.email, c.extra_emails, c.statement_to FROM customers c
+      `SELECT c.id, c.email, c.extra_emails, c.statement_to, ${USED_CREDIT} AS used_credit
+       FROM customers c
        WHERE c.statement_auto = 1 AND ${FILTER_SQL[filter]} ${condition}`,
     )
-    .all({ $from: period.from, $to: period.to, $today: todayIso(), ...params }) as Recipient[];
+    .all({ $from: period.from, $to: period.to, $today: todayIso(), ...params }) as (Recipient & {
+    used_credit: number;
+  })[];
+  if (filter === "activity") return customers;
+  return customers.filter((c) => !c.used_credit || balanceOn(c.id, period.to) > 0.005);
 }
 
 const hasAddress = (customer: Recipient) => statementRecipients(customer).length > 0;

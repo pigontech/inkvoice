@@ -2,7 +2,9 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Customer } from "../types/customer";
+import { todayIso } from "../utils/date";
 import { parseAddressList, statementRecipients } from "../utils/email-address";
+import { freeCredit } from "./customer-account";
 import { MONEY_CAME_IN, OPEN_AMOUNT } from "./open-amount";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 
@@ -139,6 +141,7 @@ export function getCustomer(id: string):
       last_invoice_date: string | null;
       /** What is still open on the customer's invoices, in the base currency. */
       outstanding: number;
+      /** What the customer has beyond what the invoices needed, in the base currency. */
       available_credit: number;
       portal_token: string | null;
       /** Where statements go: the picked addresses, or the main one. */
@@ -169,18 +172,6 @@ export function getCustomer(id: string):
     outstanding: number;
   };
 
-  // Available credit = sum of issued (non-draft, non-voided) credit notes for
-  // the customer. Credit notes are stored with negative totals, so negating the
-  // sum yields a positive balance available to offset future invoices.
-  const credit = db
-    .query(`
-    SELECT -COALESCE(SUM(total), 0) as available_credit
-    FROM invoices
-    WHERE customer_id = ? AND type = 'credit_note' AND deleted_at IS NULL
-      AND status NOT IN ('draft', 'voided')
-  `)
-    .get(id) as { available_credit: number };
-
   const portal = db.query("SELECT token FROM portal_tokens WHERE customer_id = ?").get(id) as {
     token: string;
   } | null;
@@ -189,7 +180,7 @@ export function getCustomer(id: string):
     ...customer,
     ...stats,
     tags: getTagsForItem(id, "customer"),
-    available_credit: credit.available_credit,
+    available_credit: freeCredit(id, todayIso()),
     portal_token: portal?.token ?? null,
     statement_recipients: statementRecipients(customer),
   };

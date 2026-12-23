@@ -156,7 +156,7 @@ the last full week, month or quarter.
 | `statement_auto_enabled` | `"true"` or `"false"`. Off when never saved. |
 | `statement_auto_frequency` | `weekly`, `monthly` (the default) or `quarterly` |
 | `statement_auto_day` | The day they go out. For `weekly`, `1` (Monday) to `7`; otherwise the day of the month, `1` to `28`, which for `quarterly` is in the month after the quarter. `1` when never saved. |
-| `statement_auto_filter` | Who gets one: `open` (the default) for customers who owe something, `overdue` for those with an overdue invoice, `activity` for those with an invoice or a payment in the period |
+| `statement_auto_filter` | Who gets one: `open` (the default) for customers who owe something, `overdue` for those with an overdue invoice, `activity` for those with an invoice or a payment in the period, other than one by `credit` |
 
 Any other value is rejected with `400`, and so is a day that does not fit the
 frequency. `statement_next_run_date` reports the next day they go out, or an

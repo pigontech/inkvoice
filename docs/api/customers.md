@@ -63,6 +63,9 @@ GET /api/v1/customers/:id
 Returns customer details with invoice summary (total invoiced, total paid, outstanding).
 `outstanding` is what is still open on all of the customer's invoices, less payments,
 early-payment discounts and credit notes, in the base currency.
+`available_credit` is the credit the customer can still use, in the base currency: what the invoices
+were paid or credited beyond their total and credit notes without an invoice, less the payments by
+`credit`.
 `statement_recipients` lists the addresses a statement goes to now, worked out from
 `statement_to`.
 
@@ -113,7 +116,8 @@ Generate a per-customer account statement (opening balance, invoices, payments,
 early-payment discounts, credit notes, running + closing balance, and an aging
 summary) as print-ready HTML, the same "print to PDF" model used for invoices.
 Amounts are consolidated into the business base currency via each document's
-exchange rate.
+exchange rate. A payment by `credit` has a line only with the part the customer
+had no credit for.
 
 ```
 GET /api/v1/customers/:id/statement?from=YYYY-MM-DD&to=YYYY-MM-DD

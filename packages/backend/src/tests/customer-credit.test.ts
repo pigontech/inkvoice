@@ -1,0 +1,277 @@
+// A payment by credit moves credit the customer has to an invoice. It is not
+// money, so the statement and the credit that is left do not take it for a
+// payment that came in.
+
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { unlinkSync } from "node:fs";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
+import { runMigrations } from "../database/migrations";
+import { seed } from "../database/seed";
+import { createCustomer, getCustomer } from "../services/customer.service";
+import {
+  createCreditNote,
+  createInvoice,
+  deleteInvoice,
+  finaliseForSending,
+  getInvoice,
+  voidInvoice,
+} from "../services/invoice.service";
+import { deletePayment, recordPayment } from "../services/payment.service";
+import { updateSettings } from "../services/settings.service";
+import { buildStatementData } from "../services/statement.service";
+import { lastFullPeriod, statementScheduleStatus } from "../services/statement-schedule.service";
+import { todayIso } from "../utils/date";
+import { resetEnvCache } from "../utils/env";
+
+const TEST_DB = "./data/test-customer-credit.db";
+let customerId: string;
+
+beforeAll(async () => {
+  process.env.DATABASE_PATH = TEST_DB;
+  process.env.ADMIN_USER = "admin";
+  process.env.ADMIN_PASS = "customercreditpass";
+  process.env.JWT_SECRET = "test-secret-key-that-is-at-least-32-chars-long";
+  process.env.RATE_LIMIT_ENABLED = "false";
+  resetEnvCache();
+  initDatabase();
+  runMigrations();
+  await seed();
+  updateSettings({ currency: "EUR" });
+});
+
+afterAll(() => {
+  closeDatabase();
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      unlinkSync(TEST_DB + suffix);
+    } catch {}
+  }
+});
+
+let customers = 0;
+beforeEach(() => {
+  customers += 1;
+  customerId = createCustomer({ name: `Customer ${customers}`, email: "a@client.example" }).id;
+});
+
+/** A sent invoice of the customer. */
+function invoice(
+  issue_date: string,
+  total: number,
+  extra: Partial<Parameters<typeof createInvoice>[0]> = {},
+) {
+  const { id } = createInvoice({
+    customer_id: customerId,
+    issue_date,
+    currency: "EUR",
+    items: [{ description: "Work", quantity: 1, unit_price: total }],
+    ...extra,
+  });
+  return finaliseForSending(id)!.id;
+}
+
+/** A sent credit note over a share of an invoice. */
+function credit(invoiceId: string, issue_date: string, share = 1) {
+  const [item] = getInvoice(invoiceId)!.items;
+  const note = createCreditNote(invoiceId, { items: [{ item_id: item.id, quantity: share }] });
+  if (!note.success) throw new Error(note.error);
+  getDb().run("UPDATE invoices SET issue_date = ? WHERE id = ?", [issue_date, note.data.id]);
+  return finaliseForSending(note.data.id)!.id;
+}
+
+function pay(invoiceId: string, payment_date: string, amount: number, method = "bank_transfer") {
+  const result = recordPayment(invoiceId, { amount, payment_date, method });
+  if (!result.success) throw new Error(result.error);
+  return result.data.id;
+}
+
+const statement = (from = "2026-01-01", to = "2026-12-31") =>
+  buildStatementData(customerId, from, to)!;
+const closing = (to?: string) =>
+  Math.round(statement("2026-01-01", to).closing_balance_raw * 100) / 100;
+/** What each line says it is and what it takes off or puts on, as plain numbers. */
+const lines = (from?: string, to?: string) =>
+  statement(from, to).lines.map((l) => {
+    const amount = Number((l.charge || l.credit).replace(/[^\d.]/g, ""));
+    return `${l.raw_date.slice(5)} ${l.description} ${l.charge ? amount : -amount}`;
+  });
+const available = () => getCustomer(customerId)!.available_credit;
+
+/** 119 paid and credited in full, so the customer has 119. */
+function hasCredit() {
+  const id = invoice("2026-03-01", 119);
+  pay(id, "2026-03-05", 119);
+  credit(id, "2026-03-10");
+  return id;
+}
+
+describe("the statement", () => {
+  test("a payment by credit does not take the credit off a second time", () => {
+    hasCredit();
+    expect(available()).toBe(119);
+    const next = invoice("2026-04-01", 200);
+    pay(next, "2026-04-02", 119, "credit");
+    expect(getInvoice(next)!).toMatchObject({ open_amount: 81, status: "partially_paid" });
+    expect(closing()).toBe(81);
+    expect(lines()).toEqual([
+      "03-01 Invoice 119",
+      "03-05 Payment -119",
+      "03-10 Credit note -119",
+      "04-01 Invoice 200",
+    ]);
+    expect(available()).toBe(0);
+    pay(next, "2026-04-20", 81);
+    expect(closing()).toBe(0);
+    expect(getInvoice(next)!.status).toBe("paid");
+  });
+
+  test("covered in part, its line shows the part that is not", () => {
+    hasCredit();
+    const next = invoice("2026-04-01", 200);
+    pay(next, "2026-04-02", 150, "credit");
+    expect(lines("2026-04-01")).toEqual(["04-01 Invoice 200", "04-02 Payment -31"]);
+    expect(closing()).toBe(50);
+    expect(available()).toBe(0);
+  });
+
+  test("without a source it lowers the balance, and credit that comes later is new", () => {
+    const next = invoice("2026-02-01", 200);
+    pay(next, "2026-02-02", 119, "credit");
+    expect(closing()).toBe(81);
+    expect(lines()).toEqual(["02-01 Invoice 200", "02-02 Payment -119"]);
+    hasCredit();
+    expect(available()).toBe(119);
+    expect(closing()).toBe(81 - 119);
+    // The first statement still says what it said.
+    expect(closing("2026-02-28")).toBe(81);
+  });
+
+  test("a credit note of the same day comes first, a later one does not", () => {
+    const id = invoice("2026-03-01", 100);
+    pay(id, "2026-03-05", 100);
+    const next = invoice("2026-03-02", 100);
+    pay(next, "2026-03-10", 100, "credit");
+    const note = credit(id, "2026-03-10");
+    expect(closing()).toBe(0);
+    getDb().run("UPDATE invoices SET issue_date = '2026-03-11' WHERE id = ?", [note]);
+    expect(closing()).toBe(-100);
+    expect(available()).toBe(100);
+  });
+
+  test("the credit of an overpayment is used the same way, and what is left stays", () => {
+    pay(invoice("2026-03-01", 100), "2026-03-05", 160);
+    expect(available()).toBe(60);
+    pay(invoice("2026-04-01", 100), "2026-04-02", 45, "credit");
+    expect(available()).toBe(15);
+    expect(closing()).toBe(100 - 60);
+    expect(lines("2026-04-01")).toEqual(["04-01 Invoice 100"]);
+  });
+
+  test("a period starts with what the last one ended with, and its aging adds up", () => {
+    hasCredit();
+    const next = invoice("2026-04-01", 200, { due_date: "2026-04-10" });
+    pay(next, "2026-04-02", 150, "credit");
+    pay(invoice("2026-05-01", 10), "2026-05-01", 30);
+    const months = ["03", "04", "05", "06"].map((m) => statement(`2026-${m}-01`, `2026-${m}-30`));
+    expect(months.map((s) => s.closing_balance_raw)).toEqual([-119, 50, 30, 30]);
+    expect(months.slice(1).map((s) => s.opening_balance_raw)).toEqual([-119, 50, 30]);
+    for (const { aging, closing_balance_raw } of months) {
+      expect(aging.reduce((sum, bucket) => sum + bucket.raw, 0)).toBeCloseTo(closing_balance_raw);
+    }
+    expect(months[2]!.aging.map((bucket) => bucket.raw)).toEqual([-20, 0, 50, 0, 0]);
+  });
+
+  test("goes by the base currency", () => {
+    const id = invoice("2026-03-01", 100, { currency: "USD", exchange_rate: 0.5 });
+    pay(id, "2026-03-05", 100);
+    credit(id, "2026-03-10");
+    expect(available()).toBe(50);
+    pay(invoice("2026-04-01", 80), "2026-04-02", 60, "credit");
+    expect(lines("2026-04-01")).toEqual(["04-01 Invoice 80", "04-02 Payment -10"]);
+    expect(closing()).toBe(20);
+  });
+});
+
+describe("available credit", () => {
+  test("is none while the invoice needs its credit note, and the rest when it needs a part", () => {
+    const id = invoice("2026-03-01", 100);
+    credit(id, "2026-03-10", 0.7);
+    expect(available()).toBe(0);
+    pay(id, "2026-03-12", 80);
+    expect(available()).toBe(50);
+  });
+
+  test("a credit note without an invoice counts in full, or with one that is gone", () => {
+    invoice("2026-03-01", -40, { type: "credit_note" });
+    expect(available()).toBe(40);
+    const [voided, trashed] = [invoice("2026-03-02", 100), invoice("2026-03-03", 100)];
+    credit(voided, "2026-03-10", 0.3);
+    credit(trashed, "2026-03-10", 0.2);
+    expect(available()).toBe(40);
+    voidInvoice(voided);
+    deleteInvoice(trashed);
+    expect(available()).toBe(90);
+    expect(closing()).toBe(-90);
+  });
+
+  test("a draft, voided or deleted credit note is none, and a use without it is not covered", () => {
+    const id = invoice("2026-03-01", 100);
+    pay(id, "2026-03-05", 100);
+    const note = credit(id, "2026-03-10");
+    const used = pay(invoice("2026-04-01", 100), "2026-04-02", 100, "credit");
+    expect([available(), closing()]).toEqual([0, 0]);
+    voidInvoice(note);
+    expect([available(), closing()]).toEqual([0, 0]);
+    expect(lines("2026-04-01")).toEqual(["04-01 Invoice 100", "04-02 Payment -100"]);
+    const second = credit(id, "2026-04-05");
+    expect(available()).toBe(100);
+    deleteInvoice(second);
+    expect(available()).toBe(0);
+    const { invoice_id } = getDb()
+      .query("SELECT invoice_id FROM payments WHERE id = ?")
+      .get(used) as { invoice_id: string };
+    deletePayment(invoice_id, used);
+    expect(closing()).toBe(100);
+  });
+
+  test("a use dated later is taken off already", () => {
+    hasCredit();
+    pay(invoice("2026-04-01", 200), "2099-01-01", 100, "credit");
+    expect(available()).toBe(19);
+  });
+});
+
+describe("who gets a statement on their own", () => {
+  const { from, to } = lastFullPeriod("monthly", todayIso());
+  const reached = (filter: string) =>
+    statementScheduleStatus({
+      statement_auto_frequency: "monthly",
+      statement_auto_filter: filter,
+      statement_auto_day: "1",
+    }).preview.customers;
+
+  test("goes by the balance the statement ends with", () => {
+    const before = reached("open");
+    const id = invoice(from, 119);
+    pay(id, from, 119);
+    credit(id, from);
+    const next = invoice(from, 200);
+    pay(next, from, 119, "credit");
+    expect(buildStatementData(customerId, from, to)!.closing_balance_raw).toBe(81);
+    expect(reached("open")).toBe(before + 1);
+    // With credit for more than what is open there is nothing to ask for.
+    invoice(from, -100, { type: "credit_note" });
+    expect(buildStatementData(customerId, from, to)!.closing_balance_raw).toBe(-19);
+    expect(reached("open")).toBe(before);
+  });
+
+  test("a payment by credit is no activity of its own", () => {
+    const before = reached("activity");
+    hasCredit();
+    const next = invoice("2026-04-01", 200);
+    pay(next, from, 119, "credit");
+    expect(reached("activity")).toBe(before);
+    pay(next, from, 1);
+    expect(reached("activity")).toBe(before + 1);
+  });
+});

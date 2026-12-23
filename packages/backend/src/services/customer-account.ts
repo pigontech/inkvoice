@@ -1,0 +1,125 @@
+import { getDb } from "../database/connection";
+import { round2 } from "../utils/currency";
+import { SMALL_DIFFERENCE } from "./open-amount";
+
+// A customer's account: everything that moves the balance, in the order of the
+// statement and in the base currency, by each document's own exchange rate. The
+// statement, its schedule and the credit a customer has all go by it.
+//
+// Free credit is what the customer has beyond what the invoices needed: what an
+// invoice was paid or credited too much, and credit notes without an invoice. A
+// payment by credit is no money that comes in. As far as there is free credit
+// when it is made, it only moves that to an invoice, so the balance stays. The
+// rest of it has no source in Inkvoice and lowers the balance, as credit taken
+// over from another tool does. So the balance is always what is open on the
+// invoices less the free credit.
+
+export interface AccountEntry {
+  kind: "invoice" | "credit_note" | "payment" | "early_payment_discount" | "balance_adjustment";
+  date: string;
+  /** The number of the document, or of the invoice it is about. */
+  number: string;
+  /** What it adds to the balance; negative when it lowers it. */
+  change: number;
+  /** The free credit after it. Below zero when credit that was used is gone since. */
+  free: number;
+}
+
+interface AccountRow {
+  kind: AccountEntry["kind"];
+  date: string;
+  number: string;
+  /** In the document's currency, with the sign it has on the balance. */
+  amount: number;
+  exchange_rate: number | null;
+  /** The invoice it is about; null for a credit note that has none. */
+  invoice_id: string | null;
+  by_credit: number;
+}
+
+/**
+ * SQL for the day an invoice `i` got its early-payment discount. The discount
+ * has no date of its own: it comes with the latest payment.
+ */
+export const DISCOUNT_DATE = `COALESCE(
+  (SELECT MAX(p.payment_date) FROM payments p WHERE p.invoice_id = i.id), i.issue_date)`;
+
+/** SQL for the row of the latest payment `p` of an invoice `i`. */
+const LATEST_PAYMENT = `p.rowid = (
+  SELECT l.rowid FROM payments l WHERE l.invoice_id = i.id
+  ORDER BY l.payment_date DESC, l.rowid DESC LIMIT 1)`;
+
+// Drafts and voided documents are not on the account. Of one day the documents
+// come first, then what was paid, and right after an invoice's latest payment
+// the discount it was settled with. A small difference written off closes the
+// balance on its own date. A bad debt is still owed, so it is not here.
+const ACCOUNT = `
+  SELECT IIF(i.type = 'credit_note', 'credit_note', 'invoice') AS kind, i.issue_date AS date,
+         i.invoice_number AS number, i.total AS amount, i.exchange_rate,
+         IIF(i.type = 'credit_note', (
+           SELECT o.id FROM invoices o
+           WHERE o.id = i.reference_invoice_id AND o.customer_id = i.customer_id
+             AND o.deleted_at IS NULL AND o.status != 'voided'), i.id) AS invoice_id,
+         0 AS by_credit, 0 AS step, i.created_at AS created_at, i.rowid AS position
+  FROM invoices i
+  WHERE i.customer_id = $customer AND i.deleted_at IS NULL AND i.status NOT IN ('draft', 'voided')
+  UNION ALL
+  SELECT 'payment', p.payment_date, i.invoice_number, -p.amount, i.exchange_rate, i.id,
+         p.method IS 'credit', 1, NULL, p.rowid
+  FROM payments p
+  JOIN invoices i ON p.invoice_id = i.id
+  WHERE i.customer_id = $customer AND i.deleted_at IS NULL AND i.status != 'voided'
+  UNION ALL
+  SELECT 'early_payment_discount', ${DISCOUNT_DATE}, i.invoice_number, -i.cash_discount_applied,
+         i.exchange_rate, i.id, 0, 1, NULL, p.rowid
+  FROM invoices i
+  LEFT JOIN payments p ON ${LATEST_PAYMENT}
+  WHERE i.customer_id = $customer AND i.deleted_at IS NULL
+    AND i.status NOT IN ('draft', 'voided') AND i.cash_discount_applied > 0
+  UNION ALL
+  SELECT 'balance_adjustment', i.written_off_at, i.invoice_number, -${SMALL_DIFFERENCE},
+         i.exchange_rate, i.id, 0, 1, NULL, p.rowid
+  FROM invoices i
+  LEFT JOIN payments p ON ${LATEST_PAYMENT}
+  WHERE i.customer_id = $customer AND i.deleted_at IS NULL
+    AND i.status NOT IN ('draft', 'voided') AND ${SMALL_DIFFERENCE} > 0
+  ORDER BY date, step, created_at, position, kind DESC`;
+
+/** How much of a payment by credit the free credit covers. A rest below half a cent is none. */
+const covered = (amount: number, free: number) =>
+  amount <= free + 0.005 ? amount : Math.max(0, free);
+
+/** Everything on a customer's account, oldest first. */
+export function customerAccount(customerId: string): AccountEntry[] {
+  const rows = getDb().query(ACCOUNT).all({ $customer: customerId }) as AccountRow[];
+  /** What is left of each invoice; below zero is what it has too much. */
+  const rests = new Map<string, number>();
+  let free = 0;
+  return rows.map(({ kind, date, number, amount, exchange_rate, invoice_id, by_credit }) => {
+    const base = amount * (exchange_rate || 1);
+    const used = by_credit ? covered(-base, free) : 0;
+    const before = (invoice_id && rests.get(invoice_id)) || 0;
+    if (invoice_id) rests.set(invoice_id, before + base);
+    free += invoice_id ? Math.min(0, before) - Math.min(0, before + base) : -base;
+    free -= used;
+    return { kind, date, number, change: base + used, free };
+  });
+}
+
+/** What the customer owes at the end of a day, which is what a statement up to it closes with. */
+export function balanceOn(customerId: string, day: string): number {
+  return customerAccount(customerId)
+    .filter((entry) => entry.date <= day)
+    .reduce((sum, entry) => sum + entry.change, 0);
+}
+
+/**
+ * The credit a customer can still use at the end of a day, in the base
+ * currency. What is dated after it and takes credit has taken it already.
+ */
+export function freeCredit(customerId: string, day: string): number {
+  const entries = customerAccount(customerId);
+  const now = entries.findLast((entry) => entry.date <= day)?.free ?? 0;
+  const later = entries.filter((entry) => entry.date > day).map((entry) => entry.free);
+  return Math.max(0, round2(Math.min(now, ...later)));
+}

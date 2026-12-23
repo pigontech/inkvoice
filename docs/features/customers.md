@@ -43,6 +43,11 @@ day of the period: an invoice or a payment dated later does not count. A credit 
 open part of its invoice, and money in the customer's favor, such as an overpayment, comes off
 **Current**, so **Total due** always matches the closing balance.
 
+A payment by **credit** uses such money on an invoice. It is not paid again, so the statement has no
+line for it and the balance stays: the overpayment or the credit note it comes from is on it already.
+When the customer had less credit than that at this point, the rest is a payment on the statement and
+lowers the balance. That is how you take over credit the customer had in another tool.
+
 A small difference you [wrote off](/features/invoices#writing-off) is on the statement as **Balance
 adjustment**, dated on the day of the write-off, so the balance closes. A bad debt is still owed: it
 stays open on the statement, without a word about the write-off, and so does a
@@ -64,7 +69,7 @@ you turn it on.
   statements go out in the month after the quarter ends. The first ones go out on the next such
   day, never on the day you turn it on.
 - **Who gets one**: customers who owe you money, only those with an overdue invoice, or everyone
-  with an invoice or a payment in the period. The first two leave out a customer who has paid
+  with an invoice or a payment in the period, other than one by credit. The first two leave out a customer who has paid
   everything on the statement since. An invoice you wrote off as a bad debt or marked as disputed is
   no reason to send one, but it is on a statement that goes out for another invoice.
 - Settings show how many customers would get one now, how many are left out because they have no
