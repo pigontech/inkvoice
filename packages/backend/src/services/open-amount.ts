@@ -51,18 +51,21 @@ const CLOSED = (doc: string) => `(${doc}.status IN ('paid', 'complete')
 
 /**
  * SQL for whether a document `i` counts in settled revenue, with KEPT_TOTAL and
- * on its own date: an invoice nothing more is expected on, and a credit note
- * that is paid or complete, or that helped to settle its invoice because
- * payments, early-payment discount and write-off alone do not cover it. It does
+ * on its own date: an invoice nothing more is expected on, and a credit note of
+ * such an invoice that is paid or complete, or that helped to settle it because
+ * payments, early-payment discount and write-off alone do not cover it. A
+ * credit note without an invoice counts once it is paid or complete. It does
  * not look at the trash for `i`.
  */
-export const SETTLED = `(${CLOSED("i")} OR (
-  i.type = 'credit_note' AND i.status NOT IN ('draft', 'voided') AND EXISTS (
+export const SETTLED = `IIF(i.type = 'credit_note' AND i.reference_invoice_id IS NOT NULL,
+  i.status NOT IN ('draft', 'voided') AND EXISTS (
     SELECT 1 FROM invoices o
     WHERE o.id = i.reference_invoice_id AND ${CLOSED("o")}
       AND o.deleted_at IS NULL
-      AND o.total - COALESCE(o.amount_paid, 0) - COALESCE(o.cash_discount_applied, 0)
-          - o.written_off_amount > ${NOTHING("o")})))`;
+      AND (${CLOSED("i")}
+        OR o.total - COALESCE(o.amount_paid, 0) - COALESCE(o.cash_discount_applied, 0)
+           - o.written_off_amount > ${NOTHING("o")})),
+  ${CLOSED("i")})`;
 
 /** SQL for what a document `i` brings in: its total less what was written off, in its own currency. */
 export const KEPT_TOTAL = "(i.total - i.written_off_amount)";

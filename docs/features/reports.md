@@ -79,7 +79,7 @@ To correct a rate later, open the invoice and click **Change** next to **Exchang
 
 The main dashboard provides at-a-glance metrics:
 
-- **Total revenue**: Sum of all paid and completed invoices with their full total, less credit notes and what was written off. An invoice written off after a partial payment counts with the part that was paid. A credit note counts on its own date, once it is marked as paid or when it helped to settle its invoice, because the payments alone do not cover it. Partial payments are not in it, so it can differ from the revenue reports
+- **Total revenue**: Sum of all paid and completed invoices with their full total, less credit notes and what was written off. An invoice written off after a partial payment counts with the part that was paid. A credit note counts on its own date, but only when its invoice counts: once the credit note is marked as paid, or when it helped to settle the invoice, because the payments alone do not cover it. One without an invoice counts once it is marked as paid. Partial payments are not in it, so it can differ from the revenue reports
 - **Outstanding**: What is still open (total less payments, early-payment discounts and credit notes) on sent, partially paid and overdue invoices
 - **Overdue**: The part of it past the due date
 - **Invoice counts**: By status

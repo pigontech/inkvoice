@@ -256,6 +256,33 @@ describe("the dashboard and profit and loss", () => {
     expect(revenue()).toEqual(all(0, 2000));
   });
 
+  test("one that is paid waits until its invoice counts", () => {
+    const { invoice, revenue } = settled("Credited before it is paid");
+    const [unpaid, part, voided] = [invoice(), invoice(), invoice()];
+    settleInvoice(credit(unpaid, 1));
+    expect(revenue()).toEqual(all(0));
+    pay(part, 200);
+    markComplete(settleInvoice(credit(part, 0.3))!.invoice.id);
+    // By product, a partly paid invoice counts with its lines in full.
+    expect(revenue()).toEqual(all(0, 1000));
+    settleInvoice(credit(voided, 0.3));
+    voidInvoice(voided);
+    expect(revenue()).toEqual(all(0, 1000));
+    pay(part, 500);
+    expect(revenue()).toEqual(all(700));
+  });
+
+  test("one without an invoice counts once it is paid", () => {
+    const { invoice, revenue } = settled("Standalone credit");
+    const [first, second] = [invoice(), invoice()];
+    pay(first, 1000);
+    const note = credit(second, 0.3);
+    getDb().run("UPDATE invoices SET reference_invoice_id = NULL WHERE id = ?", [note]);
+    expect(revenue()).toEqual(all(1000));
+    settleInvoice(note);
+    expect(revenue()).toEqual(all(700));
+  });
+
   test("nor does a credit note count for an invoice in the trash", () => {
     const { invoice, revenue } = settled("Trashed invoice");
     const id = invoice();
