@@ -47,7 +47,7 @@ reason "Kleinunternehmer gemäß § 19 UStG" and the § 19 note.
 PDFs print the address and bank account from these fields. For an address or account the
 fields can't express (an account without an IBAN, say), type the text to print under **Type the
 address as it should print** or **Type the bank details as they should print**. E-invoices
-keep using the fields.
+keep using the fields. Credit notes print no bank details.
 
 **VAT categories.** With the module on, the tax rate dialog (Settings → Tax) has an EN 16931
 VAT category: `S` for 19 % and 7 %, `Z` zero rated, `E` exempt, `AE` reverse charge (§ 13b
@@ -91,8 +91,8 @@ In the customer form (visible when the module is enabled):
 
 What the output contains:
 
-- **Credit notes** (type 381) carry positive amounts and refer to the corrected invoice
-  (BT-25).
+- **Credit notes** (type 381) carry positive amounts and name the corrected invoice and its date
+  (BT-25, BT-26). The PDF shows the same amounts with a minus sign.
 - A **document discount** is split per VAT rate and lowers each rate's taxable amount.
 - **Buyer reference** (BT-10, mandatory in XRechnung): the customer's Leitweg-ID, otherwise the
   invoice number.

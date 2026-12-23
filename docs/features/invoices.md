@@ -157,6 +157,10 @@ too.
 
 ## Credit Notes and Refunds
 
+The built-in [templates](/features/templates#credit-notes-and-quotes) title the page as a credit note,
+name the invoice it corrects with its date, and leave out the due date, payment terms and bank
+details. **Send** on the credit note emails it, see [Sending by Email](#sending-by-email).
+
 A credit note lowers its invoice first. What the invoice did not need, because the customer had
 already paid, is credit of the customer. You see it on the customer's page, and there are two ways
 it goes:
@@ -248,6 +252,10 @@ one per department, the invoice form lists them all under the customer and you t
 invoice goes to. **Send** then fills in the first as **To** and the others as **Cc**, and payment
 reminders and recurring invoices made from this one go to the same addresses. If a ticked address
 is later removed from the customer, the main one takes its place.
+
+A credit note has a **Send** too. It always starts from the built-in text, in the customer's language,
+because a template of your own is written for invoices. The email names the invoice it corrects and
+has no due date.
 
 - **Subject** and **Message** can be changed for this email only. Changed text goes out as plain
   text, with its web addresses as links; text you leave alone keeps the template's layout.

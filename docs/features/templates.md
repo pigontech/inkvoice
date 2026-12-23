@@ -39,6 +39,9 @@ Templates receive the full invoice data as Mustache variables:
 | `notes` | Invoice notes |
 | `payment_terms` | Payment terms |
 | `currency` | Currency code |
+| `document_title` | `Quote` or `Credit note`, empty on an invoice |
+| `is_quote`, `is_credit_note` | True on a quote, on a credit note |
+| `corrected_invoice.number`, `corrected_invoice.date` | The invoice a credit note corrects |
 | `items` | Array of line items (use Mustache section syntax to loop) |
 | `items[].description` | Line item description |
 | `items[].quantity` | Line item quantity |
@@ -51,6 +54,24 @@ Templates receive the full invoice data as Mustache variables:
 | `business.email` | Your business email |
 | `business.address` | Your business address |
 | `business.logo_url` | Your business logo URL |
+
+The full list is in [Template Variables](../TEMPLATE_VARIABLES.md).
+
+### Credit Notes and Quotes
+
+One template prints invoices, credit notes and quotes. The built-in ones title each as what it is. A
+credit note names the invoice it corrects with its date, and has no due date, payment terms or bank
+details. A quote says until when it is valid.
+
+A template you edited or made yourself stays as it is, so it may still title a credit note "Invoice".
+Put this where it says "Invoice":
+
+```mustache
+{{document_title}}{{^document_title}}Invoice{{/document_title}}
+```
+
+[Template Variables](../TEMPLATE_VARIABLES.md#document-fields) shows how to name the corrected invoice
+and how to leave the bank details out.
 
 ### Installing Templates
 

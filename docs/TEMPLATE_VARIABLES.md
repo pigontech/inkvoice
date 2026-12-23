@@ -18,7 +18,7 @@ The actual context is built in `packages/backend/src/services/pdf.service.ts` (`
 
 ## Invoice and quote templates
 
-These tokens are available to anything rendered by `pdf.service.ts` (the PDF route, the in-app preview, the public share page). Quotes use the same context shape, so a single template can serve both.
+These tokens are available to anything rendered by `pdf.service.ts` (the PDF route, the in-app preview, the public share page). Credit notes and quotes use the same context shape, so a single template can serve all three.
 
 ### Document fields
 
@@ -28,11 +28,32 @@ These tokens are available to anything rendered by `pdf.service.ts` (the PDF rou
 | `{{issue_date}}`       | string          | Already locale-formatted (`Intl.DateTimeFormat` or `date_format` setting).                   |
 | `{{due_date}}`         | string \| null  | Locale-formatted. For quotes, the date the quote is valid until. Empty when the document has none (use `{{#due_date}}…{{/due_date}}` to hide it). |
 | `{{status}}`           | string          | `draft`, `sent`, `paid`, `overdue`, `voided`, etc.                                          |
-| `{{document_title}}`   | string          | `Quote` for quotes; absent for invoices (defaults handled in template).                     |
-| `{{is_quote}}`         | boolean         | True only on quotes — handy for `{{#is_quote}}…{{/is_quote}}`.                              |
+| `{{document_title}}`   | string          | `Quote` for quotes, `Credit note` for credit notes; absent for invoices, see below.         |
+| `{{is_quote}}`         | boolean         | True only on quotes, for `{{#is_quote}}…{{/is_quote}}`.                                     |
+| `{{is_credit_note}}`   | boolean         | True only on credit notes.                                                                  |
+| `{{#corrected_invoice}}` | section       | The invoice a credit note corrects. Inside: `{{corrected_invoice.number}}` and `{{corrected_invoice.date}}` (already formatted). Absent on invoices and quotes, and on a credit note without an invoice, such as an imported one. |
 | `{{currency}}`         | string          | ISO 4217 code (`USD`, `EUR`, …).                                                            |
 | `{{payment_terms}}`    | string \| null  | Free-form. Presets (`Net 30`, `Due on receipt`) print in the invoice's language.            |
 | `{{notes}}`            | string \| null  | Free-form footer notes.                                                                     |
+
+An invoice has none of `document_title`, `is_quote`, `is_credit_note` and `corrected_invoice`, so its own
+words go into the empty branch. This is how the built-in templates name the document, and leave out
+of a credit note what asks for money:
+
+```mustache
+<h1>{{document_title}}{{^document_title}}Invoice{{/document_title}} {{invoice_number}}</h1>
+{{#corrected_invoice}}
+  <p>For invoice {{corrected_invoice.number}} dated {{corrected_invoice.date}}</p>
+{{/corrected_invoice}}
+{{^is_credit_note}}
+  <p>{{{company.bank_details}}}</p>
+{{/is_credit_note}}
+```
+
+`document_title` is English. A template in another language uses the sections, as DIN 5008 does:
+`{{#is_quote}}Angebot{{/is_quote}}{{#is_credit_note}}Gutschrift{{/is_credit_note}}{{^document_title}}Rechnung{{/document_title}}`.
+
+The amounts of a credit note are negative.
 
 ### Money totals
 
@@ -178,6 +199,10 @@ A currency without a symbol is named by its code in the amount already, as in `T
 | `public_url`           | Public share link (only present if invoice is published).            |
 | `custom_message`       | Optional message passed by the sender.                               |
 | `footer`               | The `email_footer_text` setting.                                     |
+
+A credit note always goes out with the built-in text, because a saved text is written for invoices.
+It names the credit note, its total and the invoice it corrects, and has no due date. Subject and
+message can still be changed in the send dialog.
 
 ### Quote email, sent when you click "Send" on a quote
 

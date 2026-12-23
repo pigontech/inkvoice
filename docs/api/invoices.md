@@ -429,7 +429,8 @@ and every email is in the activity log.
 - `cc` takes up to 10 addresses, separated by commas, semicolons or spaces. So does `bcc`, for
   hidden copies; the addresses in the `email_bcc` setting always get one.
 - `subject` and `body` replace the template's subject and plain-text body. Without `body`, the
-  template's email goes out, with `message` as a note above the greeting.
+  template's email goes out, with `message` as a note above the greeting. A credit note has no
+  template of its own in Settings: it takes the built-in text.
 - `preview_number` is the number the text was written with (see Email Draft). If another
   invoice took that number before this one was sent, it is replaced with the real number.
 - `attach_einvoice: false` leaves the e-invoice out when e-invoicing is on.

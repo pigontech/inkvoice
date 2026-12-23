@@ -165,7 +165,7 @@ it creates.
 `invoice_email_subject`, `invoice_email_body`, `quote_email_subject`, `quote_email_body`,
 `payment_email_subject` and `payment_email_body` hold your own text, with its
 [variables](../TEMPLATE_VARIABLES.md#email-templates). An empty one sends the
-[built-in text](#built-in-emails).
+[built-in text](#built-in-emails). A credit note always goes out with the built-in text.
 
 ### Automatic statements
 
