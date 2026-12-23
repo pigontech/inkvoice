@@ -308,6 +308,7 @@
     "invoice_created": "Facture créée",
     "invoice_updated": "Facture mise à jour",
     "invoice_not_editable": "Seuls les brouillons peuvent être modifiés. Ouvrez la facture pour la dupliquer ou l'ajuster autrement.",
+    "credit_note_not_editable": "Les avoirs ne peuvent pas être modifiés ni dupliqués. Créez-en plutôt un nouveau à partir de la facture.",
     "invoice_completed": "Facture marquée comme terminée",
     "invoice_details": "Détails de la facture",
     "select_customer": "Sélectionner un client…",

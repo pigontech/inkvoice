@@ -308,6 +308,7 @@
     "invoice_created": "Factura creada",
     "invoice_updated": "Factura actualizada",
     "invoice_not_editable": "Solo se pueden editar las facturas en borrador. Abra la factura para duplicarla o ajustarla de otra forma.",
+    "credit_note_not_editable": "Las notas de crédito no se pueden editar ni duplicar. En su lugar, cree una nueva desde la factura.",
     "invoice_completed": "Factura marcada como completada",
     "invoice_details": "Detalles de la factura",
     "select_customer": "Seleccionar cliente…",

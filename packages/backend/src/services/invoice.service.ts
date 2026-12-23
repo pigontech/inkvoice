@@ -672,6 +672,16 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
   return getInvoice(id)!;
 }
 
+/**
+ * Its lines are negative and it belongs to an invoice, which neither the form nor
+ * a copy would keep. So a credit note is not edited or duplicated like an invoice.
+ */
+export function refuseCreditNote(id: string, message: string): void {
+  if (getDb().query("SELECT 1 FROM invoices WHERE id = ? AND type = 'credit_note'").get(id)) {
+    throw new HttpError(400, message, undefined, "CREDIT_NOTE");
+  }
+}
+
 export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithItems | null {
   const db = getDb();
   const existing = db

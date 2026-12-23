@@ -308,6 +308,7 @@
     "invoice_created": "Invoice created",
     "invoice_updated": "Invoice updated",
     "invoice_not_editable": "Only draft invoices can be edited. Open the invoice to duplicate it or adjust it another way.",
+    "credit_note_not_editable": "Credit notes can't be edited or duplicated. Create a new one from the invoice instead.",
     "invoice_completed": "Invoice marked as complete",
     "invoice_details": "Invoice details",
     "select_customer": "Select customer…",

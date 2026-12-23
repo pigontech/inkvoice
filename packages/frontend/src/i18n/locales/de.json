@@ -308,6 +308,7 @@
     "invoice_created": "Rechnung erstellt",
     "invoice_updated": "Rechnung aktualisiert",
     "invoice_not_editable": "Nur Rechnungsentwürfe können bearbeitet werden. Öffnen Sie die Rechnung, um sie zu duplizieren oder anderweitig anzupassen.",
+    "credit_note_not_editable": "Gutschriften können nicht bearbeitet oder dupliziert werden. Erstellen Sie stattdessen eine neue aus der Rechnung.",
     "invoice_completed": "Rechnung als abgeschlossen markiert",
     "invoice_details": "Rechnungsdetails",
     "select_customer": "Kunde auswählen…",

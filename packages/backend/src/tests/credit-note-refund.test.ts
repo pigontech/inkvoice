@@ -560,3 +560,22 @@ describe("where a refund shows", () => {
     expect(Object.keys(page.data.invoice).filter((key) => key.startsWith("refund"))).toEqual([]);
   });
 });
+
+test("a credit note is not edited or duplicated like an invoice", async () => {
+  const id = invoice(daysAgo(20), 100);
+  const note = createCreditNote(id);
+  if (!note.success) throw new Error(note.error);
+  const path = `/invoices/${note.data.id}`;
+  const body = (await call("GET", path)).data;
+  // As GET returned it, with its negative prices, and as an invoice.
+  const items = [{ description: "Work", quantity: 1, unit_price: 100 }];
+  for (const changed of [body, { ...body, items }]) {
+    expect(await call("PUT", path, changed)).toMatchObject({ status: 400, code: "CREDIT_NOTE" });
+  }
+  expect(await call("POST", `${path}/duplicate`)).toMatchObject({
+    status: 400,
+    code: "CREDIT_NOTE",
+  });
+  expect((await call("GET", path)).data).toEqual(body);
+  expect((await call("POST", `/invoices/${id}/duplicate`)).status).toBe(201);
+});

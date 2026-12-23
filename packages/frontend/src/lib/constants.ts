@@ -1,6 +1,6 @@
-/** Matches `updateInvoice` in the backend: only draft invoices accept PUT /invoices/:id */
-export function isInvoiceFormEditable(status: string): boolean {
-  return status === "draft";
+/** Matches PUT /invoices/:id in the backend: only draft invoices, and no credit notes. */
+export function isInvoiceFormEditable(invoice: { status: string; type?: string | null }): boolean {
+  return invoice.status === "draft" && invoice.type !== "credit_note";
 }
 
 export const STATUS_COLORS: Record<string, string> = {

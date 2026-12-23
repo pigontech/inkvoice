@@ -299,8 +299,14 @@ export default function InvoiceForm({ onSave }: Props) {
     setEditLoaded(false);
     api.getInvoice(id!).then((r) => {
       const inv = r.data;
-      if (!isInvoiceFormEditable(inv.status)) {
-        toast.error(t("invoices.invoice_not_editable"));
+      if (!isInvoiceFormEditable(inv)) {
+        toast.error(
+          t(
+            inv.type === "credit_note"
+              ? "invoices.credit_note_not_editable"
+              : "invoices.invoice_not_editable",
+          ),
+        );
         navigate(`/invoices/${id}`, { replace: true });
         return;
       }

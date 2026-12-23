@@ -214,14 +214,14 @@ discount, zero rates left out:
 PUT /api/v1/invoices/:id
 ```
 
-Same body as create. Only draft invoices can be edited.
+Same body as create. Only draft invoices can be edited, and no credit notes: delete a draft
+[credit note](#credit-note) and create it again (`400` with `CREDIT_NOTE`).
 
 A body read with `GET` can be sent back as it is, and leaves the invoice as it
 was. `GET` returns net unit prices with `prices_include_tax` as `0` or `1`, and
 the number means the same here: the prices in the body are net, and with `1` the
 invoice stays tax-inclusive. With `true` they are gross. A body with `false` or
 without the field holds net prices, and the invoice is no longer tax-inclusive.
-A draft credit note has negative prices, which are refused here.
 
 A line keeps the `tax_rate` it is sent with. For a combined tax, send the
 line's `taxes` back as `GET` returned them (`tax_id` and `tax_rate` of each) to
@@ -581,7 +581,8 @@ POST /api/v1/invoices/:id/duplicate
 ```
 
 Creates a new draft invoice with the same customer and line items. It is issued
-today and due as many days later as the original was.
+today and due as many days later as the original was. A credit note can't be
+duplicated (`400` with `CREDIT_NOTE`).
 
 ## Consolidate Drafts
 

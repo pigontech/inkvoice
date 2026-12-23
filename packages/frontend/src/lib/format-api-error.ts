@@ -24,6 +24,8 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("common.error_demo_uploads");
       case "ATTACHMENT_NOT_FOUND":
         return t("invoice_files.gone");
+      case "CREDIT_NOTE":
+        return t("invoices.credit_note_not_editable");
       case "PAYLOAD_TOO_LARGE":
         return t("common.error_request_too_large");
       case "INTERNAL_ERROR":

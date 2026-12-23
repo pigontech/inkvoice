@@ -659,9 +659,14 @@ invoices.get("/:id", requirePermission("invoices", "read"), (c) => {
 });
 
 invoices.put("/:id", requirePermission("invoices", "update"), async (c) => {
+  const id = c.req.param("id");
+  invoiceService.refuseCreditNote(
+    id,
+    "A credit note can't be edited. Delete it and create it again from its invoice.",
+  );
   const body = await c.req.json();
   const parsed = invoiceSchema.parse(body);
-  const invoice = invoiceService.updateInvoice(c.req.param("id"), parsed);
+  const invoice = invoiceService.updateInvoice(id, parsed);
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found or not editable" }, 404);
   }
@@ -838,7 +843,12 @@ invoices.post("/:id/mark-sent", requirePermission("invoices", "update"), async (
 });
 
 invoices.post("/:id/duplicate", requirePermission("invoices", "create"), (c) => {
-  const invoice = invoiceService.duplicateInvoice(c.req.param("id"));
+  const id = c.req.param("id");
+  invoiceService.refuseCreditNote(
+    id,
+    "A credit note can't be duplicated. Create a new one from its invoice.",
+  );
+  const invoice = invoiceService.duplicateInvoice(id);
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found" }, 404);
   }

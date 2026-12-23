@@ -308,6 +308,7 @@
     "invoice_created": "Fatura oluşturuldu",
     "invoice_updated": "Fatura güncellendi",
     "invoice_not_editable": "Yalnızca taslak faturalar düzenlenebilir. Bu faturayı kopyalayarak veya başka bir yöntemle güncelleyin.",
+    "credit_note_not_editable": "Alacak dekontları düzenlenemez ve kopyalanamaz. Bunun yerine faturadan yeni bir tane oluşturun.",
     "invoice_completed": "Fatura tamamlandı olarak işaretlendi",
     "invoice_details": "Fatura detayları",
     "select_customer": "Müşteri seçin…",

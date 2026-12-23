@@ -483,7 +483,7 @@ export default function InvoiceView({ onBack }: Props) {
 
           {!inTrash && (
             <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-              {isInvoiceFormEditable(invoice.status) && can("invoices", "update") && (
+              {isInvoiceFormEditable(invoice) && can("invoices", "update") && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -595,7 +595,7 @@ export default function InvoiceView({ onBack }: Props) {
                         <Send className="h-4 w-4 mr-2" /> {t("invoices.send")}
                       </DropdownMenuItem>
                     )}
-                  {can("invoices", "create") && (
+                  {invoice.type !== "credit_note" && can("invoices", "create") && (
                     <DropdownMenuItem onClick={handleDuplicate}>
                       <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}
                     </DropdownMenuItem>
