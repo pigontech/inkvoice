@@ -214,11 +214,13 @@ export function LineItemRow({
           </NativeSelect>
         </div>
 
-        <div className="flex h-8 items-center justify-end gap-2 self-end text-sm font-semibold tabular-nums [grid-area:amount] @min-[640px]/items:self-auto">
-          <span className="font-normal text-muted-foreground @min-[640px]/items:sr-only">
+        <div className="min-w-0 text-right [grid-area:amount]">
+          <span className="mb-1 block text-xs text-muted-foreground @min-[640px]/items:sr-only">
             {t("invoice_form.col_amount")}
           </span>
-          {formatCurrency(item.quantity * item.unit_price, currency)}
+          <span className="flex h-8 items-center justify-end text-sm font-semibold tabular-nums">
+            {formatCurrency(item.quantity * item.unit_price, currency)}
+          </span>
         </div>
 
         <Button
