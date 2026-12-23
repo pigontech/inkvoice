@@ -205,7 +205,7 @@ POST /api/v1/quotes/:id/reject
 ```
 
 Accepting and rejecting fire the `quote.accepted` and `quote.rejected`
-[webhooks](./integrations.md#webhooks-push-instead-of-poll).
+[webhooks](./webhooks.md).
 
 ## Answer as the Customer
 
