@@ -1,6 +1,7 @@
 import { round2 } from "../utils/currency";
 import { hasValidCharacters, isEasCode, isPeppolCode } from "../utils/electronic-address";
 import { percent, prepareEn16931 } from "../xml/en16931";
+import { numberFits } from "../xml/fatturapa-text";
 import type { XmlInvoiceData } from "../xml/types";
 
 export type EinvoiceSeverity = "error" | "warning";
@@ -272,7 +273,21 @@ export function vatRoundingIssue(data: XmlInvoiceData, profileId?: string): Einv
  */
 export function refusalIssue(data: XmlInvoiceData, profileId?: string): EinvoiceIssue | null {
   // The VAT per rate assumes one rate per line.
-  return combinedTaxIssue(data) ?? vatRoundingIssue(data, profileId);
+  return (
+    combinedTaxIssue(data) ??
+    vatRoundingIssue(data, profileId) ??
+    (profileId === "fatturapa" ? fatturaPaNumberIssue(data) : null)
+  );
+}
+
+/** The error for an invoice number that Italy's SdI doesn't take, or null. */
+function fatturaPaNumberIssue(data: XmlInvoiceData): EinvoiceIssue | null {
+  if (numberFits(data.invoice_number)) return null;
+  return error(
+    "fatturapa_invoice_number",
+    `The invoice number ${data.invoice_number} can't go into a FatturaPA: it takes at most 20 characters, only letters from A to Z, digits and signs such as - and /, with at least one digit. [SdI 00200, 00425]`,
+    { number: data.invoice_number },
+  );
 }
 
 /** EN 16931 rules every format must meet (XRechnung, ZUGFeRD, PEPPOL). */

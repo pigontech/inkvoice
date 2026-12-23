@@ -134,6 +134,20 @@ times the net total. From 1.00 at one rate, an e-invoice with it is rejected
 XML answers `422` with that `code`. The FatturaPA XML is refused from 0.02, as
 Italy's SdI allows one cent.
 
+### FatturaPA
+
+`GET /invoices/:id/xml/fatturapa` returns the invoice in Italy's format. Italy's
+SdI refuses a file with a character that is not in Latin-1, or with a text that
+is too long, so texts are changed where they have to be: `50 €` is sent as
+`50 EUR`, `Łódź` as `Lódz`, a line break as a space, and a description of more
+than 1,000 characters ends at a word with `...`. Names end after 80 characters,
+streets and cities after 60. A postcode without five digits is sent behind the
+street, with `00000` in its place.
+
+An invoice number can't be cut. One with more than 20 characters, without a digit
+or with a letter that has no form in A to Z answers `422` with the code
+`fatturapa_invoice_number`.
+
 ### Combined taxes
 
 A line whose `tax_id` is a combined tax (a tax definition with `components`,

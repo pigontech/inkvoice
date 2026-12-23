@@ -119,6 +119,9 @@ What the output contains:
   information), and a line of the payment terms that starts with `#` gets a dash in front. The page
   shows both as you typed them. A subject code in a note (`#REG#...`) and a discount written as
   `#SKONTO#TAGE=14#PROZENT=2.00#` on a line of its own stay what they are.
+- **FatturaPA** (over the [API](/api/invoices#fatturapa)) takes only the letters of Western Europe and
+  a limited length for each text. The rest is written another way: `€` as `EUR`, `–` as `-`, `ş` as `s`,
+  Greek and Cyrillic in Latin letters. A name or an address that is too long ends at a word.
 - **Service date** (Leistungsdatum, § 14 Abs. 4 Nr. 6 UStG), set on the invoice form as one
   date or a period: a date is sent as the actual delivery date (BT-72), a period as the
   invoicing period (BG-14). The hybrid PDF prints it too.

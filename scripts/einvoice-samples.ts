@@ -495,6 +495,35 @@ await api("PUT", "/api/v1/settings", {
 });
 await other("ubl-peppol", "58-hash", await invoice(peppolBuyer, hashLines, hashEverywhere));
 
+// Italy's SdI takes Latin-1 only, and every field has a length.
+const italian = { ...buyer, tax_id: "IT01234567890", city: "Roma", country: "IT" };
+await other(
+  "fatturapa",
+  "59-plain",
+  await invoice(
+    await customer({ ...italian, address_line1: "Via Roma 1", postal_code: "00185" }),
+    standard,
+  ),
+);
+await other(
+  "fatturapa",
+  "60-texts",
+  await invoice(
+    await customer({
+      ...buyer,
+      name: "Spółka „Żółć“ i Wspólnicy – Projektowanie, Doradztwo i Oprogramowanie dla Przemysłu",
+      address_line1: "Aleja Świętego Krzysztofa Budowniczego Mostów 128 / 45, klatka III",
+      postal_code: "00-950",
+      city: "Łódź",
+      country: "PL",
+    }),
+    [
+      { ...standard[0], description: "Beratung – 3 Stunden à 95 €\n• „Website“ • Şablon ≤ 5 …" },
+      { ...standard[1], description: "Щедрый объём работ. ".repeat(24) },
+    ],
+  ),
+);
+
 closeDatabase();
 for (const f of readdirSync(outDir)) if (f.startsWith("samples.db")) rmSync(join(outDir, f));
 console.log(`Wrote ${readdirSync(outDir).length} files to ${outDir}`);
