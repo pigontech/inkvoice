@@ -212,6 +212,26 @@ describe("cash-flow forecast, recurring invoices with a due date", () => {
     expect(expected()).toEqual({});
   });
 
+  test("one that is charged by itself counts in the month it is made, once there is a card", () => {
+    // Made 01-20 and due 02-19, but the card is charged on 01-20.
+    const id = scheduleDueAfter(30, "2027-01-20", "2027-01-31");
+    getDb().run("UPDATE recurring_invoices SET auto_bill = 1 WHERE id = ?", [id]);
+    expect(expected()).toEqual({ "2027-02": 100 });
+    getDb().run(
+      `INSERT INTO customer_payment_methods
+         (id, customer_id, gateway_customer_id, gateway_method_id, is_default)
+       VALUES ('pm-forecast', ?, 'cus_x', 'pm_x', 1)`,
+      [customerId],
+    );
+    try {
+      expect(expected()).toEqual({ "2027-01": 100 });
+      getDb().run("UPDATE recurring_invoices SET auto_bill = 0 WHERE id = ?", [id]);
+      expect(expected()).toEqual({ "2027-02": 100 });
+    } finally {
+      getDb().run("DELETE FROM customer_payment_methods WHERE id = 'pm-forecast'");
+    }
+  });
+
   test("the money stays in its month when the scheduler makes the invoice", async () => {
     const id = scheduleDueAfter(30, "2026-12-18", "2027-01-31");
     const before = getCashFlowForecast(4).map((r) => [r.month, r.expected_recurring]);

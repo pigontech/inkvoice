@@ -2,6 +2,7 @@ import { getDb } from "../database/connection";
 import type { WriteOffKind } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
+import { getDefaultMethod } from "./customer-payment-method.service";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { copyTotal, getInvoice } from "./invoice.service";
 import { invoiceLines } from "./line-shares.service";
@@ -579,14 +580,17 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
   // template invoice comes to in the month that copy is due.
   const recurringRows = db
     .query(
-      `SELECT frequency, interval_value, next_run_date, end_date, template_invoice_id
+      `SELECT customer_id, frequency, interval_value, next_run_date, end_date, auto_bill,
+              template_invoice_id
        FROM recurring_invoices WHERE status = 'active'`,
     )
     .all() as {
+    customer_id: string;
     frequency: string;
     interval_value: number;
     next_run_date: string;
     end_date: string | null;
+    auto_bill: number;
     template_invoice_id: string;
   }[];
 
@@ -599,10 +603,13 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
     const template = getInvoice(r.template_invoice_id);
     const amount = template ? copyTotal(template) * (template.exchange_rate ?? 1) : 0;
     // A copy is due as long after its issue date as the template. Without a due
-    // date (or with one that is no date) it counts in the month it is made.
-    const daysToPay = template?.due_date
-      ? dateDiffDays(template.issue_date, template.due_date) || 0
-      : 0;
+    // date (or with one that is no date) it counts in the month it is made, and so
+    // does one that is charged to a saved card or bank account on that day.
+    const charged = r.auto_bill === 1 && getDefaultMethod(r.customer_id) !== null;
+    const daysToPay =
+      template?.due_date && !charged
+        ? dateDiffDays(template.issue_date, template.due_date) || 0
+        : 0;
     let cursor = r.next_run_date;
     let safety = 0;
     while ((!r.end_date || cursor <= r.end_date) && safety < 365) {
