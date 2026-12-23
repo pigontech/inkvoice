@@ -234,6 +234,7 @@ export default function ProductForm({ onSave }: Props) {
                 <MoneyInput
                   value={form.unit_price}
                   min={0}
+                  maxDecimals={6}
                   onValueChange={(v) => {
                     const newForm = { ...form, unit_price: v };
                     setForm(newForm);

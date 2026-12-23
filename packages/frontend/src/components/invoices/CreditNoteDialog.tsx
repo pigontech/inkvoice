@@ -19,6 +19,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
 import { creditLimitText, formatApiError } from "@/lib/format-api-error";
+import { formatUnitPrice } from "@/lib/unit-price";
 import { formatCurrency, round2 } from "@/lib/utils";
 
 interface InvoiceLine {
@@ -210,7 +211,11 @@ export function CreditNoteDialog({
                       <span className="block text-xs text-muted-foreground">
                         {t("credit_note_dialog.line_detail", {
                           quantity: Math.abs(item.quantity),
-                          price: money(Math.abs(item.unit_price)),
+                          price: formatUnitPrice(
+                            { ...item, unit_price: Math.abs(item.unit_price) },
+                            invoice.currency,
+                            inclusive,
+                          ),
                         })}
                       </span>
                     </Label>

@@ -9,7 +9,7 @@ Maintain a catalog of the products and services you offer. When adding line item
 | **Name** | Product or service name (required) |
 | **Description** | Detailed description |
 | **SKU** | Stock keeping unit code |
-| **Unit price** | Default price per unit |
+| **Unit price** | Default price per unit, with up to six decimals (0.0125 per request) |
 | **Unit** | Unit type — piece, hour, day, kg, meter, lump sum, or custom |
 | **Category** | Service, goods, subscription, or custom categories |
 | **Tax** | Default tax rate applied when adding this product to an invoice |

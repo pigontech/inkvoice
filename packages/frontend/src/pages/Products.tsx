@@ -39,7 +39,8 @@ import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
 import { isRecordId } from "@/lib/record-id";
-import { cn, formatCurrency } from "@/lib/utils";
+import { formatUnitPrice } from "@/lib/unit-price";
+import { cn } from "@/lib/utils";
 import ProductForm from "@/pages/ProductForm";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -502,7 +503,7 @@ export default function Products() {
                 )}
                 {isColVisible("unit_price") && (
                   <TableCell className="text-right tabular-nums font-medium">
-                    {formatCurrency(p.unit_price, currency)}
+                    {formatUnitPrice(p, currency)}
                   </TableCell>
                 )}
                 {isColVisible("unit") && (

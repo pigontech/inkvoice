@@ -55,6 +55,7 @@ import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { invoiceNumberLabel } from "@/lib/invoice-number";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
+import { formatUnitPrice } from "@/lib/unit-price";
 import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 
 interface InstalmentRow {
@@ -632,7 +633,7 @@ export default function QuoteView() {
                     {item.unit ? unitLabel(item.unit) : ""}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatCurrency(item.unit_price, quote.currency)}
+                    {formatUnitPrice(item, quote.currency, !!quote.prices_include_tax)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{lineTaxRates(item)}</TableCell>
                   <TableCell className="text-right tabular-nums font-medium">

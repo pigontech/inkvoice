@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/i18n";
-import { cn, formatCurrency } from "@/lib/utils";
+import { formatUnitPrice } from "@/lib/unit-price";
+import { cn } from "@/lib/utils";
 
 export interface CatalogProduct {
   id: string;
@@ -141,7 +142,7 @@ export function ItemField({
                     )}
                   </span>
                   <span className="shrink-0 font-medium tabular-nums">
-                    {formatCurrency(product.unit_price, currency)}
+                    {formatUnitPrice(product, currency)}
                   </span>
                 </Autocomplete.Item>
               )}

@@ -81,6 +81,7 @@ import { formatApiError } from "@/lib/format-api-error";
 import { isDraftNumber } from "@/lib/invoice-number";
 import { toastPayment } from "@/lib/payment-confirmation";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
+import { formatUnitPrice } from "@/lib/unit-price";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -951,7 +952,7 @@ export default function InvoiceView({ onBack }: Props) {
                     {item.unit ? unitLabel(item.unit) : ""}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {formatCurrency(item.unit_price, invoice.currency)}
+                    {formatUnitPrice(item, invoice.currency, !!invoice.prices_include_tax)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{lineTaxRates(item)}</TableCell>
                   <TableCell className="text-right tabular-nums font-medium">

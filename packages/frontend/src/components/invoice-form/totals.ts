@@ -26,6 +26,11 @@ export function grossUnitPrice(net: number, taxRate: number): number {
   return Math.round(net * (1 + taxRate / 100) * 1e4) / 1e4;
 }
 
+/** The net unit price the server stores for a gross one. */
+export function netUnitPrice(gross: number, taxRate: number): number {
+  return Math.round((gross / (1 + taxRate / 100)) * 1e6) / 1e6;
+}
+
 /** Stored lines in the prices the form edits: gross when prices include tax. */
 export function editablePrices<T extends { unit_price: number; tax_rate?: number | null }>(
   items: T[],
