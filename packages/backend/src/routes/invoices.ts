@@ -1198,10 +1198,12 @@ invoices.post("/:id/einvoice/emit", requirePermission("invoices", "publish"), as
     // it from /einvoices/:recordId/pdf.
     const { pdf: _pdf, ...result } = await emitEinvoice(id);
     logActivity({
+      user_id: c.get("userId"),
+      user_name: c.get("user")?.username,
       action: "create",
       resource_type: "einvoice",
       resource_id: id,
-      metadata: { format: result.format },
+      metadata: { invoice_number: exists.invoice_number, format: result.format },
     });
     return c.json({ success: true, data: result });
   } catch (err: any) {

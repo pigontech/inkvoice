@@ -65,6 +65,8 @@ einvoices.post("/inbox/import", requirePermission("invoices", "create"), async (
 
   const { id, duplicate } = await importEinvoiceFile({ fileName: name, contentType: type, bytes });
   logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
     action: "create",
     resource_type: "einvoice_inbox",
     resource_id: id,
@@ -115,6 +117,8 @@ einvoices.post("/inbox/:id/link", requirePermission("invoices", "update"), async
   }
   linkInboxToCustomer(c.req.param("id"), body.data.customer_id);
   logActivity({
+    user_id: c.get("userId"),
+    user_name: c.get("user")?.username,
     action: "update",
     resource_type: "einvoice_inbox",
     resource_id: item.id,

@@ -157,7 +157,7 @@ describe("activity logging for customers, products, quotes", () => {
   });
 });
 
-describe("activity logging for invoices and settings", () => {
+describe("activity logging for invoices, settings and e-invoices", () => {
   test("who edited an invoice, moved it to the trash, took it back and deleted it", async () => {
     const { id, body, path } = await newInvoice();
     later();
@@ -269,5 +269,30 @@ describe("activity logging for invoices and settings", () => {
     expect(activityRows("settings")).toEqual([
       { action: "changed", metadata: '{"changed":["company_logo"]}' },
     ]);
+  });
+
+  test("an e-invoice names the person who made or received it", async () => {
+    const { id, path } = await newInvoice();
+    await authedJson("POST", `${path}/mark-sent`);
+    const sent = (
+      (await (await authedJson("GET", path)).json()) as { data: { invoice_number: string } }
+    ).data;
+    expect((await authedJson("POST", `${path}/einvoice/emit`)).status).toBe(200);
+    expect(await documentLog("einvoice", id)).toMatchObject([
+      { action: "create", user_name: "admin", metadata: { invoice_number: sent.invoice_number } },
+    ]);
+
+    const form = new FormData();
+    form.append("file", new File(["<Invoice/>"], "in.xml", { type: "application/xml" }));
+    const res = await app.request("/api/v1/einvoices/inbox/import", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: form,
+    });
+    expect(res.status).toBe(201);
+    const inboxId = ((await res.json()) as { data: { id: string } }).data.id;
+    await authedJson("POST", `/api/v1/einvoices/inbox/${inboxId}/link`, { customer_id: null });
+    const received = await documentLog("einvoice_inbox", inboxId);
+    expect(received.map((e) => e.user_name)).toEqual(["admin", "admin"]);
   });
 });
