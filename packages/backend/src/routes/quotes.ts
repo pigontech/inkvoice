@@ -124,7 +124,8 @@ const quoteSchema = z
     ...serviceDateFields,
     // Left out or empty: a new quote takes the next number, an edit keeps its own.
     quote_number: z.string().trim().max(50).optional(),
-    notes: z.string().max(2000).optional().nullable(),
+    // As long as on an invoice, which a quote can be made from.
+    notes: z.string().max(10_000).optional().nullable(),
     currency: z.string().max(3).optional(),
     discount_type: z.enum(["percentage", "amount"]).optional().nullable(),
     discount_value: z.number().min(0).optional(),

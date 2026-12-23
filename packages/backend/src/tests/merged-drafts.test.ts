@@ -17,6 +17,7 @@ import {
   createProject,
   listEntries,
 } from "../plugins/time-tracker/service";
+import { createToken } from "../services/api-token.service";
 import { createCustomer } from "../services/customer.service";
 import { createExpense, getExpense, listExpenses } from "../services/expense.service";
 import {
@@ -371,6 +372,30 @@ describe("a merged draft keeps", () => {
     );
     expect(merged.notes).toBe("Second floor\n\nThank you");
     expect(merged.tags).toEqual(["Design", "Retainer"]);
+  });
+
+  test("with the notes of all its drafts it can still be saved, and so can a quote made from it", async () => {
+    const notes = ["a", "b", "c", "d"].map((letter) => letter.repeat(2000));
+    const { id } = merge(...notes.map((text) => draft({ notes: text })));
+    const owner = getDb().query("SELECT id FROM users WHERE is_admin = 1").get() as { id: string };
+    const { token } = createToken(owner.id, "merged notes", []);
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await app.request(`/api/v1${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      return { status: res.status, data: ((await res.json()) as { data?: any }).data };
+    };
+    const quote = (await call("POST", `/invoices/${id}/duplicate-as-quote`)).data;
+    for (const path of [`/invoices/${id}`, `/quotes/${quote.id}`]) {
+      const { data } = await call("GET", path);
+      expect(data.notes).toBe(notes.join("\n\n"));
+      const saved = await call("PUT", path, data);
+      expect(saved.status).toBe(200);
+      expect(saved.data).toMatchObject({ notes: data.notes, total: data.total });
+      expect((await call("PUT", path, { ...data, notes: "x".repeat(10_001) })).status).toBe(400);
+    }
   });
 
   test("no discount when the request takes it off, and the tax that belongs to another", () => {

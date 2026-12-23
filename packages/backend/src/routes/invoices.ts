@@ -625,7 +625,8 @@ const invoiceFields = z.object({
   due_date: z.string().optional().nullable(),
   ...serviceDateFields,
   invoice_number: z.string().optional(),
-  notes: z.string().max(2000).optional().nullable(),
+  // A merged draft has the notes of all its drafts.
+  notes: z.string().max(10_000).optional().nullable(),
   payment_terms: z.string().max(500).optional().nullable(),
   currency: z.string().max(3).optional(),
   exchange_rate: z.number().positive().optional(),
