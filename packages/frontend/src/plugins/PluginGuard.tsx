@@ -4,9 +4,11 @@
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
+import { useTranslation } from "@/i18n";
 import { usePluginsStore } from "./use-plugins.store";
 
 export function PluginGuard({ pluginId, children }: { pluginId: string; children: ReactNode }) {
+  const { t } = useTranslation();
   const loaded = usePluginsStore((s) => s.loaded);
   const enabled = usePluginsStore((s) => s.enabled);
   const ensureFetched = usePluginsStore((s) => s.ensureFetched);
@@ -19,7 +21,7 @@ export function PluginGuard({ pluginId, children }: { pluginId: string; children
     return (
       <div className="min-h-[40vh] flex items-center justify-center" role="status">
         <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />
-        <span className="sr-only">Loading…</span>
+        <span className="sr-only">{t("common.loading")}</span>
       </div>
     );
   }

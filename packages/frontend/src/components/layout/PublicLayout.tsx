@@ -102,7 +102,7 @@ export function PublicLayout() {
           height: "297mm",
           border: "none",
         }}
-        title="Print"
+        title={t("invoices.print")}
       />
     </div>
   );

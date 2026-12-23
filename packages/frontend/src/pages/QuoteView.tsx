@@ -901,7 +901,7 @@ export default function QuoteView() {
               sandbox="allow-same-origin"
               srcDoc={previewHtml.replace("</head>", "<style>body{padding:40px}</style></head>")}
               className="w-full h-full border-0 rounded"
-              title="Quote Preview"
+              title={t("invoices.preview")}
             />
           )}
         </DialogContent>
@@ -919,7 +919,7 @@ export default function QuoteView() {
           height: "297mm",
           border: "none",
         }}
-        title="Print"
+        title={t("invoices.print")}
       />
     </div>
   );

@@ -98,8 +98,8 @@ export function CustomerStatementDialog({
     if (!content) {
       try {
         content = await api.previewStatement(customerId, from, to);
-      } catch (err) {
-        toast.error(formatApiError(err, t));
+      } catch {
+        toast.error(t("statements.preview_failed"));
         return;
       }
     }
@@ -205,7 +205,7 @@ export function CustomerStatementDialog({
                   ? t("statements.preview_failed")
                   : null}
               {/* Hidden iframe used for printing before a preview is shown. */}
-              <iframe ref={iframeRef} title="print" className="hidden" />
+              <iframe ref={iframeRef} title={t("invoices.print")} className="hidden" />
             </div>
           )}
           {loading && valid && (

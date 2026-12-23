@@ -274,7 +274,7 @@ export default function Settings() {
   const handleSave = async (reportingRate?: number) => {
     const email = settings.company_email || "";
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setEmailError("Invalid email address");
+      setEmailError(t("users.email_invalid"));
       return;
     }
     setEmailError("");
@@ -1053,7 +1053,7 @@ export default function Settings() {
                     onBlur={() => {
                       const v = settings.company_email || "";
                       if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))
-                        setEmailError("Invalid email address");
+                        setEmailError(t("users.email_invalid"));
                       else setEmailError("");
                     }}
                     aria-invalid={!!emailError}
@@ -1893,7 +1893,7 @@ export default function Settings() {
                         if (!input?.value) return;
                         try {
                           await api.testEmail(input.value);
-                          toast.success("Test email sent!");
+                          toast.success(t("settings.test_email_sent"));
                         } catch (err: unknown) {
                           toast.error(formatApiError(err, t));
                         }

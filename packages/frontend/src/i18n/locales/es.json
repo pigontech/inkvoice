@@ -51,6 +51,8 @@
     "error_demo_account_locked": "Esta es la cuenta de demostración compartida. Su nombre de usuario, su contraseña y su estado están bloqueados para que el siguiente visitante pueda iniciar sesión, y no se puede eliminar.",
     "error_demo_uploads": "En la demo no puede subir archivos, porque los verían todos los demás visitantes.",
     "error_in_trash": "Este documento está en la papelera, por lo que no se puede modificar.",
+    "page_not_found": "Página no encontrada",
+    "go_to_dashboard": "Ir al panel",
     "error_request_too_large": "La solicitud es demasiado grande. Pruebe con un archivo más pequeño o menos elementos.",
     "error_server": "Algo salió mal en el servidor. Inténtelo de nuevo más tarde.",
     "error_unavailable": "Este servicio no está disponible temporalmente. Inténtelo de nuevo.",

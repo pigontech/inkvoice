@@ -51,6 +51,8 @@
     "error_demo_account_locked": "Il s'agit du compte de démonstration partagé. Son nom d'utilisateur, son mot de passe et son statut sont verrouillés afin que le prochain visiteur puisse se connecter, et il ne peut pas être supprimé.",
     "error_demo_uploads": "Vous ne pouvez pas téléverser de fichiers dans la démo, car tous les autres visiteurs les verraient.",
     "error_in_trash": "Ce document est dans la corbeille et ne peut pas être modifié.",
+    "page_not_found": "Page introuvable",
+    "go_to_dashboard": "Aller au tableau de bord",
     "error_request_too_large": "Cette requête est trop volumineuse. Essayez un fichier plus petit ou moins d'éléments.",
     "error_server": "Une erreur est survenue sur le serveur. Veuillez réessayer plus tard.",
     "error_unavailable": "Ce service est temporairement indisponible. Veuillez réessayer.",

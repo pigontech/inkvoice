@@ -7,6 +7,7 @@ import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { type Action, type Resource, useCan } from "@/hooks/use-can";
 import { setInstallPalette } from "@/hooks/use-palette";
+import { useTranslation } from "@/i18n";
 import { isOwner, managesWorkspace } from "@/lib/roles";
 // Loaded before the router mounts, so its back-button listener runs first.
 import "@/hooks/use-unsaved-changes";
@@ -51,6 +52,7 @@ function ProtectedRoute({
   children: React.ReactNode;
   skipOnboardingCheck?: boolean;
 }) {
+  const { t } = useTranslation();
   const { user, isLoading } = useAuthStore();
   const settings = useSettingsStore((s) => s.settings);
   const settingsLoading = useSettingsStore((s) => s.isLoading);
@@ -62,7 +64,7 @@ function ProtectedRoute({
     return (
       <div className="min-h-screen flex items-center justify-center" role="status">
         <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
-        <span className="sr-only">Loading...</span>
+        <span className="sr-only">{t("common.loading")}</span>
       </div>
     );
   }
@@ -141,12 +143,13 @@ function RequirePermission({
 }
 
 function NotFound() {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center justify-center py-20 gap-4">
       <h1 className="text-4xl font-bold">404</h1>
-      <p className="text-muted-foreground">Page not found</p>
+      <p className="text-muted-foreground">{t("common.page_not_found")}</p>
       <a href="/" className="text-primary hover:underline">
-        Go to Dashboard
+        {t("common.go_to_dashboard")}
       </a>
     </div>
   );
@@ -158,6 +161,7 @@ setOnUpgradeRequired((message) => {
 });
 
 function App() {
+  const { t } = useTranslation();
   const checkAuth = useAuthStore((s) => s.checkAuth);
   const user = useAuthStore((s) => s.user);
   const fetchSettings = useSettingsStore((s) => s.fetchSettings);
@@ -195,7 +199,7 @@ function App() {
           fallback={
             <div className="min-h-screen flex items-center justify-center" role="status">
               <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
-              <span className="sr-only">Loading...</span>
+              <span className="sr-only">{t("common.loading")}</span>
             </div>
           }
         >

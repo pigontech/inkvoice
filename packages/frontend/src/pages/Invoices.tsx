@@ -58,12 +58,15 @@ import { useSettingsStore } from "@/stores/settings.store";
 const InvoiceForm = lazy(() => import("@/pages/InvoiceForm"));
 const InvoiceView = lazy(() => import("@/pages/InvoiceView"));
 
-const InvoicePageFallback = () => (
-  <div className="flex items-center justify-center py-20" role="status">
-    <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
-    <span className="sr-only">Loading...</span>
-  </div>
-);
+function InvoicePageFallback() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex items-center justify-center py-20" role="status">
+      <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
+      <span className="sr-only">{t("common.loading")}</span>
+    </div>
+  );
+}
 
 // The status tabs. When the row runs short, Overdue keeps its place first,
 // so a phone still shows what needs chasing.
