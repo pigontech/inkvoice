@@ -470,6 +470,25 @@ describe("invoices from any file", () => {
     expect(invoice("A-1")).toMatchObject({ total: 90, status: "paid", amount_paid: 90 });
   });
 
+  test("a discount on the whole invoice does not bend the tax rates", async () => {
+    const csv = [
+      "invoice_number,customer_name,issue_date,description,quantity,unit_price,line_tax,discount,total",
+      // The discount's share of the second line is rounded to 74.34, its tax was not.
+      "D-1,Nordwind GmbH,2026-05-01,One,1,797.48,136.37,175.02,1874.48",
+      "D-1,Nordwind GmbH,2026-05-01,Two,1,743.42,127.12,175.02,1874.48",
+      "D-1,Nordwind GmbH,2026-05-01,Three,1,209.32,35.79,175.02,1874.48",
+      // 1899.91 is 18.9991 % of the line, and 19 % of what the discount leaves.
+      "D-2,Nordwind GmbH,2026-05-01,Work,1,10000,1899.91,0.50,11899.41",
+      "D-3,Nordwind GmbH,2026-05-01,Work,1,100,19,,119",
+    ].join("\n");
+    const { done } = await importFiles("invoices", csv);
+    expect(done.errors).toEqual([]);
+    for (const number of ["D-1", "D-2", "D-3"]) {
+      for (const item of invoice(number).items) expect(item.tax_rate).toBe(19);
+    }
+    expect(invoice("D-1").total).toBe(1874.48);
+  });
+
   test("a cent of rounding stays as the customer saw it", async () => {
     const csv = [
       "invoice_number,customer_name,issue_date,description,quantity,unit_price,tax_rate,total,status",

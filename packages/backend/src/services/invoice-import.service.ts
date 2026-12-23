@@ -283,7 +283,9 @@ function taxRateFinder(amounts: TaxedAmount[]): (amount: TaxedAmount) => number 
   const known: number[] = [];
   const find = (net: number, tax: number): number => {
     if (net <= 0 || tax <= 0) return 0;
-    const fits = (rate: number) => Math.abs((net * rate) / 100 - tax) <= 0.005 + 1e-6;
+    // The tax is rounded to the cent, and `net` may be a cent off: a share of a discount is.
+    const fits = (rate: number) =>
+      Math.abs((net * rate) / 100 - tax) <= 0.005 + rate / 10000 + 1e-6;
     const exact = (tax / net) * 100;
     // Steps of 0.025 cover the rates with three decimals: 9.975 % and 8.875 %.
     const rounded = [1, 0.5, 0.1, 0.025, 0.01, 0.001, 0.0001].map((step) =>
@@ -409,7 +411,10 @@ export function planInvoiceImport(
   for (const { data } of records) {
     const line = readLine(data);
     lineOf.set(data, line);
-    if (line && typeof line !== "string" && line.tax_rate === null) taxed.push(line);
+    // The tax of a line is on what the invoice's own discount leaves of it.
+    if (line && typeof line !== "string" && line.tax_rate === null && !parseAmount(data.discount)) {
+      taxed.push(line);
+    }
     const totals = headerTax(data);
     if (totals) taxed.push(totals);
   }
