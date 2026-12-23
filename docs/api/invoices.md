@@ -582,14 +582,16 @@ Without sign-in, for as long as the share link works: the files with `for_custom
 GET /api/v1/public/portal/:token
 ```
 
-Without sign-in, for as long as the portal link works: the customer's `name` and `email`, and every
-invoice and credit note that is not a draft and not in the trash, newest first.
+Without sign-in, for as long as the portal link works: the customer's `name` and `email`, the name and
+logo of your business, and every invoice and credit note that is not a draft and not in the trash,
+newest first.
 
 ```json
 {
   "success": true,
   "data": {
     "customer": { "name": "Harbor & Pine Ltd", "email": "emma@harborpine.example" },
+    "settings": { "company_name": "Northwind Studio", "company_logo": "" },
     "invoices": [
       {
         "id": "5c1d...",
@@ -614,6 +616,7 @@ invoice and credit note that is not a draft and not in the trash, newest first.
 
 | Field | Description |
 |-------|-------------|
+| `settings` | `company_name` and `company_logo`, a `data:` address or empty, as for a shared invoice |
 | `type` | `invoice` or `credit_note` |
 | `share_token` | For the page of the invoice, `/public/invoice/:shareToken`, and the routes under `/api/v1/public/invoices/:shareToken`. `null` while the invoice has no working link: it was never shared, sharing was stopped, or it is voided |
 | `message_count` | How many messages the customer and you have written about this invoice |

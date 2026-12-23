@@ -101,9 +101,9 @@ notes, except drafts and what is in the trash. They need no password: whoever ha
 it, so it goes to the customer's main email address only. **Disable portal** ends the link at once,
 and a new one is made when you turn the portal on again.
 
-In the portal, the customer sees the status of each invoice and what is still open. They open the
-invoice, download its files and a year of invoices at once, pay online if you take online payments,
-and remove a saved card.
+The portal has the name and logo of your business at the top. The customer sees the status of each
+invoice and what is still open. They open the invoice, download its files and a year of invoices at
+once, pay online if you take online payments, and remove a saved card.
 
 ### Messages About an Invoice
 

@@ -1417,6 +1417,7 @@ export const api = {
       success: boolean;
       data: {
         customer: { name: string; email: string };
+        settings: { company_name: string; company_logo: string };
         invoices: Array<{
           id: string;
           type: string;

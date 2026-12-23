@@ -552,10 +552,13 @@ publicRoutes.get("/portal/:token", (c) => {
     stripeEnabled = false;
   }
 
+  const settings = getAllSettings();
   return c.json({
     success: true,
     data: {
       customer: { name: customer.name, email: customer.email },
+      // Whose portal it is, as on the page of an invoice.
+      settings: { company_name: settings.company_name, company_logo: settings.company_logo },
       invoices,
       stripe_enabled: stripeEnabled,
       // A card is saved while paying, here or on the page of an invoice.

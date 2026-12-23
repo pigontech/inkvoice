@@ -6,6 +6,7 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { setPortalOnlinePaymentChecker } from "../routes/public";
+import { getAllSettings, updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-portal.db";
@@ -152,6 +153,19 @@ describe("what the portal shows of an invoice", () => {
   const portal = async () =>
     ((await (await app.request(`/api/v1/public/portal/${portalToken}`)).json()) as any).data;
   const listed = async (id: string) => (await portal()).invoices.find((i: any) => i.id === id);
+
+  test("whose portal it is: the name and logo of the business, and no other setting", async () => {
+    const before = getAllSettings();
+    const logo = "data:image/png;base64,iVBORw0KGgo=";
+    updateSettings({ company_name: "Northlight Studio", company_logo: logo });
+    expect((await portal()).settings).toEqual({
+      company_name: "Northlight Studio",
+      company_logo: logo,
+    });
+    updateSettings({ company_name: "", company_logo: "" });
+    expect((await portal()).settings).toEqual({ company_name: "", company_logo: "" });
+    updateSettings({ company_name: before.company_name, company_logo: before.company_logo });
+  });
 
   test("a credit note has its type", async () => {
     const { invoices } = await portal();

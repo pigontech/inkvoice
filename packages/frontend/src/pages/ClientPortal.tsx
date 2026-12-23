@@ -48,6 +48,7 @@ export default function ClientPortal() {
   const [searchParams] = useSearchParams();
   const wantedId = useRef(searchParams.get("invoice"));
   const [customer, setCustomer] = useState<PortalCustomer | null>(null);
+  const [business, setBusiness] = useState({ name: "", logo: "" });
   const [invoices, setInvoices] = useState<PortalInvoice[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[]>([]);
   const [stripeEnabled, setStripeEnabled] = useState(false);
@@ -77,6 +78,10 @@ export default function ClientPortal() {
         ]);
         if (!cancelled) {
           setCustomer(res.data.customer);
+          setBusiness({
+            name: res.data.settings?.company_name?.trim() || "",
+            logo: res.data.settings?.company_logo || "",
+          });
           setInvoices(res.data.invoices);
           setStripeEnabled(!!res.data.stripe_enabled);
           setSaveCardOffered(!!res.data.save_card_offered);
@@ -95,6 +100,15 @@ export default function ClientPortal() {
       cancelled = true;
     };
   }, [token, t]);
+
+  // Somebody with the portals of two businesses can tell the tabs apart.
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${t("portal.customer_portal")} · ${business.name || "Inkvoice"}`;
+    return () => {
+      document.title = previous;
+    };
+  }, [business.name, t]);
 
   const handleRemoveMethod = async () => {
     if (!token || !removingMethodId) return;
@@ -354,11 +368,25 @@ export default function ClientPortal() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between px-6 h-14 border-b bg-card">
-        <div className="flex items-center gap-2">
-          <FileText className="h-5 w-5" />
+      <header className="flex min-h-14 items-center gap-3 border-b bg-card px-4 py-2 sm:px-6">
+        {business.name && business.logo ? (
+          // On white, as on the invoice: a dark logo is lost on a dark page.
+          <img
+            src={business.logo}
+            alt=""
+            className="h-9 w-auto max-w-20 shrink-0 rounded-sm bg-white object-contain p-0.5 sm:max-w-28"
+          />
+        ) : (
+          <FileText className="h-5 w-5 shrink-0" />
+        )}
+        {business.name ? (
+          <div className="min-w-0 leading-tight">
+            <p className="font-semibold [overflow-wrap:anywhere]">{business.name}</p>
+            <p className="text-sm text-muted-foreground">{t("portal.customer_portal")}</p>
+          </div>
+        ) : (
           <span className="font-semibold">{t("portal.customer_portal")}</span>
-        </div>
+        )}
       </header>
 
       <main className="max-w-5xl mx-auto py-8 px-4">
