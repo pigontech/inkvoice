@@ -36,6 +36,8 @@ export default defineConfig({
           { text: "Migrate from Crater", link: "/guide/migrate-from-crater" },
           { text: "Migrate from Harvest", link: "/guide/migrate-from-harvest" },
           { text: "Migrate from FreshBooks", link: "/guide/migrate-from-freshbooks" },
+          { text: "Migrate from InvoicePlane", link: "/guide/migrate-from-invoiceplane" },
+          { text: "Migrate from Akaunting", link: "/guide/migrate-from-akaunting" },
         ],
       },
       {
