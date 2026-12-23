@@ -608,12 +608,10 @@ export function copyLines(invoice: InvoiceWithItems) {
 }
 
 /**
- * The total of a copy of an invoice: its own, unless late fees were added to it
- * or its tax was rounded on every line, which a copy's is not.
+ * The total of a copy of an invoice. Late fees, another tax rate since then or
+ * tax that was rounded on every line set it apart from the invoice's own.
  */
 export function copyTotal(invoice: InvoiceWithItems): number {
-  const sameLines = !invoice.items.some((item) => item.is_late_fee);
-  if (sameLines && invoice.tax_rounding === "rate") return invoice.total;
   const items = copyLines(invoice);
   const taxes = items.map((item) => resolveLineTax(item, "definition"));
   return priceLines(items, taxes, {

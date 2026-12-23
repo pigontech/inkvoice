@@ -19,6 +19,7 @@ import { createQuoteFromInvoice } from "../services/quote.service";
 import { createRecurring, generateInvoice } from "../services/recurring.service";
 import { getCashFlowForecast } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
+import { createTaxDefinition, updateTaxDefinition } from "../services/tax.service";
 import { resetEnvCache } from "../utils/env";
 
 type InvoiceData = Parameters<typeof createInvoice>[0];
@@ -202,5 +203,20 @@ describe("the cash-flow forecast counts what the schedule will bill", () => {
     const recurring = schedule(id);
     expect(getCashFlowForecast(2)[1].expected_recurring).toBe(595);
     expect(getInvoice((await generateInvoice(recurring))!)!.total).toBe(595);
+  });
+
+  test("a template from before a tax rate changed counts as the next invoice", async () => {
+    setSystemTime(new Date("2026-12-05T12:00:00Z"));
+    const vat = createTaxDefinition({ name: "VAT", rate: 22 });
+    const { id, total } = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-12-01",
+      items: [{ description: "Retainer", quantity: 1, unit_price: 1000, tax_id: vat.id }],
+    });
+    expect(total).toBe(1220);
+    updateTaxDefinition(vat.id, { name: "VAT", rate: 24 });
+    const recurring = schedule(id);
+    expect(getCashFlowForecast(2)[1].expected_recurring).toBe(1240);
+    expect(getInvoice((await generateInvoice(recurring))!)!.total).toBe(1240);
   });
 });
