@@ -143,23 +143,23 @@ export function Header({ onToggleSidebar }: HeaderProps) {
             </div>
           )}
 
-          {/* On a phone the path gives way, not the buttons; from md on the search box does too. */}
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:min-w-0 md:shrink">
-            <button
-              type="button"
-              onClick={() => openPalette(true)}
-              aria-label={t("command.open_palette")}
-              className="hidden md:flex items-center gap-2 pl-2 pr-1.5 h-8 w-[280px] min-w-36 shrink rounded-md border border-border-strong bg-card hover:bg-muted transition-colors text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-              <span className="text-sm flex-1 min-w-0 truncate text-muted-foreground">
-                {t("command.search_or_jump")}
-              </span>
-              <kbd className="font-sans text-[11px] leading-4 text-muted-foreground border border-border bg-muted rounded-[3px] px-1 shrink-0">
-                {isMac ? "⌘K" : "Ctrl K"}
-              </kbd>
-            </button>
+          {/* The search box gives way before the path does, and the buttons never do. */}
+          <button
+            type="button"
+            onClick={() => openPalette(true)}
+            aria-label={t("command.open_palette")}
+            className="ml-auto hidden md:flex items-center gap-2 pl-2 pr-1.5 h-8 w-[280px] min-w-36 shrink-[9999] rounded-md border border-border-strong bg-card hover:bg-muted transition-colors text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span className="text-sm flex-1 min-w-0 truncate text-muted-foreground">
+              {t("command.search_or_jump")}
+            </span>
+            <kbd className="font-sans text-[11px] leading-4 text-muted-foreground border border-border bg-muted rounded-[3px] px-1 shrink-0">
+              {isMac ? "⌘K" : "Ctrl K"}
+            </kbd>
+          </button>
 
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
             <button
               type="button"
               className={cn(headerIconButton, "md:hidden")}
