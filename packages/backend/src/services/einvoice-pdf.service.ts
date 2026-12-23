@@ -21,6 +21,7 @@ import {
 } from "pdf-lib";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
+import { formatUnitPrice } from "../utils/unit-price";
 import { percent } from "../xml/en16931";
 import type { XmlInvoiceData } from "../xml/types";
 
@@ -222,7 +223,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     no: String(i + 1),
     desc: it.description,
     qty: fmtQty(it.quantity),
-    price: money(it.unit_price),
+    price: formatUnitPrice(it, !!data.prices_include_tax, currency, numberFormat, localeOverride),
     total: money(it.line_total),
   }));
 

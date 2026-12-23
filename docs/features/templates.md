@@ -46,6 +46,7 @@ Templates receive the full invoice data as Mustache variables:
 | `items[].description` | Line item description |
 | `items[].quantity` | Line item quantity |
 | `items[].unit_price` | Line item unit price |
+| `items[].formatted_unit_price` | The same with its currency and up to six decimals |
 | `items[].line_total` | Line item total |
 | `customer.name` | Customer name |
 | `customer.email` | Customer email |

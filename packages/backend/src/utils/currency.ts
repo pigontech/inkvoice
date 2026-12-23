@@ -15,31 +15,38 @@ function getLocaleForNumberFormat(numberFormat?: string): string {
 // Documents predating the currency dropdown can carry a half-typed code like
 // "EU", which Intl rejects. Render the amount with the code appended rather
 // than throwing, and log it so the bad data is discoverable.
-function formatFallback(amount: number, currency: string, locale: string): string {
+function formatFallback(amount: number, currency: string, locale: string, decimals = 2): string {
   let formatted: string;
   try {
     formatted = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
     }).format(amount);
   } catch {
-    formatted = amount.toFixed(2);
+    formatted = amount.toFixed(decimals);
   }
   return `${formatted} ${currency}`.trim();
 }
 
+/** An amount with its currency, in the currency's usual decimals unless `decimals` says how many. */
 export function formatCurrency(
   amount: number,
   currency = "USD",
   numberFormat?: string,
   localeOverride?: string,
+  decimals?: number,
 ): string {
   const locale = localeOverride || getLocaleForNumberFormat(numberFormat);
   try {
-    return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }).format(amount);
   } catch (err) {
     logger.warn({ currency, locale, err }, "Falling back on unformattable currency");
-    return formatFallback(amount, currency, locale);
+    return formatFallback(amount, currency, locale, decimals);
   }
 }
 

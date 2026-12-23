@@ -21,6 +21,8 @@ export interface XmlInvoiceData {
   tax_total: number;
   discount_amount: number;
   total: number;
+  /** The unit prices were worked out from prices including tax (how the PDF writes them). */
+  prices_include_tax?: boolean;
   /** Paid up to the invoice date (BT-113): taken off what the document asks for. */
   prepaid_amount?: number;
 

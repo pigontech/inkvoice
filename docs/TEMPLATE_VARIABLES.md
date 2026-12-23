@@ -133,7 +133,7 @@ Pulled from the **Settings** page.
 | `{{quantity}}`                 | Number — format yourself if needed.                  |
 | `{{unit}}`                     | The unit in the document's language: `piece`, `hour`, `day` in English, `Stück`, `Stunde`, `Tag` in German. A unit you added prints as you typed it. |
 | `{{unit_price}}`               | Raw number.                                          |
-| `{{formatted_unit_price}}`     | Pre-formatted with currency.                         |
+| `{{formatted_unit_price}}`     | Pre-formatted with currency, and with the decimals the price has, up to six (`$0.0125`). Net prices worked out from prices including tax have the usual two. |
 | `{{tax_label}}`                | The line's tax as the document should print it: `20%`, or for a combined tax each tax with its own rate, such as `GST 5% + QST 9.975%`. On a document with a combined tax, a line with one tax is named too (`GST 5%`). Revenu Québec doesn't allow the summed rate (14.975%) on an invoice, so print this rather than `{{tax_rate}}%`. |
 | `{{tax_rate}}`                 | Number (e.g. `20` for 20%). On a line with a combined tax, the label without its last `%` (`GST 5% + QST 9.975`), so an older template that prints `{{tax_rate}}%` still names each tax. |
 | `{{line_total}}`               | Raw number.                                          |

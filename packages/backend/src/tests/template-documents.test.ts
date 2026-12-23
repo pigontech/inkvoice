@@ -130,6 +130,39 @@ describe("the context of a document", () => {
   });
 });
 
+/** 1,000 requests at 0.025, before or with tax. */
+const requests = (pricesIncludeTax: boolean) => ({
+  customer_id: customerId,
+  issue_date: "2026-12-01",
+  currency: "EUR",
+  prices_include_tax: pricesIncludeTax,
+  items: [{ description: "Requests", quantity: 1000, unit_price: 0.025, tax_rate: 20 }],
+});
+
+test("a unit price has its own decimals on every document, amounts have cents", () => {
+  const { id } = createInvoice(requests(false));
+  finaliseForSending(id);
+  const credit = createCreditNote(id);
+  if (!credit.success) throw new Error(credit.error);
+  const quote = createQuote({ ...requests(false), valid_until: "2027-01-15" });
+
+  expect(buildInvoiceContext(id)!.items[0]).toMatchObject({
+    formatted_unit_price: "€0.025",
+    formatted_line_total: "€25.00",
+  });
+  expect(buildInvoiceContext(credit.data.id)!.items[0].formatted_unit_price).toBe("-€0.025");
+  expect(buildQuoteContext(quote.id)!.items[0].formatted_unit_price).toBe("€0.025");
+});
+
+test("a net price worked out from one including tax keeps the usual decimals", () => {
+  const { id } = createInvoice(requests(true));
+  // 0.025 without 20 % is stored as 0.020833.
+  expect(getInvoice(id)!.items[0].unit_price).toBe(0.020833);
+  expect(buildInvoiceContext(id)!.items[0].formatted_unit_price).toBe("€0.02");
+  const quote = createQuote({ ...requests(true), valid_until: "2027-01-15" });
+  expect(buildQuoteContext(quote.id)!.items[0].formatted_unit_price).toBe("€0.02");
+});
+
 describe.each(TEMPLATES)("$name", ({ file, german }) => {
   test("a credit note says that it is one and asks for no money", () => {
     const context = buildInvoiceContext(creditId)!;

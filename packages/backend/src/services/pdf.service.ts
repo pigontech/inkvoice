@@ -13,6 +13,7 @@ import { statusForCustomer } from "../utils/invoice-status";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
+import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
 import { listPayments } from "./payment.service";
@@ -291,7 +292,13 @@ export function buildInvoiceContext(invoiceId: string) {
     quantity: item.quantity,
     unit: localizeUnit(item.unit, locale),
     unit_price: item.unit_price,
-    formatted_unit_price: money(item.unit_price),
+    formatted_unit_price: formatUnitPrice(
+      item,
+      !!invoice.prices_include_tax,
+      currency,
+      numberFormat,
+      localeOverride,
+    ),
     ...lineTax(item, namesTaxes),
     line_total: item.line_total,
     formatted_line_total: money(item.line_total),
@@ -539,7 +546,13 @@ export function buildQuoteContext(quoteId: string) {
       quantity: item.quantity,
       unit: localizeUnit(item.unit, locale),
       unit_price: item.unit_price,
-      formatted_unit_price: formatCurrency(item.unit_price, currency, numberFormat, localeOverride),
+      formatted_unit_price: formatUnitPrice(
+        item,
+        !!quote.prices_include_tax,
+        currency,
+        numberFormat,
+        localeOverride,
+      ),
       ...lineTax(item, quote.items.some(hasCombinedTax)),
       line_total: item.line_total,
       formatted_line_total: formatCurrency(item.line_total, currency, numberFormat, localeOverride),

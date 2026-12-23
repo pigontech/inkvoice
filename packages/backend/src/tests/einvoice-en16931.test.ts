@@ -549,6 +549,27 @@ describe("hybrid PDF", () => {
     expect(fallbackRuns).toContain("DE");
   });
 
+  test("shows a unit price with its own decimals, as the XML has it", async () => {
+    const [item] = invoice().items;
+    const data = invoice({
+      items: [{ ...item, quantity: 8000, unit_price: 0.0125, line_total: 100 }],
+    });
+    const facturXml = new FacturxZugferdProfile().generateXml(data);
+    expect(facturXml).toContain("<ram:ChargeAmount>0.0125</ram:ChargeAmount>");
+    const { pdfBytes } = await buildEinvoicePdf({ data, facturXml });
+    const runs = (await pdfTextRuns(pdfBytes)).map((run) => run.replace(/\s/g, " "));
+    const from = runs.indexOf("8000");
+    expect(runs.slice(from, from + 3)).toEqual(["8000", "0,0125 €", "100,00 €"]);
+
+    const inclusive = invoice({
+      prices_include_tax: true,
+      items: [{ ...item, unit_price: 100.0084, line_total: 100.01 }],
+    });
+    const gross = await buildEinvoicePdf({ data: inclusive, facturXml });
+    const grossRuns = (await pdfTextRuns(gross.pdfBytes)).map((run) => run.replace(/\s/g, " "));
+    expect(grossRuns.filter((run) => run === "100,01 €")).toHaveLength(2);
+  });
+
   test("shows what was paid in advance and what is still open", async () => {
     const data = invoice({ prepaid_amount: 40 });
     const { pdfBytes } = await buildEinvoicePdf({ data, facturXml: "<xml/>" });

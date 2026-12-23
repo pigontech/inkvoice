@@ -132,6 +132,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     tax_total: Number(invoice.tax_total) || 0,
     discount_amount: Number(invoice.discount_amount) || 0,
     total: Number(invoice.total) || 0,
+    prices_include_tax: !!invoice.prices_include_tax,
     prepaid_amount: prepaidAmount(invoice),
     kleinunternehmer,
     franchise_fr: franchiseFr,

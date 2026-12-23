@@ -78,12 +78,16 @@ Each line item has:
 
 - **Description** — What you're billing for. It can span several lines (Shift+Enter), up to 500 characters
 - **Quantity** — How many units
-- **Unit price** — Price per unit
+- **Unit price**: Price per unit, with up to six decimals (0.0125 per request)
 - **Unit** — The unit type (piece, hour, day, kg, etc.)
 - **Tax** — Tax rate applied to this line
 
 Totals are calculated automatically: a line's amount is quantity × unit price, and its tax is
 worked out on that amount.
+
+A unit price shows the decimals it has, on the invoice page and on the PDF: 1,000 × 0.025 = 25.00.
+One that was worked out and has more than six, such as a third of 100, shows as few as still give
+the line's amount. With **Prices include tax**, the net unit prices on the PDF are rounded to cents.
 
 ### More than one tax on a line
 
