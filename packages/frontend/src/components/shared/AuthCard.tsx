@@ -1,4 +1,5 @@
 import { InkvoiceLogo } from "@/components/InkvoiceLogo";
+import { LanguageMenu } from "@/components/shared/LanguageMenu";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface AuthCardProps {
@@ -7,10 +8,13 @@ interface AuthCardProps {
   children: React.ReactNode;
 }
 
-/** The card every signed-out page uses: sign in, forgot and reset password. */
+/**
+ * The card every signed-out page uses, with the language under it: sign in,
+ * the code step, forgot and reset password.
+ */
 export function AuthCard({ title, description, children }: AuthCardProps) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="mb-4 flex justify-center">
@@ -21,6 +25,7 @@ export function AuthCard({ title, description, children }: AuthCardProps) {
         </CardHeader>
         <CardContent>{children}</CardContent>
       </Card>
+      <LanguageMenu />
     </div>
   );
 }
