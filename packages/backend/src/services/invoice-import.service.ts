@@ -483,6 +483,7 @@ export function runInvoiceImport(plan: ImportPlan): {
           if (!paid.success) throw new Error(paid.error);
         }
         if (inv.status === "void") markImported.run("voided", invoice.id);
+        invoiceService.markImportedOverdue(invoice.id);
       })();
       created++;
     } catch (err) {

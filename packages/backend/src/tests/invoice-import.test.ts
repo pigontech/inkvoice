@@ -341,8 +341,9 @@ describe("import from an Invoice Ninja export", () => {
     });
     const partial = invoiceByNumber("0002")!;
     expect(partial).toMatchObject({ status: "partially_paid", amount_paid: 200, total: 595 });
+    // Past due when it came in, so overdue from the start.
     expect(invoiceByNumber("0003")).toMatchObject({
-      status: "sent",
+      status: "overdue",
       currency: "GBP",
       amount_paid: 0,
       late_fee_blocked: 1,
@@ -380,7 +381,6 @@ describe("import from an Invoice Ninja export", () => {
     ]) {
       db.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [k, v]);
     }
-    db.run("UPDATE invoices SET status = 'overdue' WHERE invoice_number = '0003'");
     expect(applyLateFees()).toBe(0);
     expect(invoiceByNumber("0003")?.total).toBe(250);
     db.run("UPDATE settings SET value = 'false' WHERE key = 'late_fee_enabled'");

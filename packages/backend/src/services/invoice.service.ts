@@ -230,6 +230,20 @@ export function markOverdueInvoices(): number {
   return due.length;
 }
 
+/**
+ * An imported invoice that is past due is overdue from the start. It was late
+ * before it came here, so unlike above that is no event.
+ */
+export function markImportedOverdue(id: string): void {
+  getDb()
+    .query(
+      `UPDATE invoices AS i SET status = 'overdue'
+       WHERE i.id = ? AND i.status IN ('sent', 'partially_paid') AND i.due_date IS NOT NULL
+         AND i.due_date < ? AND ${OPEN_AMOUNT} > 0`,
+    )
+    .run(id, todayIso());
+}
+
 const INVOICE_STATUSES: InvoiceStatus[] = [
   "draft",
   "sent",

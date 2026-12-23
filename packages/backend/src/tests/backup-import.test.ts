@@ -89,7 +89,26 @@ beforeAll(async () => {
   );
   viewerToken = createToken("bk-viewer", "viewer", []).token;
   // Imports must never notify anyone: a webhook for every event stays silent.
-  createWebhook({ name: "watch", url: "http://127.0.0.1:9/hook", events: ["*"] });
+  createWebhook({
+    name: "watch",
+    url: "http://127.0.0.1:9/hook",
+    events: [
+      "invoice.paid",
+      "invoice.sent",
+      "invoice.overdue",
+      "invoice.created",
+      "invoice.voided",
+      "invoice.viewed",
+      "invoice.auto_bill_failed",
+      "quote.accepted",
+      "quote.rejected",
+      "einvoice.transmitted",
+      "einvoice.delivered",
+      "einvoice.rejected",
+      "einvoice.failed",
+      "einvoice.received",
+    ],
+  });
 });
 
 afterAll(() => {
@@ -222,7 +241,8 @@ describe("real backups: import", () => {
 
   test("amounts, statuses and payments carry over", () => {
     const inv1 = invoiceRow("INV-000001")!;
-    expect(inv1.status).toBe("sent");
+    // Past due when it came in.
+    expect(inv1.status).toBe("overdue");
     expect(inv1.subtotal).toBe(875);
     expect(inv1.discount_type).toBe("percentage");
     expect(inv1.discount_value).toBe(10);
@@ -236,7 +256,7 @@ describe("real backups: import", () => {
     const eur = invoiceRow("INV-000003")!;
     expect(eur.currency).toBe("EUR");
     expect(eur.exchange_rate).toBe(1.08);
-    expect(eur.status).toBe("partially_paid");
+    expect(eur.status).toBe("overdue");
     expect(eur.amount_paid).toBe(350);
     expect(eur.total - eur.amount_paid).toBe(190);
     const payments = getDb()
@@ -303,6 +323,11 @@ describe("real backups: import", () => {
 
   test("no user or login comes over and nothing is sent", async () => {
     expect(count("SELECT COUNT(*) AS n FROM users")).toBe(2);
+    // Opening the list turns what is late to overdue, which is an event.
+    const list = await app.request("/api/v1/invoices", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(list.status).toBe(200);
     await Bun.sleep(20);
     expect(count("SELECT COUNT(*) AS n FROM webhook_deliveries")).toBe(0);
   });
@@ -577,7 +602,8 @@ describe("synthetic backups", () => {
     expect(p.differences).toEqual([]);
     expect((await post("", zip)).status).toBe(200);
 
-    expect(invoiceRow("SYN3-1")).toMatchObject({ status: "partially_paid", amount_paid: 75 });
+    expect(invoiceRow("SYN3-1")).toMatchObject({ status: "overdue", amount_paid: 75 });
+    expect(invoiceRow("SYN3-3")).toMatchObject({ status: "overdue", amount_paid: 0 });
     expect(invoiceRow("SYN3-2")).toMatchObject({ status: "paid", amount_paid: 50 });
     const note = invoiceRow("SYN3-CN1")!;
     expect(note).toMatchObject({ type: "credit_note", status: "sent", total: -30 });
@@ -735,6 +761,25 @@ describe("synthetic backups", () => {
         expect(imported(n)).toMatchObject({ status: "completed", total_generated: left });
       }
     });
+  });
+
+  test("an invoice its credit note settles in full is not overdue", async () => {
+    const zip = backup(IS3_MIGRATIONS, {
+      invoices: [
+        inv(1, "SYN6-1", { sub: 9000, total: 9000, due: 0 }),
+        inv(
+          2,
+          "SYN6-CN1",
+          { sub: -9000, total: -9000, due: 0 },
+          { type: "CREDIT_NOTE", related_invoice_id: 1 },
+        ),
+      ],
+      invoice_items: [line(1, 1, 1, 9000), line(2, 2, 1, -9000)],
+      customer_payments: [],
+      customer_payment_allocations: [],
+    });
+    expect((await post("", zip)).status).toBe(200);
+    expect(invoiceRow("SYN6-1")!.status).toBe("sent");
   });
 
   test("a failure halfway rolls the whole import back", async () => {

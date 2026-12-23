@@ -269,6 +269,8 @@ class ImportRun {
   /** Invoice checks wait until the credit notes against them are in. */
   private readonly compareLater: (() => void)[] = [];
   private readonly productIds = new Map<string, string>();
+  /** Invoices this run made and took out of draft. */
+  private readonly issuedIds: string[] = [];
   private readonly taxIds = new Map<string, string>();
   private readonly units = new Set<string>();
   private readonly baseCurrency: string;
@@ -326,6 +328,8 @@ class ImportRun {
       (a, b) => Number(a.isCreditNote) - Number(b.isCreditNote),
     );
     for (const invoice of invoicesFirst) this.importInvoice(invoice);
+    // Only now, as a credit note can take all that was open on an invoice.
+    for (const id of this.issuedIds) invoiceService.markImportedOverdue(id);
     for (const compare of this.compareLater) compare();
     for (const quote of this.data.quotes) this.importQuote(quote);
     for (const schedule of this.data.recurring) this.importRecurring(schedule);
@@ -759,6 +763,7 @@ class ImportRun {
         [id],
       );
     }
+    this.issuedIds.push(id);
     const credited = inv.creditFor && this.invoiceIds.get(inv.creditFor);
     if (credited) paymentService.recalculateInvoicePayments(credited);
   }

@@ -93,7 +93,7 @@ Each schedule uses a draft invoice as its template. It shows in the invoice list
 | Tax type | Tax rate. Several taxes on one line become a combined tax with each rate as a part. |
 | Invoice | Invoice, with its number, dates, currency and exchange rate, lines, discount, notes and status. A line discount lowers the line's unit price. Custom fields go into the invoice notes. |
 | Tax per item | Taxes on each line. A document discount is taken off after tax, as Crater does, as an untaxed "Discount" line. |
-| Draft / Sent / Viewed / Completed | Draft, sent, sent and paid. Partly paid invoices show what is still open. |
+| Draft / Sent / Viewed / Completed | Draft, sent, sent and paid. An unpaid invoice past its due date is overdue. Partly paid invoices show what is still open. |
 | Payment | Payment on its invoice, with its date, amount, method and notes. The Crater payment number becomes the payment reference, and custom fields go into the notes. A payment with no invoice is not imported and is listed as a warning. |
 | Payment mode | The nearest Inkvoice method: cash, check, card, bank transfer or other. |
 | Estimate | Quote, with its number and status (sent, accepted, rejected, expired). |
