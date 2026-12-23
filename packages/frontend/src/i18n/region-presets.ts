@@ -185,10 +185,10 @@ export function reportingFollowsCurrency(settings: Record<string, string | undef
   return !settings.base_currency || settings.base_currency === settings.currency;
 }
 
-/** Detect a default country from the browser's Accept-Language tag. */
-export function detectDefaultCountry(): string {
+/** The country that the browser's language points to: "de-CH" is Switzerland. */
+function countryOfLanguage(): string {
   const lang = (typeof navigator !== "undefined" ? navigator.language : "") || "";
-  // Tags like "tr-TR", "de-DE", "en-US" — take the region.
+  // Tags like "tr-TR", "de-DE", "en-US": take the region.
   const parts = lang.split("-");
   const region = parts[1]?.toUpperCase();
   if (region && REGION_PRESETS.some((p) => p.country === region)) return region;
@@ -206,4 +206,30 @@ export function detectDefaultCountry(): string {
     en: "US",
   };
   return fallbacks[parts[0]?.toLowerCase() ?? ""] ?? "US";
+}
+
+/** A country's time zones as the browser knows them, or none in one that doesn't. */
+function timeZonesOf(country: string): string[] {
+  try {
+    // Older versions of Chrome and Safari have the list as a property.
+    const locale = new Intl.Locale(`und-${country}`) as Intl.Locale & {
+      getTimeZones?: () => string[] | undefined;
+      timeZones?: string[];
+    };
+    return locale.getTimeZones?.() ?? locale.timeZones ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Where the first setup starts from: the country whose time zone the browser
+ * is in, as many people outside the US have a browser in US English. The
+ * language decides when no country here has the zone, or several share it.
+ */
+export function detectDefaultCountry(): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const inZone = REGION_PRESETS.map((p) => p.country).filter((c) => timeZonesOf(c).includes(zone));
+  const fromLanguage = countryOfLanguage();
+  return inZone.length === 0 || inZone.includes(fromLanguage) ? fromLanguage : inZone[0];
 }

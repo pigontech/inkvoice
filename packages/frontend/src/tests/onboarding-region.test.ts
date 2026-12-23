@@ -2,8 +2,9 @@
 // value was changed before, and keeps the reporting currency in step with the
 // currency it saves.
 
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
+  detectDefaultCountry,
   findPresetByCountry,
   onboardingNumberFormat,
   onboardingRegion,
@@ -24,6 +25,98 @@ const SETTINGS_DATE_FORMATS = [
   "DD-MM-YYYY",
   "MM/DD/YYYY",
 ];
+
+describe("detectDefaultCountry", () => {
+  const realNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const RealLocale = Intl.Locale;
+
+  /** A browser in this time zone and language. */
+  function browser(timeZone: string | undefined, language: string) {
+    const options = { ...Intl.DateTimeFormat().resolvedOptions(), timeZone: timeZone as string };
+    spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue(options);
+    Object.defineProperty(globalThis, "navigator", { value: { language }, configurable: true });
+  }
+
+  /** What the browser answers when asked for the time zones of a country. */
+  function countryZones(answer: (country: string) => object) {
+    const Locale = function (this: object, tag: string) {
+      return answer(tag.split("-")[1]);
+    };
+    Object.defineProperty(Intl, "Locale", { value: Locale, configurable: true, writable: true });
+  }
+
+  afterEach(() => {
+    spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockRestore();
+    Object.defineProperty(Intl, "Locale", {
+      value: RealLocale,
+      configurable: true,
+      writable: true,
+    });
+    if (realNavigator) Object.defineProperty(globalThis, "navigator", realNavigator);
+    else delete (globalThis as { navigator?: unknown }).navigator;
+  });
+
+  test("the time zone goes before the region of the language", () => {
+    for (const [timeZone, language, country] of [
+      ["Europe/Istanbul", "en-US", "TR"],
+      ["Europe/Istanbul", "tr-TR", "TR"],
+      ["Europe/Berlin", "en-GB", "DE"],
+      ["Europe/Zurich", "de-DE", "CH"],
+      ["Atlantic/Canary", "en-US", "ES"],
+      ["Europe/London", "en-US", "GB"],
+      ["America/Los_Angeles", "es-ES", "US"],
+      ["America/Vancouver", "en-US", "CA"],
+      ["Australia/Perth", "en-US", "AU"],
+      ["Asia/Calcutta", "en-US", "IN"],
+    ]) {
+      browser(timeZone, language);
+      expect({ timeZone, language, country: detectDefaultCountry() }).toEqual({
+        timeZone,
+        language,
+        country,
+      });
+    }
+  });
+
+  test("in a zone of no country here the language decides", () => {
+    for (const [timeZone, language, country] of [
+      ["Europe/Vienna", "de-AT", "DE"],
+      ["Asia/Dubai", "en-GB", "GB"],
+      ["UTC", "fr", "FR"],
+      ["UTC", "ja-JP", "US"],
+      [undefined, "tr", "TR"],
+    ] as const) {
+      browser(timeZone, language);
+      expect({ timeZone, language, country: detectDefaultCountry() }).toEqual({
+        timeZone,
+        language,
+        country,
+      });
+    }
+  });
+
+  test("the language picks among countries that share the zone", () => {
+    countryZones((country) => ({
+      getTimeZones: () => (["DE", "SE", "NO"].includes(country) ? ["Europe/Berlin"] : []),
+    }));
+    browser("Europe/Berlin", "nb-NO");
+    expect(detectDefaultCountry()).toBe("NO");
+    browser("Europe/Berlin", "en-US");
+    expect(detectDefaultCountry()).toBe("DE");
+  });
+
+  test("browsers with the list as a property, without one, or without Intl.Locale", () => {
+    browser("Europe/Istanbul", "en-US");
+    countryZones((country) => ({ timeZones: country === "TR" ? ["Europe/Istanbul"] : [] }));
+    expect(detectDefaultCountry()).toBe("TR");
+    countryZones(() => ({}));
+    expect(detectDefaultCountry()).toBe("US");
+    countryZones(() => {
+      throw new RangeError("invalid language tag");
+    });
+    expect(detectDefaultCountry()).toBe("US");
+  });
+});
 
 describe("onboardingRegion", () => {
   test("a fresh install starts from the country's preset", () => {
