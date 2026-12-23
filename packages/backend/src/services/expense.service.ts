@@ -12,6 +12,7 @@ import {
 } from "../utils/uploaded-file";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
 import { createInvoice } from "./invoice.service";
+import { onCurrentInvoice } from "./merged-drafts";
 
 interface ExpenseListParams {
   category?: string;
@@ -142,7 +143,7 @@ export function listExpenses(params: ExpenseListParams): PaginatedResponse<Expen
     .all(...queryParams, limit, offset) as ExpenseRow[];
 
   return {
-    items,
+    items: onCurrentInvoice(items, "billed_invoice_id"),
     total: countRow.count,
     page,
     limit,
@@ -224,7 +225,7 @@ export function countExpenses(
 export function listExpensesForExport(params: Partial<ExpenseListParams>): ExpenseRow[] {
   const db = getDb();
   const { where, queryParams } = buildFilters(params);
-  return db
+  const rows = db
     .query(
       `SELECT e.*, c.name as customer_name, t.name as tax_name,
        EXISTS (SELECT 1 FROM expense_receipts r WHERE r.expense_id = e.id) as has_receipt
@@ -235,6 +236,7 @@ export function listExpensesForExport(params: Partial<ExpenseListParams>): Expen
        ORDER BY e.expense_date DESC, e.created_at DESC`,
     )
     .all(...queryParams) as ExpenseRow[];
+  return onCurrentInvoice(rows, "billed_invoice_id");
 }
 
 export function getExpense(id: string): ExpenseDetail | null {
@@ -250,7 +252,8 @@ export function getExpense(id: string): ExpenseDetail | null {
     )
     .get(id) as ExpenseRow | null;
   if (!row) return null;
-  return { ...row, receipt: getExpenseReceiptMeta(id) };
+  const [expense] = onCurrentInvoice([row], "billed_invoice_id");
+  return { ...expense, receipt: getExpenseReceiptMeta(id) };
 }
 
 export function createExpense(data: Partial<Expense>): Expense {

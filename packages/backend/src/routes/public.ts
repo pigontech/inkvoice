@@ -188,9 +188,9 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
   }
 
   const settings = getAllSettings();
-  // Tags are the business's own labels, a write-off, a dispute, a refund and the
-  // rate its reports use are its own affair, and the link may reach someone who
-  // shouldn't see the customer's other addresses.
+  // Tags are the business's own labels, a write-off, a dispute, a refund, the
+  // drafts it merged and the rate its reports use are its own affair, and the
+  // link may reach someone who shouldn't see the customer's other addresses.
   const {
     tags: _tags,
     email_to: _emailTo,
@@ -202,6 +202,8 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
     refunded_on: _refundedOn,
     refundable_amount: _refundableAmount,
     exchange_rate: _exchangeRate,
+    consolidation: _consolidation,
+    merged_into: _mergedInto,
     ...publicInvoice
   } = invoice;
 

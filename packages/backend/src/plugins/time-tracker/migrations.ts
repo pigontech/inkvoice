@@ -1,5 +1,29 @@
 import type { PluginMigration } from "../registry";
 
+/** SQL for the time linked to an invoice, or to a draft merged into it, over every level. */
+const billedOn = (invoice: string) => `invoice_id IN (
+  WITH RECURSIVE drafts(id) AS (
+    SELECT ${invoice}
+    UNION
+    SELECT m.invoice_id FROM drafts
+    JOIN invoice_groups g ON g.consolidated_invoice_id = drafts.id
+    JOIN invoice_group_members m ON m.group_id = g.id
+  ) SELECT id FROM drafts)`;
+
+/**
+ * SQL for whether the invoice a time entry is linked to, or one that was merged
+ * from it, is out of the trash; the one with the id `except` doesn't count.
+ */
+const isOnAnInvoice = (except = "''") => `EXISTS (
+  WITH RECURSIVE merged(id) AS (
+    SELECT tt_time_entries.invoice_id
+    UNION
+    SELECT g.consolidated_invoice_id FROM merged
+    JOIN invoice_group_members m ON m.invoice_id = merged.id
+    JOIN invoice_groups g ON g.id = m.group_id
+  ) SELECT 1 FROM merged JOIN invoices i ON i.id = merged.id
+    WHERE i.deleted_at IS NULL AND i.id <> ${except})`;
+
 // Time Tracker schema. Tracked in plugin_schema_migrations under
 // plugin_id = "time-tracker", evolving independently of core migrations.
 // Byte-identical to the version that shipped in Inkvoice Cloud so existing
@@ -82,6 +106,54 @@ export const timeTrackerMigrations: PluginMigration[] = [
          WHERE is_billed = 1
            AND (invoice_id IS NULL
                 OR invoice_id IN (SELECT id FROM invoices WHERE deleted_at IS NOT NULL));
+      `);
+    },
+  },
+  {
+    // Merging drafts puts them in the trash, and their time is billed on the
+    // merged invoice then. It keeps its link to the draft, which may come back,
+    // and is free only once neither of them is left. A draft deleted for good
+    // hands its time over. The same for a merged draft that is merged again.
+    version: 3,
+    name: "keep_time_billed_on_merged_invoice",
+    up: (db) => {
+      db.exec(`
+        DROP TRIGGER IF EXISTS tt_invoice_trashed;
+        CREATE TRIGGER tt_invoice_trashed
+        AFTER UPDATE OF deleted_at ON invoices
+        WHEN OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL
+        BEGIN
+          UPDATE tt_time_entries SET is_billed = 0, updated_at = datetime('now')
+           WHERE is_billed = 1 AND ${billedOn("NEW.id")} AND NOT ${isOnAnInvoice()};
+        END;
+
+        DROP TRIGGER IF EXISTS tt_invoice_restored;
+        CREATE TRIGGER tt_invoice_restored
+        AFTER UPDATE OF deleted_at ON invoices
+        WHEN OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NULL
+        BEGIN
+          UPDATE tt_time_entries SET is_billed = 1, updated_at = datetime('now')
+           WHERE is_billed = 0 AND ${billedOn("NEW.id")};
+        END;
+
+        DROP TRIGGER IF EXISTS tt_invoice_purged;
+        CREATE TRIGGER tt_invoice_purged
+        BEFORE DELETE ON invoices
+        BEGIN
+          UPDATE tt_time_entries SET is_billed = 0, updated_at = datetime('now')
+           WHERE is_billed = 1 AND ${billedOn("OLD.id")} AND NOT ${isOnAnInvoice("OLD.id")};
+          UPDATE tt_time_entries SET updated_at = datetime('now'), invoice_id = (
+            SELECT i.id FROM invoice_group_members m
+            JOIN invoice_groups g ON g.id = m.group_id
+            JOIN invoices i ON i.id = g.consolidated_invoice_id
+            WHERE m.invoice_id = OLD.id
+            ORDER BY i.deleted_at IS NOT NULL, i.rowid DESC LIMIT 1)
+           WHERE invoice_id = OLD.id;
+        END;
+
+        -- Time set free by deleting a draft that had been merged before this version.
+        UPDATE tt_time_entries SET is_billed = 1, updated_at = datetime('now')
+         WHERE is_billed = 0 AND ${isOnAnInvoice()};
       `);
     },
   },

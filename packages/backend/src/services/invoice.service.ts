@@ -35,7 +35,7 @@ import { mergeAttachments, removeInvoiceAttachments } from "./invoice-attachment
 import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
 import { copyLineTaxes, documentTaxSummary, insertLineTaxes, withLineTaxes } from "./line-taxes";
-import { keptFromDrafts } from "./merged-drafts";
+import { handOverToMerged, keptFromDrafts, mergedInto } from "./merged-drafts";
 import { OPEN_AMOUNT, openAmount, openAmounts } from "./open-amount";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import {
@@ -45,6 +45,7 @@ import {
   recalculateInvoicePayments,
   recordPayment as recordPaymentService,
 } from "./payment.service";
+import { isRepeated } from "./recurring.service";
 import { getSetting } from "./settings.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
@@ -461,6 +462,7 @@ export function getInvoice(id: string): InvoiceWithItems | null {
     open_amount: openAmount(invoice),
     refundable_amount: refundableAmount(invoice),
     consolidation,
+    merged_into: mergedInto(id),
     tags: getTagsForItem(id, "invoice"),
     recipients: invoiceRecipients(
       { email: invoice.customer_email, extra_emails: customer_extra_emails },
@@ -906,6 +908,7 @@ export function permanentlyDeleteInvoice(
   }
 
   db.transaction(() => {
+    handOverToMerged(id);
     // Everything else only points at the invoice, and lets go of it.
     db.run(
       "UPDATE expenses SET billed_invoice_id = NULL, updated_at = datetime('now') WHERE billed_invoice_id = ?",
@@ -1314,9 +1317,13 @@ export interface CreateConsolidatedData {
  * guarantees the merged totals are the exact sum of the sources), a single
  * optional discount is applied to the merged subtotal, what the drafts agree on
  * stays (`keptFromDrafts`), and the consolidation is recorded in
- * `invoice_groups` so the PDF can group items per source invoice.
+ * `invoice_groups` so the PDF can group items per source invoice. The drafts go
+ * to the trash: they are in the merged one now, with the work billed on them.
  */
-export function createConsolidated(data: CreateConsolidatedData): InvoiceWithItems {
+export function createConsolidated(
+  data: CreateConsolidatedData,
+  by: PaidBy = BY_SYSTEM,
+): InvoiceWithItems {
   const db = getDb();
   const order = [...new Set(data.invoice_ids)];
 
@@ -1336,7 +1343,7 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
 
   const sources = order.map((id, idx) => {
     const source = getInvoice(id);
-    if (!source) {
+    if (!source || source.deleted_at) {
       throw new HttpError(404, `Invoice ${idx + 1} was not found`, undefined, "NOT_FOUND");
     }
     if (source.type !== "invoice") {
@@ -1494,6 +1501,8 @@ export function createConsolidated(data: CreateConsolidatedData): InvoiceWithIte
       "INSERT INTO invoice_group_members (group_id, invoice_id) VALUES (?, ?)",
     );
     for (const source of sources) memberStmt.run(groupId, source.id);
+    // A recurring invoice goes on copying its template, so that one stays.
+    for (const source of sources) if (!isRepeated(source.id)) deleteInvoice(source.id, by);
 
     return id;
   })();

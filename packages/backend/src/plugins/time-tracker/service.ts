@@ -6,6 +6,7 @@
 
 import { getDb } from "../../database/connection";
 import { createInvoice } from "../../services/invoice.service";
+import { onCurrentInvoice } from "../../services/merged-drafts";
 import { getAllSettings } from "../../services/settings.service";
 import { getDefaultTaxDefinition } from "../../services/tax.service";
 import type { InvoiceWithItems } from "../../types/invoice";
@@ -180,7 +181,7 @@ export function listEntries(actor: Actor, filters: EntryFilters = {}): TtTimeEnt
     params.push(filters.to);
   }
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-  return db
+  const entries = db
     .query(
       `SELECT e.*, p.name as project_name
          FROM tt_time_entries e JOIN tt_projects p ON e.project_id = p.id
@@ -188,6 +189,7 @@ export function listEntries(actor: Actor, filters: EntryFilters = {}): TtTimeEnt
          ORDER BY e.started_at DESC`,
     )
     .all(...params) as TtTimeEntryWithProject[];
+  return onCurrentInvoice(entries, "invoice_id");
 }
 
 export function getEntry(id: string): TtTimeEntry | null {

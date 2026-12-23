@@ -10,22 +10,43 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import "../plugins"; // registers time-tracker so its migrations run
 import { runPluginMigrations } from "../plugins/runner";
+import { timeTrackerMigrations } from "../plugins/time-tracker/migrations";
+import {
+  createEntry,
+  createInvoiceFromUnbilled,
+  createProject,
+  listEntries,
+} from "../plugins/time-tracker/service";
 import { createCustomer } from "../services/customer.service";
+import { createExpense, getExpense, listExpenses } from "../services/expense.service";
 import {
   createConsolidated,
   createInvoice,
   deleteInvoice,
   getInvoice,
+  markSent,
   permanentlyDeleteInvoice,
+  publishInvoice,
+  restoreInvoice,
   updateInvoice,
 } from "../services/invoice.service";
 import { renderInvoiceHtml } from "../services/pdf.service";
+import {
+  convertQuoteToInvoices,
+  convertToInvoice,
+  createQuote,
+  getQuote,
+  listQuoteInstalments,
+  listQuotes,
+} from "../services/quote.service";
+import { createRecurring } from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
 import { moveWithIssueDate, todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-merged-drafts.db";
-let _app: Hono;
+const admin = { userId: "admin-user-1", isAdmin: true };
+let app: Hono;
 let customerId: string;
 
 beforeAll(async () => {
@@ -38,7 +59,7 @@ beforeAll(async () => {
   runPluginMigrations();
   await seed();
   updateSettings({ date_format: "DD.MM.YYYY" });
-  _app = createApp();
+  app = createApp();
   customerId = createCustomer({ name: "Merged Co" }).id;
 });
 
@@ -344,4 +365,277 @@ describe("a merged draft keeps", () => {
     expect(merged({ discount_type: "percentage", discount_value: 50 })).toEqual([100, 20, 120]);
     expect(merged({ discount_type: "amount", discount_value: 20 })).toEqual([20, 36, 216]);
   });
+});
+
+describe("the work billed on merged drafts", () => {
+  /** A draft made from a quote, with tracked time and a re-billed expense on it. */
+  function billedDraft() {
+    const { id: quote } = createQuote({
+      customer_id: customerId,
+      issue_date: "2026-10-01",
+      items: [line("Quoted", 40)],
+    });
+    const converted = convertToInvoice(quote);
+    if (!converted.success) throw new Error(converted.error);
+    const id = converted.data.invoice_id;
+    const { id: expense } = createExpense({
+      expense_date: "2026-10-01",
+      amount: 5,
+      customer_id: customerId,
+      is_billable: 1,
+    });
+    getDb().run("UPDATE expenses SET billed_invoice_id = ? WHERE id = ?", [id, expense]);
+    return { id, quote, expense, time: trackedTime(id) };
+  }
+
+  function trackedTime(invoiceId: string) {
+    const project = createProject({ name: "Billed", customer_id: customerId, default_rate: 60 });
+    const { id } = createEntry(admin.userId, {
+      project_id: project.id,
+      started_at: "2026-10-01T10:00:00.000Z",
+      duration_seconds: 3600,
+    });
+    getDb().run("UPDATE tt_time_entries SET is_billed = 1, invoice_id = ? WHERE id = ?", [
+      invoiceId,
+      id,
+    ]);
+    return id;
+  }
+
+  /** On which invoice the app shows each piece of the work, or "open" when it can be billed. */
+  function shown(work: ReturnType<typeof billedDraft>) {
+    const time = listEntries(admin).find((entry) => entry.id === work.time)!;
+    const quote = getQuote(work.quote)!;
+    return {
+      time: time.is_billed ? time.invoice_id : "open",
+      expense: getExpense(work.expense)?.billed_invoice_id ?? "open",
+      quote: quote.status === "converted" ? quote.converted_invoice_id : quote.status,
+    };
+  }
+  const allOn = (id: string) => ({ time: id, expense: id, quote: id });
+  const FREE = { time: "open", expense: "open", quote: "accepted" };
+
+  const trash = (id: string) => expect(deleteInvoice(id)).toEqual({ success: true });
+  const restore = (id: string) => expect(restoreInvoice(id)).toEqual({ success: true });
+  const purge = (id: string) => expect(permanentlyDeleteInvoice(id)).toEqual({ success: true });
+
+  test("goes along: the drafts are in the trash, the work is on the merged invoice", () => {
+    const work = billedDraft();
+    const other = november();
+    const by = { id: null, name: "Ada" };
+    const merged = createConsolidated(
+      { customer_id: customerId, invoice_ids: [work.id, other] },
+      by,
+    );
+    expect(shown(work)).toEqual(allOn(merged.id));
+    for (const id of [work.id, other]) {
+      expect(getInvoice(id)).toMatchObject({
+        deleted_at: expect.any(String),
+        merged_into: { id: merged.id, invoice_number: merged.invoice_number },
+      });
+      const log = getDb()
+        .query("SELECT action, user_id, user_name FROM activity_log WHERE resource_id = ?")
+        .all(id);
+      expect(log).toContainEqual({ action: "trashed", user_id: null, user_name: "Ada" });
+    }
+    expect(merged.merged_into).toBeNull();
+    // Listed there too, not only on the pages of the records.
+    const listed = listExpenses({ page: 1, limit: 100 }).items.find((e) => e.id === work.expense);
+    expect(listed?.billed_invoice_id).toBe(merged.id);
+    const quotes = listQuotes({ page: 1, limit: 100 }).items.find((q) => q.id === work.quote);
+    expect(quotes?.converted_invoice_id).toBe(merged.id);
+  });
+
+  test("stays there when a draft is deleted for good", () => {
+    const work = billedDraft();
+    const merged = merge(work.id, november());
+    purge(work.id);
+    expect(shown(work)).toEqual(allOn(merged.id));
+    // And is open again when the merged invoice is gone as well.
+    trash(merged.id);
+    expect(shown(work)).toEqual({ ...allOn(merged.id), time: "open" });
+    purge(merged.id);
+    expect(shown(work)).toEqual(FREE);
+  });
+
+  test("follows the merged invoice into the trash and back", () => {
+    const work = billedDraft();
+    const merged = merge(work.id, november());
+    trash(merged.id);
+    expect(shown(work)).toEqual({ ...allOn(merged.id), time: "open" });
+    expect(getInvoice(work.id)?.merged_into).toBeNull();
+    restore(merged.id);
+    expect(shown(work)).toEqual(allOn(merged.id));
+  });
+
+  test("time billed elsewhere meanwhile stays where it is", () => {
+    const work = billedDraft();
+    const merged = merge(work.id, november());
+    trash(merged.id);
+    const again = createInvoiceFromUnbilled({ customer_id: customerId }, admin)!.invoice.id;
+    expect(shown(work).time).toBe(again);
+    restore(merged.id);
+    expect(shown(work)).toEqual({ ...allOn(merged.id), time: again });
+  });
+
+  test("is back on a restored draft once the merged invoice is gone, in either order", () => {
+    const first = billedDraft();
+    const mergedFirst = merge(first.id, november());
+    trash(mergedFirst.id);
+    purge(mergedFirst.id);
+    expect(shown(first)).toEqual({ ...allOn(first.id), time: "open" });
+    restore(first.id);
+    expect(shown(first)).toEqual(allOn(first.id));
+
+    const second = billedDraft();
+    const mergedSecond = merge(second.id, november());
+    restore(second.id);
+    expect(shown(second)).toEqual(allOn(mergedSecond.id));
+    trash(mergedSecond.id);
+    expect(shown(second)).toEqual(allOn(second.id));
+    purge(mergedSecond.id);
+    expect(shown(second)).toEqual(allOn(second.id));
+    // Like any draft then.
+    trash(second.id);
+    purge(second.id);
+    expect(shown(second)).toEqual(FREE);
+  });
+
+  test("all the same when a merged draft is merged again", () => {
+    const levels = () => {
+      const work = billedDraft();
+      const inner = merge(work.id, november());
+      return { work, inner: inner.id, outer: merge(inner.id, october()).id };
+    };
+    const a = levels();
+    expect(shown(a.work)).toEqual(allOn(a.outer));
+    expect(getInvoice(a.work.id)?.merged_into?.id).toBe(a.outer);
+    trash(a.outer);
+    expect(shown(a.work)).toEqual({ ...allOn(a.outer), time: "open" });
+    restore(a.inner);
+    expect(shown(a.work)).toEqual(allOn(a.inner));
+    restore(a.outer);
+    expect(shown(a.work)).toEqual(allOn(a.outer));
+
+    // The level between goes first, then the draft.
+    const b = levels();
+    purge(b.inner);
+    expect(shown(b.work)).toEqual(allOn(b.outer));
+    expect(getInvoice(b.work.id)?.merged_into?.id).toBe(b.outer);
+    expect(getInvoice(b.outer)?.consolidation?.sources.map((s) => s.issue_date)).toEqual([
+      todayIso(), // converted from the quote today
+      "2026-11-05",
+      "2026-10-05",
+    ]);
+    trash(b.outer);
+    expect(shown(b.work).time).toBe("open");
+    restore(b.outer);
+    expect(shown(b.work)).toEqual(allOn(b.outer));
+    purge(b.work.id);
+    expect(shown(b.work)).toEqual(allOn(b.outer));
+
+    // The draft goes first, then the level between.
+    const c = levels();
+    purge(c.work.id);
+    purge(c.inner);
+    expect(shown(c.work)).toEqual(allOn(c.outer));
+
+    // Everything above the draft goes, and the draft comes back.
+    const d = levels();
+    trash(d.outer);
+    purge(d.outer);
+    purge(d.inner);
+    restore(d.work.id);
+    expect(shown(d.work)).toEqual(allOn(d.work.id));
+  });
+
+  test("the instalments of a quote, each with its own amount", () => {
+    const { id: quote } = createQuote({
+      customer_id: customerId,
+      issue_date: "2026-10-01",
+      items: [line("Quoted", 1000)],
+    });
+    const converted = convertQuoteToInvoices(quote, [
+      { value: 30, unit: "percent", due_offset_days: 0 },
+      { value: 70, unit: "percent", due_offset_days: 30 },
+    ]);
+    if (!converted.success) throw new Error(converted.error);
+    const [first, second] = converted.data.invoices.map((invoice) => invoice.id);
+    const merged = merge(first, second);
+    const instalments = () =>
+      listQuoteInstalments(quote).map((i) => [i.invoice_id, i.invoice_number, i.status, i.total]);
+    const onMerged = [
+      [merged.id, merged.invoice_number, "draft", 300],
+      [merged.id, merged.invoice_number, "draft", 700],
+    ];
+    expect(instalments()).toEqual(onMerged);
+    purge(first);
+    expect(instalments()).toEqual(onMerged);
+    expect(getQuote(quote)?.converted_invoice_id).toBe(merged.id);
+    // The other one is still a draft of its own.
+    trash(merged.id);
+    purge(merged.id);
+    restore(second);
+    expect(instalments()).toEqual([[second, getInvoice(second)!.invoice_number, "draft", 700]]);
+    expect(getQuote(quote)).toMatchObject({ status: "converted", converted_invoice_id: second });
+  });
+
+  test("from before the update: the drafts were open, and deleting one set its time free", () => {
+    const db = getDb();
+    const up = (version: number) => {
+      for (const trigger of ["trashed", "restored", "purged"]) {
+        db.run(`DROP TRIGGER IF EXISTS tt_invoice_${trigger}`);
+      }
+      timeTrackerMigrations.find((m) => m.version === version)!.up(db);
+    };
+    const [open, trashed, free] = [billedDraft(), billedDraft(), billedDraft()];
+    const merged = merge(open.id, trashed.id);
+    db.run("UPDATE invoices SET deleted_at = NULL WHERE id IN (?, ?)", [open.id, trashed.id]);
+    up(2);
+    trash(trashed.id);
+    trash(free.id);
+    expect(shown(trashed).time).toBe("open");
+    up(3);
+    expect([open, trashed].map(shown)).toEqual([allOn(merged.id), allOn(merged.id)]);
+    expect(shown(free).time).toBe("open");
+    trash(merged.id);
+    expect(shown(open)).toEqual(allOn(open.id));
+    expect(shown(trashed)).toEqual({ ...allOn(merged.id), time: "open" });
+  });
+
+  test("a draft that a recurring invoice copies stays open", async () => {
+    const template = october();
+    createRecurring({
+      customer_id: customerId,
+      template_invoice_id: template,
+      frequency: "monthly",
+      next_run_date: "2030-01-01",
+    });
+    const merged = merge(template, november());
+    expect(getInvoice(template)).toMatchObject({
+      deleted_at: null,
+      merged_into: { id: merged.id },
+    });
+  });
+
+  test("a draft in the trash can't be merged", () => {
+    const gone = october();
+    trash(gone);
+    expect(() => merge(gone, november())).toThrow("Invoice 1 was not found");
+  });
+});
+
+test("the public page says nothing about the drafts", async () => {
+  const first = october({ notes: "For the third floor" });
+  const merged = merge(first, november());
+  edit(merged.id, [line("Everything", 300)]);
+  markSent(merged.id);
+  const token = publishInvoice(merged.id)?.share_token;
+  const res = await app.request(`/api/v1/public/invoices/${token}`);
+  const text = await res.text();
+  expect(res.status).toBe(200);
+  expect(text).toContain("Everything");
+  for (const secret of ["DRAFT-", "Hosting", first, "merged_into", "consolidation"]) {
+    expect(text).not.toContain(secret);
+  }
 });

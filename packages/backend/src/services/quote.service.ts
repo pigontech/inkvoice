@@ -17,6 +17,7 @@ import {
   updateInvoice,
 } from "./invoice.service";
 import { documentTaxSummary, withLineTaxes } from "./line-taxes";
+import { currentInvoices, onCurrentInvoice } from "./merged-drafts";
 import { getSetting } from "./settings.service";
 import { getTagsForItem, getTagsForItems, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
@@ -245,7 +246,10 @@ export function listQuotes(
   );
 
   return {
-    items: items.map((item) => ({ ...item, tags: tags.get(item.id) ?? [] })),
+    items: onCurrentInvoice(items, "converted_invoice_id").map((item) => ({
+      ...item,
+      tags: tags.get(item.id) ?? [],
+    })),
     total: countRow.count,
     page,
     limit,
@@ -255,7 +259,7 @@ export function listQuotes(
 
 export function getQuote(id: string): QuoteWithItems | null {
   const db = getDb();
-  const quote = db
+  const row = db
     .query(
       `SELECT q.*, c.name as customer_name, c.email as customer_email, c.id as cust_id,
        c.language as customer_language
@@ -270,7 +274,8 @@ export function getQuote(id: string): QuoteWithItems | null {
       })
     | null;
 
-  if (!quote) return null;
+  if (!row) return null;
+  const [quote] = onCurrentInvoice([row], "converted_invoice_id");
 
   const items = withLineTaxes(
     "quote",
@@ -670,19 +675,34 @@ function addDays(from: string, days: number): string {
   return d.toISOString().split("T")[0];
 }
 
-export function listQuoteInstalments(quoteId: string): QuoteInstalmentRow[] {
-  const db = getDb();
-  return db
+/**
+ * A quote's instalments, each with the invoice it is on now. `total` is the
+ * instalment's own: once its draft was merged and deleted for good, only its
+ * share of the quote tells.
+ */
+export function listQuoteInstalments(
+  quoteId: string,
+): (QuoteInstalmentRow & { invoice_number: string; total: number; status: string })[] {
+  const rows = getDb()
     .query(
-      `SELECT qi.*, i.invoice_number, i.total, i.status FROM quote_instalments qi
+      `SELECT qi.*, i.total, q.total AS quote_total, EXISTS (
+         SELECT 1 FROM invoice_groups g WHERE g.consolidated_invoice_id = i.id) AS on_merged
+       FROM quote_instalments qi
        JOIN invoices i ON i.id = qi.invoice_id
+       JOIN quotes q ON q.id = qi.quote_id
        WHERE qi.quote_id = ? ORDER BY qi.seq ASC`,
     )
     .all(quoteId) as (QuoteInstalmentRow & {
-    invoice_number: string;
     total: number;
-    status: string;
+    quote_total: number;
+    on_merged: number;
   })[];
+  const current = currentInvoices(rows.map((row) => row.invoice_id));
+  return rows.map(({ quote_total, on_merged, ...row }) => {
+    const { id, invoice_number, status } = current.get(row.invoice_id)!;
+    const total = on_merged ? round2((quote_total * row.percent) / 100) : row.total;
+    return { ...row, invoice_id: id, invoice_number, status, total };
+  });
 }
 
 const FALLBACK_LABELS = ["Deposit", "Stage 2", "Stage 3", "Stage 4", "Stage 5"];

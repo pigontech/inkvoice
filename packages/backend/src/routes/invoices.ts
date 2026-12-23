@@ -537,7 +537,7 @@ const consolidateSchema = z.object({
 invoices.post("/consolidate", requirePermission("invoices", "create"), async (c) => {
   const body = await c.req.json();
   const parsed = consolidateSchema.parse(body);
-  const invoice = invoiceService.createConsolidated(parsed);
+  const invoice = invoiceService.createConsolidated(parsed, signedIn(c));
   logActivity({
     user_id: c.get("userId"),
     user_name: c.get("user")?.username,

@@ -154,6 +154,8 @@ export interface InvoiceWithItems extends WithWriteOff {
   tags: string[];
   /** Set when this invoice was produced by consolidating several drafts. */
   consolidation?: InvoiceConsolidation;
+  /** The invoice this draft was merged into, unless that is in the trash. */
+  merged_into: { id: string; invoice_number: string } | null;
   /**
    * The total less payments, early-payment discount, a small difference written
    * off and issued credit notes (see `openAmount`).
