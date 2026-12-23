@@ -300,7 +300,7 @@ test("without a discount every row stays as it was", async () => {
   ]);
 });
 
-test("Xero gets a unit price that makes the line's amount", async () => {
+test("Xero and QuickBooks get a unit price that makes the line's amount", async () => {
   // 11 x 9.99 with 7% inside: 102.70 net, 9.34 each would make 102.74.
   await paid([line(9.99, "V7", 11)], { prices_include_tax: true });
   // An hour at a rate with three decimals.
@@ -312,5 +312,12 @@ test("Xero gets a unit price that makes the line's amount", async () => {
     ["11", "9.3364"],
     ["1000", "0.1250"],
     ["1", "3230.10"],
+  ]);
+  expect(
+    pick(await exported("quickbooks"), "ItemQuantity", "ItemRate", "ItemAmount", "TaxRate"),
+  ).toEqual([
+    ["11", "9.3364", "102.70", "7"],
+    ["1000", "0.1250", "125.00", "0"],
+    ["1", "3230.10", "3230.10", "0"],
   ]);
 });

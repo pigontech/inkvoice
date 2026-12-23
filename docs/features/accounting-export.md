@@ -22,6 +22,7 @@ Open **Reports → Accounting export** and:
 - **Native amounts.** Figures are exported in each document's own currency, with a `Currency` column. QuickBooks/Xero perform any currency conversion on their side. There is no base-currency consolidation here.
 - **Discounts are in the lines.** A discount on the whole invoice is spread over its lines, so price, amount and tax of each line are what is left after it, and the lines add up to what the customer owes. There is no separate discount line: QuickBooks does not import negative lines, and Xero takes a discount only as a percentage of a line. An invoice from before version 0.3.4 charged the tax on the amount before that discount. The Xero file has that tax, but QuickBooks works the tax out itself from the lines, so it comes to less there than on the invoice: correct it by hand.
 - **ISO dates.** Dates are `YYYY-MM-DD`. If your accounting organization expects a different date format, adjust it during import.
+- **Quantity times price makes the amount.** Xero gets no line amount, it multiplies the two. So the unit price of an invoice line (`UnitAmount` for Xero, `ItemRate` for QuickBooks) has four decimals where two do not give the amount on the invoice, for example at a price of 0.025, after a discount or when your prices include tax. If four are not enough either, which takes a large quantity, the line has quantity `1` and its whole amount as the price.
 
 ## Xero account codes & tax types
 
@@ -29,8 +30,6 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 
 - **Account Code:** taken from the export panel (default `200` for sales, `400` for expenses). Change these to match your Xero accounts.
 - **Tax Type:** `Tax Exempt` for zero-rate lines, otherwise `Tax on Sales` / `Tax on Purchases`. The actual tax value is always in the `TaxAmount` column. Adjust the tax type to match your org's configured rates if needed.
-
-Xero does not import a line amount, it multiplies quantity and unit price. So `UnitAmount` has four decimals where two do not give the amount on the invoice, for example after a discount or when your prices include tax. If four are not enough either, which takes a large quantity, the line has quantity `1` and its whole amount as the price.
 
 ## Column mappings
 

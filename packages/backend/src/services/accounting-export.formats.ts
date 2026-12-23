@@ -63,11 +63,13 @@ function lit<T extends { currency: unknown }>(header: string, value: string): Cs
 // --- invoices ------------------------------------------------------------
 
 /**
- * Xero gets no line amount: it multiplies quantity and unit price. Two decimals
- * where they make the amount, else the four that Xero keeps. A large quantity
- * can need more, and then the line goes out as one piece at its amount.
+ * A quantity and a unit price that make the line's amount: Xero gets no amount,
+ * it multiplies the two, and in the QuickBooks file the amount stands next to
+ * them. Two decimals where they make the amount, else the four that Xero keeps.
+ * A large quantity can need more, and then the line goes out as one piece at its
+ * amount.
  */
-function xeroPrice({ quantity, unit_price, line_total }: InvoiceExportRow): {
+function pricedLine({ quantity, unit_price, line_total }: InvoiceExportRow): {
   quantity: number;
   price: string;
 } {
@@ -93,9 +95,9 @@ function xeroInvoiceColumns(opts: FormatOptions): CsvColumn<InvoiceExportRow>[] 
     {
       header: "Quantity",
       key: "quantity",
-      formatter: (_v, row) => qty(xeroPrice(row).quantity),
+      formatter: (_v, row) => qty(pricedLine(row).quantity),
     },
-    { header: "UnitAmount", key: "unit_price", formatter: (_v, row) => xeroPrice(row).price },
+    { header: "UnitAmount", key: "unit_price", formatter: (_v, row) => pricedLine(row).price },
     lit("AccountCode", opts.salesAccount),
     { header: "TaxType", key: "tax_rate", formatter: xeroTaxType("sales") },
     { header: "TaxAmount", key: "tax_amount", formatter: money },
@@ -111,8 +113,12 @@ const qboInvoiceColumns: CsvColumn<InvoiceExportRow>[] = [
   // Left blank: QuickBooks asks for a default Product/Service for blank rows on import.
   { header: "Item(Product/Service)", key: "item_description", formatter: () => "" },
   { header: "ItemDescription", key: "item_description" },
-  { header: "ItemQuantity", key: "quantity", formatter: qty },
-  { header: "ItemRate", key: "unit_price", formatter: money },
+  {
+    header: "ItemQuantity",
+    key: "quantity",
+    formatter: (_v, row) => qty(pricedLine(row).quantity),
+  },
+  { header: "ItemRate", key: "unit_price", formatter: (_v, row) => pricedLine(row).price },
   { header: "ItemAmount", key: "line_total", formatter: money },
   { header: "Currency", key: "currency" },
   { header: "Taxable", key: "tax_rate", formatter: taxableYN },
