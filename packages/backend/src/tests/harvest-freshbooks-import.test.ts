@@ -622,6 +622,16 @@ describe("customers", () => {
     expect((await importFiles("customers", csv)).done.created).toBe(3);
   });
 
+  test("two companies with the name of one customer that has no details", async () => {
+    await importFiles("customers", "name\nNordwind GmbH");
+    const csv = "name,email,city\nNordwind GmbH,a@n.test,Berlin\nNordwind GmbH,b@n.test,Bremen";
+    expect((await importFiles("customers", csv)).done).toMatchObject({ updated: 1, created: 1 });
+    expect(customers().map((c) => [c.email, c.city])).toEqual([
+      ["a@n.test", "Berlin"],
+      ["b@n.test", "Bremen"],
+    ]);
+  });
+
   test("semicolons, and what is there already is never overwritten", async () => {
     const first = 'name;email;notes\nNordwind GmbH;info@example.com;"Pays late; call"';
     await importFiles("customers", first);

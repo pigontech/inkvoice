@@ -187,8 +187,10 @@ export function planCustomerImport(
       const added = additions(found, data);
       if (Object.keys(added).length === 0) plan.skipped_existing++;
       else {
-        const update = { ...found, ...added } as Customer;
-        plan.update.push({ id: found.id, row, name: found.name, data: update });
+        // The next row is compared with what this one adds, so that a second
+        // company of the same name becomes a customer of its own.
+        Object.assign(found, added);
+        plan.update.push({ id: found.id, row, name: found.name, data: found });
       }
     }
   }
