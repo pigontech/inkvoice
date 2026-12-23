@@ -17,7 +17,7 @@ import type {
   SourceWarning,
 } from "./backup-import/model";
 import { BackupError, type OpenedBackup, openBackup } from "./backup-import/source";
-import { ZipError } from "./backup-import/zip-reader";
+import { ZIP_LIMITS, ZipError } from "./backup-import/zip-reader";
 import * as customerService from "./customer.service";
 import { getBaseCurrency } from "./exchange-rate.service";
 import * as expenseService from "./expense.service";
@@ -41,10 +41,73 @@ import * as taxService from "./tax.service";
 // total or open amount differs. An import with any difference is refused.
 //
 // Like the CSV import, nothing is emailed, no webhook fires, imported invoices
-// keep their numbers and status, and numbers that already exist are skipped,
-// so the same backup can be imported twice safely.
+// keep their numbers and status (one that is past due is overdue from the
+// start), and numbers that already exist are skipped, so the same backup can
+// be imported twice safely.
 
-export const MAX_BACKUP_UPLOAD_BYTES = 100 * 1024 * 1024;
+/** What a backup may hold. A backup over a limit is refused before anything of it is imported. */
+export interface BackupImportLimits {
+  /** The zip as it is uploaded. */
+  zipBytes: number;
+  /** The database in it, unpacked. */
+  databaseBytes: number;
+  /** The database and the receipts, unpacked. Receipts beyond it are left out. */
+  unpackedBytes: number;
+  /** The invoices, quotes and schedules of the chosen company. Null for any number. */
+  documents: number | null;
+  /**
+   * All its records: customers, products, invoices, quotes
+   * and schedules with their lines, payments and expenses. Null for any number.
+   */
+  records: number | null;
+}
+
+const limits = {
+  zipBytes: 100 * 1024 * 1024,
+  documents: null as number | null,
+  records: null as number | null,
+};
+
+/**
+ * Extension point: an overlay that runs many workspaces in one process can
+ * lower the limits, because an import holds the process and its memory.
+ */
+export function setBackupImportLimits(changes: Partial<BackupImportLimits>): void {
+  const { databaseBytes, unpackedBytes, ...own } = changes;
+  Object.assign(limits, own);
+  if (databaseBytes !== undefined) ZIP_LIMITS.maxEntryUncompressed = databaseBytes;
+  if (unpackedBytes !== undefined) ZIP_LIMITS.maxExtractedTotal = unpackedBytes;
+}
+
+export function backupImportLimits(): BackupImportLimits {
+  return {
+    ...limits,
+    databaseBytes: ZIP_LIMITS.maxEntryUncompressed,
+    unpackedBytes: ZIP_LIMITS.maxExtractedTotal,
+  };
+}
+
+/** Why a backup that matches is not imported, as the import answers it and the preview tells it. */
+export interface ImportRefusal {
+  error: string;
+  code: string;
+  [detail: string]: unknown;
+}
+
+/**
+ * Extension point: an overlay with limits of its own on what a workspace holds
+ * can refuse an import. It is asked once everything is written and before that
+ * is kept, so the database shows it the result; a refusal undoes all of it.
+ */
+export type BackupImportCheck = (
+  created: BackupPreview["will_create"],
+) => { status: number; body: ImportRefusal } | null;
+
+let importCheck: BackupImportCheck | null = null;
+
+export function setBackupImportCheck(check: BackupImportCheck | null): void {
+  importCheck = check;
+}
 
 export interface Counts {
   customers: number;
@@ -117,11 +180,15 @@ export interface BackupPreview {
   /** Invoices whose total kept the source's rounding (a cent or so). */
   rounding_adjusted: number;
   warnings: ImportWarning[];
+  /** Set when a limit stands in the way of the import, whatever else is right. */
+  refusal: ImportRefusal | null;
   can_import: boolean;
 }
 
 export interface BackupImportResult extends BackupPreview {
   imported: boolean;
+  /** The status the import answers a refusal with. */
+  refusal_status?: number;
 }
 
 const zeroCounts = (): Counts => ({
@@ -1078,10 +1145,43 @@ function sourceCounts(data: SourceCompanyData): Counts {
   };
 }
 
+/**
+ * Why a company is too large to import, from what the import would write. A
+ * document takes several times as long as a line, so each has a limit.
+ */
+function tooMany(data: SourceCompanyData): ImportRefusal | null {
+  const documents = [...data.invoices, ...data.quotes, ...data.recurring];
+  if (limits.documents !== null && documents.length > limits.documents) {
+    return {
+      error: `The backup holds ${documents.length} invoices, quotes and schedules, up to ${limits.documents} can be imported here`,
+      code: "BACKUP_TOO_MANY_DOCUMENTS",
+      documents: documents.length,
+      limit: limits.documents,
+    };
+  }
+  const records =
+    data.customers.length +
+    data.products.length +
+    data.expenses.length +
+    documents.reduce((n, d) => n + 1 + d.lines.length, 0) +
+    data.invoices.reduce((n, i) => n + i.payments.length, 0);
+  if (limits.records !== null && records > limits.records) {
+    return {
+      error: `The backup holds ${records} records, up to ${limits.records} can be imported here`,
+      code: "BACKUP_TOO_MANY_RECORDS",
+      records,
+      limit: limits.records,
+    };
+  }
+  return null;
+}
+
 function open(bytes: Uint8Array): OpenedBackup {
   try {
     return openBackup(bytes);
   } catch (err) {
+    if (err instanceof BackupError && err.code === "TOO_LARGE")
+      throw new HttpError(413, err.message, undefined, "BACKUP_DATABASE_TOO_LARGE");
     if (err instanceof BackupError)
       throw new HttpError(400, err.message, undefined, "BACKUP_UNREADABLE");
     throw err;
@@ -1106,13 +1206,15 @@ function emptyPreview(backup: OpenedBackup): BackupPreview {
     existing: { invoices: 0, quotes: 0, recurring: 0, expenses: 0 },
     rounding_adjusted: 0,
     warnings: [],
+    refusal: null,
     can_import: false,
   };
 }
 
 /**
  * Run the import inside one transaction. With `commit` false (the preview),
- * or when anything differs from the source, it is rolled back.
+ * or when anything differs from the source or a limit refuses it, it is rolled
+ * back.
  */
 function runImport(
   bytes: Uint8Array,
@@ -1138,18 +1240,33 @@ function runImport(
     throw err;
   }
 
+  const tooLarge = tooMany(data);
+  if (tooLarge) {
+    return {
+      ...emptyPreview(backup),
+      needs_company: false,
+      company,
+      refusal: tooLarge,
+      refusal_status: 413,
+      imported: false,
+    };
+  }
+
   let outcome: Outcome | null = null;
+  let refused: ReturnType<BackupImportCheck> = null;
   let imported = false;
   try {
     getDb().transaction(() => {
       outcome = new ImportRun(backup, data).run();
-      if (!commit || outcome.differences.length > 0) throw new Rollback();
+      refused = importCheck?.(outcome.will_create) ?? null;
+      if (!commit || refused || outcome.differences.length > 0) throw new Rollback();
     })();
     imported = true;
   } catch (err) {
     if (!(err instanceof Rollback)) throw err;
   }
   const o = outcome as unknown as Outcome;
+  const refusal = refused as ReturnType<BackupImportCheck>;
   return {
     ...emptyPreview(backup),
     needs_company: false,
@@ -1161,13 +1278,19 @@ function runImport(
     existing: o.existing,
     rounding_adjusted: o.rounding_adjusted,
     warnings: o.warnings,
-    can_import: o.differences.length === 0,
+    refusal: refusal?.body ?? null,
+    refusal_status: refusal?.status,
+    can_import: o.differences.length === 0 && !refusal,
     imported,
   };
 }
 
 export function previewBackupImport(bytes: Uint8Array, companyId?: string): BackupPreview {
-  const { imported: _imported, ...preview } = runImport(bytes, companyId, false);
+  const {
+    imported: _imported,
+    refusal_status: _status,
+    ...preview
+  } = runImport(bytes, companyId, false);
   return preview;
 }
 

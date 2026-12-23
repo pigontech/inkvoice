@@ -17,8 +17,12 @@
 //   - settings-email    (top of the Settings → Email tab; when filled, it owns
 //                        the SMTP status and test email, replacing the
 //                        environment-variable hint)
+//   - backup-import-upgrade (preview of a Crater or InvoiceShelf import that a
+//                        plan limit refuses, instead of the plain text; read
+//                        useBackupImport() for the preview)
 
 import { createContext, type ReactNode, useContext } from "react";
+import type { BackupImportPreview } from "@/api/client";
 
 export type SlotName =
   | "top-banners"
@@ -29,7 +33,8 @@ export type SlotName =
   | "login-oauth"
   | "login-footer"
   | "settings-payments"
-  | "settings-email";
+  | "settings-email"
+  | "backup-import-upgrade";
 
 const slots: Record<SlotName, ReactNode[]> = {
   "top-banners": [],
@@ -41,6 +46,7 @@ const slots: Record<SlotName, ReactNode[]> = {
   "login-footer": [],
   "settings-payments": [],
   "settings-email": [],
+  "backup-import-upgrade": [],
 };
 
 export function registerSlot(name: SlotName, node: ReactNode): void {
@@ -71,4 +77,20 @@ export const SidebarCompactProvider = SidebarCompactContext.Provider;
 /** True while the sidebar is the collapsed icon rail. */
 export function useSidebarCompact(): boolean {
   return useContext(SidebarCompactContext);
+}
+
+interface BackupImport {
+  preview: BackupImportPreview;
+  /** Reads the backup again, for when the limit is gone. */
+  reload: () => void;
+}
+
+const BackupImportContext = createContext<BackupImport | null>(null);
+
+/** Wraps the import's slot so its entry knows what the backup would bring. */
+export const BackupImportProvider = BackupImportContext.Provider;
+
+/** The preview on screen; null outside the import. */
+export function useBackupImport(): BackupImport | null {
+  return useContext(BackupImportContext);
 }

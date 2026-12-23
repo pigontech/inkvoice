@@ -682,9 +682,11 @@ POST /api/v1/invoices/import/backup/preview   (multipart, field "backup", option
 POST /api/v1/invoices/import/backup
 ```
 
-Both take the backup zip (up to 100 MB) that Crater or InvoiceShelf makes under Settings → Backup. The preview runs the whole import in a transaction and rolls it back, then returns what it found: `source` (app, version, database), `companies`, and when the backup holds more than one company and no `company_id` was sent, `needs_company: true`. With a company it also returns `counts` (backup and Inkvoice), `totals` per currency, `differences`, `warnings`, `will_create`, `existing` and `can_import`.
+Both take the backup zip (up to 100 MB) that Crater or InvoiceShelf makes under Settings → Backup. The preview runs the whole import in a transaction and rolls it back, then returns what it found: `source` (app, version, database), `companies`, and when the backup holds more than one company and no `company_id` was sent, `needs_company: true`. With a company it also returns `counts` (backup and Inkvoice), `totals` per currency, `differences`, `warnings`, `will_create`, `existing`, `refusal` and `can_import`.
 
-The import does the same and keeps the result. It answers `409 IMPORT_DIFFERS` when a company must be picked or a row would differ, and `400 BACKUP_UNREADABLE` when the zip is not a backup it can read; nothing is saved then. Needs permission to create invoices, customers, products, expenses and tax rates. See [Migrate from Crater](/guide/migrate-from-crater).
+The import does the same and keeps the result. It answers `409 IMPORT_DIFFERS` when a company must be picked or a row would differ, `400 BACKUP_UNREADABLE` when the zip is not a backup it can read, `413 BACKUP_TOO_LARGE` when the zip is over the limit and `413 BACKUP_DATABASE_TOO_LARGE` when its database unpacks to more than 512 MB; nothing is saved then. An invoice that is past due is `overdue` from the start, without an `invoice.overdue` webhook.
+
+A deployment can set its own limits: `limits` in the [public config](./mobile.md) names them, and where one stands in the way of an import, `refusal` in the preview holds the `code` and `error` the import would answer, with `can_import: false`. Otherwise `refusal` is `null`. Needs permission to create invoices, customers, products, expenses and tax rates. See [Migrate from Crater](/guide/migrate-from-crater).
 
 ## Batch Operations
 

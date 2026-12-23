@@ -1,13 +1,17 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, FileArchive, Loader2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { api, type BackupImportPreview } from "@/api/client";
+import { ApiError, api, type BackupImportPreview } from "@/api/client";
+import { BackupImportProvider, hasSlot, Slot } from "@/components/layout/slot-registry";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useServerLimits } from "@/hooks/use-server-feature";
 import { useTranslation } from "@/i18n";
+import { backupProblem } from "@/lib/backup-import";
 import { formatApiError } from "@/lib/format-api-error";
-import { cn, formatCurrency, formatNumber } from "@/lib/utils";
+import { formatFileSize } from "@/lib/receipt-file";
+import { cn, formatCurrency, formatNumber, getCurrentLocale } from "@/lib/utils";
 
 const COUNT_ROWS = [
   "customers",
@@ -42,16 +46,25 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
   const [preview, setPreview] = useState<BackupImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // Stays on screen, unlike a toast: it says what to do about the backup.
+  const [problem, setProblem] = useState<string | null>(null);
+  const limits = useServerLimits();
+
+  const problemText = (err: unknown) =>
+    err instanceof ApiError
+      ? backupProblem(err, limits, t, getCurrentLocale())
+      : formatApiError(err, t);
 
   const loadPreview = async (selected: File, company?: string) => {
     setBusy(true);
+    setProblem(null);
     try {
       const res = await api.previewBackupImport(selected, company);
       setPreview(res.data);
       setCompanyId(res.data.company?.id ?? "");
       setStep("preview");
     } catch (err) {
-      toast.error(formatApiError(err, t));
+      setProblem(problemText(err));
     } finally {
       setBusy(false);
     }
@@ -63,6 +76,14 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
       toast.error(t("import.backup_not_zip", { file: selected.name }));
       return;
     }
+    if (limits && selected.size > limits.backup_import_bytes) {
+      setProblem(
+        t("import.backup_too_large", {
+          size: formatFileSize(limits.backup_import_bytes, getCurrentLocale()),
+        }),
+      );
+      return;
+    }
     setFile(selected);
     loadPreview(selected);
   };
@@ -70,13 +91,14 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
   const handleImport = async () => {
     if (!file || !preview?.company) return;
     setBusy(true);
+    setProblem(null);
     try {
       const res = await api.runBackupImport(file, preview.company.id);
       setPreview(res.data);
       setStep("done");
       onImported();
     } catch (err) {
-      toast.error(formatApiError(err, t));
+      setProblem(problemText(err));
     } finally {
       setBusy(false);
     }
@@ -95,6 +117,13 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
 
   const money = (amount: number | null, currency: string) =>
     amount === null ? "–" : formatCurrency(amount, currency);
+
+  const problemNote = problem && (
+    <p role="alert" className="flex gap-2 text-sm text-destructive">
+      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+      <span>{problem}</span>
+    </p>
+  );
 
   const created = preview?.will_create;
   const nothingNew =
@@ -142,6 +171,10 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
             </span>
             <span className="text-xs text-muted-foreground mt-1">
               {t("import.backup_zip_only")}
+              {limits &&
+                ` · ${t("import.backup_max_size", {
+                  size: formatFileSize(limits.backup_import_bytes, getCurrentLocale()),
+                })}`}
             </span>
             <input
               id="backup-file"
@@ -161,6 +194,7 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
               <Loader2 className="h-4 w-4 animate-spin" /> {t("import.backup_reading")}
             </div>
           )}
+          {problemNote}
         </div>
       )}
 
@@ -212,6 +246,28 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
               <Loader2 className="h-4 w-4 animate-spin" /> {t("import.backup_reading")}
             </div>
           )}
+
+          {problemNote}
+
+          {preview.refusal &&
+            !busy &&
+            (preview.refusal.upgrade && hasSlot("backup-import-upgrade") ? (
+              <BackupImportProvider
+                value={{
+                  preview,
+                  reload: () => file && loadPreview(file, preview.company?.id),
+                }}
+              >
+                <div>
+                  <Slot name="backup-import-upgrade" />
+                </div>
+              </BackupImportProvider>
+            ) : (
+              <p className="flex gap-2 text-sm">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-warning mt-0.5" />
+                <span>{backupProblem(preview.refusal, limits, t, getCurrentLocale())}</span>
+              </p>
+            ))}
 
           {preview.counts && !busy && (
             <>
@@ -456,6 +512,7 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
                 setStep("upload");
                 setPreview(null);
                 setFile(null);
+                setProblem(null);
               }}
             >
               {t("common.back")}

@@ -20,6 +20,9 @@ export const ZIP_LIMITS = {
 /** The message ends up in the server's log, so it names no file of the archive. */
 export class ZipError extends Error {}
 
+/** The database in the archive is larger than one import may unpack. */
+export class DumpTooLargeError extends ZipError {}
+
 export interface ZipEntryInfo {
   name: string;
   method: number;

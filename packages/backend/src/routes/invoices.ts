@@ -1,12 +1,13 @@
 import crypto from "node:crypto";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { getDb } from "../database/connection";
 import { hasPermission, requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
 import { logActivity } from "../services/activity.service";
 import {
-  MAX_BACKUP_UPLOAD_BYTES,
+  backupImportLimits,
   previewBackupImport,
   runBackupImport,
 } from "../services/backup-import.service";
@@ -441,10 +442,13 @@ const mayImportBackup: MiddlewareHandler = async (c, next) => {
   await next();
 };
 
+const backupUploadLimit: MiddlewareHandler = (c, next) =>
+  uploadLimit(backupImportLimits().zipBytes)(c, next);
+
 const backupUpload = [
   requirePermission("invoices", "create"),
   mayImportBackup,
-  uploadLimit(MAX_BACKUP_UPLOAD_BYTES),
+  backupUploadLimit,
 ] as const;
 
 async function readBackupUpload(c: Context) {
@@ -456,8 +460,16 @@ async function readBackupUpload(c: Context) {
   if (!file || file.fileName === null) {
     throw new HttpError(400, "No backup file provided");
   }
-  if (file.bytes.length === 0 || file.bytes.length > MAX_BACKUP_UPLOAD_BYTES) {
-    throw new HttpError(413, "The backup file is empty or larger than 100 MB");
+  const { zipBytes } = backupImportLimits();
+  if (file.bytes.length === 0) throw new HttpError(400, "The backup file is empty");
+  if (file.bytes.length > zipBytes) {
+    const mb = Math.floor(zipBytes / 1024 / 1024);
+    throw new HttpError(
+      413,
+      `The backup file is larger than ${mb} MB`,
+      undefined,
+      "BACKUP_TOO_LARGE",
+    );
   }
   const company = form?.get("company_id")?.bytes;
   return {
@@ -473,7 +485,13 @@ invoices.post("/import/backup/preview", ...backupUpload, async (c) => {
 
 invoices.post("/import/backup", ...backupUpload, async (c) => {
   const { bytes, companyId } = await readBackupUpload(c);
-  const result = runBackupImport(bytes, companyId);
+  const { refusal_status, ...result } = runBackupImport(bytes, companyId);
+  if (result.refusal && result.differences.length === 0) {
+    return c.json(
+      { success: false, ...result.refusal },
+      (refusal_status ?? 409) as ContentfulStatusCode,
+    );
+  }
   if (!result.imported) {
     throw new HttpError(
       409,

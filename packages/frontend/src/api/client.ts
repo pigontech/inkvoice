@@ -909,6 +909,8 @@ export const api = {
          * backup_import that Crater and InvoiceShelf backups can be imported.
          */
         features?: { pdf_download?: boolean; backup_import?: boolean };
+        /** The largest files the server takes, in bytes. Absent on older servers. */
+        limits?: { backup_import_bytes: number; backup_import_database_bytes: number };
       };
     }>("/public/config"),
   getPublicInvoice: (shareToken: string) =>
@@ -1621,6 +1623,14 @@ export interface BackupImportDifference {
     | null;
 }
 
+/** A limit in the way of an import. `upgrade` marks one an overlay's plans lift. */
+export interface BackupImportRefusal {
+  error: string;
+  code: string;
+  upgrade?: boolean;
+  [detail: string]: unknown;
+}
+
 export interface BackupImportPreview {
   source: {
     app: "crater" | "invoiceshelf";
@@ -1644,5 +1654,6 @@ export interface BackupImportPreview {
   existing: { invoices: number; quotes: number; recurring: number; expenses: number };
   rounding_adjusted: number;
   warnings: { code: string; count: number; detail?: string }[];
+  refusal: BackupImportRefusal | null;
   can_import: boolean;
 }

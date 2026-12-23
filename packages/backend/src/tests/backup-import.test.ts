@@ -9,7 +9,7 @@
 // The Crater MySQL install has a second company. Edge cases the fixtures do
 // not cover are built below as small synthetic dumps.
 
-import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
@@ -18,6 +18,11 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createToken } from "../services/api-token.service";
+import {
+  backupImportLimits,
+  setBackupImportCheck,
+  setBackupImportLimits,
+} from "../services/backup-import.service";
 import { createWebhook } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
 import { generateInvoice, resumeRecurring } from "../services/recurring.service";
@@ -847,6 +852,123 @@ describe("synthetic backups", () => {
     expect(invoiceRow("SYN4-1")).toBeNull();
     expect(count("SELECT COUNT(*) AS n FROM customers WHERE name = 'Rollback Customer'")).toBe(0);
     expect(count("SELECT COUNT(*) AS n FROM payments WHERE reference = 'R1'")).toBe(0);
+  });
+});
+
+describe("limits", () => {
+  const defaults = backupImportLimits();
+  afterEach(() => {
+    setBackupImportLimits(defaults);
+    setBackupImportCheck(null);
+  });
+  const zip = backup(CRATER_MIGRATIONS, {
+    customers: [{ id: 1, name: "Limited Customer", company_id: 1 }],
+    invoices: [inv(1, "LIM-1", { sub: 2000, total: 2000, due: 0 })],
+    invoice_items: [line(1, 1, 1, 1500), line(2, 1, 1, 500)],
+    payments: [
+      {
+        id: 1,
+        payment_number: "L1",
+        payment_date: "2026-11-02",
+        amount: 2000,
+        invoice_id: 1,
+        company_id: 1,
+      },
+    ],
+  });
+  const nothingLeft = () => {
+    expect(invoiceRow("LIM-1")).toBeNull();
+    expect(count("SELECT COUNT(*) AS n FROM customers WHERE name = 'Limited Customer'")).toBe(0);
+  };
+
+  test("the app is told how large a backup can be", async () => {
+    const sizes = async () =>
+      ((await (await app.request("/api/v1/public/config")).json()) as any).data.limits;
+    expect(await sizes()).toEqual({
+      backup_import_bytes: 100 * 1024 * 1024,
+      backup_import_database_bytes: 512 * 1024 * 1024,
+    });
+    setBackupImportLimits({ zipBytes: 5 * 1024 * 1024 });
+    expect((await sizes()).backup_import_bytes).toBe(5 * 1024 * 1024);
+  });
+
+  test("a zip over the limit", async () => {
+    setBackupImportLimits({ zipBytes: zip.length - 1 });
+    for (const step of ["/preview", ""] as const) {
+      const { status, body } = await post(step, zip);
+      expect(status).toBe(413);
+      expect(body.code).toBe("BACKUP_TOO_LARGE");
+    }
+    setBackupImportLimits({ zipBytes: zip.length });
+    expect((await post("/preview", zip)).status).toBe(200);
+  });
+
+  test("a database over the limit once unpacked", async () => {
+    setBackupImportLimits({ databaseBytes: 1000 });
+    const { status, body } = await post("/preview", zip);
+    expect(status).toBe(413);
+    expect(body.code).toBe("BACKUP_DATABASE_TOO_LARGE");
+  });
+
+  test("more records than the limit: the preview says how many, the import writes none", async () => {
+    // The customer, the invoice with two lines and its payment.
+    setBackupImportLimits({ records: 4 });
+    const refusal = { code: "BACKUP_TOO_MANY_RECORDS", records: 5, limit: 4 };
+    const preview = await post("/preview", zip);
+    expect(preview.status).toBe(200);
+    expect(preview.body.data).toMatchObject({ can_import: false, counts: null, refusal });
+    const run = await post("", zip);
+    expect(run.status).toBe(413);
+    expect(run.body).toMatchObject({ success: false, ...refusal });
+    nothingLeft();
+    setBackupImportLimits({ records: 5 });
+    expect((await post("/preview", zip)).body.data).toMatchObject({
+      can_import: true,
+      refusal: null,
+    });
+  });
+
+  test("more documents than the limit", async () => {
+    setBackupImportLimits({ documents: 0 });
+    const refusal = { code: "BACKUP_TOO_MANY_DOCUMENTS", documents: 1, limit: 0 };
+    const { body } = await post("/preview", zip);
+    expect(body.data).toMatchObject({ can_import: false, counts: null, refusal });
+    expect((await post("", zip)).status).toBe(413);
+    nothingLeft();
+    setBackupImportLimits({ documents: 1 });
+    expect((await post("/preview", zip)).body.data.refusal).toBeNull();
+  });
+
+  test("a check sees the result and can refuse it, and nothing stays", async () => {
+    const seen: unknown[] = [];
+    setBackupImportCheck((created) => {
+      seen.push([created.invoices, created.customers, invoiceRow("LIM-1")?.status]);
+      return {
+        status: 402,
+        body: { error: "One customer too many", code: "PLAN_LIMIT", limit: 0 },
+      };
+    });
+    const preview = await post("/preview", zip);
+    expect(preview.status).toBe(200);
+    expect(preview.body.data).toMatchObject({
+      can_import: false,
+      refusal: { code: "PLAN_LIMIT", limit: 0 },
+      will_create: { invoices: 1, customers: 1 },
+      differences: [],
+    });
+    const run = await post("", zip);
+    expect(run.status).toBe(402);
+    expect(run.body).toEqual({
+      success: false,
+      error: "One customer too many",
+      code: "PLAN_LIMIT",
+      limit: 0,
+    });
+    expect(seen).toEqual([
+      [1, 1, "paid"],
+      [1, 1, "paid"],
+    ]);
+    nothingLeft();
   });
 });
 

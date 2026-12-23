@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { getDb } from "../database/connection";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
+import { backupImportLimits } from "../services/backup-import.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
 import { combinedTaxIssue } from "../services/einvoice-validator.service";
 import {
@@ -145,6 +146,11 @@ publicRoutes.get("/config", async (c) => {
       // backups. The import dialog offers them only while this is true, so a
       // deployment that turns the routes off says false here.
       backup_import: true,
+    },
+    // The largest files this server takes, for the app to check before it sends one.
+    limits: {
+      backup_import_bytes: backupImportLimits().zipBytes,
+      backup_import_database_bytes: backupImportLimits().databaseBytes,
     },
     mobile: { min_app_version: null },
   };

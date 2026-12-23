@@ -163,6 +163,7 @@ describe("GET /api/v1/public/config default_palette", () => {
       "demo_mode",
       "display_formats",
       "features",
+      "limits",
       "mobile",
       "oidc_enabled",
       "oidc_provider_name",

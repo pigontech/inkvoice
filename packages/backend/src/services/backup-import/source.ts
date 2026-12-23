@@ -15,7 +15,13 @@ import { invoiceShelfInfo, isInvoiceShelfBackup } from "./readers/invoiceshelf";
 import { str } from "./readers/values";
 import { type ParsedDump, parseSqlDump, rowsOf, SqlDumpError } from "./sql-dump";
 import { readSqliteFile } from "./sqlite-file";
-import { ZIP_LIMITS, type ZipEntryInfo, ZipError, ZipReader } from "./zip-reader";
+import {
+  DumpTooLargeError,
+  ZIP_LIMITS,
+  type ZipEntryInfo,
+  ZipError,
+  ZipReader,
+} from "./zip-reader";
 
 export class BackupError extends Error {
   constructor(
@@ -51,12 +57,18 @@ function findSqliteFile(entries: ZipEntryInfo[]): ZipEntryInfo | undefined {
   return files.find((e) => /(^|\/)database\/database\.sqlite$/i.test(e.name)) ?? files[0];
 }
 
+function readDatabase(zip: ZipReader, entry: ZipEntryInfo): Uint8Array {
+  if (entry.uncompressedSize > ZIP_LIMITS.maxEntryUncompressed) throw new DumpTooLargeError();
+  return zip.read(entry);
+}
+
 function readDumpText(zip: ZipReader, entry: ZipEntryInfo): string {
-  let bytes = zip.read(entry);
+  let bytes = readDatabase(zip, entry);
   if (entry.name.toLowerCase().endsWith(".gz")) {
     try {
       bytes = gunzipSync(bytes, { maxOutputLength: ZIP_LIMITS.maxEntryUncompressed });
-    } catch {
+    } catch (err) {
+      if ((err as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") throw new DumpTooLargeError();
       throw new BackupError("The database dump in the backup could not be unpacked", "BAD_DUMP");
     }
   }
@@ -114,8 +126,12 @@ export function openBackup(bytes: Uint8Array): OpenedBackup {
   try {
     dump = dumpEntry
       ? parseSqlDump(readDumpText(zip, dumpEntry), wanted)
-      : readSqliteFile(zip.read(sqliteEntry!), wanted);
+      : readSqliteFile(readDatabase(zip, sqliteEntry!), wanted);
   } catch (err) {
+    if (err instanceof DumpTooLargeError) {
+      const mb = Math.round(ZIP_LIMITS.maxEntryUncompressed / 1024 / 1024);
+      throw new BackupError(`The database in the backup is larger than ${mb} MB`, "TOO_LARGE");
+    }
     if (err instanceof ZipError) throw new BackupError(err.message, "BAD_ZIP");
     if (err instanceof SqlDumpError) {
       throw new BackupError(`The database dump could not be read: ${err.message}`, "BAD_DUMP");
