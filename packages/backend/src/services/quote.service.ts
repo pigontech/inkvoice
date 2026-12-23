@@ -11,6 +11,7 @@ import { dueDateFor } from "../utils/payment-terms";
 import { type StoredTaxLine, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
 import { newDocumentCurrency } from "./exchange-rate.service";
 import {
+  copyLines,
   createInvoice,
   entryLines,
   getInvoice,
@@ -973,7 +974,7 @@ export function createQuoteFromInvoice(
     template_id: source.template_id,
     prices_include_tax: inclusive,
     tags: source.tags,
-    items: entryLines(source.items, inclusive),
+    items: copyLines(source),
   });
   return { success: true, data: quote };
 }

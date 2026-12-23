@@ -595,9 +595,25 @@ export function entryLines(
   }));
 }
 
-/** A stored invoice's lines as createInvoice takes them, for a copy of the invoice. */
+/**
+ * A stored invoice's lines as createInvoice takes them, for a copy of the
+ * invoice. Late fees stay behind: they are for paying that one late.
+ */
 export function copyLines(invoice: InvoiceWithItems) {
-  return entryLines(invoice.items, !!invoice.prices_include_tax);
+  const billed = invoice.items.filter((item) => !item.is_late_fee);
+  return entryLines(billed, !!invoice.prices_include_tax);
+}
+
+/** The total of a copy of an invoice: its own, unless late fees were added to it. */
+export function copyTotal(invoice: InvoiceWithItems): number {
+  if (!invoice.items.some((item) => item.is_late_fee)) return invoice.total;
+  const items = copyLines(invoice);
+  const taxes = items.map((item) => resolveLineTax(item, "definition"));
+  return priceLines(items, taxes, {
+    discount_type: invoice.discount_type,
+    discount_value: invoice.discount_value,
+    prices_include_tax: !!invoice.prices_include_tax,
+  }).totals.total;
 }
 
 /**

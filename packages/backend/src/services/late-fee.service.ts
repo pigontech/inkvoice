@@ -100,8 +100,8 @@ export function applyLateFees(): number {
 
       db.run(
         `INSERT INTO invoice_items (id, invoice_id, product_id, description, quantity, unit_price,
-         unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-         VALUES (?, ?, NULL, ?, 1, ?, 'piece', NULL, 0, 0, ?, ?)`,
+         unit, tax_id, tax_rate, tax_amount, line_total, sort_order, is_late_fee)
+         VALUES (?, ?, NULL, ?, 1, ?, 'piece', NULL, 0, 0, ?, ?, 1)`,
         [feeId, inv.id, description, fee, fee, maxSort + 1],
       );
 

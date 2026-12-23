@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 56", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(56);
+  test("migrations reach version 57", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(57);
   });
 
   describe("version 54", () => {
@@ -528,6 +528,37 @@ describe("schema migration runner", () => {
     expect(db.query("SELECT * FROM invoices ORDER BY id").all()).toEqual(
       before.map((row) => ({ ...row, ...none })),
     );
+  });
+
+  test("version 57 marks the late fees invoices got, not a line someone entered", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      ALTER TABLE invoice_items DROP COLUMN is_late_fee;
+      DELETE FROM schema_migrations WHERE version >= 57;
+      INSERT INTO customers (id, name) VALUES ('c-1', 'Customer');
+      INSERT INTO tax_definitions (id, name, rate) VALUES ('t-0', 'Zero', 0);
+      INSERT INTO products (id, name) VALUES ('p-1', 'Late payment fee');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date) VALUES
+        ('late', 'INV-1', 'c-1', '2026-10-01'), ('entered', 'INV-2', 'c-1', '2026-10-01');
+      INSERT INTO activity_log (id, action, resource_type, resource_id) VALUES
+        ('a-1', 'late_fee', 'invoice', 'late'), ('a-2', 'sent', 'invoice', 'entered');
+      INSERT INTO invoice_items (id, invoice_id, description, unit_price, tax_id, product_id) VALUES
+        ('work', 'late', 'Work', 100, NULL, NULL),
+        ('fee-en', 'late', 'Late payment fee', 5, NULL, NULL),
+        ('fee-de', 'late', 'Verzugsgebühr', 5, NULL, NULL),
+        ('with-tax', 'late', 'Late payment fee', 5, 't-0', NULL),
+        ('product', 'late', 'Late payment fee', 5, NULL, 'p-1'),
+        ('no-fee-logged', 'entered', 'Late payment fee', 5, NULL, NULL);
+    `);
+    runWith(db, () => runMigrations());
+    expect(db.query("SELECT id, is_late_fee FROM invoice_items ORDER BY id").all()).toEqual([
+      { id: "fee-de", is_late_fee: 1 },
+      { id: "fee-en", is_late_fee: 1 },
+      { id: "no-fee-logged", is_late_fee: 0 },
+      { id: "product", is_late_fee: 0 },
+      { id: "with-tax", is_late_fee: 0 },
+      { id: "work", is_late_fee: 0 },
+    ]);
   });
 
   test("version 49 dates open quotes from the activity log and keeps reminder rules and their log", () => {
