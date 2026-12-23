@@ -102,6 +102,8 @@ export interface InvoiceItem {
   tax_amount: number;
   line_total: number;
   sort_order: number;
+  /** 1 for a late fee that was added because the invoice was overdue. */
+  is_late_fee: number;
   created_at: string;
   /** Every tax on the line (set on lines getInvoice returns). */
   taxes?: LineTax[];

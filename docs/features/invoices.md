@@ -298,6 +298,9 @@ to pay gets no fee, and neither does one that is written off or [disputed](#disp
 line is worded in the language of the invoice, else of the customer, else of your **Region**
 setting.
 
+The fee stays on the invoice that was paid late: a duplicate and the invoices of a
+[recurring schedule](./recurring.md) are made without it.
+
 ## Early Payment Discount (Skonto)
 
 An invoice can offer a discount for paying early:

@@ -582,7 +582,8 @@ POST /api/v1/invoices/:id/duplicate
 ```
 
 Creates a new draft invoice with the same customer and line items. It is issued
-today and due as many days later as the original was. A credit note can't be
+today and due as many days later as the original was. Late fees that were added to the
+original are left out. A credit note can't be
 duplicated (`400` with `CREDIT_NOTE`).
 
 ## Consolidate Drafts

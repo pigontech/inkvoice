@@ -1751,6 +1751,25 @@ const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "customers", "invoice_number_start", "TEXT");
     },
   },
+  {
+    version: 57,
+    name: "late_fee_lines",
+    up: (db) => {
+      // Marks the lines that late fees added, so a copy of the invoice leaves
+      // them out. Until now only their text told them apart, and the activity
+      // log has an entry for every invoice that got one.
+      addColumnIfMissing(db, "invoice_items", "is_late_fee", "INTEGER NOT NULL DEFAULT 0");
+      db.exec(`
+        UPDATE invoice_items SET is_late_fee = 1
+        WHERE product_id IS NULL AND tax_id IS NULL
+          AND description IN ('Late payment fee', 'Gecikme ücreti', 'Recargo por demora',
+                              'Verzugsgebühr', 'Pénalité de retard')
+          AND invoice_id IN (
+            SELECT resource_id FROM activity_log
+            WHERE resource_type = 'invoice' AND action = 'late_fee');
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

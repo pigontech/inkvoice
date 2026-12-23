@@ -3,6 +3,7 @@ import type { WriteOffKind } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
+import { copyTotal, getInvoice } from "./invoice.service";
 import { invoiceLines } from "./line-shares.service";
 import {
   KEPT_TOTAL,
@@ -569,21 +570,19 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
   const outstandingByBucket = new Map(outstandingRows.map((row) => [row.bucket, row.expected]));
 
   // Active recurring invoices: project occurrences within the horizon and
-  // bucket the template invoice's total under the month each instance is due.
+  // bucket what a copy of the template invoice comes to under the month each
+  // instance is due.
   const recurringRows = db
     .query(
-      `SELECT r.frequency, r.interval_value, r.next_run_date, r.end_date,
-              COALESCE(t.total * COALESCE(t.exchange_rate, 1), 0) as template_total
-       FROM recurring_invoices r
-       LEFT JOIN invoices t ON r.template_invoice_id = t.id
-       WHERE r.status = 'active'`,
+      `SELECT frequency, interval_value, next_run_date, end_date, template_invoice_id
+       FROM recurring_invoices WHERE status = 'active'`,
     )
     .all() as {
     frequency: string;
     interval_value: number;
     next_run_date: string;
     end_date: string | null;
-    template_total: number;
+    template_invoice_id: string;
   }[];
 
   // Step each schedule with the scheduler's own advanceDate, so a run on the
@@ -592,6 +591,8 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
   const recurringByMonth = new Map<string, number>();
   const monthSet = new Set(months);
   for (const r of recurringRows) {
+    const template = getInvoice(r.template_invoice_id);
+    const amount = template ? copyTotal(template) * (template.exchange_rate ?? 1) : 0;
     let cursor = r.next_run_date;
     let safety = 0;
     while (
@@ -601,7 +602,7 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
     ) {
       const key = cursor.slice(0, 7);
       if (monthSet.has(key)) {
-        recurringByMonth.set(key, (recurringByMonth.get(key) ?? 0) + r.template_total);
+        recurringByMonth.set(key, (recurringByMonth.get(key) ?? 0) + amount);
       }
       const next = advanceDate(cursor, r.frequency, r.interval_value);
       // Unknown frequency: advanceDate returns the same date, so stop.
