@@ -18,6 +18,8 @@ export interface RecurringInvoice {
   status: string;
   auto_send: number;
   auto_bill: number;
+  /** 0 on a schedule from before version 60 that nobody has saved since. */
+  copies_cash_discount: number;
   total_generated: number;
   last_generated_at: string | null;
   created_at: string;
@@ -123,8 +125,8 @@ export function createRecurring(data: CreateRecurringData): RecurringProfile {
   const id = crypto.randomBytes(16).toString("hex");
 
   db.run(
-    `INSERT INTO recurring_invoices (id, customer_id, template_invoice_id, frequency, interval_value, next_run_date, end_date, auto_send, auto_bill)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO recurring_invoices (id, customer_id, template_invoice_id, frequency, interval_value, next_run_date, end_date, auto_send, auto_bill, copies_cash_discount)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     [
       id,
       data.customer_id,
@@ -170,7 +172,8 @@ export function updateRecurring(
   if (data.auto_bill !== undefined) set("auto_bill", data.auto_bill ? 1 : 0);
   if (sets.length > 0) {
     getDb().run(
-      `UPDATE recurring_invoices SET ${sets.join(", ")}, updated_at = datetime('now') WHERE id = ?`,
+      `UPDATE recurring_invoices SET ${sets.join(", ")}, copies_cash_discount = 1,
+         updated_at = datetime('now') WHERE id = ?`,
       [...values, id],
     );
   }
@@ -324,9 +327,11 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
       locale: template.locale,
       discount_type: template.discount_type,
       discount_value: template.discount_value,
-      cash_discount_type: template.cash_discount_type,
-      cash_discount_value: template.cash_discount_value,
-      cash_discount_days: template.cash_discount_days,
+      ...(recurring.copies_cash_discount && {
+        cash_discount_type: template.cash_discount_type,
+        cash_discount_value: template.cash_discount_value,
+        cash_discount_days: template.cash_discount_days,
+      }),
       template_id: template.template_id,
       email_to: template.email_to,
       prices_include_tax: !!template.prices_include_tax,

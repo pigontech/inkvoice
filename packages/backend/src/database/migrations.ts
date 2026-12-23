@@ -1832,6 +1832,22 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 60,
+    name: "recurring_copies_cash_discount",
+    up: (db) => {
+      // Until now a schedule left out the early-payment discount of the invoice
+      // it repeats. One from before stays that way until someone saves it, so
+      // no customer is offered a discount nobody decided on. New and saved
+      // ones have 1.
+      addColumnIfMissing(
+        db,
+        "recurring_invoices",
+        "copies_cash_discount",
+        "INTEGER NOT NULL DEFAULT 0",
+      );
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

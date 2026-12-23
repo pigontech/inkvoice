@@ -4,12 +4,18 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
-import { closeDatabase, initDatabase } from "../database/connection";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
 import { createInvoice, duplicateInvoice, getInvoice } from "../services/invoice.service";
-import { createRecurring, generateInvoice } from "../services/recurring.service";
+import {
+  createRecurring,
+  generateInvoice,
+  pauseRecurring,
+  resumeRecurring,
+  updateRecurring,
+} from "../services/recurring.service";
 import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
@@ -124,3 +130,24 @@ for (const [name, copyOf] of COPIES) {
     });
   });
 }
+
+test("a schedule from before the update takes the early-payment discount along once it is saved", async () => {
+  const template = original();
+  const schedule = createRecurring({
+    customer_id: template.customer_id,
+    template_invoice_id: template.id,
+    frequency: "monthly",
+    next_run_date: "2026-01-01",
+  });
+  getDb().run("UPDATE recurring_invoices SET copies_cash_discount = 0 WHERE id = ?", [schedule.id]);
+  const next = async () => getInvoice((await generateInvoice(schedule.id))!)!;
+  const none = { cash_discount_type: null, cash_discount_value: 0, cash_discount_days: 0 };
+  expect(await next()).toMatchObject({ ...none, discount_value: 5, locale: "de" });
+  // Pausing it is not saving it.
+  pauseRecurring(schedule.id);
+  resumeRecurring(schedule.id);
+  expect(await next()).toMatchObject(none);
+
+  updateRecurring(schedule.id, { auto_send: false });
+  expect(await next()).toMatchObject({ cash_discount_value: 2, cash_discount_days: 10 });
+});

@@ -303,8 +303,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 59", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(59);
+  test("migrations reach version 60", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(60);
   });
 
   describe("version 54", () => {
@@ -576,6 +576,22 @@ describe("schema migration runner", () => {
     expect(languages("quotes")).toEqual({ draft: "de-DE", public: "none", sent: "none" });
     const inRegion = db.query("SELECT id FROM invoices WHERE issued_locale_is_region = 1").all();
     expect(inRegion).toEqual([{ id: "import" }]);
+  });
+
+  test("version 60 leaves the early-payment discount out of the schedules from before", () => {
+    runWith(db, () => runMigrations());
+    db.exec(`
+      DELETE FROM schema_migrations WHERE version >= 60;
+      ALTER TABLE recurring_invoices DROP COLUMN copies_cash_discount;
+      INSERT INTO customers (id, name) VALUES ('c-1', 'Customer');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date) VALUES ('i-1', 'INV-1', 'c-1', '2026-12-01');
+      INSERT INTO recurring_invoices (id, customer_id, template_invoice_id, frequency, next_run_date)
+        VALUES ('before', 'c-1', 'i-1', 'monthly', '2027-01-01');
+    `);
+    runWith(db, () => runMigrations());
+    expect(db.query("SELECT copies_cash_discount FROM recurring_invoices").all()).toEqual([
+      { copies_cash_discount: 0 },
+    ]);
   });
 
   test("version 57 marks the late fees invoices got, not a line someone entered", () => {
