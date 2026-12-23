@@ -179,6 +179,6 @@ test("the built-in invitation escapes what it shows", () => {
   });
   expect(mail.html).toContain("&lt;b&gt;Ann&lt;/b&gt;");
   expect(mail.html).toContain("Acme &amp; Co");
-  expect(mail.text).toContain("Your username is ines.");
+  expect(mail.text).toContain("Username: ines");
   expect(mail.subject).toBe("<b>Ann</b> invited you to Acme & Co on Inkvoice");
 });

@@ -20,9 +20,11 @@ import {
   invoiceViewedEmail,
   mandateRevokedNote,
   PAYMENT_TEXTS,
+  passwordResetEmail,
   paymentConfirmationEmail,
   portalWelcomeEmail,
   quoteDeliveryEmail,
+  userInviteEmail,
 } from "../services/email-templates";
 import { createInvoice, finaliseForSending, getInvoice } from "../services/invoice.service";
 import { sendInvoiceEmail } from "../services/invoice-send.service";
@@ -30,6 +32,7 @@ import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import { createQuote } from "../services/quote.service";
 import { createRecurring, generateInvoice } from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
+import { setSystemMailSender } from "../services/system-mail";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-email-language.db";
@@ -592,6 +595,82 @@ describe("emails to the business", () => {
     }
     expect(failed().text).toContain("was charged (card_declined");
     expect(failed().text).toContain("a refund may be required.");
+  });
+});
+
+describe("the emails about signing in", () => {
+  const post = (path: string, body: unknown) =>
+    app.request(`http://localhost/api/v1${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  beforeAll(() => {
+    process.env.PUBLIC_BASE_URL = "https://billing.example.com";
+    resetEnvCache();
+  });
+
+  afterAll(() => {
+    delete process.env.PUBLIC_BASE_URL;
+    resetEnvCache();
+  });
+
+  test("an invitation and a password reset are in the workspace's language", async () => {
+    const res = await post("/users", { username: "ines", email: "ines@acme.test", invite: true });
+    expect(res.status).toBe(201);
+    expect(sent[0].subject).toBe("admin sizi Inkvoice'ta Acme ekibine davet etti");
+    expect(sent[0].html).toContain('<html lang="tr"');
+    expect(sent[0].text).toContain("Kullanıcı adı: ines");
+
+    updateSettings({ locale: "de-DE" });
+    expect((await post("/auth/forgot-password", { email: "ines@acme.test" })).status).toBe(202);
+    expect(sent[1].subject).toBe("Setzen Sie Ihr Passwort für Inkvoice zurück");
+    expect(sent[1].text).toMatch(
+      /Passwort zurücksetzen: https:\/\/billing\.example\.com\/reset-password\?token=\w+/,
+    );
+  });
+
+  test("a hosting deployment's sender gets that language too, or English for another one", async () => {
+    const locales: (string | undefined)[] = [];
+    setSystemMailSender(async ({ locale }) => {
+      locales.push(locale);
+      return { success: true };
+    });
+    try {
+      for (const locale of ["fr-FR", "pt-BR"]) {
+        updateSettings({ locale });
+        await post("/auth/forgot-password", { email: "ines@acme.test" });
+      }
+    } finally {
+      setSystemMailSender(null);
+    }
+    expect(locales).toEqual(["fr", "en"]);
+  });
+
+  test("say everything in every language", () => {
+    const link = "https://billing.example.com/reset-password?token=1";
+    const texts = LANGUAGES.flatMap((locale) => {
+      const invite = userInviteEmail({
+        inviter: "Maya",
+        company: "Acme & Co",
+        username: "sam",
+        url: link,
+        locale,
+      });
+      expect(invite.html).toContain("Acme &amp; Co");
+      expect(invite.text).toContain("sam");
+      const reset = passwordResetEmail({ email: "sam@acme.test", reset_url: link, locale });
+      expect(reset.text).toContain("sam@acme.test");
+      for (const mail of [invite, reset]) {
+        expect(mail.html).toContain(`<html lang="${locale}"`);
+        expect(mail.text).toContain(link);
+        // Every name is filled in.
+        expect(`${mail.subject} ${mail.text}`).not.toMatch(/[{}–—]/);
+      }
+      return [invite.text, reset.text];
+    });
+    expect(new Set(texts).size).toBe(texts.length);
   });
 });
 

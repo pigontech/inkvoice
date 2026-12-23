@@ -10,7 +10,7 @@ import { revokeAllTokens } from "../services/api-token.service";
 import { getCurrentUser, verifyCredentials } from "../services/auth.service";
 import { revokeAllDeviceSessions } from "../services/device-session.service";
 import { isEmailConfigured, sendEmail } from "../services/email.service";
-import { passwordResetEmail } from "../services/email-templates";
+import { accountEmailLanguage, passwordResetEmail } from "../services/email-templates";
 import { getSystemMailSender } from "../services/system-mail";
 import { answerLoginChallenge, createLoginChallenge } from "../services/two-factor.service";
 import { HttpError } from "../utils/http-error";
@@ -200,13 +200,14 @@ auth.post("/forgot-password", bucketRateLimiter("forgot-password", 3, 3600), asy
   if (user?.email) {
     const resetUrl = setPasswordLink(c, user.id, 60 * 60 * 1000);
 
+    const locale = accountEmailLanguage();
     const sendMail = getSystemMailSender();
     if (sendMail) {
       // A registered platform sender (e.g. a hosted deployment) owns delivery.
       await sendMail({
         to: user.email,
         template: "password-reset",
-        locale: "en",
+        locale,
         vars: { email: user.email, resetUrl },
       });
     } else {
@@ -215,7 +216,7 @@ auth.post("/forgot-password", bucketRateLimiter("forgot-password", 3, 3600), asy
       // whether the address exists.
       await sendEmail({
         to: user.email,
-        ...passwordResetEmail({ email: user.email, reset_url: resetUrl }),
+        ...passwordResetEmail({ email: user.email, reset_url: resetUrl, locale }),
       });
     }
   }

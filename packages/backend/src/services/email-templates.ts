@@ -52,8 +52,6 @@ function mark() {
   return emailMarkUrls(configuredPublicOrigin() || null);
 }
 
-const FALLBACK = "If the button doesn't work, copy this link into your browser:";
-
 /**
  * HTML for an email written as plain text, such as a saved template or text
  * edited in the send dialog: escaped, line breaks kept, and web addresses
@@ -487,6 +485,11 @@ const REMINDER_LABELS: Record<string, { invoice: ReminderLabels; quote: Reminder
 function emailLanguage(locale: string | null | undefined): string {
   const lang = (locale || "en").slice(0, 2).toLowerCase();
   return lang in REMINDER_LABELS ? lang : "en";
+}
+
+/** The workspace's language, when the emails speak it: for mail to the people who sign in. */
+export function accountEmailLanguage(): string {
+  return emailLanguage(getSetting("locale"));
 }
 
 /** The two-letter language of the workspace. */
@@ -1105,9 +1108,151 @@ export function statementDeliveryEmail(ctx: StatementEmailContext): RenderedEmai
   return { subject, html, text };
 }
 
+/** The emails about signing in, with {inviter}, {company}, {username}, {name} and {email} to fill in. */
+const ACCOUNT_TEXTS: Record<
+  string,
+  {
+    /** Over the address, for a mail program that shows no button. */
+    fallback: string;
+    invite: {
+      subject: string;
+      preheader: string;
+      kind: string;
+      heading: string;
+      body: string;
+      username: string;
+      button: string;
+      note: string;
+    };
+    reset: {
+      subject: string;
+      preheader: string;
+      kind: string;
+      heading: string;
+      body: string;
+      button: string;
+      note: string;
+    };
+  }
+> = {
+  en: {
+    fallback: "If the button doesn't work, copy this link into your browser:",
+    invite: {
+      subject: "{inviter} invited you to {company} on Inkvoice",
+      preheader: "Choose a password to sign in as {username}.",
+      kind: "Invitation",
+      heading: "You're invited to {company}",
+      body: "{inviter} added you to {company} on Inkvoice. Choose a password to sign in.",
+      username: "Username",
+      button: "Choose a password",
+      note: "This link works for 7 days. If you weren't expecting this invitation, you can ignore this email.",
+    },
+    reset: {
+      subject: "Reset your {name} password",
+      preheader: "Choose a new password for {email}. The link works for 1 hour.",
+      kind: "Account",
+      heading: "Password reset",
+      body: "A password reset was requested for {email}.",
+      button: "Reset password",
+      note: "This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email.",
+    },
+  },
+  tr: {
+    fallback: "Düğme çalışmazsa bu bağlantıyı tarayıcınıza kopyalayın:",
+    invite: {
+      subject: "{inviter} sizi Inkvoice'ta {company} ekibine davet etti",
+      preheader: "{username} olarak giriş yapmak için bir şifre belirleyin.",
+      kind: "Davet",
+      heading: "{company} ekibine davet edildiniz",
+      body: "{inviter} sizi Inkvoice'ta {company} ekibine ekledi. Giriş yapmak için bir şifre belirleyin.",
+      username: "Kullanıcı adı",
+      button: "Şifre belirle",
+      note: "Bu bağlantı 7 gün geçerlidir. Bu daveti beklemiyorsanız e-postayı dikkate almayın.",
+    },
+    reset: {
+      subject: "{name} şifrenizi sıfırlayın",
+      preheader: "{email} için yeni bir şifre belirleyin. Bağlantı 1 saat geçerlidir.",
+      kind: "Hesap",
+      heading: "Şifre sıfırlama",
+      body: "{email} için şifre sıfırlama istendi.",
+      button: "Şifreyi sıfırla",
+      note: "Bu bağlantı 1 saat geçerlidir. Sıfırlamayı siz istemediyseniz e-postayı dikkate almayın.",
+    },
+  },
+  de: {
+    fallback:
+      "Falls die Schaltfläche nicht funktioniert, kopieren Sie diesen Link in Ihren Browser:",
+    invite: {
+      subject: "{inviter} hat Sie zu {company} auf Inkvoice eingeladen",
+      preheader: "Legen Sie ein Passwort fest, um sich als {username} anzumelden.",
+      kind: "Einladung",
+      heading: "Sie sind zu {company} eingeladen",
+      body: "{inviter} hat Sie bei {company} auf Inkvoice hinzugefügt. Legen Sie ein Passwort fest, um sich anzumelden.",
+      username: "Benutzername",
+      button: "Passwort festlegen",
+      note: "Dieser Link ist 7 Tage gültig. Wenn Sie diese Einladung nicht erwartet haben, können Sie diese E-Mail ignorieren.",
+    },
+    reset: {
+      subject: "Setzen Sie Ihr Passwort für {name} zurück",
+      preheader: "Legen Sie ein neues Passwort für {email} fest. Der Link ist 1 Stunde gültig.",
+      kind: "Konto",
+      heading: "Passwort zurücksetzen",
+      body: "Für {email} wurde angefordert, das Passwort zurückzusetzen.",
+      button: "Passwort zurücksetzen",
+      note: "Dieser Link ist 1 Stunde gültig. Wenn Sie das nicht angefordert haben, können Sie diese E-Mail ignorieren.",
+    },
+  },
+  es: {
+    fallback: "Si el botón no funciona, copie este enlace en su navegador:",
+    invite: {
+      subject: "{inviter} le ha invitado a {company} en Inkvoice",
+      preheader: "Elija una contraseña para iniciar sesión como {username}.",
+      kind: "Invitación",
+      heading: "Invitación a {company}",
+      body: "{inviter} le ha añadido a {company} en Inkvoice. Elija una contraseña para iniciar sesión.",
+      username: "Nombre de usuario",
+      button: "Elegir contraseña",
+      note: "Este enlace es válido durante 7 días. Si no esperaba esta invitación, puede ignorar este correo.",
+    },
+    reset: {
+      subject: "Restablezca su contraseña de {name}",
+      preheader: "Elija una nueva contraseña para {email}. El enlace es válido durante 1 hora.",
+      kind: "Cuenta",
+      heading: "Restablecer la contraseña",
+      body: "Se ha solicitado restablecer la contraseña de {email}.",
+      button: "Restablecer contraseña",
+      note: "Este enlace caduca en 1 hora. Si no lo ha solicitado, puede ignorar este correo.",
+    },
+  },
+  fr: {
+    fallback: "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :",
+    invite: {
+      subject: "{inviter} vous invite à rejoindre {company} sur Inkvoice",
+      preheader: "Choisissez un mot de passe pour vous connecter en tant que {username}.",
+      kind: "Invitation",
+      heading: "Invitation à rejoindre {company}",
+      body: "{inviter} vous a ajouté à {company} sur Inkvoice. Choisissez un mot de passe pour vous connecter.",
+      username: "Nom d'utilisateur",
+      button: "Choisir un mot de passe",
+      note: "Ce lien est valable 7 jours. Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail.",
+    },
+    reset: {
+      subject: "Réinitialisez votre mot de passe {name}",
+      preheader: "Choisissez un nouveau mot de passe pour {email}. Le lien est valable 1 heure.",
+      kind: "Compte",
+      heading: "Réinitialisation du mot de passe",
+      body: "Une réinitialisation du mot de passe a été demandée pour {email}.",
+      button: "Réinitialiser le mot de passe",
+      note: "Ce lien expire dans 1 heure. Si vous n'avez rien demandé, vous pouvez ignorer cet e-mail.",
+    },
+  },
+};
+
 interface PasswordResetEmailContext {
   email: string;
   reset_url: string;
+  /** The workspace's language. */
+  locale?: string | null;
 }
 
 interface UserInviteEmailContext {
@@ -1118,6 +1263,8 @@ interface UserInviteEmailContext {
   /** The name to sign in with. */
   username: string;
   url: string;
+  /** The workspace's language. */
+  locale?: string | null;
 }
 
 /**
@@ -1125,38 +1272,36 @@ interface UserInviteEmailContext {
  * good for a week. A hosting deployment's registered sender replaces it.
  */
 export function userInviteEmail(ctx: UserInviteEmailContext): RenderedEmail {
-  const subject = `${ctx.inviter} invited you to ${ctx.company} on Inkvoice`;
+  const lang = emailLanguage(ctx.locale);
+  const { fallback, invite: L } = ACCOUNT_TEXTS[lang];
+  const { inviter, company, username } = ctx;
+  const subject = fill(L.subject, { inviter, company });
+  const title = fill(L.heading, { company });
 
-  const body = [
-    eyebrow("Invitation"),
-    heading(`You're invited to ${esc(ctx.company)}`),
-    paragraph(
-      `${strong(esc(ctx.inviter))} added you to ${strong(esc(ctx.company))} on Inkvoice. Choose a password to sign in.`,
-    ),
-    facts([["Username", mono(esc(ctx.username), 14)]]),
-    button("Choose a password", ctx.url, { top: 0, fallback: FALLBACK }),
-    note(
-      "This link works for 7 days. If you weren't expecting this invitation, you can ignore this email.",
-      {
-        space: 0,
-      },
-    ),
-  ].join("");
   const html = emailDocument({
+    lang,
     title: subject,
-    preheader: `Choose a password to sign in as ${ctx.username}.`,
-    header: inkvoiceHeader({ context: esc(ctx.company), mark: mark() }),
-    body,
+    preheader: fill(L.preheader, { username }),
+    header: inkvoiceHeader({ context: esc(company), mark: mark() }),
+    body: [
+      eyebrow(esc(L.kind)),
+      heading(esc(title)),
+      paragraph(
+        fill(esc(L.body), { inviter: strong(esc(inviter)), company: strong(esc(company)) }),
+      ),
+      facts([[esc(L.username), mono(esc(username), 14)]]),
+      button(esc(L.button), ctx.url, { top: 0, fallback: esc(fallback) }),
+      note(esc(L.note), { space: 0 }),
+    ].join(""),
   });
 
-  const text = `You're invited to ${ctx.company}
-
-${ctx.inviter} added you to ${ctx.company} on Inkvoice. Choose a password to sign in:
-${ctx.url}
-
-Your username is ${ctx.username}.
-
-This link works for 7 days. If you weren't expecting this invitation, you can ignore this email.`;
+  const text = [
+    title,
+    fill(L.body, { inviter, company }),
+    `${L.username}: ${username}`,
+    `${L.button}: ${ctx.url}`,
+    L.note,
+  ].join("\n\n");
 
   return { subject, html, text };
 }
@@ -1167,35 +1312,28 @@ This link works for 7 days. If you weren't expecting this invitation, you can ig
  * registering a branded sender via setSystemMailSender().
  */
 export function passwordResetEmail(ctx: PasswordResetEmailContext): RenderedEmail {
-  const fromName = getSetting("email_from_name") || "Inkvoice";
-  const subject = `Reset your ${fromName} password`;
+  const lang = emailLanguage(ctx.locale);
+  const { fallback, reset: L } = ACCOUNT_TEXTS[lang];
+  const { email } = ctx;
+  const subject = fill(L.subject, { name: getSetting("email_from_name") || "Inkvoice" });
 
-  const body = [
-    eyebrow("Account"),
-    heading("Password reset"),
-    paragraph(`A password reset was requested for ${strong(esc(ctx.email))}.`),
-    button("Reset password", ctx.reset_url, { fallback: FALLBACK }),
-    note(
-      "This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email.",
-      {
-        space: 0,
-      },
-    ),
-  ].join("");
   const html = emailDocument({
+    lang,
     title: subject,
-    preheader: `Choose a new password for ${ctx.email}. The link works for 1 hour.`,
+    preheader: fill(L.preheader, { email }),
     header: inkvoiceHeader({ mark: mark() }),
-    body,
+    body: [
+      eyebrow(esc(L.kind)),
+      heading(esc(L.heading)),
+      paragraph(fill(esc(L.body), { email: strong(esc(email)) })),
+      button(esc(L.button), ctx.reset_url, { fallback: esc(fallback) }),
+      note(esc(L.note), { space: 0 }),
+    ].join(""),
   });
 
-  const text = `Password reset
-
-A password reset was requested for ${ctx.email}.
-
-Reset your password: ${ctx.reset_url}
-
-This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email.`;
+  const text = [L.heading, fill(L.body, { email }), `${L.button}: ${ctx.reset_url}`, L.note].join(
+    "\n\n",
+  );
 
   return { subject, html, text };
 }

@@ -6,7 +6,7 @@ import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { logActivity } from "../services/activity.service";
 import { revokeAllDeviceSessions } from "../services/device-session.service";
 import { sendEmail } from "../services/email.service";
-import { userInviteEmail } from "../services/email-templates";
+import { accountEmailLanguage, userInviteEmail } from "../services/email-templates";
 import { getSetting } from "../services/settings.service";
 import { getSystemMailSender } from "../services/system-mail";
 import { disableTwoFactor } from "../services/two-factor.service";
@@ -127,9 +127,6 @@ const INVITE_UNAVAILABLE = {
   code: "INVITE_UNAVAILABLE",
 } as const;
 
-// The languages a hosting deployment's invitation mail comes in.
-const MAIL_LOCALES = new Set(["en", "tr", "de", "es", "fr"]);
-
 interface InvitedUser {
   id: string;
   username: string;
@@ -147,14 +144,14 @@ async function sendInvite(c: Context, user: InvitedUser): Promise<boolean> {
   } | null;
   const inviter = me?.display_name || me?.username || "Inkvoice";
   const company = getSetting("company_name") || "Inkvoice";
+  // In the business's language, also where a hosting deployment sends its own invitation.
+  const locale = accountEmailLanguage();
   const sendMail = getSystemMailSender();
   if (sendMail) {
-    // A hosting deployment sends its own invitation, in the business's language.
-    const language = (getSetting("locale") || "en").slice(0, 2).toLowerCase();
     const result = await sendMail({
       to: user.email,
       template: "workspace-invite",
-      locale: MAIL_LOCALES.has(language) ? language : "en",
+      locale,
       vars: {
         workspace: company,
         inviter,
@@ -168,7 +165,7 @@ async function sendInvite(c: Context, user: InvitedUser): Promise<boolean> {
   }
   const result = await sendEmail({
     to: user.email,
-    ...userInviteEmail({ inviter, company, username: user.username, url }),
+    ...userInviteEmail({ inviter, company, username: user.username, url, locale }),
   });
   return result.success;
 }

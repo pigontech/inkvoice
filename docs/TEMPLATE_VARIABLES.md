@@ -156,9 +156,10 @@ Mustache template: a blank subject or body keeps the built-in one, web addresses
 links, and a template that does not parse is refused when you save it.
 
 The built-in emails are in English, German, French, Spanish or Turkish: in the language of the
-document, else of the customer, else of the workspace, and in English for any other language. A saved
-template is one text for every customer. Its values follow the same order, so a German customer gets
-`{{total}}` as `1.200,00 €` unless the document says otherwise.
+document, else of the customer, else of the workspace, and in English for any other language. Emails
+to the people who sign in, such as an invitation or a password reset, are in the workspace's language.
+A saved template is one text for every customer. Its values follow the same order, so a German customer
+gets `{{total}}` as `1.200,00 €` unless the document says otherwise.
 
 A currency without a symbol is named by its code in the amount already, as in `TRY 1,250.00`. There
 `{{total}} {{currency}}` says the code once.
