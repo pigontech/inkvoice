@@ -2021,7 +2021,7 @@ const PORTAL_TEXTS: Record<
     intro:
       "{from} sizin için özel bir portal açtı. Tüm faturalarınızı tek yerde görüntüleyebilir, kopyalarını indirebilir ve bir sorun görürseniz bize yazabilirsiniz.",
     open: "Portalı aç",
-    note: "Bu bağlantıyı yer imlerinize ekleyin. Parola istemez ve portal erişimi açık olduğu sürece geçerlidir.",
+    note: "Bu bağlantıyı yer imlerinize ekleyin. Şifre istemez ve portal erişimi açık olduğu sürece geçerlidir.",
     preheader: "{from} faturalarınızın tamamı tek yerde.",
   },
   de: {
@@ -2145,7 +2145,7 @@ const MESSAGE_TEXTS: Record<
       greeting: "Merhaba {customer},",
       intro: "{from}, {document} hakkında size yazdı:",
       open: "Portalda oku ve yanıtla",
-      note: "Bağlantı, tüm faturalarınızın bulunduğu müşteri portalınızı parola istemeden açar. Bu yüzden lütfen bağlantıyı paylaşmayın ve bu e-postayı başkasına iletmeyin.",
+      note: "Bağlantı, tüm faturalarınızın bulunduğu müşteri portalınızı şifre istemeden açar. Bu yüzden lütfen bağlantıyı paylaşmayın ve bu e-postayı başkasına iletmeyin.",
     },
     to_business: {
       subject: "{customer}, {document} hakkında yazdı",

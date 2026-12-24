@@ -25,7 +25,7 @@ export function frenchChecks(data: XmlInvoiceData): EinvoiceIssue[] {
     issues.push(
       warning(
         "fr_operation",
-        "It isn't said whether the invoice is for goods, services or both. Choose it in Settings → E-invoicing. [BR-FR-08]",
+        "The invoice doesn't say whether it is for goods, services or both. Choose it in Settings → E-invoicing. [BR-FR-08]",
       ),
     );
   }

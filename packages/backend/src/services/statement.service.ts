@@ -148,7 +148,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     balance: "Saldo",
     opening_balance: "Saldo inicial",
     closing_balance: "Saldo final",
-    no_activity: "Sin movimientos en este período.",
+    no_activity: "Sin movimientos en este periodo.",
     aging_summary: "Resumen de antigüedad (pendiente)",
     total_due: "Total adeudado",
     invoice: "Factura",
@@ -159,7 +159,7 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     refund: "Reembolso",
     current: "No vencido",
     footer_note:
-      "Este extracto refleja los movimientos del período seleccionado. Contáctenos si tiene alguna pregunta.",
+      "Este extracto refleja los movimientos del periodo seleccionado. Contáctenos si tiene alguna pregunta.",
     // The email's subject, and its period in words.
     email_subject: "Extracto de cuenta de {company}, del {from} al {to}",
     period_range: "del {from} al {to}",

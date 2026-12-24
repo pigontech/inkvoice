@@ -790,7 +790,7 @@
       "peppol_foretaksregisteret": "Is your company an AS, an ASA or a branch of a foreign company? Then the word \"Foretaksregisteret\" must be on your invoices. Enter it as your tax number (Settings → Business) for the e-invoice, and add it to your default notes for the paper. [NO-R-002]",
       "peppol_seller_greece": "Greek companies can't send a PEPPOL file from here: Greece wants a number from myDATA in it (MARK). [GR-R-004]",
       "fr_notes": "The notes on recovery costs, late payment and early payment are missing. Add them in Settings → E-invoicing. An invoice keeps the ones it was issued with. [BR-FR-05]",
-      "fr_operation": "It isn't said whether the invoice is for goods, services or both. Choose it in Settings → E-invoicing. [BR-FR-08]",
+      "fr_operation": "The invoice doesn't say whether it is for goods, services or both. Choose it in Settings → E-invoicing. [BR-FR-08]",
       "fr_seller_siren": "Your SIREN is missing or doesn't have 9 digits (Settings → E-invoicing). [BR-FR-10]",
       "fr_buyer_siret": "The customer's SIRET needs 14 digits, and the first 9 are the SIREN, which has to be there as well. [BR-FR-09]",
       "fr_seller_address": "Your email address is missing (Settings → Business), so the e-invoice has no electronic address of yours. [BR-FR-13]",
@@ -2834,7 +2834,7 @@
   },
   "account": {
     "title": "My account",
-    "managed": "An owner or Admin changes these under Users."
+    "managed": "An owner or admin changes these under Users."
   },
   "group_payment": {
     "received": "Amount received",

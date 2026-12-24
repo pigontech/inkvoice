@@ -531,7 +531,7 @@
     "batch_delete_description": "Cette action supprimera les clients sélectionnés. Les clients ayant des factures existantes seront ignorés.",
     "in_use": {
       "invoices": "Ce client a des factures, il ne peut donc pas être supprimé.",
-      "trash": "Des factures de ce client sont encore dans la corbeille. Supprimez-les-y d'abord définitivement.",
+      "trash": "Des factures de ce client sont encore dans la corbeille. Supprimez-les d'abord définitivement.",
       "quotes": "Ce client a des devis. Supprimez-les d'abord.",
       "recurring": "Ce client a des factures récurrentes. Supprimez-les d'abord."
     },
@@ -2401,7 +2401,7 @@
     "send_to": "L'e-mail sera envoyé à {{to}}.",
     "sent": "Confirmation envoyée",
     "title": "Confirmations de paiement",
-    "description": "Un e-mail qui informe le client que son paiement est arrivé et de ce qu'il reste à payer.",
+    "description": "Un e-mail qui informe le client de l'arrivée de son paiement et du montant qui reste à payer.",
     "enable": "Envoyer un e-mail aux clients à la réception d'un paiement",
     "help": "C'est le choix par défaut pour les paiements que vous enregistrez, et il s'applique aussi aux paiements en ligne et automatiques. Stripe peut aussi envoyer son propre reçu : si les deux sont activés, le client reçoit deux e-mails.",
     "edit_text": "Modifier le texte de l'e-mail",
@@ -2918,7 +2918,7 @@
     "problem_country": "Les frais de carte sont réservés aux entreprises situées aux États-Unis, au Canada et en Nouvelle-Zélande. Personne ne les paie actuellement.",
     "problem_company_name": "Renseignez d'abord le nom de votre entreprise sous « Entreprise ». Les clients doivent pouvoir lire qui exige ces frais.",
     "problem_free_way": "Vos factures n'indiquent encore aucun moyen de payer sans frais, donc personne ne les paie. Ajoutez votre compte bancaire sous « Entreprise ».",
-    "problem_events": "Votre webhook Stripe n'envoie pas {{events}}. Ajoutez-le au point de terminaison, sinon un paiement par carte peut manquer ici si le client ferme la page trop tôt.",
+    "problem_events": "Votre webhook Stripe n'envoie pas {{events}}. Ajoutez-le au endpoint, sinon un paiement par carte peut manquer ici si le client ferme la page trop tôt.",
     "problem_events_unknown": "Votre compte Stripe n'a pas pu être vérifié. Assurez-vous que son webhook envoie payment_intent.succeeded.",
     "error_unavailable": "Les frais de carte ne peuvent pas encore être activés. Les paramètres des frais de carte indiquent ce qui manque.",
     "error_percent": "Saisissez des frais de carte supérieurs à 0 et allant jusqu'à {{limit}}.",
