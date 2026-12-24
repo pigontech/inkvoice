@@ -601,8 +601,9 @@ export default function InvoiceView({ onBack }: Props) {
                       </span>
                     </DropdownMenuItem>
                   )}
-                  {/* Sent before: the customer asks for it again, or lost it. */}
-                  {["partially_paid", "overdue"].includes(invoice.status) &&
+                  {/* Sent before: the customer asks for it again, or lost it. Or paid first,
+                      on a pro forma invoice, and this is the invoice for it. */}
+                  {["partially_paid", "overdue", "paid"].includes(invoice.status) &&
                     invoice.type !== "credit_note" &&
                     can("invoices", "publish") && (
                       <DropdownMenuItem onClick={() => setSendDialogOpen(true)}>
