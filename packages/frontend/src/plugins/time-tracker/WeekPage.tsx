@@ -559,7 +559,7 @@ export default function WeekPage() {
                       <div className="w-28 shrink-0">{cellOf(p, row, day, 0)}</div>
                     </li>
                   ))}
-                  <li className="flex items-center justify-between pt-3 text-sm font-medium">
+                  <li className="flex items-center justify-between py-3 text-sm font-medium">
                     <span>{dayName.full(day)}</span>
                     <span className="pr-2 tabular-nums">{total(dayTotal(day))}</span>
                   </li>

@@ -71,7 +71,7 @@ export function CellDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="pr-6">{title}</DialogTitle>
+          <DialogTitle className="pr-6 leading-snug">{title}</DialogTitle>
         </DialogHeader>
         {entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("time_tracker.no_entries")}</p>
