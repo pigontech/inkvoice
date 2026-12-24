@@ -9,6 +9,7 @@ import { toPay } from "../services/discount-offer";
 import { documentLocale } from "../services/document-words";
 import { refusalIssue } from "../services/einvoice-validator.service";
 import {
+  attachmentDisposition,
   documentPdfFileName,
   documentPdfResponse,
   isPdfRendererConfigured,
@@ -694,12 +695,12 @@ publicRoutes.get("/portal/:token/invoices.zip", portalZipLimit, (c) => {
   }
 
   keepOpen(c);
-  const safeCustomer = customer.name.replace(/[^A-Za-z0-9._-]/g, "_");
+  const safeCustomer = customer.name.normalize().replace(/[^\p{L}\p{N}._-]/gu, "_");
   const period = quarter ? `${year}-Q${quarter}` : year;
   return new Response(zipOf(documents, customer), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="invoices-${safeCustomer}-${period}.zip"`,
+      "Content-Disposition": attachmentDisposition(`invoices-${safeCustomer}-${period}.zip`),
       "Cache-Control": "private, no-store",
     },
   });

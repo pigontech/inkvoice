@@ -401,6 +401,12 @@ describe("the download of a year", () => {
     expect((await download(customer.token, "year=2026&quarter=3")).status).toBe(404);
     const last = await download(customer.token, "year=2026&quarter=4");
     expect(last.headers.get("content-disposition")).toContain("invoices-Many-2026-Q4.zip");
+    getDb().run("UPDATE customers SET name = 'Lefèvre / Söhne' WHERE name = 'Many'");
+    const named = await download(customer.token, "year=2026&quarter=4");
+    expect(named.headers.get("content-disposition")).toContain(
+      `UTF-8''${encodeURIComponent("invoices-Lefèvre___Söhne-2026-Q4.zip")}`,
+    );
+    await named.arrayBuffer();
     expect(await unzip(last)).toHaveLength(1);
   });
 });
