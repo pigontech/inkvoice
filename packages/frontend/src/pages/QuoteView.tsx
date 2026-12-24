@@ -452,7 +452,7 @@ export default function QuoteView() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-            <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
+            <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] sm:truncate">
               {isProforma ? `${t("public.proforma")} ${quote.quote_number}` : quote.quote_number}
             </h1>
             <QuoteStatusBadge quote={quote} />
@@ -736,7 +736,9 @@ export default function QuoteView() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">{t("quotes.line_items")}</CardTitle>
+          <CardTitle className="text-sm">
+            {t(isProforma ? "invoices.line_items" : "quotes.line_items")}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <LinesTable
