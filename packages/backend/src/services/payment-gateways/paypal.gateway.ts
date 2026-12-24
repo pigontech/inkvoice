@@ -115,7 +115,7 @@ async function getAccessToken(): Promise<string> {
 async function paypalFetch(
   path: string,
   token: string,
-  body?: unknown,
+  body?: object | string,
 ): Promise<{ ok: boolean; status: number; data: any }> {
   const env = getEnv();
   const res = await fetch(`${paypalBaseUrl(env.PAYPAL_ENV)}${path}`, {
@@ -124,7 +124,7 @@ async function paypalFetch(
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: typeof body === "object" ? JSON.stringify(body) : body,
   });
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, data };
@@ -132,19 +132,25 @@ async function paypalFetch(
 
 async function verifyWebhookSignature(
   headers: Record<string, string>,
-  event: unknown,
+  rawBody: string,
   token: string,
 ): Promise<boolean> {
   const env = getEnv();
-  const { ok, data } = await paypalFetch("/v1/notifications/verify-webhook-signature", token, {
+  const fields = JSON.stringify({
     transmission_id: headers["paypal-transmission-id"],
     transmission_time: headers["paypal-transmission-time"],
     cert_url: headers["paypal-cert-url"],
     auth_algo: headers["paypal-auth-algo"],
     transmission_sig: headers["paypal-transmission-sig"],
     webhook_id: env.PAYPAL_WEBHOOK_ID,
-    webhook_event: event,
   });
+  // The event goes back exactly as it came: written anew, a letter that PayPal
+  // had escaped would look different and the check would fail.
+  const { ok, data } = await paypalFetch(
+    "/v1/notifications/verify-webhook-signature",
+    token,
+    `${fields.slice(0, -1)},"webhook_event":${rawBody}}`,
+  );
   return ok && data.verification_status === "SUCCESS";
 }
 
@@ -184,7 +190,7 @@ export const paypalGateway: PaymentGateway = {
     }
 
     const token = await getAccessToken();
-    const verified = await verifyWebhookSignature(headers, event, token);
+    const verified = await verifyWebhookSignature(headers, rawBody, token);
     if (!verified) throw new Error("PayPal webhook signature verification failed");
 
     const invoiceId = extractInvoiceId(event);
