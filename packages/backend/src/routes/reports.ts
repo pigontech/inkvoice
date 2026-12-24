@@ -8,6 +8,7 @@ import {
   getExpenseLayout,
   getInvoiceLayout,
   getPaymentLayout,
+  quickbooksCreditNotes,
 } from "../services/accounting-export.formats";
 import * as accountingExport from "../services/accounting-export.service";
 import {
@@ -311,9 +312,9 @@ reports.get("/cash-flow-forecast/csv", invoicesExport, (c) => {
   return c.body(buildCsv(rows, cols));
 });
 
-// Accounting export — QuickBooks Online / Xero-compatible CSV for invoices,
-// payments and expenses over a date range. One handler dispatches on
-// ?format=xero|quickbooks and ?dataset=invoices|payments|expenses.
+// Accounting export: QuickBooks Online / Xero-compatible CSV for invoices,
+// credit notes, payments and expenses over a date range. One handler dispatches on
+// ?format=xero|quickbooks and ?dataset=invoices|credit_notes|payments|expenses.
 reports.get("/accounting-export/csv", (c) => {
   const formatParam = c.req.query("format");
   const datasetParam = c.req.query("dataset");
@@ -328,6 +329,13 @@ reports.get("/accounting-export/csv", (c) => {
   const resource = dataset === "expenses" ? "expenses" : "invoices";
   if (!hasPermission(c.get("user"), resource, "export")) {
     return c.json({ success: false, error: "Forbidden" }, 403);
+  }
+
+  if (format === "xero" && dataset === "credit_notes") {
+    return c.json(
+      { success: false, error: "The invoices file for Xero has the credit notes in it" },
+      400,
+    );
   }
 
   const range = {
@@ -349,9 +357,14 @@ reports.get("/accounting-export/csv", (c) => {
     const layout = getExpenseLayout(format, opts);
     csv = buildCsv(accountingExport.getExpenseExportRows(range), layout.columns);
     stem = layout.filenameStem;
+  } else if (dataset === "credit_notes") {
+    const rows = accountingExport.getInvoiceExportRows(range, "credit_note");
+    csv = buildCsv(rows, quickbooksCreditNotes.columns);
+    stem = quickbooksCreditNotes.filenameStem;
   } else {
     const layout = getInvoiceLayout(format, opts);
-    csv = buildCsv(accountingExport.getInvoiceExportRows(range), layout.columns);
+    const type = format === "quickbooks" ? "invoice" : undefined;
+    csv = buildCsv(accountingExport.getInvoiceExportRows(range, type), layout.columns);
     stem = layout.filenameStem;
   }
 

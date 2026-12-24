@@ -1,6 +1,6 @@
 # Accounting Export
 
-Inkvoice can export your invoices, payments and expenses as CSV files formatted for import into **QuickBooks Online** or **Xero**, and invoices and payments as a **DATEV** Buchungsstapel for a German tax advisor. It's a one-way hand-off: Inkvoice does not sync data back, so you can keep invoicing in Inkvoice while your accountant books the figures in their ledger.
+Inkvoice can export your invoices, credit notes, payments and expenses as CSV files formatted for import into **QuickBooks Online** or **Xero**, and invoices, credit notes and payments as a **DATEV** Buchungsstapel for a German tax advisor. It's a one-way hand-off: Inkvoice does not sync data back, so you can keep invoicing in Inkvoice while your accountant books the figures in their ledger.
 
 ## How it works
 
@@ -9,11 +9,12 @@ Open **Reports → Accounting export** and:
 1. Choose a target format: **QuickBooks Online**, **Xero** or **DATEV**.
 2. Pick a date range. The presets respect your [fiscal-year start month](./reports) setting.
 3. (Xero only) Optionally set the sales/expense account codes.
-4. Download a CSV for each dataset you need: **Invoices**, **Payments**, **Expenses**.
+4. Download a CSV for each dataset you need: **Invoices**, **Payments**, **Expenses**, and **Credit notes** for QuickBooks. For Xero, the invoices file has the credit notes in it.
 
 ## What's exported
 
-- **Invoices:** finalized invoices (`sent`, `paid`, `partially paid`, `overdue`, `written off`, `complete`), filtered by issue date, **one row per line item** grouped by invoice number. Drafts, voided invoices and credit notes are excluded.
+- **Invoices:** finalized invoices (`sent`, `paid`, `partially paid`, `overdue`, `written off`, `complete`), filtered by issue date, **one row per line item** grouped by invoice number. Drafts and voided invoices are excluded.
+- **Credit notes:** issued [credit notes](/features/invoices#credit-notes-and-refunds), filtered by their own issue date, one row per line item. Xero reads them from the invoices file, QuickBooks from a file of their own. See [Credit notes](#credit-notes).
 - **Payments:** recorded payments, filtered by payment date, as a **bank-statement-style CSV** you import to a bank/clearing account and reconcile against the invoices. A payment by credit is no money on the account, so it is left out: apply that credit to the invoice in your ledger. A credit note that was [paid back](/features/invoices#credit-notes-and-refunds) has a row with a negative amount.
 - **Expenses:** expenses, filtered by expense date, mapped to **bills / purchases**.
 
@@ -23,6 +24,15 @@ Open **Reports → Accounting export** and:
 - **Discounts are in the lines.** A discount on the whole invoice is spread over its lines, so price, amount and tax of each line are what is left after it, and the lines add up to what the customer owes. There is no separate discount line: QuickBooks does not import negative lines, and Xero takes a discount only as a percentage of a line. An invoice from before version 0.3.4 charged the tax on the amount before that discount. The Xero file has that tax, but QuickBooks works the tax out itself from the lines, so it comes to less there than on the invoice: correct it by hand.
 - **ISO dates.** Dates are `YYYY-MM-DD`. If your accounting organization expects a different date format, adjust it during import.
 - **Quantity times price makes the amount.** Xero gets no line amount, it multiplies the two. So the unit price of an invoice line (`UnitAmount` for Xero, `ItemRate` for QuickBooks) has four decimals where two do not give the amount on the invoice, for example at a price of 0.025, after a discount or when your prices include tax. If four are not enough either, which takes a large quantity, the line has quantity `1` and its whole amount as the price.
+
+## Credit notes
+
+Up to version 0.7.1 the files for QuickBooks and Xero had no credit notes. **If you entered some in your accounting by hand, leave them out of the import**, or they count twice.
+
+- **Xero** has no import of its own for credit notes. It goes by the sign of `UnitAmount`: a negative one makes a credit note, and the quantity stays positive. So the invoices file has the credit notes among the invoices, with negative amounts and the number of their invoice as `Reference`. A credit note has no due date in Inkvoice, but Xero wants the column filled, so it is the issue date.
+- **QuickBooks Online** imports credit notes separately and takes no negative amounts. So they have a file of their own, with positive amounts and the number of their invoice as `Memo`. QuickBooks takes up to 100 credit notes at a time: for more, export shorter periods one after the other.
+- **Check documents with mixed signs by hand.** An invoice with a negative line, such as a rebate, and a credit note that takes such a line back have positive and negative amounts in one document. QuickBooks doesn't take negative lines, and Xero doesn't say what it makes of them.
+- We know these rules from the guides for both programs and have not tried the files with an account of our own. Look at the drafts in Xero, and at the first few credit notes in QuickBooks, before you approve them. If something is off, please [tell us](https://github.com/pigontech/inkvoice/issues).
 
 ## Xero account codes & tax types
 
@@ -41,15 +51,15 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 | EmailAddress | Customer email |
 | POAddressLine1 / POCity / PORegion / POPostalCode / POCountry | Customer address |
 | InvoiceNumber | Invoice number |
-| Reference | Invoice notes |
+| Reference | Invoice notes. For a credit note, the number of its invoice |
 | InvoiceDate | Issue date |
-| DueDate | Due date |
+| DueDate | Due date. For a credit note without one, its issue date |
 | Description | Line item description |
 | Quantity | Line quantity |
-| UnitAmount | Line unit price after the invoice discount |
+| UnitAmount | Line unit price after the invoice discount, negative on a credit note |
 | AccountCode | Sales account code (default `200`) |
 | TaxType | Derived from the line tax rate |
-| TaxAmount | Line tax amount after the invoice discount |
+| TaxAmount | Line tax amount after the invoice discount, negative on a credit note |
 | Currency | Invoice currency |
 
 ### Invoices → QuickBooks Online (Invoices)
@@ -68,6 +78,23 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 | Currency | Invoice currency |
 | Taxable | `Y`/`N` from the line tax rate |
 | TaxRate | Line tax rate |
+
+### Credit notes → QuickBooks Online (Credit notes)
+
+| QuickBooks column | Inkvoice field |
+|---|---|
+| CreditNoteNo | Credit note number |
+| Customer | Customer name |
+| CreditNoteDate | Issue date |
+| Item(Product/Service) | Blank (map a default product/service on import) |
+| ItemDescription | Line item description |
+| ItemQuantity | Line quantity |
+| ItemRate | Line unit price after the discount, as a positive amount |
+| ItemAmount | Line total after the discount, as a positive amount |
+| Currency | Credit note currency |
+| Taxable | `Y`/`N` from the line tax rate |
+| TaxRate | Line tax rate |
+| Memo | `Invoice <number>`, or the notes of a credit note without an invoice |
 
 ### Payments → Xero (Bank Statement)
 
@@ -116,7 +143,7 @@ Xero's invoice/bill import requires an **Account Code** and **Tax Type** on ever
 
 ## Importing the files
 
-- **QuickBooks Online:** Settings (gear) → *Import data* → *Invoices*, *Bills*, or *Bank transactions*.
+- **QuickBooks Online:** Settings (gear) → *Import data* → *Invoices*, *Credit notes*, *Bills*, or *Bank transactions*.
 - **Xero:** *Business → Invoices / Bills → Import* for invoices and bills; *Accounting → Bank accounts → Import a Statement* for payments.
 
 Because account and tax mapping vary by organization, review the imported data in QuickBooks/Xero before finalizing.

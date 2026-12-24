@@ -305,7 +305,9 @@ export default function Reports() {
     window.open(api.reportCsvUrl(csvReport, params), "_blank");
   };
 
-  const downloadAccounting = async (dataset: "invoices" | "payments" | "expenses") => {
+  const downloadAccounting = async (
+    dataset: "invoices" | "credit_notes" | "payments" | "expenses",
+  ) => {
     if (aeFormat === "datev") {
       try {
         await api.downloadDatevExport({
@@ -516,8 +518,15 @@ export default function Reports() {
                     hint: t(
                       aeFormat === "datev"
                         ? "reports.datev_invoices_hint"
-                        : "reports.ae_invoices_hint",
+                        : aeFormat === "xero"
+                          ? "reports.ae_xero_invoices_hint"
+                          : "reports.ae_invoices_hint",
                     ),
+                  },
+                  {
+                    ds: "credit_notes",
+                    label: t("reports.ae_credit_notes"),
+                    hint: t("reports.ae_credit_notes_hint"),
                   },
                   {
                     ds: "payments",
@@ -537,6 +546,8 @@ export default function Reports() {
               )
                 // DATEV gets invoices and payments; expenses come from the receipts.
                 .filter((row) => aeFormat !== "datev" || row.ds !== "expenses")
+                // Only QuickBooks wants the credit notes in a file of their own.
+                .filter((row) => aeFormat === "quickbooks" || row.ds !== "credit_notes")
                 .map((row) => (
                   <div key={row.ds} className="flex items-center justify-between gap-4 p-3">
                     <div>
@@ -550,7 +561,10 @@ export default function Reports() {
                 ))}
             </div>
 
-            <p className="text-xs text-muted-foreground">{t("reports.ae_docs_hint")}</p>
+            <p className="text-xs text-muted-foreground">
+              {aeFormat !== "datev" && `${t("reports.ae_credit_notes_once")} `}
+              {t("reports.ae_docs_hint")}
+            </p>
           </CardContent>
         </Card>
       )}
