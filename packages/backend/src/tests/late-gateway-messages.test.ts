@@ -92,7 +92,12 @@ const intent = (invoice_id: string, amount: number, id: string, metadata = {}) =
   payment_method_types: ["card"],
 });
 const send = (type: string, object: unknown, created: number | undefined = TEN_DAYS_AGO) =>
-  processStripeEvent({ type, created, data: { object } } as any);
+  // Paid at once, unless the object says when the customer began.
+  processStripeEvent({
+    type,
+    created,
+    data: { object: { created, ...(object as object) } },
+  } as any);
 
 describe("the day of a payment", () => {
   test("is the one on which Stripe says it happened", async () => {
@@ -206,6 +211,33 @@ test("PayPal gets its event back exactly as it sent it", async () => {
     webhook_event: JSON.parse(rawBody),
   });
   expect(getInvoice(id)?.status).toBe("paid");
+});
+
+test("marked as paid by hand while a bank debit is on its way: not booked a second time", async () => {
+  for (const [type, object, source] of [
+    ["payment_intent.succeeded", intent, "checkout"],
+    ["payment_intent.succeeded", intent, "auto_bill"],
+    ["checkout.session.async_payment_succeeded", session, "checkout"],
+  ] as const) {
+    const id = sentInvoice(100);
+    const reference = `pi_way_${id}`;
+    markPaymentProcessing({
+      reference,
+      invoice_id: id,
+      gateway: "stripe",
+      method_type: "sepa_debit",
+      amount: 100,
+      currency: "USD",
+      source,
+    });
+    recordPayment(id, { amount: 100, payment_date: todayIso(), method: "bank_transfer" });
+    const debit = object(id, 100, reference);
+    if (source === "auto_bill") Object.assign(debit.metadata, { auto_bill: "1" });
+    // It settles after somebody has entered it.
+    await send(type, { ...debit, created: TEN_DAYS_AGO }, NOW + 60);
+    expect(payments(id).map((p) => p.reference)).toEqual([null]);
+    expect(getProcessingPayment(id)).toBeNull();
+  }
 });
 
 describe("a debit that failed", () => {

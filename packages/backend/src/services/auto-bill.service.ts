@@ -580,7 +580,7 @@ export async function settleAutoBillIntent(
           notes: "Auto-billed via Stripe",
         },
         agreedDiscount(intent.metadata),
-        happenedAt,
+        intent.created,
       );
     } catch (err) {
       if (!isUniqueConstraintViolation(err)) throw err;

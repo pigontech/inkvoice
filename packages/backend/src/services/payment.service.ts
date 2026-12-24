@@ -199,21 +199,22 @@ export function recordPayment(
  * took off for paying early: it was agreed when the customer started to pay,
  * so it counts however long the confirmation takes, but never for more than is
  * open besides the payment. Only for what a gateway has verified: no request
- * may bring a discount in here. `paidAt` is when the customer paid, in seconds,
- * for a message that can come late: by then somebody may have entered the
- * payment by hand, and booking it as well would make credit that nobody has.
+ * may bring a discount in here. `begunAt` is when the customer began to pay, in
+ * seconds, for a message that can come late, as a bank debit's always does: by
+ * then somebody may have entered the payment by hand, and booking it as well
+ * would make credit that nobody has.
  */
 export function recordGatewayPayment(
   invoiceId: string,
   data: PaymentInput,
   agreedDiscount = 0,
-  paidAt?: number,
+  begunAt?: number,
 ): RecordPaymentResult {
   const { amount } = data;
   return bookPayment(invoiceId, data, (invoice) => {
     const open = openAmount(invoice);
-    if (paidAt !== undefined && amount > open && enteredSince(invoiceId, paidAt)) {
-      return "Not booked: a payment entered here after the customer paid may be the same money";
+    if (begunAt !== undefined && amount > open && enteredSince(invoiceId, begunAt)) {
+      return "Not booked: a payment entered here since the customer paid may be the same money";
     }
     return { amount, discount: Math.max(0, Math.min(agreedDiscount, round2(open - amount))) };
   });

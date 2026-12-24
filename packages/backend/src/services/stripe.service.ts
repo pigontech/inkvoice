@@ -421,7 +421,7 @@ export function handlePaymentSuccess(session: Stripe.Checkout.Session, paidAt?: 
         notes: "Paid via Stripe",
       },
       agreedDiscount(session.metadata),
-      paidAt,
+      session.created,
     );
     if (reference) clearPaymentProcessing(reference);
   } catch (err) {
@@ -668,7 +668,7 @@ export async function handlePaymentIntentEvent(
           surcharge_cards: fee?.cards,
         },
         agreedDiscount(intent.metadata),
-        happenedAt,
+        intent.created,
       );
     } catch (err) {
       if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") return false;
