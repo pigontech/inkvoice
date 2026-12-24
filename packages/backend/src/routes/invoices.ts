@@ -699,6 +699,16 @@ invoices.post("/", requirePermission("invoices", "create"), async (c) => {
   return c.json({ success: true, data: invoice }, 201);
 });
 
+// The invoices of a customer that can take a payment, for the combined payment dialog.
+invoices.get("/payable", requirePermission("invoices", "read"), (c) => {
+  const customerId = c.req.query("customer_id");
+  if (!customerId) return c.json({ success: false, error: "customer_id is required" }, 400);
+  return c.json({
+    success: true,
+    data: paymentService.listPayableInvoices(customerId, c.req.query("currency") || undefined),
+  });
+});
+
 invoices.get("/:id", requirePermission("invoices", "read"), (c) => {
   const invoice = invoiceService.getInvoice(c.req.param("id"));
   if (!invoice) {
@@ -1109,6 +1119,38 @@ const paymentSchema = z.object({
   send_confirmation: sendConfirmation,
 });
 
+const groupPaymentSchema = z.object({
+  payment_date: z.string().min(1),
+  method: z.enum(["bank_transfer", "cash", "card", "check", "credit", "other"]).optional(),
+  reference: z.string().max(255).optional(),
+  notes: z.string().max(1000).optional(),
+  allocations: z
+    .array(z.object({ invoice_id: z.string().min(1), amount: z.number() }))
+    .min(1)
+    .max(200),
+});
+
+// One payment that covers several invoices of one customer.
+invoices.post("/group-payments", requirePermission("invoices", "update"), async (c) => {
+  const parsed = groupPaymentSchema.parse(await c.req.json());
+  const result = paymentService.recordGroupPayment(parsed, signedIn(c));
+  if (!result.success) {
+    return c.json({ success: false, error: result.error }, 400);
+  }
+  // Each row is a payment of its own, so the customer hears about each, and an
+  // invoice the payment settled is reported as paid.
+  paymentMade(
+    result.data.payments.map((payment) => ({
+      invoiceId: payment.invoice_id,
+      payment,
+      settled: result.data.settled.includes(payment.invoice_id),
+    })),
+    signedIn(c),
+    { origin: publicOrigin(c) || undefined },
+  );
+  return c.json({ success: true, data: result.data }, 201);
+});
+
 invoices.post("/:id/payments", requirePermission("invoices", "update"), async (c) => {
   const body = await c.req.json();
   const { send_confirmation, ...data } = paymentSchema.parse(body);
@@ -1120,6 +1162,8 @@ invoices.post("/:id/payments", requirePermission("invoices", "update"), async (c
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
+  const invoice = invoiceService.getInvoice(invoiceId)!;
+  paymentService.logPayment("payment_recorded", invoice, result.data, 1, signedIn(c));
   const made = { invoiceId, payment: result.data, settled: result.settled };
   const followUp = await followPayment(c, made, send_confirmation);
   return c.json({ success: true, data: result.data, ...followUp }, 201);
@@ -1129,7 +1173,7 @@ invoices.get("/:id/payments", requirePermission("invoices", "read"), (c) => {
   const id = c.req.param("id");
   const confirmations = listConfirmations(id);
   const payments = paymentService
-    .listPayments(id)
+    .listPaymentsWithGroup(id)
     .map((payment) => ({ ...payment, confirmation: confirmations.get(payment.id) ?? null }));
   return c.json({ success: true, data: payments });
 });
@@ -1154,6 +1198,18 @@ invoices.delete("/:id/payments/:paymentId", requirePermission("invoices", "updat
   const result = paymentService.deletePayment(c.req.param("id"), c.req.param("paymentId"));
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 404);
+  }
+  for (const payment of result.deleted) {
+    const invoice = getDb()
+      .query("SELECT invoice_number, currency FROM invoices WHERE id = ?")
+      .get(payment.invoice_id) as { invoice_number: string; currency: string };
+    paymentService.logPayment(
+      "payment_deleted",
+      invoice,
+      payment,
+      result.deleted.length,
+      signedIn(c),
+    );
   }
   return c.json({ success: true });
 });

@@ -259,6 +259,17 @@ export interface SepaSetupCheck {
   missing_events: string[];
 }
 
+export interface PayableInvoice {
+  id: string;
+  invoice_number: string;
+  issue_date: string;
+  due_date: string | null;
+  status: string;
+  currency: string;
+  total: number;
+  balance: number;
+}
+
 export const api = {
   // Auth
   login: (username: string, password: string) =>
@@ -591,10 +602,30 @@ export const api = {
     ),
   listPayments: (id: string) =>
     request<{ success: boolean; data: any }>(`/invoices/${id}/payments`),
+  /** A combined payment is removed from every invoice it covered. */
   deletePayment: (invoiceId: string, paymentId: string) =>
     request(`/invoices/${invoiceId}/payments/${paymentId}`, { method: "DELETE" }),
   sendPaymentConfirmation: (invoiceId: string, paymentId: string) =>
     request(`/invoices/${invoiceId}/payments/${paymentId}/send-confirmation`, { method: "POST" }),
+  /** A customer's invoices that can take a payment, oldest first. */
+  listPayableInvoices: (customerId: string, currency?: string) =>
+    request<{ success: boolean; data: PayableInvoice[] }>(
+      `/invoices/payable?customer_id=${encodeURIComponent(customerId)}${
+        currency ? `&currency=${encodeURIComponent(currency)}` : ""
+      }`,
+    ),
+  /** One payment that covers several invoices of one customer. */
+  recordGroupPayment: (data: {
+    payment_date: string;
+    method?: string;
+    reference?: string;
+    notes?: string;
+    allocations: { invoice_id: string; amount: number }[];
+  }) =>
+    request<{ success: boolean; data: any }>("/invoices/group-payments", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
   getInvoiceEmailDraft: (id: string) =>
     request<{ success: boolean; data: EmailDraft }>(`/invoices/${id}/email-draft`, {
       method: "POST",

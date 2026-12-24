@@ -500,7 +500,9 @@
       "refund": "For each selected credit note, what goes back to the customer is recorded with today's date. Where an invoice needed the amount or used it, nothing goes back and only the status changes.",
       "void": "Voided invoices stay on record but no longer count as owed.",
       "write_off": "What is open on each selected invoice is written off as a bad debt, dated today. Reminders and late fees stop, and the invoices no longer count as outstanding. The customers get no message and still owe the money."
-    }
+    },
+    "record_payment_one_customer": "Record payment needs invoices of one customer. Select invoices from a single customer.",
+    "record_payment_one_currency": "Record payment needs invoices in one currency. Select invoices in a single currency."
   },
   "customers": {
     "title": "Customers",
@@ -1597,6 +1599,8 @@
       "invoice_portal_comment": "Message from the customer",
       "invoice_message_sent": "Message to the customer",
       "invoice_paid": "Invoice paid",
+      "invoice_payment_recorded": "Payment recorded",
+      "invoice_payment_deleted": "Payment deleted",
       "invoice_completed": "Invoice completed",
       "invoice_voided": "Invoice voided",
       "invoice_create_credit_note": "Credit note created",
@@ -2673,6 +2677,20 @@
   "account": {
     "title": "My account",
     "managed": "An owner or Admin changes these under Users."
+  },
+  "group_payment": {
+    "received": "Amount received",
+    "received_hint": "One check or transfer, applied to the invoices below oldest first.",
+    "invoices": "Invoices",
+    "none": "This customer has no unpaid invoices.",
+    "owes": "{{amount}} due",
+    "applied": "Applied to invoices",
+    "unapplied": "Not applied",
+    "unapplied_blocked": "The whole amount must be applied to invoices. Lower the amount received or tick more invoices.",
+    "recorded": "Payment recorded for several invoices",
+    "also_covers": "Part of a {{total}} payment that also covered {{invoices}}",
+    "delete_description": "This payment of {{total}} also covered {{invoices}}. Deleting it removes it from all of those invoices too, and their status is recalculated.",
+    "delete_from_all": "Delete from all invoices"
   },
   "custom_fields": {
     "title": "Custom fields",
