@@ -436,7 +436,7 @@
     "consolidated": "Drafts merged into one invoice",
     "consolidate_source_invoices": "Source invoices (drafts)",
     "no_drafts_to_consolidate": "No drafts for this customer yet.",
-    "consolidate_hint": "Select at least two drafts. The new draft gets their line items, notes, tags and files, and the drafts go to the trash. On the PDF the line items are grouped by draft, under its date, until you change them.",
+    "consolidate_hint": "Select at least two drafts. The new draft gets their line items, notes, tags and files, and the drafts go to the trash. On the PDF the line items are grouped under the dates of the drafts, if the dates differ, until you change them.",
     "consolidate_discount_lost": "The selected drafts have different discounts, or a fixed one. They are not carried over, so enter the discount again on the merged invoice.",
     "consolidate_needs_two": "Needs two or more drafts for this customer",
     "consolidated_from": "Consolidated from",

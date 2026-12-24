@@ -436,7 +436,7 @@
     "consolidated": "Borradores consolidados en una factura",
     "consolidate_source_invoices": "Facturas de origen (borradores)",
     "no_drafts_to_consolidate": "Aún no hay borradores para este cliente.",
-    "consolidate_hint": "Seleccione al menos dos borradores. El nuevo borrador recibe sus líneas, notas, etiquetas y archivos, y los borradores van a la papelera. En el PDF las líneas se agrupan por borrador, bajo su fecha, hasta que las cambie.",
+    "consolidate_hint": "Seleccione al menos dos borradores. El nuevo borrador recibe sus líneas, notas, etiquetas y archivos, y los borradores van a la papelera. Si los borradores tienen fechas distintas, en el PDF las líneas se agrupan bajo esas fechas hasta que las cambie.",
     "consolidate_discount_lost": "Los borradores seleccionados tienen descuentos distintos o un descuento fijo. No se trasladan, así que vuelva a introducir el descuento en la factura consolidada.",
     "consolidate_needs_two": "Hacen falta dos borradores o más de este cliente",
     "consolidated_from": "Consolidada desde",

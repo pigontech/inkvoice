@@ -845,7 +845,8 @@ export default function InvoiceView({ onBack }: Props) {
               >
                 {isDraftNumber(s.invoice_number)
                   ? t("invoices.draft_of", { date: formatDate(s.issue_date) })
-                  : s.invoice_number}
+                  : s.invoice_number}{" "}
+                ({formatCurrency(s.total, invoice.currency)})
               </button>
             ))}
           </span>

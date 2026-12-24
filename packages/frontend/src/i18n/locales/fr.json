@@ -436,7 +436,7 @@
     "consolidated": "Brouillons consolidés en une facture",
     "consolidate_source_invoices": "Factures sources (brouillons)",
     "no_drafts_to_consolidate": "Aucun brouillon pour ce client pour le moment.",
-    "consolidate_hint": "Sélectionnez au moins deux brouillons. Le nouveau brouillon reprend leurs lignes, notes, étiquettes et fichiers, et les brouillons vont dans la corbeille. Dans le PDF, les lignes sont regroupées par brouillon, sous sa date, tant que vous ne les modifiez pas.",
+    "consolidate_hint": "Sélectionnez au moins deux brouillons. Le nouveau brouillon reprend leurs lignes, notes, étiquettes et fichiers, et les brouillons vont dans la corbeille. Si les brouillons ont des dates différentes, les lignes sont regroupées dans le PDF sous ces dates, tant que vous ne les modifiez pas.",
     "consolidate_discount_lost": "Les brouillons sélectionnés ont des remises différentes ou une remise fixe. Elles ne sont pas reprises, saisissez à nouveau la remise sur la facture consolidée.",
     "consolidate_needs_two": "Il faut au moins deux brouillons pour ce client",
     "consolidated_from": "Consolidée depuis",

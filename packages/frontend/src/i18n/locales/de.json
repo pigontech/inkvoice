@@ -436,7 +436,7 @@
     "consolidated": "Entwürfe zu einer Rechnung zusammengeführt",
     "consolidate_source_invoices": "Quellrechnungen (Entwürfe)",
     "no_drafts_to_consolidate": "Noch keine Entwürfe für diesen Kunden.",
-    "consolidate_hint": "Wählen Sie mindestens zwei Entwürfe aus. Der neue Entwurf übernimmt ihre Positionen, Notizen, Schlagwörter und Dateien, und die Entwürfe kommen in den Papierkorb. Im PDF stehen die Positionen je Entwurf unter dessen Datum, bis Sie sie ändern.",
+    "consolidate_hint": "Wählen Sie mindestens zwei Entwürfe aus. Der neue Entwurf übernimmt ihre Positionen, Notizen, Schlagwörter und Dateien, und die Entwürfe kommen in den Papierkorb. Haben die Entwürfe verschiedene Daten, stehen die Positionen im PDF unter diesen Daten, bis Sie sie ändern.",
     "consolidate_discount_lost": "Die ausgewählten Entwürfe haben unterschiedliche Rabatte oder einen festen Rabatt. Diese werden nicht übernommen, geben Sie den Rabatt in der zusammengeführten Rechnung erneut ein.",
     "consolidate_needs_two": "Erst ab zwei Entwürfen für diesen Kunden",
     "consolidated_from": "Konsolidiert aus",
