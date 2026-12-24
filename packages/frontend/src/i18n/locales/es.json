@@ -1204,7 +1204,7 @@
     "tax_name": "Nombre del impuesto",
     "rate": "Tipo",
     "taxable_amount": "Base imponible",
-    "tax_collected": "Impuesto recaudado",
+    "tax_collected": "Importe del impuesto",
     "discount_taken": "Descuento por pronto pago aplicado: {{tax}}",
     "discount_taken_note": "Los descuentos por pronto pago figuran aquí a título informativo y no se han restado del total. Que reduzcan el impuesto, y cuándo, depende de las normas aplicables a su negocio y a menudo de una nota de crédito.",
     "written_off_date": "Fecha",

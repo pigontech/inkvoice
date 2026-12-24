@@ -1204,7 +1204,7 @@
     "tax_name": "Tax name",
     "rate": "Rate",
     "taxable_amount": "Taxable amount",
-    "tax_collected": "Tax collected",
+    "tax_collected": "Tax amount",
     "discount_taken": "Early payment discount taken: {{tax}}",
     "discount_taken_note": "The early payment discounts are for information and are not subtracted from the total. Whether and when they lower the tax depends on the rules that apply to you, and often on a credit note.",
     "written_off_date": "Date",

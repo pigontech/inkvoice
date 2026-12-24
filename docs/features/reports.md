@@ -13,7 +13,7 @@ your books when you prepare a tax return.
 
 - Filter by date range
 - Grouped by tax definition (e.g., "VAT 20%", "GST 10%"); a combined tax such as GST + QST shows each of its taxes on its own row
-- Shows taxable amount and tax collected, as on the invoices: a discount on the whole invoice is taken off both, at each rate in proportion. Invoices made before version 0.3.4 charged the tax on the amount before that discount, and they count with the tax they charged
+- Shows the taxable amount and the tax amount, as on the invoices: a discount on the whole invoice is taken off both, at each rate in proportion. Invoices made before version 0.3.4 charged the tax on the amount before that discount, and they count with the tax they charged
 - An invoice you wrote off stays in it, because its tax was due when it was issued. A line below the table gives the tax in what was written off in the period. Whether that tax can be reclaimed depends on the country, so ask your accountant. A small difference you wrote off stays in it as well
 - It goes by the date of the invoice, so it does not match a return for tax that is due only when you are paid
 - An [early payment discount](/features/invoices#early-payment-discount-skonto) that a customer took has rows of its own, one per tax, on the day of the payment that took it. With several rates on an invoice, it is split in proportion to their gross amounts. What the rows do depends on the country of your business:

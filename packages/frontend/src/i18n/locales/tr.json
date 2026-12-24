@@ -1204,7 +1204,7 @@
     "tax_name": "Vergi adı",
     "rate": "Oran",
     "taxable_amount": "Vergiye tabi tutar",
-    "tax_collected": "Tahsil edilen vergi",
+    "tax_collected": "Vergi tutarı",
     "discount_taken": "Kullanılan erken ödeme indirimi: {{tax}}",
     "discount_taken_note": "Erken ödeme indirimleri burada yalnızca bilgi içindir ve toplamdan düşülmedi. Vergiyi azaltıp azaltmayacakları ve ne zaman azaltacakları size uygulanan kurallara, çoğu zaman da ayrı bir belgeye bağlıdır.",
     "written_off_date": "Tarih",
