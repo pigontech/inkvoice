@@ -13,7 +13,7 @@ Available since version 0.7.0 of self-hosted Inkvoice. Inkvoice Cloud does not h
 Crater's last release, [6.0.6](https://github.com/crater-invoice-inc/crater/releases), came out in March 2022. If it still does what you need, there is no rush. Check these first, because Crater does some things Inkvoice does not:
 
 - **Several companies in one install.** Crater keeps many companies side by side. Inkvoice is one business per install. You import one company at a time, and each company you want to keep separate needs its own Inkvoice install.
-- **Custom fields.** Inkvoice has none. Their values are kept, written into the notes of the customer, invoice, estimate, payment or expense they belong to.
+- **Custom fields.** Inkvoice has them for customers, documents and their lines. A field with a time of day, and the fields of payments and expenses, have no place there: their values are kept in the notes. See [Custom fields](#custom-fields).
 - **Compound taxes** (a tax charged on top of another tax). Inkvoice can put several taxes on one line, but each is charged on the net amount. An invoice with a compound tax next to another tax does not match and stops the import (see [Import and preview](#_3-import-and-preview)).
 - **Databases.** Crater runs on MySQL, PostgreSQL or SQLite. Inkvoice uses SQLite only.
 - **Languages.** Crater's interface comes in 30 languages. Inkvoice's is in English, German, Turkish, Spanish and French.
@@ -87,11 +87,11 @@ Each schedule uses a draft invoice as its template. It shows in the invoice list
 | Crater | Inkvoice |
 |---|---|
 | Company | Your Inkvoice install. One company per import. |
-| Customer | Customer, with the billing address, contact name, email, phone, currency and tax ID. The website, shipping address and custom fields go into the customer's notes. Customers with the same name are merged into one. |
+| Customer | Customer, with the billing address, contact name, email, phone, currency and tax ID. The website and the shipping address go into the customer's notes. Customers with the same name are merged into one. |
 | Item | Product, with its price, unit and tax. |
 | Unit (hours, pc, …) | Product unit, kept by name. |
 | Tax type | Tax rate. Several taxes on one line become a combined tax with each rate as a part. |
-| Invoice | Invoice, with its number, dates, currency and exchange rate, lines, discount, notes and status. A line discount lowers the line's unit price. Custom fields go into the invoice notes. |
+| Invoice | Invoice, with its number, dates, currency and exchange rate, lines, discount, notes and status. A line discount lowers the line's unit price. |
 | Tax per item | Taxes on each line. A document discount is taken off after tax, as Crater does, as an untaxed "Discount" line. |
 | Draft / Sent / Viewed / Completed | Draft, sent, sent and paid. An unpaid invoice past its due date is overdue. Partly paid invoices show what is still open. |
 | Payment | Payment on its invoice, with its date, amount, method and notes. The Crater payment number becomes the payment reference, and custom fields go into the notes. A payment with no invoice is not imported and is listed as a warning. |
@@ -99,8 +99,31 @@ Each schedule uses a draft invoice as its template. It shows in the invoice list
 | Estimate | Quote, with its number and status (sent, accepted, rejected, expired). |
 | Recurring invoice | Recurring invoice, paused, with Crater's frequency and next date. A schedule that runs more than once a day becomes daily. A limit on the number of invoices becomes an end date, and the preview lists it. Version 0.7.0 dropped the limit, so check schedules you imported with it. |
 | Expense and category | Expense, with its category, customer and currency. The receipt comes from the zip. |
+| Custom field | [Custom field](#custom-fields) of customers or documents, with its values. |
 | Notes, terms, templates, email texts | Not imported. Set them up in **Settings** and **Templates**. |
 | Users, roles, payment gateways, file disks | Not imported. |
+
+### Custom fields
+
+::: info Which version you need
+Since version 0.8.0. Version 0.7 writes all custom fields into the notes.
+:::
+
+The import makes a [custom field](/features/custom-fields) for each one that customers, invoices and estimates have in Crater, and the preview says how many. Invoices and estimates share their fields in Inkvoice, so "PO number" on both becomes one field. A field you already have with the same name and type is used instead of a new one.
+
+| Crater | Inkvoice |
+|---|---|
+| Text, Textarea, Phone | Text |
+| Number | Number |
+| Date | Date |
+| Switch Toggle | Checkbox |
+| Select Field | List of choices |
+| URL | Link |
+| Time, Date & Time | The notes, as "Pickup: 09:30:00" |
+
+These go into the notes as well: the fields of payments and expenses, a text with more than 500 characters or several lines, a link without `http://` or `https://`, and everything that comes after the 20th field of a place.
+
+The new fields are not required, and your documents don't print them, because Crater only prints a custom field where you put it. To print one, turn on **Show on documents** in **Settings → Invoicing**. That goes for drafts and for everything you send from then on. If the invoices you import should print it as well, add the field with the same name and type before the import, with **Show on documents** on.
 
 ## Checklist
 

@@ -97,6 +97,9 @@ Updating the quote sets it again. A quote that went out before Inkvoice 0.8.0 ha
 [as on invoices](./invoices.md#create-invoice). It is kept from when the quote
 was sent or published, and updating the quote sets it again.
 
+`custom_fields` holds the values of your [custom fields](./custom-fields.md#values), on the quote and on
+each line.
+
 Unit prices are net unless the body sets `prices_include_tax: true`; the lines
 are stored net either way, as on invoices.
 
@@ -188,7 +191,8 @@ POST /api/v1/quotes/:id/email-draft
 The email **Send** would send now: `number`, `subject`, the plain-text `body` (both from your
 template, else built in and in the language of the quote, else of the customer, else of the
 workspace), `pdf_file`
-(`{ "name" }` of the quote PDF, or `null` without a PDF renderer) and `global_bcc` (the addresses
+(`{ "name" }` of the quote PDF, or `null` without a PDF renderer), `missing_fields` (the labels of the
+required [custom fields](./custom-fields.md#values) that are empty) and `global_bcc` (the addresses
 of the `email_bcc` setting). Nothing is sent or published, but a quote without a share token gets one, so the text carries the link the
 email will have.
 

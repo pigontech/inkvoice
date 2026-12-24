@@ -266,6 +266,27 @@ tokens for quantity, unit, price, tax and total are empty, only a subtotal has i
 | `{{line_total}}`               | Raw number.                                          |
 | `{{formatted_line_total}}`     | Pre-formatted with currency.                         |
 
+### Custom fields
+
+The [fields you add yourself](./features/custom-fields.md) come in two ways. `{{#custom_fields}}` goes through
+the ones that have **Show on documents** on, in the order of your settings:
+
+```mustache
+{{#custom_fields}}
+  <p>{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</p>
+{{/custom_fields}}
+```
+
+| Token                             | Notes                                                             |
+| --------------------------------- | ----------------------------------------------------------------- |
+| `{{#custom_fields}}`              | The fields of the document. Inside `{{#lines}}`, those of the line. Only fields with a value are in it. |
+| `{{#customer.custom_fields}}`     | The fields of the customer, for a document that is out as they were on that day. |
+| `{{label}}`, `{{value}}`          | Inside: the label, and the value as the document prints it: dates and numbers in its format, a ticked box as `Yes` in its language. |
+| `{{url}}`                         | Inside: the address of a link, empty for every other type.        |
+| `{{key}}`                         | Inside: the field's key.                                          |
+| `{{custom.<key>}}`                | One field by its key, such as `{{custom.po_number}}`, also with **Show on documents** off. Empty when the document has no value for it. Inside `{{#lines}}`, a field of the line. |
+| `{{customer.custom.<key>}}`       | One field of the customer.                                        |
+
 ### Text with Markdown
 
 With [Markdown](./features/invoices.md#bold-links-and-lists) turned on, descriptions, notes and payment

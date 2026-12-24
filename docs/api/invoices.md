@@ -116,6 +116,9 @@ whether they are printed as [Markdown](../features/invoices.md#bold-links-and-li
 follows the setting `markdown_enabled`, an issued invoice keeps what it went out with. In the list of
 invoices it is `null` on a draft.
 
+`custom_fields` holds the values of your [custom fields](./custom-fields.md#values), on the invoice and on
+each line.
+
 ### Headings, texts and subtotals
 
 An entry of `items` can have a `kind`: `item` (the default), `heading`, `text` or `subtotal`. The other
@@ -302,6 +305,9 @@ discount, zero rates left out:
 
 Each line has a `kind`: `item`, `heading`, `text` or `subtotal`
 ([Headings, texts and subtotals](#headings-texts-and-subtotals)).
+
+`missing_fields`, only on a draft, has the labels of the required [custom fields](./custom-fields.md#values)
+that are still empty.
 
 A line that a [late fee](/features/invoices#late-fees) added has `is_late_fee: 1`, every other line `0`.
 A duplicate, a quote made from the invoice and the next invoices of a schedule leave it out.
@@ -553,7 +559,8 @@ The email **Send** would send now: `number` (for a draft, the number sending giv
 invoice, else of the customer, else of the workspace), `einvoice_file` (`{ "name", "type" }` of the e-invoice the
 email attaches, or `null`), `pdf_file` (`{ "name" }` of the invoice PDF, or `null` when the
 server has no PDF renderer), `files` (`{ "id", "name", "size" }` of each [file](#files) for the
-customer) and `global_bcc` (the addresses of the `email_bcc` setting, which get a hidden copy). Nothing is sent or published, but an invoice without a share token
+customer), `missing_fields` (the labels of the required [custom fields](./custom-fields.md#values) that
+are empty) and `global_bcc` (the addresses of the `email_bcc` setting, which get a hidden copy). Nothing is sent or published, but an invoice without a share token
 gets one, so the text carries the link the email will have.
 
 ## Download PDF
@@ -1026,7 +1033,7 @@ POST /api/v1/invoices/import/backup/preview   (multipart, field "backup", option
 POST /api/v1/invoices/import/backup
 ```
 
-Both take the backup zip (up to 100 MB) that Crater or InvoiceShelf makes under Settings → Backup. The preview runs the whole import in a transaction and rolls it back, then returns what it found: `source` (app, version, database), `companies`, and when the backup holds more than one company and no `company_id` was sent, `needs_company: true`. With a company it also returns `counts` (backup and Inkvoice), `totals` per currency, `differences`, `warnings`, `will_create`, `existing`, `refusal` and `can_import`.
+Both take the backup zip (up to 100 MB) that Crater or InvoiceShelf makes under Settings → Backup. The preview runs the whole import in a transaction and rolls it back, then returns what it found: `source` (app, version, database), `companies`, and when the backup holds more than one company and no `company_id` was sent, `needs_company: true`. With a company it also returns `counts` (backup and Inkvoice), `totals` per currency, `differences`, `warnings`, `will_create` (`custom_fields` among them, the number of fields it makes), `existing`, `refusal` and `can_import`.
 
 The import does the same and keeps the result. It answers `409 IMPORT_DIFFERS` when a company must be picked or a row would differ, `400 BACKUP_UNREADABLE` when the zip is not a backup it can read, `413 BACKUP_TOO_LARGE` when the zip is over the limit and `413 BACKUP_DATABASE_TOO_LARGE` when its database unpacks to more than 512 MB; nothing is saved then. An invoice that is past due is `overdue` from the start, without an `invoice.overdue` webhook.
 

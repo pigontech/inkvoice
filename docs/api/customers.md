@@ -54,6 +54,9 @@ POST /api/v1/customers
 }
 ```
 
+`custom_fields` takes the values of your [custom fields](./custom-fields.md#values), such as
+`{ "supplier_number": "V-4711" }`.
+
 ## Get Customer
 
 ```

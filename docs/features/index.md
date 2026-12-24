@@ -9,6 +9,7 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 - **[Customers](/features/customers)** — Manage your client directory with contact details and tax IDs
 - **[Products](/features/products)** — Maintain a catalog of products and services with pricing, categories, and units
 - **[Tags](/features/tags)** — Free-form tags on invoices and customers with list filtering
+- **[Custom Fields](/features/custom-fields)**: Fields of your own on customers, documents and lines, printed where you want them
 
 ## Billing
 
