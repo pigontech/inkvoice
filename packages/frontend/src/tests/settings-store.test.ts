@@ -3,7 +3,7 @@
 // without a due date (#85).
 
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { pageGate } from "@/lib/page-gate";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -92,6 +92,24 @@ describe("the first page", () => {
     signInAs("Owner", "Viewer");
     await read();
     expect(gate()).toBe("page");
+  });
+
+  test("a server that doesn't answer is no reason to sign in again", async () => {
+    const before = globalThis.window;
+    globalThis.window = { location: { pathname: "/invoices" } } as typeof globalThis.window;
+    const me = spyOn(api, "getMe");
+    for (const [err, shows] of [
+      [new TypeError("Failed to fetch"), "failed"],
+      [new ApiError("Request failed", 502), "failed"],
+      [new ApiError("Unauthorized", 401), "sign-in"],
+      [new ApiError("Not available", 503), "sign-in"],
+    ] as const) {
+      me.mockRejectedValue(err);
+      await useAuthStore.getState().checkAuth();
+      expect(gate()).toBe(shows);
+    }
+    me.mockRestore();
+    globalThis.window = before;
   });
 
   test("a later read that fails keeps what is there", async () => {

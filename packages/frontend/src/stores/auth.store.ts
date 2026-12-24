@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { api, setAuthToken, setOnUnauthorized } from "@/api/client";
+import { ApiError, api, setAuthToken, setOnUnauthorized } from "@/api/client";
 import { hasUnsavedChanges } from "@/hooks/use-unsaved-changes";
 
 interface User {
@@ -23,6 +23,8 @@ interface AuthState {
   user: User | null;
   token: string | null;
   isLoading: boolean;
+  /** Nothing answered when the app asked who is signed in. */
+  unreachable: boolean;
   /**
    * The session ended while there was something to lose. `user` and the page
    * stay as they are, and the sign-in page opens over them (SignInAgain).
@@ -71,6 +73,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       user: goOn ? before : user,
       token,
       isLoading: false,
+      unreachable: false,
       signInAgain: false,
       pagesKey: signInAgain && !goOn ? pagesKey + 1 : pagesKey,
     });
@@ -80,6 +83,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     user: null,
     token: null,
     isLoading: true,
+    unreachable: false,
     signInAgain: false,
     pagesKey: 0,
 
@@ -123,10 +127,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
       try {
         const res = await api.getMe();
         set({ user: res.data, isLoading: false });
-      } catch {
+      } catch (err) {
+        // A proxy answers without a message of the app.
+        const unreachable =
+          !(err instanceof ApiError) ||
+          ((err.status === 502 || err.status === 503) && err.message === "Request failed");
         // A handed-off token the server refused must not ride on later calls.
         setAuthToken(null);
-        set({ user: null, token: null, isLoading: false });
+        set({ user: null, token: null, isLoading: false, unreachable });
       }
     },
 
