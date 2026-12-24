@@ -154,7 +154,7 @@ export const MONEY_MOVED = `
   LEFT JOIN customers c ON i.customer_id = c.id
   WHERE i.deleted_at IS NULL AND i.type IS NOT 'credit_note' AND p.method IS NOT 'credit'
   UNION ALL
-  SELECT 'refund', i.refunded_on, -i.refunded_amount, NULL, NULL, NULL,
+  SELECT 'refund', i.refunded_on, -i.refunded_amount, i.refund_method, NULL, NULL,
          i.invoice_number, i.currency, COALESCE(i.exchange_rate, 1), c.name
   FROM invoices i
   LEFT JOIN customers c ON i.customer_id = c.id

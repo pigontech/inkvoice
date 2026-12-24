@@ -824,18 +824,19 @@ invoices.delete("/:id/dispute", requirePermission("invoices", "update"), (c) => 
 
 const markPaidSchema = z.object({
   send_confirmation: sendConfirmation,
-  // The day the money for a credit note went back to the customer.
+  // The day the money for a credit note went back to the customer, and how.
   refunded_on: z.iso.date().optional(),
+  refund_method: z.enum(["bank_transfer", "cash", "card", "check", "other"]).optional(),
 });
 
 invoices.post("/:id/mark-paid", requirePermission("invoices", "update"), async (c) => {
   // The body is optional.
   const body = await c.req.json().catch(() => null);
-  const { send_confirmation, refunded_on } = markPaidSchema.parse(body ?? {});
+  const { send_confirmation, refunded_on, refund_method } = markPaidSchema.parse(body ?? {});
   if (!maySendConfirmation(c, send_confirmation)) {
     return c.json({ success: false, error: "Forbidden" }, 403);
   }
-  const paid = invoiceService.settleInvoice(c.req.param("id"), refunded_on);
+  const paid = invoiceService.settleInvoice(c.req.param("id"), refunded_on, refund_method);
   if (!paid) {
     return c.json({ success: false, error: "Invoice not found or cannot be marked paid" }, 404);
   }

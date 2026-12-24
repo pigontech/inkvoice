@@ -249,14 +249,14 @@ it goes:
 
 - **Used on another invoice**: record a payment there with the method **Credit**.
 - **Paid back**: send the money, then open the credit note and click **Mark as refunded**. The dialog
-  names the amount and asks for the day. Inkvoice sends no money itself.
+  names the amount and asks for the day and the method. Inkvoice sends no money itself.
 
 The amount is what the customer can still get for this credit note: its total, but not more than
 what the invoice was paid too much, nor than the credit the customer has left. An
 [early-payment discount](#early-payment-discount-skonto) was never paid, so it is no credit: when an
 invoice of 100 was settled with 98 and is credited in full, 98 goes back.
 
-After it, the credit note is **Paid** and says how much went back and when. The refund is on the
+After it, the credit note is **Paid** and says how much went back, when and how. The refund is on the
 [account statement](/features/customers#account-statements), comes off the revenue of the customer
 and is in the [files for your accountant](/features/accounting-export).
 

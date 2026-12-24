@@ -284,11 +284,11 @@ marked as [disputed](#dispute), or `null`, and `dispute_note` the note. The list
 public invoice does not.
 
 A credit note has the invoice it corrects as `reference_invoice_id` and `reference_invoice_number`.
-`refunded_amount` is what went back to the customer for it, in its currency, and `refunded_on` the day,
-or `0` and `null`. `refundable_amount` is what [marking it as paid](#mark-as-paid) would record now: its
+`refunded_amount` is what went back to the customer for it, in its currency, `refunded_on` the day
+and `refund_method` how, or `0` and `null`. `refundable_amount` is what [marking it as paid](#mark-as-paid) would record now: its
 total, but not more than what its invoice has too much and its other credit notes did not pay back, nor
-than the credit the customer has left. All three are `0` or `null` on an invoice. The list has the first
-two, the public invoice has none of them.
+than the credit the customer has left. They are `0` or `null` on an invoice. The list has
+all but `refundable_amount`, the public invoice has none of them.
 
 Each line has `taxes`: every tax it carries, as `{ tax_id, tax_name, tax_rate,
 tax_amount }`. That is one entry for a line with one tax, one per tax for a
@@ -473,8 +473,11 @@ On a credit note this says that the money went back to the customer. No payment 
 `refundable_amount` becomes the `refunded_amount`, with today's date or the one in the body:
 
 ```json
-{ "refunded_on": "2026-01-22" }
+{ "refunded_on": "2026-01-22", "refund_method": "bank_transfer" }
 ```
+
+`refund_method` is `bank_transfer`, `cash`, `card`, `check` or `other`, and `null` on the credit note when it
+is left out.
 
 `refunded_on` is refused with `400` when it is in the future, before the credit note's own date, or a
 day on which the customer had less credit than what goes back, and on an invoice. With nothing to pay

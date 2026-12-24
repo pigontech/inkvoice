@@ -220,6 +220,7 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
     dispute_note: _disputeNote,
     refunded_amount: _refundedAmount,
     refunded_on: _refundedOn,
+    refund_method: _refundMethod,
     refundable_amount: _refundableAmount,
     exchange_rate: _exchangeRate,
     custom_fields: _customFields,

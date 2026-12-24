@@ -396,7 +396,7 @@ export function deletePayment(
   // A credit note can have payments from before refunds were kept. Without
   // them it is open again, and nothing went back.
   db.run(
-    `UPDATE invoices SET refunded_amount = 0, refunded_on = NULL
+    `UPDATE invoices SET refunded_amount = 0, refunded_on = NULL, refund_method = NULL
      WHERE id = ? AND type = 'credit_note' AND status = 'sent'`,
     [payment.invoice_id],
   );

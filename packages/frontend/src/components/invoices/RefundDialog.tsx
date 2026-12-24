@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { PaymentMethodField } from "@/components/invoices/PaymentMethodField";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
@@ -33,17 +34,19 @@ interface Props {
   onSuccess: () => void;
 }
 
-/** Marks a credit note as paid once its money went back to the customer, with the day it did. */
+/** Marks a credit note as paid once its money went back to the customer, with the day it did and how. */
 export function RefundDialog({ open, onOpenChange, creditNote, onSuccess }: Props) {
   const { t } = useTranslation();
   const [date, setDate] = useState(todayIso());
+  const [method, setMethod] = useState("bank_transfer");
   const [saving, setSaving] = useState(false);
-  const { dirty, markSaved } = useDirty({ date });
+  const { dirty, markSaved } = useDirty({ date, method });
 
   useEffect(() => {
     if (open) {
-      const initial = { date: todayIso() };
+      const initial = { date: todayIso(), method: "bank_transfer" };
       setDate(initial.date);
+      setMethod(initial.method);
       markSaved(initial);
     }
   }, [open, markSaved]);
@@ -51,7 +54,7 @@ export function RefundDialog({ open, onOpenChange, creditNote, onSuccess }: Prop
   const handleSubmit = async () => {
     setSaving(true);
     try {
-      await api.markRefunded(creditNote.id, date);
+      await api.markRefunded(creditNote.id, date, method);
       toast.success(t("refund.toast", { number: creditNote.invoice_number }));
       onOpenChange(false);
       onSuccess();
@@ -74,7 +77,7 @@ export function RefundDialog({ open, onOpenChange, creditNote, onSuccess }: Prop
             })}
           </DialogDescription>
         </DialogHeader>
-        <div className="py-2">
+        <div className="space-y-4 py-2">
           <FormField label={t("refund.date")}>
             <DatePicker
               value={date}
@@ -84,6 +87,7 @@ export function RefundDialog({ open, onOpenChange, creditNote, onSuccess }: Prop
               onChange={setDate}
             />
           </FormField>
+          <PaymentMethodField value={method} onChange={setMethod} withoutCredit />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>

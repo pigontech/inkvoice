@@ -305,8 +305,8 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
-  test("migrations reach version 66", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(67);
+  test("migrations reach the latest version", () => {
+    expect(LATEST_MIGRATION_VERSION).toBe(68);
   });
 
   test("webhooks from before version 65 get a secret, and their deliveries are over", () => {

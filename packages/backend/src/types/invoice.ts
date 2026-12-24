@@ -77,6 +77,8 @@ export interface Invoice {
   /** On a credit note: what went back to the customer, and the day it did (ISO date). */
   refunded_amount: number;
   refunded_on: string | null;
+  /** How it went back, as payments have it. Null when nobody said it. */
+  refund_method: string | null;
   total: number;
   amount_paid: number;
   notes: string | null;

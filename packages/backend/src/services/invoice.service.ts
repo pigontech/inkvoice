@@ -1253,11 +1253,12 @@ export function markPaid(id: string): InvoiceWithItems | null {
 /**
  * Marks an invoice paid and also returns the payment recorded for what was
  * left open, which is null when nothing was. On a credit note it records what
- * went back to the customer instead, on a day that can be given.
+ * went back to the customer instead, on a day and in a way that can be given.
  */
 export function settleInvoice(
   id: string,
   refundedOn?: string,
+  refundMethod?: string,
 ): { invoice: InvoiceWithItems; payment: Payment | null } | null {
   const db = getDb();
   const existing = db
@@ -1266,8 +1267,8 @@ export function settleInvoice(
   if (existing?.status === "written_off") throw new HttpError(400, UNDO_WRITE_OFF_FIRST);
   if (!existing || !["sent", "partially_paid", "overdue"].includes(existing.status)) return null;
   const isCreditNote = existing.type === "credit_note";
-  if (refundedOn && !isCreditNote) {
-    throw new HttpError(400, "Only a credit note has a refund date");
+  if ((refundedOn || refundMethod) && !isCreditNote) {
+    throw new HttpError(400, "Only a credit note has a refund date and method");
   }
 
   // Record a payment for the remaining balance
@@ -1278,8 +1279,8 @@ export function settleInvoice(
       const refund = refundFor(existing, refundedOn);
       db.run(
         `UPDATE invoices SET status = 'paid', refunded_amount = ?, refunded_on = ?,
-           updated_at = datetime('now'), ${NO_DISPUTE} WHERE id = ?`,
-        [refund.amount, refund.day, id],
+           refund_method = ?, updated_at = datetime('now'), ${NO_DISPUTE} WHERE id = ?`,
+        [refund.amount, refund.day, (refund.amount && refundMethod) || null, id],
       );
     }).immediate();
   } else if (balance > 0) {
@@ -1314,7 +1315,7 @@ export function undoRefund(id: string, by: PaidBy): InvoiceWithItems {
 
   getDb().run(
     `UPDATE invoices SET status = 'sent', refunded_amount = 0, refunded_on = NULL,
-       updated_at = datetime('now') WHERE id = ?`,
+       refund_method = NULL, updated_at = datetime('now') WHERE id = ?`,
     [id],
   );
   logActivity({

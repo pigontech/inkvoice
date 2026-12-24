@@ -149,6 +149,23 @@ describe("marking a credit note as paid", () => {
     expect([available(), closing()]).toEqual([0, 0]);
   });
 
+  test("how it goes back is kept until the refund is undone, and is in the files", async () => {
+    const note = credited();
+    const number = getInvoice(note)!.invoice_number;
+    for (const refund_method of ["credit", "paypal"]) {
+      expect((await markPaid(note, { refund_method })).status).toBe(400);
+    }
+    const paid = await markPaid(note, { refunded_on: "2026-03-12", refund_method: "card" });
+    expect(paid.data.refund_method).toBe("card");
+    const row = getPaymentExportRows({}).find((r) => r.invoice_number === number);
+    expect(row).toMatchObject({ kind: "refund", amount: -119, method: "card" });
+    await call("DELETE", `/invoices/${note}/refund`);
+    expect(getInvoice(note)!.refund_method).toBeNull();
+    await markPaid(note);
+    expect(getInvoice(note)!.refund_method).toBeNull();
+    expect((await markPaid(invoice("2026-03-01", 1), { refund_method: "card" })).status).toBe(400);
+  });
+
   test("nothing goes back when the invoice needed the credit note", async () => {
     const id = invoice("2026-03-01", 100);
     const note = credit(id, "2026-03-10");

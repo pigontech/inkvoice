@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
+import { PaymentMethodField } from "@/components/invoices/PaymentMethodField";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
@@ -11,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { useDirty } from "@/hooks/use-unsaved-changes";
@@ -212,16 +212,7 @@ export function RecordPaymentDialog({
               </span>
             </label>
           )}
-          <FormField label={t("record_payment.method")}>
-            <NativeSelect value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="bank_transfer">{t("record_payment.method_bank")}</option>
-              <option value="cash">{t("record_payment.method_cash")}</option>
-              <option value="card">{t("record_payment.method_card")}</option>
-              <option value="check">{t("record_payment.method_check")}</option>
-              <option value="credit">{t("record_payment.method_credit")}</option>
-              <option value="other">{t("record_payment.method_other")}</option>
-            </NativeSelect>
-          </FormField>
+          <PaymentMethodField value={method} onChange={setMethod} />
           <FormField label={t("record_payment.reference")}>
             <Input
               value={reference}

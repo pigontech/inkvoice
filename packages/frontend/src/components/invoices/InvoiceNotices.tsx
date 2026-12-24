@@ -2,6 +2,7 @@ import { CircleMinus, MessageCircleWarning, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
+import { paymentMethodName } from "@/lib/payment-methods";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { WriteOffKind } from "@/lib/write-off";
 
@@ -13,6 +14,7 @@ interface Props {
     dispute_note: string | null;
     refunded_amount: number;
     refunded_on: string | null;
+    refund_method: string | null;
   };
   /** Left out when the user may not undo it. */
   onUndoWriteOff?: () => void;
@@ -29,6 +31,7 @@ interface Props {
 export function InvoiceNotices({ invoice, onUndoWriteOff, onRemoveDispute, onUndoRefund }: Props) {
   const { t } = useTranslation();
   const writeOff = invoice.write_off;
+  const refundMethod = paymentMethodName(invoice.refund_method);
   return (
     <>
       {writeOff && (
@@ -66,6 +69,7 @@ export function InvoiceNotices({ invoice, onUndoWriteOff, onRemoveDispute, onUnd
             amount: formatCurrency(invoice.refunded_amount, invoice.currency),
             date: formatDate(invoice.refunded_on),
           })}
+          {refundMethod && ` · ${t(refundMethod)}`}
         </Notice>
       )}
     </>

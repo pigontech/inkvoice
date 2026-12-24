@@ -2001,6 +2001,14 @@ export const MIGRATIONS: Migration[] = [
     // scheduler adds late fees (late-fee.service.ts).
     up: () => {},
   },
+  {
+    version: 68,
+    name: "refund_method",
+    up: (db) => {
+      // How the money for a credit note went back. NULL where nobody was asked.
+      addColumnIfMissing(db, "invoices", "refund_method", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
