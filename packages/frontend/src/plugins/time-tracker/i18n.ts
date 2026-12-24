@@ -97,7 +97,7 @@ registerTranslations("en", {
     week_hint:
       "Type 1.5, 1:30 or 90m. The arrow keys and Enter move between the cells, Shift+Enter opens the entries of a cell.",
     week_entries: "Entries: {{count}}",
-    week_total: "This week",
+    week_total: "Week total",
     week_over_day: "A day has 24 hours",
     week_saving: "Saving…",
     week_saved: "Everything is saved",
@@ -203,7 +203,7 @@ registerTranslations("tr", {
     week_hint:
       "1,5, 1:30 veya 90 dk yazın. Ok tuşları ve Enter hücreler arasında gezdirir, Shift+Enter bir hücrenin kayıtlarını açar.",
     week_entries: "Kayıt sayısı: {{count}}",
-    week_total: "Bu hafta",
+    week_total: "Hafta toplamı",
     week_over_day: "Bir gün 24 saattir",
     week_saving: "Kaydediliyor…",
     week_saved: "Her şey kaydedildi",
@@ -312,7 +312,7 @@ registerTranslations("de", {
     week_hint:
       "Geben Sie 1,5, 1:30 oder 90m ein. Mit den Pfeiltasten und Enter wechseln Sie die Zelle, Umschalt+Enter öffnet die Einträge einer Zelle.",
     week_entries: "Einträge: {{count}}",
-    week_total: "Diese Woche",
+    week_total: "Woche gesamt",
     week_over_day: "Ein Tag hat 24 Stunden",
     week_saving: "Wird gespeichert…",
     week_saved: "Alles gespeichert",
@@ -420,7 +420,7 @@ registerTranslations("es", {
     week_hint:
       "Escriba 1,5, 1:30 o 90m. Las flechas e Intro cambian de celda, Mayús+Intro abre los registros de una celda.",
     week_entries: "Registros: {{count}}",
-    week_total: "Esta semana",
+    week_total: "Total de la semana",
     week_over_day: "Un día tiene 24 horas",
     week_saving: "Guardando…",
     week_saved: "Todo está guardado",
@@ -528,7 +528,7 @@ registerTranslations("fr", {
     week_hint:
       "Saisissez 1,5, 1:30 ou 90m. Les flèches et Entrée changent de cellule, Maj+Entrée ouvre les entrées d'une cellule.",
     week_entries: "Entrées : {{count}}",
-    week_total: "Cette semaine",
+    week_total: "Total de la semaine",
     week_over_day: "Une journée compte 24 heures",
     week_saving: "Enregistrement…",
     week_saved: "Tout est enregistré",
