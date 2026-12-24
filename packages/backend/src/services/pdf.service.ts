@@ -29,6 +29,7 @@ import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { countryCode } from "../utils/tax-name";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
+import { BUILTIN_TEMPLATES, readTemplateFile } from "./builtin-templates";
 import { documentFields, httpUrl, listCustomFields } from "./custom-fields.service";
 import { textHtml } from "./document-text";
 import {
@@ -949,11 +950,14 @@ export function renderQuoteHtml(quoteId: string, optionIds?: string[]): string |
   const context = buildQuoteContext(quoteId, optionIds);
   const template = quote && templateFor(quote);
   if (!context || !template) return null;
-  if (context.is_proforma && !template.html_content.includes("not_an_invoice")) {
-    return renderDocument(...proformaInOwnTemplate(template.html_content, context));
+  const html = template.html_content;
+  if (!context.is_proforma || html.includes("not_an_invoice")) return renderDocument(html, context);
+  // With a title of its own, such as "Invoice", it would call the pro forma that.
+  if (!/document_title|labels\.title/.test(html)) {
+    const { file } = BUILTIN_TEMPLATES.find(({ isDefault }) => isDefault)!;
+    return renderDocument(readTemplateFile(file), context);
   }
-
-  return renderDocument(template.html_content, context);
+  return renderDocument(...proformaInOwnTemplate(html, context));
 }
 
 /**

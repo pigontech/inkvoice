@@ -444,7 +444,7 @@ const LABELS: Record<string, string> = {
   title: "Invoice, Credit note, Quote or Pro forma invoice",
   number: "No.",
   not_an_e_document: "Only on Turkish invoices from Türkiye: not an e-Fatura",
-  not_an_invoice: "Only on a pro forma invoice: that it is not a tax invoice",
+  not_an_invoice: "Only on a pro forma invoice: that it is not a VAT or tax invoice",
   tax_on_invoice: "Only on a pro forma invoice without tax rows: that the total includes tax",
   issued: "Issued",
   issue_date: "Invoice date, Credit note date or Quote date",

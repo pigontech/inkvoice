@@ -691,7 +691,7 @@ describe("the paper", () => {
     );
 
   test("says in every language and template what it is, once", () => {
-    updateSettings({ company_country: "FR" });
+    updateSettings({ company_country: "GB" });
     expect(papers()).toHaveLength(25);
     for (const { locale, template } of papers()) {
       const words = DOCUMENT_WORDS[locale];
@@ -718,7 +718,14 @@ describe("the paper", () => {
     "AT",
     "CH",
     "LI",
-  ])("of a business in %s leaves the tax to the invoice", (company_country) => {
+    "NL",
+    "FR",
+    "ES",
+    "Griechenland",
+    // Nobody knows where it is.
+    "",
+    "Atlantis",
+  ])("of a business in '%s' leaves the tax to the invoice", (company_country) => {
     updateSettings({ company_country });
     for (const { locale, template } of papers()) {
       const words = DOCUMENT_WORDS[locale];
@@ -739,6 +746,15 @@ describe("the paper", () => {
     // A quote of the same business has them, as before.
     const quote = newQuote({ items: [line("Website", 400, { tax_rate: 17.5 })] });
     expect(text(renderQuoteHtml(quote.id)!)).toMatch(/17[.,]5\s?%/);
+  });
+
+  test.each(["GB", "TR", "US", "CA"])("of a business in %s shows it", (company_country) => {
+    updateSettings({ company_country });
+    const { id } = newProforma({ items: [line("Website", 400, { tax_rate: 17.5 })] });
+    const paper = text(renderQuoteHtml(id)!);
+    expect(paper).toMatch(/17[.,]5\s?%/);
+    expect(paper).toMatch(/(?<![\d.,])70[.,]00/);
+    expect(paper).not.toContain(DOCUMENT_WORDS.en.tax_on_invoice);
   });
 
   test("the table of the lines has no empty column where the tax would be", () => {
@@ -762,7 +778,7 @@ describe("the paper", () => {
       );
     for (const { template } of papers().filter(({ locale }) => locale === "en")) {
       const { id } = newProforma({ template_id: template.id, items });
-      updateSettings({ company_country: "FR" });
+      updateSettings({ company_country: "GB" });
       const all = columns(renderQuoteHtml(id)!);
       updateSettings({ company_country: "DE" });
       const fewer = columns(renderQuoteHtml(id)!);
@@ -808,14 +824,12 @@ describe("the paper", () => {
       createTemplate({ name: `Own ${Math.random()}`, html_content }).id;
     const { not_an_invoice, tax_on_invoice } = DOCUMENT_WORDS.en;
 
+    const builtinOf071 = (name: string) =>
+      readFileSync(join(import.meta.dir, "fixtures", `template-${name}-v0.7.1.mustache`), "utf8");
+
     test("both sentences are in front of the notes", () => {
       updateSettings({ company_country: "DE" });
-      const template_id = ownTemplate(
-        readFileSync(
-          join(import.meta.dir, "fixtures", "template-inkvoice-v0.7.1.mustache"),
-          "utf8",
-        ),
-      );
+      const template_id = ownTemplate(builtinOf071("inkvoice"));
       for (const notes of [undefined, "Thank you"]) {
         const items = [line("Website", 1000, { tax_rate: 17.5 })];
         const paper = text(renderQuoteHtml(newProforma({ template_id, notes, items }).id)!);
@@ -827,14 +841,34 @@ describe("the paper", () => {
     test("they are at the end where it prints no notes, and no % is left alone", () => {
       updateSettings({ company_country: "DE" });
       const template_id = ownTemplate(
-        "<html><body>{{#lines}}<p>{{description}} [{{tax_rate}}%]</p>{{/lines}}</body></html>",
+        "<html><body>{{document_title}}{{#lines}}<p>{{description}} [{{tax_rate}}%]</p>{{/lines}}</body></html>",
       );
       const paper = renderQuoteHtml(newProforma({ template_id }).id)!;
       expect(text(paper)).toContain(`Website [] ${not_an_invoice} ${tax_on_invoice}`);
       expect(text(paper)).toContain("IBAN: DE89 3704 0044 0532 0130 00");
       expect(paper).toEndWith("</body></html>");
       // A quote in it stays as it was.
-      expect(text(renderQuoteHtml(newQuote({ template_id }).id)!).trim()).toBe("Website [20%]");
+      expect(text(renderQuoteHtml(newQuote({ template_id }).id)!).trim()).toBe(
+        "Quote Website [20%]",
+      );
+    });
+
+    test.each([
+      "editorial",
+      "din5008",
+    ])("%s from 0.7.1, with its title typed in, is not used for it", (name) => {
+      updateSettings({ company_country: "DE" });
+      const template_id = ownTemplate(builtinOf071(name));
+      const { id: inkvoice } = listTemplates().find((template) => template.name === "Inkvoice")!;
+      const printed = (id: string) =>
+        renderQuoteHtml(id)!.replace(/PRO-\d+-\d+|;base64,[^"]+/g, "");
+      const paper = printed(newProforma({ template_id }).id);
+      expect(paper).toBe(printed(newProforma({ template_id: inkvoice }).id));
+      expect(text(paper)).toContain(not_an_invoice);
+      // For a quote it is.
+      const quote = renderQuoteHtml(newQuote({ template_id }).id)!;
+      expect(text(quote)).toContain(name === "editorial" ? "Invoice" : "Angebot");
+      expect(quote).not.toContain(not_an_invoice);
     });
   });
 });

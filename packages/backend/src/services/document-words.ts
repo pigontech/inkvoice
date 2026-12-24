@@ -1,9 +1,11 @@
 import type { DiscountOffer, Invoice } from "../types/invoice";
+import { countryCode as codeOfCountry } from "../utils/country";
 import { formatCurrency, formatNumber } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import {
   countryCode,
   type DocumentLanguage,
+  EU,
   type TaxedBusiness,
   taxIdName,
   taxName,
@@ -143,7 +145,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     option_chosen: "Optional, chosen",
     option_not_chosen: "Optional, not chosen",
     with_all_options: "With all options: {total}",
-    not_an_invoice: "This is a pro forma invoice, not a tax invoice.",
+    not_an_invoice: "This is a pro forma invoice, not a VAT or tax invoice.",
     tax_on_invoice: "The total includes tax. The invoice will show it separately.",
     registration: "{name} No.",
     amounts_in: "All amounts in {currency}",
@@ -327,8 +329,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     option_chosen: "Optional, gewählt",
     option_not_chosen: "Optional, nicht gewählt",
     with_all_options: "Mit allen Optionen: {total}",
-    not_an_invoice:
-      "Dies ist eine Proforma-Rechnung und keine Rechnung im umsatzsteuerlichen Sinn.",
+    not_an_invoice: "Dies ist eine Proforma-Rechnung und keine Rechnung im steuerlichen Sinn.",
     tax_on_invoice:
       "Im Gesamtbetrag ist die Steuer enthalten. Erst die Rechnung weist sie gesondert aus.",
     registration: "{name}-Nr.",
@@ -422,7 +423,8 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     option_chosen: "Opcional, elegido",
     option_not_chosen: "Opcional, no elegido",
     with_all_options: "Con todas las opciones: {total}",
-    not_an_invoice: "Este documento es una factura proforma y no sustituye a la factura.",
+    not_an_invoice:
+      "Este documento es una factura proforma sin validez fiscal y no sustituye a la factura.",
     tax_on_invoice: "El total incluye impuestos. La factura los mostrará por separado.",
     registration: "N.º de {name}",
     amounts_in: "Todos los importes en {currency}",
@@ -784,11 +786,16 @@ export function documentTexts(document: {
 }
 
 /** Where who shows VAT on a paper that asks for payment can owe it, invoice or not. */
-const TAX_ONLY_ON_INVOICES = ["DE", "AT", "CH", "LI"];
+const TAX_ONLY_ON_INVOICES = new Set(`${EU} EL CH LI`.split(" "));
 
-/** Whether a pro forma invoice of a business there leaves the rates and amounts of tax to the invoice. */
-export const hidesTax = (country: string | null | undefined): boolean =>
-  TAX_ONLY_ON_INVOICES.includes(countryCode(country) ?? "");
+/**
+ * Whether a pro forma invoice of a business there leaves the rates and amounts
+ * of tax to the invoice. So does one of a business that hasn't said where it is.
+ */
+export const hidesTax = (country: string | null | undefined): boolean => {
+  const code = codeOfCountry(country ?? "");
+  return !code || TAX_ONLY_ON_INVOICES.has(code);
+};
 
 /** How a document writes its amounts, its dates and a plain number. */
 export interface Formats {

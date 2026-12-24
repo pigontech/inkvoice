@@ -6,7 +6,8 @@
 
 export type DocumentLanguage = "en" | "tr" | "de" | "es" | "fr";
 
-const EU = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE";
+export const EU =
+  "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE";
 
 /** Countries that number their VAT payers with a VAT ID, which starts with their code. */
 const VAT_ID_COUNTRIES = new Set(`${EU} GB CH LI NO`.split(" "));
