@@ -226,7 +226,9 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     qty: data.before_0_8
       ? fmtQty(it.quantity)
       : formatQuantity(it.quantity, numberFormat, localeOverride),
-    price: formatUnitPrice(it, !!data.prices_include_tax, currency, numberFormat, localeOverride),
+    price: data.before_0_8
+      ? money(it.unit_price)
+      : formatUnitPrice(it, !!data.prices_include_tax, currency, numberFormat, localeOverride),
     total: money(it.line_total),
   }));
 

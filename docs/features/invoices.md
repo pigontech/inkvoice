@@ -97,6 +97,7 @@ Totals are calculated automatically: a line's amount is quantity × unit price, 
 worked out once per tax rate, on the total of the lines with that rate after the discount.
 
 A unit price shows the decimals it has, on the invoice page and on the PDF: 1,000 × 0.025 = 25.00.
+The PDF of an invoice you sent before version 0.8.0 keeps the cents it went out with (0.03).
 One that was worked out and has more than six, such as a third of 100, shows as few as still give
 the line's amount. With **Prices include tax**, the net unit prices on the PDF are rounded to cents.
 

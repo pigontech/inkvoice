@@ -1,5 +1,6 @@
-// A quantity on the paper has the decimal mark of the amounts next to it. It
-// used to be 6.5 in every language, and what went out like that stays so.
+// A quantity on the paper has the decimal mark of the amounts next to it, and a
+// unit price the decimals it has. They used to be 6.5 in every language and
+// cents, and what went out like that stays so.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
@@ -9,7 +10,7 @@ import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
 import { createInvoice, markSent } from "../services/invoice.service";
 import { renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
-import { createQuote } from "../services/quote.service";
+import { createQuote, publishQuote } from "../services/quote.service";
 import { createTemplate } from "../services/template.service";
 import { formatQuantity } from "../utils/currency";
 import { resetEnvCache } from "../utils/env";
@@ -97,5 +98,41 @@ describe("a quantity on the paper", () => {
     expect(formatQuantity(0.33333, "1.000,00")).toBe("0,33333");
     expect(formatQuantity(-1500, "1.000,00")).toBe("-1.500");
     expect(formatQuantity(3, "1,000.00")).toBe("3");
+  });
+});
+
+describe("a unit price on the paper", () => {
+  const priced = () => ({
+    ...document("de"),
+    currency: "EUR",
+    items: [
+      { description: "Requests", quantity: 1000, unit_price: 0.025 },
+      { description: "A third", quantity: 1, unit_price: 33.333333 },
+    ],
+  });
+  const prices = (html: string | null) =>
+    cells(html).filter((cell) => /^(0,0|33,33333)/.test(cell) || cell === "33,33\u00a0€");
+
+  test("has its own decimals, and cents on what went out before 0.8.0", () => {
+    for (const { id: template_id, name } of templates()) {
+      const invoice = createInvoice({ ...priced(), template_id }).id;
+      const quote = createQuote({ ...priced(), template_id }).id;
+      const printed = () => [
+        name,
+        prices(renderInvoiceHtml(invoice)).slice(0, 2),
+        prices(renderQuoteHtml(quote)).slice(0, 2),
+      ];
+      const own = ["0,025\u00a0€", "33,333333\u00a0€"];
+      expect(printed()).toEqual([name, own, own]);
+      markSent(invoice);
+      publishQuote(quote);
+      expect(printed()).toEqual([name, own, own]);
+
+      getDb().run("UPDATE invoices SET issued_locale = 'none' WHERE id = ?", [invoice]);
+      getDb().run("UPDATE quotes SET issued_locale = 'none' WHERE id = ?", [quote]);
+      // 0.025 rounds up, as it did in 0.7.1.
+      const cents = ["0,03\u00a0€", "33,33\u00a0€"];
+      expect(printed()).toEqual([name, cents, cents]);
+    }
   });
 });

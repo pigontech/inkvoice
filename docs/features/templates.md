@@ -69,7 +69,7 @@ Templates receive the full invoice data as Mustache variables:
 | `lines[].formatted_quantity` | Quantity, written like the amounts (`6,5` where they have a decimal comma) |
 | `lines[].quantity` | The same as a raw number, always with a decimal point |
 | `lines[].unit_price` | Unit price |
-| `lines[].formatted_unit_price` | The same with its currency and up to six decimals |
+| `lines[].formatted_unit_price` | The same with its currency and up to six decimals (cents on documents sent before 0.8.0) |
 | `lines[].line_total` | Line total |
 | `lines[].formatted_subtotal` | What a subtotal comes to |
 | `customer.name` | Customer name |

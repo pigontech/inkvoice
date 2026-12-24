@@ -352,6 +352,19 @@ function quantityPrinter(before?: string, numberFormat?: string, localeOverride?
     before ? String(quantity) : formatQuantity(quantity, numberFormat, localeOverride);
 }
 
+/** Writes unit prices with the decimals they have, on a document from before 0.8.0 with the usual ones of its currency. */
+function unitPricePrinter(
+  currency: string,
+  before?: string,
+  numberFormat?: string,
+  localeOverride?: string,
+) {
+  return (item: Parameters<typeof formatUnitPrice>[0], inclusive: boolean) =>
+    before
+      ? formatCurrency(item.unit_price, currency, numberFormat, localeOverride)
+      : formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride);
+}
+
 /** Prints lines that belong together: a subtotal adds up those above it. */
 function linePrinter(
   document: Pick<InvoiceWithItems | QuoteWithItems, "items" | "prices_include_tax" | "markdown">,
@@ -532,8 +545,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     locale,
     texts,
     money,
-    unitPrice: (item, inclusive) =>
-      formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride),
+    unitPrice: unitPricePrinter(currency, before, numberFormat, localeOverride),
     quantity: quantityPrinter(before, numberFormat, localeOverride),
   });
   const items = printLines(invoice.items);
@@ -802,8 +814,7 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
     locale,
     texts,
     money: (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
-    unitPrice: (item, inclusive) =>
-      formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride),
+    unitPrice: unitPricePrinter(currency, before, numberFormat, localeOverride),
     quantity: quantityPrinter(before, numberFormat, localeOverride),
   })(quote.items);
 

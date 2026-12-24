@@ -892,6 +892,12 @@ describe("hybrid PDF", () => {
     const from = runs.indexOf("8.000");
     expect(runs.slice(from, from + 3)).toEqual(["8.000", "0,0125 €", "100,00 €"]);
 
+    // One that went out before 0.8.0 keeps its cents.
+    const old = await buildEinvoicePdf({ data: { ...data, before_0_8: true }, facturXml });
+    const oldRuns = (await pdfTextRuns(old.pdfBytes)).map((run) => run.replace(/\s/g, " "));
+    expect(oldRuns).toContain("0,01 €");
+    expect(oldRuns).not.toContain("0,0125 €");
+
     const inclusive = invoice({
       prices_include_tax: true,
       items: [{ ...item, unit_price: 100.0084, line_total: 100.01 }],
