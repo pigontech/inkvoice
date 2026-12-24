@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CsvImportDialog } from "@/components/shared/CsvImportDialog";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
+import { FitAmount } from "@/components/shared/FitAmount";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { MoneyInput } from "@/components/shared/MoneyInput";
@@ -317,15 +318,16 @@ function SummaryStats({
   currency: string;
 }) {
   const { t } = useTranslation();
-  const cells = [
+  const amounts = [...totals.amounts].map(([own, amount]) => formatCurrency(amount, own));
+  const cells: { label: string; value: string | string[] }[] = [
     { label: t("time_tracker.stat_total"), value: formatDuration(totals.total) },
     { label: t("time_tracker.stat_billable"), value: formatDuration(totals.billable) },
     { label: t("time_tracker.stat_unbilled"), value: formatDuration(totals.unbilled) },
     {
       label: t("time_tracker.stat_unbilled_value"),
-      value:
-        [...totals.amounts].map(([own, amount]) => formatCurrency(amount, own)).join(" + ") ||
-        formatCurrency(0, currency),
+      value: amounts.length
+        ? amounts.map((amount, i) => (i < amounts.length - 1 ? `${amount} +` : amount))
+        : formatCurrency(0, currency),
     },
   ];
   return (
@@ -334,7 +336,9 @@ function SummaryStats({
         <Card key={c.label}>
           <CardContent className="pt-4">
             <div className="text-xs text-muted-foreground">{c.label}</div>
-            <div className="text-lg font-semibold tabular-nums">{c.value}</div>
+            <div className="text-lg font-semibold tabular-nums">
+              <FitAmount text={c.value} />
+            </div>
           </CardContent>
         </Card>
       ))}

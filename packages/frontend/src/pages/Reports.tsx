@@ -7,6 +7,7 @@ import { api } from "@/api/client";
 import { taxName } from "@/components/invoice-form/types";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
+import { FitAmount } from "@/components/shared/FitAmount";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -719,7 +720,7 @@ export default function Reports() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-xl font-bold tabular-nums">
-                    {formatCurrency(bucket.total, baseCurrency)}
+                    <FitAmount text={formatCurrency(bucket.total, baseCurrency)} />
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {plural("reports.invoices_count", bucket.count)}
@@ -800,7 +801,7 @@ export default function Reports() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-xl font-bold tabular-nums">
-                    {formatCurrency(total.amount, data.base_currency)}
+                    <FitAmount text={formatCurrency(total.amount, data.base_currency)} />
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {plural("reports.written_off_total_detail", total.count, {
@@ -1013,7 +1014,7 @@ export default function Reports() {
               </CardHeader>
               <CardContent>
                 <p className="text-xl font-bold tabular-nums">
-                  {formatCurrency(data.revenue ?? 0, data.base_currency)}
+                  <FitAmount text={formatCurrency(data.revenue ?? 0, data.base_currency)} />
                 </p>
               </CardContent>
             </Card>
@@ -1025,7 +1026,7 @@ export default function Reports() {
               </CardHeader>
               <CardContent>
                 <p className="text-xl font-bold tabular-nums">
-                  {formatCurrency(data.expenses ?? 0, data.base_currency)}
+                  <FitAmount text={formatCurrency(data.expenses ?? 0, data.base_currency)} />
                 </p>
               </CardContent>
             </Card>
@@ -1041,7 +1042,7 @@ export default function Reports() {
                     (data.net ?? 0) < 0 ? "text-destructive" : ""
                   }`}
                 >
-                  {formatCurrency(data.net ?? 0, data.base_currency)}
+                  <FitAmount text={formatCurrency(data.net ?? 0, data.base_currency)} />
                 </p>
               </CardContent>
             </Card>

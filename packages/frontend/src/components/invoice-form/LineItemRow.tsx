@@ -8,6 +8,7 @@ import {
   taxLabel,
 } from "@/components/invoice-form/types";
 import { CustomFieldInputs } from "@/components/shared/CustomFieldInputs";
+import { FitAmount } from "@/components/shared/FitAmount";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
@@ -23,7 +24,7 @@ import { formatCurrency } from "@/lib/utils";
  * holds the number and its unit, so it is wide enough for both.
  */
 export const LINE_GRID =
-  "grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_1.75rem] gap-x-2 gap-y-2 [grid-template-areas:'drag_item_item_remove'_'._qty_price_.'_'._tax_amount_.'] @min-[640px]/items:grid-cols-[1rem_minmax(0,1fr)_9.25rem_6rem_7rem_5.75rem_1.75rem] @min-[640px]/items:[grid-template-areas:'drag_item_qty_price_tax_amount_remove']";
+  "grid grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_1.75rem] gap-x-2 gap-y-2 [grid-template-areas:'drag_item_item_remove'_'._qty_price_.'_'._tax_amount_.'] @min-[640px]/items:grid-cols-[1rem_minmax(0,1fr)_9.25rem_6rem_7rem_6.5rem_1.75rem] @min-[640px]/items:[grid-template-areas:'drag_item_qty_price_tax_amount_remove']";
 
 export type LineField = "description" | "quantity" | "unit" | "unit_price" | "tax_id";
 
@@ -225,8 +226,11 @@ export function LineItemRow({
         <span className="mb-1 block text-xs text-muted-foreground @min-[640px]/items:sr-only">
           {t("invoice_form.col_amount")}
         </span>
-        <span className="flex h-8 items-center justify-end text-sm font-semibold tabular-nums">
-          {formatCurrency(item.quantity * item.unit_price, currency)}
+        <span className="block text-sm leading-8 font-semibold tabular-nums">
+          <FitAmount
+            text={formatCurrency(item.quantity * item.unit_price, currency)}
+            smallest={0.6875}
+          />
         </span>
       </div>
     </LineShell>

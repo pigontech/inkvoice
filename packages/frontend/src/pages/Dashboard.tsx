@@ -16,6 +16,7 @@ import { api } from "@/api/client";
 import { InvoiceNumber } from "@/components/invoices/InvoiceNumber";
 import { InvoiceAmount, InvoiceStatusCell } from "@/components/invoices/InvoiceStatus";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { FitAmount } from "@/components/shared/FitAmount";
 import { PageHeader, PageLinkAction } from "@/components/shared/ListPage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -138,13 +139,6 @@ function ChartTooltip({ active, payload, label, currency, names }: any) {
       </div>
     </div>
   );
-}
-
-/** Smaller letters for an amount that is too long for its tile. */
-function tileValueSize(value: string): string {
-  if (value.length > 17) return "text-sm @min-[66rem]:text-base";
-  if (value.length > 14) return "text-base @min-[66rem]:text-xl";
-  return "text-xl";
 }
 
 function Sparkline({ data }: { data: number[] }) {
@@ -524,13 +518,8 @@ export default function Dashboard() {
                 </>
               ) : (
                 <>
-                  <span
-                    className={cn(
-                      tileValueSize(tile.value),
-                      "leading-7 font-semibold tracking-tight tabular-nums",
-                    )}
-                  >
-                    {tile.value}
+                  <span className="text-xl leading-7 font-semibold tracking-tight tabular-nums">
+                    <FitAmount text={tile.value} />
                   </span>
                   <span className="flex flex-wrap items-baseline gap-x-1 text-xs leading-4">
                     <span
