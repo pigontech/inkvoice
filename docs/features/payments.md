@@ -147,7 +147,7 @@ The page of the invoice names the fee and the total by card above the **Pay by c
 When the form can't open, for example because a browser blocks it, the customer goes to Stripe's own page and pays without a fee. No fee is charged either:
 
 - on invoices in euros that offer [SEPA Direct Debit](#sepa-direct-debit)
-- for saved cards that [Auto-bill](#saved-cards-and-auto-billing) charges
+- for saved cards that [auto-bill](#saved-cards-and-auto-billing) charges
 - with PayPal
 
 While an invoice has a fee, its page doesn't offer to save the card.
@@ -156,7 +156,7 @@ While an invoice has a fee, its page doesn't offer to save the card.
 
 The fee is never part of the invoice, its total or its tax. The payment is recorded with the amount of the invoice, and the fee stands under it in the payment history. The thank-you page, the page of the paid invoice and the [payment confirmation](#payment-confirmations) show the customer both.
 
-- **Profit and loss** has the card fees in a column of their own and counts them in the net income, not in the revenue. What Stripe charges you is an expense that you enter yourself.
+- **Profit & loss** has the card fees in a column of their own and counts them in the net income, not in the revenue. What Stripe charges you is an expense that you enter yourself.
 - **Tax summary** does not include them. In New Zealand a note under it names their total: if what you sell has GST, the fee normally includes GST too, so add 3/23 of it to your GST return. In some US states, such as California and New York, the fee is taxed when the sale is taxed. The CRA says that a credit card fee has no GST/HST if it is shown and charged separately, as Inkvoice does. Ask your tax adviser, in Canada also about provincial sales tax.
 
 ### Refunds
@@ -178,7 +178,7 @@ When a customer pays several invoices with one transfer or cheque, tick the invo
 Inkvoice can email the customer when a payment arrives: what you received, when and how, and what is still open. It is off until you tick **Email customers when a payment arrives** under **Settings → Reminders**, and needs [outgoing email](/guide/configuration).
 
 - **Payments you record** start with the box **Email a confirmation to** ticked when the setting is on, and you can change it for each payment. The same box is in the **Mark paid** dialog of an invoice with something open, in **Mark paid** for several invoices and on the **Bank** page. It shows only when email is set up, the customer has an address and your role may send invoices.
-- **Online payments** and payments taken by **Auto-bill** follow the setting. A payment gets one automatic confirmation, even when Stripe or PayPal reports it twice.
+- **Online payments** and payments taken by auto-bill follow the setting. A payment gets one automatic confirmation, even when Stripe or PayPal reports it twice.
 - **Customer credit** used on an invoice is no money received, so the box starts unticked for it and nothing goes out on its own.
 
 The confirmation goes to the addresses the invoice goes to, in the language of the invoice, else of the customer, else of your **Region** setting, with a button that opens the invoice when it is published. The payment's reference and notes are yours and never in it. You can write your own subject and text under **Settings → Email → Email templates**.
@@ -187,7 +187,7 @@ Credit notes, an early-payment discount and earlier payments each get a line of 
 
 The payment history on the invoice shows under each payment when its confirmation went out and to whom, or why it didn't. The mail button next to a payment sends it, also a second time. An email that fails never undoes the payment. When three in a row fail while several invoices are marked paid at once, Inkvoice stops and leaves the rest for you to send by hand.
 
-It carries no attachment, with one exception: when Auto-bill charged an invoice that never went out by email, the confirmation brings the invoice. With **Auto-send** on too, that email goes out even while the setting is off (see [Recurring Invoices](./recurring.md#how-it-works)).
+It carries no attachment, with one exception: when auto-bill charged an invoice that never went out by email, the confirmation brings the invoice. With auto-send on too, that email goes out even while the setting is off (see [Recurring Invoices](./recurring.md#how-it-works)).
 
 Stripe can email its own receipt to customers (in the Stripe Dashboard, under the customer email settings). With both on, a customer who pays online gets two emails.
 
@@ -199,9 +199,9 @@ This is currently a Stripe-only capability, PayPal checkout does not support it.
 
 When a customer pays an invoice through Stripe Checkout, they see a "save this card" option alongside the consent text they are agreeing to. If they tick it, Inkvoice stores the card's display details (brand, last 4 digits, expiry) and a Stripe reference token, never the card number itself, for future charges. They can review and remove their saved cards at any time from their client portal (`/portal/:token`), and an admin can do the same from the customer's page in the admin app. Removing a card revokes it at Stripe as well as locally.
 
-A customer's saved card is what makes the **Auto-bill** toggle on a recurring invoice profile (see Recurring Invoices) usable: the toggle stays disabled until the selected customer has at least one saved card.
+A customer's saved card is what makes the switch **Charge the saved card automatically** (auto-bill) on a recurring invoice profile (see [Recurring Invoices](./recurring.md)) usable: it stays disabled until the selected customer has at least one saved card.
 
-Turning Stripe off under **Settings → Payments** (the same switch that hides the **Pay now** button and blocks the public pay endpoint) also stops auto-billing: a recurring profile with Auto-bill on is skipped rather than charged while the gateway is disabled, and the customer is emailed a payment link as if the charge had failed, exactly like a saved card that stops working.
+Turning Stripe off under **Settings → Payments** (the same switch that hides the **Pay now** button and blocks the public pay endpoint) also stops auto-billing: a recurring profile with auto-bill on is skipped rather than charged while the gateway is disabled, and the customer is emailed a payment link as if the charge had failed, exactly like a saved card that stops working.
 
 ### Retry schedule
 
@@ -225,7 +225,7 @@ Your Stripe webhook must also send `checkout.session.async_payment_succeeded`, `
 A debit takes about 5 business days to settle, so:
 
 - **The invoice is marked paid only when Stripe reports `payment_intent.succeeded`.** Until then the invoice shows **Payment processing**, the public invoice page tells the customer their payment is processing, and no second payment can be started for it.
-- **A saved mandate works like a saved card.** If the customer ticks the box to save their details, the mandate shows in the client portal as "SEPA Direct Debit, account ending 1234" and a recurring profile with **Auto-bill** on collects by direct debit. Each debit is shown as processing until it settles.
+- **A saved mandate works like a saved card.** If the customer ticks the box to save their details, the mandate shows in the client portal as "SEPA Direct Debit, account ending 1234" and a recurring profile with auto-bill on collects by direct debit. Each debit is shown as processing until it settles.
 - **A failed debit** (for example insufficient funds) leaves the invoice open. An auto-billed one is retried on the schedule above.
 - **A revoked mandate** (Stripe failure code `debit_not_authorized`, the customer cancelled the mandate at their bank) is never retried. Inkvoice forgets the mandate and emails the customer the invoice with a request to pay it and save their details again, which sets up a new mandate.
 

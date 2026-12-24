@@ -14,7 +14,7 @@ never see the E-Rechnung UI. Enable it under **Settings → E-invoicing**:
 
 - Shows the **E-invoices** panel on every invoice detail view
 - Adds the **E-invoices** inbox to the sidebar (`/einvoices`)
-- Shows the **E-Rechnung section** in the customer form
+- Shows the section **E-invoicing** in the customer form
 - Enables auto-attaching the e-invoice to sent invoice emails
 - The setting applies immediately after saving, no restart needed
 
@@ -103,7 +103,7 @@ In the customer form (visible when the module is enabled):
 
 1. Mark the invoice as sent (or send it): a draft has a placeholder number, so the panel waits
    until the invoice has its final number.
-2. Open the invoice → **E-invoices (E-Rechnung)** panel → **Create**.
+2. Open the invoice → **E-invoices** panel → **Create**.
 3. The invoice is checked against the EN 16931 rules (and the XRechnung rules for XRechnung);
    the XML (and hybrid PDF for ZUGFeRD) is generated and stored as an immutable revision.
 4. Download the XML or hybrid PDF from the panel.

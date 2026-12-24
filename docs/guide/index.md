@@ -11,6 +11,10 @@ Most invoicing tools are either SaaS platforms that charge per invoice or self-h
 - **Modern stack** — React 19, Tailwind CSS, shadcn/ui — a clean UI without the bloat
 - **Full featured** — Invoices, quotes, recurring billing, PDF generation, Stripe & PayPal payments, reports
 
+## Coming from another app?
+
+Inkvoice reads the backup of [Invoice Ninja](/guide/migrate-from-invoice-ninja), [Crater](/guide/migrate-from-crater) and [InvoiceShelf](/guide/migrate-from-invoiceshelf), and the CSV files of [Harvest](/guide/migrate-from-harvest) and [FreshBooks](/guide/migrate-from-freshbooks). There are guides for [InvoicePlane](/guide/migrate-from-invoiceplane) and [Akaunting](/guide/migrate-from-akaunting) too.
+
 ## Tech Stack
 
 | Layer | Technology |

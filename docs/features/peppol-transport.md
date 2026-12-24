@@ -72,8 +72,8 @@ sandbox's test receiver: scheme `0208`, identifier `1234567894`.
 
 ## Customer addressing
 
-Each customer stores a receiver identifier under **Customers → E-Rechnung**
-(`einvoice_receiver_scheme` + `einvoice_receiver_id`). The customer form has a
+Each customer stores a receiver identifier in the customer's form,
+section **E-invoicing** (`einvoice_receiver_scheme` + `einvoice_receiver_id`). It has a
 **Check PEPPOL** button that looks the participant up on the network and caches
 the result (24 h TTL). The invoice form warns inline when the selected customer
 was last checked as unreachable.

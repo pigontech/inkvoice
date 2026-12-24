@@ -98,7 +98,7 @@ Invoices and credit notes share one list of numbers in Inkvoice, so give credit 
 Recurring invoices and expenses are imported **paused**, so nobody gets an invoice from both apps. When you stop using Invoice Ninja:
 
 1. Stop the recurring invoices there.
-2. Open **Recurring** in Inkvoice, check each schedule and resume it. Turn **Auto-send** back on where you want it. Do the same for the recurring **Expenses**.
+2. Open **Recurring** in Inkvoice, check each schedule and resume it. Turn **Auto-send generated invoices via email** back on where you want it. Do the same for the recurring **Expenses**.
 3. Words such as `:MONTH` and `:YEAR`, which Invoice Ninja replaces on every invoice, are printed as they are in Inkvoice. The preview lists the schedules that have them. Change those texts before you resume.
 4. Connect [online payments](/features/payments) again if you take them. Saved cards do not come across.
 5. Compare a few invoices side by side, one of them partly paid, then delete the backup zip.

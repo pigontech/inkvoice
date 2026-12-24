@@ -78,7 +78,7 @@ The number shown under each pattern is the one the next document gets. Use **Nex
 
 Recurring invoices are imported **paused**, with automatic sending and automatic charging off, so no customer gets an invoice from both apps. Each one starts at Crater's next date.
 
-When you stop using Crater, open **Recurring**, check each schedule and resume it. Turn **Auto-send** back on where Crater sent the invoices for you.
+When you stop using Crater, open **Recurring**, check each schedule and resume it. Turn **Auto-send generated invoices via email** back on where Crater sent the invoices for you.
 
 Each schedule uses a draft invoice as its template. It shows in the invoice list with a number like `DRAFT-REC-…`. Leave it there; you can edit it like any draft.
 

@@ -77,7 +77,7 @@ The lines of a credit note come off when it counts on the dashboard, see below.
 Shows the money you can expect per month, for the current month and the ones after it:
 
 - **Outstanding invoices**: what is still open on the invoices due in that month
-- **Recurring invoices**: what your active [schedules](./recurring.md) will bill, in the month those invoices are due. With 30 days to pay, an invoice made on 20 January counts in February. A schedule whose template has no due date counts in the month its invoice is made, and so does one with **Auto-bill** for a customer with a saved payment method, because the money is charged that day
+- **Recurring invoices**: what your active [schedules](./recurring.md) will bill, in the month those invoices are due. With 30 days to pay, an invoice made on 20 January counts in February. A schedule whose template has no due date counts in the month its invoice is made, and so does one with auto-bill for a customer with a saved payment method, because the money is charged that day
 
 Two amounts have no month, so they are shown above the chart and are not in the total: **Overdue receivables**, and **Open invoices without a due date**. The CSV has them on two lines below the months.
 
