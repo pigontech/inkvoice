@@ -67,7 +67,7 @@
     "error_boundary_body": "An unexpected error occurred. Try reloading the page.",
     "retry": "Retry",
     "load_failed": "Could not load this page. Check your connection and try again.",
-    "demo_banner": "Demo mode: data resets periodically",
+    "demo_banner": "Public demo: everyone sees what you enter. The data is reset regularly.",
     "just_now": "just now",
     "seconds_ago": "{{count}}s ago",
     "minutes_ago": "{{count}}m ago",

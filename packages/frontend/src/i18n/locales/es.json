@@ -67,7 +67,7 @@
     "error_boundary_body": "Se produjo un error inesperado. Pruebe a recargar la página.",
     "retry": "Reintentar",
     "load_failed": "No se pudo cargar esta página. Compruebe su conexión e inténtelo de nuevo.",
-    "demo_banner": "Modo demo: los datos se restablecen periódicamente",
+    "demo_banner": "Demo pública: todos ven lo que usted guarda. Los datos se restablecen con regularidad.",
     "just_now": "ahora mismo",
     "seconds_ago": "hace {{count}}s",
     "minutes_ago": "hace {{count}}min",

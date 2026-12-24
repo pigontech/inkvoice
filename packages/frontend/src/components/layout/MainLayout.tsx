@@ -47,7 +47,7 @@ export function MainLayout() {
       {/* Banners span the window, so the sidebar's top edge and the header's stay level below them. */}
       <Slot name="top-banners" />
       {isDemoMode && (
-        <div className="flex h-7 shrink-0 items-center justify-center border-b border-border bg-warning-soft px-4 text-xs font-medium text-warning">
+        <div className="flex min-h-7 shrink-0 items-center justify-center border-b border-border bg-warning-soft px-4 py-1 text-center text-xs font-medium text-warning">
           {t("common.demo_banner")}
         </div>
       )}

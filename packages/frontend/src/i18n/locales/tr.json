@@ -67,7 +67,7 @@
     "error_boundary_body": "Beklenmeyen bir hata oluştu. Sayfayı yenilemeyi deneyin.",
     "retry": "Yeniden dene",
     "load_failed": "Bu sayfa yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
-    "demo_banner": "Demo modu: veriler belirli aralıklarla sıfırlanır",
+    "demo_banner": "Herkese açık demo: yazdıklarınızı herkes görür. Veriler düzenli olarak sıfırlanır.",
     "just_now": "az önce",
     "seconds_ago": "{{count}}sn önce",
     "minutes_ago": "{{count}}dk önce",

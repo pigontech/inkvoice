@@ -67,7 +67,7 @@
     "error_boundary_body": "Ein unerwarteter Fehler ist aufgetreten. Versuchen Sie, die Seite neu zu laden.",
     "retry": "Erneut versuchen",
     "load_failed": "Diese Seite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
-    "demo_banner": "Demo-Modus: Daten werden regelmäßig zurückgesetzt",
+    "demo_banner": "Öffentliche Demo: Alle sehen, was Sie eingeben. Die Daten werden regelmäßig zurückgesetzt.",
     "just_now": "gerade eben",
     "seconds_ago": "vor {{count}} Sek.",
     "minutes_ago": "vor {{count}} Min.",
