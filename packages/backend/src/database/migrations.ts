@@ -2080,6 +2080,22 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "expenses", "distance_rate", "REAL");
     },
   },
+  {
+    version: 72,
+    name: "payment_cash_discount",
+    up: (db) => {
+      // The early-payment discount a payment took, so that it has a day of its
+      // own. Until now it went with the latest payment, so that one has it.
+      addColumnIfMissing(db, "payments", "cash_discount", "REAL NOT NULL DEFAULT 0");
+      db.exec(`
+        UPDATE payments SET cash_discount = i.cash_discount_applied
+        FROM invoices i
+        WHERE i.cash_discount_applied > 0 AND payments.rowid = (
+          SELECT p.rowid FROM payments p WHERE p.invoice_id = i.id
+          ORDER BY p.payment_date DESC, p.rowid DESC LIMIT 1)
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

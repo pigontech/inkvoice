@@ -1,8 +1,10 @@
 import { getDb } from "../database/connection";
 import { round2 } from "../utils/currency";
 import { HttpError } from "../utils/http-error";
+import { allocateProportionally } from "../utils/tax-calculator";
 import { MONEY_MOVED } from "./accounting-export.service";
 import { DATEV_BUCHUNGSSTAPEL_COLUMNS } from "./datev-columns";
+import { discountsTaken } from "./discount-taken";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { getAllSettings } from "./settings.service";
 
@@ -21,7 +23,8 @@ import { getAllSettings } from "./settings.service";
 // credit note is the same booking on the Haben side. A payment is booked from
 // the bank account against the debtor; one by credit is not, since it moves no
 // money. Belegfeld 1 carries the invoice number on both, so DATEV can clear the
-// open item.
+// open item. The early-payment discount that a payment took is booked next to it
+// from an automatic Skonto account, which takes the VAT in it back itself.
 
 export type DatevChart = "03" | "04";
 export type DatevDataset = "invoices" | "payments";
@@ -90,8 +93,33 @@ const ACCOUNTS: Record<DatevChart, Record<string, number>> = {
   },
 };
 
+// Early-payment discounts (gewährte Skonti), the accounts next to those above
+// and from the same charts.
+const DISCOUNT_ACCOUNTS: Record<DatevChart, Record<string, number>> = {
+  "03": { r19: 8736, r7: 8731, euReverse: 8742, other: 8730 },
+  "04": { r19: 4736, r7: 4731, euReverse: 4742, other: 4730 },
+};
+
 export function defaultBankAccount(chart: DatevChart): number {
   return ACCOUNTS[chart].bank;
+}
+
+/** The name, in ACCOUNTS, of the revenue account a group of lines at one tax rate is booked to. */
+function accountKey(
+  rate: number,
+  customerCountry: string | null,
+  kleinunternehmer: boolean,
+): string {
+  if (Math.abs(rate - 19) < 0.001) return "r19";
+  if (Math.abs(rate - 7) < 0.001) return "r7";
+  if (rate === 0) {
+    const country = (customerCountry ?? "").trim().toUpperCase();
+    if (kleinunternehmer) return "small";
+    if (country && country !== "DE") return EU.has(country) ? "euReverse" : "thirdCountry";
+  }
+  // Another rate, or 0 % at home without the small-business flag: a plain
+  // revenue account the accountant reassigns.
+  return "other";
 }
 
 /** The revenue account a group of lines at one tax rate is booked to. */
@@ -101,17 +129,18 @@ export function revenueAccount(
   customerCountry: string | null,
   kleinunternehmer: boolean,
 ): number {
-  const a = ACCOUNTS[chart];
-  if (Math.abs(rate - 19) < 0.001) return a.r19;
-  if (Math.abs(rate - 7) < 0.001) return a.r7;
-  if (rate === 0) {
-    const country = (customerCountry ?? "").trim().toUpperCase();
-    if (kleinunternehmer) return a.small;
-    if (country && country !== "DE") return EU.has(country) ? a.euReverse : a.thirdCountry;
-  }
-  // Another rate, or 0 % at home without the small-business flag: a plain
-  // revenue account the accountant reassigns.
-  return a.other;
+  return ACCOUNTS[chart][accountKey(rate, customerCountry, kleinunternehmer)];
+}
+
+/** The account for an early-payment discount on lines that went to `revenueAccount`. */
+export function discountAccount(
+  chart: DatevChart,
+  rate: number,
+  customerCountry: string | null,
+  kleinunternehmer: boolean,
+): number {
+  const accounts = DISCOUNT_ACCOUNTS[chart];
+  return accounts[accountKey(rate, customerCountry, kleinunternehmer)] ?? accounts.other;
 }
 
 // ---- Field formatting ----------------------------------------------------
@@ -276,7 +305,44 @@ function invoiceBookings(opts: DatevOptions, kleinunternehmer: boolean): Booking
   return bookings;
 }
 
-function paymentBookings(opts: DatevOptions): Booking[] {
+/**
+ * The early-payment discounts taken, one booking per account. With the payment
+ * they come to what was open, so the open item closes. One that a credit note
+ * charges again is booked the other way round.
+ */
+function discountBookings(opts: DatevOptions, kleinunternehmer: boolean): Booking[] {
+  return discountsTaken({ date_from: opts.from, date_to: opts.to }).flatMap((taken) => {
+    const { paid, amount, exchange_rate: rate } = taken;
+    const eur = round2(round2((paid + amount) * rate) - round2(paid * rate));
+    const gross = taken.parts.map(({ net, taxes }) =>
+      taxes.reduce((sum, tax) => sum + tax.tax_amount, net),
+    );
+    const accounts = new Map<number, number>();
+    allocateProportionally(eur, gross).forEach((share, i) => {
+      const { tax_rate } = taken.parts[i];
+      const account = discountAccount(
+        opts.chart,
+        tax_rate,
+        taken.customer_country,
+        kleinunternehmer,
+      );
+      accounts.set(account, round2((accounts.get(account) ?? 0) + share));
+    });
+    return [...accounts]
+      .filter(([, share]) => share !== 0)
+      .map(([account, share]) => ({
+        amount: Math.abs(share),
+        side: share > 0 ? "S" : "H",
+        account,
+        contra: opts.debtorAccount,
+        date: taken.date,
+        reference: taken.invoice_number,
+        text: `Skonto ${taken.customer_name ?? ""}`,
+      }));
+  });
+}
+
+function paymentBookings(opts: DatevOptions, kleinunternehmer: boolean): Booking[] {
   const rows = getDb()
     .query(
       `SELECT amount, payment_date, invoice_number, rate, customer_name FROM (${MONEY_MOVED})
@@ -304,7 +370,11 @@ function paymentBookings(opts: DatevOptions): Booking[] {
       text: p.customer_name ?? "",
     });
   }
-  return out;
+  const discounts = discountBookings(opts, kleinunternehmer);
+  if (discounts.length === 0) return out;
+  // Each right after its payment.
+  const key = ({ date, reference }: Booking) => `${date} ${reference}`;
+  return [...out, ...discounts].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
 // ---- File ----------------------------------------------------------------
@@ -349,10 +419,11 @@ export function buildDatevFile(
   const startMonth = Math.min(12, Math.max(1, Number(settings.fiscal_year_start_month) || 1));
   validateDatevOptions(opts, startMonth);
 
+  const kleinunternehmer = settings.einvoice_kleinunternehmer === "true";
   const bookings =
     dataset === "payments"
-      ? paymentBookings(opts)
-      : invoiceBookings(opts, settings.einvoice_kleinunternehmer === "true");
+      ? paymentBookings(opts, kleinunternehmer)
+      : invoiceBookings(opts, kleinunternehmer);
 
   const label = dataset === "payments" ? "Inkvoice Zahlungen" : "Inkvoice Rechnungen";
   const header = [

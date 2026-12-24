@@ -22,6 +22,8 @@ export interface Payment {
   method: string;
   reference: string | null;
   notes: string | null;
+  /** The early-payment discount it took, in the invoice's currency; 0 for most. */
+  cash_discount: number;
   created_at: string;
 }
 
@@ -261,8 +263,9 @@ function bookPayment(
       );
     }
     db.run(
-      `INSERT INTO payments (id, invoice_id, amount, payment_date, method, reference, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO payments (id, invoice_id, amount, payment_date, method, reference, notes,
+         cash_discount)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         invoiceId,
@@ -271,6 +274,7 @@ function bookPayment(
         data.method || "bank_transfer",
         data.reference || null,
         data.notes || null,
+        discount,
       ],
     );
     return recalculateInvoicePayments(invoiceId);
@@ -377,20 +381,16 @@ export function deletePayment(
     .get(paymentId, invoiceId) as Payment | null;
   if (!payment) return { success: false, error: "Payment not found" };
 
-  // The early-payment discount came with the latest payment, as the statement has it.
-  const latest = db
-    .query(
-      `SELECT id FROM payments WHERE invoice_id = ?
-       ORDER BY payment_date DESC, rowid DESC LIMIT 1`,
-    )
-    .get(payment.invoice_id) as { id: string };
-
   db.run("DELETE FROM payments WHERE id = ?", [paymentId]);
-  // The discount goes with its payment; a fresh payment can re-claim it if
-  // still inside the window. A small difference written off goes with every
-  // payment, since more than that is open now.
-  if (latest.id === paymentId) {
-    db.run("UPDATE invoices SET cash_discount_applied = 0 WHERE id = ?", [payment.invoice_id]);
+  // The early-payment discount goes with the payment that took it; a fresh one
+  // can re-claim it if still inside the window. A small difference written off
+  // goes with every payment, since more than that is open now.
+  if (payment.cash_discount > 0) {
+    db.run(
+      `UPDATE invoices
+       SET cash_discount_applied = MAX(0, ROUND(cash_discount_applied - ?, 2)) WHERE id = ?`,
+      [payment.cash_discount, payment.invoice_id],
+    );
   }
   recalculateInvoicePayments(payment.invoice_id);
   // A credit note can have payments from before refunds were kept. Without

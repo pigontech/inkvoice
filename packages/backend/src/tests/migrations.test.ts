@@ -322,8 +322,31 @@ describe("schema migration runner", () => {
     ]);
   });
 
+  test("version 72 gives an early-payment discount to the latest payment", () => {
+    const old = schemaAtVersion(71);
+    old.exec(`
+      INSERT INTO customers (id, name) VALUES ('c', 'C');
+      INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date, cash_discount_applied)
+      VALUES ('taken', '1', 'c', 'paid', '2026-01-01', 20), ('none', '2', 'c', 'paid', '2026-01-01', 0),
+             ('unpaid', '3', 'c', 'paid', '2026-01-01', 5);
+      INSERT INTO payments (id, invoice_id, amount, payment_date) VALUES
+        ('a', 'taken', 400, '2026-01-09'), ('b', 'taken', 300, '2026-01-09'),
+        ('c', 'taken', 200, '2026-01-03'), ('d', 'none', 100, '2026-01-09');
+      CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+        applied_at TEXT NOT NULL DEFAULT (datetime('now')));
+      INSERT INTO schema_migrations (version, name) VALUES (71, 'x');
+    `);
+    runWith(old, () => runMigrations());
+    expect(old.query("SELECT id, cash_discount FROM payments ORDER BY id").values()).toEqual([
+      ["a", 0],
+      ["b", 20],
+      ["c", 0],
+      ["d", 0],
+    ]);
+  });
+
   test("migrations reach the latest version", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(71);
+    expect(LATEST_MIGRATION_VERSION).toBe(72);
   });
 
   test("webhooks from before version 65 get a secret, and their deliveries are over", () => {

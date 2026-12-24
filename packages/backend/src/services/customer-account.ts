@@ -49,12 +49,12 @@ interface AccountRow {
   by_credit: number;
 }
 
-/**
- * SQL for the day an invoice `i` got its early-payment discount. The discount
- * has no date of its own: it comes with the latest payment.
- */
-export const DISCOUNT_DATE = `COALESCE(
-  (SELECT MAX(p.payment_date) FROM payments p WHERE p.invoice_id = i.id), i.issue_date)`;
+/** SQL for the payments of an invoice `i`, the one that took its early-payment discount first. */
+const BY_DISCOUNT = `FROM payments d WHERE d.invoice_id = i.id
+  ORDER BY d.cash_discount > 0 DESC, d.payment_date DESC, d.rowid DESC LIMIT 1`;
+
+/** SQL for the day an invoice `i` got its early-payment discount: that of the payment that took it. */
+export const DISCOUNT_DATE = `COALESCE((SELECT d.payment_date ${BY_DISCOUNT}), i.issue_date)`;
 
 /** SQL for the row of the latest payment `p` of an invoice `i`. */
 const LATEST_PAYMENT = `p.rowid = (
@@ -62,10 +62,10 @@ const LATEST_PAYMENT = `p.rowid = (
   ORDER BY l.payment_date DESC, l.rowid DESC LIMIT 1)`;
 
 // Drafts and voided documents are not on the account. Of one day the documents
-// come first, then what was paid, and right after an invoice's latest payment
-// the discount it was settled with, and last what was paid back. A small
-// difference written off closes the balance on its own date. A bad debt is
-// still owed, so it is not here.
+// come first, then what was paid, with an early-payment discount right after the
+// payment that took it, and last what was paid back. A small difference written
+// off closes the balance on its own date. A bad debt is still owed, so it is not
+// here.
 const ACCOUNT = `
   SELECT IIF(i.type = 'credit_note', 'credit_note', 'invoice') AS kind, i.issue_date AS date,
          i.invoice_number AS number, i.total AS amount, i.exchange_rate,
@@ -87,7 +87,7 @@ const ACCOUNT = `
   SELECT 'early_payment_discount', ${DISCOUNT_DATE}, i.invoice_number, -i.cash_discount_applied,
          i.exchange_rate, i.id, 0, 1, NULL, p.rowid
   FROM invoices i
-  LEFT JOIN payments p ON ${LATEST_PAYMENT}
+  LEFT JOIN payments p ON p.rowid = (SELECT d.rowid ${BY_DISCOUNT})
   WHERE i.customer_id = $customer AND i.deleted_at IS NULL
     AND i.status NOT IN ('draft', 'voided') AND i.cash_discount_applied > 0
   UNION ALL
