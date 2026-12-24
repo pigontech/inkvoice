@@ -45,9 +45,10 @@ ENV HOST=0.0.0.0
 ENV DATABASE_PATH=/app/data/invoice.db
 ENV NODE_ENV=production
 
-# Health check using bun fetch (no curl in slim image)
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD bun -e "fetch('http://localhost:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+# Health check using bun fetch (no curl in slim image). Before an update the app copies
+# the database, so failures count only after 10 minutes. The first answer ends that time.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10m --retries=3 \
+  CMD bun -e "fetch('http://localhost:'+(process.env.PORT||3000)+'/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 
 EXPOSE 3000
 
