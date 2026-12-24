@@ -58,6 +58,8 @@ export interface StatementData {
   closing_balance_raw: number;
   lines: StatementLine[];
   has_lines: boolean;
+  /** How amounts in other currencies were converted; empty when there are none. */
+  converted_note: string;
   aging: StatementAgingBucket[];
   aging_total: string;
   aging_total_raw: number;
@@ -70,6 +72,7 @@ interface AgingRow {
   due_date: string | null;
   /** What was still owed on the invoice, in its own currency. */
   open: number;
+  currency: string | null;
   exchange_rate: number | null;
 }
 
@@ -89,6 +92,8 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     opening_balance: "Opening balance",
     closing_balance: "Closing balance",
     no_activity: "No activity in this period.",
+    converted:
+      "Amounts in other currencies are converted to {currency} at the exchange rate of each invoice.",
     aging_summary: "Aging summary (outstanding)",
     total_due: "Total due",
     invoice: "Invoice",
@@ -119,6 +124,8 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     opening_balance: "Açılış bakiyesi",
     closing_balance: "Kapanış bakiyesi",
     no_activity: "Bu dönemde hareket yok.",
+    converted:
+      "Başka para birimindeki tutarlar, her faturanın kendi döviz kuruyla {currency} para birimine çevrilir.",
     aging_summary: "Yaşlandırma özeti (açık bakiye)",
     total_due: "Toplam borç",
     invoice: "Fatura",
@@ -149,6 +156,8 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     opening_balance: "Saldo inicial",
     closing_balance: "Saldo final",
     no_activity: "Sin movimientos en este periodo.",
+    converted:
+      "Los importes en otras monedas se convierten a {currency} con el tipo de cambio de cada factura.",
     aging_summary: "Resumen de antigüedad (pendiente)",
     total_due: "Total adeudado",
     invoice: "Factura",
@@ -179,6 +188,8 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     opening_balance: "Anfangssaldo",
     closing_balance: "Endsaldo",
     no_activity: "Keine Bewegungen in diesem Zeitraum.",
+    converted:
+      "Beträge in anderen Währungen sind mit dem Wechselkurs der jeweiligen Rechnung in {currency} umgerechnet.",
     aging_summary: "Fälligkeitsübersicht (offen)",
     total_due: "Fälliger Gesamtbetrag",
     invoice: "Rechnung",
@@ -209,6 +220,8 @@ const LABELS: Record<"en" | "tr" | "es" | "de" | "fr", Record<string, string>> =
     opening_balance: "Solde d'ouverture",
     closing_balance: "Solde de clôture",
     no_activity: "Aucune activité sur cette période.",
+    converted:
+      "Les montants dans d'autres devises sont convertis en {currency} au taux de change de chaque facture.",
     aging_summary: "Balance âgée (en cours)",
     total_due: "Total dû",
     invoice: "Facture",
@@ -285,11 +298,14 @@ export function buildStatementData(
   // Rounded first, so the rest of a sum that comes to nothing is not "-$0.00".
   const fmt = (n: number) => formatCurrency(round2(n), currency, numberFormat, localeOverride);
   const fdate = (d: string) => formatDateStr(d, dateFormat, localeOverride);
+  const isOther = (code: string | null): code is string =>
+    !!code && code.toUpperCase() !== currency.toUpperCase();
 
   // What is dated before `from` is in the opening balance, what is dated after
   // `to` is not in the statement.
   let opening = 0;
   let running = 0;
+  let converted = false;
   const lines: StatementLine[] = [];
   for (const entry of customerAccount(customerId)) {
     if (entry.date > to) continue;
@@ -304,11 +320,17 @@ export function buildStatementData(
     // credit note takes back; the credit column shows the absolute value of
     // payments, discounts, write-offs and credit notes (all reduce the balance).
     const isCharge = entry.kind === "invoice" || entry.change > 0;
+    let description = labels[entry.kind];
+    if (isOther(entry.currency)) {
+      converted = true;
+      if (entry.own_amount !== null)
+        description += ` (${formatCurrency(Math.abs(entry.own_amount), entry.currency, numberFormat, localeOverride)})`;
+    }
     lines.push({
       raw_date: entry.date,
       date: fdate(entry.date),
       reference: entry.number,
-      description: labels[entry.kind],
+      description,
       charge: isCharge ? fmt(entry.change) : "",
       credit: isCharge ? "" : fmt(Math.abs(entry.change)),
       balance: fmt(running),
@@ -319,7 +341,7 @@ export function buildStatementData(
   // discounts, small differences and credit notes dated up to then count.
   const agingRows = db
     .query(
-      `SELECT i.due_date, i.exchange_rate, i.total
+      `SELECT i.due_date, i.currency, i.exchange_rate, i.total
          - (SELECT COALESCE(SUM(p.amount), 0) FROM payments p
             WHERE p.invoice_id = i.id AND p.payment_date <= $to)
          - IIF(${DISCOUNT_DATE} <= $to, COALESCE(i.cash_discount_applied, 0), 0)
@@ -334,6 +356,7 @@ export function buildStatementData(
     )
     .all({ $customer: customerId, $to: to }) as AgingRow[];
   const buckets = agingBuckets(agingRows, to, labels, running);
+  converted ||= agingRows.some((row) => round2(row.open) > 0 && isOther(row.currency));
 
   const addr = escapeLines([
     customer.address_line1,
@@ -366,6 +389,7 @@ export function buildStatementData(
     closing_balance_raw: running,
     lines,
     has_lines: lines.length > 0,
+    converted_note: converted ? labels.converted.replace("{currency}", currency) : "",
     aging: buckets.map((b) => ({ label: b.label, amount: fmt(b.raw), raw: b.raw })),
     aging_total: fmt(running),
     aging_total_raw: running,

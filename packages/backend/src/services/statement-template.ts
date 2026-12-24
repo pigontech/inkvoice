@@ -6,7 +6,7 @@ export const STATEMENT_TEMPLATE = `<!doctype html>
 <html lang="{{lang}}">
 <head>
 <meta charset="utf-8" />
-<title>Statement — {{customer.name}}</title>
+<title>{{i18n.statement}}: {{customer.name}}</title>
 <style>
   @page { size: A4; margin: 14mm; }
   * { box-sizing: border-box; }
@@ -23,8 +23,10 @@ export const STATEMENT_TEMPLATE = `<!doctype html>
   .txns th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #888; border-bottom: 2px solid #e5e5e5; padding: 8px 6px; }
   .txns td { padding: 8px 6px; border-bottom: 1px solid #f0f0f0; }
   .txns .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .txns .whole { white-space: nowrap; }
   .row-opening td, .row-closing td { font-weight: 700; background: #fafafa; }
   .row-closing td { border-top: 2px solid #e5e5e5; font-size: 14px; }
+  .converted-note { margin-top: 8px; color: #666; font-size: 12px; }
   .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #888; margin: 28px 0 8px; }
   .aging { width: 100%; border-collapse: collapse; }
   .aging th, .aging td { padding: 8px 6px; border: 1px solid #eee; text-align: center; font-size: 12px; }
@@ -87,8 +89,8 @@ export const STATEMENT_TEMPLATE = `<!doctype html>
       </tr>
       {{#lines}}
       <tr>
-        <td>{{date}}</td>
-        <td>{{reference}}</td>
+        <td class="whole">{{date}}</td>
+        <td class="whole">{{reference}}</td>
         <td>{{description}}</td>
         <td class="num">{{charge}}</td>
         <td class="num">{{credit}}</td>
@@ -104,6 +106,7 @@ export const STATEMENT_TEMPLATE = `<!doctype html>
       </tr>
     </tbody>
   </table>
+  {{#converted_note}}<div class="converted-note">{{converted_note}}</div>{{/converted_note}}
 
   <div class="section-title">{{i18n.aging_summary}}</div>
   <table class="aging">

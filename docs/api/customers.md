@@ -160,9 +160,10 @@ Generate a per-customer account statement (opening balance, invoices, payments,
 early-payment discounts, credit notes, refunds, running + closing balance, and an aging
 summary) as print-ready HTML, the same "print to PDF" model used for invoices.
 Amounts are consolidated into the business base currency via each document's
-exchange rate. A payment by `credit` has a line only with the part the customer
-had no credit for. As far as credit notes reach an early-payment discount, it is
-charged again.
+exchange rate, and the line of a document in another currency names its own amount
+too. A payment by `credit` has a line only with the part the customer had no
+credit for. As far as credit notes reach an early-payment discount, it is charged
+again.
 
 ```
 GET /api/v1/customers/:id/statement?from=YYYY-MM-DD&to=YYYY-MM-DD

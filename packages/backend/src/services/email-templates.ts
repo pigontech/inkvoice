@@ -1336,6 +1336,8 @@ interface StatementEmailContext {
     credit: string;
     balance: string;
   }>;
+  /** How amounts in other currencies were converted; empty when there are none. */
+  converted_note?: string;
   labels: Record<string, string>;
   /** The statement's language, such as "de". */
   lang?: string;
@@ -1386,8 +1388,9 @@ export function statementDeliveryEmail(ctx: StatementEmailContext): RenderedEmai
         balance: esc(l.balance),
       })),
       [esc(L.closing_balance), esc(ctx.closing_balance)],
-      8,
+      ctx.converted_note ? 12 : 8,
     ),
+    ctx.converted_note ? note(esc(ctx.converted_note), { space: 8 }) : "",
   ].join("");
   const html = emailDocument({
     lang: ctx.lang,

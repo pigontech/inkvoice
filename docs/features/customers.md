@@ -43,6 +43,10 @@ day of the period: an invoice or a payment dated later does not count. A credit 
 open part of its invoice, and money in the customer's favor, such as an overpayment, comes off
 **Current**, so **Total due** always matches the closing balance.
 
+A statement is in your reporting currency. A document in another currency also names its own, such as
+**Invoice (CHF 100.00)**, and a sentence under the table says that such amounts are converted at the
+exchange rate of each invoice.
+
 A payment by **credit** uses such money on an invoice. It is not paid again, so the statement has no
 line for it and the balance stays: the overpayment or the credit note it comes from is on it already.
 When the customer had less credit than that at this point, the rest is a payment on the statement and

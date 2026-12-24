@@ -110,6 +110,7 @@ async function statementEmail(
     opening_balance: data.opening_balance,
     currency: data.currency,
     lines: data.lines,
+    converted_note: data.converted_note,
     labels: data.i18n,
     lang: data.lang,
     custom_message: opts.message,

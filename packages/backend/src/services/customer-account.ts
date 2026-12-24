@@ -33,6 +33,10 @@ export interface AccountEntry {
   number: string;
   /** What it adds to the balance; negative when it lowers it. */
   change: number;
+  /** The document's currency. */
+  currency: string | null;
+  /** Its amount in that currency, with the sign of `change`; null when only a part of it counts. */
+  own_amount: number | null;
   /** The free credit after it. */
   free: number;
 }
@@ -43,6 +47,7 @@ interface AccountRow {
   number: string;
   /** In the document's currency, with the sign it has on the balance. */
   amount: number;
+  currency: string | null;
   exchange_rate: number | null;
   /** The invoice it is about; null for a refund, and for a credit note that has none. */
   invoice_id: string | null;
@@ -68,7 +73,7 @@ const LATEST_PAYMENT = `p.rowid = (
 // here.
 const ACCOUNT = `
   SELECT IIF(i.type = 'credit_note', 'credit_note', 'invoice') AS kind, i.issue_date AS date,
-         i.invoice_number AS number, i.total AS amount, i.exchange_rate,
+         i.invoice_number AS number, i.total AS amount, i.currency, i.exchange_rate,
          IIF(i.type = 'credit_note', (
            SELECT o.id FROM invoices o
            WHERE o.id = i.reference_invoice_id AND o.customer_id = i.customer_id
@@ -77,29 +82,29 @@ const ACCOUNT = `
   FROM invoices i
   WHERE i.customer_id = $customer AND i.deleted_at IS NULL AND i.status NOT IN ('draft', 'voided')
   UNION ALL
-  SELECT 'payment', p.payment_date, i.invoice_number, -p.amount, i.exchange_rate, i.id,
-         p.method IS 'credit', 1, NULL, p.rowid
+  SELECT 'payment', p.payment_date, i.invoice_number, -p.amount, i.currency, i.exchange_rate,
+         i.id, p.method IS 'credit', 1, NULL, p.rowid
   FROM payments p
   JOIN invoices i ON p.invoice_id = i.id
   WHERE i.customer_id = $customer AND i.deleted_at IS NULL AND i.status != 'voided'
     AND i.type IS NOT 'credit_note'
   UNION ALL
   SELECT 'early_payment_discount', ${DISCOUNT_DATE}, i.invoice_number, -i.cash_discount_applied,
-         i.exchange_rate, i.id, 0, 1, NULL, p.rowid
+         i.currency, i.exchange_rate, i.id, 0, 1, NULL, p.rowid
   FROM invoices i
   LEFT JOIN payments p ON p.rowid = (SELECT d.rowid ${BY_DISCOUNT})
   WHERE i.customer_id = $customer AND i.deleted_at IS NULL
     AND i.status NOT IN ('draft', 'voided') AND i.cash_discount_applied > 0
   UNION ALL
   SELECT 'balance_adjustment', i.written_off_at, i.invoice_number, -${SMALL_DIFFERENCE},
-         i.exchange_rate, i.id, 0, 1, NULL, p.rowid
+         i.currency, i.exchange_rate, i.id, 0, 1, NULL, p.rowid
   FROM invoices i
   LEFT JOIN payments p ON ${LATEST_PAYMENT}
   WHERE i.customer_id = $customer AND i.deleted_at IS NULL
     AND i.status NOT IN ('draft', 'voided') AND ${SMALL_DIFFERENCE} > 0
   UNION ALL
-  SELECT 'refund', i.refunded_on, i.invoice_number, i.refunded_amount, i.exchange_rate, NULL, 0, 2,
-         NULL, i.rowid
+  SELECT 'refund', i.refunded_on, i.invoice_number, i.refunded_amount, i.currency,
+         i.exchange_rate, NULL, 0, 2, NULL, i.rowid
   FROM invoices i
   WHERE i.customer_id = $customer AND i.deleted_at IS NULL
     AND i.status NOT IN ('draft', 'voided') AND i.refunded_amount > 0
@@ -156,16 +161,18 @@ export function customerAccount(customerId: string): AccountEntry[] {
   for (let n = lowest.length - 2; n >= 0; n--) lowest[n] = Math.min(lowest[n], lowest[n + 1]);
 
   let used = 0;
-  return rows.map(({ kind, date, number, by_credit }, n) => {
+  return rows.map(({ kind, date, number, amount, currency, by_credit }, n) => {
     let change = changes[n];
+    let own_amount: number | null = amount;
     if (by_credit) {
       const free = Math.min(credits[n - 1] ?? 0, lowest[n]) - used;
       // A rest below half a cent is none.
       const covered = -change <= free + 0.005 ? -change : Math.max(0, free);
       used += covered;
       change += covered;
+      if (covered >= 0.005) own_amount = null;
     }
-    return { kind, date, number, change, free: credits[n] - used };
+    return { kind, date, number, change, currency, own_amount, free: credits[n] - used };
   });
 }
 

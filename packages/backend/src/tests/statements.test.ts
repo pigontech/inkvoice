@@ -164,6 +164,57 @@ describe("statement balance math", () => {
     expect(statement(cust.id, "2026-01-01", "2026-12-31").closing_balance_raw).toBe(200);
   });
 
+  test("a document in another currency names its own amount, and a sentence says how it was converted", () => {
+    const cust = createCustomer({ name: "Franc Co", language: "de-DE" });
+    const francs = { currency: "CHF", exchange_rate: 1.05 };
+    const inv = makeInvoice(cust.id, "2026-11-05", 100, francs);
+    recordPayment(inv.id, { amount: 40, payment_date: "2026-11-12" });
+    makeInvoice(cust.id, "2026-11-20", -10, {
+      ...francs,
+      type: "credit_note",
+      reference_invoice_id: inv.id,
+    });
+    makeInvoice(cust.id, "2026-11-25", 50);
+
+    const data = november(cust.id);
+    const plain = (text: string) => text.replaceAll("\u00a0", " ");
+    expect(data.lines.map((line) => plain(line.description))).toEqual([
+      "Rechnung (100,00 CHF)",
+      "Zahlung (40,00 CHF)",
+      "Gutschrift (10,00 CHF)",
+      "Rechnung",
+    ]);
+    expect(data.closing_balance_raw).toBeCloseTo(102.5);
+    expect(data.converted_note).toBe(
+      "Beträge in anderen Währungen sind mit dem Wechselkurs der jeweiligen Rechnung in USD umgerechnet.",
+    );
+    // Without a line of its own it is in the opening balance and in the aging.
+    const december = statement(cust.id, "2026-12-01", "2026-12-31");
+    expect(december.has_lines).toBe(false);
+    expect(december.converted_note).toBe(data.converted_note);
+  });
+
+  test("there is no such sentence once everything in another currency is settled", () => {
+    const cust = createCustomer({ name: "Settled Franc Co" });
+    const inv = makeInvoice(cust.id, "2026-10-05", 100, { currency: "CHF", exchange_rate: 1.05 });
+    recordPayment(inv.id, { amount: 100, payment_date: "2026-10-12" });
+    makeInvoice(cust.id, "2026-11-25", 50);
+    const data = november(cust.id);
+    expect(data.lines.map((line) => line.description)).toEqual(["Invoice"]);
+    expect(data.converted_note).toBe("");
+  });
+
+  test("a payment by credit names no amount of its own when only a part of it counts", () => {
+    const cust = createCustomer({ name: "Franc Credit Co" });
+    const francs = { currency: "CHF", exchange_rate: 1 };
+    const paid = makeInvoice(cust.id, "2026-11-01", 100, francs);
+    recordPayment(paid.id, { amount: 130, payment_date: "2026-11-02" });
+    const inv = makeInvoice(cust.id, "2026-11-10", 80, francs);
+    recordPayment(inv.id, { amount: 80, payment_date: "2026-11-11", method: "credit" });
+    const last = november(cust.id).lines.at(-1);
+    expect([last?.description, last?.credit]).toEqual(["Payment", "$50.00"]);
+  });
+
   test("returns null for an unknown customer", () => {
     expect(buildStatementData("does-not-exist", "2026-01-01", "2026-12-31")).toBeNull();
   });
@@ -214,7 +265,7 @@ describe("an early-payment discount", () => {
       exchange_rate: 1.5,
     });
     const discount = november(cust.id).lines[2];
-    expect(discount.description).toBe("Skonto");
+    expect(discount.description).toBe("Skonto (2,00\u00a0€)");
     expect(discount.credit).toContain("3,00");
     expect(november(cust.id).closing_balance_raw).toBeCloseTo(0);
   });
@@ -364,6 +415,8 @@ describe("statement HTTP route", () => {
     const html = await res.text();
     expect(html).toContain("Html Co");
     expect(html).toContain("<table");
+    expect(html).toContain("<title>Statement: Html Co</title>");
+    expect(html).not.toContain("Amounts in other currencies");
   });
 
   test.each([
