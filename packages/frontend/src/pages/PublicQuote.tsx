@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { AcceptQuoteDialog } from "@/components/quotes/AcceptQuoteDialog";
 import { OptionList, type QuoteOption } from "@/components/quotes/OptionList";
 import { useTranslation } from "@/i18n";
+import { isItem } from "@/lib/line-kinds";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 interface QuotePage {
   /** The document itself. */
   html: string;
   status: string | null;
+  number: string;
   validUntil: string | null;
   companyName: string;
   total: number;
   taxTotal: number;
   currency: string;
   markdown: boolean;
+  /** What is in the quote whatever is ticked. */
+  lines: Omit<QuoteOption, "adds">[];
   options: QuoteOption[];
   /** Stands for the lines on this page, so that nobody accepts others. */
   version?: string;
@@ -35,12 +40,17 @@ async function loadQuote(url: string, query = ""): Promise<Loaded> {
     page: {
       html: await previewRes.text(),
       status: quote?.status ?? null,
+      number: quote?.quote_number ?? "",
       validUntil: quote?.valid_until ?? null,
       companyName: json?.data?.settings?.company_name || "",
       total: quote?.total ?? 0,
       taxTotal: quote?.tax_total ?? 0,
       currency: quote?.currency ?? "",
       markdown: !!quote?.markdown,
+      lines: (quote?.items ?? []).filter(
+        (item: Parameters<typeof isItem>[0] & { is_optional?: number }) =>
+          isItem(item) && !item.is_optional,
+      ),
       options: json?.data?.options ?? [],
       version: json?.data?.version,
     },
@@ -58,6 +68,7 @@ export default function PublicQuote() {
   // The figures for what was just ticked are on their way.
   const [pricing, setPricing] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   // Only the answer to the last request counts.
   const requestRef = useRef(0);
@@ -106,7 +117,7 @@ export default function PublicQuote() {
     );
   }
 
-  const { status, validUntil, companyName, options, version } = page;
+  const { status, validUntil, companyName, lines, options, version } = page;
 
   /** Shows the ticks at once and then what the server makes of them. */
   const handleChoice = async (next: string[]) => {
@@ -129,16 +140,24 @@ export default function PublicQuote() {
     setPricing(false);
   };
 
+  /** Accepting takes a second button, which says what it means. */
+  const handleCheck = () => {
+    if (lines.length === 0 && options.length > 0 && chosen.length === 0) {
+      toast.error(t("public.option_required"));
+    } else {
+      setChecking(true);
+    }
+  };
+
   const handleDecision = async (decision: "accept" | "reject") => {
     setSubmitting(true);
     try {
       const res = await fetch(`${url}/${decision}`, {
         method: "POST",
-        ...(decision === "accept" &&
-          options.length > 0 && {
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ option_ids: chosen, version }),
-          }),
+        ...(decision === "accept" && {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ option_ids: chosen, version }),
+        }),
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {
@@ -158,9 +177,11 @@ export default function PublicQuote() {
         toast.error(t("public.option_required"));
       } else if (data?.code === "QUOTE_CLOSED") {
         toast.error(t("public.quote_closed"));
+        await load();
       } else {
-        toast.error(decision === "accept" ? t("public.accept_failed") : t("public.reject_failed"));
+        throw new Error();
       }
+      setChecking(false);
     } catch {
       toast.error(decision === "accept" ? t("public.accept_failed") : t("public.reject_failed"));
     } finally {
@@ -219,7 +240,7 @@ export default function PublicQuote() {
         <div className="flex justify-center gap-3 py-6">
           <button
             type="button"
-            onClick={() => handleDecision("accept")}
+            onClick={handleCheck}
             disabled={submitting || pricing}
             className="px-8 py-3 border border-brand-edge bg-brand text-brand-foreground font-semibold rounded-lg hover:bg-brand-hover disabled:opacity-50 text-lg"
           >
@@ -235,6 +256,20 @@ export default function PublicQuote() {
           </button>
         </div>
       )}
+      <AcceptQuoteDialog
+        open={checking}
+        onOpenChange={setChecking}
+        onAccept={() => handleDecision("accept")}
+        submitting={submitting}
+        quoteNumber={page.number}
+        companyName={companyName}
+        lines={lines}
+        chosen={options.length > 0 ? options.filter(({ id }) => chosen.includes(id)) : null}
+        total={page.total}
+        taxTotal={page.taxTotal}
+        currency={page.currency}
+        markdown={page.markdown}
+      />
       {changed && (
         <div role="alert" className="mx-auto max-w-xl px-4 py-6 text-center">
           <p className="font-medium text-balance">{t("public.quote_changed")}</p>
