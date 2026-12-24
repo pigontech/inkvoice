@@ -23,6 +23,7 @@ import {
   quotePublicUrl,
 } from "../services/quote-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
+import type { QuoteKind } from "../types/quote";
 import { currencyFor } from "../utils/currency-code";
 import { readBcc, readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
@@ -36,11 +37,14 @@ quotes.use("/:id/*", notInTrash("quotes"));
 
 const signedIn = (c: Context): PaidBy => ({ id: c.get("userId"), name: c.get("user")?.username });
 
+/** What the activity log says about a pro forma invoice; without it, it is a quote. */
+const kindOf = ({ kind }: { kind?: QuoteKind }) => (kind === "proforma" ? { kind } : {});
+
 /** Records a quote event with the acting user, mirroring the invoice routes. */
 function logQuoteActivity(
   c: Context,
   action: string,
-  quote: { id: string; quote_number?: string | null },
+  quote: { id: string; quote_number?: string | null; kind?: QuoteKind },
   extraMetadata?: Record<string, unknown>,
 ) {
   logActivity({
@@ -51,12 +55,16 @@ function logQuoteActivity(
     resource_id: quote.id,
     metadata: {
       ...(quote.quote_number ? { quote_number: quote.quote_number } : {}),
+      ...kindOf(quote),
       ...extraMetadata,
     },
   });
 }
 
+const kindSchema = z.enum(["quote", "proforma"]);
+
 quotes.get("/", requirePermission("invoices", "read"), (c) => {
+  const kind = c.req.query("kind");
   const status = c.req.query("status");
   const customer_id = c.req.query("customer_id");
   const from = c.req.query("from");
@@ -68,6 +76,7 @@ quotes.get("/", requirePermission("invoices", "read"), (c) => {
   const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "20", 10) || 20), 100);
 
   const data = quoteService.listQuotes({
+    kind,
     status,
     customer_id,
     from,
@@ -83,6 +92,7 @@ quotes.get("/", requirePermission("invoices", "read"), (c) => {
 
 quotes.get("/counts", requirePermission("invoices", "read"), (c) => {
   const data = quoteService.countQuotes({
+    kind: c.req.query("kind"),
     customer_id: c.req.query("customer_id"),
     from: c.req.query("from"),
     to: c.req.query("to"),
@@ -93,13 +103,15 @@ quotes.get("/counts", requirePermission("invoices", "read"), (c) => {
 });
 
 quotes.get("/next-number", requirePermission("invoices", "read"), (c) => {
-  const number = quoteService.getNextNumber(c.req.query("customer_id"));
+  const kind = kindSchema.optional().parse(c.req.query("kind"));
+  const number = quoteService.getNextNumber(c.req.query("customer_id"), kind);
   return c.json({ success: true, data: { number } });
 });
 
 // Parameterized routes — after all literal path routes
 const quoteSchema = z
   .object({
+    kind: kindSchema.optional(),
     customer_id: z.string().min(1),
     issue_date: z.string().min(1),
     valid_until: z.string().optional().nullable(),
@@ -156,7 +168,7 @@ quotes.put("/:id", requirePermission("invoices", "update"), async (c) => {
     user_name: c.get("user")?.username,
     resource_type: "quote",
     resource_id: quote.id,
-    metadata: { quote_number: quote.quote_number },
+    metadata: { quote_number: quote.quote_number, ...kindOf(quote) },
   });
   return c.json({ success: true, data: quote });
 });
@@ -179,7 +191,7 @@ quotes.delete("/:id", requirePermission("invoices", "delete"), (c) => {
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
-  logQuoteActivity(c, "deleted", { id, quote_number: quote?.quote_number });
+  if (quote) logQuoteActivity(c, "deleted", quote);
   return c.json({ success: true });
 });
 
@@ -314,8 +326,19 @@ quotes.post("/:id/reject", requirePermission("invoices", "update"), (c) => {
   return c.json({ success: true, data: quote });
 });
 
-quotes.post("/:id/duplicate", requirePermission("invoices", "create"), (c) => {
+const duplicateSchema = z.object({ kind: z.literal("proforma").optional() });
+
+// A copy, or with {"kind": "proforma"} a pro forma invoice for a quote.
+quotes.post("/:id/duplicate", requirePermission("invoices", "create"), async (c) => {
   const id = c.req.param("id");
+  const { kind } = duplicateSchema.parse(await c.req.json().catch(() => ({})));
+  const source = quoteService.getQuote(id);
+  if (source && kind && source.kind !== kind) {
+    const result = quoteService.createProformaFromQuote(id);
+    if (!result.success) return c.json({ success: false, error: result.error }, 400);
+    logQuoteActivity(c, "created", result.data, { from_quote: source.quote_number });
+    return c.json({ success: true, data: result.data }, 201);
+  }
   const quote = quoteService.duplicateQuote(id);
   if (!quote) {
     return c.json({ success: false, error: "Quote not found" }, 404);
@@ -351,8 +374,7 @@ quotes.post("/:id/convert", requirePermission("invoices", "create"), (c) => {
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
   }
-  const quote = quoteService.getQuote(id);
-  logQuoteActivity(c, "converted", { id, quote_number: quote?.quote_number });
+  logQuoteActivity(c, "converted", result.data.quote);
   return c.json({ success: true, data: result.data }, 201);
 });
 

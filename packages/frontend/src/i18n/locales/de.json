@@ -1844,6 +1844,7 @@
     "invoice": "Rechnung",
     "credit_note": "Rechnungskorrektur",
     "quote": "Angebot",
+    "proforma": "Proforma-Rechnung",
     "print_save_pdf": "Drucken / Als PDF speichern",
     "invoice_not_found": "Dieser Rechnungslink ist ungültig oder wurde entfernt.",
     "quote_not_found": "Dieser Angebotslink ist ungültig oder wurde entfernt.",

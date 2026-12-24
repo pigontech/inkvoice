@@ -446,9 +446,17 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
   const ticked = tickedOptions(c, stored);
   const quote = ticked.option_ids ? withChoice(stored, ticked) : stored;
   const settings = getAllSettings();
-  // Tags are the business's own labels, and whom it emailed is its own affair.
-  // Custom fields are on the document itself, as far as customers may see them.
-  const { tags: _tags, sent_to: _sentTo, ...publicQuote } = withoutCustomFields(quote);
+  // Tags are the business's own labels, whom it emailed is its own affair, and
+  // so is what else it made of the quote. Custom fields are on the document
+  // itself, as far as customers may see them.
+  const {
+    tags: _tags,
+    sent_to: _sentTo,
+    from_quote_id: _fromQuoteId,
+    from_quote: _fromQuote,
+    proformas: _proformas,
+    ...publicQuote
+  } = withoutCustomFields(quote);
 
   return c.json({
     success: true,

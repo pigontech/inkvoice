@@ -148,8 +148,8 @@ describe("the word list", () => {
     const locales = join(import.meta.dir, "../../../frontend/src/i18n/locales");
     for (const language of LANGUAGES) {
       const page = JSON.parse(readFileSync(join(locales, `${language}.json`), "utf-8")).public;
-      const { invoice, credit_note, quote } = page;
-      expect(DOCUMENT_WORDS[language].kinds).toEqual({ invoice, credit_note, quote });
+      const { invoice, credit_note, quote, proforma } = page;
+      expect(DOCUMENT_WORDS[language].kinds).toEqual({ invoice, credit_note, quote, proforma });
     }
   });
 

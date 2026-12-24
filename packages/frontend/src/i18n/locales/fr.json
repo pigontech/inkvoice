@@ -1844,6 +1844,7 @@
     "invoice": "Facture",
     "credit_note": "Avoir",
     "quote": "Devis",
+    "proforma": "Facture pro forma",
     "print_save_pdf": "Imprimer / Enregistrer en PDF",
     "invoice_not_found": "Ce lien de facture est invalide ou a été supprimé.",
     "quote_not_found": "Ce lien de devis est invalide ou a été supprimé.",

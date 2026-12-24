@@ -1844,6 +1844,7 @@
     "invoice": "Invoice",
     "credit_note": "Credit note",
     "quote": "Quote",
+    "proforma": "Pro forma invoice",
     "print_save_pdf": "Print or save as PDF",
     "invoice_not_found": "This invoice link is invalid or has been removed.",
     "quote_not_found": "This quote link is invalid or has been removed.",

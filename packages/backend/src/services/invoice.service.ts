@@ -1102,14 +1102,16 @@ export function permanentlyDeleteInvoice(
     );
     db.run("DELETE FROM quote_instalments WHERE invoice_id = ?", [id]);
     // A quote converted into the invoice moves on to its next instalment.
-    // With none left, it is accepted again and can be converted anew.
+    // With none left, it is accepted again and can be converted anew; a pro
+    // forma invoice is open again.
     db.run(
       `UPDATE quotes SET
          converted_invoice_id = (SELECT qi.invoice_id FROM quote_instalments qi
                                  WHERE qi.quote_id = quotes.id ORDER BY qi.seq LIMIT 1),
          status = CASE WHEN status = 'converted' AND NOT EXISTS (
                     SELECT 1 FROM quote_instalments qi WHERE qi.quote_id = quotes.id)
-                  THEN 'accepted' ELSE status END,
+                  THEN CASE kind WHEN 'proforma' THEN 'sent' ELSE 'accepted' END
+                  ELSE status END,
          updated_at = datetime('now')
        WHERE converted_invoice_id = ?`,
       [id],

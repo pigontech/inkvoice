@@ -10,7 +10,7 @@ import {
 } from "../utils/tax-name";
 
 /**
- * The words of invoices, credit notes and quotes in each language. The paper,
+ * The words of invoices, credit notes, quotes and pro forma invoices in each language. The paper,
  * the emails and the customer's page call the same thing by the same name:
  * the emails take theirs from here, a test compares the page's.
  *
@@ -18,7 +18,7 @@ import {
  * the templates print it as {{labels.<name>}}.
  */
 
-export type DocumentKind = "invoice" | "credit_note" | "quote";
+export type DocumentKind = "invoice" | "credit_note" | "quote" | "proforma";
 
 interface DocumentWords {
   kinds: Record<DocumentKind, string>;
@@ -52,6 +52,10 @@ interface DocumentWords {
   option_not_chosen: string;
   /** Under the total of a quote, which leaves the options out. */
   with_all_options: string;
+  /** Under the title of a pro forma invoice. */
+  not_an_invoice: string;
+  /** Under its totals, where it doesn't show the tax in them (see `hidesTax`). */
+  tax_on_invoice: string;
   /** Your number for one tax, such as "GST No.". */
   registration: string;
   amounts_in: string;
@@ -101,16 +105,23 @@ interface DocumentWords {
 
 export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
   en: {
-    kinds: { invoice: "Invoice", credit_note: "Credit note", quote: "Quote" },
+    kinds: {
+      invoice: "Invoice",
+      credit_note: "Credit note",
+      quote: "Quote",
+      proforma: "Pro forma invoice",
+    },
     issue_dates: {
       invoice: "Invoice date",
       credit_note: "Credit note date",
       quote: "Quote date",
+      proforma: "Date",
     },
     view_online: {
       invoice: "View this invoice online",
       credit_note: "View this credit note online",
       quote: "View this quote online",
+      proforma: "View this pro forma invoice online",
     },
     number: "No.",
     issued: "Issued",
@@ -132,6 +143,8 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     option_chosen: "Optional, chosen",
     option_not_chosen: "Optional, not chosen",
     with_all_options: "With all options: {total}",
+    not_an_invoice: "This is a pro forma invoice, not a tax invoice.",
+    tax_on_invoice: "The total includes tax. The invoice will show it separately.",
     registration: "{name} No.",
     amounts_in: "All amounts in {currency}",
     description: "Description",
@@ -183,16 +196,23 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     },
   },
   tr: {
-    kinds: { invoice: "Fatura", credit_note: "Alacak dekontu", quote: "Teklif" },
+    kinds: {
+      invoice: "Fatura",
+      credit_note: "Alacak dekontu",
+      quote: "Teklif",
+      proforma: "Proforma fatura",
+    },
     issue_dates: {
       invoice: "Fatura tarihi",
       credit_note: "Alacak dekontu tarihi",
       quote: "Teklif tarihi",
+      proforma: "Tarih",
     },
     view_online: {
       invoice: "Bu faturayı çevrimiçi görüntüleyin",
       credit_note: "Bu alacak dekontunu çevrimiçi görüntüleyin",
       quote: "Bu teklifi çevrimiçi görüntüleyin",
+      proforma: "Bu proforma faturayı çevrimiçi görüntüleyin",
     },
     number: "No",
     issued: "Düzenleme tarihi",
@@ -214,6 +234,8 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     option_chosen: "İsteğe bağlı, seçildi",
     option_not_chosen: "İsteğe bağlı, seçilmedi",
     with_all_options: "Tüm seçeneklerle: {total}",
+    not_an_invoice: "Bu belge proforma faturadır, fatura yerine geçmez.",
+    tax_on_invoice: "Toplam tutara vergi dahildir. Vergi, faturada ayrıca gösterilir.",
     registration: "{name} numarası",
     amounts_in: "Tüm tutarlar {currency} cinsindendir",
     description: "Açıklama",
@@ -267,12 +289,23 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     },
   },
   de: {
-    kinds: { invoice: "Rechnung", credit_note: "Rechnungskorrektur", quote: "Angebot" },
-    issue_dates: { invoice: "Rechnungsdatum", credit_note: "Datum", quote: "Angebotsdatum" },
+    kinds: {
+      invoice: "Rechnung",
+      credit_note: "Rechnungskorrektur",
+      quote: "Angebot",
+      proforma: "Proforma-Rechnung",
+    },
+    issue_dates: {
+      invoice: "Rechnungsdatum",
+      credit_note: "Datum",
+      quote: "Angebotsdatum",
+      proforma: "Datum",
+    },
     view_online: {
       invoice: "Diese Rechnung online ansehen",
       credit_note: "Diese Rechnungskorrektur online ansehen",
       quote: "Dieses Angebot online ansehen",
+      proforma: "Diese Proforma-Rechnung online ansehen",
     },
     number: "Nr.",
     issued: "Ausgestellt am",
@@ -294,6 +327,10 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     option_chosen: "Optional, gewählt",
     option_not_chosen: "Optional, nicht gewählt",
     with_all_options: "Mit allen Optionen: {total}",
+    not_an_invoice:
+      "Dies ist eine Proforma-Rechnung und keine Rechnung im umsatzsteuerlichen Sinn.",
+    tax_on_invoice:
+      "Im Gesamtbetrag ist die Steuer enthalten. Erst die Rechnung weist sie gesondert aus.",
     registration: "{name}-Nr.",
     amounts_in: "Alle Beträge in {currency}",
     description: "Beschreibung",
@@ -347,16 +384,23 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     },
   },
   es: {
-    kinds: { invoice: "Factura", credit_note: "Nota de crédito", quote: "Presupuesto" },
+    kinds: {
+      invoice: "Factura",
+      credit_note: "Nota de crédito",
+      quote: "Presupuesto",
+      proforma: "Factura proforma",
+    },
     issue_dates: {
       invoice: "Fecha de la factura",
       credit_note: "Fecha de la nota de crédito",
       quote: "Fecha del presupuesto",
+      proforma: "Fecha",
     },
     view_online: {
       invoice: "Ver esta factura en línea",
       credit_note: "Ver esta nota de crédito en línea",
       quote: "Ver este presupuesto en línea",
+      proforma: "Ver esta factura proforma en línea",
     },
     number: "N.º",
     issued: "Fecha de emisión",
@@ -378,6 +422,8 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     option_chosen: "Opcional, elegido",
     option_not_chosen: "Opcional, no elegido",
     with_all_options: "Con todas las opciones: {total}",
+    not_an_invoice: "Este documento es una factura proforma y no sustituye a la factura.",
+    tax_on_invoice: "El total incluye impuestos. La factura los mostrará por separado.",
     registration: "N.º de {name}",
     amounts_in: "Todos los importes en {currency}",
     description: "Descripción",
@@ -432,16 +478,23 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     },
   },
   fr: {
-    kinds: { invoice: "Facture", credit_note: "Avoir", quote: "Devis" },
+    kinds: {
+      invoice: "Facture",
+      credit_note: "Avoir",
+      quote: "Devis",
+      proforma: "Facture pro forma",
+    },
     issue_dates: {
       invoice: "Date de la facture",
       credit_note: "Date de l'avoir",
       quote: "Date du devis",
+      proforma: "Date",
     },
     view_online: {
       invoice: "Voir cette facture en ligne",
       credit_note: "Voir cet avoir en ligne",
       quote: "Voir ce devis en ligne",
+      proforma: "Voir cette facture pro forma en ligne",
     },
     number: "N°",
     issued: "Date d'émission",
@@ -463,6 +516,8 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     option_chosen: "En option, retenu",
     option_not_chosen: "En option, non retenu",
     with_all_options: "Avec toutes les options : {total}",
+    not_an_invoice: "Ce document est une facture pro forma et ne vaut pas facture.",
+    tax_on_invoice: "Le total comprend la taxe, qui sera indiquée séparément sur la facture.",
     registration: "Numéro de {name}",
     amounts_in: "Tous les montants sont en {currency}",
     description: "Description",
@@ -637,8 +692,10 @@ export function documentTexts(document: {
   company: Party & TaxedBusiness;
   customer: Party;
   before?: string;
+  /** Its tax is in the total and not shown on its own (see `hidesTax`). */
+  taxHidden?: boolean;
 }) {
-  const { kind, currency, totals, company, customer } = document;
+  const { kind, currency, totals, company, customer, taxHidden } = document;
   const before = WORDS_BEFORE[document.before ?? ""];
   const language = before?.language ?? documentLanguage(document.locale);
   const { kinds, issue_dates, view_online, methods, ...common } = DOCUMENT_WORDS[language];
@@ -652,6 +709,8 @@ export function documentTexts(document: {
     option_chosen,
     option_not_chosen,
     with_all_options,
+    not_an_invoice,
+    tax_on_invoice,
     registration,
     early_payment_percentage,
     early_payment_amount,
@@ -671,6 +730,8 @@ export function documentTexts(document: {
     // The net total is what is left after a discount, and "incl. tax" says that there is one.
     if (totals.discounted || !totals.taxed) words.total_net = words.subtotal;
     if (!totals.taxed) words.total_gross = words.total;
+    // The column stays, so that every template keeps its layout, but it is empty.
+    if (taxHidden) words.tax = "";
   }
 
   return {
@@ -679,14 +740,21 @@ export function documentTexts(document: {
       lang: language,
       title: kinds[kind],
       issue_date: issue_dates[kind],
-      due_date: kind === "quote" ? valid_until : words.due_date,
+      due_date: kind === "quote" || kind === "proforma" ? valid_until : words.due_date,
+      // A pro forma asks to be paid, as an invoice does.
+      bank_details: kind === "proforma" ? words.pay_by_transfer : words.bank_details,
       amounts_in: fill(words.amounts_in, { currency }),
       view_online: view_online[kind],
       // Empty everywhere else, and a template leaves out what is empty.
       not_an_e_document:
-        countryCode(company.country) === "TR" && language === "tr" && kind !== "quote" && !before
+        countryCode(company.country) === "TR" &&
+        language === "tr" &&
+        (kind === "invoice" || kind === "credit_note") &&
+        !before
           ? NOT_AN_E_DOCUMENT
           : "",
+      not_an_invoice: kind === "proforma" ? not_an_invoice : "",
+      tax_on_invoice: taxHidden && totals.taxed ? tax_on_invoice : "",
     },
     draft,
     yes,
@@ -714,6 +782,13 @@ export function documentTexts(document: {
     },
   };
 }
+
+/** Where who shows VAT on a paper that asks for payment can owe it, invoice or not. */
+const TAX_ONLY_ON_INVOICES = ["DE", "AT", "CH", "LI"];
+
+/** Whether a pro forma invoice of a business there leaves the rates and amounts of tax to the invoice. */
+export const hidesTax = (country: string | null | undefined): boolean =>
+  TAX_ONLY_ON_INVOICES.includes(countryCode(country) ?? "");
 
 /** How a document writes its amounts, its dates and a plain number. */
 export interface Formats {

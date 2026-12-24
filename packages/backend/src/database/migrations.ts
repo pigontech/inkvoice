@@ -2141,6 +2141,25 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 77,
+    name: "proforma_invoices",
+    up: (db) => {
+      // A pro forma invoice asks for payment before there is an invoice. It is
+      // kept with the quotes, so that no report or tax figure counts it.
+      addColumnIfMissing(db, "quotes", "kind", "TEXT NOT NULL DEFAULT 'quote'");
+      // The quote a pro forma was made from, which is invoiced along with it.
+      addColumnIfMissing(
+        db,
+        "quotes",
+        "from_quote_id",
+        "TEXT REFERENCES quotes(id) ON DELETE SET NULL",
+      );
+      db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_quotes_from_quote ON quotes(from_quote_id) WHERE from_quote_id IS NOT NULL",
+      );
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

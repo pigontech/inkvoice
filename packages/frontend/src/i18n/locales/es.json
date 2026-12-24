@@ -1844,6 +1844,7 @@
     "invoice": "Factura",
     "credit_note": "Nota de crédito",
     "quote": "Presupuesto",
+    "proforma": "Factura proforma",
     "print_save_pdf": "Imprimir / Guardar PDF",
     "invoice_not_found": "Este enlace de factura no es válido o se ha eliminado.",
     "quote_not_found": "Este enlace de presupuesto no es válido o se ha eliminado.",

@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getDb } from "../database/connection";
+import type { QuoteKind } from "../types/quote";
 
 // The customer portal opens by a link with a token, as long as the business has
 // it switched on and the link has not expired.
@@ -64,6 +65,7 @@ export function openedByPortalLink(kind: PortalDocument, link: string): string |
 
 export interface PortalQuote {
   id: string;
+  kind: QuoteKind;
   quote_number: string;
   status: string;
   total: number;
@@ -75,13 +77,13 @@ export interface PortalQuote {
 }
 
 /**
- * The quotes a customer got, the newest first. A draft whose date ran out is
+ * The quotes and pro forma invoices a customer got, the newest first. A draft whose date ran out is
  * expired too, but it never went out.
  */
 export function portalQuotes(customer: PortalCustomer): PortalQuote[] {
   const rows = getDb()
     .query(
-      `SELECT id, quote_number, status, total, currency, issue_date, valid_until,
+      `SELECT id, kind, quote_number, status, total, currency, issue_date, valid_until,
               is_published, share_token
        FROM quotes
        WHERE customer_id = ? AND deleted_at IS NULL AND status != 'draft'

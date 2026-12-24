@@ -34,6 +34,7 @@ export interface Settings {
   tax_label: string;
   invoice_number_pattern: string;
   quote_number_pattern: string;
+  proforma_number_pattern: string;
   credit_note_number_pattern: string;
   default_payment_terms: string;
   default_notes: string;

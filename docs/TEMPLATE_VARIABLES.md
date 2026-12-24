@@ -28,8 +28,9 @@ These tokens are available to anything rendered by `pdf.service.ts` (the PDF rou
 | `{{issue_date}}`       | string          | Already locale-formatted (`Intl.DateTimeFormat` or `date_format` setting).                   |
 | `{{due_date}}`         | string \| null  | Locale-formatted. For quotes, the date the quote is valid until. Empty when the document has none (use `{{#due_date}}…{{/due_date}}` to hide it). |
 | `{{status}}`           | string          | `draft`, `sent`, `paid`, `overdue`, `voided`, etc.                                          |
-| `{{document_title}}`   | string          | `Quote` for quotes, `Credit note` for credit notes; absent for invoices, see below.         |
-| `{{is_quote}}`         | boolean         | True only on quotes, for `{{#is_quote}}…{{/is_quote}}`.                                     |
+| `{{document_title}}`   | string          | `Quote` for quotes, `Credit note` for credit notes, `Pro forma invoice` for pro forma invoices; absent for invoices, see below. |
+| `{{is_quote}}`         | boolean         | True only on quotes and pro forma invoices, for `{{#is_quote}}…{{/is_quote}}`.              |
+| `{{is_proforma}}`      | boolean         | True only on [pro forma invoices](#pro-forma-invoices).                                     |
 | `{{is_credit_note}}`   | boolean         | True only on credit notes.                                                                  |
 | `{{#corrected_invoice}}` | section       | The invoice a credit note corrects. Inside: `{{corrected_invoice.number}}`, `{{corrected_invoice.date}}` (already formatted) and `{{corrected_invoice.dated}}` (the date as it follows the number: `dated 01.12.2026`). Absent on invoices and quotes, and on a credit note without an invoice, such as an imported one. |
 | `{{currency}}`         | string          | ISO 4217 code (`USD`, `EUR`, …).                                                            |
@@ -51,11 +52,29 @@ credit note what asks for money:
 {{/is_credit_note}}
 ```
 
-`document_title` is English in every language, for templates that were made before there were labels. An
-invoice has none, nor `is_quote`, `is_credit_note` and `corrected_invoice`, so its own words go into the
+`document_title` is English in every language, for templates that were made before there were labels. Only
+on a pro forma invoice it is in the language of the document. An invoice has none, nor `is_quote`, `is_credit_note` and `corrected_invoice`, so its own words go into the
 empty branch: `{{document_title}}{{^document_title}}Invoice{{/document_title}}`.
 
 The amounts of a credit note are negative.
+
+### Pro forma invoices
+
+A [pro forma invoice](./features/quotes.md#pro-forma-invoices) prints like a quote, with `is_quote` and
+`is_proforma` both true, and it asks for payment: `{{labels.bank_details}}` says what
+`{{labels.pay_by_transfer}}` says, and it has a [payment QR code](#payment-qr-code).
+
+The page has to say that it is not a tax invoice. The built-in templates print it like this, the first one
+under the title and the second one under the totals:
+
+```mustache
+{{#labels.not_an_invoice}}<p>{{labels.not_an_invoice}}</p>{{/labels.not_an_invoice}}
+{{#labels.tax_on_invoice}}<p>{{labels.tax_on_invoice}}</p>{{/labels.tax_on_invoice}}
+```
+
+A template of your own that has no `{{labels.not_an_invoice}}` prints both sentences in front of the notes, or
+at the end of the page when it prints no notes. Where the tax is left to the invoice, `{{labels.tax}}`, the
+`tax_rate`, `tax_label` and `tax_text` of the lines and `{{#tax_summary}}` are empty.
 
 ### Labels
 
@@ -73,12 +92,14 @@ the page is in each customer's language. Words you type yourself stay as they ar
 
 | Token                                   | In English                                                    |
 | --------------------------------------- | ------------------------------------------------------------- |
-| `{{labels.title}}`                      | `Invoice`, `Credit note` or `Quote`                           |
+| `{{labels.title}}`                      | `Invoice`, `Credit note`, `Quote` or `Pro forma invoice`      |
 | `{{labels.number}}`                     | `No.`                                                         |
 | `{{labels.not_an_e_document}}`          | On Turkish invoices and credit notes of a business in Türkiye, that the page does not replace an e-Fatura, e-Arşiv Fatura or e-Serbest Meslek Makbuzu. Empty on all others |
+| `{{labels.not_an_invoice}}`             | On a pro forma invoice, that it is not a tax invoice. Empty on all others |
+| `{{labels.tax_on_invoice}}`             | On a pro forma invoice that leaves its tax to the invoice, that the total includes tax. Empty on all others |
 | `{{labels.issued}}`                     | `Issued`                                                      |
 | `{{labels.issue_date}}`                 | `Invoice date`, `Credit note date` or `Quote date`            |
-| `{{labels.due_date}}`                   | `Due date`, on a quote `Valid until`                          |
+| `{{labels.due_date}}`                   | `Due date`, on a quote or pro forma invoice `Valid until`     |
 | `{{labels.corrected_invoice}}`          | `For invoice`                                                 |
 | `{{labels.service_date}}`               | `Service date`                                                |
 | `{{labels.service_period}}`             | `Service period`                                              |
@@ -116,7 +137,7 @@ the page is in each customer's language. Words you type yourself stay as they ar
 | `{{labels.reference}}`                  | `Reference`                                                   |
 | `{{labels.amount}}`                     | `Amount`                                                      |
 | `{{labels.payment_terms}}`              | `Payment terms`                                               |
-| `{{labels.bank_details}}`               | `Bank details`                                                |
+| `{{labels.bank_details}}`               | `Bank details`, on a pro forma invoice the words of `{{labels.pay_by_transfer}}` |
 | `{{labels.pay_by_transfer}}`            | `Payment by transfer to the following bank account`           |
 | `{{labels.payment_code}}`               | `SEPA payment QR code`                                        |
 | `{{labels.scan_to_pay}}`                | `Scan to pay`                                                 |
@@ -387,7 +408,7 @@ Only present when `pdf_qr_code_enabled` is on, the document is published (has a 
 
 ### Payment QR code
 
-A SEPA QR code (EPC, GiroCode) that fills in a transfer in the customer's banking app. Only present when **Add a scannable payment QR code to invoices** is on in Settings, your IBAN is filled in, the invoice is in euros and something on it is still open.
+A SEPA QR code (EPC, GiroCode) that fills in a transfer in the customer's banking app. Only present when **Add a scannable payment QR code to invoices** is on in Settings, your IBAN is filled in, the invoice is in euros and something on it is still open. A pro forma invoice has one for its whole total, until it was turned into an invoice.
 
 ```mustache
 {{#epc_qr}}

@@ -3,11 +3,18 @@ import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { CustomFieldValues, FieldValue } from "../types/custom-field";
 import type { InvoiceWithItems } from "../types/invoice";
-import type { Quote, QuoteItem, QuoteStatus, QuoteWithItems } from "../types/quote";
+import type {
+  Quote,
+  QuoteItem,
+  QuoteKind,
+  QuoteStatus,
+  QuoteWithItems,
+  RelatedQuote,
+} from "../types/quote";
 import { round2 } from "../utils/currency";
 import { earliestToday, moveWithIssueDate, todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
-import { generateQuoteNumber } from "../utils/invoice-number";
+import { generateProformaNumber, generateQuoteNumber } from "../utils/invoice-number";
 import { isCounted, type LineKind } from "../utils/line-kinds";
 import { dueDateFor } from "../utils/payment-terms";
 import { type StoredTaxLine, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
@@ -49,6 +56,8 @@ import { getTagsForItem, getTagsForItems, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
 interface QuoteFilterParams {
+  /** "quote" or "proforma"; without it both. */
+  kind?: string;
   status?: string;
   customer_id?: string;
   from?: string;
@@ -66,6 +75,10 @@ interface QuoteListParams extends QuoteFilterParams {
 }
 
 interface CreateQuoteData {
+  /** A quote unless it says otherwise. An update can't change it. */
+  kind?: QuoteKind;
+  /** The quote a pro forma invoice is made from. */
+  from_quote_id?: string | null;
   customer_id: string;
   issue_date: string;
   valid_until?: string | null;
@@ -113,10 +126,14 @@ export function isQuoteOver(quote: Pick<Quote, "valid_until">, now = new Date())
   return !!quote.valid_until && quote.valid_until < earliestToday(now);
 }
 
-/** Marks the open quotes that are over (see `isQuoteOver`) as expired, and returns how many. */
+/**
+ * Marks the open quotes that are over (see `isQuoteOver`) as expired, and
+ * returns how many. A pro forma invoice stays open: a customer who pays a day
+ * late still gets their invoice.
+ */
 export function autoExpireQuotes(now = new Date()): number {
   return getDb().run(
-    "UPDATE quotes SET status = 'expired', updated_at = datetime('now') WHERE status IN ('draft', 'sent') AND valid_until IS NOT NULL AND valid_until < ? AND deleted_at IS NULL",
+    "UPDATE quotes SET status = 'expired', updated_at = datetime('now') WHERE kind = 'quote' AND status IN ('draft', 'sent') AND valid_until IS NOT NULL AND valid_until < ? AND deleted_at IS NULL",
     [earliestToday(now)],
   ).changes;
 }
@@ -128,6 +145,10 @@ function buildQuoteFilters(params: QuoteFilterParams): {
   const conditions: string[] = ["q.deleted_at IS NULL"];
   const queryParams: string[] = [];
 
+  if (params.kind) {
+    conditions.push("q.kind = ?");
+    queryParams.push(params.kind);
+  }
   if (params.status) {
     conditions.push("q.status = ?");
     queryParams.push(params.status);
@@ -211,6 +232,8 @@ export interface QuoteCounts {
   by_status: Record<QuoteStatus, number>;
   /** Every quote outside the trash, with no filter applied. */
   total: number;
+  /** The same, apart for quotes and pro forma invoices. */
+  by_kind: Record<QuoteKind, number>;
 }
 
 /**
@@ -224,6 +247,7 @@ export function countQuotes(
   autoExpireQuotes();
 
   const { where, queryParams } = buildQuoteFilters({
+    kind: params.kind,
     customer_id: params.customer_id,
     from: params.from,
     to: params.to,
@@ -244,10 +268,12 @@ export function countQuotes(
     if (row.status in by_status) by_status[row.status as QuoteStatus] = row.count;
   }
 
-  const all = db.query("SELECT COUNT(*) as count FROM quotes WHERE deleted_at IS NULL").get() as {
-    count: number;
-  };
-  return { by_status, total: all.count };
+  const kinds = db
+    .query("SELECT kind, COUNT(*) as count FROM quotes WHERE deleted_at IS NULL GROUP BY kind")
+    .all() as { kind: QuoteKind; count: number }[];
+  const by_kind: Record<QuoteKind, number> = { quote: 0, proforma: 0 };
+  for (const { kind, count } of kinds) by_kind[kind] = count;
+  return { by_status, total: by_kind.quote + by_kind.proforma, by_kind };
 }
 
 export function listQuotes(
@@ -327,6 +353,7 @@ export function getQuote(id: string): QuoteWithItems | null {
     items,
     tax_summary: documentTaxSummary(items.filter(isCounted), quote.discount_amount),
     total_with_options: null,
+    ...relatedQuotes(quote),
     tags: getTagsForItem(id, "quote"),
     customer: {
       id: quote.cust_id,
@@ -336,6 +363,34 @@ export function getQuote(id: string): QuoteWithItems | null {
     },
   };
   return { ...full, total_with_options: totalWithOptions(full) };
+}
+
+/** The quote a pro forma invoice was made from, and the pro formas of a quote. */
+function relatedQuotes({
+  id,
+  from_quote_id,
+}: Pick<Quote, "id" | "from_quote_id">): Pick<QuoteWithItems, "from_quote" | "proformas"> {
+  const related = getDb()
+    .query(
+      `SELECT id, quote_number, status FROM quotes
+       WHERE (id = $from OR from_quote_id = $id) AND deleted_at IS NULL
+       ORDER BY created_at, rowid`,
+    )
+    .all({ $from: from_quote_id, $id: id }) as RelatedQuote[];
+  return {
+    from_quote: related.find((quote) => quote.id === from_quote_id) ?? null,
+    proformas: related.filter((quote) => quote.id !== from_quote_id),
+  };
+}
+
+const notForProforma = (message: string) =>
+  new HttpError(400, message, undefined, "NOT_FOR_PROFORMA");
+
+/** Only a quote is an offer, so only a quote has lines the customer can leave out. */
+function assertNoOptions(kind: QuoteKind | undefined, items: CreateQuoteData["items"]): void {
+  if (kind === "proforma" && items.some((item) => item.is_optional)) {
+    throw notForProforma("A pro forma invoice can't have optional lines.");
+  }
 }
 
 /**
@@ -394,11 +449,13 @@ function insertQuoteItems(
 export function createQuote(data: CreateQuoteData): QuoteWithItems {
   const db = getDb();
   const ownNumber = data.quote_number?.trim();
+  const kind = data.kind ?? "quote";
+  assertNoOptions(kind, data.items);
 
   const id = db.transaction(() => {
     if (ownNumber) assertQuoteNumberFree(ownNumber);
     const quoteId = crypto.randomBytes(16).toString("hex");
-    const quoteNumber = ownNumber || generateQuoteNumber(customerName(data.customer_id));
+    const quoteNumber = ownNumber || nextNumber(kind, customerName(data.customer_id));
 
     // Totals use the same rate each line is stored with. Tax-inclusive lines
     // are stored net, as on invoices.
@@ -407,13 +464,15 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
     const { totals, lines, inclusive } = priceQuoteLines(items, taxes, data);
 
     db.run(
-      `INSERT INTO quotes (id, quote_number, customer_id, status,
+      `INSERT INTO quotes (id, kind, from_quote_id, quote_number, customer_id, status,
        issue_date, valid_until, service_date, service_period_start, service_period_end,
        subtotal, tax_total, discount_type, discount_value, discount_amount,
        total, notes, currency, locale, template_id, prices_include_tax)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         quoteId,
+        kind,
+        data.from_quote_id || null,
         quoteNumber,
         data.customer_id,
         data.issue_date,
@@ -449,11 +508,13 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
   const db = getDb();
   const existing = db
     .query(
-      `SELECT id, status, quote_number, currency, service_date, service_period_start, service_period_end
+      `SELECT id, kind, status, quote_number, currency, service_date, service_period_start,
+              service_period_end
        FROM quotes WHERE id = ? AND deleted_at IS NULL`,
     )
     .get(id) as {
     id: string;
+    kind: QuoteKind;
     status: string;
     quote_number: string;
     currency: string;
@@ -462,6 +523,15 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
     service_period_end: string | null;
   } | null;
   if (!existing || existing.status !== "draft") return null;
+  if (data.kind && data.kind !== existing.kind) {
+    throw new HttpError(
+      400,
+      "A quote can't become a pro forma invoice by editing it, or the other way round.",
+      { kind: ["Can't be changed"] },
+      "KIND_FIXED",
+    );
+  }
+  assertNoOptions(existing.kind, data.items);
 
   // A body without a number keeps the stored one, as one without a currency does.
   const quoteNumber = data.quote_number?.trim() || existing.quote_number;
@@ -608,6 +678,18 @@ export function recordQuoteSent(id: string, sentTo: string[] = []): void {
   );
 }
 
+/** Nobody accepts or rejects a pro forma invoice: it is paid, and then invoiced. */
+function assertCanBeAnswered(id: string): void {
+  const row = getDb().query("SELECT kind FROM quotes WHERE id = ?").get(id) as {
+    kind: QuoteKind;
+  } | null;
+  if (row?.kind === "proforma") {
+    throw notForProforma(
+      "A pro forma invoice can't be accepted or rejected. Turn it into an invoice instead.",
+    );
+  }
+}
+
 /**
  * Accepts a quote with the options that were chosen, none unless `choice` says
  * so. From then on the choice and the total stay. Throws an HttpError for a
@@ -615,6 +697,7 @@ export function recordQuoteSent(id: string, sentTo: string[] = []): void {
  */
 export function acceptQuote(id: string, choice: QuoteChoice = {}): QuoteWithItems | null {
   const db = getDb();
+  assertCanBeAnswered(id);
   return db.transaction(() => {
     const quote = getQuote(id);
     if (!quote || quote.deleted_at || !isOpenQuote(quote)) return null;
@@ -654,6 +737,7 @@ function storeChoice(quote: QuoteWithItems): void {
 
 export function rejectQuote(id: string): QuoteWithItems | null {
   const db = getDb();
+  assertCanBeAnswered(id);
   const existing = db
     .query("SELECT status FROM quotes WHERE id = ? AND deleted_at IS NULL")
     .get(id) as { status: string } | null;
@@ -672,6 +756,7 @@ export function duplicateQuote(id: string): QuoteWithItems | null {
   const today = todayIso();
   const inclusive = !!existing.prices_include_tax;
   return createQuote({
+    kind: existing.kind,
     customer_id: existing.customer_id,
     issue_date: today,
     valid_until: existing.valid_until
@@ -693,11 +778,50 @@ export function duplicateQuote(id: string): QuoteWithItems | null {
   });
 }
 
+/**
+ * A pro forma invoice for a quote, with the lines its invoice would get. The
+ * notes and the last day stay behind: they speak of an offer.
+ */
+export function createProformaFromQuote(
+  quoteId: string,
+): { success: true; data: QuoteWithItems } | { success: false; error: string } {
+  const quote = getQuote(quoteId);
+  if (!quote) return { success: false, error: "Quote not found" };
+  const refusal = notConvertible(quote);
+  if (refusal) return { success: false, error: refusal };
+
+  const inclusive = !!quote.prices_include_tax;
+  const proforma = createQuote({
+    kind: "proforma",
+    from_quote_id: quote.id,
+    customer_id: quote.customer_id,
+    issue_date: todayIso(),
+    service_date: quote.service_date,
+    service_period_start: quote.service_period_start,
+    service_period_end: quote.service_period_end,
+    currency: quote.currency,
+    locale: quote.locale,
+    discount_type: quote.discount_type,
+    discount_value: quote.discount_value,
+    template_id: quote.template_id,
+    prices_include_tax: inclusive,
+    tags: quote.tags,
+    custom_fields: quote.custom_fields,
+    items: entryLines(linesToInvoice(quote), inclusive),
+  });
+  return { success: true, data: proforma };
+}
+
 class ConversionConflict extends Error {}
+
+const alreadyConverted = ({ kind }: Pick<Quote, "kind">) =>
+  kind === "proforma"
+    ? "This pro forma invoice has already been converted"
+    : "Quote has already been converted";
 
 /** Why no invoice can be made from a quote, or null. */
 function notConvertible(quote: QuoteWithItems): string | null {
-  if (quote.status === "converted") return "Quote has already been converted";
+  if (quote.status === "converted") return alreadyConverted(quote);
   if (quote.status === "rejected" || quote.status === "expired") {
     return `Cannot convert a ${quote.status} quote`;
   }
@@ -749,6 +873,12 @@ export function convertToInvoice(
       [invoice.id, quoteId],
     );
     if (claim.changes !== 1) throw new ConversionConflict();
+    // The quote behind a pro forma is the same deal, so it is invoiced now too.
+    db.run(
+      `UPDATE quotes SET status = 'converted', converted_invoice_id = ?, updated_at = datetime('now')
+       WHERE id = ? AND status IN ('draft', 'sent', 'accepted')`,
+      [invoice.id, existing.from_quote_id],
+    );
     return invoice.id;
   });
 
@@ -757,7 +887,7 @@ export function convertToInvoice(
     invoiceId = convert();
   } catch (err) {
     if (err instanceof ConversionConflict) {
-      return { success: false, error: "Quote has already been converted" };
+      return { success: false, error: alreadyConverted(existing) };
     }
     throw err;
   }
@@ -924,6 +1054,9 @@ export function convertQuoteToInvoices(
   const db = getDb();
   const existing = getQuote(quoteId);
   if (!existing) return { success: false, error: "Quote not found" };
+  if (existing.kind === "proforma") {
+    throw notForProforma("A pro forma invoice becomes one invoice, not several.");
+  }
   const refusal = notConvertible(existing);
   if (refusal) return { success: false, error: refusal };
   if (!instalments.length) return { success: false, error: "At least one instalment is required" };
@@ -1087,9 +1220,12 @@ export function createQuoteFromInvoice(
   return { success: true, data: quote };
 }
 
-/** The number the next quote gets. Without a customer, {CUSTOMER} stays in it. */
-export function getNextNumber(customerId?: string): string {
-  return generateQuoteNumber(customerId ? customerName(customerId) : undefined);
+const nextNumber = (kind: QuoteKind, name?: string | null): string =>
+  kind === "proforma" ? generateProformaNumber(name) : generateQuoteNumber(name);
+
+/** The number the next quote or pro forma gets. Without a customer, {CUSTOMER} stays in it. */
+export function getNextNumber(customerId?: string, kind: QuoteKind = "quote"): string {
+  return nextNumber(kind, customerId ? customerName(customerId) : undefined);
 }
 
 function customerName(customerId: string): string | null {

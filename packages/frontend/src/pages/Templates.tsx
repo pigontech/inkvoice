@@ -441,12 +441,14 @@ function StartFromDialog({
 
 /** The words of the built-in templates, by what they say in English. */
 const LABELS: Record<string, string> = {
-  title: "Invoice, Credit note or Quote",
+  title: "Invoice, Credit note, Quote or Pro forma invoice",
   number: "No.",
   not_an_e_document: "Only on Turkish invoices from Türkiye: not an e-Fatura",
+  not_an_invoice: "Only on a pro forma invoice: that it is not a tax invoice",
+  tax_on_invoice: "Only on a pro forma invoice without tax rows: that the total includes tax",
   issued: "Issued",
   issue_date: "Invoice date, Credit note date or Quote date",
-  due_date: "Due date, on a quote Valid until",
+  due_date: "Due date, on a quote or pro forma invoice Valid until",
   corrected_invoice: "For invoice",
   service_date: "Service date",
   service_period: "Service period",
@@ -484,7 +486,7 @@ const LABELS: Record<string, string> = {
   reference: "Reference",
   amount: "Amount",
   payment_terms: "Payment terms",
-  bank_details: "Bank details",
+  bank_details: "Bank details, on a pro forma invoice the words of pay_by_transfer",
   pay_by_transfer: "Payment by transfer to the following bank account",
   payment_code: "SEPA payment QR code",
   scan_to_pay: "Scan to pay",
@@ -507,9 +509,13 @@ const TEMPLATE_VARIABLES = [
       { tag: "due_date", desc: "Formatted due date" },
       { tag: "status", desc: "Document status (draft, sent, paid, etc.)" },
       { tag: "currency", desc: "Currency code (e.g. USD)" },
-      { tag: "is_quote", desc: "Boolean — true for quotes" },
+      { tag: "is_quote", desc: "Boolean, true for quotes and pro forma invoices" },
+      { tag: "is_proforma", desc: "Boolean, true for pro forma invoices" },
       { tag: "is_credit_note", desc: "Boolean, true for credit notes" },
-      { tag: "document_title", desc: '"Quote" or "Credit note", empty on an invoice' },
+      {
+        tag: "document_title",
+        desc: '"Quote", "Credit note" or "Pro forma invoice", empty on an invoice',
+      },
       {
         tag: "corrected_invoice",
         desc: "Section: the invoice a credit note corrects. Inside: {{corrected_invoice.number}}, {{corrected_invoice.date}}, {{corrected_invoice.dated}}",

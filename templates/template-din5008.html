@@ -405,6 +405,7 @@
                         {{invoice_number}}
                     </div>
                     {{#labels.not_an_e_document}}<div class="not-an-e-document">{{labels.not_an_e_document}}</div>{{/labels.not_an_e_document}}
+                    {{#labels.not_an_invoice}}<div class="not-an-e-document">{{labels.not_an_invoice}}</div>{{/labels.not_an_invoice}}
                 </div>
             </div>
 
@@ -605,6 +606,11 @@
                             <td class="offer" colspan="2">{{with_all_options}}</td>
                         </tr>
                         {{/with_all_options}}
+                        {{#labels.tax_on_invoice}}
+                        <tr>
+                            <td class="offer" colspan="2">{{labels.tax_on_invoice}}</td>
+                        </tr>
+                        {{/labels.tax_on_invoice}}
                         {{#has_cash_discount_applied}}
                         <tr>
                             <td>{{labels.early_payment_discount_applied}}</td>

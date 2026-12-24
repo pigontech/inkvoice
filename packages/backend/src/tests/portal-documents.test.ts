@@ -179,6 +179,7 @@ describe("quotes", () => {
     expect(quotes).toEqual([
       {
         id: open.id,
+        kind: "quote",
         quote_number: open.quote_number,
         status: "sent",
         total: 100,

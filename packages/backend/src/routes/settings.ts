@@ -64,7 +64,7 @@ function taxDefaults(): { default_tax_id: string; default_tax_rate: string } {
 /**
  * Where each numbering sequence stands, as invoice_number_next (the sequence
  * the next invoice gets) and invoice_number_next_min (the lowest it can be set
- * to), and the same for quotes and credit notes. Empty for a pattern without
+ * to), and the same for the other documents. Empty for a pattern without
  * {SEQ}. Not stored: setting invoice_number_next stores invoice_number_start.
  */
 function numberSequences(): Record<string, string> {
@@ -130,6 +130,7 @@ const ALLOWED_SETTINGS = new Set([
   "tax_label",
   "invoice_number_pattern",
   "quote_number_pattern",
+  "proforma_number_pattern",
   "credit_note_number_pattern",
   "default_payment_terms",
   "default_notes",
@@ -232,6 +233,7 @@ function logSettingsChange(c: Context, changed: string[]) {
 const NUMBER_PATTERN_SETTINGS = [
   "invoice_number_pattern",
   "quote_number_pattern",
+  "proforma_number_pattern",
   "credit_note_number_pattern",
 ];
 const PATTERN_COUNTER_TOKEN = /\{SEQ\d*\}|\{RAND4\}/;
@@ -662,7 +664,7 @@ settings.post("/test-email", async (c) => {
 // Whether this install runs the latest open-source release. Admin-only like the
 // rest of /settings; cached server-side, so calling it on every page load is fine.
 // The number a pattern gives next, for the live preview while it is edited:
-// ?kind=invoice|quote|credit_note&pattern=...&next=457 (next is optional).
+// ?kind=invoice|quote|proforma|credit_note&pattern=...&next=457 (next is optional).
 settings.get("/number-preview", (c) => {
   const kind = c.req.query("kind") as NumberKind;
   if (!NUMBER_KINDS.includes(kind)) {

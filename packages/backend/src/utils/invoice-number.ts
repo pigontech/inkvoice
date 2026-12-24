@@ -18,15 +18,18 @@ export function isDraftNumber(invoiceNumber: string): boolean {
 
 const DEFAULT_INVOICE_NUMBER_PATTERN = "INV-{YYYY}-{SEQ4}";
 const DEFAULT_QUOTE_NUMBER_PATTERN = "QT-{YYYY}-{SEQ4}";
+const DEFAULT_PROFORMA_NUMBER_PATTERN = "PRO-{YYYY}-{SEQ4}";
 const DEFAULT_CREDIT_NOTE_NUMBER_PATTERN = "CN-{YYYY}-{SEQ4}";
 
 /** The documents that number themselves from a pattern. */
-export const NUMBER_KINDS = ["invoice", "quote", "credit_note"] as const;
+export const NUMBER_KINDS = ["invoice", "quote", "proforma", "credit_note"] as const;
 export type NumberKind = (typeof NUMBER_KINDS)[number];
 
 const KINDS: Record<NumberKind, { fallback: string; nextSequence: (prefix: string) => number }> = {
   invoice: { fallback: DEFAULT_INVOICE_NUMBER_PATTERN, nextSequence: getNextSequenceNumber },
   quote: { fallback: DEFAULT_QUOTE_NUMBER_PATTERN, nextSequence: getNextQuoteSequenceNumber },
+  // Kept with the quotes: under the same pattern the two go on from each other.
+  proforma: { fallback: DEFAULT_PROFORMA_NUMBER_PATTERN, nextSequence: getNextQuoteSequenceNumber },
   credit_note: {
     fallback: DEFAULT_CREDIT_NOTE_NUMBER_PATTERN,
     nextSequence: getNextSequenceNumber,
@@ -177,6 +180,10 @@ export function generateCreditNoteNumber(customerName?: string | null): string {
 
 export function generateQuoteNumber(customerName?: string | null): string {
   return renderPattern("quote", numberPattern("quote"), customerName);
+}
+
+export function generateProformaNumber(customerName?: string | null): string {
+  return renderPattern("proforma", numberPattern("proforma"), customerName);
 }
 
 export interface NumberSequence {

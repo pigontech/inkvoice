@@ -16,6 +16,7 @@ export function quoteEmail(quote: Quote, publicUrl: string | null, message?: str
   const settings = getAllSettings();
   const { locale, money, date } = emailFormats(quote, settings);
   return quoteDeliveryEmail({
+    kind: quote.kind,
     company_name: settings.company_name || "Inkvoice",
     customer_name: quote.customer?.name || null,
     quote_number: quote.quote_number,

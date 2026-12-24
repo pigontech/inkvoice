@@ -1,4 +1,5 @@
 import Mustache from "mustache";
+import type { QuoteKind } from "../types/quote";
 import type { CardFeeCards } from "../utils/card-fee-places";
 import { escapeHtml } from "../utils/html";
 import { configuredPublicOrigin } from "../utils/public-origin";
@@ -83,7 +84,7 @@ export function plainTextEmailHtml(text: string, lang = workspaceLanguage()): st
   });
 }
 
-/** The words of the bundled invoice, credit note and quote emails, with {number} and the like to fill in. */
+/** The words of the bundled invoice, credit note, quote and pro forma emails, with {number} and the like to fill in. */
 interface DocumentTexts {
   subject: string;
   title: string;
@@ -104,6 +105,7 @@ const DETAIL_LABELS = {
   invoice: "due_date",
   credit_note: "corrected_invoice",
   quote: "valid_until",
+  proforma: "valid_until",
 } as const;
 
 const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
@@ -141,6 +143,17 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
       view: "View quote",
       preheader: { detail: "valid until {detail}", view: "View it online." },
     },
+    proforma: {
+      subject: "Pro forma invoice {number} from {from}",
+      title: "Pro forma invoice {number}",
+      greeting: "Dear {customer},",
+      intro: "Please find the details of your pro forma invoice below:",
+      intro_text: "Please find the details of your pro forma invoice:",
+      number: "Pro Forma Number",
+      detail: "Valid Until",
+      view: "View pro forma invoice",
+      preheader: { detail: "valid until {detail}", view: "View it online." },
+    },
   },
   tr: {
     invoice: {
@@ -168,6 +181,15 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
       intro: "Teklifimizin ayrıntıları aşağıdadır:",
       number: "Teklif numarası",
       view: "Teklifi görüntüle",
+      preheader: { detail: "{detail} tarihine kadar geçerli", view: "Çevrimiçi görüntüleyin." },
+    },
+    proforma: {
+      subject: "{from}: {number} numaralı proforma faturanız",
+      title: "Proforma fatura {number}",
+      greeting: "Merhaba {customer},",
+      intro: "Proforma faturanızın ayrıntıları aşağıdadır:",
+      number: "Proforma numarası",
+      view: "Proforma faturayı görüntüle",
       preheader: { detail: "{detail} tarihine kadar geçerli", view: "Çevrimiçi görüntüleyin." },
     },
   },
@@ -199,6 +221,15 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
       view: "Angebot ansehen",
       preheader: { detail: "gültig bis {detail}", view: "Online ansehen." },
     },
+    proforma: {
+      subject: "Proforma-Rechnung {number} von {from}",
+      title: "Proforma-Rechnung {number}",
+      greeting: "Hallo {customer},",
+      intro: "nachfolgend finden Sie die Details zu Ihrer Proforma-Rechnung:",
+      number: "Proforma-Nummer",
+      view: "Proforma-Rechnung ansehen",
+      preheader: { detail: "gültig bis {detail}", view: "Online ansehen." },
+    },
   },
   es: {
     invoice: {
@@ -228,6 +259,15 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
       view: "Ver presupuesto",
       preheader: { detail: "válido hasta el {detail}", view: "Puede verlo en línea." },
     },
+    proforma: {
+      subject: "Factura proforma {number} de {from}",
+      title: "Factura proforma {number}",
+      greeting: "Hola, {customer}:",
+      intro: "Estos son los datos de su factura proforma:",
+      number: "Número de proforma",
+      view: "Ver factura proforma",
+      preheader: { detail: "válida hasta el {detail}", view: "Puede verla en línea." },
+    },
   },
   fr: {
     invoice: {
@@ -255,6 +295,15 @@ const DOCUMENT_TEXTS: Record<string, Record<DocumentKind, DocumentTexts>> = {
       intro: "Voici le détail de notre devis :",
       number: "Numéro de devis",
       view: "Voir le devis",
+      preheader: { detail: "valable jusqu'au {detail}", view: "À consulter en ligne." },
+    },
+    proforma: {
+      subject: "{from} : votre facture pro forma {number}",
+      title: "Facture pro forma {number}",
+      greeting: "Bonjour {customer},",
+      intro: "Voici le détail de votre facture pro forma :",
+      number: "Numéro de pro forma",
+      view: "Voir la facture pro forma",
       preheader: { detail: "valable jusqu'au {detail}", view: "À consulter en ligne." },
     },
   },
@@ -488,6 +537,7 @@ export function creditNoteDeliveryEmail(ctx: CreditNoteEmailContext): CustomerEm
 }
 
 interface QuoteEmailContext {
+  kind?: QuoteKind;
   company_name: string;
   /** Null when the customer has no name. */
   customer_name: string | null;
@@ -505,16 +555,19 @@ interface QuoteEmailContext {
 /**
  * Render a quote delivery email, laid out like the bundled invoice email, or
  * the subject and body saved as `quote_email_subject` and `quote_email_body`.
+ * Those speak of an offer, so a pro forma invoice always has the bundled one.
  */
 export function quoteDeliveryEmail(ctx: QuoteEmailContext): CustomerEmail {
   const frame = businessFrame(ctx.company_name);
   const lang = documentLanguage(ctx.locale);
-  const bundled = documentEmail("quote", lang, {
+  const kind = ctx.kind ?? "quote";
+  const bundled = documentEmail(kind, lang, {
     ...ctx,
     ...frame,
     number: ctx.quote_number,
     detail: ctx.valid_until,
   });
+  if (kind === "proforma") return { ...bundled, lang };
   return withSavedTemplate("quote", lang, bundled, templateValues(ctx, frame));
 }
 

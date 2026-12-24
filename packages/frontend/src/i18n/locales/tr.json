@@ -1844,6 +1844,7 @@
     "invoice": "Fatura",
     "credit_note": "Alacak dekontu",
     "quote": "Teklif",
+    "proforma": "Proforma fatura",
     "print_save_pdf": "Yazdır / PDF kaydet",
     "invoice_not_found": "Bu fatura bağlantısı geçersiz veya kaldırılmış.",
     "quote_not_found": "Bu teklif bağlantısı geçersiz veya kaldırılmış.",

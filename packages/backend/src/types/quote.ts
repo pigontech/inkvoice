@@ -5,8 +5,14 @@ import type { LineTax } from "./invoice";
 
 export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected" | "expired" | "converted";
 
+/** What a row of the quotes is: an offer, or a pro forma invoice, which asks for payment. */
+export type QuoteKind = "quote" | "proforma";
+
 export interface Quote {
   id: string;
+  kind: QuoteKind;
+  /** The quote a pro forma invoice was made from. */
+  from_quote_id: string | null;
   quote_number: string;
   customer_id: string;
   status: QuoteStatus;
@@ -69,12 +75,18 @@ export interface QuoteItem {
   taxes?: LineTax[];
 }
 
+export type RelatedQuote = Pick<Quote, "id" | "quote_number" | "status">;
+
 export interface QuoteWithItems extends Quote, CustomFieldValues {
   items: (QuoteItem & { taxes: LineTax[] } & CustomFieldValues)[];
   /** The tax rows of the totals: one per tax, after the document discount. */
   tax_summary: TaxSummaryRow[];
   /** What it comes to with every option, as long as none could be chosen yet; else null. */
   total_with_options: number | null;
+  /** The quote a pro forma invoice was made from. */
+  from_quote: RelatedQuote | null;
+  /** The pro forma invoices that were made from a quote, the oldest first. */
+  proformas: RelatedQuote[];
   tags: string[];
   customer?: {
     id: string;

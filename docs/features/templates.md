@@ -60,8 +60,9 @@ Templates receive the full invoice data as Mustache variables:
 | `payment_terms`, `payment_terms_html` | Payment terms, the same two ways |
 | `currency` | Currency code |
 | `labels.title`, `labels.bill_to`, ... | The words of the built-in templates, in the document's language |
-| `document_title` | `Quote` or `Credit note` in English, empty on an invoice |
+| `document_title` | `Quote` or `Credit note` in English, empty on an invoice. On a pro forma invoice its name in the language of the document |
 | `is_quote`, `is_credit_note` | True on a quote, on a credit note |
+| `is_proforma` | True on a pro forma invoice, together with `is_quote`. See [Pro forma invoices](../TEMPLATE_VARIABLES.md#pro-forma-invoices) for what its page has to say |
 | `corrected_invoice.number`, `corrected_invoice.date` | The invoice a credit note corrects |
 | `lines` | Every line of the table in order (use Mustache section syntax to loop) |
 | `lines[].is_item`, `is_heading`, `is_text`, `is_subtotal` | What the line is, see [Template Variables](../TEMPLATE_VARIABLES.md#line-items) |

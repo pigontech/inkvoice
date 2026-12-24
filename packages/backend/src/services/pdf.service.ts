@@ -37,6 +37,7 @@ import {
   documentTexts,
   earlyPaymentOffer,
   type Formats,
+  hidesTax,
   isSubtotalText,
 } from "./document-words";
 import { frenchDetails, printedFrenchNotes } from "./french-notes";
@@ -259,6 +260,7 @@ function documentLanguageContext(
   settings: Record<string, string>,
   currency: string,
   totals: { tax_summary: unknown[]; discount_amount: number },
+  taxHidden = false,
 ) {
   const { locale, localeOverride, hadNoLanguage, before } = printedLanguage(
     document,
@@ -278,6 +280,7 @@ function documentLanguageContext(
     },
     customer: { country: customer?.country, tax_id: customer?.tax_id },
     before,
+    taxHidden,
   });
   return { locale, localeOverride, texts, hadNoLanguage, before };
 }
@@ -384,6 +387,7 @@ function linePrinter(
     quantity,
     fields,
     optionLabel = () => "",
+    taxHidden = false,
   }: {
     locale: string;
     texts: ReturnType<typeof documentTexts>;
@@ -393,6 +397,8 @@ function linePrinter(
     fields: (line: { id: string }) => ReturnType<ReturnType<typeof fieldPrinter>>;
     /** What an option of a quote is called, "" for every other line. */
     optionLabel?: (line: { id: string }) => string;
+    /** The document leaves the tax of its lines to the invoice. */
+    taxHidden?: boolean;
   },
 ) {
   const namesTaxes = document.items.some(hasCombinedTax);
@@ -424,7 +430,9 @@ function linePrinter(
         unit: localizeUnit(line.unit, locale),
         unit_price: line.unit_price,
         formatted_unit_price: unitPrice(line, !!document.prices_include_tax),
-        ...lineTax(line, namesTaxes, texts.lineTax),
+        ...(taxHidden
+          ? { tax_rate: "", tax_label: "", tax_text: "" }
+          : lineTax(line, namesTaxes, texts.lineTax)),
         line_total: line.line_total,
         formatted_line_total: money(line.line_total),
       };
@@ -798,13 +806,16 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
     .get(quote.customer_id) as Customer | null;
 
   const currency = quote.currency || settings.currency || "USD";
+  const isProforma = quote.kind === "proforma";
+  const taxHidden = isProforma && hidesTax(settings.company_country);
   const { locale, localeOverride, texts, hadNoLanguage, before } = documentLanguageContext(
-    "quote",
+    quote.kind,
     quote,
     customer,
     settings,
     currency,
     quote,
+    taxHidden,
   );
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
@@ -826,6 +837,7 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
   const lines = linePrinter(quote, {
     fields: (line) => fields("line_item", values.lines.get(line.id)),
     optionLabel: (line) => options.get(line.id) ?? "",
+    taxHidden,
     locale,
     texts,
     money: (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
@@ -852,9 +864,11 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
           }
         : null,
     status: quote.status,
+    // A pro forma is one too: a template that doesn't know it would else call it an invoice.
     is_quote: true,
+    is_proforma: isProforma,
     labels: texts.labels,
-    document_title: "Quote",
+    document_title: isProforma ? texts.labels.title : "Quote",
     company: {
       name: settings.company_name || "",
       email: settings.company_email || "",
@@ -863,6 +877,14 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
     },
     watermark: buildWatermarkContext(settings, quote.status),
     qr: buildQrContext(settings, quote.share_token, "quote"),
+    // Once there is an invoice, that one asks for the money.
+    ...(isProforma && {
+      epc_qr: buildEpcQrContext(settings, {
+        invoice_number: quote.quote_number,
+        currency,
+        open_amount: quote.status === "converted" ? 0 : quote.total,
+      }),
+    }),
     ...fields("document", values.document),
     customer: customer
       ? {
@@ -900,11 +922,13 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
       numberFormat,
       localeOverride,
     ),
-    tax_summary: templateTaxSummary(
-      quote.tax_summary,
-      (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
-      texts.taxTitle,
-    ),
+    tax_summary: taxHidden
+      ? []
+      : templateTaxSummary(
+          quote.tax_summary,
+          (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
+          texts.taxTitle,
+        ),
     tax_registrations: taxRegistrations(quote.items.filter(isCounted), texts.registration),
     formatted_total: formatCurrency(quote.total, currency, numberFormat, localeOverride),
     with_all_options:
@@ -923,6 +947,39 @@ export function renderQuoteHtml(quoteId: string, optionIds?: string[]): string |
   const context = buildQuoteContext(quoteId, optionIds);
   const template = quote && templateFor(quote);
   if (!context || !template) return null;
+  if (context.is_proforma && !template.html_content.includes("not_an_invoice")) {
+    return renderDocument(...proformaInOwnTemplate(template.html_content, context));
+  }
 
   return renderDocument(template.html_content, context);
+}
+
+/**
+ * A pro forma invoice in a template that doesn't know them: what it has to say
+ * goes in front of the notes, or to the end where the template prints none.
+ */
+function proformaInOwnTemplate(
+  html: string,
+  context: NonNullable<ReturnType<typeof buildQuoteContext>>,
+): Parameters<typeof renderDocument> {
+  const { not_an_invoice, tax_on_invoice } = context.labels;
+  const said = [not_an_invoice, tax_on_invoice].filter(Boolean).join("\n");
+  // Such a template may write the % sign itself, behind a rate that isn't there.
+  let template = context.labels.tax ? html : html.replace(/\{\{\s*tax_rate\s*\}\}\s*%/g, "");
+  if (!/\{\{[{&]?\s*notes(_html)?\s*\}?\}\}/.test(template)) {
+    const text = '<div style="margin-top: 6mm; font-size: 9pt">{{{proforma_html}}}</div>';
+    template = /<\/body>/i.test(template)
+      ? template.replace(/<\/body>/i, `${text}</body>`)
+      : template + text;
+  }
+  const said_html = textHtml(said, false);
+  return [
+    template,
+    {
+      ...context,
+      proforma_html: said_html,
+      notes: context.notes ? `${said}\n\n${context.notes}` : said,
+      notes_html: context.notes ? `${said_html}<br><br>${context.notes_html}` : said_html,
+    } as typeof context,
+  ];
 }

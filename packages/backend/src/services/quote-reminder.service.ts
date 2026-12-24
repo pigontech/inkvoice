@@ -82,7 +82,7 @@ const FOR_DATE = "CASE r.type WHEN 'before_expiry' THEN q.valid_until ELSE $toda
 /**
  * The reminders that are due today and did not go out yet, or only this one if
  * it still is. Like an invoice rule, a rule sends on its exact day and does not
- * catch up. A quote that went out today gets none: its customer has just read
+ * catch up. A pro forma invoice gets none: the rules speak of an offer. A quote that went out today gets none: its customer has just read
  * the same. Reminders not tried yet come first, so a wrong address holds nobody up.
  */
 function dueReminders(only?: Pick<DueReminder, "quote_id" | "rule_id">): DueReminder[] {
@@ -101,7 +101,7 @@ function dueReminders(only?: Pick<DueReminder, "quote_id" | "rule_id">): DueRemi
        LEFT JOIN customers c ON c.id = q.customer_id
        LEFT JOIN quote_reminder_log l
          ON l.quote_id = q.id AND l.rule_id = r.id AND l.for_date = ${FOR_DATE}
-       WHERE r.target = 'quote' AND r.is_active = 1
+       WHERE r.target = 'quote' AND r.is_active = 1 AND q.kind = 'quote'
          AND q.status = 'sent' AND q.is_published = 1 AND q.deleted_at IS NULL
          AND (q.valid_until IS NULL OR q.valid_until >= $earliest)
          AND (q.sent_at IS NULL OR date(q.sent_at) < $today)
