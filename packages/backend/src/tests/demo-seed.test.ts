@@ -244,6 +244,15 @@ describe("demo dataset coverage", () => {
     expect(one("SELECT COUNT(*) AS n FROM invoices WHERE type = 'credit_note'")).toBe(1);
     expect(one("SELECT COUNT(*) AS n FROM quote_instalments")).toBe(2);
     expect(one("SELECT COUNT(*) AS n FROM invoices WHERE cash_discount_applied > 0")).toBe(1);
+    // One payment that covers two invoices, on one day.
+    expect(
+      db
+        .query(
+          `SELECT COUNT(*) AS rows, COUNT(DISTINCT payment_group_id || payment_date) AS payments
+           FROM payments WHERE payment_group_id IS NOT NULL`,
+        )
+        .get(),
+    ).toEqual({ rows: 2, payments: 1 });
     expect(one("SELECT COUNT(DISTINCT currency) AS n FROM invoices")).toBe(4);
     expect(one("SELECT COUNT(*) AS n FROM recurring_invoices")).toBe(4);
     // With a frequency the scheduler doesn't know, the next run never moves and

@@ -364,6 +364,8 @@ interface DemoInvoice {
   status: "draft" | "sent" | "paid" | "partially_paid" | "overdue" | "voided" | "complete";
   /** Payments as [days after issue, share of the total, method]. */
   payments?: [number, number, string][];
+  /** Its payment is part of the one that covers all invoices with this mark. */
+  paidTogether?: boolean;
   /** Days after issue the customer first opened the public link. */
   viewed?: number;
   discount?: { type: "percentage" | "fixed"; value: number };
@@ -483,6 +485,12 @@ function historicInvoices(): DemoInvoice[] {
       tags: ["retainer"],
     });
   }
+  // One bank transfer for the last two months of it.
+  const [earlier, later] = out.slice(-2);
+  const [[after]] = later.payments!;
+  earlier.payments = [[after + later.issued - earlier.issued, 1, "bank_transfer"]];
+  later.payments = [[after, 1, "bank_transfer"]];
+  earlier.paidTogether = later.paidTogether = true;
   return out.sort((a, b) => a.issued - b.issued);
 }
 
@@ -869,6 +877,7 @@ function seedAll(): Record<string, number> {
   const invoiceIds: Record<string, string> = {};
 
   let checkNumber = 1;
+  const groupId = hex();
   const issue = (spec: DemoInvoice, id?: string): string => {
     const currency = customerCurrency[spec.customer];
     const terms = spec.terms ?? 30;
@@ -947,6 +956,13 @@ function seedAll(): Record<string, number> {
           });
           paidSoFar += round2(total * share);
         }
+      }
+      if (spec.paidTogether) {
+        db.run("UPDATE payments SET payment_group_id = ?, reference = ? WHERE invoice_id = ?", [
+          groupId,
+          "Retainer, two months",
+          invoiceId,
+        ]);
       }
       if (spec.status === "overdue" || spec.status === "voided" || spec.status === "complete") {
         db.run("UPDATE invoices SET status = ?, is_published = ? WHERE id = ?", [
