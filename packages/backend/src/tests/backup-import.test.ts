@@ -597,6 +597,26 @@ describe("synthetic backups", () => {
     expect(invoiceRow("SYN2-1")).toBeNull();
   });
 
+  test("a date that does not exist is left out, and the day the row was made counts", async () => {
+    const zip = backup(CRATER_MIGRATIONS, {
+      invoices: [
+        inv(
+          1,
+          "SYNDATE-1",
+          { sub: 10000, total: 10000, due: 10000 },
+          {
+            invoice_date: "2026-02-30",
+            due_date: "0000-00-00",
+            created_at: "2026-03-02 08:15:00",
+          },
+        ),
+      ],
+      invoice_items: [line(1, 1, 1, 10000)],
+    });
+    expect((await post("", zip)).status).toBe(200);
+    expect(invoiceRow("SYNDATE-1")).toMatchObject({ issue_date: "2026-03-02", due_date: null });
+  });
+
   test("InvoiceShelf 3.x: one payment over two invoices, and a credit note", async () => {
     const zip = backup(IS3_MIGRATIONS, {
       invoices: [

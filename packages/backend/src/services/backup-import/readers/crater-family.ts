@@ -295,6 +295,10 @@ function readAddress(row: Row | undefined, countries: Map<string, Row>): SourceA
   return hasAny ? address : null;
 }
 
+/** The day in a column, or else the day the row was made. */
+const dateOf = (row: Row, column: string) =>
+  isoDate(row[column]) ?? isoDate(row.created_at) ?? "1970-01-01";
+
 function invoiceStatus(row: Row): SourceInvoice["status"] {
   const status = (str(row.status) ?? "").toUpperCase();
   if (status === "DRAFT") return "draft";
@@ -436,7 +440,7 @@ export function readCompanyData(
     const method = methods.get(id(payment.payment_method_id) ?? "");
     return {
       number: str(payment.payment_number),
-      date: isoDate(payment.payment_date) ?? isoDate(payment.created_at) ?? "1970-01-01",
+      date: dateOf(payment, "payment_date"),
       amount,
       method: method ? str(method.name) : null,
       notes: htmlToText(str(payment.notes)),
@@ -528,7 +532,7 @@ export function readCompanyData(
       number: str(row.invoice_number) ?? `INV-${invoiceId}`,
       creditFor: isCreditNote ? id(row.related_invoice_id) : null,
       isCreditNote,
-      date: isoDate(row.invoice_date) ?? "1970-01-01",
+      date: dateOf(row, "invoice_date"),
       dueDate: isCreditNote ? null : isoDate(row.due_date),
       status: isCreditNote && status === "draft" ? "sent" : status,
       dueAmount: isCreditNote ? 0 : cents(row.due_amount),
@@ -552,7 +556,7 @@ export function readCompanyData(
     return {
       ...documentBase(row, "estimate", lines, estimateTaxes.get(estimateId) ?? []),
       number: str(row.estimate_number) ?? `EST-${estimateId}`,
-      date: isoDate(row.estimate_date) ?? "1970-01-01",
+      date: dateOf(row, "estimate_date"),
       validUntil: isoDate(row.expiry_date),
       status: quoteStatus(row),
     };
@@ -574,7 +578,7 @@ export function readCompanyData(
     return {
       ...documentBase(row, "recurring_invoice", lines, recurringTaxes.get(recurringId) ?? []),
       number: `REC-${recurringId}`,
-      date: isoDate(row.starts_at) ?? "1970-01-01",
+      date: dateOf(row, "starts_at"),
       frequency: str(row.frequency) ?? "",
       nextRun: isoDate(row.next_invoice_at),
       endDate: limitBy === "DATE" ? isoDate(row.limit_date) : null,
@@ -610,7 +614,7 @@ export function readCompanyData(
     return {
       id: expenseId,
       number: str(row.expense_number),
-      date: isoDate(row.expense_date) ?? "1970-01-01",
+      date: dateOf(row, "expense_date"),
       amount: cents(row.amount),
       currency: currency(row.currency_id),
       exchangeRate: num(row.exchange_rate) || 1,

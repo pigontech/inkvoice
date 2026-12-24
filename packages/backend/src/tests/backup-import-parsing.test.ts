@@ -480,6 +480,10 @@ describe("mapping helpers", () => {
     expect(isoDate("2026-11-20 00:00:00")).toBe("2026-11-20");
     expect(isoDate("2026-11-20")).toBe("2026-11-20");
     expect(isoDate(null)).toBeNull();
+    expect(isoDate("2028-02-29")).toBe("2028-02-29");
+    expect(isoDate("2026-02-30")).toBeNull();
+    expect(isoDate("0000-00-00")).toBeNull();
+    expect(isoDate("0000-00-00 00:00:00")).toBeNull();
   });
 
   test("morph types of every app name the same model", () => {

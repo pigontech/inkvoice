@@ -30,12 +30,19 @@ export function bool(v: SqlValue | undefined): boolean {
   return s === "1" || s === "t" || s === "true" || s === "yes" || s === "y";
 }
 
-/** "2024-05-01 10:00:00" and "2024-05-01" to "2024-05-01". */
+/**
+ * "2024-05-01 10:00:00" and "2024-05-01" to "2024-05-01". Null for a day that
+ * does not exist, such as "0000-00-00", MySQL's empty date.
+ */
 export function isoDate(v: SqlValue | undefined): string | null {
   const s = str(v);
   if (!s) return null;
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec(s);
-  return m ? m[1] : null;
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(s)?.[0];
+  if (!day) return null;
+  const date = new Date(`${day}T00:00:00Z`);
+  // JavaScript makes 2 March of 30 February.
+  const exists = !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
+  return exists ? day : null;
 }
 
 export function id(v: SqlValue | undefined): string | null {

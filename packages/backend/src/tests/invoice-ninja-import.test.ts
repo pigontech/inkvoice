@@ -688,6 +688,22 @@ describe("cases the two backups do not have", () => {
     expect((await post("", zip)).body.data.will_create.invoices).toBe(0);
   });
 
+  test("a date that does not exist is left out, and the day the row was made counts", async () => {
+    const made = { created_at: Date.UTC(2026, 2, 2, 8, 15) / 1000 };
+    const zip = zipFrom(
+      backup({
+        invoices: [doc("DATE-1", { ...made, date: "2026-02-30", due_date: "0000-00-00" })],
+        quotes: [doc("DATE-2", { ...made, date: "0000-00-00", due_date: "2026-02-30" })],
+      }),
+    );
+    expect((await post("", zip)).status).toBe(200);
+    expect(invoice("DATE-1")).toMatchObject({ issue_date: "2026-03-02", due_date: null });
+    expect(one("SELECT * FROM quotes WHERE quote_number = 'DATE-2'")).toMatchObject({
+      issue_date: "2026-03-02",
+      valid_until: null,
+    });
+  });
+
   test("a customer who was deleted comes in when an invoice needs them", async () => {
     const zip = zipFrom(
       backup({
