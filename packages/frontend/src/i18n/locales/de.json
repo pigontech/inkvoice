@@ -1723,7 +1723,6 @@
     "nothing_due": "Bei dieser Rechnung ist nichts mehr offen.",
     "credited_open": "Von dieser Rechnung wurden Rechnungskorrekturen über {{credited}} abgezogen. Noch offen: {{open}}.",
     "credited_settled": "Von dieser Rechnung wurden Rechnungskorrekturen über {{credited}} abgezogen. Es ist nichts mehr offen.",
-    "before_credit": "Die Rechnung unten zeigt die Beträge vor diesem Abzug.",
     "early_payment": "{{reduced}} bis zum {{date}}, danach {{full}}",
     "payment_unavailable": "Die Online-Zahlung ist derzeit nicht möglich.",
     "redirecting": "Weiterleitung…",

@@ -224,13 +224,16 @@ describe("public share links for partially paid invoices", () => {
     expect(await seen()).toMatchObject({ credited_amount: 0, credit_notes: [] });
 
     await credit(1, []); // a draft takes nothing off
-    await credit(2, ["mark-sent"]); // counts, but has no link
+    const unlinked = await credit(2, ["mark-sent"]); // counts, but has no link
     const linked = await credit(3, ["mark-sent", "publish"]);
     expect(await seen()).toMatchObject({
       total: 100,
       credited_amount: 50,
       open_amount: 50,
-      credit_notes: [{ invoice_number: linked.invoice_number, share_token: linked.share_token }],
+      credit_notes: [
+        { invoice_number: unlinked.invoice_number, share_token: null },
+        { invoice_number: linked.invoice_number, share_token: linked.share_token },
+      ],
     });
     expect(linked.share_token).toBeString();
 
@@ -242,7 +245,9 @@ describe("public share links for partially paid invoices", () => {
     getDb()
       .query("UPDATE invoices SET customer_id = ? WHERE id = ?")
       .run(((await other.json()) as any).data.id, linked.id);
-    expect((await seen()).credit_notes).toEqual([]);
+    expect((await seen()).credit_notes).toEqual([
+      { invoice_number: unlinked.invoice_number, share_token: null },
+    ]);
   });
 
   test("a draft still cannot be published", async () => {

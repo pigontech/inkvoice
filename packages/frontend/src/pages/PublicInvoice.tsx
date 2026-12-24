@@ -110,7 +110,7 @@ export default function PublicInvoice() {
   const offer: DiscountOffer | null = invoiceData?.discount_offer ?? null;
   const early = offer?.running && offer.to_pay < balanceDue ? offer : null;
   const credited = invoiceData?.credited_amount ?? 0;
-  const creditNotes: { invoice_number: string; share_token: string }[] =
+  const creditNotes: { invoice_number: string; share_token: string | null }[] =
     invoiceData?.credit_notes ?? [];
 
   const handlePay = async (gateway: string) => {
@@ -154,17 +154,22 @@ export default function PublicInvoice() {
               open: formatCurrency(balanceDue, invoiceData.currency),
             })}
           </p>
-          <p className="mt-1 text-muted-foreground">{t("public.before_credit")}</p>
           <p className="mt-1 flex flex-wrap justify-center gap-x-3">
-            {creditNotes.map((note) => (
-              <a
-                key={note.share_token}
-                href={`/public/invoice/${note.share_token}`}
-                className="underline underline-offset-4"
-              >
-                {t("public.credit_note")} {note.invoice_number}
-              </a>
-            ))}
+            {creditNotes.map(({ invoice_number, share_token }) =>
+              share_token ? (
+                <a
+                  key={invoice_number}
+                  href={`/public/invoice/${share_token}`}
+                  className="underline underline-offset-4"
+                >
+                  {t("public.credit_note")} {invoice_number}
+                </a>
+              ) : (
+                <span key={invoice_number}>
+                  {t("public.credit_note")} {invoice_number}
+                </span>
+              ),
+            )}
           </p>
         </div>
       )}

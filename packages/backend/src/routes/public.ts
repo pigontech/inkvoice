@@ -732,8 +732,8 @@ function hasPublicLink(invoice: { status: string; is_published: number }): boole
 }
 
 /**
- * The credit notes that take something off an invoice and have a public link. One that was given to
- * another customer (possible as a draft up to 0.7.1) is theirs alone.
+ * The credit notes that take something off an invoice, each with its public link where it has one.
+ * One that was given to another customer (possible as a draft up to 0.7.1) is theirs alone.
  */
 function publicCreditNotes(invoiceId: string) {
   const rows = getDb()
@@ -748,9 +748,10 @@ function publicCreditNotes(invoiceId: string) {
     is_published: number;
     share_token: string;
   }[];
-  return rows
-    .filter(hasPublicLink)
-    .map(({ invoice_number, share_token }) => ({ invoice_number, share_token }));
+  return rows.map((note) => ({
+    invoice_number: note.invoice_number,
+    share_token: hasPublicLink(note) ? note.share_token : null,
+  }));
 }
 
 publicRoutes.get(

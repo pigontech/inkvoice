@@ -1723,7 +1723,6 @@
     "nothing_due": "Ya no queda nada por pagar en esta factura.",
     "credited_open": "De esta factura se han descontado notas de crédito por {{credited}}. Pendiente: {{open}}.",
     "credited_settled": "De esta factura se han descontado notas de crédito por {{credited}}. Ya no queda nada pendiente.",
-    "before_credit": "La factura que figura abajo muestra los importes antes de descontarlas.",
     "early_payment": "{{reduced}} hasta el {{date}} inclusive, después {{full}}",
     "payment_unavailable": "El pago en línea no está disponible en este momento.",
     "redirecting": "Redirigiendo…",
