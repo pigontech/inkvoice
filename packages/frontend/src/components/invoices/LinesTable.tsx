@@ -1,7 +1,7 @@
 import { lineTaxRates } from "@/components/invoice-form/types";
 import { DocumentText } from "@/components/invoices/DocumentText";
 import { LineFieldValues } from "@/components/shared/CustomFieldValues";
-import { MAIN_COLUMN, PhoneLine, WIDE_ONLY } from "@/components/shared/PhoneRow";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import {
   Table,
   TableBody,
@@ -85,7 +85,7 @@ export function LinesTable({
                 <TableCell
                   colSpan={subtotal === null ? columns : columns - 1}
                   className={cn(
-                    "whitespace-pre-line max-sm:[overflow-wrap:anywhere]",
+                    "whitespace-pre-line [overflow-wrap:anywhere]",
                     line.kind === "text" ? "text-muted-foreground" : "font-semibold",
                   )}
                 >
@@ -102,7 +102,11 @@ export function LinesTable({
           return (
             <TableRow key={line.id} className={cn(!isCounted(line) && "text-muted-foreground")}>
               <TableCell
-                className={cn(MAIN_COLUMN, "whitespace-pre-line max-sm:whitespace-pre-line")}
+                className={cn(
+                  MAIN_COLUMN,
+                  WRAPPED,
+                  "whitespace-pre-line max-sm:whitespace-pre-line",
+                )}
               >
                 <DocumentText text={line.description} markdown={markdown} />
                 <PhoneLine>

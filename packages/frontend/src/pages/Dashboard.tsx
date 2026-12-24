@@ -32,7 +32,7 @@ import {
 import { useCan } from "@/hooks/use-can";
 import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
-import { niceTicks } from "@/lib/chart-ticks";
+import { chartTextWidth, compactMoney, niceTicks, valueAxisWidth } from "@/lib/chart-ticks";
 import { formatApiError } from "@/lib/format-api-error";
 import {
   cn,
@@ -140,15 +140,11 @@ function ChartTooltip({ active, payload, label, currency, names }: any) {
   );
 }
 
-let measureContext: CanvasRenderingContext2D | null | undefined;
-
-/** The width of a label in the chart's 12px type, to size the axes to their labels. */
-function chartTextWidth(text: string, weight = 400): number {
-  if (measureContext === undefined)
-    measureContext = document.createElement("canvas").getContext("2d");
-  if (!measureContext) return text.length * 7;
-  measureContext.font = `${weight} 12px ${getComputedStyle(document.body).fontFamily}`;
-  return measureContext.measureText(text).width;
+/** Smaller letters for an amount that is too long for its tile. */
+function tileValueSize(value: string): string {
+  if (value.length > 17) return "text-sm @min-[66rem]:text-base";
+  if (value.length > 14) return "text-base @min-[66rem]:text-xl";
+  return "text-xl";
 }
 
 function Sparkline({ data }: { data: number[] }) {
@@ -213,12 +209,14 @@ const linkRow =
   "cursor-pointer has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 has-[a:focus-visible]:ring-inset";
 
 // Columns by panel width: the customer takes what is left, the others fit their content.
+// A long invoice number wraps, and the customer keeps room for a word beside it.
 // Under 760px the due date goes (the list is sorted by issue date, and the status
 // counts overdue days); under 640px a row is number (customer below) and total (status below).
 // Written for the narrow panel first: Safari 16.0 to 16.3 can't read @max-[...].
 const recentCols = {
-  number: "w-full max-w-0 @min-[40rem]:w-px @min-[40rem]:max-w-none",
-  customer: "hidden w-full max-w-0 break-words whitespace-normal @min-[40rem]:table-cell",
+  number:
+    "w-full max-w-0 whitespace-normal wrap-anywhere @min-[40rem]:w-px @min-[40rem]:max-w-none @min-[40rem]:whitespace-nowrap",
+  customer: "hidden w-full max-w-0 min-w-28 break-words whitespace-normal @min-[40rem]:table-cell",
   issued: "hidden w-px @min-[40rem]:table-cell",
   due: "hidden w-px @min-[47.5rem]:table-cell",
   total: "w-px text-right",
@@ -450,10 +448,7 @@ export default function Dashboard() {
       ...chart.map((p) => Math.max(p.revenue, compareYoy ? (p.previous_revenue ?? 0) : 0)),
     ),
   );
-  const compactMoney = (v: number) =>
-    formatCurrency(v, baseCurrency, undefined, { notation: "compact", maximumFractionDigits: 1 });
-  const yAxisWidth =
-    Math.ceil(Math.max(...yTicks.map((v) => chartTextWidth(compactMoney(v))))) + 10;
+  const yAxisWidth = valueAxisWidth(yTicks.map((v) => compactMoney(v, baseCurrency)));
   // Every other month label when twelve do not fit, always keeping the current month.
   const monthWidth = Math.max(
     0,
@@ -529,7 +524,12 @@ export default function Dashboard() {
                 </>
               ) : (
                 <>
-                  <span className="text-xl leading-7 font-semibold tracking-tight tabular-nums">
+                  <span
+                    className={cn(
+                      tileValueSize(tile.value),
+                      "leading-7 font-semibold tracking-tight tabular-nums",
+                    )}
+                  >
                     {tile.value}
                   </span>
                   <span className="flex flex-wrap items-baseline gap-x-1 text-xs leading-4">
@@ -591,7 +591,10 @@ export default function Dashboard() {
                       className={cn(linkRow, inv.status === "overdue" && "row-overdue")}
                     >
                       <TableCell className={cn(recentCols.number, "font-medium")}>
-                        <Link to={`/invoices/${inv.id}`} className="block outline-none">
+                        <Link
+                          to={`/invoices/${inv.id}`}
+                          className="block outline-none @min-[40rem]:w-max @min-[40rem]:max-w-52 @min-[40rem]:whitespace-normal"
+                        >
                           <InvoiceNumber invoice={inv} />
                         </Link>
                         <span className="block text-xs font-normal break-words whitespace-normal text-muted-foreground @min-[40rem]:hidden">
@@ -720,7 +723,7 @@ export default function Dashboard() {
                         axisLine={false}
                         tickLine={false}
                         tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
-                        tickFormatter={compactMoney}
+                        tickFormatter={(v: number) => compactMoney(v, baseCurrency)}
                       />
                       <Tooltip
                         content={<ChartTooltip currency={baseCurrency} names={seriesNames} />}

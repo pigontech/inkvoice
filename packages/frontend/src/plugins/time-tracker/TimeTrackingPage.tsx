@@ -57,7 +57,7 @@ import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime, todayIso } from "@/lib/date";
 import type { DateRange, DateRangePreset } from "@/lib/date-range";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
 import {
@@ -567,9 +567,14 @@ function ProjectsManager({
                   className="flex items-center justify-between gap-2 text-sm border-b py-1.5 last:border-0"
                 >
                   <div className="min-w-0">
-                    <span className="inline-flex items-center gap-2">
+                    <span className="inline-flex min-w-0 items-center gap-2">
                       <ProjectDot color={p.color} name={p.name} />
-                      <span className={p.is_archived ? "text-muted-foreground line-through" : ""}>
+                      <span
+                        className={cn(
+                          "wrap-anywhere",
+                          p.is_archived && "text-muted-foreground line-through",
+                        )}
+                      >
                         {p.name}
                       </span>
                     </span>

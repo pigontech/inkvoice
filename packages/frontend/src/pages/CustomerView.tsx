@@ -121,12 +121,12 @@ function CustomerView() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
-        <div>
-          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
+        <div className="min-w-0">
+          <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] wrap-anywhere">
             {customer.name}
           </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <Button variant="outline" size="sm" onClick={() => navigate("/customers")}>
             {t("common.back")}
           </Button>
@@ -153,8 +153,9 @@ function CustomerView() {
         />
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-6 items-start">
-        <div className="space-y-6">
+      {/* Two halves. The right one takes more for its table, but leaves the left one 13rem. */}
+      <div className="grid grid-cols-1 gap-6 items-start lg:flex">
+        <div className="space-y-6 lg:flex-1">
           <Card>
             <CardHeader>
               <CardTitle className="text-sm">{t("customers.contact_info")}</CardTitle>
@@ -175,7 +176,7 @@ function CustomerView() {
               {addressParts.length > 0 && (
                 <div className="flex justify-between gap-4 text-sm">
                   <span className="text-muted-foreground">{t("customers.address")}</span>
-                  <span className="text-right">{addressParts.join(", ")}</span>
+                  <span className="text-right wrap-anywhere">{addressParts.join(", ")}</span>
                 </div>
               )}
               <CustomFieldRows
@@ -187,7 +188,7 @@ function CustomerView() {
               {customer.notes && (
                 <div className="text-sm">
                   <span className="text-muted-foreground">{t("invoices.notes")}</span>
-                  <p className="mt-1 whitespace-pre-wrap">{customer.notes}</p>
+                  <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{customer.notes}</p>
                 </div>
               )}
             </CardContent>
@@ -224,7 +225,7 @@ function CustomerView() {
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-6 lg:max-w-[calc(100%-14.5rem)] lg:flex-1">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Card className="min-w-fit flex-1 basis-36">
               <CardContent className="pt-4 pb-3">

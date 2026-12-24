@@ -425,10 +425,12 @@ export default function ClientPortal() {
       <main className="max-w-5xl mx-auto py-8 px-4">
         {customer && (
           <div className="mb-6">
-            <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em]">
+            <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] wrap-anywhere">
               {customer.name}
             </h1>
-            {customer.email && <p className="text-muted-foreground">{customer.email}</p>}
+            {customer.email && (
+              <p className="text-muted-foreground wrap-anywhere">{customer.email}</p>
+            )}
           </div>
         )}
 

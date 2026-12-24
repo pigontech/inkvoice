@@ -619,21 +619,24 @@ export default function QuoteView() {
           {instalments.length > 0 ? (
             <div className="mt-3 space-y-2">
               {instalments.map((inst) => (
-                <div key={inst.id} className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-muted-foreground shrink-0">
+                <div
+                  key={inst.id}
+                  className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"
+                >
+                  <div className="flex flex-wrap items-center gap-x-2 min-w-0">
+                    <span className="text-muted-foreground wrap-anywhere">
                       {inst.seq}
                       {inst.label ? ` · ${inst.label}` : ""}
                     </span>
                     <button
                       type="button"
-                      className="font-medium text-primary hover:underline truncate"
+                      className="font-medium text-primary hover:underline text-left wrap-anywhere"
                       onClick={() => navigate(`/invoices/${inst.invoice_id}`)}
                     >
                       {invoiceNumberLabel(inst.invoice_number, t)}
                     </button>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="ml-auto flex items-center gap-3 shrink-0">
                     <span className="tabular-nums">
                       {formatCurrency(inst.total, quote.currency)}
                     </span>
@@ -730,9 +733,9 @@ export default function QuoteView() {
             <CardTitle className="text-sm">{t("quotes.customer")}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm">
-            <p className="font-medium">{quote.customer?.name}</p>
+            <p className="font-medium wrap-anywhere">{quote.customer?.name}</p>
             {quote.customer?.email && (
-              <p className="text-muted-foreground mt-0.5">{quote.customer.email}</p>
+              <p className="text-muted-foreground mt-0.5 break-all">{quote.customer.email}</p>
             )}
           </CardContent>
         </Card>

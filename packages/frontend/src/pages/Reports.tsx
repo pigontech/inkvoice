@@ -24,6 +24,7 @@ import { useCan } from "@/hooks/use-can";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
+import { compactMoney, niceTicks, valueAxisWidth } from "@/lib/chart-ticks";
 import { toLocalIsoDate } from "@/lib/date";
 import {
   endOfFiscalYear,
@@ -272,6 +273,13 @@ export default function Reports() {
       className={discounts.in_totals ? undefined : "text-muted-foreground"}
     />
   ));
+
+  // The two bars of a month stand on each other, so they reach to the first amount and to both.
+  const flowEnds: number[] =
+    tab === "cash-flow" && Array.isArray(data)
+      ? data.flatMap((r) => [r.expected_invoiced, r.total])
+      : [];
+  const flowTicks = niceTicks(Math.max(0, ...flowEnds), Math.min(0, ...flowEnds));
 
   const fetchReport = useCallback(async () => {
     if (tab === "accounting-export") {
@@ -1319,7 +1327,7 @@ export default function Reports() {
             <CardContent className="pt-6">
               <div className="h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -10 }}>
+                  <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
                     <CartesianGrid
                       strokeDasharray="2 4"
                       stroke="currentColor"
@@ -1332,7 +1340,19 @@ export default function Reports() {
                       axisLine={false}
                       tickLine={false}
                     />
-                    <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      width={valueAxisWidth(
+                        flowTicks.map((v) => compactMoney(v, baseCurrency)),
+                        10,
+                      )}
+                      ticks={flowTicks}
+                      domain={[flowTicks[0], flowTicks[flowTicks.length - 1]]}
+                      interval={0}
+                      tick={{ fontSize: 10 }}
+                      tickFormatter={(v: number) => compactMoney(v, baseCurrency)}
+                      axisLine={false}
+                      tickLine={false}
+                    />
                     <Tooltip
                       formatter={(value: any) => formatCurrency(value, baseCurrency)}
                       labelClassName="text-muted-foreground"

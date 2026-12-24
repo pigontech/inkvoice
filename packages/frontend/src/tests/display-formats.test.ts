@@ -1,7 +1,7 @@
 // Screens write dates and amounts in the formats from Settings, as documents do.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { niceTicks } from "@/lib/chart-ticks";
+import { compactMoney, niceTicks } from "@/lib/chart-ticks";
 import {
   formatCurrency,
   formatDate,
@@ -88,7 +88,17 @@ describe("niceTicks", () => {
     expect(niceTicks(1)).toEqual([0, 0.25, 0.5, 0.75, 1]);
   });
 
+  test("with amounts below zero they start before it", () => {
+    expect(niceTicks(9000, -2000)).toEqual([-5000, 0, 5000, 10000]);
+    expect(niceTicks(0, -900)).toEqual([-1000, -750, -500, -250, 0]);
+  });
+
   test("an empty chart has only zero", () => {
     expect(niceTicks(0)).toEqual([0]);
   });
+});
+
+test("a value axis writes its amounts short", () => {
+  expect(compactMoney(2500, "USD")).toBe("$2.5K");
+  expect(compactMoney(-1_500_000_000, "USD")).toBe("-$1.5B");
 });

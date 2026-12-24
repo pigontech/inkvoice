@@ -924,9 +924,9 @@ export default function InvoiceView({ onBack }: Props) {
               </div>
             )}
             {invoice.payment_terms && (
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">{t("invoices.payment_terms")}</span>
-                <div>
+                <div className="text-right">
                   <DocumentText
                     text={paymentTermsLabel(invoice.payment_terms, t)}
                     markdown={!!invoice.markdown}
@@ -942,7 +942,7 @@ export default function InvoiceView({ onBack }: Props) {
             <CardTitle className="text-sm">{t("invoices.customer")}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm">
-            <p className="font-medium">{invoice.customer?.name}</p>
+            <p className="font-medium wrap-anywhere">{invoice.customer?.name}</p>
             {invoice.recipients?.map((address: string) => (
               <p key={address} className="text-muted-foreground mt-0.5 break-all">
                 {address}

@@ -40,7 +40,10 @@ export function CustomerInvoices({ invoices }: { invoices: any[] }) {
             onClick={() => navigate(`/invoices/${inv.id}`)}
           >
             <TableCell className={cn(MAIN_COLUMN, "font-medium")}>
-              <InvoiceNumber invoice={inv} />
+              {/* A long number wraps, so it doesn't push the card out of the page. */}
+              <div className="sm:w-max sm:max-w-40 sm:whitespace-normal sm:wrap-anywhere">
+                <InvoiceNumber invoice={inv} />
+              </div>
               <PhoneLine>{formatDate(inv.issue_date)}</PhoneLine>
             </TableCell>
             <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>

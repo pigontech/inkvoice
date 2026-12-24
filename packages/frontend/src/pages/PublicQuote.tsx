@@ -320,7 +320,7 @@ export default function PublicQuote() {
       )}
       {status === "expired" && (
         <div className="flex justify-center px-4 py-6">
-          <p className="text-center text-muted-foreground font-semibold text-lg text-balance">
+          <p className="text-center text-muted-foreground font-semibold text-lg text-balance wrap-anywhere">
             {validUntil
               ? t("public.quote_expired_on", { date: formatDate(validUntil) })
               : t("public.quote_expired")}
