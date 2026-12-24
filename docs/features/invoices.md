@@ -529,3 +529,7 @@ How the import works:
 - **Partly paid without an amount.** When the file only says that an invoice is partly paid, it comes in as unpaid and the preview lists its number, so you can record the payment.
 - The file can be in UTF-8, in UTF-16 or in what Excel on Windows saves in your country.
 - Amounts may use either decimal separator (`1,234.50` or `1.234,50`). A number that can be read both ways, such as `1.250`, is read the way the other numbers in the file are written, or in your number format if they don't show it. The file itself shows whether the day or the month comes first. When every date in it can be read both ways, such as `05/12/2026`, your date format decides, or your region if the format starts with the year. The preview says how such a date is read.
+
+## Businesses in Spain
+
+Inkvoice is not made for invoicing by businesses and self-employed people established in Spain. It does not create the records that Royal Decree 1007/2023 (VERI*FACTU) requires and has no producer's declaration. Anyone who adapts the code for use in Spain has to make that declaration for their own version.
