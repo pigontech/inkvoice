@@ -723,7 +723,20 @@ function assertInvoiceNumberFree(invoiceNumber: string): void {
   }
 }
 
+/**
+ * Optional check registered by a downstream overlay. It runs before an invoice
+ * or a credit note is made or a draft is issued, on every way there (pages, API,
+ * imports, schedules), is told which of the two it is, and throws an HttpError
+ * to refuse. Self-hosted, there is none.
+ */
+type InvoiceGuard = (type: Invoice["type"]) => void;
+let invoiceGuard: InvoiceGuard | null = null;
+export function setInvoiceGuard(guard: InvoiceGuard | null): void {
+  invoiceGuard = guard;
+}
+
 export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
+  invoiceGuard?.(data.type ?? "invoice");
   const db = getDb();
   const ownNumber = data.invoice_number?.trim();
   const currency = data.currency || newDocumentCurrency(data.customer_id);
@@ -1412,6 +1425,7 @@ export function markSent(id: string, by: PaidBy = BY_SYSTEM): InvoiceWithItems |
       })
     | null;
   if (!existing || existing.status !== "draft") return null;
+  invoiceGuard?.(existing.type);
 
   // Assign a real sequential number if currently using a draft placeholder
   let assignedNumber: string | null = null;
@@ -1527,6 +1541,7 @@ export function createConsolidated(
   data: CreateConsolidatedData,
   by: PaidBy = BY_SYSTEM,
 ): InvoiceWithItems {
+  invoiceGuard?.("invoice");
   const db = getDb();
   const order = [...new Set(data.invoice_ids)];
 

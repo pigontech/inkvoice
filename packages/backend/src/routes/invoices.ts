@@ -80,6 +80,7 @@ import { isDraftNumber } from "../utils/invoice-number";
 import { lineSchema } from "../utils/line-schema";
 import { readMultipart } from "../utils/multipart";
 import { publicOrigin } from "../utils/public-origin";
+import { requestLanguage } from "../utils/request-language";
 import { checkServicePeriod, serviceDateFields } from "../utils/service-period";
 import {
   MAX_UPLOAD_BYTES,
@@ -114,9 +115,9 @@ function logInvoiceActivity(
 }
 
 /** Why one of a batch was not changed. */
-const batchError = (id: string, { message, code, data }: HttpError) => ({
+const batchError = (c: Context, id: string, { message, code, data, texts }: HttpError) => ({
   id,
-  reason: message,
+  reason: texts ? texts[requestLanguage(c)] : message,
   code,
   data,
 });
@@ -248,7 +249,7 @@ invoices.post("/trash/batch", requirePermission("invoices", "delete"), async (c)
       }
     } catch (err) {
       if (!(err instanceof HttpError)) throw err;
-      errors.push(batchError(id, err));
+      errors.push(batchError(c, id, err));
     }
   }
 
@@ -329,7 +330,7 @@ invoices.post("/batch", requirePermission("invoices", "update"), async (c) => {
       }
     } catch (err) {
       errors.push(
-        err instanceof HttpError ? batchError(id, err) : { id, reason: "Unexpected error" },
+        err instanceof HttpError ? batchError(c, id, err) : { id, reason: "Unexpected error" },
       );
     }
   }
