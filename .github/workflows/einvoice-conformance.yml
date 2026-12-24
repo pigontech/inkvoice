@@ -104,11 +104,11 @@ jobs:
         if: steps.tools.outputs.cache-hit != 'true'
         run: |
           mkdir -p .validators
-          curl -sSfL -o .validators/kosit.jar "$KOSIT_URL"
-          curl -sSfL -o .validators/xrechnung.zip "$XRECHNUNG_URL"
-          curl -sSfL -o .validators/peppol.zip "$PEPPOL_URL"
-          curl -sSfL -o .validators/mustang.jar "$MUSTANG_URL"
-          curl -sSfL -o .validators/france.jar "$FRANCE_URL"
+          curl -sSfL --retry 5 --retry-all-errors -o .validators/kosit.jar "$KOSIT_URL"
+          curl -sSfL --retry 5 --retry-all-errors -o .validators/xrechnung.zip "$XRECHNUNG_URL"
+          curl -sSfL --retry 5 --retry-all-errors -o .validators/peppol.zip "$PEPPOL_URL"
+          curl -sSfL --retry 5 --retry-all-errors -o .validators/mustang.jar "$MUSTANG_URL"
+          curl -sSfL --retry 5 --retry-all-errors -o .validators/france.jar "$FRANCE_URL"
           echo "$KOSIT_SHA256  .validators/kosit.jar" | sha256sum -c -
           echo "$XRECHNUNG_SHA256  .validators/xrechnung.zip" | sha256sum -c -
           echo "$PEPPOL_SHA256  .validators/peppol.zip" | sha256sum -c -

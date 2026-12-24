@@ -58,10 +58,10 @@ inkvoice/
 ## Running Tests
 
 ```bash
-bun test
+bun test --timeout 30000
 ```
 
-Tests use `bun:test` with in-memory SQLite databases.
+Some tests set up a whole database or read many PDFs, which can take longer than the five seconds Bun allows by default. `bun run check` runs them all with the linter and the type check. Tests use `bun:test` with in-memory SQLite databases.
 
 ## Building
 

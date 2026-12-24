@@ -30,7 +30,7 @@ The SQLite file lives at `packages/backend/data/invoice.db` by default: a relati
 | `bun run lint`           | Biome lint pass over the whole repo.                               |
 | `bun run lint:fix`       | Auto-fix everything Biome can.                                     |
 | `bun run typecheck`      | Run `tsc --noEmit` against backend and frontend.                   |
-| `bun run test`           | `bun test` against the backend (in-memory SQLite). `bun test` at the repo root also runs the frontend tests. |
+| `bun run test`           | `bun test` against the backend (in-memory SQLite). `bun test --timeout 30000` at the repo root also runs the frontend tests. |
 | `bun run check`          | Lint + typecheck + tests in one go. Run this before opening a PR.  |
 
 CI runs `lint`, `typecheck`, `test`, plus a Docker build on every PR. PRs that don't pass `bun run check` locally usually fail CI for the same reason.

@@ -19,7 +19,7 @@
     "sync:catalog": "bun run scripts/sync-catalog.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --fix .",
-    "check": "bun run lint && bun run typecheck && bun test",
+    "check": "bun run lint && bun run typecheck && bun test --timeout 30000",
     "backup": "bun run --filter backend backup",
     "two-factor:disable": "bun run --filter backend two-factor:disable",
     "db:reset": "bun run --cwd packages/backend db:reset",
