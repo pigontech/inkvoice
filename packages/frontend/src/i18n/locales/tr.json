@@ -528,7 +528,7 @@
       "invoices": "Bu müşterinin faturaları var, bu yüzden silinemez.",
       "trash": "Bu müşterinin çöp kutusunda hâlâ faturaları var. Önce onları orada kalıcı olarak silin.",
       "quotes": "Bu müşterinin teklifleri var. Önce onları silin.",
-      "recurring": "Bu müşterinin yinelenen faturaları var. Önce onları silin."
+      "recurring": "Bu müşterinin tekrarlanan faturaları var. Önce onları silin."
     },
     "customer_deleted": "Müşteri silindi",
     "batch_deleted_one": "{{count}} müşteri silindi",
