@@ -63,4 +63,9 @@ describe("DIN 5008 template", () => {
     expect(html).toContain("Muster GmbH, Musterstraße 1, 10115 Berlin");
     expect(html).toContain("<span>Musterstraße 1, 10115 Berlin</span>");
   });
+
+  test("a long address does not squeeze the return line above it", () => {
+    // The address window is a flex column of 40 mm: without this the line gives way first.
+    expect(render()).toMatch(/\.return-line \{[^}]*flex: none;/);
+  });
 });
