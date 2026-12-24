@@ -1070,7 +1070,7 @@ function TemplateEditor({
       <div className="grid grid-cols-2 gap-4 flex-1 min-h-0">
         {/* Editor side */}
         <div className="flex flex-col min-h-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-muted-foreground">
               {t("templates.html_mustache")}
             </span>
@@ -1210,7 +1210,7 @@ function TemplateEditor({
 
         {/* Preview side */}
         <div className="flex flex-col min-h-0">
-          <div className="flex items-center gap-2 h-8 mb-2">
+          <div className="flex flex-wrap items-center gap-2 min-h-8 mb-2">
             <Eye className="h-4 w-4 text-muted-foreground" />
             <span className="text-xs font-medium text-muted-foreground">
               {t("templates.live_preview")}
