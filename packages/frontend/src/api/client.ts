@@ -75,15 +75,47 @@ export async function sessionFetch(path: string, options: RequestInit = {}): Pro
   return res;
 }
 
+/** How long a read waits before it is sent again, in ms, one entry per try. */
+export const askAgainAfter = [500, 1500];
+/** A try that took this long was no short gap: a proxy may have cut off a heavy report. */
+const NO_GAP_AFTER = 10_000;
+
+const isJson = (res: Response) =>
+  (res.headers.get("content-type") || "").includes("application/json");
+
+/**
+ * `sessionFetch` that asks again when a read meets a short gap, such as a
+ * server that restarts or a phone that changes networks: nothing answered, or
+ * a proxy did. Only for reads: a change that got no answer may have worked.
+ */
+export async function steadyFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  if ((options.method ?? "GET").toUpperCase() !== "GET") return sessionFetch(path, options);
+
+  for (const wait of askAgainAfter) {
+    const started = performance.now();
+    const short = () => performance.now() - started < NO_GAP_AFTER && !options.signal?.aborted;
+    try {
+      const res = await sessionFetch(path, options);
+      // In JSON it is the app's own answer, and counts.
+      const gap = (res.status === 502 || res.status === 503) && !isJson(res);
+      if (!gap || !short()) return res;
+    } catch (err) {
+      // fetch throws a TypeError when no answer came.
+      if (!(err instanceof TypeError) || !short()) throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  return sessionFetch(path, options);
+}
+
 /**
  * Low-level request helper (auth header, 401/402 handling, error shaping).
  * Exported so a downstream overlay can build additional API methods on the
  * same machinery.
  */
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await sessionFetch(path, options);
+  const res = await steadyFetch(path, options);
 
-  const ct = res.headers.get("content-type") || "";
   let data: {
     success?: boolean;
     error?: string;
@@ -93,7 +125,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     upgrade?: boolean;
   } = {};
 
-  if (ct.includes("application/json")) {
+  if (isJson(res)) {
     try {
       data = (await res.json()) as typeof data;
     } catch {
