@@ -2,7 +2,7 @@ import { getDb } from "../database/connection";
 import type { CustomFieldValues, FieldValue } from "../types/custom-field";
 import type { Customer } from "../types/customer";
 import { countryCode } from "../utils/country";
-import { suggestMapping } from "../utils/csv-mapping";
+import { normHeader, suggestMapping } from "../utils/csv-mapping";
 import { cellAt } from "../utils/csv-parser";
 import {
   isAddressList,
@@ -59,7 +59,12 @@ const HEADER_ALIASES: Record<CustomerImportField, string[]> = {
 export function suggestCustomerImportMapping(
   headers: string[],
 ): Record<string, CustomerImportField | FieldColumn> {
-  return suggestFieldColumns("customer", headers, suggestMapping(headers, HEADER_ALIASES));
+  const mapping = suggestMapping(headers, HEADER_ALIASES);
+  // Harvest has an office and a mobile phone for each contact. The first one with a number is taken.
+  headers.forEach((header, i) => {
+    if (normHeader(header) === "mobile phone") mapping[String(i)] ??= "phone";
+  });
+  return suggestFieldColumns("customer", headers, mapping);
 }
 
 /** What belongs to the company. Two rows that differ in it are two customers. */

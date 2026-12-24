@@ -540,14 +540,20 @@ describe("customers", () => {
       "Client,Title,First Name,Last Name,Email,Office Phone,Mobile Phone,Fax",
       ["Nordwind GmbH", "", "Jonas", "Berg", "jonas@example.com", "+49 40 1", "", ""],
       ["Nordwind GmbH", "", "Lea", "Sand", "lea@example.com", "+49 40 2", "", ""],
-      ["Kiefer AG", "", "Ute", "Kiefer", "ute@example.com", "", "", ""],
+      ["Kiefer AG", "", "Ute", "Kiefer", "ute@example.com", "", "+49 170 5", ""],
     );
     const { dry, done } = await importFiles("customers", contacts);
     expect(dry).toMatchObject({ would_create: 1, would_update: 1, skipped_existing: 0 });
     expect(done).toMatchObject({ created: 1, updated: 1, failed: 0 });
     expect(customers()).toMatchObject([
       { name: "Blue Fern Ltd", contact_person: null },
-      { name: "Kiefer AG", contact_person: "Ute Kiefer", email: "ute@example.com" },
+      {
+        name: "Kiefer AG",
+        contact_person: "Ute Kiefer",
+        email: "ute@example.com",
+        // Only a mobile phone, where the other two have one of the office.
+        phone: "+49 170 5",
+      },
       {
         name: "Nordwind GmbH",
         contact_person: "Jonas Berg",
