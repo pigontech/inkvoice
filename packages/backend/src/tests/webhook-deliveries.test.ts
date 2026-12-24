@@ -408,6 +408,7 @@ test("a new customer and each payment are events, a customer's used credit is no
     method: expect.any(String),
     payment_date: "2026-12-05",
     payment_group_id: null,
+    surcharge_amount: 0,
     customer_name: "Ada Ltd",
     action: "payment.received",
   });

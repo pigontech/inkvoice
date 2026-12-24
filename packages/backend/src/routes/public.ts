@@ -3,6 +3,13 @@ import { z } from "zod";
 import { getDb } from "../database/connection";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { backupImportLimits } from "../services/backup-import.service";
+import { cardFeeNotice } from "../services/card-fee.service";
+import {
+  confirmCardPayment,
+  dueOnline,
+  finishCardPayment,
+  prepareCardPayment,
+} from "../services/card-payment.service";
 import { withoutCustomFields } from "../services/custom-fields.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
 import { toPay } from "../services/discount-offer";
@@ -24,11 +31,13 @@ import {
 import { BY_CLIENT } from "../services/invoice-paid";
 import { notifyInvoiceViewed } from "../services/invoice-view.service";
 import { creditedAmount, LIVE_CREDIT_NOTE, OPEN_AMOUNT } from "../services/open-amount";
+import { listCardFeesPaid } from "../services/payment.service";
 import {
   getGateway,
   isGatewayEnabled,
   listEnabledGatewayMeta,
 } from "../services/payment-gateways/registry";
+import { stripeGateway } from "../services/payment-gateways/stripe.gateway";
 import { getProcessingPayment } from "../services/payment-processing.service";
 import { portalCustomer, portalLink, portalQuotes } from "../services/portal.service";
 import { documentsOf, downloadPeriods, YEAR_MAX, zipOf } from "../services/portal-download.service";
@@ -53,9 +62,10 @@ import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stri
 import type { InvoiceStatus, InvoiceWithItems } from "../types/invoice";
 import type { QuoteWithItems } from "../types/quote";
 import { companyAddressText } from "../utils/company-details";
-import { amountLocale, round2 } from "../utils/currency";
+import { amountLocale } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { HttpError } from "../utils/http-error";
 import { statusForCustomer } from "../utils/invoice-status";
 import { keepOpen } from "../utils/keep-open";
 import { logger } from "../utils/logger";
@@ -256,6 +266,7 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
         payment_processing: getProcessingPayment(invoice.id),
         credited_amount: creditedAmount(invoice.id),
         credit_notes: publicCreditNotes(invoice.id),
+        card_fees_paid: listCardFeesPaid(invoice.id),
       },
       amount_locale: documentAmounts(invoice, settings),
       settings: {
@@ -276,13 +287,14 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
         isStripeConfigured() &&
         getSetting("stripe_enabled") === "true" &&
         checkoutPaymentMethodTypes(invoice.currency).includes("sepa_debit"),
+      card_fee: cardFeeNotice(invoice),
     },
   });
 });
 
 /** The code tells the customer's page what to say in their language. */
-const notPayable = (c: Context, code: string, error: string, status: 400 | 409 = 400) =>
-  c.json({ success: false, error, code }, status);
+const paymentUnavailable = (c: Context, error: string) =>
+  c.json({ success: false, error, code: "PAYMENT_UNAVAILABLE" }, 400);
 
 publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as {
@@ -292,23 +304,13 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
   };
   const gateway = getGateway(body.gateway || "stripe");
   if (!gateway || !isGatewayEnabled(gateway)) {
-    return notPayable(c, "PAYMENT_UNAVAILABLE", "Online payments are not enabled");
+    return paymentUnavailable(c, "Online payments are not enabled");
   }
 
   const shareToken = c.req.param("shareToken");
   const invoice = invoiceService.getInvoiceByShareToken(shareToken);
   if (!invoice) return c.json({ success: false, error: "Invoice not found" }, 404);
-  if (invoice.status === "paid") return notPayable(c, "NOTHING_DUE", "Invoice already paid");
-  if (invoice.status === "voided") return notPayable(c, "NOTHING_DUE", "Invoice is voided");
-  // A bank debit for it is still settling; a second payment would collect twice.
-  if (getProcessingPayment(invoice.id))
-    return notPayable(c, "PAYMENT_PROCESSING", "A payment for this invoice is processing", 409);
-
-  // A credit note issued against the invoice lowers what may be charged for it,
-  // and so does its early-payment discount until its last day.
-  const { open, reduced } = toPay(invoice.id);
-  const balanceDue = reduced ?? open;
-  if (balanceDue <= 0) return notPayable(c, "NOTHING_DUE", "No balance due");
+  const { amount, cashDiscount } = dueOnline(invoice);
 
   // The payer's browser returns to these URLs with the share token on them,
   // so they must point at this install, not at whatever Origin was sent.
@@ -318,14 +320,14 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
       { invoiceId: invoice.id },
       "Online payment refused: set PUBLIC_BASE_URL so the payment return address is known",
     );
-    return notPayable(c, "PAYMENT_UNAVAILABLE", "Online payment is not available right now");
+    return paymentUnavailable(c, "Online payment is not available right now");
   }
   try {
     const result = await gateway.createCheckout({
       invoiceId: invoice.id,
       shareToken,
-      amount: balanceDue,
-      cashDiscount: round2(open - balanceDue),
+      amount,
+      cashDiscount,
       currency: invoice.currency,
       customerEmail: invoice.customer?.email || null,
       successUrl: `${origin}/payment/success?token=${shareToken}`,
@@ -340,6 +342,41 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
     logger.error({ err, invoiceId: invoice.id }, "Could not start online payment");
     return c.json({ success: false, error: "Could not start payment" }, 502);
   }
+});
+
+// The card form on our own page, for invoices with a card fee. Someone who tries
+// out stolen cards would need many requests, so an address gets a few a minute.
+const cardLimit = bucketRateLimiter("public-card", 20, 60);
+const paymentIntentSchema = z.object({ payment_intent: z.string().regex(/^pi_\w{1,120}$/) });
+
+/** The invoice of a card payment, while cards can be paid online here at all. */
+function invoiceForCard(c: Context) {
+  const invoice = invoiceService.getInvoiceByShareToken(c.req.param("shareToken") ?? "");
+  if (!invoice) throw new HttpError(404, "Invoice not found", undefined, "NOT_FOUND");
+  if (!isGatewayEnabled(stripeGateway)) {
+    throw new HttpError(400, "Online payments are not enabled", undefined, "PAYMENT_UNAVAILABLE");
+  }
+  return invoice;
+}
+
+publicRoutes.post("/invoices/:shareToken/card/prepare", cardLimit, async (c) => {
+  const invoice = invoiceForCard(c);
+  const { payment_method } = z
+    .object({ payment_method: z.string().regex(/^pm_\w{1,120}$/) })
+    .parse(await c.req.json().catch(() => ({})));
+  return c.json({ success: true, data: await prepareCardPayment(invoice, payment_method) });
+});
+
+publicRoutes.post("/invoices/:shareToken/card/confirm", cardLimit, async (c) => {
+  const invoice = invoiceForCard(c);
+  const { payment_intent } = paymentIntentSchema.parse(await c.req.json().catch(() => ({})));
+  return c.json({ success: true, data: await confirmCardPayment(invoice.id, payment_intent) });
+});
+
+publicRoutes.post("/invoices/:shareToken/card/finish", cardLimit, async (c) => {
+  const invoice = invoiceForCard(c);
+  const { payment_intent } = paymentIntentSchema.parse(await c.req.json().catch(() => ({})));
+  return c.json({ success: true, data: await finishCardPayment(invoice.id, payment_intent) });
 });
 
 publicRoutes.get("/invoices/:shareToken/preview", async (c) => {

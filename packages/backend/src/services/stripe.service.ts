@@ -1,5 +1,7 @@
 import type Stripe from "stripe";
 import { getDb } from "../database/connection";
+import type { CardFeeCards } from "../utils/card-fee-places";
+import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
@@ -70,6 +72,13 @@ export function toStripeAmount(amount: number, currency: string): number {
   return Math.round(amount * 100);
 }
 
+/** The smallest amount of a currency that can be charged, as Stripe's integer amount. */
+export function stripeAmountStep(currency: string): number {
+  const code = currency.toUpperCase();
+  if (WHOLE_UNIT_TWO_DECIMAL_CURRENCIES.has(code)) return 100;
+  return THREE_DECIMAL_CURRENCIES.has(code) ? 10 : 1;
+}
+
 /** Convert a Stripe integer amount back to the invoice currency. */
 export function fromStripeAmount(amount: number, currency: string): number {
   const code = currency.toUpperCase();
@@ -100,6 +109,23 @@ export function isStripeConfigured(): boolean {
   if (configuredChecker) return configuredChecker();
   const env = getEnv();
   return !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
+}
+
+/**
+ * The key that Stripe's card form on our own page needs. A deployment that
+ * brings its own Stripe accounts has to bring theirs too: without a resolver
+ * there, no page shows the form.
+ */
+export type StripePublishableKeyResolver = () => string | null;
+let publishableKeyResolver: StripePublishableKeyResolver | null = null;
+export function setStripePublishableKeyResolver(r: StripePublishableKeyResolver | null): void {
+  publishableKeyResolver = r;
+}
+
+/** The publishable key, "" where there is none. */
+export function stripePublishableKey(): string {
+  if (publishableKeyResolver) return publishableKeyResolver() ?? "";
+  return clientResolver || !isStripeConfigured() ? "" : getEnv().STRIPE_PUBLISHABLE_KEY;
 }
 
 export function getStripe(): Promise<Stripe> {
@@ -142,13 +168,16 @@ export const SEPA_WEBHOOK_EVENTS = [
   "payment_intent.payment_failed",
 ] as const;
 
-export interface SepaSetupCheck {
-  /** Whether Stripe answered about the account's SEPA capability (null: the key may not read it). */
-  sepa_active: boolean | null;
+export interface WebhookEventsCheck {
   /** Whether Stripe answered about webhook endpoints (false: the key may not read them). */
   webhooks_checked: boolean;
   /** Events no enabled endpoint listens to; empty when one endpoint covers them all. */
   missing_events: string[];
+}
+
+export interface SepaSetupCheck extends WebhookEventsCheck {
+  /** Whether Stripe answered about the account's SEPA capability (null: the key may not read it). */
+  sepa_active: boolean | null;
 }
 
 /**
@@ -167,22 +196,27 @@ export async function checkSepaSetup(): Promise<SepaSetupCheck> {
   } catch {
     sepaActive = null;
   }
-  let webhooksChecked = false;
-  let missing: string[] = [...SEPA_WEBHOOK_EVENTS];
+  return { sepa_active: sepaActive, ...(await checkWebhookEvents(SEPA_WEBHOOK_EVENTS)) };
+}
+
+/** Which of these events no webhook endpoint of the account sends. */
+export async function checkWebhookEvents(
+  wanted: readonly Stripe.Event["type"][],
+): Promise<WebhookEventsCheck> {
+  let missing: string[] = [...wanted];
   try {
+    const stripe = await getStripe();
     const endpoints = await stripe.webhookEndpoints.list({ limit: 100 });
-    webhooksChecked = true;
     for (const endpoint of endpoints.data) {
       if (endpoint.status !== "enabled") continue;
-      const events = new Set(endpoint.enabled_events);
-      const lacking = events.has("*") ? [] : SEPA_WEBHOOK_EVENTS.filter((e) => !events.has(e));
+      const events = new Set<string>(endpoint.enabled_events);
+      const lacking = events.has("*") ? [] : wanted.filter((e) => !events.has(e));
       if (lacking.length < missing.length) missing = lacking;
     }
   } catch {
-    webhooksChecked = false;
-    missing = [];
+    return { webhooks_checked: false, missing_events: [] };
   }
-  return { sepa_active: sepaActive, webhooks_checked: webhooksChecked, missing_events: missing };
+  return { webhooks_checked: true, missing_events: missing };
 }
 
 type CheckoutSessionParams = NonNullable<Parameters<Stripe["checkout"]["sessions"]["create"]>[0]>;
@@ -232,6 +266,33 @@ export function discountMetadata(cashDiscount: number | undefined): { cash_disco
 /** The discount in the metadata of a verified Stripe object, else 0. */
 export function agreedDiscount(metadata: Stripe.Metadata | null | undefined): number {
   return Number(metadata?.cash_discount) || 0;
+}
+
+/** The card fee of a payment: how much, and whether only credit cards have it or debit cards too. */
+export interface ChargedCardFee {
+  amount: number;
+  cards: CardFeeCards;
+}
+
+/**
+ * The card fee a charge has on top, for its metadata. Stripe keeps it in a
+ * field of its own as well, but the version of a webhook endpoint decides
+ * whether an event has that.
+ */
+export function cardFeeMetadata(fee: ChargedCardFee | null): {
+  card_fee?: string;
+  card_fee_cards?: string;
+} {
+  return fee && fee.amount > 0 ? { card_fee: String(fee.amount), card_fee_cards: fee.cards } : {};
+}
+
+/** The card fee in the metadata of a verified Stripe object, or null. */
+export function chargedCardFee(
+  metadata: Stripe.Metadata | null | undefined,
+): ChargedCardFee | null {
+  const amount = Number(metadata?.card_fee) || 0;
+  if (amount <= 0) return null;
+  return { amount, cards: metadata?.card_fee_cards === "all" ? "all" : "credit" };
 }
 
 export async function createCheckoutSession(opts: {
@@ -568,17 +629,21 @@ export async function handlePaymentIntentEvent(
       return false;
     }
     const currency = intent.currency || invoiceCurrency(invoiceId);
-    const amount = fromStripeAmount(intent.amount_received || intent.amount || 0, currency);
+    const charged = fromStripeAmount(intent.amount_received || intent.amount || 0, currency);
+    // The invoice gets what was paid on it; the card fee is kept beside it.
+    const fee = chargedCardFee(intent.metadata);
     let recorded: RecordPaymentResult;
     try {
       recorded = recordGatewayPayment(
         invoiceId,
         {
-          amount,
+          amount: round2(charged - (fee?.amount ?? 0)),
           payment_date: todayIso(),
           method: paymentMethodFor(pending?.method_type ?? intent.payment_method_types?.[0]),
           reference: intent.id,
           notes: "Paid via Stripe",
+          surcharge_amount: fee?.amount,
+          surcharge_cards: fee?.cards,
         },
         agreedDiscount(intent.metadata),
       );
@@ -591,7 +656,7 @@ export async function handlePaymentIntentEvent(
       logUnrecordedGatewayPayment({
         invoiceId,
         gateway: "Stripe",
-        amount,
+        amount: charged,
         reference: intent.id,
         error: recorded.error,
       });

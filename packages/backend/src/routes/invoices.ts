@@ -11,6 +11,7 @@ import {
   previewBackupImport,
   runBackupImport,
 } from "../services/backup-import.service";
+import { cardFeeRefund } from "../services/card-fee.service";
 import { fieldColumn, importableFields, withFieldColumns } from "../services/custom-field-csv";
 import { customFieldValues, missingFields } from "../services/custom-fields.service";
 import { disputeInvoice, endDispute } from "../services/dispute.service";
@@ -722,6 +723,7 @@ invoices.get("/:id", requirePermission("invoices", "read"), (c) => {
     data: {
       ...invoice,
       payment_processing: getProcessingPayment(invoice.id),
+      card_fee_refund: cardFeeRefund(invoice),
       ...(invoice.status === "draft" && { missing_fields: missingFields("invoice", invoice.id) }),
     },
   });

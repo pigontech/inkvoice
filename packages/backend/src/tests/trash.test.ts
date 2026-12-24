@@ -197,6 +197,16 @@ test("no other route changes one either", async () => {
       (await call("POST", "/einvoices/transmissions/sent/retry")).code,
     "POST /public/invoices/:shareToken/pay": async () =>
       (await call("POST", `/public/invoices/${invoice.shareToken}/pay`, {})).status,
+    ...Object.fromEntries(
+      ["prepare", "confirm", "finish"].map((step) => [
+        `POST /public/invoices/:shareToken/card/${step}`,
+        async () => {
+          const body = { payment_method: "pm_1", payment_intent: "pi_1" };
+          return (await call("POST", `/public/invoices/${invoice.shareToken}/card/${step}`, body))
+            .status;
+        },
+      ]),
+    ),
     "POST /public/quotes/:shareToken/accept": async () =>
       (await call("POST", `/public/quotes/${quote.shareToken}/accept`, {})).status,
     "POST /public/quotes/:shareToken/reject": async () =>
@@ -250,6 +260,9 @@ test("no other route changes one either", async () => {
     "POST /einvoices/:invoiceId/transmit": "IN_TRASH",
     "POST /einvoices/transmissions/:id/retry": "IN_TRASH",
     "POST /public/invoices/:shareToken/pay": 404,
+    "POST /public/invoices/:shareToken/card/prepare": 404,
+    "POST /public/invoices/:shareToken/card/confirm": 404,
+    "POST /public/invoices/:shareToken/card/finish": 404,
     "POST /public/quotes/:shareToken/accept": 404,
     "POST /public/quotes/:shareToken/reject": 404,
     "POST /public/portal/:token/invoices/:invoiceId/comments": 404,

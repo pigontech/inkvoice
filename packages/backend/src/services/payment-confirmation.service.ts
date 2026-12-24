@@ -261,11 +261,15 @@ function confirmationEmail(
   // difference written off, or more paid than needed, would not add up.
   const addsUp = round2(invoice.total - takenOff) === invoice.open_amount;
   const origin = resolvePublicOrigin(requestOrigin);
+  const fee = payment.surcharge_amount;
   const { subject, html, text } = paymentConfirmationEmail({
     company_name: settings.company_name || "Inkvoice",
     customer_name: invoice.customer?.name || null,
     invoice_number: invoice.invoice_number,
     amount_paid: money(payment.amount),
+    card_fee: fee > 0 ? money(fee) : null,
+    card_total: fee > 0 ? money(round2(payment.amount + fee)) : null,
+    card_fee_cards: payment.surcharge_cards,
     payment_date: date(payment.payment_date),
     method: emailMethod(payment),
     total: money(invoice.total),

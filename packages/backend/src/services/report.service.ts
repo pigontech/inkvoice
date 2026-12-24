@@ -82,7 +82,14 @@ const inBase = (taxable: number, taxes: StoredLineTax[], rate: number): Taxed =>
   taxes: taxes.map((tax) => ({ ...tax, tax_amount: tax.tax_amount * rate })),
 });
 
-export function getTaxSummary(params: DateRangeParams) {
+interface TaxSummary extends ReturnType<typeof sumByTax> {
+  written_off_tax: number;
+  /** The card fees that customers paid, for a business in New Zealand that had some. */
+  card_fees?: number;
+  early_payment_discount?: NonNullable<ReturnType<typeof getDiscountTax>>;
+}
+
+export function getTaxSummary(params: DateRangeParams): TaxSummary {
   const db = getDb();
   const conditions = [
     "i.status IN ('sent', 'paid', 'partially_paid', 'overdue', 'written_off', 'complete')",
@@ -114,14 +121,25 @@ export function getTaxSummary(params: DateRangeParams) {
 
   // Tax is due when the invoice is issued, so a write-off leaves it above.
   const written_off_tax = getWrittenOff(params).totals.all.tax;
+  // In New Zealand the card fees have GST in them, which no invoice shows.
+  const fees =
+    getSetting("company_country")?.toUpperCase() === "NZ"
+      ? sumOf(cardFeesByMonth(params).values())
+      : 0;
   const discounts = getDiscountTax(params);
-  if (!discounts) return { rows, totals, written_off_tax };
+  const summary: TaxSummary = {
+    rows,
+    totals,
+    written_off_tax,
+    ...(fees > 0 && { card_fees: round2(fees) }),
+  };
+  if (!discounts) return summary;
   if (discounts.in_totals) {
     for (const key of ["taxable_amount", "tax_collected"] as const) {
       totals[key] = Number((totals[key] + discounts.totals[key]).toFixed(6));
     }
   }
-  return { rows, totals, written_off_tax, early_payment_discount: discounts };
+  return { ...summary, early_payment_discount: discounts };
 }
 
 /**
@@ -415,9 +433,32 @@ export function getExpensesByCategory(params: DateRangeParams): {
   return { rows, total };
 }
 
+/**
+ * The card fees that customers paid on top of their invoices in the range, by
+ * the month of the payment, in the base currency. They are income, but no part
+ * of what was invoiced.
+ */
+function cardFeesByMonth(params: DateRangeParams): Map<string, number> {
+  const rows = getDb()
+    .query(
+      `SELECT strftime('%Y-%m', p.payment_date) AS month,
+              SUM(p.surcharge_amount * COALESCE(i.exchange_rate, 1)) AS value
+       FROM payments p JOIN invoices i ON i.id = p.invoice_id
+       WHERE p.surcharge_amount > 0 AND i.deleted_at IS NULL
+         AND (?1 IS NULL OR p.payment_date >= ?1) AND (?2 IS NULL OR p.payment_date <= ?2)
+       GROUP BY month`,
+    )
+    .all(params.date_from ?? null, params.date_to ?? null) as { month: string; value: number }[];
+  return new Map(rows.map((r) => [r.month, r.value]));
+}
+
+const sumOf = (values: Iterable<number>) => [...values].reduce((sum, value) => sum + value, 0);
+
 export interface ProfitLossMonthRow {
   month: string;
   revenue: number;
+  /** Card fees that customers paid on top; part of the net, not of the revenue. */
+  card_fees: number;
   expenses: number;
   net: number;
 }
@@ -425,6 +466,7 @@ export interface ProfitLossMonthRow {
 export function getProfitAndLoss(params: DateRangeParams): {
   base_currency: string;
   revenue: number;
+  card_fees: number;
   expenses: number;
   net: number;
   /** What was written off in the range. The revenue is already without it. */
@@ -473,21 +515,27 @@ export function getProfitAndLoss(params: DateRangeParams): {
 
   const revMap = new Map(revByMonth.map((r) => [r.month, r.value]));
   const expMap = new Map(expByMonth.map((r) => [r.month, r.value]));
-  const allMonths = Array.from(new Set([...revMap.keys(), ...expMap.keys()])).sort();
+  const feeMap = cardFeesByMonth(params);
+  const allMonths = Array.from(
+    new Set([...revMap.keys(), ...expMap.keys(), ...feeMap.keys()]),
+  ).sort();
 
   const months: ProfitLossMonthRow[] = allMonths.map((month) => {
     const revenue = revMap.get(month) ?? 0;
+    const card_fees = feeMap.get(month) ?? 0;
     const expenses = expMap.get(month) ?? 0;
-    return { month, revenue, expenses, net: revenue - expenses };
+    return { month, revenue, card_fees, expenses, net: revenue + card_fees - expenses };
   });
 
   const revenue = months.reduce((sum, m) => sum + m.revenue, 0);
+  const card_fees = sumOf(feeMap.values());
   const expenses = months.reduce((sum, m) => sum + m.expenses, 0);
   return {
     base_currency: getBaseCurrency(),
     revenue,
+    card_fees,
     expenses,
-    net: revenue - expenses,
+    net: revenue + card_fees - expenses,
     written_off: getWrittenOff(params).totals.all.amount,
     months,
   };

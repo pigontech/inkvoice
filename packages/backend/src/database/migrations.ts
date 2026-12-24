@@ -2118,6 +2118,16 @@ export const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 75,
+    name: "card_fees",
+    up: (db) => {
+      // The card fee a customer paid on top of a payment, which is no part of
+      // the invoice, and whether only credit cards have it ('credit') or 'all'.
+      addColumnIfMissing(db, "payments", "surcharge_amount", "REAL NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "payments", "surcharge_cards", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

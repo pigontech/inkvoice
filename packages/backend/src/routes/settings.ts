@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "../database/connection";
 import { seedDemoData } from "../database/seed";
 import { logActivity } from "../services/activity.service";
+import { cardFeeStatus, confirmCardFee, touchesCardFee } from "../services/card-fee.service";
 import { isEmailConfigured, sendEmail, testConnection } from "../services/email.service";
 import { builtInEmailTemplates, EMAIL_TEMPLATE_KEYS } from "../services/email-templates";
 import { loadRates } from "../services/exchange-rate.service";
@@ -26,7 +27,7 @@ import {
   statementScheduleError,
   statementScheduleStatus,
 } from "../services/statement-schedule.service";
-import { checkSepaSetup, isStripeConfigured } from "../services/stripe.service";
+import { checkSepaSetup, checkWebhookEvents, isStripeConfigured } from "../services/stripe.service";
 import {
   getDefaultTaxDefinition,
   getTaxDefinition,
@@ -164,6 +165,8 @@ const ALLOWED_SETTINGS = new Set([
   "statement_auto_filter",
   "stripe_enabled",
   "stripe_sepa_enabled",
+  "card_fee_enabled",
+  "card_fee_percent",
   "paypal_enabled",
   "accent_color",
   "date_format",
@@ -429,6 +432,19 @@ settings.put("/", async (c) => {
     if (error) return c.json({ success: false, error }, 400);
     const nextRun = nextRunAfterSave(current, after);
     if (nextRun !== undefined) filtered.statement_next_run_date = nextRun;
+  }
+
+  // The card fee is confirmed by the person who switches it on. Who that was,
+  // and when, is kept, and never taken from the request.
+  const cardFeeConfirmed = parsed.data.card_fee_confirm === "true";
+  if (touchesCardFee(current, filtered, cardFeeConfirmed)) {
+    const confirmation = confirmCardFee(
+      current,
+      { ...current, ...filtered },
+      cardFeeConfirmed ? (c.get("user")?.username ?? "") : null,
+    );
+    if ("error" in confirmation) return c.json({ success: false, error: confirmation.error }, 400);
+    Object.assign(filtered, confirmation);
   }
 
   // Not stored as sent: "Next number" for each sequence, checked against the
@@ -710,6 +726,23 @@ settings.get("/stripe-sepa-check", async (c) => {
   } catch {
     return c.json({ success: false, error: "Could not reach Stripe" }, 502);
   }
+});
+
+// What the card fee settings have to say for a place (?country=US&state=NY, else
+// the stored one): the highest percent there or why there is none, and what is
+// still missing in Stripe.
+settings.get("/card-fee", async (c) => {
+  const country = c.req.query("country");
+  const stored = getAllSettings();
+  const status = cardFeeStatus(
+    country === undefined
+      ? stored
+      : { ...stored, company_country: country, company_state: c.req.query("state") ?? "" },
+  );
+  const events = status.has_key
+    ? await checkWebhookEvents(["payment_intent.succeeded"])
+    : { webhooks_checked: false, missing_events: [] };
+  return c.json({ success: true, data: { ...status, ...events } });
 });
 
 // Reset the database to seeded demo state. Only available when DEMO_MODE=true

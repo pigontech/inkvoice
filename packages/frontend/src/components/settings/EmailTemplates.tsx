@@ -42,6 +42,8 @@ const VARIABLES: Record<EmailKind, string[]> = {
     "from_name",
     "invoice_number",
     "amount_paid",
+    "card_fee",
+    "card_total",
     "payment_date",
     "payment_method",
     "amount_due",

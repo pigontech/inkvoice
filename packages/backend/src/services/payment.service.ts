@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { Invoice } from "../types/invoice";
+import type { CardFeeCards } from "../utils/card-fee-places";
 import {
   type CashDiscountConfig,
   cashDiscountOn,
@@ -28,6 +29,10 @@ export interface Payment {
   cash_discount: number;
   /** The same on every payment of one that covers several invoices. */
   payment_group_id: string | null;
+  /** The card fee the customer paid on top of `amount`; 0 for most. */
+  surcharge_amount: number;
+  /** Which cards had that fee, for its name: credit cards only, or all. Null without one. */
+  surcharge_cards: CardFeeCards | null;
   created_at: string;
 }
 
@@ -139,6 +144,9 @@ interface PaymentInput {
   notes?: string;
   /** Set by recordGroupPayment only: no request may put a payment in a group. */
   payment_group_id?: string | null;
+  /** The card fee on top of the amount, set for a gateway's payment only. */
+  surcharge_amount?: number;
+  surcharge_cards?: CardFeeCards;
 }
 
 /** What a payment comes to, and the early-payment discount that goes with it. */
@@ -276,8 +284,8 @@ function bookPayment(
     }
     db.run(
       `INSERT INTO payments (id, invoice_id, amount, payment_date, method, reference, notes,
-         cash_discount, payment_group_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         cash_discount, payment_group_id, surcharge_amount, surcharge_cards)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         invoiceId,
@@ -288,6 +296,8 @@ function bookPayment(
         data.notes || null,
         discount,
         data.payment_group_id ?? null,
+        data.surcharge_amount ?? 0,
+        data.surcharge_cards ?? null,
       ],
     );
     return recalculateInvoicePayments(invoiceId);
@@ -382,6 +392,26 @@ export function listPayments(invoiceId: string): Payment[] {
       "SELECT * FROM payments WHERE invoice_id = ? ORDER BY payment_date DESC, created_at DESC",
     )
     .all(invoiceId) as Payment[];
+}
+
+/** A payment with a card fee as its customer sees it: what was paid, the fee and both together. */
+export interface CardFeePaid {
+  amount: number;
+  fee: number;
+  total: number;
+  cards: CardFeeCards;
+}
+
+/** The card payments of an invoice that had a fee on top, latest first. */
+export function listCardFeesPaid(invoiceId: string): CardFeePaid[] {
+  return listPayments(invoiceId)
+    .filter((p) => p.surcharge_amount > 0)
+    .map(({ amount, surcharge_amount: fee, surcharge_cards }) => ({
+      amount,
+      fee,
+      total: round2(amount + fee),
+      cards: surcharge_cards ?? "credit",
+    }));
 }
 
 /** The payments of an invoice, each with the other invoices it covered. */

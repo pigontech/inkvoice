@@ -1,4 +1,5 @@
 import Mustache from "mustache";
+import type { CardFeeCards } from "../utils/card-fee-places";
 import { escapeHtml } from "../utils/html";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import type { DocumentLanguage } from "../utils/tax-name";
@@ -1031,6 +1032,80 @@ export const PAYMENT_TEXTS: Record<string, PaymentTexts> = {
   },
 };
 
+interface CardFeeTexts {
+  fee: string;
+  total: string;
+  note: string;
+}
+
+/**
+ * What the confirmation of a payment with a card fee says about it, where only
+ * credit cards have one and where all cards do. The rules of the card networks
+ * decide what it has to say, so it uses the words of the page where they paid.
+ */
+const CARD_FEE_TEXTS: Record<DocumentLanguage, Record<CardFeeCards, CardFeeTexts>> = {
+  en: {
+    credit: {
+      fee: "Credit card fee",
+      total: "Total by credit card",
+      note: "{business} charged the card fee because you paid by credit card. It is not part of the amount of invoice {number}.",
+    },
+    all: {
+      fee: "Card fee",
+      total: "Total by card",
+      note: "{business} charged the card fee because you paid by card. It is not part of the amount of invoice {number}.",
+    },
+  },
+  tr: {
+    credit: {
+      fee: "Kredi kartı ücreti",
+      total: "Kredi kartıyla toplam",
+      note: "Kredi kartıyla ödediğiniz için {business} bu ücreti aldı. Ücret, {number} numaralı faturanın tutarına dahil değildir.",
+    },
+    all: {
+      fee: "Kart ücreti",
+      total: "Kartla toplam",
+      note: "Kartla ödediğiniz için {business} bu ücreti aldı. Ücret, {number} numaralı faturanın tutarına dahil değildir.",
+    },
+  },
+  de: {
+    credit: {
+      fee: "Kreditkartengebühr",
+      total: "Gesamtbetrag mit Kreditkarte",
+      note: "{business} hat diese Gebühr berechnet, weil Sie mit Kreditkarte bezahlt haben. Sie gehört nicht zum Betrag der Rechnung {number}.",
+    },
+    all: {
+      fee: "Kartengebühr",
+      total: "Gesamtbetrag mit Karte",
+      note: "{business} hat diese Gebühr berechnet, weil Sie mit Karte bezahlt haben. Sie gehört nicht zum Betrag der Rechnung {number}.",
+    },
+  },
+  es: {
+    credit: {
+      fee: "Recargo por tarjeta de crédito",
+      total: "Total con tarjeta de crédito",
+      note: "{business} ha cobrado este recargo porque usted ha pagado con tarjeta de crédito. No forma parte del importe de la factura {number}.",
+    },
+    all: {
+      fee: "Recargo por tarjeta",
+      total: "Total con tarjeta",
+      note: "{business} ha cobrado este recargo porque usted ha pagado con tarjeta. No forma parte del importe de la factura {number}.",
+    },
+  },
+  fr: {
+    credit: {
+      fee: "Frais de carte de crédit",
+      total: "Total par carte de crédit",
+      note: "{business} a ajouté ces frais parce que vous avez payé par carte de crédit. Ils ne font pas partie du montant de la facture {number}.",
+    },
+    all: {
+      fee: "Frais de carte",
+      total: "Total par carte",
+      note: "{business} a ajouté ces frais parce que vous avez payé par carte. Ils ne font pas partie du montant de la facture {number}.",
+    },
+  },
+};
+
 interface PaymentConfirmationEmailContext {
   company_name: string;
   /** Null when the customer has no name. */
@@ -1041,6 +1116,10 @@ interface PaymentConfirmationEmailContext {
   payment_date: string;
   /** A key of `PaymentTexts.methods`. */
   method: string;
+  /** The card fee paid on top, and both together; null for a payment without one. */
+  card_fee?: string | null;
+  card_total?: string | null;
+  card_fee_cards?: CardFeeCards | null;
   total: string;
   /** What credit notes and the early-payment discount took off, with a minus; null for none. */
   credited: string | null;
@@ -1086,7 +1165,11 @@ function bundledPaymentEmail(
   const labels = DOCUMENT_WORDS[lang];
   const values = { number: ctx.invoice_number };
   const subject = fill(L.subject, values);
+  const feeTexts = ctx.card_fee ? CARD_FEE_TEXTS[lang][ctx.card_fee_cards ?? "credit"] : null;
+  const feeNote = feeTexts ? fill(feeTexts.note, { ...values, business: ctx.company_name }) : "";
   const rows = [
+    [feeTexts?.fee, ctx.card_fee],
+    [feeTexts?.total, ctx.card_total],
     [labels.date, ctx.payment_date],
     [labels.method, method],
     [L.total, ctx.total],
@@ -1117,6 +1200,7 @@ function bundledPaymentEmail(
         "",
         rows.map(([label, value]) => [esc(label), esc(value)]),
       ),
+      feeNote ? paragraph(esc(feeNote)) : "",
       ctx.settled ? paragraph(esc(L.settled)) : "",
       button(esc(L.view_invoice), ctx.public_url, { top: 0, space: 8 }),
     ].join(""),
@@ -1125,6 +1209,7 @@ function bundledPaymentEmail(
   const text = [
     ...words,
     [[L.amount, ctx.amount_paid], ...rows].map(([label, value]) => `${label}: ${value}`).join("\n"),
+    feeNote,
     ctx.settled ? L.settled : "",
     ctx.public_url ? `${L.view_invoice}: ${ctx.public_url}` : "",
     footer ? `---\n${footer}` : "",
