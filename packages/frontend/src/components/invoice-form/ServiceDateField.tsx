@@ -4,6 +4,7 @@ import { FormField } from "@/components/shared/FormField";
 import { Label } from "@/components/ui/label";
 import { type TFunction, useTranslation } from "@/i18n";
 import { formatDate } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settings.store";
 
 /** The date of supply (Leistungsdatum): one date, or a period from start to end. */
 export interface ServiceDates {
@@ -58,6 +59,7 @@ export function ServiceDateField({
 }: ServiceDateFieldProps) {
   const { t } = useTranslation();
   const id = useId();
+  const inGermany = useSettingsStore((s) => s.settings.company_country?.toUpperCase() === "DE");
   // Only the three fields go back, even when `value` is a whole form.
   const dates: ServiceDates = {
     service_date: value.service_date,
@@ -83,7 +85,9 @@ export function ServiceDateField({
     <FormField
       label={period ? t("invoices.service_period") : t("invoices.service_date")}
       error={error}
-      hint={hint ?? t("invoices.service_date_hint")}
+      hint={
+        hint ?? t(inGermany ? "invoices.service_date_hint_germany" : "invoices.service_date_hint")
+      }
       group
     >
       <div className="space-y-1.5">
