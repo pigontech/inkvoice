@@ -17,6 +17,9 @@ import { freeCredit } from "./customer-account";
 import { MONEY_KEPT, OPEN_AMOUNT } from "./open-amount";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
 
+/** SQL for whether a document `i` is an invoice, not a credit note. */
+const IS_INVOICE = "(COALESCE(i.type, 'invoice') = 'invoice')";
+
 interface CustomerListParams {
   search?: string;
   page: number;
@@ -29,7 +32,10 @@ interface CustomerListParams {
 
 export function listCustomers(
   params: CustomerListParams,
-): PaginatedResponse<Customer & CustomFieldValues & { invoice_count: number; tags: string[] }> {
+): PaginatedResponse<
+  Customer &
+    CustomFieldValues & { invoice_count: number; credit_note_count: number; tags: string[] }
+> {
   const db = getDb();
   const { search, page, limit, tags, updated_since } = params;
   const offset = (page - 1) * limit;
@@ -74,12 +80,17 @@ export function listCustomers(
     .get(...queryParams) as { count: number };
   const items = db
     .query(
-      `SELECT c.*, COALESCE(ic.cnt, 0) AS invoice_count
+      `SELECT c.*, COALESCE(ic.invoices, 0) AS invoice_count,
+            COALESCE(ic.credit_notes, 0) AS credit_note_count
      FROM customers c
-     LEFT JOIN (SELECT customer_id, COUNT(*) as cnt FROM invoices WHERE deleted_at IS NULL GROUP BY customer_id) ic ON ic.customer_id = c.id
+     LEFT JOIN (SELECT customer_id, SUM(${IS_INVOICE}) AS invoices, SUM(NOT ${IS_INVOICE}) AS credit_notes
+                FROM invoices i WHERE deleted_at IS NULL GROUP BY customer_id) ic ON ic.customer_id = c.id
      ${where} ORDER BY c.created_at DESC LIMIT ? OFFSET ?`,
     )
-    .all(...queryParams, limit, offset) as (Customer & { invoice_count: number })[];
+    .all(...queryParams, limit, offset) as (Customer & {
+    invoice_count: number;
+    credit_note_count: number;
+  })[];
 
   const tagsMap = getTagsForItems(
     items.map((i) => i.id),
@@ -151,6 +162,7 @@ export function getCustomer(id: string):
   | (Customer &
       CustomFieldValues & {
         invoice_count: number;
+        credit_note_count: number;
         total_revenue: number;
         last_invoice_date: string | null;
         /** What is still open on the customer's invoices, in the base currency. */
@@ -171,15 +183,17 @@ export function getCustomer(id: string):
   // what was paid back, in the base currency, as in the Revenue by customer report.
   const stats = db
     .query(`
-    SELECT COUNT(*) as invoice_count,
+    SELECT COALESCE(SUM(${IS_INVOICE}), 0) as invoice_count,
+           COALESCE(SUM(NOT ${IS_INVOICE}), 0) as credit_note_count,
            COALESCE(SUM(${MONEY_KEPT} * COALESCE(exchange_rate, 1)), 0) as total_revenue,
-           MAX(issue_date) as last_invoice_date,
+           MAX(IIF(${IS_INVOICE}, issue_date, NULL)) as last_invoice_date,
            COALESCE(SUM(CASE WHEN status IN ('sent', 'partially_paid', 'overdue')
                              THEN ${OPEN_AMOUNT} * COALESCE(exchange_rate, 1) END), 0) as outstanding
     FROM invoices i WHERE customer_id = ? AND deleted_at IS NULL
   `)
     .get(id) as {
     invoice_count: number;
+    credit_note_count: number;
     total_revenue: number;
     last_invoice_date: string | null;
     outstanding: number;

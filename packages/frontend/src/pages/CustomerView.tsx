@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
 import { useCustomFields } from "@/hooks/use-custom-fields";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
@@ -37,6 +38,7 @@ import { useSettingsStore } from "@/stores/settings.store";
  */
 export default function CustomerView() {
   const { t } = useTranslation();
+  const plural = usePlural();
   const canEdit = useCan()("customers", "update");
   const customFields = useCustomFields();
   const { id } = useParams();
@@ -251,6 +253,11 @@ export default function CustomerView() {
                   <span className="text-xs font-medium">{t("nav.invoices")}</span>
                 </div>
                 <p className="text-lg font-semibold tabular-nums">{customer.invoice_count || 0}</p>
+                {customer.credit_note_count > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {plural("invoices.credit_note_count", customer.credit_note_count)}
+                  </p>
+                )}
               </CardContent>
             </Card>
           </div>

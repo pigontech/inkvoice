@@ -11,7 +11,7 @@ import { unlinkSync } from "node:fs";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { createCustomer, getCustomer } from "../services/customer.service";
+import { createCustomer, getCustomer, listCustomers } from "../services/customer.service";
 import { getRevenueChart, getStats, getTopCustomersByRevenue } from "../services/dashboard.service";
 import {
   createCreditNote,
@@ -142,6 +142,26 @@ describe("an invoice counts once money came in", () => {
 });
 
 describe("credit notes", () => {
+  test("are counted beside a customer's invoices, not among them", () => {
+    const { invoice } = scene("Counted");
+    const id = invoice();
+    invoice();
+    const counts = () => {
+      const listed = listCustomers({ page: 1, limit: 100, search: "Counted" }).items[0]!;
+      const { invoice_count, credit_note_count, last_invoice_date } = getCustomer(listed.id)!;
+      expect(listed).toMatchObject({ invoice_count, credit_note_count });
+      return [invoice_count, credit_note_count, last_invoice_date];
+    };
+    expect(counts()).toEqual([2, 0, "2026-11-02"]);
+    expect(createCreditNote(id).success).toBe(true);
+    expect(counts()).toEqual([2, 1, "2026-11-02"]);
+
+    createCustomer({ name: "Nothing yet" });
+    const nothing = listCustomers({ page: 1, limit: 1, search: "Nothing yet" }).items[0]!;
+    expect(nothing).toMatchObject({ invoice_count: 0, credit_note_count: 0 });
+    expect(getCustomer(nothing.id)).toMatchObject({ invoice_count: 0, last_invoice_date: null });
+  });
+
   test("come off once they are marked as paid", () => {
     const { invoice, revenue } = scene("Credited");
     const id = invoice();

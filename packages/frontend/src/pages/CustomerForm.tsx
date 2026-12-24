@@ -35,6 +35,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useCustomFields } from "@/hooks/use-custom-fields";
 import { isEmail, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
+import { usePlural } from "@/hooks/use-plural";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { type FieldValues, formFields, invalidFields, missingFields } from "@/lib/custom-fields";
@@ -52,6 +53,7 @@ interface Props {
 
 export default function CustomerForm({ onSave }: Props) {
   const { t, language } = useTranslation();
+  const plural = usePlural();
   const einvoiceEnabled = useSettingsStore((s) => s.settings.einvoice_enabled === "true");
   const peppolEnabled = useSettingsStore((s) => s.settings.peppol_enabled === "true");
   const franceEnabled = useSettingsStore((s) => s.settings.france_enabled === "true");
@@ -71,6 +73,7 @@ export default function CustomerForm({ onSave }: Props) {
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<{
     invoice_count: number;
+    credit_note_count: number;
     total_revenue: number;
     outstanding: number;
     last_invoice_date: string | null;
@@ -242,6 +245,7 @@ export default function CustomerForm({ onSave }: Props) {
         setFranceReachable(d.france_reachable === 1);
         setStats({
           invoice_count: d.invoice_count,
+          credit_note_count: d.credit_note_count,
           total_revenue: d.total_revenue,
           outstanding: d.outstanding,
           last_invoice_date: d.last_invoice_date,
@@ -850,6 +854,11 @@ export default function CustomerForm({ onSave }: Props) {
                     <span className="text-xs font-medium">{t("nav.invoices")}</span>
                   </div>
                   <p className="text-lg font-semibold tabular-nums">{stats.invoice_count}</p>
+                  {stats.credit_note_count > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {plural("invoices.credit_note_count", stats.credit_note_count)}
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </div>

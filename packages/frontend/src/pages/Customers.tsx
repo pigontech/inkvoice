@@ -457,6 +457,11 @@ export default function Customers() {
                     ) : (
                       <span className="text-muted-foreground">0</span>
                     )}
+                    {c.credit_note_count > 0 && (
+                      <span className="block text-xs text-muted-foreground">
+                        {plural("invoices.credit_note_count", c.credit_note_count)}
+                      </span>
+                    )}
                   </TableCell>
                 )}
                 {(canEdit || canDelete) && (
