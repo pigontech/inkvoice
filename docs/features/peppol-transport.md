@@ -28,8 +28,9 @@ e-invoicing goes through an approved platform instead (see
 
 ## Opt-in, off by default
 
-Like the German e-invoicing module, PEPPOL is **disabled by default** and
-invisible until enabled. Enable it under **Settings → PEPPOL**, then:
+Like the German e-invoicing module, PEPPOL is **disabled by default**. Turn on
+e-invoicing under **Settings → E-invoicing** first, which shows the page
+**Settings → PEPPOL**. Enable PEPPOL there, then:
 
 1. Pick a **transport provider**. OSS ships the `peppol.sh` driver with
    bring-your-own credentials (environment variables only, never stored in
@@ -44,6 +45,12 @@ country than your business, a line under it names the one that fits. Up to
 version 0.7.1 the page suggested a scheme that is not the usual one in
 Austria, Switzerland, the United Kingdom, Italy, Finland and Denmark, so if you
 picked yours there, check it once.
+
+The number is checked before a document goes out: its length, and the check
+digit where the scheme has one, such as in a Belgian enterprise number. The
+sender identity is also your electronic address in the XRechnung, ZUGFeRD and
+[PEPPOL files](./e-invoicing.md#peppol-bis-files) that you create while PEPPOL
+is on.
 
 A changed identity counts for everything sent from then on, documents that
 are waiting or sent again included. The peppol.sh driver passes the change on

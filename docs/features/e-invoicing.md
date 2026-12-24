@@ -23,10 +23,10 @@ never see the E-Rechnung UI. Enable it under **Settings → E-invoicing**:
 |---|---|---|
 | **ZUGFeRD / Factur-X**, profile **EN 16931** | Default (`zugferd`) | CII XML (`factur-x.xml`) embedded in a **PDF/A-3b hybrid PDF** |
 | **XRechnung 3.0** (UBL) | Customer has a **Leitweg-ID**, or format set to `xrechnung` | UBL 2.1 XML (no hybrid PDF) |
-| **PEPPOL BIS 3.0** | Customer or business format set to `peppol` | UBL XML (not covered by the conformance check) |
+| **PEPPOL BIS 3.0** | Customer or business format set to `peppol` | UBL 2.1 XML, checked with the BIS Billing rules (see [PEPPOL BIS files](#peppol-bis-files)) |
 
-Resolution order per invoice: **customer format → business setting → ZUGFeRD**; a customer
-Leitweg-ID always forces XRechnung.
+Resolution order per invoice: **customer format → business setting → ZUGFeRD**. A Leitweg-ID turns
+ZUGFeRD into XRechnung.
 
 ## Company requirements
 
@@ -74,9 +74,11 @@ that the difference in each stays below 1.00. Send either one without the e-invo
 doesn't need one. With tax-inclusive prices the VAT is what the gross total contains, which can be a
 cent away from the rate times the net total. E-invoice checks accept that.
 
-Missing or malformed fields do not block emission (sending over PEPPOL does block on errors);
-they are listed as errors and warnings in the e-invoice panel after **Create**. The send dialog
-lists the errors before an email goes out, so you can fix them or send without the e-invoice.
+Missing or malformed fields do not block emission (sending over PEPPOL does block on errors).
+The e-invoice panel lists the errors before you create the e-invoice, and the warnings with them
+after **Create**. What is entered on another page has a link to it: your own details in the
+settings, the customer's in the customer form. The send dialog lists the errors before an email
+goes out, so you can fix them or send without the e-invoice.
 Scheduled emails (recurring invoices, auto-bill) leave out an e-invoice with errors and log a
 warning.
 
@@ -88,7 +90,7 @@ In the customer form (visible when the module is enabled):
 |---|---|
 | **E-invoice format** | Overrides the business default for this customer |
 | **Tax number (Steuernummer)** | Kept for your records; EN 16931 has no field for the buyer's tax number. The e-invoice carries the customer's **USt-IdNr.** |
-| **Leitweg-ID** | Official ID for public-sector (B2G) customers — forces XRechnung |
+| **Leitweg-ID** | Official ID for public-sector (B2G) customers. Turns ZUGFeRD into XRechnung |
 | **Receiver ID / scheme** | The number the customer receives e-invoices under, and what kind of number it is, e.g. `DE123456789` with `9930` for a German VAT number. See [the usual schemes](/features/peppol-transport#customer-addressing) |
 
 ## Emitting an e-invoice
@@ -110,8 +112,8 @@ What the output contains:
   seller in France).
 - **Buyer reference** (BT-10, mandatory in XRechnung): the customer's Leitweg-ID, otherwise the
   invoice number.
-- **Electronic addresses** (BT-34/BT-49): your PEPPOL ID or email, the customer's Leitweg-ID,
-  receiver ID or email. A receiver ID needs its scheme: without one, only a GLN (recognised by
+- **Electronic addresses** (BT-34/BT-49): your PEPPOL ID (**Settings → PEPPOL**, while PEPPOL is on)
+  or email, the customer's Leitweg-ID, receiver ID or email. A receiver ID needs its scheme: without one, only a GLN (recognised by
   its check digit) is used, and for any other number the customer's email takes its place, with a
   warning. PEPPOL has no address type for an email, so there the missing scheme is an error.
 - **A `#` in your own words** is text, although XRechnung and PEPPOL read it as the start of a code
@@ -141,6 +143,29 @@ What the output contains:
   The page of the hybrid PDF says the same as its XML, also when your template prints it, so it
   shows the invoice as it was issued. The plain invoice and the invoice link show later payments
   and credit notes.
+
+### PEPPOL BIS files
+
+With the format `peppol` the file follows PEPPOL BIS Billing 3.0. It is written like the XRechnung
+file, with these differences:
+
+- **Both electronic addresses** have to be on PEPPOL's own list, so an email address can't take their
+  place. Yours is the sender identity under **Settings → PEPPOL**, the customer's is the receiver ID,
+  or the Leitweg-ID when there is none.
+- **Numbers are checked** before the file is made: the length, and the check digit where the scheme
+  has one (`0007`, `0088`, `0151`, `0192`, `0208`). VAT IDs go out without spaces and dots.
+- **One note**: your notes and the texts above the first item are one note, each on a line of its own.
+- **National rules.** The check knows what these countries ask of their sellers: Germany, the
+  Netherlands, Italy and Iceland (addresses, contact, IBAN), Denmark (CVR number), Sweden (25, 12 and
+  6 %), and the Netherlands again for a credit note, which has to be made from its invoice.
+- **Norway**: a company in the register of business enterprises enters `Foretaksregisteret` as its tax
+  number (**Settings → Business**).
+- **Greece**: a Greek seller's file needs a number from myDATA, which Inkvoice doesn't have, so it
+  can't make a valid one. The number of a Greek customer keeps its prefix `EL`, which the rules take
+  until 22 February 2027.
+
+The [PEPPOL transport](./peppol-transport.md) sends the invoice's data to your provider, and the
+provider writes the file that goes out. The file you download here is the one described above.
 
 ### Via API
 
@@ -216,15 +241,19 @@ DELETE /api/v1/einvoices/inbox/:id
 
 ## Conformance
 
-`.github/workflows/einvoice-conformance.yml` generates a set of German sample invoices with
+`.github/workflows/einvoice-conformance.yml` generates a set of sample invoices with
 `scripts/einvoice-samples.ts` (19 %, 19 % + 7 %, discount, reverse charge, credit note,
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
 service period, intra-EU supply, two pages, paid in advance, paid later, small prices, quantities with three
 decimals, prices including tax, the last instalment of a quote and its credit note, a receiver ID
-with its scheme, 200 lines, an early payment discount, headings and texts between the items) and checks them with:
+with its scheme, 200 lines, an early payment discount, headings and texts between the items, and for PEPPOL also
+invoices and credit notes inside Belgium, Denmark, France, Italy, the Netherlands, Norway and Sweden)
+and checks them with:
 
 - the **KoSIT validator** with the **XRechnung 3.0.2 configuration**: XRechnung (UBL) and the
   ZUGFeRD XML (EN 16931, CII);
+- the **KoSIT validator** with the **PEPPOL BIS configuration 3.0.21**, the version in force since
+  17 August 2026. Version 3.1.0 becomes mandatory on 22 February 2027;
 - **Mustang**: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML, profile), and that
   the amounts add up to the cent. It gets every file twice: in the app's own layout, and as the
   invoice's template printed by [Gotenberg](/guide/configuration#pdf-attachments), and each
@@ -235,6 +264,7 @@ To run the same check locally (Java 11+), download the versions pinned in the wo
 ```bash
 bun run scripts/einvoice-samples.ts samples
 java -jar validator-standalone.jar -s xrechnung/scenarios.xml -r xrechnung -o reports samples/*.xml
+java -jar validator-standalone.jar -s peppol/scenarios.xml -r peppol -o reports samples/ubl-peppol/*.xml
 java -jar Mustang-CLI.jar --action validate --source samples/01-zugferd-19.pdf
 ```
 

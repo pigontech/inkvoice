@@ -681,7 +681,7 @@ if (rendererUrl) {
 // inside each country that has rules of its own.
 async function peppol(name: string, invoiceId: string) {
   const { issues } = await json("GET", `/api/v1/invoices/${invoiceId}/einvoice/check`);
-  // The validator refuses these files for a warning too.
+  // Free of the PEPPOL warnings too, so that a new one is seen in the log of CI.
   const wrong = (issues as { severity: string; code: string }[]).filter(
     (i) => i.severity === "error" || i.code.startsWith("peppol_"),
   );

@@ -4,8 +4,7 @@ name: E-invoice conformance
 # with the official tools:
 # - KoSIT validator + XRechnung configuration: XRechnung 3.0 (UBL) and
 #   EN 16931 (CII, the ZUGFeRD/Factur-X XML);
-# - KoSIT validator + BIS configuration: PEPPOL BIS Billing 3.0 (UBL), where a
-#   warning counts as well;
+# - KoSIT validator + BIS configuration: PEPPOL BIS Billing 3.0 (UBL);
 # - Mustang: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML), in the
 #   app's own layout and as the invoice's template printed by Gotenberg.
 # Versions and SHA-256 sums are pinned; bump them together.
@@ -126,13 +125,26 @@ jobs:
             -s .validators/xrechnung/scenarios.xml -r .validators/xrechnung \
             -o reports -h samples/*.xml
 
+      # The validator's exit code counts warnings as well, so its reports decide:
+      # an error or a missing report fails the step, a warning is only printed.
       - name: KoSIT validator (PEPPOL BIS Billing 3.0)
         if: always()
         run: |
           mkdir -p reports/ubl-peppol
           java -jar .validators/kosit.jar \
             -s .validators/peppol/scenarios.xml -r .validators/peppol \
-            -o reports/ubl-peppol -h samples/ubl-peppol/*.xml
+            -o reports/ubl-peppol -h samples/ubl-peppol/*.xml || true
+          status=0
+          for xml in samples/ubl-peppol/*.xml; do
+            name=$(basename "$xml" .xml)
+            report="reports/ubl-peppol/$name-report.xml"
+            grep -ohE '<rep:message [^>]*level="(warning|error)"[^>]*>[^<]*' "$report" | sed "s|^|$name: |" || true
+            if ! grep -q "<rep:accept>" "$report"; then
+              echo "::error::PEPPOL BIS rejected $xml"
+              status=1
+            fi
+          done
+          exit $status
 
       - name: Mustang (ZUGFeRD PDF/A-3 hybrid)
         run: |

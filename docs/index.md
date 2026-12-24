@@ -25,7 +25,7 @@ features:
   - title: Online Payments
     details: Accept card payments via Stripe or PayPal. Customers pay directly from their invoice link.
   - title: E-Rechnung (German e-invoicing)
-    details: Emit EN 16931-compliant ZUGFeRD 2.2 hybrid PDFs, XRechnung and PEPPOL BIS, and import the e-invoices you receive. An opt-in module, off by default.
+    details: Create ZUGFeRD hybrid PDFs, XRechnung and PEPPOL BIS files, checked in CI with the official KoSIT validator, and import the e-invoices you receive. An opt-in module, off by default.
   - title: France E-Invoicing (Factur-X)
     details: Emit Factur-X with French buyer identifiers (SIREN/SIRET) and the franchise-en-base exemption. Delivery through an approved platform (PA) is planned.
   - title: Self-Hosted Friendly
