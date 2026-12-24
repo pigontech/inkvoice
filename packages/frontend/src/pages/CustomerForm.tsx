@@ -652,6 +652,7 @@ export default function CustomerForm({ onSave }: Props) {
               <div className="flex items-center gap-2">
                 <Input
                   readOnly
+                  aria-label={t("customers.portal_access")}
                   value={`${window.location.origin}/portal/${portal.token}`}
                   onFocus={(e) => e.currentTarget.select()}
                   className="font-mono text-xs"

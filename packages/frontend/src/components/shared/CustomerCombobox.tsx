@@ -58,6 +58,7 @@ interface CustomerComboboxProps {
   disabled?: boolean;
   className?: string;
   "aria-describedby"?: string;
+  "aria-required"?: boolean;
 }
 
 function toOption(c: CustomerOption): CustomerOption {
@@ -88,6 +89,8 @@ export function CustomerCombobox({
   id,
   disabled,
   className,
+  // FormField adds it to a required field, and a button can't have it.
+  "aria-required": _required,
   ...aria
 }: CustomerComboboxProps) {
   const { t } = useTranslation();

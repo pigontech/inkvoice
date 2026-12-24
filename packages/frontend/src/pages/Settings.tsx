@@ -1650,7 +1650,9 @@ export default function Settings() {
                         <th className="text-left px-4 py-2 font-medium">
                           {t("settings.tax_description")}
                         </th>
-                        <th className="text-right px-4 py-2 font-medium" />
+                        <th className="relative text-right px-4 py-2 font-medium">
+                          <span className="sr-only">{t("common.actions")}</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>

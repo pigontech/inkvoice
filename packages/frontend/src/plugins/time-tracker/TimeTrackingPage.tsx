@@ -1011,7 +1011,9 @@ function EntriesTable({
                   <TableHead>{t("time_tracker.started")}</TableHead>
                   <TableHead className="text-right">{t("time_tracker.duration")}</TableHead>
                   <TableHead>{t("time_tracker.status")}</TableHead>
-                  <TableHead />
+                  <TableHead>
+                    <span className="sr-only">{t("common.actions")}</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

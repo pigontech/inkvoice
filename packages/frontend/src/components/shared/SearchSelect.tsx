@@ -37,6 +37,7 @@ interface SearchSelectProps {
   id?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
+  "aria-required"?: boolean;
   disabled?: boolean;
   className?: string;
 }
@@ -80,6 +81,8 @@ export function SearchSelect({
   id,
   disabled,
   className,
+  // FormField adds it to a required field, and a button can't have it.
+  "aria-required": _required,
   ...aria
 }: SearchSelectProps) {
   const [open, setOpen] = useState(false);

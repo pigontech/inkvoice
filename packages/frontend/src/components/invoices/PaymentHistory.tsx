@@ -178,7 +178,9 @@ export function PaymentHistory({
               <TableHead className={WIDE_ONLY}>{t("payment_history.method")}</TableHead>
               <TableHead className={WIDE_ONLY}>{t("payment_history.reference")}</TableHead>
               <TableHead className="text-right">{t("payment_history.amount")}</TableHead>
-              <TableHead className="w-10" />
+              <TableHead className="w-10">
+                <span className="sr-only">{t("common.actions")}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -89,6 +89,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     const extensions = [
       basicSetup,
       langExtension,
+      EditorView.contentAttributes.of({ "aria-label": language.toUpperCase() }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
           onChangeRef.current(update.state.doc.toString());

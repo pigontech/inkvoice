@@ -455,7 +455,9 @@ export default function ClientPortal() {
                   <th className="text-left px-3 py-3 font-medium">{t("invoices.due_date")}</th>
                   <th className="text-left px-3 py-3 font-medium">{t("invoices.status")}</th>
                   <th className="text-right px-3 py-3 font-medium">{t("common.total")}</th>
-                  <th className="text-right px-3 py-3 font-medium" />
+                  <th className="relative text-right px-3 py-3 font-medium">
+                    <span className="sr-only">{t("common.actions")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
