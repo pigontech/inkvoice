@@ -188,6 +188,7 @@
     }
     .items-table thead th.num {
       text-align: right;
+      padding-left: 14px;
     }
     .items-table tbody td {
       padding: 14px 0;
@@ -197,6 +198,7 @@
     }
     .items-table tbody td.num {
       text-align: right;
+      padding-left: 14px;
       font-family: 'DM Mono', monospace;
       font-size: 12.5px;
       font-weight: 400;
@@ -321,6 +323,26 @@
       font-size: 12.5px;
       color: #666;
       line-height: 1.6;
+    }
+
+    /* Where the app shows the page on a phone, the numbers have no room for this. */
+    @media print, (min-width: 640px) {
+      .items-table thead th.num,
+      .items-table tbody td.num {
+        white-space: nowrap;
+      }
+    }
+
+    /* The printed page has margins of its own. */
+    @media print {
+      body {
+        padding-top: 20px;
+        padding-bottom: 0;
+      }
+      .footer {
+        margin-top: 32px;
+        break-inside: avoid;
+      }
     }
   </style>
 </head>

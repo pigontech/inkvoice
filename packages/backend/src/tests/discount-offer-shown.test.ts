@@ -132,6 +132,13 @@ describe("the paper", () => {
     expect(sentence("en-GB", fixed)).toStartWith("€20.00 discount if you pay by");
   });
 
+  test("a date with hyphens doesn't break over two lines", () => {
+    updateSettings({ date_format: "YYYY-MM-DD" });
+    expect(sentence("en-GB")).toStartWith(
+      "2% discount if you pay by 2027-\u206001-\u206010: €980.00",
+    );
+  });
+
   test.each(BUILTIN_TEMPLATES)("$name has it once, before and after the payment", ({ name }) => {
     const id = issued("en-GB", { template_id: templateId(name) });
     const offer = "2% discount if you pay by";

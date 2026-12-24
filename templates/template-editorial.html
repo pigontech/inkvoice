@@ -202,6 +202,7 @@
     }
     .items-table thead th.r {
       text-align: right;
+      padding-left: 14px;
     }
     .items-table tbody td {
       padding: 16px 0;
@@ -211,6 +212,7 @@
     }
     .items-table tbody td.r {
       text-align: right;
+      padding-left: 14px;
       color: #6b6560;
       font-weight: 300;
       font-variant-numeric: tabular-nums;
@@ -341,6 +343,48 @@
       right: 0;
       height: 4px;
       background: linear-gradient(90deg, #c8a45e 0%, #c8a45e 40%, #2c2a26 40%, #2c2a26 100%);
+    }
+
+    /* Where the app shows the page on a phone, the numbers have no room for this. */
+    @media print, (min-width: 640px) {
+      .items-table thead th.r,
+      .items-table tbody td.r {
+        white-space: nowrap;
+      }
+    }
+
+    /* The printed page has margins of its own. */
+    @media print {
+      .page {
+        padding-top: 28px;
+        padding-bottom: 0;
+      }
+      .header,
+      .parties {
+        margin-bottom: 28px;
+      }
+      .divider,
+      .date-ribbon,
+      .totals-area {
+        margin-bottom: 24px;
+      }
+      .date-ribbon.fields {
+        margin-top: -10px;
+      }
+      .items-table {
+        margin-bottom: 20px;
+      }
+      .items-table tbody td {
+        padding-top: 11px;
+        padding-bottom: 11px;
+      }
+      .totals-row {
+        padding: 5px 0;
+      }
+      .footer-notes {
+        padding-top: 16px;
+        break-inside: avoid;
+      }
     }
   </style>
 </head>

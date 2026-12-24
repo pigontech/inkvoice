@@ -677,7 +677,8 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     formatted_small_difference: money(smallDifference),
     has_deductions: amountPaid + cashDiscountApplied + smallDifference + credited > 0,
     formatted_open_amount: money(invoice.open_amount),
-    // What the invoice offers for paying early, in one sentence.
+    // What the invoice offers for paying early, in one sentence. The word joiner
+    // keeps a line from ending inside its date, "2027-" and "01-03".
     early_payment_offer:
       invoice.discount_offer &&
       earlyPaymentOffer(
@@ -685,7 +686,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
         invoice.discount_offer,
         locale,
         documentFormats(currency, settings, localeOverride),
-      ),
+      ).replace(/(?<=\d-)(?=\d)/g, "\u2060"),
     // Never true: a template from before `early_payment_offer` has a row here
     // that takes the discount off above an amount due that is still in full.
     has_cash_discount: false,
