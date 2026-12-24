@@ -2466,6 +2466,7 @@
     "same_as_last_time_other": "Wie beim letzten Mal: {{count}} Positionen aus {{number}}",
     "send_quote": "Angebot senden",
     "language": "Angebotssprache",
+    "service_date_hint": "Wann Sie die Lieferung oder Leistung planen.",
     "more_options_hint": "Angebotsnummer, Leistungsdatum, Währung, Sprache, Vorlage, Schlagwörter",
     "number_hint_next": "Leer lassen, um die nächste Nummer Ihres Nummernkreises zu verwenden.",
     "number_hint_keep": "Leer lassen, um {{number}} zu behalten.",

@@ -2466,6 +2466,7 @@
     "same_as_last_time_other": "Same as last time: {{count}} lines from {{number}}",
     "send_quote": "Send quote",
     "language": "Quote language",
+    "service_date_hint": "When you plan to deliver the goods or do the work.",
     "more_options_hint": "Quote number, service date, currency, language, template, tags",
     "number_hint_next": "Leave empty for the next number in your sequence.",
     "number_hint_keep": "Leave empty to keep {{number}}.",

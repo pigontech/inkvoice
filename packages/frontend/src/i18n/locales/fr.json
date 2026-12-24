@@ -2466,6 +2466,7 @@
     "same_as_last_time_other": "Comme la dernière fois : {{count}} lignes de {{number}}",
     "send_quote": "Envoyer le devis",
     "language": "Langue du devis",
+    "service_date_hint": "Date prévue de la livraison ou de l'exécution de la prestation.",
     "more_options_hint": "Numéro de devis, date de l'opération, devise, langue, modèle, étiquettes",
     "number_hint_next": "Laissez vide pour utiliser le numéro suivant de votre séquence.",
     "number_hint_keep": "Laissez vide pour conserver {{number}}.",

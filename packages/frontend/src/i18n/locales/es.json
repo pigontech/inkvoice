@@ -2466,6 +2466,7 @@
     "same_as_last_time_other": "Igual que la última vez: {{count}} conceptos de {{number}}",
     "send_quote": "Enviar presupuesto",
     "language": "Idioma del presupuesto",
+    "service_date_hint": "Cuándo tiene previsto entregar los bienes o prestar el servicio.",
     "more_options_hint": "Número de presupuesto, fecha de la operación, moneda, idioma, plantilla, etiquetas",
     "number_hint_next": "Déjelo vacío para usar el siguiente número de su secuencia.",
     "number_hint_keep": "Déjelo vacío para conservar {{number}}.",

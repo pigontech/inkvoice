@@ -2466,6 +2466,7 @@
     "same_as_last_time_other": "Geçen seferki gibi: {{number}} teklifinden {{count}} kalem",
     "send_quote": "Teklifi gönder",
     "language": "Teklif dili",
+    "service_date_hint": "Malı teslim etmeyi veya hizmeti vermeyi planladığınız tarih.",
     "more_options_hint": "Teklif numarası, teslim/hizmet tarihi, para birimi, dil, şablon, etiketler",
     "number_hint_next": "Sıradaki numarayı kullanmak için boş bırakın.",
     "number_hint_keep": "{{number}} numarasını korumak için boş bırakın.",

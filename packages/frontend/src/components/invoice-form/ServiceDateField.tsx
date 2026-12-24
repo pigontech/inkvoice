@@ -40,6 +40,8 @@ interface ServiceDateFieldProps {
   period: boolean;
   onPeriodChange: (period: boolean) => void;
   error?: string;
+  /** Instead of what an invoice needs the date for. */
+  hint?: string;
   /** A period date was picked, so its error may show. */
   onTouch?: () => void;
 }
@@ -51,6 +53,7 @@ export function ServiceDateField({
   period,
   onPeriodChange,
   error,
+  hint,
   onTouch,
 }: ServiceDateFieldProps) {
   const { t } = useTranslation();
@@ -80,7 +83,7 @@ export function ServiceDateField({
     <FormField
       label={period ? t("invoices.service_period") : t("invoices.service_date")}
       error={error}
-      hint={t("invoices.service_date_hint")}
+      hint={hint ?? t("invoices.service_date_hint")}
       group
     >
       <div className="space-y-1.5">

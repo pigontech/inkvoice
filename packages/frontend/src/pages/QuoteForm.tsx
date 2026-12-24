@@ -952,6 +952,7 @@ export default function QuoteForm() {
               period={servicePeriod}
               onPeriodChange={setServicePeriod}
               error={errors.service_date}
+              hint={t("quote_form.service_date_hint")}
               onTouch={() => markTouched("service_date")}
             />
             <FormField label={t("invoices.currency")}>
