@@ -46,6 +46,7 @@ import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { CUSTOMER_PAGE, type CustomerOption } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
+import { RecordPending } from "@/components/shared/LoadFailed";
 import type { SaveStatus } from "@/components/shared/SaveStatusIndicator";
 import { TagInput } from "@/components/shared/TagInput";
 import { DiscardChangesDialog } from "@/components/shared/UnsavedChangesPrompt";
@@ -129,7 +130,12 @@ function QuoteForm({ startKind, onCreated }: Props) {
   const [customersTotal, setCustomersTotal] = useState(0);
   const [customer, setCustomer] = useState<CustomerDetails | null>(null);
   const [changingCustomer, setChangingCustomer] = useState(false);
-  const [editLoaded, setEditLoaded] = useState(false);
+  // What the form starts with: the stored quote, or the defaults of a new one.
+  const [loaded, setLoaded] = useState(false);
+  const [taxesRead, setTaxesRead] = useState(false);
+  // It goes on with what was typed before "Add customer".
+  const [restored, setRestored] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   // Customer id to select once the list contains it: set when coming back
   // from the customer-create page via "Add customer" (see handleAddCustomer).
   const [pendingCustomerId, setPendingCustomerId] = useState<string | null>(
@@ -283,7 +289,17 @@ function QuoteForm({ startKind, onCreated }: Props) {
     api
       .listProducts({ limit: String(CATALOG_PAGE), active: "true" })
       .then((r) => setProducts(r.data.items));
-    api.listTaxDefinitions().then((r) => setTaxDefs(r.data as TaxDef[]));
+    api.listTaxDefinitions().then(
+      (r) => {
+        setTaxDefs(r.data as TaxDef[]);
+        setTaxesRead(true);
+      },
+      (err: unknown) => {
+        // Whoever may not see the taxes works without them.
+        if (err instanceof ApiError && err.status === 403) setTaxesRead(true);
+        else setLoadError(err);
+      },
+    );
     api.listTags().then((r) => setTagSuggestions(r.data.map((tag: { name: string }) => tag.name)));
     api
       .listTemplates()
@@ -315,6 +331,7 @@ function QuoteForm({ startKind, onCreated }: Props) {
       // new quote starts in the account currency.
       const draft = consumeInvoiceDraft(startKind);
       if (draft) {
+        setRestored(true);
         // Defaults first: a draft saved by an older version lacks newer fields.
         const draftForm = draft.form as typeof form;
         prefill((f) => ({ ...f, ...(draft.start as typeof form) }));
@@ -343,19 +360,20 @@ function QuoteForm({ startKind, onCreated }: Props) {
                 ? f.valid_until
                 : addDaysIso(f.issue_date || todayIso(), days),
           }));
-        });
+          setLoaded(true);
+        }, setLoadError);
       }
       return;
     }
 
     if (id === createdIdRef.current) {
       // This page just created the draft; what's on screen is current.
-      setEditLoaded(true);
+      setLoaded(true);
       return;
     }
 
     initialLoadRef.current = true;
-    setEditLoaded(false);
+    setLoaded(false);
     api
       .getQuote(id!)
       .then((r) => {
@@ -402,7 +420,7 @@ function QuoteForm({ startKind, onCreated }: Props) {
         setTimeout(() => {
           initialLoadRef.current = false;
         }, 0);
-        setEditLoaded(true);
+        setLoaded(true);
       })
       .catch((err: unknown) => {
         toast.error(formatApiError(err, t));
@@ -604,14 +622,14 @@ function QuoteForm({ startKind, onCreated }: Props) {
   // list contains it (when editing, after the quote has loaded).
   useEffect(() => {
     if (!pendingCustomerId) return;
-    if (isEdit && !editLoaded) return;
+    if (isEdit && !loaded) return;
     if (!customers.some((c: any) => c.id === pendingCustomerId)) return;
     handleCustomerChange(pendingCustomerId);
     setPendingCustomerId(null);
     // Drop the nav state so a later manual reload doesn't re-apply it.
     window.history.replaceState({}, "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingCustomerId, customers, isEdit, editLoaded]);
+  }, [pendingCustomerId, customers, isEdit, loaded]);
 
   const presetDays = validityPreset(form.issue_date, form.valid_until);
   const isCustomValidity = validCustom || (!!form.valid_until && presetDays === undefined);
@@ -742,6 +760,9 @@ function QuoteForm({ startKind, onCreated }: Props) {
       setConfirmDiscard(false);
     }
   };
+
+  // Without them it would start in USD and with 0 % for every product.
+  if (!restored && !(loaded && taxesRead)) return <RecordPending error={loadError} />;
 
   const totals = computeTotals(
     items,

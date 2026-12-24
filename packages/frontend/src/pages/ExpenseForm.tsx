@@ -15,6 +15,7 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
+import { RecordPending } from "@/components/shared/LoadFailed";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { SuggestInput } from "@/components/shared/SuggestInput";
 import { Button } from "@/components/ui/button";
@@ -97,6 +98,9 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
   const can = useCan();
   // Without update rights the expense opens read-only: same page, no saving.
   const readOnly = isEdit && !can("expenses", "update");
+  // An empty form in place of an expense that is not there would be saved over it.
+  const [ready, setReady] = useState(!isEdit);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const [rebilling, setRebilling] = useState(false);
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
@@ -259,7 +263,8 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
         savedForm.current = loaded;
         markSaved(loaded);
         setReceipt(d.receipt ?? null);
-      });
+        setReady(true);
+      }, setLoadError);
     } else if (form.currency !== baseCurrency) {
       // The form starts with it, so it is no change to save.
       suggestRate(form.currency).then((rate) => {
@@ -505,6 +510,8 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
     ...(schedule ? [{ label: t("expenses.tab_recurring"), href: SCHEDULES }] : []),
     { label: isEdit ? form.vendor || editTitle : t("expenses.new_expense") },
   ]);
+
+  if (!ready) return <RecordPending error={loadError} />;
 
   return (
     <FormPage

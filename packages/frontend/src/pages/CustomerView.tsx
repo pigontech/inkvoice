@@ -11,6 +11,7 @@ import { Slot, SlotCustomerProvider } from "@/components/layout/slot-registry";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
+import { RecordPending } from "@/components/shared/LoadFailed";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCan } from "@/hooks/use-can";
@@ -36,6 +37,7 @@ export default function CustomerView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [customer, setCustomer] = useState<any | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [statementOpen, setStatementOpen] = useState(false);
   const [statementLog, setStatementLog] = useState<SentStatement[]>([]);
@@ -63,7 +65,7 @@ export default function CustomerView() {
           sublabel: r.data.email ?? undefined,
         });
       }
-    });
+    }, setLoadError);
     api.listInvoices({ customer_id: id, limit: "50" }).then((r) => setInvoices(r.data.items));
     api.getCustomerPaymentMethods(id).then((r) => setPaymentMethods(r.data));
     loadStatementLog();
@@ -87,14 +89,7 @@ export default function CustomerView() {
     customer ? [{ label: t("nav.customers"), href: "/customers" }, { label: customer.name }] : null,
   );
 
-  if (!customer) {
-    return (
-      <div className="flex justify-center py-20" role="status">
-        <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
-        <span className="sr-only">{t("common.loading")}</span>
-      </div>
-    );
-  }
+  if (!customer) return <RecordPending error={loadError} />;
 
   const addressParts = [
     customer.address_line1,

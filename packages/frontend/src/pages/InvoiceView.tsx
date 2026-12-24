@@ -50,6 +50,7 @@ import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
 import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
+import { RecordPending } from "@/components/shared/LoadFailed";
 import { paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
 import { RecordTags } from "@/components/shared/RecordTags";
 import { SentRemindersCard } from "@/components/shared/SentRemindersCard";
@@ -103,6 +104,7 @@ export default function InvoiceView({ onBack }: Props) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [invoice, setInvoice] = useState<any>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   // In the trash an invoice can only be read, restored and deleted for good.
   const inTrash = !!invoice?.deleted_at;
   const can: typeof mayDo = (resource, action) => !inTrash && mayDo(resource, action);
@@ -163,7 +165,7 @@ export default function InvoiceView({ onBack }: Props) {
   }, [id]);
 
   useEffect(() => {
-    fetchInvoice();
+    fetchInvoice().catch(setLoadError);
   }, [fetchInvoice]);
   useReloadOnReturn(fetchInvoice, !!invoice);
 
@@ -217,14 +219,7 @@ export default function InvoiceView({ onBack }: Props) {
   const pdfDownload = usePdfDownload();
   const [downloading, setDownloading] = useState(false);
 
-  if (!invoice) {
-    return (
-      <output className="flex justify-center py-12">
-        <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
-        <span className="sr-only">{t("common.loading")}</span>
-      </output>
-    );
-  }
+  if (!invoice) return <RecordPending error={loadError} />;
 
   // Payments, a discount or credit notes took something off the total.
   const showBalance =

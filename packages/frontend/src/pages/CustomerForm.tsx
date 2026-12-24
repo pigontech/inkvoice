@@ -14,6 +14,7 @@ import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { CustomFieldInputs } from "@/components/shared/CustomFieldInputs";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
+import { RecordPending } from "@/components/shared/LoadFailed";
 import { RecipientsField } from "@/components/shared/RecipientsField";
 import { SchemeSelect } from "@/components/shared/SchemeSelect";
 import { TagInput } from "@/components/shared/TagInput";
@@ -61,6 +62,9 @@ export default function CustomerForm({ onSave }: Props) {
   // form): pre-fill the name and return to the caller on cancel/save.
   const navState = location.state as { returnTo?: string; prefillName?: string } | null;
   const isEdit = !!id && id !== "new";
+  // An empty form in place of a customer that is not there would be saved over it.
+  const [ready, setReady] = useState(!isEdit);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<{
     invoice_count: number;
@@ -233,6 +237,7 @@ export default function CustomerForm({ onSave }: Props) {
         };
         setForm(loaded);
         markSaved(loaded);
+        setReady(true);
         setFranceReachable(d.france_reachable === 1);
         setStats({
           invoice_count: d.invoice_count,
@@ -250,7 +255,7 @@ export default function CustomerForm({ onSave }: Props) {
             sublabel: d.email ?? undefined,
           });
         }
-      });
+      }, setLoadError);
       api.listInvoices({ customer_id: id, limit: "50" }).then((r) => {
         setInvoices(r.data.items);
       });
@@ -301,6 +306,8 @@ export default function CustomerForm({ onSave }: Props) {
       label: isEdit ? form.name || t("customers.edit_customer") : t("customers.new_customer"),
     },
   ]);
+
+  if (!ready) return <RecordPending error={loadError} />;
 
   // Preferences, e-invoicing, notes and portal access sit beside contact and
   // address on a new customer, and under them when editing, where the stats

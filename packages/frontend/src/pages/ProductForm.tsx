@@ -6,6 +6,7 @@ import { taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
+import { RecordPending } from "@/components/shared/LoadFailed";
 import { MoneyInput } from "@/components/shared/MoneyInput";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -42,6 +43,9 @@ export default function ProductForm({ onSave }: Props) {
   // Set when arriving via "Add product" from another page (e.g. the invoice
   // form): pre-fill the name and return to the caller on save.
   const navState = location.state as { returnTo?: string; prefillName?: string } | null;
+  // An empty form in place of a product that is not there would be saved over it.
+  const [ready, setReady] = useState(!isEdit);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
   const [categories, setCategories] = useState<{ name: string }[]>([]);
@@ -95,6 +99,7 @@ export default function ProductForm({ onSave }: Props) {
         };
         setForm(loaded);
         markSaved(loaded);
+        setReady(true);
         if (d.name) {
           pushRecentlyViewed({
             type: "product",
@@ -103,7 +108,7 @@ export default function ProductForm({ onSave }: Props) {
             sublabel: d.sku ?? undefined,
           });
         }
-      });
+      }, setLoadError);
     }
   }, [id, isEdit, markSaved]);
 
@@ -141,6 +146,8 @@ export default function ProductForm({ onSave }: Props) {
       label: isEdit ? form.name || t("products.edit_product") : t("products.new_product"),
     },
   ]);
+
+  if (!ready) return <RecordPending error={loadError} />;
 
   // Built-in categories first, as on the list; a category no longer in the list
   // still shows, so the product keeps it until someone picks another.

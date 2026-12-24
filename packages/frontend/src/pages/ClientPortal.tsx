@@ -10,6 +10,7 @@ import { PaymentMethodList, type PaymentMethodListItem } from "@/components/Paym
 import { OpenTotals } from "@/components/portal/OpenTotals";
 import { type PortalQuote, PortalQuotes } from "@/components/portal/PortalQuotes";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { isNotFound, LoadFailed } from "@/components/shared/LoadFailed";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,11 +63,12 @@ export default function ClientPortal() {
   const [invoices, setInvoices] = useState<PortalInvoice[]>([]);
   const [quotes, setQuotes] = useState<PortalQuote[]>([]);
   const [downloads, setDownloads] = useState<PortalDownload[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[]>([]);
+  // Null when they could not be read: the page then leaves them out.
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[] | null>(null);
   const [stripeEnabled, setStripeEnabled] = useState(false);
   const [saveCardOffered, setSaveCardOffered] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
   const [commentsByInvoice, setCommentsByInvoice] = useState<Record<string, InvoiceMessage[]>>({});
@@ -84,9 +86,12 @@ export default function ClientPortal() {
 
     (async () => {
       try {
-        const [res, pmRes] = await Promise.all([
+        const [res, saved] = await Promise.all([
           api.getPortalInvoices(token),
-          api.getPortalPaymentMethods(token),
+          api.getPortalPaymentMethods(token).then(
+            (r) => r.data,
+            () => null,
+          ),
         ]);
         if (!cancelled) {
           setCustomer(res.data.customer);
@@ -100,12 +105,12 @@ export default function ClientPortal() {
           setDownloads(res.data.downloads);
           setStripeEnabled(!!res.data.stripe_enabled);
           setSaveCardOffered(!!res.data.save_card_offered);
-          setPaymentMethods(pmRes.data);
+          setPaymentMethods(saved);
           setLoading(false);
         }
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          setError(t("portal.portal_expired"));
+          setLoadError(err);
           setLoading(false);
         }
       }
@@ -115,7 +120,7 @@ export default function ClientPortal() {
       cancelled = true;
       setAmountLocale(null);
     };
-  }, [token, t]);
+  }, [token]);
 
   // Somebody with the portals of two businesses can tell the tabs apart.
   useEffect(() => {
@@ -131,7 +136,7 @@ export default function ClientPortal() {
     setRemovingMethod(true);
     try {
       await api.deletePortalPaymentMethod(token, removingMethodId);
-      setPaymentMethods((prev) => prev.filter((m) => m.id !== removingMethodId));
+      setPaymentMethods((prev) => prev && prev.filter((m) => m.id !== removingMethodId));
       setRemovingMethodId(null);
     } catch {
       toast.error(t("portal.remove_card_failed"));
@@ -230,12 +235,22 @@ export default function ClientPortal() {
     );
   }
 
-  if (error) {
+  if (loadError && !isNotFound(loadError)) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <LoadFailed error={loadError} />
+      </div>
+    );
+  }
+
+  if (loadError) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-muted-foreground">{error}</h2>
+          <h2 className="text-xl font-semibold text-muted-foreground">
+            {t("portal.portal_expired")}
+          </h2>
         </div>
       </div>
     );
@@ -546,7 +561,7 @@ export default function ClientPortal() {
         <PortalQuotes quotes={quotes} wide={wide} />
 
         {/* Without a saved card, only where the customer can save one. */}
-        {(paymentMethods.length > 0 || saveCardOffered) && (
+        {paymentMethods && (paymentMethods.length > 0 || saveCardOffered) && (
           <div className="mt-8">
             <h2 className="text-lg font-semibold mb-3">{t("portal.saved_cards")}</h2>
             <PaymentMethodList

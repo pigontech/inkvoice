@@ -36,6 +36,7 @@ import { OptionList, type QuoteOption } from "@/components/quotes/OptionList";
 import { QuoteStatusBadge } from "@/components/quotes/QuoteStatus";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
+import { RecordPending } from "@/components/shared/LoadFailed";
 import { RecordTags } from "@/components/shared/RecordTags";
 import { SentRemindersCard } from "@/components/shared/SentRemindersCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -92,6 +93,7 @@ export default function QuoteView() {
   // Quotes are covered by the invoices permission.
   const mayDo = useCan();
   const [quote, setQuote] = useState<any>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const kind: QuoteKind = quote?.kind ?? "quote";
   const isProforma = kind === "proforma";
   const words = quoteWords(kind, t);
@@ -154,7 +156,7 @@ export default function QuoteView() {
   }, [id]);
 
   useEffect(() => {
-    fetchQuote();
+    fetchQuote().catch(setLoadError);
   }, [fetchQuote]);
   useReloadOnReturn(fetchQuote, !!quote);
 
@@ -183,14 +185,7 @@ export default function QuoteView() {
   const pdfDownload = usePdfDownload();
   const [downloading, setDownloading] = useState(false);
 
-  if (!quote) {
-    return (
-      <div className="flex justify-center py-12" role="status">
-        <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
-        <span className="sr-only">{t("common.loading")}</span>
-      </div>
-    );
-  }
+  if (!quote) return <RecordPending error={loadError} />;
 
   const executeAction = async () => {
     if (!confirmAction) return;

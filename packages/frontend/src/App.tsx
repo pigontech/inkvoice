@@ -4,12 +4,15 @@ import { api, setOnUpgradeRequired } from "@/api/client";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
+import { LoadFailed } from "@/components/shared/LoadFailed";
+import { NotFound } from "@/components/shared/NotFound";
 import { SignInAgain } from "@/components/shared/SignInAgain";
 import { Toaster } from "@/components/ui/sonner";
 import { useAccountLanguage } from "@/hooks/use-account-language";
 import { type Action, type Resource, useCan } from "@/hooks/use-can";
 import { setInstallPalette } from "@/hooks/use-palette";
 import { useTranslation } from "@/i18n";
+import { pageGate } from "@/lib/page-gate";
 import { isOwner, managesWorkspace } from "@/lib/roles";
 // Loaded before the router mounts, so its back-button listener runs first.
 import "@/hooks/use-unsaved-changes";
@@ -56,14 +59,11 @@ function ProtectedRoute({
   skipOnboardingCheck?: boolean;
 }) {
   const { t } = useTranslation();
-  const { user, isLoading } = useAuthStore();
-  const settings = useSettingsStore((s) => s.settings);
-  const settingsLoading = useSettingsStore((s) => s.isLoading);
-  // Dates and amounts follow the formats from Settings, so pages wait for them.
   const formatsReady = useDisplayFormatsStore((s) => s.ready);
+  const gate = pageGate(useAuthStore(), useSettingsStore(), formatsReady);
   const location = useLocation();
 
-  if (isLoading || (user && (settingsLoading || !formatsReady))) {
+  if (gate === "wait") {
     return (
       <div className="min-h-screen flex items-center justify-center" role="status">
         <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
@@ -72,21 +72,24 @@ function ProtectedRoute({
     );
   }
 
-  if (!user) {
+  if (gate === "sign-in") {
     // Come back here after signing in, so a link from an email still works.
     return (
       <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
     );
   }
 
+  if (gate === "failed") {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <LoadFailed />
+      </div>
+    );
+  }
+
   // First-run wizard for admins on a fresh setup. The onboarding route opts
   // out so it doesn't redirect to itself.
-  if (
-    !skipOnboardingCheck &&
-    user.is_admin &&
-    settings.onboarding_completed !== "true" &&
-    location.pathname !== "/onboarding"
-  ) {
+  if (gate === "setup" && !skipOnboardingCheck && location.pathname !== "/onboarding") {
     return <Navigate to="/onboarding" replace />;
   }
 
@@ -143,19 +146,6 @@ function RequirePermission({
   }
 
   return <>{children}</>;
-}
-
-function NotFound() {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col items-center justify-center py-20 gap-4">
-      <h1 className="text-4xl font-bold">404</h1>
-      <p className="text-muted-foreground">{t("common.page_not_found")}</p>
-      <a href="/" className="text-primary hover:underline">
-        {t("common.go_to_dashboard")}
-      </a>
-    </div>
-  );
 }
 
 // Wire up the 402 upgrade callback once at module level

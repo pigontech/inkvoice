@@ -2,7 +2,7 @@ import { Info, Send } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { CountryQuestion } from "@/components/invoice-form/CountryQuestion";
 import { CustomerStep } from "@/components/invoice-form/CustomerStep";
 import { DuePicker } from "@/components/invoice-form/DuePicker";
@@ -49,6 +49,7 @@ import { CUSTOMER_PAGE, type CustomerOption } from "@/components/shared/Customer
 import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateField } from "@/components/shared/ExchangeRateField";
 import { FormField } from "@/components/shared/FormField";
+import { RecordPending } from "@/components/shared/LoadFailed";
 import { isPresetTerms, paymentTermsToDays } from "@/components/shared/PaymentTermsPicker";
 import { RecipientsField } from "@/components/shared/RecipientsField";
 import type { SaveStatus } from "@/components/shared/SaveStatusIndicator";
@@ -113,7 +114,12 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
   const [customersTotal, setCustomersTotal] = useState(0);
   const [customer, setCustomer] = useState<CustomerDetails | null>(null);
   const [changingCustomer, setChangingCustomer] = useState(false);
-  const [editLoaded, setEditLoaded] = useState(false);
+  // What the form starts with: the stored invoice, or the defaults of a new one.
+  const [loaded, setLoaded] = useState(false);
+  const [taxesRead, setTaxesRead] = useState(false);
+  // It goes on with what was typed before "Add customer".
+  const [restored, setRestored] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   // Customer id to auto-select once the list contains it: set when returning
   // from the customer-create page via "Add customer" (see handleAddCustomer).
   const [pendingCustomerId, setPendingCustomerId] = useState<string | null>(
@@ -274,7 +280,17 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
     api
       .listProducts({ limit: String(CATALOG_PAGE), active: "true" })
       .then((r) => setProducts(r.data.items));
-    api.listTaxDefinitions().then((r) => setTaxDefs(r.data as TaxDef[]));
+    api.listTaxDefinitions().then(
+      (r) => {
+        setTaxDefs(r.data as TaxDef[]);
+        setTaxesRead(true);
+      },
+      (err: unknown) => {
+        // Whoever may not see the taxes works without them.
+        if (err instanceof ApiError && err.status === 403) setTaxesRead(true);
+        else setLoadError(err);
+      },
+    );
     api.listTags().then((r) => setTagSuggestions(r.data.map((tag: { name: string }) => tag.name)));
     api
       .listTemplates()
@@ -312,6 +328,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
       // defaults fetch when restoring avoids clobbering the user's draft.)
       const draft = consumeInvoiceDraft();
       if (draft) {
+        setRestored(true);
         // Defaults first: a draft saved by an older version lacks newer fields.
         const draftForm = draft.form as typeof form;
         prefill((f) => ({ ...f, ...(draft.start as typeof form) }));
@@ -341,19 +358,20 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
           });
           const currency = r.data.currency || "USD";
           if (currency !== (r.data.base_currency || currency)) suggestRate(currency);
-        });
+          setLoaded(true);
+        }, setLoadError);
       }
       return;
     }
 
     if (id === createdIdRef.current) {
       // This page just created the draft; what's on screen is current.
-      setEditLoaded(true);
+      setLoaded(true);
       return;
     }
 
     initialLoadRef.current = true;
-    setEditLoaded(false);
+    setLoaded(false);
     api.getInvoice(id!).then((r) => {
       const inv = r.data;
       if (inv.deleted_at) {
@@ -412,8 +430,8 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
       setTimeout(() => {
         initialLoadRef.current = false;
       }, 0);
-      setEditLoaded(true);
-    });
+      setLoaded(true);
+    }, setLoadError);
   }, [id, isEdit, navigate, t, setItems, loadItems, suggestRate, prefill]);
 
   // Details of the chosen customer: what the invoice inherits, credit and PEPPOL warnings.
@@ -620,14 +638,14 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
   // the server fetch can't clobber the selection).
   useEffect(() => {
     if (!pendingCustomerId) return;
-    if (isEdit && !editLoaded) return;
+    if (isEdit && !loaded) return;
     if (!customers.some((c: any) => c.id === pendingCustomerId)) return;
     handleCustomerChange(pendingCustomerId);
     setPendingCustomerId(null);
     // Drop the nav state so a later manual reload doesn't re-apply it.
     window.history.replaceState({}, "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingCustomerId, customers, isEdit, editLoaded]);
+  }, [pendingCustomerId, customers, isEdit, loaded]);
 
   const applyTermsPreset = (terms: string) => {
     const days = paymentTermsToDays(terms);
@@ -746,6 +764,9 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
     letGo();
     navigate("/invoices/all");
   };
+
+  // Without them it would start in USD, without a due date and with 0 % for every product.
+  if (!restored && !(loaded && taxesRead)) return <RecordPending error={loadError} />;
 
   const mainEmail = customer?.email ? [customer.email] : [];
   const extraEmails = parseAddressList(customer?.extra_emails ?? "") ?? [];
