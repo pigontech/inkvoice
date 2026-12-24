@@ -37,6 +37,7 @@ const Products = lazy(() => import("@/pages/Products"));
 const QuoteForm = lazy(() => import("@/pages/QuoteForm"));
 const QuoteRoute = lazy(() => import("@/pages/QuoteRoute"));
 const PublicInvoice = lazy(() => import("@/pages/PublicInvoice"));
+const PaymentSuccess = lazy(() => import("@/pages/PaymentSuccess"));
 const PublicQuote = lazy(() => import("@/pages/PublicQuote"));
 const RecurringInvoiceForm = lazy(() => import("@/pages/RecurringInvoiceForm"));
 const RecurringInvoices = lazy(() => import("@/pages/RecurringInvoices"));
@@ -422,6 +423,8 @@ function App() {
             {getRoutes("public").map((r) => (
               <Route key={`pub:${r.path}`} path={r.path} element={r.element} />
             ))}
+            {/* After them, so that an overlay's own page wins. */}
+            <Route path="/payment/success" element={<PaymentSuccess />} />
             {getRoutes("portal").map((r) => (
               <Route key={`portal:${r.path}`} path={r.path} element={r.element} />
             ))}
