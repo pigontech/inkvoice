@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
+import { DocumentFrame } from "@/components/DocumentFrame";
 import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
 import {
   fromApiItem,
@@ -54,7 +55,6 @@ import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useTranslation } from "@/i18n";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
-import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { invoiceNumberLabel } from "@/lib/invoice-number";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
@@ -952,9 +952,8 @@ export default function QuoteView() {
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <iframe
-              sandbox={DOCUMENT_SANDBOX}
-              srcDoc={previewHtml.replace("</head>", "<style>body{padding:40px}</style></head>")}
+            <DocumentFrame
+              html={previewHtml.replace("</head>", "<style>body{padding:40px}</style></head>")}
               className="w-full h-full border-0 rounded"
               title={t("invoices.preview")}
             />

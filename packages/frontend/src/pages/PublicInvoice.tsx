@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { DocumentFrame } from "@/components/DocumentFrame";
 import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
-import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import type { CustomerFile } from "@/lib/invoice-files";
 import { type DiscountOffer, payProblem } from "@/lib/portal-payment";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -168,9 +168,9 @@ export default function PublicInvoice() {
           </p>
         </div>
       )}
-      <iframe
-        sandbox={DOCUMENT_SANDBOX}
-        srcDoc={html}
+      <DocumentFrame
+        grow
+        html={html}
         className="w-full border-0"
         style={{ minHeight: "900px" }}
         title={t(isCreditNote ? "public.credit_note" : "public.invoice")}

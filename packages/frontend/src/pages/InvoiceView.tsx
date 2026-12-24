@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
+import { DocumentFrame } from "@/components/DocumentFrame";
 import { type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
 import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { ConsolidateInvoiceDialog } from "@/components/invoices/ConsolidateInvoiceDialog";
@@ -73,7 +74,6 @@ import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
-import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { isDraftNumber } from "@/lib/invoice-number";
 import { toastPayment } from "@/lib/payment-confirmation";
@@ -1215,9 +1215,8 @@ export default function InvoiceView({ onBack }: Props) {
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <iframe
-              sandbox={DOCUMENT_SANDBOX}
-              srcDoc={previewHtml.replace("</head>", "<style>body{padding:40px}</style></head>")}
+            <DocumentFrame
+              html={previewHtml.replace("</head>", "<style>body{padding:40px}</style></head>")}
               className="w-full h-full border-0 rounded"
               title={t("invoices.preview")}
             />
