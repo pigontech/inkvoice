@@ -1,6 +1,10 @@
 import { useNavigate } from "react-router-dom";
 import { InvoiceNumber } from "@/components/invoices/InvoiceNumber";
-import { DisputedBadge, invoiceStatusKey } from "@/components/invoices/InvoiceStatus";
+import {
+  DisputedBadge,
+  InvoiceOpenAmount,
+  invoiceStatusKey,
+} from "@/components/invoices/InvoiceStatus";
 import { MAIN_COLUMN, PhoneLine, WIDE_ONLY } from "@/components/shared/PhoneRow";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
@@ -44,6 +48,7 @@ export function CustomerInvoices({ invoices }: { invoices: any[] }) {
             </TableCell>
             <TableCell className="text-right tabular-nums">
               {formatCurrency(inv.total, inv.currency)}
+              <InvoiceOpenAmount invoice={inv} />
             </TableCell>
             <TableCell>
               <div className="flex items-center gap-2">
