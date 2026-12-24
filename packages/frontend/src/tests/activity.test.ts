@@ -72,6 +72,7 @@ const PASSED_ON = [
   ...["updated", "trashed", "restored", "deleted"].map((a) => `invoice_${a}`),
   ...["created", "sent", "voided"].map((a) => `invoice_${a}`),
   ...["created", "updated", "paused", "resumed", "deleted"].map((a) => `expense_schedule_${a}`),
+  ...["payment_recorded", "payment_deleted"].map((a) => `invoice_${a}`),
 ];
 
 describe("the activity log", () => {

@@ -60,6 +60,10 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("common.error_unknown_currency", err.data as { currency: string });
       case "IN_TRASH":
         return t("common.error_in_trash");
+      case "PAYMENT_IN_TRASH":
+        return t("group_payment.in_trash", {
+          number: (err.data as { invoice_number: string }).invoice_number,
+        });
       case "PAYLOAD_TOO_LARGE":
         return t("common.error_request_too_large");
       case "INTERNAL_ERROR":

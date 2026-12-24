@@ -88,6 +88,16 @@ While an invoice offers an [early payment discount](./invoices.md#early-payment-
 
 The amount is fixed when the customer starts to pay. A payment started on the last day settles the invoice also when the gateway confirms it later, such as a SEPA debit. If something else was paid in the meantime, the discount is never more than what is still open.
 
+## One Payment for Several Invoices
+
+When a customer pays several invoices with one transfer or cheque, tick the invoices on the **Invoices** list and click **Record payment**. Enter the amount received and how much of it goes to each invoice (it is filled in oldest invoice first). The shares must add up to the amount received: a payment that is more than the invoices need is refused.
+
+- The invoices must be open (sent, partly paid or overdue), belong to one customer and be in one currency. The button is greyed out, with the reason in its tooltip, when the selection does not fit.
+- Each invoice gets its own payment, so each shows in its payment history and settles on its own. The payments share one id, and every invoice's history says which others the payment also covered.
+- Deleting one of them deletes the whole payment from every invoice it covered, so no money is left without an invoice. While one of these invoices is in the trash, restore it first.
+- While an invoice offers an [early payment discount](./invoices.md#early-payment-discount-skonto), the dialog says what settles it and until when. A share of exactly that amount, in time, settles the invoice with the discount. To record such an amount without the discount, use **Record payment** on the invoice itself.
+- The box in the dialog decides whether the customer gets a [confirmation email](#payment-confirmations) for each invoice.
+
 ## Payment Confirmations
 
 Inkvoice can email the customer when a payment arrives: what you received, when and how, and what is still open. It is off until you tick **Email customers when a payment arrives** under **Settings → Reminders**, and needs [outgoing email](/guide/configuration).

@@ -504,7 +504,9 @@
       "refund": "En cada nota de crédito seleccionada se registra, con la fecha de hoy, lo que se devuelve al cliente. Si el importe se descontó de una factura o se usó en otra, no se devuelve nada y solo cambia el estado.",
       "void": "Las facturas anuladas se conservan en el registro, pero dejan de contar como pendientes de pago.",
       "write_off": "El importe pendiente de cada factura seleccionada se da de baja como deuda incobrable con la fecha de hoy. Se detienen los recordatorios y los recargos por demora, y las facturas dejan de contar como pendientes de cobro. Los clientes no reciben ningún mensaje y siguen debiendo el dinero."
-    }
+    },
+    "record_payment_one_customer": "Un pago solo puede cubrir facturas de un cliente. Seleccione facturas de un solo cliente.",
+    "record_payment_one_currency": "Registrar pago necesita facturas en una sola moneda. Seleccione facturas en una única moneda."
   },
   "customers": {
     "title": "Clientes",
@@ -1697,6 +1699,8 @@
       "invoice_portal_comment": "Mensaje del cliente",
       "invoice_message_sent": "Mensaje al cliente",
       "invoice_paid": "Factura pagada",
+      "invoice_payment_recorded": "Pago registrado",
+      "invoice_payment_deleted": "Pago eliminado",
       "invoice_completed": "Factura completada",
       "invoice_voided": "Factura anulada",
       "invoice_create_credit_note": "Nota de crédito creada",
@@ -2781,6 +2785,25 @@
   "account": {
     "title": "Mi cuenta",
     "managed": "Un propietario o administrador los cambia en Usuarios."
+  },
+  "group_payment": {
+    "received": "Importe recibido",
+    "received_hint": "Un cheque o transferencia, aplicado a las facturas de abajo, de la más antigua a la más reciente.",
+    "invoices": "Facturas",
+    "none": "Este cliente no tiene facturas sin pagar.",
+    "owes": "{{amount}} pendiente",
+    "offer": "{{amount}} si se paga hasta el {{date}}",
+    "discount": "Descuento por pronto pago de {{amount}} aplicado",
+    "amount_for": "Importe para {{number}}",
+    "confirm": "Enviar al cliente una confirmación por correo por cada factura",
+    "applied": "Aplicado a facturas",
+    "unapplied": "Sin aplicar",
+    "unapplied_blocked": "Todo el importe debe aplicarse a facturas. Reduzca el importe recibido o marque más facturas.",
+    "recorded": "Pago registrado para varias facturas",
+    "also_covers": "Parte de un pago de {{total}} que también cubrió {{invoices}}",
+    "delete_description": "Este pago de {{total}} también cubrió {{invoices}}. Al eliminarlo se quita también de esas facturas y se recalcula su estado.",
+    "delete_from_all": "Eliminar de todas las facturas",
+    "in_trash": "Este pago también cubre {{number}}, que está en la papelera. Restáurela primero."
   },
   "custom_fields": {
     "title": "Campos personalizados",

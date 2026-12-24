@@ -504,7 +504,9 @@
       "refund": "Für jede ausgewählte Gutschrift wird mit dem heutigen Datum erfasst, was an den Kunden zurückgeht. Wurde der Betrag mit einer Rechnung verrechnet, geht nichts zurück, und nur der Status ändert sich.",
       "void": "Stornierte Rechnungen bleiben erhalten, gelten aber nicht mehr als offen.",
       "write_off": "Der offene Betrag jeder ausgewählten Rechnung wird mit dem heutigen Datum als Forderungsausfall ausgebucht. Erinnerungen und Verzugsgebühren enden, und die Rechnungen zählen nicht mehr als ausstehend. Die Kunden erhalten keine Nachricht und schulden den Betrag weiterhin."
-    }
+    },
+    "record_payment_one_customer": "Eine Zahlung kann nur Rechnungen eines Kunden zugeordnet werden. Wählen Sie Rechnungen eines einzelnen Kunden.",
+    "record_payment_one_currency": "Zahlung erfassen funktioniert nur für Rechnungen in einer Währung. Wählen Sie Rechnungen in nur einer Währung aus."
   },
   "customers": {
     "title": "Kunden",
@@ -1697,6 +1699,8 @@
       "invoice_portal_comment": "Nachricht vom Kunden",
       "invoice_message_sent": "Nachricht an den Kunden",
       "invoice_paid": "Rechnung bezahlt",
+      "invoice_payment_recorded": "Zahlung erfasst",
+      "invoice_payment_deleted": "Zahlung gelöscht",
       "invoice_completed": "Rechnung abgeschlossen",
       "invoice_voided": "Rechnung storniert",
       "invoice_create_credit_note": "Gutschrift erstellt",
@@ -2781,6 +2785,25 @@
   "account": {
     "title": "Mein Konto",
     "managed": "Ein Inhaber oder Administrator ändert diese Angaben unter Benutzer."
+  },
+  "group_payment": {
+    "received": "Erhaltener Betrag",
+    "received_hint": "Ein Scheck oder eine Überweisung, den untenstehenden Rechnungen der Reihe nach (älteste zuerst) zugeordnet.",
+    "invoices": "Rechnungen",
+    "none": "Dieser Kunde hat keine unbezahlten Rechnungen.",
+    "owes": "{{amount}} offen",
+    "offer": "{{amount}} bei Zahlung bis {{date}}",
+    "discount": "Skonto von {{amount}} angewendet",
+    "amount_for": "Betrag für {{number}}",
+    "confirm": "Dem Kunden für jede Rechnung eine Bestätigung per E-Mail senden",
+    "applied": "Rechnungen zugeordnet",
+    "unapplied": "Nicht zugeordnet",
+    "unapplied_blocked": "Der gesamte Betrag muss Rechnungen zugeordnet werden. Verringern Sie den erhaltenen Betrag oder wählen Sie weitere Rechnungen.",
+    "recorded": "Zahlung für mehrere Rechnungen erfasst",
+    "also_covers": "Teil einer Zahlung über {{total}}, die auch {{invoices}} abdeckte",
+    "delete_description": "Diese Zahlung über {{total}} deckte auch {{invoices}} ab. Beim Löschen wird sie auch von diesen Rechnungen entfernt und deren Status neu berechnet.",
+    "delete_from_all": "Von allen Rechnungen löschen",
+    "in_trash": "Diese Zahlung deckt auch {{number}} ab. Der Beleg liegt im Papierkorb. Stellen Sie ihn zuerst wieder her."
   },
   "custom_fields": {
     "title": "Eigene Felder",

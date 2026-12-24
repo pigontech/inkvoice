@@ -1008,6 +1008,43 @@ back to the customer.
 `status` is `sent`, `failed` with the reason in `error`, or `sending` when it takes longer. The
 payment stays recorded in every case.
 
+## Record One Payment for Several Invoices
+
+```
+POST /api/v1/invoices/group-payments
+```
+
+```json
+{
+  "payment_date": "2026-01-20",
+  "method": "check",
+  "reference": "1042",
+  "allocations": [
+    { "invoice_id": "…", "amount": 100 },
+    { "invoice_id": "…", "amount": 50.5 }
+  ]
+}
+```
+
+The invoices must be open invoices of one customer in one currency, and each amount must be above 0
+and no more than the invoice's balance. Nothing is saved when one is refused (400). One payment is
+saved per invoice and they share a `payment_group_id`; with a single allocation it is an ordinary
+payment with no group. The answer has `payment_group_id`, the `payments` and the ids of the
+invoices it `settled`.
+
+An amount of exactly what settles an invoice with the early payment discount it offers, in time,
+takes the discount, as with a single payment. With `"send_confirmation": true` the customer gets a
+confirmation email for each invoice, with `false` none; left out, the workspace's setting decides.
+The emails go out in the background.
+
+`GET /api/v1/invoices/payable?customer_id=` lists the customer's invoices that can take a payment,
+oldest first, with their `balance`. `reduced` is what settles an invoice with its early payment
+discount, for a payment made up to and including `reduced_until`; both are `null` without one. Add
+`&currency=EUR` for the invoices in one currency. In the payment list of an invoice, a payment that belongs to a
+group also has `group_total` and `group_invoices` (the others it covered).
+`DELETE /api/v1/invoices/:id/payments/:paymentId` on one of them deletes the payment from every
+invoice it covered.
+
 ## List Payments
 
 ```

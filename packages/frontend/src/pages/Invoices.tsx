@@ -6,6 +6,7 @@ import {
   RotateCcw,
   SearchX,
   Trash2,
+  TriangleAlert,
   Upload,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -13,6 +14,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { toast } from "sonner";
 import { ApiError, api, type InvoiceCounts, type InvoiceStatus } from "@/api/client";
 import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
+import { GroupPaymentDialog } from "@/components/invoices/GroupPaymentDialog";
 import { InvoiceNumber } from "@/components/invoices/InvoiceNumber";
 import {
   InvoiceAmount,
@@ -140,6 +142,7 @@ export default function Invoices() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const seenRows = useRef(new Map<string, any>());
   const [sort, setSort] = useState<SortState | null>(null);
   const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
   const [tags, setTags] = useState<string[]>([]);
@@ -148,6 +151,7 @@ export default function Invoices() {
   const [batchAction, setBatchAction] = useState<{ action: string; label: string } | null>(null);
   const confirmation = useConfirmationChoice();
   const [batchLoading, setBatchLoading] = useState(false);
+  const [applyPaymentOpen, setApplyPaymentOpen] = useState(false);
   const navigate = useNavigate();
   const { id } = useParams<{ id?: string }>();
   const location = useLocation();
@@ -307,6 +311,23 @@ export default function Invoices() {
   const allSelected = allIds.length > 0 && allIds.every((id: string) => selected.has(id));
   const someSelected = allIds.some((id: string) => selected.has(id));
   const totalPages = Math.ceil(total / 20);
+
+  // Apply Payment works on open invoices of one customer.
+  // The ticks stay when the list moves to another page, so the rows ticked on
+  // earlier pages are kept as they were last seen.
+  for (const inv of invoices) seenRows.current.set(inv.id, inv);
+  const pickedInvoices = [...selected].flatMap((id) => seenRows.current.get(id) ?? []);
+  const pickedCustomers = new Set(pickedInvoices.map((inv: any) => inv.customer_id));
+  const allPickedOpen = pickedInvoices.every((inv: any) =>
+    ["sent", "partially_paid", "overdue"].includes(inv.status),
+  );
+  const pickedCurrencies = new Set(pickedInvoices.map((inv: any) => inv.currency));
+  const applyPaymentBlocked =
+    pickedCustomers.size > 1
+      ? t("invoices.record_payment_one_customer")
+      : pickedCurrencies.size > 1
+        ? t("invoices.record_payment_one_currency")
+        : null;
 
   const toggleSelect = (id: string) => {
     const next = new Set(selected);
@@ -516,6 +537,27 @@ export default function Invoices() {
         <BatchActionToolbar selectedCount={selected.size} onClear={() => setSelected(new Set())}>
           {can("invoices", "update") && (
             <>
+              {pickedInvoices.length > 0 && allPickedOpen && (
+                // A disabled button gets no pointer events, so the tooltip sits on the wrapper.
+                <span title={applyPaymentBlocked ?? undefined} className="inline-flex">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={!!applyPaymentBlocked}
+                    aria-label={
+                      applyPaymentBlocked
+                        ? `${t("invoices.record_payment")}: ${applyPaymentBlocked}`
+                        : undefined
+                    }
+                    onClick={() => setApplyPaymentOpen(true)}
+                  >
+                    {applyPaymentBlocked && (
+                      <TriangleAlert className="size-3.5 text-warning" aria-hidden="true" />
+                    )}
+                    {t("invoices.record_payment")}
+                  </Button>
+                </span>
+              )}
               <Button
                 size="xs"
                 variant="outline"
@@ -897,6 +939,21 @@ export default function Invoices() {
             {t("common.next")}
           </Button>
         </div>
+      )}
+
+      {pickedCustomers.size === 1 && pickedCurrencies.size === 1 && (
+        <GroupPaymentDialog
+          open={applyPaymentOpen}
+          onOpenChange={setApplyPaymentOpen}
+          customerId={[...pickedCustomers][0] as string}
+          currency={[...pickedCurrencies][0] as string}
+          initialInvoiceIds={pickedInvoices.map((inv: any) => inv.id)}
+          onSuccess={() => {
+            setSelected(new Set());
+            fetchInvoices();
+            setCountsVersion((v) => v + 1);
+          }}
+        />
       )}
 
       <ConfirmDialog
