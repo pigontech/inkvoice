@@ -402,6 +402,16 @@ to pay gets no fee, and neither does one that is written off or [disputed](#disp
 line is worded in the language of the invoice, else of the customer, else of your **Region**
 setting.
 
+The server adds the fee within the hour in which it falls due, before the reminders and statements of
+that hour, so they name what is owed. Nobody has to open the app for it. Fees that were due before
+you updated to version 0.8.0 are added the next time somebody opens the invoice list. The last day to
+pay ends when it is over in your **Country** (**Settings > Company**).
+
+- While a [bank debit](./payments.md#sepa-direct-debit) is on its way, no fee is added. If the debit
+  fails, the fee comes with the next hour.
+- Whoever opened the payment page before the fee was added pays the amount shown there. The fee stays
+  open on the invoice.
+
 The fee stays on the invoice that was paid late: a duplicate, a quote made from it and the
 invoices of a [recurring schedule](./recurring.md) are without it. Version 0.7.1 and older copied the
 fee too. Such a copied fee counts as an ordinary line, also in the template invoice of a schedule.

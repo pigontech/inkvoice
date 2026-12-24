@@ -253,12 +253,13 @@ export function fillPlaceholders(text: string, values: Record<string, string>): 
 
 /**
  * SQL for whether an import brought an invoice `i` within the last day. Only an
- * import blocks the late fees of an invoice from the start. Automatic mail
+ * import blocks the late fees of an invoice from the start; one that got its
+ * fee here has it among its lines. Automatic mail
  * passes over it, so that nobody hears of an old invoice before the people who
  * moved here have looked at what came across.
  */
-export const JUST_IMPORTED =
-  "(i.late_fee_blocked = 1 AND i.created_at > datetime('now', '-1 day'))";
+export const JUST_IMPORTED = `(i.late_fee_blocked = 1 AND i.created_at > datetime('now', '-1 day')
+  AND NOT EXISTS (SELECT 1 FROM invoice_items f WHERE f.invoice_id = i.id AND f.is_late_fee = 1))`;
 
 /** Sends the reminders for invoices that are due today. The ones for quotes are in quote-reminder.service.ts. */
 export async function processAllReminders(): Promise<{ sent: number; errors: number }> {

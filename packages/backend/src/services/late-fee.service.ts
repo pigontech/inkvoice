@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { InvoiceItem } from "../types/invoice";
 import { round2 } from "../utils/currency";
-import { todayIso, toIsoDate } from "../utils/date";
+import { earliestTodayIn, toIsoDate } from "../utils/date";
+import { logger } from "../utils/logger";
 import { type InvoiceTotals, storedTotals } from "../utils/tax-calculator";
 import type { DocumentLanguage } from "../utils/tax-name";
 import { logActivity } from "./activity.service";
@@ -51,9 +52,16 @@ const FEE_LINE: Record<DocumentLanguage, string> = {
  * totals, so the balance due always reflects it. "once" blocks further fees
  * (`late_fee_blocked`); "monthly" re-applies when `late_fee_next_date` is
  * reached while still overdue.
- * Idempotent: safe to call on every list/view.
+ *
+ * The days are those of the business: the last one to pay on has to be over
+ * there. While a bank debit settles there is no fee, the customer has paid.
+ *
+ * Idempotent: safe to call on every list/view. The scheduler passes
+ * `byTheHour`, which leaves out the fees that were due before the update that
+ * brought it. Nobody asked for those for however long, so they wait until
+ * somebody opens the list, and no install adds a pile of them overnight.
  */
-export function applyLateFees(): number {
+export function applyLateFees({ byTheHour = false } = {}): number {
   const db = getDb();
   const s = getAllSettings();
   if (s.late_fee_enabled !== "true") return 0;
@@ -65,14 +73,13 @@ export function applyLateFees(): number {
   const graceDays = parseInt(s.late_fee_grace_days || "0", 10) || 0;
   const frequency = s.late_fee_frequency === "monthly" ? "monthly" : "once";
 
-  const today = todayIso();
-  const graceDate = new Date();
-  graceDate.setDate(graceDate.getDate() - graceDays);
-  const graceDateStr = toIsoDate(graceDate);
+  const today = earliestTodayIn(s.company_country);
+  const wait = Math.max(1, graceDays);
+  const after = byTheHour ? dayOfUpdate(s.company_country) : "";
+  if (after === null) return 0;
 
-  const eligible = db
-    .query(
-      `SELECT i.id, i.total - ${CREDITED_AMOUNT} AS base, i.subtotal, i.tax_total, i.discount_amount, i.total,
+  const eligible = db.query(
+    `SELECT i.id, i.total - ${CREDITED_AMOUNT} AS base, i.subtotal, i.tax_total, i.discount_amount, i.total,
               i.discount_type, i.discount_value, i.template_id, i.customer_id,
               i.locale, i.issued_locale, i.issued_locale_is_region, c.language AS customer_language
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
@@ -80,21 +87,26 @@ export function applyLateFees(): number {
          AND i.deleted_at IS NULL
          AND i.due_date IS NOT NULL
          AND i.due_date <= ?
+         AND MAX(date(i.due_date, ?), COALESCE(i.late_fee_next_date, '')) > ?
          AND i.late_fee_blocked = 0
          AND i.disputed_at IS NULL
          AND (i.late_fee_next_date IS NULL OR i.late_fee_next_date <= ?)
-         AND ${OPEN_AMOUNT} > 0`,
-    )
-    .all(graceDateStr, today) as EligibleInvoice[];
+         AND i.id NOT IN (SELECT invoice_id FROM processing_payments)
+         AND ${OPEN_AMOUNT} > 0
+         AND i.id = COALESCE(?, i.id)`,
+  );
+  const due = (id: string | null = null) =>
+    eligible.all(addDaysIso(today, -wait), `+${wait} days`, after, today, id) as EligibleInvoice[];
 
   let applied = 0;
-  for (const inv of eligible) {
-    const fee = type === "fixed" ? value : round2(inv.base * (value / 100));
-    if (fee <= 0) continue;
-    const { locale } = printedLanguage(inv, inv.customer_language, s);
-    const description = FEE_LINE[documentLanguage(locale)];
-
-    db.transaction(() => {
+  for (const { id } of due()) {
+    const addFee = db.transaction(() => {
+      // Another process may have been here first.
+      const inv = due(id)[0];
+      const fee = type === "fixed" ? value : round2((inv?.base ?? 0) * (value / 100));
+      if (!inv || fee <= 0) return;
+      const { locale } = printedLanguage(inv, inv.customer_language, s);
+      const description = FEE_LINE[documentLanguage(locale)];
       const feeId = crypto.randomBytes(16).toString("hex");
       const maxSort = (
         db
@@ -152,11 +164,29 @@ export function applyLateFees(): number {
         resource_id: inv.id,
         metadata: { fee, frequency },
       });
-    })();
-    applied++;
+      applied++;
+    });
+    try {
+      addFee.immediate();
+    } catch (err) {
+      // It is tried again with the next list or hour, and the others get theirs now.
+      logger.error({ err, invoiceId: id }, "A late fee could not be added");
+    }
   }
 
   return applied;
+}
+
+/** The migration that noted when the scheduler began to add late fees. */
+const HOURLY_SINCE = 67;
+
+/** The day it was for the business when that update came, or null when that isn't known. */
+function dayOfUpdate(country: string | undefined): string | null {
+  const row = getDb()
+    .query("SELECT applied_at FROM schema_migrations WHERE version = ?")
+    .get(HOURLY_SINCE) as { applied_at: string } | null;
+  const at = new Date(`${row?.applied_at.replace(" ", "T")}Z`);
+  return Number.isNaN(at.getTime()) ? null : earliestTodayIn(country, at);
 }
 
 /**
@@ -164,10 +194,12 @@ export function applyLateFees(): number {
  * it: the next one is a day away at least, or later when it already was.
  */
 export function restartLateFeeGrace(invoiceId: string): void {
-  const graceDays = parseInt(getAllSettings().late_fee_grace_days || "0", 10) || 0;
+  const settings = getAllSettings();
+  const graceDays = parseInt(settings.late_fee_grace_days || "0", 10) || 0;
+  const today = earliestTodayIn(settings.company_country);
   getDb().run(
     "UPDATE invoices SET late_fee_next_date = MAX(COALESCE(late_fee_next_date, ''), ?) WHERE id = ?",
-    [addDaysIso(todayIso(), Math.max(1, graceDays)), invoiceId],
+    [addDaysIso(today, Math.max(1, graceDays)), invoiceId],
   );
 }
 

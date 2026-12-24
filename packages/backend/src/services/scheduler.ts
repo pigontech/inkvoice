@@ -8,6 +8,7 @@ import { logger } from "../utils/logger";
 import { startTransportWorker, stopTransportWorker } from "./einvoice-transport.service";
 import { loadRates } from "./exchange-rate.service";
 import { markOverdueInvoices } from "./invoice.service";
+import { applyLateFees } from "./late-fee.service";
 import { tickWebhooks } from "./outgoing-webhooks.service";
 import { autoExpireQuotes } from "./quote.service";
 import { processQuoteReminders } from "./quote-reminder.service";
@@ -116,6 +117,15 @@ export async function runScheduledTasks(): Promise<void> {
     if (overdue > 0) logger.info({ overdue }, "Scheduler: invoices marked overdue");
   } catch (err) {
     logger.error({ err }, "Scheduler overdue error");
+  }
+
+  // Also done whenever invoices are listed; here, before the reminders and the
+  // statements, so that they name what is owed.
+  try {
+    const fees = applyLateFees({ byTheHour: true });
+    if (fees > 0) logger.info({ fees }, "Scheduler: late fees added");
+  } catch (err) {
+    logger.error({ err }, "Scheduler late fee error");
   }
 
   // Also done whenever quotes are listed; here so a quote nobody looks at

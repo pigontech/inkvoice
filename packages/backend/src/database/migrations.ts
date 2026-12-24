@@ -1994,6 +1994,13 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "quote_items", "is_selected", "INTEGER NOT NULL DEFAULT 0");
     },
   },
+  {
+    version: 67,
+    name: "late_fees_by_the_hour",
+    // Nothing to change. Its applied_at is the moment from which on the
+    // scheduler adds late fees (late-fee.service.ts).
+    up: () => {},
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
