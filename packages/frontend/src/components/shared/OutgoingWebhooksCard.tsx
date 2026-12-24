@@ -446,24 +446,26 @@ function DeliveryList({ webhookId, version }: { webhookId: string; version: numb
                   <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
                 )}
                 <span className="font-mono tabular-nums w-12 shrink-0">{d.status_code ?? "—"}</span>
-                <span className="font-medium w-40 truncate" title={d.event_type}>
-                  {eventLabel(d.event_type, t)}
-                </span>
-                <span className="text-muted-foreground flex-1 truncate">
-                  {[
-                    d.error_message ||
-                      d.response_body?.slice(0, 80) ||
-                      (d.status === "delivered" ? "OK" : ""),
-                    d.attempt_count > 1 && t("webhooks.attempts", { count: d.attempt_count }),
-                    d.status === "pending" &&
-                      d.next_attempt_at &&
-                      t("webhooks.next_attempt", {
-                        when: timeUntil(serverTime(d.next_attempt_at), language),
-                      }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
+                <div className="min-w-0 flex-1 sm:flex sm:gap-2">
+                  <p className="shrink-0 font-medium sm:w-40" title={d.event_type}>
+                    {eventLabel(d.event_type, t)}
+                  </p>
+                  <p className="min-w-0 break-words text-muted-foreground">
+                    {[
+                      d.error_message ||
+                        d.response_body?.slice(0, 80) ||
+                        (d.status === "delivered" ? "OK" : ""),
+                      d.attempt_count > 1 && t("webhooks.attempts", { count: d.attempt_count }),
+                      d.status === "pending" &&
+                        d.next_attempt_at &&
+                        t("webhooks.next_attempt", {
+                          when: timeUntil(serverTime(d.next_attempt_at), language),
+                        }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
                 <span className="text-muted-foreground shrink-0">
                   {formatRelativeTime(serverTime(d.created_at), t)}
                 </span>
