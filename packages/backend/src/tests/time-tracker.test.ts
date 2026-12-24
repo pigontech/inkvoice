@@ -624,6 +624,25 @@ test("billed time keeps its hours, its text can change", () => {
   expect(deleteEntry(admin, id)).toBe(true);
 });
 
+test("the text of billed time can change in an app that writes its start in another way", () => {
+  const customer_id = newCustomer("Billed Moment");
+  const project_id = createProject({ name: "Moment", customer_id, default_rate: 10 }).id;
+  const started_at = "2026-03-02T10:00:00+01:00";
+  const { id } = createEntry(admin.userId, { project_id, started_at, duration_seconds: 3600 });
+  createInvoiceFromUnbilled({ customer_id }, admin);
+  const fromApp = {
+    project_id,
+    description: "Read",
+    started_at: "2026-03-02T09:00:00.000Z",
+    ended_at: "2026-03-02T10:00:00.000Z",
+    duration_seconds: 3600,
+    billable: true,
+  };
+  expect(updateEntry(admin, id, fromApp)).toMatchObject({ description: "Read", started_at });
+  const later = { ...fromApp, started_at: "2026-03-02T09:00:01.000Z" };
+  expect(() => updateEntry(admin, id, later)).toThrow("on an invoice");
+});
+
 describe("time-tracker billing follows the invoice", () => {
   test("trashing the invoice frees its time, restoring re-bills it, purging frees it", () => {
     const db = getDb();

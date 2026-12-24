@@ -406,9 +406,17 @@ export function updateEntry(actor: Actor, id: string, input: EntryUpdateInput): 
   const blocked = editGuard?.({ entry: existing, actor });
   if (blocked) throw new Error(blocked);
   const db = getDb();
+  // The app writes the start it got in its own way, without an offset and with
+  // milliseconds. The same moment is no change.
+  const moved =
+    input.started_at !== undefined &&
+    input.started_at !== existing.started_at &&
+    Date.parse(input.started_at) !== Date.parse(existing.started_at);
   const startedAt = input.entry_day
     ? startOfDayEntry(input.entry_day)
-    : (input.started_at ?? existing.started_at);
+    : moved
+      ? input.started_at!
+      : existing.started_at;
   // A start of its own, or null, ends "only a day". A client that doesn't know
   // the column sends the stored start back, and the entry stays on its day.
   let entryDay = existing.entry_day;
