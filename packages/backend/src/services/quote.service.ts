@@ -822,7 +822,7 @@ export function isInvoiceIssued({ converted_invoice_id }: Pick<Quote, "converted
   return !!getDb()
     .query(
       `SELECT 1 FROM invoices
-       WHERE id = ? AND deleted_at IS NULL AND status NOT IN ('draft', 'void')`,
+       WHERE id = ? AND deleted_at IS NULL AND status NOT IN ('draft', 'voided')`,
     )
     .get(converted_invoice_id);
 }

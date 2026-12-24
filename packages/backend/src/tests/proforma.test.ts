@@ -20,6 +20,7 @@ import {
   getInvoice,
   markSent,
   permanentlyDeleteInvoice,
+  voidInvoice,
 } from "../services/invoice.service";
 import { buildQuoteContext, renderQuoteHtml } from "../services/pdf.service";
 import {
@@ -608,6 +609,8 @@ describe("the API", () => {
     expect(await issued()).toBe(false);
     markSent(invoice.id);
     expect(await issued()).toBe(true);
+    voidInvoice(invoice.id);
+    expect(await issued()).toBe(false);
   });
 
   test("the activity log knows the kind", async () => {
