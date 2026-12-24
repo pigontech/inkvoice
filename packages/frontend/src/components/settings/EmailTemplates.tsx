@@ -149,7 +149,7 @@ function TemplateFields({
           onChange={(e) => onChange(bodyKey, e.target.value)}
           // The longest built-in text, for browsers that do not size the field to it.
           rows={14}
-          className="font-mono text-xs"
+          className="font-mono"
           placeholder={builtIn?.body}
         />
       </FormField>

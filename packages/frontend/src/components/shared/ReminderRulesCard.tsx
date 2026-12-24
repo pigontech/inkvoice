@@ -460,7 +460,7 @@ function ReminderRuleDialog({
                 setBody(e.target.value);
                 check.onChange("body", texts({ body: e.target.value }));
               }}
-              className="font-mono text-xs"
+              className="font-mono"
             />
           </FormField>
           <FormField label={t("common.variables")} hint={t("common.tokens_hint")} group>

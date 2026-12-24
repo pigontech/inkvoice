@@ -662,7 +662,7 @@ export default function CustomerForm({ onSave }: Props) {
                   aria-label={t("customers.portal_access")}
                   value={`${window.location.origin}/portal/${portal.token}`}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="font-mono text-xs"
+                  className="font-mono"
                 />
                 <Button
                   type="button"
