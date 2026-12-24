@@ -53,6 +53,9 @@
     "error_demo_uploads": "Demoda dosya yükleyemezsiniz, çünkü yüklenenleri diğer ziyaretçiler de görür.",
     "error_in_trash": "Bu belge çöp kutusunda olduğu için değiştirilemez.",
     "error_unknown_currency": "\"{{currency}}\" diye bir para birimi yok. Listeden bir para birimi seçin.",
+    "error_entry_gone": "Bu kaydın kullandığı bir öğe artık yok. Sayfayı yenileyip tekrar deneyin.",
+    "error_already_exists": "Bu ad veya numarayla bir kayıt zaten var.",
+    "error_still_used": "Bu kayıt başka bir yerde kullanıldığı için silinemez.",
     "page_not_found": "Sayfa bulunamadı",
     "go_to_dashboard": "Kontrol paneline git",
     "error_request_too_large": "İstek çok büyük. Daha küçük bir dosya veya daha az öğe deneyin.",
@@ -1002,9 +1005,11 @@
     "category_created": "Kategori oluşturuldu",
     "category_updated": "Kategori güncellendi",
     "category_deleted": "Kategori silindi",
+    "category_exists": "Bu adda bir kategori zaten var.",
     "unit_created": "Birim oluşturuldu",
     "unit_updated": "Birim güncellendi",
-    "unit_deleted": "Birim silindi"
+    "unit_deleted": "Birim silindi",
+    "unit_exists": "Bu adda bir birim zaten var."
   },
   "quotes": {
     "title": "Teklifler",
@@ -1649,6 +1654,7 @@
     "deactivate": "Devre dışı bırak",
     "username_required": "Kullanıcı adı gerekli",
     "username_max": "Kullanıcı adı en fazla 50 karakter olmalıdır",
+    "username_taken": "Bu kullanıcı adı alınmış. Başka bir ad seçin.",
     "email_invalid": "Geçersiz e-posta adresi",
     "password_required": "Şifre gerekli",
     "role_external_accountant": "Dış muhasebeci",
@@ -1962,6 +1968,7 @@
     "method_credit": "Kredi (alacak dekontu)",
     "available_credit": "Müşterinin {{amount}} kullanılabilir kredisi var. Gönderdikten sonra Ödeme Kaydet ile uygulayın.",
     "reference": "Referans numarası",
+    "reference_taken": "Bu faturada bu referansla kaydedilmiş bir ödeme zaten var. Bu başka bir ödemeyse referansa bir ekleme yapın, örneğin günü yazın.",
     "notes": "Notlar",
     "record": "Ödeme kaydet",
     "recorded": "Ödeme kaydedildi",

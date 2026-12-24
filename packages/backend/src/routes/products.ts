@@ -8,6 +8,7 @@ import * as productService from "../services/product.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
+import { HttpError } from "../utils/http-error";
 
 const products = new Hono();
 
@@ -182,6 +183,14 @@ products.post("/import", requirePermission("products", "create"), async (c) => {
   });
 });
 
+/** Refuses a name that another category or unit has. */
+function refuseTakenName(table: "product_categories" | "product_units", name: string): void {
+  if (!getDb().query(`SELECT 1 FROM ${table} WHERE name = ?`).get(name)) return;
+  throw table === "product_units"
+    ? new HttpError(409, "Unit name already exists", undefined, "UNIT_EXISTS")
+    : new HttpError(409, "Category name already exists", undefined, "CATEGORY_EXISTS");
+}
+
 // --- Product Categories ---
 products.get("/categories", requirePermission("products", "read"), (c) => {
   const db = getDb();
@@ -194,6 +203,7 @@ products.get("/categories", requirePermission("products", "read"), (c) => {
 products.post("/categories", requirePermission("products", "create"), async (c) => {
   const body = await c.req.json();
   const parsed = z.object({ name: z.string().min(1).max(100) }).parse(body);
+  refuseTakenName("product_categories", parsed.name);
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
   db.run("INSERT INTO product_categories (id, name, is_builtin) VALUES (?, ?, 0)", [
@@ -214,10 +224,7 @@ products.put("/categories/:id", requirePermission("products", "update"), async (
   const body = await c.req.json();
   const parsed = z.object({ name: z.string().min(1).max(100) }).parse(body);
   if (parsed.name !== row.name) {
-    const existing = db
-      .query("SELECT id FROM product_categories WHERE name = ? AND id != ?")
-      .get(parsed.name, id);
-    if (existing) return c.json({ success: false, error: "Category name already exists" }, 409);
+    refuseTakenName("product_categories", parsed.name);
     db.exec("BEGIN");
     try {
       db.run("UPDATE product_categories SET name = ? WHERE id = ?", [parsed.name, id]);
@@ -263,6 +270,7 @@ products.post("/units", requirePermission("products", "create"), async (c) => {
   const parsed = z
     .object({ name: z.string().min(1).max(100), symbol: z.string().max(10).optional() })
     .parse(body);
+  refuseTakenName("product_units", parsed.name);
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
   db.run("INSERT INTO product_units (id, name, symbol, is_builtin) VALUES (?, ?, ?, 0)", [
@@ -286,10 +294,7 @@ products.put("/units/:id", requirePermission("products", "update"), async (c) =>
     .object({ name: z.string().min(1).max(100), symbol: z.string().max(10).optional() })
     .parse(body);
   if (parsed.name !== row.name) {
-    const existing = db
-      .query("SELECT id FROM product_units WHERE name = ? AND id != ?")
-      .get(parsed.name, id);
-    if (existing) return c.json({ success: false, error: "Unit name already exists" }, 409);
+    refuseTakenName("product_units", parsed.name);
     db.exec("BEGIN");
     try {
       db.run("UPDATE product_units SET name = ?, symbol = ? WHERE id = ?", [

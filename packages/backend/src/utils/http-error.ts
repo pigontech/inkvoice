@@ -34,6 +34,7 @@ export type ErrorCode =
   | "TOO_MANY_FIELDS"
   | "IN_TRASH"
   | "PAYMENT_IN_TRASH"
+  | "PAYMENT_REFERENCE_TAKEN"
   | "NOTHING_DUE"
   | "PAYMENT_PROCESSING"
   | "PAYMENT_UNAVAILABLE"
@@ -48,6 +49,12 @@ export type ErrorCode =
   | "UNKNOWN_CURRENCY"
   | "QUOTE_OPTION_REQUIRED"
   | "QUOTE_OPTION_UNKNOWN"
+  | "USERNAME_TAKEN"
+  | "CATEGORY_EXISTS"
+  | "UNIT_EXISTS"
+  | "ENTRY_GONE"
+  | "ALREADY_EXISTS"
+  | "STILL_USED"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {

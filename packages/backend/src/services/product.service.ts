@@ -172,11 +172,14 @@ export function updateProduct(id: string, data: Partial<Product>): Product | nul
 
 export function deleteProduct(id: string): { success: boolean; error?: string } {
   const db = getDb();
-  const usedInInvoices = db
-    .query("SELECT COUNT(*) as count FROM invoice_items WHERE product_id = ?")
-    .get(id) as { count: number };
+  const used = db
+    .query(
+      `SELECT 1 FROM invoice_items WHERE product_id = ?1
+       UNION ALL SELECT 1 FROM quote_items WHERE product_id = ?1 LIMIT 1`,
+    )
+    .get(id);
 
-  if (usedInInvoices.count > 0) {
+  if (used) {
     // Soft delete
     db.run("UPDATE products SET is_active = 0, updated_at = datetime('now') WHERE id = ?", [id]);
     return { success: true };

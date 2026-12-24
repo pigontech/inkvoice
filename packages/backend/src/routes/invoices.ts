@@ -1144,9 +1144,7 @@ invoices.post("/group-payments", requirePermission("invoices", "update"), async 
   }
   for (const { invoice_id } of data.allocations) refuseInTrash("invoices", invoice_id);
   const result = paymentService.recordGroupPayment(data, signedIn(c));
-  if (!result.success) {
-    return c.json({ success: false, error: result.error }, 400);
-  }
+  if (!result.success) return c.json(result, result.code ? 409 : 400);
   // Each row is a payment of its own, so the customer hears about each, and an
   // invoice the payment settled is reported as paid.
   paymentMade(
@@ -1169,9 +1167,7 @@ invoices.post("/:id/payments", requirePermission("invoices", "update"), async (c
   }
   const invoiceId = c.req.param("id");
   const result = paymentService.recordPayment(invoiceId, data);
-  if (!result.success) {
-    return c.json({ success: false, error: result.error }, 400);
-  }
+  if (!result.success) return c.json(result, result.code ? 409 : 400);
   const invoice = invoiceService.getInvoice(invoiceId)!;
   paymentService.logPayment("payment_recorded", invoice, result.data, 1, signedIn(c));
   const made = { invoiceId, payment: result.data, settled: result.settled };

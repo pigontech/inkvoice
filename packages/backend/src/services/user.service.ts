@@ -52,6 +52,13 @@ export function getUser(id: string) {
   return { ...(user as Record<string, unknown>), permissions };
 }
 
+/** Refuses a username that another account has. */
+function refuseTakenUsername(username: string, id = ""): void {
+  if (getDb().query("SELECT 1 FROM users WHERE username = ? AND id != ?").get(username, id)) {
+    throw new HttpError(409, "This username is taken", undefined, "USERNAME_TAKEN");
+  }
+}
+
 export async function createUser(data: {
   username: string;
   email?: string;
@@ -63,6 +70,7 @@ export async function createUser(data: {
   role?: string;
 }) {
   const db = getDb();
+  refuseTakenUsername(data.username);
   const id = crypto.randomBytes(16).toString("hex");
   let passwordHash: string;
   if (data.invite) {
@@ -121,6 +129,8 @@ export async function updateUser(
     | (User & { role?: string })
     | null;
   if (!existing) return null;
+  // Before anything is saved, a new password included.
+  if (data.username) refuseTakenUsername(data.username, id);
 
   // deleteUser already keeps the last admin; demoting or deactivating that
   // account would lock everyone out of Users and Settings just the same.

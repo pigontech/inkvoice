@@ -53,6 +53,9 @@
     "error_demo_uploads": "You can't upload files in the demo, because every other visitor would see them.",
     "error_in_trash": "This is in the trash, so it can't be changed.",
     "error_unknown_currency": "There is no currency \"{{currency}}\". Choose one from the list.",
+    "error_entry_gone": "Something this entry refers to no longer exists. Reload the page and try again.",
+    "error_already_exists": "An entry with this name or number already exists.",
+    "error_still_used": "This is still used somewhere else, so it can't be deleted.",
     "page_not_found": "Page not found",
     "go_to_dashboard": "Go to the dashboard",
     "error_request_too_large": "That request is too large. Try a smaller file or fewer items.",
@@ -1002,9 +1005,11 @@
     "category_created": "Category created",
     "category_updated": "Category updated",
     "category_deleted": "Category deleted",
+    "category_exists": "A category with this name already exists.",
     "unit_created": "Unit created",
     "unit_updated": "Unit updated",
-    "unit_deleted": "Unit deleted"
+    "unit_deleted": "Unit deleted",
+    "unit_exists": "A unit with this name already exists."
   },
   "quotes": {
     "title": "Quotes",
@@ -1649,6 +1654,7 @@
     "deactivate": "Deactivate",
     "username_required": "Username is required",
     "username_max": "Username must be at most 50 characters",
+    "username_taken": "This username is taken. Choose another one.",
     "email_invalid": "Invalid email address",
     "password_required": "Password is required",
     "role_external_accountant": "External accountant",
@@ -1962,6 +1968,7 @@
     "method_credit": "Credit (credit note)",
     "available_credit": "Customer has {{amount}} in available credit. Apply it via Record payment after sending.",
     "reference": "Reference number",
+    "reference_taken": "This invoice already has a payment with this reference. If this is another payment, add something to the reference, for example the day.",
     "notes": "Notes",
     "record": "Record payment",
     "recorded": "Payment recorded",

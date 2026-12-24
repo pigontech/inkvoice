@@ -979,6 +979,9 @@ invoice with it, and `payment_date` no later than the last day, else `400`. With
 of exactly the reduced amount that the invoice [offers](#get-invoice), dated up to the last day, takes
 the discount too. `false` records it as a partial payment.
 
+An invoice has each `reference` only once: a second payment with the same one is refused with `409`
+and `PAYMENT_REFERENCE_TAKEN`. Payments without a reference are not compared.
+
 A payment for a credit note is refused with `400`. [Mark it as paid](#mark-as-paid) once the money went
 back to the customer.
 
@@ -1027,7 +1030,9 @@ POST /api/v1/invoices/group-payments
 ```
 
 The invoices must be open invoices of one customer in one currency, and each amount must be above 0
-and no more than the invoice's balance. Nothing is saved when one is refused (400). One payment is
+and no more than the invoice's balance. Nothing is saved when one is refused (`400`, or `409` and
+`PAYMENT_REFERENCE_TAKEN` with the `invoice_number` in `data` when an invoice has a payment with
+this reference already). One payment is
 saved per invoice and they share a `payment_group_id`; with a single allocation it is an ordinary
 payment with no group. The answer has `payment_group_id`, the `payments` and the ids of the
 invoices it `settled`.

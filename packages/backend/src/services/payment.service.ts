@@ -52,7 +52,17 @@ export type RecordPaymentResult =
       /** Whether this payment settled the invoice: it was not paid before and is now. */
       settled: boolean;
     }
-  | { success: false; error: string };
+  | PaymentRefusal;
+
+/** Why a payment was not recorded. */
+export interface PaymentRefusal {
+  success: false;
+  error: string;
+  /** Set when the invoice has a payment with this reference already. */
+  code?: "PAYMENT_REFERENCE_TAKEN";
+  /** The invoice it is about, for a payment that covers several. */
+  data?: { invoice_number: string };
+}
 
 /** SQL that takes the write-off off an invoice, for the SET of an UPDATE. */
 export const NO_WRITE_OFF = `write_off_kind = NULL, written_off_at = NULL,
@@ -186,6 +196,14 @@ export function recordPayment(
   data: PaymentInput & { apply_cash_discount?: boolean },
 ): RecordPaymentResult {
   return bookPayment(invoiceId, data, (invoice) => {
+    if (data.reference && hasReference(invoiceId, data.reference)) {
+      return {
+        success: false,
+        error:
+          "This invoice already has a payment with this reference. If this is another payment, add something to the reference, for example the day.",
+        code: "PAYMENT_REFERENCE_TAKEN",
+      };
+    }
     if (data.apply_cash_discount) return claimDiscount(invoice, data);
     const { amount } = data;
     const { open, reduced } = toPay(invoice, data.payment_date);
@@ -218,6 +236,13 @@ export function recordGatewayPayment(
     }
     return { amount, discount: Math.max(0, Math.min(agreedDiscount, round2(open - amount))) };
   });
+}
+
+/** Whether the invoice has a payment with this reference. It can have each only once. */
+function hasReference(invoiceId: string, reference: string): boolean {
+  return !!getDb()
+    .query("SELECT 1 FROM payments WHERE invoice_id = ? AND reference = ? LIMIT 1")
+    .get(invoiceId, reference);
 }
 
 /**
@@ -265,7 +290,7 @@ function claimDiscount(invoice: PayableInvoice, data: PaymentInput): Booking | s
 function bookPayment(
   invoiceId: string,
   data: PaymentInput,
-  bookingFor: (invoice: PayableInvoice) => Booking | string,
+  bookingFor: (invoice: PayableInvoice) => Booking | PaymentRefusal | string,
 ): RecordPaymentResult {
   const db = getDb();
 
@@ -291,6 +316,7 @@ function bookPayment(
 
   const booking = bookingFor(invoice);
   if (typeof booking === "string") return { success: false, error: booking };
+  if ("error" in booking) return booking;
   const { amount, discount } = booking;
 
   const id = crypto.randomBytes(16).toString("hex");
@@ -348,9 +374,7 @@ export function logUnrecordedGatewayPayment(details: {
   const db = getDb();
   if (
     reference &&
-    (db
-      .query("SELECT 1 FROM payments WHERE invoice_id = ? AND reference = ? LIMIT 1")
-      .get(invoiceId, reference) ||
+    (hasReference(invoiceId, reference) ||
       db
         .query(
           `SELECT 1 FROM activity_log WHERE action = 'payment_unrecorded' AND resource_id = ?
@@ -511,7 +535,7 @@ export type RecordGroupPaymentResult =
       success: true;
       data: { payment_group_id: string | null; payments: Payment[]; settled: string[] };
     }
-  | { success: false; error: string };
+  | PaymentRefusal;
 
 /**
  * One payment that covers several invoices of one customer: a row per invoice,
@@ -576,7 +600,7 @@ export function recordGroupPayment(
   const { payment_date, method, reference, notes } = data;
   const payments: Payment[] = [];
   const settled: string[] = [];
-  let refused = "";
+  let refused: PaymentRefusal = { success: false, error: "" };
   try {
     db.transaction(() => {
       for (const { invoice_id, amount } of lines) {
@@ -589,15 +613,20 @@ export function recordGroupPayment(
           payment_group_id: groupId,
         });
         if (!made.success) {
-          refused = `${rows.get(invoice_id)!.invoice_number}: ${made.error}`;
-          throw new Error(refused);
+          const { invoice_number } = rows.get(invoice_id)!;
+          refused = {
+            ...made,
+            error: `${invoice_number}: ${made.error}`,
+            data: { invoice_number },
+          };
+          throw new Error(refused.error);
         }
         payments.push(made.data);
         if (made.settled) settled.push(invoice_id);
       }
     })();
   } catch (err) {
-    if (refused) return { success: false, error: refused };
+    if (refused.error) return refused;
     throw err;
   }
 

@@ -53,6 +53,9 @@
     "error_demo_uploads": "In der Demo können Sie keine Dateien hochladen, weil alle anderen Besucher sie sehen würden.",
     "error_in_trash": "Dieses Dokument liegt im Papierkorb und kann nicht geändert werden.",
     "error_unknown_currency": "Die Währung „{{currency}}“ gibt es nicht. Wählen Sie eine aus der Liste.",
+    "error_entry_gone": "Etwas, worauf sich dieser Eintrag bezieht, gibt es nicht mehr. Laden Sie die Seite neu und versuchen Sie es erneut.",
+    "error_already_exists": "Einen Eintrag mit diesem Namen oder dieser Nummer gibt es bereits.",
+    "error_still_used": "Dieser Eintrag wird noch an anderer Stelle verwendet und kann nicht gelöscht werden.",
     "page_not_found": "Seite nicht gefunden",
     "go_to_dashboard": "Zum Dashboard",
     "error_request_too_large": "Die Anfrage ist zu groß. Versuchen Sie eine kleinere Datei oder weniger Einträge.",
@@ -1002,9 +1005,11 @@
     "category_created": "Kategorie erstellt",
     "category_updated": "Kategorie aktualisiert",
     "category_deleted": "Kategorie gelöscht",
+    "category_exists": "Eine Kategorie mit diesem Namen gibt es bereits.",
     "unit_created": "Einheit erstellt",
     "unit_updated": "Einheit aktualisiert",
-    "unit_deleted": "Einheit gelöscht"
+    "unit_deleted": "Einheit gelöscht",
+    "unit_exists": "Eine Einheit mit diesem Namen gibt es bereits."
   },
   "quotes": {
     "title": "Angebote",
@@ -1649,6 +1654,7 @@
     "deactivate": "Deaktivieren",
     "username_required": "Benutzername ist erforderlich",
     "username_max": "Der Benutzername darf höchstens 50 Zeichen lang sein",
+    "username_taken": "Dieser Benutzername ist bereits vergeben. Wählen Sie einen anderen.",
     "email_invalid": "Ungültige E-Mail-Adresse",
     "password_required": "Passwort ist erforderlich",
     "role_external_accountant": "Externer Steuerberater",
@@ -1962,6 +1968,7 @@
     "method_credit": "Guthaben (Gutschrift)",
     "available_credit": "Kunde hat {{amount}} verfügbares Guthaben. Nach dem Senden über Zahlung erfassen anwenden.",
     "reference": "Referenznummer",
+    "reference_taken": "Diese Rechnung hat bereits eine Zahlung mit dieser Referenz. Wenn es eine weitere Zahlung ist, ergänzen Sie die Referenz, zum Beispiel um den Tag.",
     "notes": "Anmerkungen",
     "record": "Zahlung erfassen",
     "recorded": "Zahlung erfasst",

@@ -65,6 +65,24 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("group_payment.in_trash", {
           number: (err.data as { invoice_number: string }).invoice_number,
         });
+      case "PAYMENT_REFERENCE_TAKEN": {
+        const text = t("record_payment.reference_taken");
+        // One of several invoices that a payment covers.
+        const about = err.data as { invoice_number: string } | undefined;
+        return about ? `${about.invoice_number}: ${text}` : text;
+      }
+      case "USERNAME_TAKEN":
+        return t("users.username_taken");
+      case "CATEGORY_EXISTS":
+        return t("product_settings.category_exists");
+      case "UNIT_EXISTS":
+        return t("product_settings.unit_exists");
+      case "ENTRY_GONE":
+        return t("common.error_entry_gone");
+      case "ALREADY_EXISTS":
+        return t("common.error_already_exists");
+      case "STILL_USED":
+        return t("common.error_still_used");
       case "CARD_FEE_UNAVAILABLE":
         return t("card_fee.error_unavailable");
       case "CARD_FEE_PERCENT":

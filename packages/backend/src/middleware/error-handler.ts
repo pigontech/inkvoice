@@ -1,7 +1,8 @@
+import { SQLiteError } from "bun:sqlite";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError } from "zod";
-import { HttpError } from "../utils/http-error";
+import { type ErrorCode, HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
 import { captureException } from "../utils/sentry";
 
@@ -12,6 +13,28 @@ function zodClientSummary(issues: ZodError["issues"]): string {
     return `${prefix}${issue.message}`;
   });
   return parts.join("; ");
+}
+
+/**
+ * What to answer when the database refused a row because of another one: it
+ * refers to an entry that is gone, is one that others still refer to, or has a
+ * name or number that is taken. Null for every other error.
+ */
+function refusedByDatabase(err: Error, c: Context): { error: string; code: ErrorCode } | null {
+  if (!(err instanceof SQLiteError)) return null;
+  if (err.code === "SQLITE_CONSTRAINT_UNIQUE") {
+    return { error: "An entry with this name or number already exists.", code: "ALREADY_EXISTS" };
+  }
+  if (err.code !== "SQLITE_CONSTRAINT_FOREIGNKEY") return null;
+  return c.req.method === "DELETE"
+    ? {
+        error: "This is still used somewhere else, so it can't be deleted.",
+        code: "STILL_USED",
+      }
+    : {
+        error: "Something this entry refers to no longer exists. Reload the page and try again.",
+        code: "ENTRY_GONE",
+      };
 }
 
 export function errorHandler(err: Error, c: Context) {
@@ -47,6 +70,14 @@ export function errorHandler(err: Error, c: Context) {
     );
   }
 
+  if (err instanceof SyntaxError && err.message.includes("JSON")) {
+    logger.warn({ message: err.message }, "[Invalid JSON]");
+    return c.json(
+      { success: false, error: "Invalid JSON in request body", code: "VALIDATION_FAILED" },
+      400,
+    );
+  }
+
   logger.error({ err }, "[Error]");
   const tenant = c.get("tenant") as { id?: string } | undefined;
   captureException(err, {
@@ -55,12 +86,8 @@ export function errorHandler(err: Error, c: Context) {
     tenant_id: tenant?.id,
   });
 
-  if (err instanceof SyntaxError && err.message.includes("JSON")) {
-    return c.json(
-      { success: false, error: "Invalid JSON in request body", code: "VALIDATION_FAILED" },
-      400,
-    );
-  }
+  const refused = refusedByDatabase(err, c);
+  if (refused) return c.json({ success: false, ...refused }, 409);
 
   return c.json({ success: false, error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }

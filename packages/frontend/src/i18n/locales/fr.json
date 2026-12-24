@@ -53,6 +53,9 @@
     "error_demo_uploads": "Vous ne pouvez pas téléverser de fichiers dans la démo, car tous les autres visiteurs les verraient.",
     "error_in_trash": "Ce document est dans la corbeille et ne peut pas être modifié.",
     "error_unknown_currency": "La devise « {{currency}} » n'existe pas. Choisissez-en une dans la liste.",
+    "error_entry_gone": "Un élément auquel cette entrée fait référence n'existe plus. Actualisez la page et réessayez.",
+    "error_already_exists": "Une entrée avec ce nom ou ce numéro existe déjà.",
+    "error_still_used": "Cette entrée est encore utilisée ailleurs et ne peut pas être supprimée.",
     "page_not_found": "Page introuvable",
     "go_to_dashboard": "Aller au tableau de bord",
     "error_request_too_large": "Cette requête est trop volumineuse. Essayez un fichier plus petit ou moins d'éléments.",
@@ -1002,9 +1005,11 @@
     "category_created": "Catégorie créée",
     "category_updated": "Catégorie mise à jour",
     "category_deleted": "Catégorie supprimée",
+    "category_exists": "Une catégorie porte déjà ce nom.",
     "unit_created": "Unité créée",
     "unit_updated": "Unité mise à jour",
-    "unit_deleted": "Unité supprimée"
+    "unit_deleted": "Unité supprimée",
+    "unit_exists": "Une unité porte déjà ce nom."
   },
   "quotes": {
     "title": "Devis",
@@ -1649,6 +1654,7 @@
     "deactivate": "Désactiver",
     "username_required": "Le nom d'utilisateur est requis",
     "username_max": "Le nom d'utilisateur doit comporter au plus 50 caractères",
+    "username_taken": "Ce nom d'utilisateur est déjà pris. Choisissez-en un autre.",
     "email_invalid": "Adresse e-mail invalide",
     "password_required": "Le mot de passe est requis",
     "role_external_accountant": "Comptable externe",
@@ -1962,6 +1968,7 @@
     "method_credit": "Crédit (avoir)",
     "available_credit": "Le client dispose de {{amount}} de crédit disponible. Appliquez-le via Enregistrer le paiement après l'envoi.",
     "reference": "Numéro de référence",
+    "reference_taken": "Cette facture a déjà un paiement avec cette référence. S'il s'agit d'un autre paiement, complétez la référence, par exemple avec le jour.",
     "notes": "Notes",
     "record": "Enregistrer le paiement",
     "recorded": "Paiement enregistré",

@@ -53,6 +53,9 @@
     "error_demo_uploads": "En la demo no puede subir archivos, porque los verían todos los demás visitantes.",
     "error_in_trash": "Este documento está en la papelera, por lo que no se puede modificar.",
     "error_unknown_currency": "La moneda «{{currency}}» no existe. Elija una de la lista.",
+    "error_entry_gone": "Algo a lo que se refiere esta entrada ya no existe. Vuelva a cargar la página e inténtelo de nuevo.",
+    "error_already_exists": "Ya existe una entrada con este nombre o número.",
+    "error_still_used": "Esta entrada todavía se usa en otro lugar, por lo que no se puede eliminar.",
     "page_not_found": "Página no encontrada",
     "go_to_dashboard": "Ir al panel",
     "error_request_too_large": "La solicitud es demasiado grande. Pruebe con un archivo más pequeño o menos elementos.",
@@ -1002,9 +1005,11 @@
     "category_created": "Categoría creada",
     "category_updated": "Categoría actualizada",
     "category_deleted": "Categoría eliminada",
+    "category_exists": "Ya existe una categoría con este nombre.",
     "unit_created": "Unidad creada",
     "unit_updated": "Unidad actualizada",
-    "unit_deleted": "Unidad eliminada"
+    "unit_deleted": "Unidad eliminada",
+    "unit_exists": "Ya existe una unidad con este nombre."
   },
   "quotes": {
     "title": "Presupuestos",
@@ -1649,6 +1654,7 @@
     "deactivate": "Desactivar",
     "username_required": "El nombre de usuario es obligatorio",
     "username_max": "El nombre de usuario debe tener como máximo 50 caracteres",
+    "username_taken": "Este nombre de usuario ya está en uso. Elija otro.",
     "email_invalid": "Dirección de correo no válida",
     "password_required": "La contraseña es obligatoria",
     "role_external_accountant": "Contable externo",
@@ -1962,6 +1968,7 @@
     "method_credit": "Crédito (nota de crédito)",
     "available_credit": "El cliente tiene {{amount}} de crédito disponible. Aplíquelo con Registrar pago tras enviar.",
     "reference": "Número de referencia",
+    "reference_taken": "Esta factura ya tiene un pago con esta referencia. Si se trata de otro pago, añada algo a la referencia, por ejemplo el día.",
     "notes": "Notas",
     "record": "Registrar pago",
     "recorded": "Pago registrado",
