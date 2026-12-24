@@ -407,6 +407,7 @@ test("a new customer and each payment are events, a customer's used credit is no
     currency: "EUR",
     method: expect.any(String),
     payment_date: "2026-12-05",
+    payment_group_id: null,
     customer_name: "Ada Ltd",
     action: "payment.received",
   });
@@ -418,4 +419,45 @@ test("a new customer and each payment are events, a customer's used credit is no
   paymentMade({ invoiceId: invoice.id, payment, settled: false }, {});
   await backgroundDone();
   expect(calls).toEqual([]);
+});
+
+test("a payment for several invoices is one event per invoice, each with its share", async () => {
+  getDb().run(`UPDATE outgoing_webhooks SET events = '["payment.received","invoice.paid"]'`);
+  const customer = (await call("POST", "/customers", { name: "Ada Ltd" })).data;
+  const invoices: string[] = [];
+  for (const unit_price of [100, 60]) {
+    const { id } = (
+      await call("POST", "/invoices", {
+        customer_id: customer.id,
+        issue_date: "2026-12-01",
+        items: [{ description: "Work", quantity: 1, unit_price }],
+      })
+    ).data;
+    await call("POST", `/invoices/${id}/mark-sent`);
+    invoices.push(id);
+  }
+  calls = [];
+  const [full, part] = invoices;
+  const made = await call("POST", "/invoices/group-payments", {
+    payment_date: "2026-12-05",
+    allocations: [
+      { invoice_id: full, amount: 100 },
+      { invoice_id: part, amount: 45 },
+    ],
+  });
+  expect(made.status).toBe(201);
+  await backgroundDone();
+  const { payment_group_id } = made.data;
+  expect(payment_group_id).toMatch(/^[0-9a-f]{32}$/);
+  const events = calls.map(({ event, data }) => [
+    event,
+    data.invoice_id ?? data.id,
+    data.amount,
+    data.payment_group_id,
+  ]);
+  expect(events.filter(([event]) => event === "payment.received")).toEqual([
+    ["payment.received", full, 100, payment_group_id],
+    ["payment.received", part, 45, payment_group_id],
+  ]);
+  expect(events.filter(([event]) => event === "invoice.paid").map(([, id]) => id)).toEqual([full]);
 });

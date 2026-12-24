@@ -2107,7 +2107,7 @@ export const MIGRATIONS: Migration[] = [
     },
   },
   {
-    version: 79,
+    version: 74,
     name: "payment_groups",
     up: (db) => {
       // One payment that covers several invoices is saved as one row per invoice,

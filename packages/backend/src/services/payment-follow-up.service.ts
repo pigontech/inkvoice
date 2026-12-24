@@ -64,13 +64,14 @@ function paymentsReceived(payments: Payment[]): void {
   );
   inBackground(() =>
     Promise.all(
-      received.map(({ id, invoice_id, amount, method, payment_date }) =>
+      received.map(({ id, invoice_id, amount, method, payment_date, payment_group_id }) =>
         dispatchEvent("payment.received", {
           payment_id: id,
           invoice_id,
           amount,
           method,
           payment_date,
+          payment_group_id,
           ...(invoiceOf.get(invoice_id) as object | null),
         }),
       ),

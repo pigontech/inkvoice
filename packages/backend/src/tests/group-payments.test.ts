@@ -6,6 +6,8 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { getPaymentExportRows } from "../services/accounting-export.service";
+import { customerAccount } from "../services/customer-account";
+import { discountsTaken } from "../services/discount-taken";
 import {
   createCreditNote,
   createInvoice,
@@ -391,6 +393,36 @@ describe("with an early-payment discount", () => {
         cash_discount_applied: 0,
       });
     }
+  });
+
+  test("each share has its own discount, in the tax figures and on the customer's account", () => {
+    const [a, b] = [offering(), offering()];
+    const plain = sentInvoice(customerId, 40);
+    pay(
+      [
+        { invoice_id: a, amount: 98 },
+        { invoice_id: b, amount: 50 },
+        { invoice_id: plain, amount: 40 },
+      ],
+      { payment_date: UNTIL },
+    );
+    expect([a, b, plain].map((id) => listPayments(id)[0].cash_discount)).toEqual([2, 0, 0]);
+    const number = (id: string) => getInvoice(id)!.invoice_number;
+    const mine = [a, b, plain].map(number);
+    expect(
+      discountsTaken({ date_from: UNTIL, date_to: UNTIL })
+        .filter((d) => mine.includes(d.invoice_number))
+        .map((d) => [d.invoice_number, d.amount]),
+    ).toEqual([[number(a), 2]]);
+    const account = customerAccount(customerId)
+      .filter((entry) => entry.date === UNTIL && mine.includes(entry.number))
+      .map((entry) => [entry.kind, entry.number, entry.change]);
+    expect(account).toEqual([
+      ["payment", number(a), -98],
+      ["early_payment_discount", number(a), -2],
+      ["payment", number(b), -50],
+      ["payment", number(plain), -40],
+    ]);
   });
 });
 
