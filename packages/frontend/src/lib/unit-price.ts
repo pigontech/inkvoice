@@ -1,4 +1,5 @@
 import { grossUnitPrice, netUnitPrice } from "@/components/invoice-form/totals";
+import { currencyDecimals } from "@/lib/currency-decimals";
 import { formatCurrency, round2 } from "@/lib/utils";
 
 /** A line of a document, or a product: a product counts as one piece without tax. */
@@ -10,16 +11,6 @@ interface PricedItem {
 
 /** The most decimals a unit price is entered, stored and shown with. */
 const MAX_DECIMALS = 6;
-
-/** The decimals an amount in this currency is written with (JPY 0, USD 2, KWD 3). */
-function usualDecimals(currency: string): number {
-  try {
-    const options = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions();
-    return options.maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
 
 /** The decimals a price has, at least `usual`, or null when it has more than six. */
 function ownDecimals(price: number, usual: number): number | null {
@@ -55,7 +46,7 @@ export function unitPriceDecimals(
   currency: string,
   pricesIncludeTax = false,
 ): number {
-  const usual = usualDecimals(currency);
+  const usual = currencyDecimals(currency);
   if (pricesIncludeTax || isNetOfGross(unit_price, tax_rate ?? 0)) return usual;
   const own = ownDecimals(unit_price, usual);
   if (own !== null) return own;

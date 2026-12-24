@@ -1,6 +1,7 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { getLanguage, type Language } from "@/i18n";
+import { currencyDecimals } from "@/lib/currency-decimals";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -109,6 +110,14 @@ type AmountOptions = Pick<
   "signDisplay" | "notation" | "maximumFractionDigits" | "minimumFractionDigits" | "currencyDisplay"
 >;
 
+/** The currency's decimals, unless the caller says how many: a minimum above its maximum throws. */
+function ownDigits(currency: string, options: AmountOptions): AmountOptions {
+  if (options.minimumFractionDigits !== undefined || options.maximumFractionDigits !== undefined)
+    return {};
+  const decimals = currencyDecimals(currency);
+  return { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+}
+
 function getLocaleForNumberFormat(numberFormat?: string): string {
   switch (numberFormat) {
     case "1.000,00":
@@ -134,7 +143,12 @@ export function formatCurrency(
 ): string {
   const locale = numberFormat ? getLocaleForNumberFormat(numberFormat) : numberLocale();
   try {
-    const currencyOptions: Intl.NumberFormatOptions = { style: "currency", currency, ...options };
+    const currencyOptions: Intl.NumberFormatOptions = {
+      style: "currency",
+      currency,
+      ...ownDigits(currency, options),
+      ...options,
+    };
     if (numberFormat) return new Intl.NumberFormat(locale, currencyOptions).format(amount);
     return formatWithMarks(screenFormatter(locale, currencyOptions), amount);
   } catch {
