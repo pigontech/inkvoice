@@ -685,7 +685,7 @@
     "emit_success": "E-Rechnung erstellt ({{format}})",
     "emit_with_issues": "E-Rechnung mit {{count}} Validierungsfehler(n) erstellt. Firmeneinstellungen prüfen.",
     "issues_title": "Vor dem Versand dieser E-Rechnung prüfen:",
-    "change_in_settings": "Ändern unter Einstellungen → {{tab}}",
+    "open_settings": "Einstellungen öffnen",
     "edit_customer": "Kunden bearbeiten",
     "issue": {
       "invoice_number": "Die Rechnungsnummer fehlt.",
@@ -2302,7 +2302,7 @@
     "test_environment_banner": "TEST-Umgebung: Dokumente werden NICHT im Live-PEPPOL-Netz gesendet.",
     "master_toggle_title": "PEPPOL-Netz",
     "master_toggle": "PEPPOL-Transport aktivieren",
-    "master_toggle_hint": "E-Rechnungen über das PEPPOL-Netz senden.",
+    "master_toggle_hint": "E-Rechnungen über das PEPPOL-Netz senden und die PEPPOL-ID eintragen, die jede PEPPOL-Datei braucht.",
     "master_toggle_label": "PEPPOL-Modul aktivieren",
     "connection_title": "Verbindung",
     "transport_label": "Transportanbieter",

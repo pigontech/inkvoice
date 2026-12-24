@@ -685,7 +685,7 @@
     "emit_success": "Factura electrónica generada ({{format}})",
     "emit_with_issues": "Factura electrónica generada con {{count}} error(es) de validación. Revise la configuración de la empresa.",
     "issues_title": "Revise antes de enviar esta factura electrónica:",
-    "change_in_settings": "Cambiar en Configuración → {{tab}}",
+    "open_settings": "Abrir la configuración",
     "edit_customer": "Editar el cliente",
     "issue": {
       "invoice_number": "El número de factura es obligatorio.",
@@ -2302,7 +2302,7 @@
     "test_environment_banner": "Entorno de PRUEBA: los documentos NO se envían a la red PEPPOL real.",
     "master_toggle_title": "Red PEPPOL",
     "master_toggle": "Activar transporte PEPPOL",
-    "master_toggle_hint": "Envíe facturas electrónicas por la red PEPPOL.",
+    "master_toggle_hint": "Envíe facturas electrónicas por la red PEPPOL e introduzca el ID de PEPPOL que necesita todo archivo PEPPOL.",
     "master_toggle_label": "Activar el módulo PEPPOL",
     "connection_title": "Conexión",
     "transport_label": "Proveedor de transporte",

@@ -28,8 +28,7 @@ export function EinvoiceIssueList({ issues, customerId, newTab, className }: Pro
       return { to: `/customers/${customerId}/edit`, label: t("einvoice.edit_customer") };
     }
     if (!settings) return null;
-    const tab = t(`settings.tab_${place}`);
-    return { to: `/settings/${place}`, label: t("einvoice.change_in_settings", { tab }) };
+    return { to: `/settings/${place}`, label: t("einvoice.open_settings") };
   };
 
   return (
