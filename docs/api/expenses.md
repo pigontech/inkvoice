@@ -51,7 +51,12 @@ On `PUT`, leaving `receipt_reference` out of the body keeps the stored value;
 an empty string clears it. Deleting an expense also deletes its receipt file.
 
 `amount` is the amount before tax and must be above 0: the chosen tax rate is
-added on top to give `tax_amount` and `total`. A billable expense
+added on top to give `tax_amount` and `total`. When you know what was paid, you
+can send it as `total`: if it is at most 0.01 away from `amount` plus tax, it is
+kept and `tax_amount` is the difference. 10.05 at 19 % is such a case, because
+8.44 gives 10.04 and 8.45 gives 10.06. A `total` that is further off is ignored.
+On `PUT`, an expense keeps its `tax_amount` and `total` as long as `amount` and
+the tax stay the same. A billable expense
 (`is_billable: 1`) needs a `customer_id`; without one the request fails with
 `400`. The CSV import applies the same amount rule.
 

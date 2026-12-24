@@ -102,6 +102,12 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
   const [taxDefs, setTaxDefs] = useState<any[]>([]);
   const noTaxDef = plainZeroTax(taxDefs);
   const [billedInvoiceId, setBilledInvoiceId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{
+    amount: number;
+    tax_id: string;
+    tax_rate: number;
+    total: number;
+  } | null>(null);
   const [suggestions, setSuggestions] = useState<{ categories: string[]; vendors: string[] }>({
     categories: [],
     vendors: [],
@@ -227,6 +233,8 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
       load.then((r) => {
         const d = r.data;
         setBilledInvoiceId(d.billed_invoice_id || null);
+        const { amount, tax_id, tax_rate, total } = d;
+        setSaved({ amount, tax_id: tax_id || "", tax_rate, total });
         setRecurring(d.recurring ?? null);
         const loaded = {
           vendor: d.vendor || "",
@@ -295,6 +303,7 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
         // The server works the amount out. A schedule has no distance, only an amount.
         ...(mileage && { amount: undefined, distance, distance_unit, distance_rate }),
         ...(!mileage && !schedule && { distance: null }),
+        ...(paid && { total: paid }),
         tax_id: form.tax_id || null,
         customer_id: form.customer_id || null,
       };
@@ -456,15 +465,26 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
   // The amount is before tax: the server adds the chosen rate on top, rounded
   // the same way here.
   const taxRate = taxDefs.find((td) => td.id === (form.tax_id || noTaxDef?.id))?.rate ?? 0;
+  const netOf = (rate: number) => round2((draft?.total ?? 0) / (1 + rate / 100));
+  /** What a draft says was paid, unless the amount was changed. The tax makes up for the rounding. */
+  const paid =
+    draft && !form.mileage && form.amount === netOf(taxRate) ? round2(draft.total) : undefined;
+  // An expense keeps the total it was saved with, too.
+  const kept =
+    saved?.amount === amount &&
+    saved.tax_id === form.tax_id &&
+    saved.tax_rate === taxRate &&
+    saved.total;
   const total =
     taxRate > 0 && amount > 0
-      ? formatCurrency(round2(amount + round2((amount * taxRate) / 100)), form.currency)
+      ? formatCurrency(
+          paid || kept || round2(amount + round2((amount * taxRate) / 100)),
+          form.currency,
+        )
       : null;
-  /** Picks a tax, and takes it out of what a draft says was paid, unless the amount was changed. */
+  /** Picks a tax, and takes it out of what a draft says was paid. */
   const pickTax = (taxId: string) => {
-    const netOf = (rate: number) => round2((draft?.total ?? 0) / (1 + rate / 100));
     const rate = taxDefs.find((td) => td.id === taxId)?.rate ?? 0;
-    const paid = draft && form.amount === netOf(taxRate);
     setForm({ ...form, tax_id: taxId, ...(paid && { amount: netOf(rate) }) });
   };
   const amountHint = total ? t("expenses.amount_hint_total", { total }) : t("expenses.amount_hint");

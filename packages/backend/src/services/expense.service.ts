@@ -61,6 +61,32 @@ export function deriveTotals(
 }
 
 /**
+ * The tax and total of an expense. For some totals with the tax in them no net
+ * amount gives exactly that total (10.05 at 19 %), so a `total` that is at most
+ * a cent beside amount plus tax is what was paid, and the tax is the rest. A
+ * client that doesn't send it keeps what is stored until it changes the amount
+ * or the tax.
+ */
+function taxAndTotal(
+  data: Partial<Expense>,
+  amount: number,
+  existing?: Expense,
+): ReturnType<typeof deriveTotals> {
+  const worked = deriveTotals(amount, data.tax_id || null);
+  const paid = data.total === undefined ? null : round2(data.total);
+  if (paid !== null && worked.tax_rate > 0 && paid >= amount) {
+    if (Math.abs(round2(paid - worked.total)) <= 0.01) {
+      return { ...worked, tax_amount: round2(paid - amount), total: paid };
+    }
+  }
+  const sameTax = existing?.tax_id === worked.tax_id && existing.tax_rate === worked.tax_rate;
+  if (existing && sameTax && existing.amount === amount) {
+    return { ...worked, tax_amount: existing.tax_amount, total: existing.total };
+  }
+  return worked;
+}
+
+/**
  * What a new mileage expense starts with. The rate of Settings, if there is one,
  * is in the business currency.
  */
@@ -333,7 +359,7 @@ export function createExpense(data: Partial<Expense>): Expense {
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
   const { amount, distance, distance_unit, distance_rate } = amountAndMileage(data);
-  const { tax_id, tax_rate, tax_amount, total } = deriveTotals(amount, data.tax_id || null);
+  const { tax_id, tax_rate, tax_amount, total } = taxAndTotal(data, amount);
   const currency = data.currency || newDocumentCurrency();
 
   db.run(
@@ -383,7 +409,7 @@ export function updateExpense(id: string, data: Partial<Expense>): Expense | nul
   const currency = data.currency || existing.currency;
 
   const { amount, distance, distance_unit, distance_rate } = amountAndMileage(data, existing);
-  const { tax_id, tax_rate, tax_amount, total } = deriveTotals(amount, data.tax_id || null);
+  const { tax_id, tax_rate, tax_amount, total } = taxAndTotal(data, amount, existing);
 
   db.run(
     `UPDATE expenses SET vendor = ?, category = ?, description = ?, expense_date = ?, amount = ?,

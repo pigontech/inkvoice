@@ -5,8 +5,10 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { createExpense } from "../services/expense.service";
 import { buildInvoiceContext } from "../services/pdf.service";
 import { runRecurringExpense } from "../services/recurring-expense.service";
+import { round2 } from "../utils/currency";
 import { resetEnvCache } from "../utils/env";
 import { sniffUploadType } from "../utils/uploaded-file";
 import { buildXmlInvoiceData } from "../xml/build-data";
@@ -376,6 +378,57 @@ describe("Expense rules and suggestions", () => {
       is_billable: 1,
     });
     expect(res.status).toBe(400);
+  });
+
+  test("what was paid is kept to the cent, also through later edits", async () => {
+    const vat = getDb()
+      .query("INSERT INTO tax_definitions (name, rate) VALUES ('MwSt.', 19) RETURNING id")
+      .get() as { id: string };
+    const bill = { vendor: "Fuel", expense_date: "2026-05-01", amount: 8.45, tax_id: vat.id };
+    const send = async (method: string, path: string, body: object) => {
+      const res = await authed(`/api/v1/expenses${path}`, { method, body: JSON.stringify(body) });
+      expect(res.ok).toBe(true);
+      const { id, amount, tax_amount, total } = ((await res.json()) as any).data;
+      return { id, sum: [amount, tax_amount, total] };
+    };
+    const worked = [8.45, 1.61, 10.06];
+    const paid = [8.45, 1.6, 10.05];
+    // Without it, further off, no number, or for an expense without a tax: as ever.
+    for (const total of [undefined, 10.04, 12, -10.06, "10.05", null]) {
+      expect((await send("POST", "", { ...bill, total })).sum).toEqual(worked);
+    }
+    const untaxed = await send("POST", "", { ...bill, tax_id: null, total: 8.46 });
+    expect(untaxed.sum).toEqual([8.45, 0, 8.45]);
+
+    const { id, sum } = await send("POST", "", { ...bill, total: 10.05 });
+    expect(sum).toEqual(paid);
+    const put = async (body: object) => (await send("PUT", `/${id}`, { ...bill, ...body })).sum;
+    expect(await put({ notes: "Sent by the app, which knows no total" })).toEqual(paid);
+    expect(await put({ total: 12 })).toEqual(paid);
+    expect(await put({ amount: 100 })).toEqual([100, 19, 119]);
+    expect(await put({})).toEqual(worked);
+    expect(await put({ total: 10.05 })).toEqual(paid);
+    expect(await put({ tax_id: null })).toEqual([8.45, 0, 8.45]);
+    // Another rate for the same tax is another tax.
+    await put({ total: 10.05 });
+    getDb().run("UPDATE tax_definitions SET rate = 20 WHERE id = ?", [vat.id]);
+    expect(await put({})).toEqual([8.45, 1.69, 10.14]);
+  });
+
+  test("every total up to 300 comes out as it was paid", () => {
+    for (const rate of [5.5, 7, 8.1, 19, 20, 21]) {
+      const { id: tax_id } = getDb()
+        .query("INSERT INTO tax_definitions (name, rate) VALUES ('Any', ?) RETURNING id")
+        .get(rate) as { id: string };
+      getDb().run("BEGIN");
+      for (let cents = 1; cents <= 30_000; cents += 7) {
+        const total = cents / 100;
+        const amount = round2(total / (1 + rate / 100));
+        const made = createExpense({ expense_date: "2026-05-01", amount, tax_id, total });
+        expect([made.total, round2(made.amount + made.tax_amount)]).toEqual([total, total]);
+      }
+      getDb().run("ROLLBACK");
+    }
   });
 
   test("suggests categories and vendors used before, most used first, one per spelling", async () => {

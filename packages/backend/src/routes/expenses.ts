@@ -242,6 +242,8 @@ const expenseSchema = expenseFields
   .extend({
     // Not needed with a distance: the server works it out.
     amount: expenseFields.shape.amount.optional(),
+    // Only a hint, see taxAndTotal(): one that doesn't fit has never been an error.
+    total: z.number().optional().catch(undefined),
     distance: z.number().positive().max(1_000_000).nullish(),
     distance_unit: z.enum(DISTANCE_UNITS).nullish(),
     distance_rate: z.number().positive().nullish(),
