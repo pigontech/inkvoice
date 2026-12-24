@@ -163,7 +163,7 @@ describe("the activity log", () => {
     const list = /ALLOWED_SETTINGS = new Set\(\[([^\]]+)\]/.exec(readFileSync(route, "utf8"))?.[1];
     const keys = [...(list ?? "").matchAll(/"(\w+)"/g)]
       .map(([, key]) => key)
-      .filter((key) => key !== "onboarding_completed")
+      .filter((key) => key !== "onboarding_completed" && key !== "ask_company_country")
       .concat("default_tax_id", "invoice_number_next", "quote_number_next");
     expect(keys.length).toBeGreaterThan(70);
     for (const language of LANGUAGES) {

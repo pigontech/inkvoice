@@ -1346,7 +1346,7 @@
     "onboarding_example": "Por ejemplo, {{example}}",
     "onboarding_tax_number_hint": "De su oficina tributaria. Las facturas lo necesitan si no tiene NIF-IVA.",
     "onboarding_tax_title": "Impuestos y moneda",
-    "onboarding_tax_hint": "¿Añade impuestos a sus precios? Solo se crea lo que elija.",
+    "onboarding_tax_hint": "¿Cobra impuestos sobre sus precios? Solo se crea lo que elija.",
     "onboarding_tax_word": "impuestos",
     "onboarding_tax_yes": "Cobro {{tax}}",
     "onboarding_tax_no": "No cobro {{tax}}",
