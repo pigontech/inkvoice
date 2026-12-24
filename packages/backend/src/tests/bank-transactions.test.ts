@@ -150,6 +150,15 @@ describe("reading a file", () => {
     expect(list("first file")).toHaveLength(1);
   });
 
+  test("a file that leaves no line is remembered only by how it was read", () => {
+    const file = new TextEncoder().encode("Tag;Wer;Wofür;Summe\n2026-10-03;Rent Ltd;rent;-9.00");
+    const files = listFiles().length;
+    expect(read(file, { name: "private.csv" })).toMatchObject({ outgoing: 1 });
+    expect(listFiles()).toHaveLength(files);
+    expect(getDb().query("SELECT 1 FROM bank_files WHERE name = 'private.csv'").get()).toBeNull();
+    expect(lookAtFile(file).csv).toMatchObject({ remembered: true });
+  });
+
   test("the same file, and one that overlaps with other balances, add nothing twice", () => {
     const known: Row = ["2026-10-04", "Ada", "overlap one", "10.00", "100.00"];
     const twin: Row = ["2026-10-04", "Ada", "twin", "20.00", "120.00"];

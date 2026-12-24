@@ -148,6 +148,7 @@ as long as the tax law of your country asks. The name, account number and text o
 line are deleted 90 days after you book or ignore it, or 12 months after the upload
 if it is still open. Only the first and last characters of an account number are
 stored. Deleting a file takes its lines out of the list; payments and expenses stay.
+A payment keeps the text as its reference, and an expense the name and the text.
 On your own server you are responsible for this data, and your backups keep it
 longer.
 

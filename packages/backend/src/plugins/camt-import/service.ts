@@ -244,8 +244,12 @@ function forgetEmptyFile(fileId: string, signature: string | null, layout: CsvLa
          ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       )
       .get(signature, fileId) as { id: string } | null;
-    // The only one that remembers it.
-    if (!earlier) return;
+    // The only one that remembers it. No list shows it, so nobody could delete
+    // the name and the account it came from.
+    if (!earlier) {
+      db.run("UPDATE bank_files SET name = '', account = NULL WHERE id = ?", [fileId]);
+      return;
+    }
     db.run("UPDATE bank_files SET layout = ? WHERE id = ?", [JSON.stringify(layout), earlier.id]);
   }
   db.run("DELETE FROM bank_files WHERE id = ?", [fileId]);
