@@ -1,6 +1,14 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readdirSync, rmSync, statSync, unlinkSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
@@ -2214,23 +2222,38 @@ function backupDatabase(version: number): void {
     return;
   }
 
+  const dir = dirname(dbPath);
+  const backupPrefix = `${basename(dbPath)}.backup-`;
   const suffix = `-schema-${version}`;
   const backupPath = `${dbPath}.backup-${new Date().toISOString().slice(0, 10)}${suffix}`;
-  // After a crash the newest changes are still in the -wal file, so they move
-  // into the main one before it is copied. That takes no time after a normal
-  // stop. Something else reading the database keeps them where they are.
-  const checkpoint = getDb().query("PRAGMA wal_checkpoint(TRUNCATE)").get() as { busy: number };
-  if (checkpoint.busy) {
-    rmSync(backupPath, { force: true });
-    getDb().exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}'`);
-  } else {
-    copyFileSync(dbPath, backupPath);
+  // It gets its name when it is complete, so that no cut-off file ever has it.
+  const partPath = `${backupPath}.part`;
+  try {
+    // What a try that was killed has left, on any day.
+    for (const f of readdirSync(dir)) {
+      if (f.startsWith(backupPrefix) && f.endsWith(".part")) rmSync(join(dir, f));
+    }
+    // After a crash the newest changes are still in the -wal file, so they move
+    // into the main one before it is copied. That takes no time after a normal
+    // stop. Something else reading the database keeps them where they are.
+    const checkpoint = getDb().query("PRAGMA wal_checkpoint(TRUNCATE)").get() as { busy: number };
+    if (checkpoint.busy) {
+      getDb().exec(`VACUUM INTO '${partPath.replace(/'/g, "''")}'`);
+    } else {
+      copyFileSync(dbPath, partPath);
+    }
+    renameSync(partPath, backupPath);
+  } catch (err) {
+    // On a full disk the part that fitted takes the last of the space.
+    rmSync(partPath, { force: true });
+    const reason = err instanceof Error ? err.message : String(err);
+    const size = (statSync(dbPath).size / 1024 / 1024).toFixed(1);
+    logger.error(
+      `The copy of the database (${size} MB) from before the update could not be written, so the update did not start and nothing was changed: ${reason}`,
+    );
+    throw err;
   }
   logger.info({ backupPath }, "Database backup created");
-
-  const dir = dirname(dbPath);
-  const dbName = basename(dbPath);
-  const backupPrefix = `${dbName}.backup-`;
 
   const older = readdirSync(dir)
     .filter((f) => f.startsWith(backupPrefix))

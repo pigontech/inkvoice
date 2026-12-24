@@ -201,4 +201,4 @@ docker compose pull
 docker compose up -d
 ```
 
-Database migrations run automatically on startup. Before they change the database, the app puts a copy of it into the data folder, `invoice.db.backup-<date>-schema-<number>`, and keeps the last five. If an update goes wrong and you have no backup of your own, stop the app, move `invoice.db`, `invoice.db-wal` and `invoice.db-shm` out of the data folder, copy that file there as `invoice.db`, and start the version you had before.
+Database migrations run automatically on startup. Before they change the database, the app puts a copy of it into the data folder, `invoice.db.backup-<date>-schema-<number>`, and keeps the last five. The copy needs as much free space as the database. If an update goes wrong and you have no backup of your own, stop the app, move `invoice.db`, `invoice.db-wal` and `invoice.db-shm` out of the data folder, copy that file there as `invoice.db`, and start the version you had before.

@@ -1,6 +1,14 @@
 import { Database } from "bun:sqlite";
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dbStorage } from "../database/connection";
@@ -10,6 +18,7 @@ import {
   setMigrationBackupsEnabled,
 } from "../database/migrations";
 import { resetEnvCache } from "../utils/env";
+import { logger } from "../utils/logger";
 
 let dir: string;
 let dbPath: string;
@@ -125,4 +134,61 @@ test("five copies are kept, whatever they are called", () => {
   start();
   expect(copiesInFolder()).toHaveLength(5);
   expect(copiesInFolder().filter((f) => f.includes("-schema-"))).toHaveLength(1);
+});
+
+test("a copy that can't be written leaves nothing behind, and the update doesn't start", () => {
+  const older = `${dbPath}.backup-2026-01-01-schema-40`;
+  writeFileSync(older, "an older copy");
+  // A folder has the name of today's copy, and of tomorrow's in case it is midnight.
+  const before = LATEST_MIGRATION_VERSION - 1;
+  for (const later of [0, 86_400_000]) {
+    const day = new Date(Date.now() + later).toISOString().slice(0, 10);
+    mkdirSync(join(`${dbPath}.backup-${day}-schema-${before}`, "in-use"), { recursive: true });
+  }
+  const copies = copiesInFolder();
+  const error = spyOn(logger, "error").mockImplementation(() => {});
+  const reader = new Database(dbPath);
+  try {
+    // Copied as a file, and by SQLite while something else reads the database.
+    for (const busy of [false, true]) {
+      if (busy) {
+        reader.exec("BEGIN");
+        reader.query("SELECT COUNT(*) FROM customers").get();
+        db.exec("INSERT INTO customers (name) VALUES ('Late')");
+      }
+      let reason = "";
+      try {
+        start();
+      } catch (err) {
+        reason = (err as Error).message;
+      }
+      expect(reason).toMatch(/director/i);
+      expect(error.mock.lastCall?.[0]).toMatch(
+        /^The copy of the database \(\d+\.\d MB\) .*nothing was changed: /,
+      );
+      expect(error.mock.lastCall?.[0]).toEndWith(reason);
+      expect(copiesInFolder()).toEqual(copies);
+      expect(readFileSync(older, "utf8")).toBe("an older copy");
+      expect(db.query("SELECT MAX(version) v FROM schema_migrations").get()).toEqual({ v: before });
+    }
+    expect(error).toHaveBeenCalledTimes(2);
+  } finally {
+    reader.close();
+    error.mockRestore();
+  }
+});
+
+test("what a killed try has left goes away and is no copy", () => {
+  for (let i = 1; i < 7; i++) {
+    writeFileSync(
+      `${dbPath}.backup-2026-01-0${i}-schema-${LATEST_MIGRATION_VERSION - 1}.part`,
+      "cut",
+    );
+  }
+  const older = `${dbPath}.backup-2025-12-01-schema-40`;
+  writeFileSync(older, "an older copy");
+  start();
+  expect(copiesInFolder()).toHaveLength(2);
+  expect(copiesInFolder().some((f) => f.endsWith(".part"))).toBe(false);
+  expect(readFileSync(older, "utf8")).toBe("an older copy");
 });
