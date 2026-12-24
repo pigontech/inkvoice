@@ -7,6 +7,7 @@
     "start": "bun --env-file=../../.env --env-file=.env --env-file=.env.local run src/index.ts",
     "backup": "bun --env-file=../../.env --env-file=.env --env-file=.env.local run src/scripts/backup.ts",
     "two-factor:disable": "bun --env-file=../../.env --env-file=.env --env-file=.env.local run src/scripts/disable-two-factor.ts",
+    "stripe:missed": "bun --env-file=../../.env --env-file=.env --env-file=.env.local run src/scripts/stripe-missed.ts",
     "db:reset": "bun --env-file=../../.env --env-file=.env --env-file=.env.local run ../../scripts/db-reset.ts",
     "test": "bun test --timeout 30000"
   },

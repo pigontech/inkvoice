@@ -239,7 +239,7 @@ export function recordGatewayPayment(
 }
 
 /** Whether the invoice has a payment with this reference. It can have each only once. */
-function hasReference(invoiceId: string, reference: string): boolean {
+export function hasReference(invoiceId: string, reference: string): boolean {
   return !!getDb()
     .query("SELECT 1 FROM payments WHERE invoice_id = ? AND reference = ? LIMIT 1")
     .get(invoiceId, reference);
@@ -250,7 +250,7 @@ function hasReference(invoiceId: string, reference: string): boolean {
  * message of the gateway may be about the same money. Stripe's own payments
  * don't count: each of them is money of its own.
  */
-function enteredSince(invoiceId: string, time: number): boolean {
+export function enteredSince(invoiceId: string, time: number): boolean {
   return !!getDb()
     .query(
       `SELECT 1 FROM payments WHERE invoice_id = ? AND created_at > datetime(?, 'unixepoch')

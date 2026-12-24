@@ -41,6 +41,20 @@ Inkvoice learns of a payment only from the webhook. After the first one, open yo
 
 If you recorded such a payment by hand in the meantime, Inkvoice doesn't book it a second time when it is more than what is still open. **Activity** then has the entry "Online payment could not be recorded". Look at each of these: the customer may have paid twice, for example by bank transfer after a reminder, or paid an invoice that you voided since.
 
+### Payments That Are Missing
+
+Stripe sends nothing while an endpoint is off, so a payment can be missing without a failed message. This lists what customers paid on Stripe's page and Inkvoice has no payment for, with the day, the amount, the invoice and what is open on it now. It works while the app runs and changes nothing:
+
+```bash
+docker exec --user bun inkvoice bun run packages/backend/src/scripts/stripe-missed.ts
+```
+
+Add `--record` at the end to record them, each on the day the customer paid. It sends no emails and no webhooks, and **Activity** has an entry for each. A payment stays in the list and is not recorded when less than its amount is open on the invoice, for example because you recorded it by hand, when the invoice is voided or in the trash, or when you refunded it in Stripe. A late fee that was added after the customer paid stays open, and the list names it.
+
+It also asks Stripe about bank debits that have been processing for more than a week. With `--record`, one that went through is recorded, and one that failed is taken off its invoice so that the customer can pay again.
+
+`inkvoice` is the name of the container, which `docker ps` shows. Without Docker, run `bun run stripe:missed` or `bun run stripe:missed --record` in the Inkvoice folder. It reads the same `.env` as the app. A restricted Stripe key needs read access to Checkout Sessions, PaymentIntents and Charges.
+
 ## PayPal
 
 ### 1. Create a PayPal App
