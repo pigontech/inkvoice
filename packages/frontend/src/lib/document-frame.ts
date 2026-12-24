@@ -50,10 +50,10 @@ function markFixedParts(doc: Document) {
 }
 
 /**
- * Makes the document in a frame as wide as the frame. On a phone the parts of
- * the sheet go below each other and the margins shrink. What is still too wide
- * then, or on a tablet, is scaled down. Only the frame changes: a print or a
- * PDF is made from the document itself.
+ * Makes the document in a frame as wide as the frame, and with `grow` the frame
+ * as high as the document. On a phone the parts of the sheet go below each other
+ * and the margins shrink. What is still too wide then, or on a tablet, is scaled
+ * down. Only the frame changes: a print or a PDF is made from the document itself.
  */
 export function fitDocument(frame: HTMLIFrameElement, grow: boolean) {
   const doc = frame.contentDocument;
@@ -62,7 +62,14 @@ export function fitDocument(frame: HTMLIFrameElement, grow: boolean) {
   for (const el of doc.querySelectorAll<HTMLElement>("[data-fit]")) delete el.dataset.fit;
   doc.body.style.removeProperty("transform");
   doc.body.style.removeProperty("width");
+  // The document is measured in a frame of the least height, as one that fills
+  // its frame would never get smaller. The page keeps its height meanwhile.
+  const before = frame.offsetHeight;
   frame.style.removeProperty("height");
+  frame.style.removeProperty("min-height");
+  frame.style.marginBottom = `${before - frame.offsetHeight}px`;
+  // Nor is there a scrollbar in it once it has its height.
+  if (grow) doc.documentElement.style.overflow = "hidden";
 
   const phone = frame.clientWidth < PHONE;
   const style = doc.createElement("style");
@@ -87,15 +94,27 @@ export function fitDocument(frame: HTMLIFrameElement, grow: boolean) {
     style.textContent += "td, th { white-space: normal !important; }";
   }
   const needed = doc.documentElement.scrollWidth;
-  if (needed > width + 1) {
+  const scale = needed > width + 1 ? width / needed : 1;
+  if (scale < 1) {
     style.textContent += `
       html { overflow-x: hidden; }
-      body { width: ${needed}px !important; transform: scale(${width / needed}); transform-origin: 0 0; }`;
+      body { width: ${needed}px !important; transform-origin: 0 0; }`;
     doc.head.append(style);
   }
-  if (phone && grow) {
-    const { bottom } = doc.body.getBoundingClientRect();
-    frame.style.height = `${Math.ceil(bottom + doc.documentElement.scrollTop) + 1}px`;
-    frame.style.minHeight = "0";
+  const full = doc.documentElement.scrollHeight;
+  const height = full * scale;
+  if (scale < 1) {
+    // What is scaled down still takes its full height, and would end in a gap.
+    style.textContent += `
+      body { transform: scale(${scale}); margin-bottom: ${height - full}px !important; }`;
   }
+  if (grow) {
+    const { bottom } = doc.body.getBoundingClientRect();
+    // A short document on a phone leaves no gap below it.
+    const end = phone ? bottom + doc.documentElement.scrollTop : height;
+    frame.style.height = `${Math.ceil(end) + 1}px`;
+    if (phone) frame.style.minHeight = "0";
+  }
+  doc.documentElement.style.removeProperty("overflow");
+  frame.style.removeProperty("margin-bottom");
 }

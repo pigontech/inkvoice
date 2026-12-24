@@ -202,8 +202,7 @@ export default function PublicInvoice() {
       <DocumentFrame
         grow
         html={html}
-        className="w-full border-0"
-        style={{ minHeight: "900px" }}
+        className="min-h-[900px] w-full border-0"
         title={t(isCreditNote ? "public.credit_note" : "public.invoice")}
       />
       <CustomerFiles

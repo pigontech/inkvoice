@@ -199,8 +199,7 @@ export default function PublicQuote() {
       <DocumentFrame
         grow
         html={page.html}
-        className="w-full border-0"
-        style={{ minHeight: "900px" }}
+        className="min-h-[900px] w-full border-0"
         title={t("public.quote")}
       />
       {canDecide && options.length > 0 && (
