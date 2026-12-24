@@ -10,6 +10,7 @@ import {
   createQuote,
   listQuoteInstalments,
 } from "../services/quote.service";
+import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-quote-instalments.db";
@@ -134,6 +135,19 @@ describe("quote to instalment invoices", () => {
     // 33.33 + 33.32 + 33.34, on the quote's own line.
     const last = getInvoice(res.data.invoices[2].id)!;
     expect(last.items.map((it) => it.line_total)).toEqual([33.34]);
+  });
+
+  test("each instalment gets the default notes when the quote has none", () => {
+    updateSettings({ default_notes: "No VAT, small business" });
+    const customer = createCustomer({ name: "Zeta" });
+    const quote = makeQuote(customer.id, [{ unit_price: 100 }]);
+    const half = { value: 50, unit: "percent" as const, due_offset_days: 0 };
+    const res = convertQuoteToInvoices(quote.id, [half, half]);
+    updateSettings({ default_notes: "" });
+    if (!res.success) throw new Error(res.error);
+    for (const { id } of res.data.invoices) {
+      expect(getInvoice(id)!.notes).toBe("No VAT, small business");
+    }
   });
 
   test("rejects instalments that do not total 100%", () => {

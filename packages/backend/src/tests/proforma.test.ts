@@ -512,6 +512,15 @@ describe("made from a quote", () => {
     expect(res.json.success).toBe(false);
   });
 
+  test("an invoice gets the default notes where the document has none", () => {
+    updateSettings({ default_notes: "No VAT, small business" });
+    expect(invoiced(newQuote()).notes).toBe("No VAT, small business");
+    expect(invoiced(newProforma({ notes: " " })).notes).toBe("No VAT, small business");
+    expect(invoiced(newProforma({ notes: "Thank you" })).notes).toBe("Thank you");
+    updateSettings({ default_notes: "" });
+    expect(invoiced(newProforma()).notes).toBeNull();
+  });
+
   test("deleting the invoice for good opens both again", () => {
     const quote = newQuote();
     const proforma = madeFrom(quote);

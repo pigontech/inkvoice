@@ -122,6 +122,8 @@ Once a quote is accepted, click **Convert to invoice**. A dialog offers two mode
 - **Single invoice** — creates one draft invoice with the same customer, line items, and totals. The quote is linked to the resulting invoice for traceability. The invoice starts with your default payment terms and their due date.
 - **Split into instalments** — creates several draft invoices that add up to the quote total (e.g. a deposit plus staged payments).
 
+The notes of the quote go onto its invoices. A quote without notes gives them your default notes for invoices, so a sentence about your taxes in those is on them too.
+
 A quote from version 0.7.1 or older keeps its amounts, but its invoices round the tax once per tax rate ([Tax rounding](/api/invoices#tax-rounding)). The single invoice, or the instalments together, can then be a few cents away from the quote.
 
 ## Instalments
@@ -173,11 +175,10 @@ one only for something the customer has ordered.
 Turn the pro forma into an invoice: **Convert to invoice** makes one draft invoice for the full
 total. The quote it was made from counts as converted too, so the same work is not billed twice.
 
-Complete the draft before you choose **Mark sent**, because an invoice can't be edited after that. Your
-default notes are not in it, so add what has to be there, such as the sentence of a small business that
-charges no tax. If you deliver later, enter the expected service date or period. **Mark sent** gives the
-invoice its number. Record the payment with the day it came, and then send the invoice with **Send** under
-**More actions**, so that it shows the payment.
+Complete the draft before you choose **Mark sent**, because an invoice can't be edited after that. If you
+deliver later, enter the expected service date or period. **Mark sent** gives the invoice its number.
+Record the payment with the day it came, and then send the invoice with **Send** under **More actions**, so
+that it shows the payment.
 
 In the EU, the UK and Switzerland do that right away. Tax is usually due there as soon as you are paid,
 also when you deliver later, and a business customer in the EU or the UK needs an invoice for the payment,

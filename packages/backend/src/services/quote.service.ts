@@ -844,6 +844,11 @@ function notConvertible(quote: QuoteWithItems): string | null {
   return null;
 }
 
+/** The notes of an invoice made from a quote: the quote's, or else those of a new invoice. */
+function invoiceNotes(quote: QuoteWithItems): string | null {
+  return quote.notes?.trim() ? quote.notes : getSetting("default_notes") || null;
+}
+
 export function convertToInvoice(
   quoteId: string,
 ):
@@ -871,7 +876,7 @@ export function convertToInvoice(
       service_date: existing.service_date,
       service_period_start: existing.service_period_start,
       service_period_end: existing.service_period_end,
-      notes: existing.notes,
+      notes: invoiceNotes(existing),
       currency: existing.currency,
       locale: existing.locale,
       discount_type: existing.discount_type,
@@ -1141,7 +1146,7 @@ export function convertQuoteToInvoices(
         service_date: existing.service_date,
         service_period_start: existing.service_period_start,
         service_period_end: existing.service_period_end,
-        notes: existing.notes,
+        notes: invoiceNotes(existing),
         currency: existing.currency,
         locale: existing.locale,
         discount_type: existing.discount_type,
