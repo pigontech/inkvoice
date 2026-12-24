@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { inflateSync } from "node:zlib";
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, type PDFRawStream } from "pdf-lib";
 import { buildEinvoicePdf, discountText } from "../services/einvoice-pdf.service";
 import { refusalIssue, validateEinvoice } from "../services/einvoice-validator.service";
 import { round2 } from "../utils/currency";
@@ -11,6 +10,7 @@ import { UblPeppolProfile } from "../xml/profiles/ubl-peppol";
 import { XRechnungProfile } from "../xml/profiles/xrechnung";
 import type { XmlEarlyPayment, XmlInvoiceData, XmlLineItem } from "../xml/types";
 import { paymentTerms, ublNote, ublPaymentTerms } from "../xml/ubl-text";
+import { pdfTextRuns } from "./fixtures/pdf-text";
 
 // Unit tests for the EN 16931 layer behind XRechnung and ZUGFeRD. The full
 // check against the official KoSIT validator runs in CI
@@ -37,6 +37,7 @@ function invoice(over: Partial<XmlInvoiceData> = {}): XmlInvoiceData {
     issue_date: "2026-11-02",
     due_date: "2026-11-16",
     currency: "EUR",
+    language: "de",
     locale: "de",
     type: "invoice",
     notes: null,
@@ -915,7 +916,7 @@ describe("hybrid PDF", () => {
     expect(runs.slice(from, from + 6)).toEqual([
       "Gesamtbetrag",
       "119,00 €",
-      "Bereits beglichen",
+      "Bezahlter Betrag",
       "- 40,00 €",
       "Offener Betrag",
       "79,00 €",
@@ -945,81 +946,6 @@ describe("hybrid PDF", () => {
 test("control characters XML does not allow are left out", () => {
   expect(esc("a\u000bb\u0000 & c\td\ne\uffff")).toBe("ab &amp; c\td\ne");
 });
-
-function inflateStream(stream: PDFRawStream): string {
-  const filter = stream.dict.lookup(PDFName.of("Filter"));
-  const bytes =
-    filter === PDFName.of("FlateDecode") ? inflateSync(stream.contents) : stream.contents;
-  return new TextDecoder("latin1").decode(bytes);
-}
-
-/** Decodes every `Tj` text run on a page using the embedded font's ToUnicode CMap. */
-async function pdfTextRuns(pdfBytes: Uint8Array, pageIndex = 0): Promise<string[]> {
-  const pdf = await PDFDocument.load(pdfBytes, { updateMetadata: false });
-  const page = pdf.getPages()[pageIndex];
-  const resources = page.node.lookup(PDFName.of("Resources"), PDFDict);
-  const fonts = resources.lookup(PDFName.of("Font"), PDFDict);
-  const glyphToChar = new Map<number, string>();
-
-  for (const [, ref] of fonts.entries()) {
-    const fontDict = pdf.context.lookup(ref, PDFDict);
-    const toUnicode = fontDict.lookup(PDFName.of("ToUnicode"));
-    if (!(toUnicode instanceof PDFRawStream)) continue;
-    const cmap = inflateStream(toUnicode);
-    for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
-      for (const m of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
-        const cps: number[] = [];
-        for (let i = 0; i < m[2].length; i += 4) {
-          cps.push(Number.parseInt(m[2].slice(i, i + 4), 16));
-        }
-        glyphToChar.set(Number.parseInt(m[1], 16), String.fromCodePoint(...cps));
-      }
-    }
-    for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
-      for (const m of block[1].matchAll(
-        /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g,
-      )) {
-        const start = Number.parseInt(m[1], 16);
-        const end = Number.parseInt(m[2], 16);
-        let target = Number.parseInt(m[3], 16);
-        for (let g = start; g <= end; g++, target++) {
-          glyphToChar.set(g, String.fromCodePoint(target));
-        }
-      }
-    }
-  }
-
-  const contentsEntry = page.node.get(PDFName.of("Contents"));
-  const streams: PDFRawStream[] = [];
-  if (contentsEntry instanceof PDFRef) {
-    const looked = pdf.context.lookup(contentsEntry);
-    if (looked instanceof PDFRawStream) streams.push(looked);
-    else if (looked instanceof PDFArray) {
-      for (let i = 0; i < looked.size(); i++) {
-        const s = looked.lookup(i);
-        if (s instanceof PDFRawStream) streams.push(s);
-      }
-    }
-  } else if (contentsEntry instanceof PDFArray) {
-    for (let i = 0; i < contentsEntry.size(); i++) {
-      const s = contentsEntry.lookup(i);
-      if (s instanceof PDFRawStream) streams.push(s);
-    }
-  }
-
-  const content = streams.map(inflateStream).join("\n");
-  const runs: string[] = [];
-  for (const m of content.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) {
-    const hex = m[1];
-    let decoded = "";
-    for (let i = 0; i < hex.length; i += 4) {
-      const gid = Number.parseInt(hex.slice(i, i + 4), 16);
-      decoded += glyphToChar.get(gid) ?? "";
-    }
-    runs.push(decoded);
-  }
-  return runs;
-}
 
 describe("the customer's receiver ID", () => {
   const to = (over: Partial<XmlInvoiceData["customer"]>) =>

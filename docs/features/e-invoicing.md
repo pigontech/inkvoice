@@ -30,7 +30,7 @@ Resolution order per invoice: **customer format → business setting → ZUGFeRD
 ZUGFeRD into XRechnung.
 
 Set up a [PDF renderer](/guide/configuration#pdf-attachments): then the PDF is your invoice
-template in the language of the document. Without one it is a plain layout with German words.
+template in the language of the document. Without one it is a plain layout, in the same language.
 
 ## Company requirements
 

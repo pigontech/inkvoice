@@ -25,6 +25,7 @@ function invoice(
     issue_date: "2026-12-01",
     due_date: "2026-12-31",
     currency: "EUR",
+    language: "en",
     locale: "en",
     type: "invoice",
     notes: null,

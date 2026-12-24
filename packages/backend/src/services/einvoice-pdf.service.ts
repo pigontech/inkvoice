@@ -22,9 +22,9 @@ import {
 import { formatCurrency, formatQuantity } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { formatUnitPrice } from "../utils/unit-price";
-import { percent, smallBusinessNote } from "../xml/en16931";
 import type { XmlInvoiceData, XmlOtherLine } from "../xml/types";
 import { isSubtotalText } from "./document-words";
+import { type EinvoicePdfWords, einvoicePdfWords } from "./einvoice-pdf-words";
 import { printedFrenchNotes } from "./french-notes";
 
 // Lightweight A4 renderer for the ZUGFeRD hybrid PDF. It embeds the Factur-X
@@ -60,7 +60,8 @@ const WIDTH = PAGE_W - MARGIN * 2; // 495
 const TABLE_X = MARGIN;
 const TABLE_W = WIDTH;
 const RIGHT = PAGE_W - MARGIN; // right margin, 545
-const META_LABEL_X = RIGHT - 170;
+/** The least the numbers and dates at the right take, more when a label is long. */
+const META_W = 170;
 /** The lowest baseline of the content: below it sits the footer. */
 const BOTTOM = 54;
 
@@ -75,7 +76,9 @@ const COL_DESC = 30;
 const COL_QTY = 315;
 const COL_PRICE = 405;
 const COL_TOTAL = TABLE_W;
+// The labels of the totals start here, or further left when they are long.
 const TOTALS_LABEL = 285;
+const TOTALS_LABEL_MIN = 185;
 
 interface EinvoicePdfInput {
   data: XmlInvoiceData;
@@ -95,6 +98,7 @@ interface EinvoicePdfResult {
 export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<EinvoicePdfResult> {
   const { data, facturXml } = input;
   const isCredit = data.type === "credit_note";
+  const words = einvoicePdfWords(data);
   const currency = data.currency || "EUR";
   const localeOverride = normalizeEinvoiceLocale(data.locale);
   const numberFormat = data.number_format || undefined;
@@ -105,11 +109,9 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   // PDF/A compares the Info dictionary with the XMP metadata, so both get the
   // same values (dates to the second).
   const created = new Date(Math.floor(Date.now() / 1000) * 1000);
-  const title = `${isCredit ? "Rechnungskorrektur" : "Rechnung"} ${data.invoice_number}`;
-  const subject = `${isCredit ? "Credit note" : "Invoice"} ${data.invoice_number}`;
   const pdf = await PDFDocument.create({ updateMetadata: false });
-  pdf.setTitle(title);
-  pdf.setSubject(subject);
+  pdf.setTitle(words.file.title);
+  pdf.setSubject(words.file.subject);
   pdf.setCreator("Inkvoice");
   pdf.setProducer("Inkvoice");
   pdf.setCreationDate(created);
@@ -126,96 +128,133 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     return PAGE_H - MARGIN;
   };
 
-  let y = PAGE_H - MARGIN;
-
-  // ---------- Seller block (left) ----------
-  const kind = isCredit ? "RECHNUNGSKORREKTUR" : "RECHNUNG";
-  const kindSize = isCredit ? 13 : 18;
-  // A long company name goes on a second line before it runs into the title beside it.
-  const name = String(data.supplier.name || "").toUpperCase();
-  const nameWidth = WIDTH - font.widthOfTextAtSize(kind, kindSize) - 16;
-  const nameLines =
-    font.widthOfTextAtSize(name, 13) > nameWidth
-      ? wrapText(page, name, font, 13, nameWidth).split("\n")
-      : [name];
-  for (const line of nameLines) {
-    text(page, line, 13, MARGIN, y, font, INK, true);
-    y -= 17;
-  }
-  const structuredAddr = [
-    data.supplier.street?.trim(),
-    [data.supplier.postal_code?.trim(), data.supplier.city?.trim()].filter(Boolean).join(" "),
-  ].filter(Boolean);
-  const sellerAddr = [
-    ...(structuredAddr.length ? structuredAddr : [data.supplier.address?.trim()]),
-    data.supplier.country?.trim(),
-  ].filter((v): v is string => !!v);
-  if (sellerAddr.length) y = lines(page, sellerAddr.join("\n"), 10, MARGIN, y, font, INK, 13);
-  const contact = [
-    data.supplier.email && `E-Mail: ${data.supplier.email}`,
-    data.supplier.phone && `Telefon: ${data.supplier.phone}`,
-  ].filter(Boolean);
-  if (contact.length) y = lines(page, contact.join("\n"), 9, MARGIN, y, font, MUTED, 12);
-  const taxLines = [
-    data.supplier.tax_id && `USt-IdNr.: ${data.supplier.tax_id}`,
-    data.supplier.tax_number && `Steuernummer: ${data.supplier.tax_number}`,
-  ].filter(Boolean);
-  if (taxLines.length) y = lines(page, taxLines.join("\n"), 9, MARGIN, y, font, MUTED, 12);
-
   // ---------- Document meta (right) ----------
-  right(page, kind, kindSize, RIGHT, PAGE_H - MARGIN, font, INK, true);
   const meta: Array<[string, string]> = [
-    [isCredit ? "Beleg-Nr." : "Rechnungs-Nr.", data.invoice_number],
-    ["Datum", fdate(data.issue_date)],
+    [words.number, data.invoice_number],
+    [words.issue_date, fdate(data.issue_date)],
     ...(isCredit && data.preceding_invoice
       ? ([
-          ["Zur Rechnung", data.preceding_invoice.number],
+          [words.corrected_invoice, data.preceding_invoice.number],
           ...(data.preceding_invoice.issue_date
-            ? [["", `vom ${fdate(data.preceding_invoice.issue_date)}`]]
+            ? [["", words.dated(fdate(data.preceding_invoice.issue_date))]]
             : []),
         ] as Array<[string, string]>)
       : []),
     ...(data.due_date && !isCredit
-      ? [["Fällig am", fdate(data.due_date)] as [string, string]]
+      ? [[words.due_date, fdate(data.due_date)] as [string, string]]
       : []),
     ...(data.service_date
-      ? [["Leistungsdatum", fdate(data.service_date)] as [string, string]]
+      ? [[words.service_date, fdate(data.service_date)] as [string, string]]
       : []),
     // The period takes two rows: both dates on one row would run into the label.
     ...(data.service_period
       ? ([
-          ["Leistungszeitraum", fdate(data.service_period.start)],
-          ["", `bis ${fdate(data.service_period.end)}`],
+          [words.service_period, fdate(data.service_period.start)],
+          ["", words.until(fdate(data.service_period.end))],
         ] as Array<[string, string]>)
       : []),
-    ["Währung", currency.toUpperCase()],
+    words.currency,
   ];
-  let metaY = PAGE_H - MARGIN - 28;
-  for (const [label, value] of meta) {
-    if (label) text(page, label, 8, META_LABEL_X, metaY, font, MUTED);
-    right(page, value, 9, RIGHT, metaY, font, INK);
-    metaY -= 15;
+  const metaWidth = Math.min(
+    WIDTH / 2,
+    Math.max(
+      META_W,
+      ...meta.map(
+        ([label, value]) =>
+          font.widthOfTextAtSize(label, 8) + 12 + font.widthOfTextAtSize(value, 9),
+      ),
+    ),
+  );
+  const top = PAGE_H - MARGIN;
+  const titleSize = font.widthOfTextAtSize(words.title, 18) > META_W ? 13 : 18;
+  right(page, words.title, titleSize, RIGHT, top, font, INK, true);
+  let metaY = top - 28;
+  if (words.notice) {
+    metaY = top - 14;
+    for (const line of wrapText(words.notice, font, 7, metaWidth)) {
+      right(page, line, 7, RIGHT, metaY, font, MUTED);
+      metaY -= 9;
+    }
+    metaY -= 8;
   }
+  for (const [label, value] of meta) {
+    if (label) text(page, label, 8, RIGHT - metaWidth, metaY, font, MUTED);
+    // A number that is too long for the room beside its label goes below it.
+    const beside = metaWidth - font.widthOfTextAtSize(label, 8) - 6;
+    if (label && font.widthOfTextAtSize(value, 9) > beside) metaY -= 12;
+    for (const line of wrapText(value, font, 9, metaWidth)) {
+      if (line) right(page, line, 9, RIGHT, metaY, font, INK);
+      metaY -= 12;
+    }
+    metaY -= 3;
+  }
+
+  // ---------- Seller block (left) ----------
+  let y = top;
+  const sellerWidth = WIDTH - metaWidth - 16;
+  // A long company name goes on a second line before it runs into the title
+  // beside it. The third would be beside what is under the title.
+  const nameWidth = WIDTH - font.widthOfTextAtSize(words.title, titleSize) - 16;
+  let nameLines = wrapText(words.seller, font, 13, nameWidth);
+  if (nameLines.length > (words.notice ? 1 : 2)) {
+    nameLines = wrapText(words.seller, font, 13, Math.min(nameWidth, sellerWidth));
+  }
+  for (const line of nameLines) {
+    text(page, line, 13, MARGIN, y, font, INK, true);
+    y -= 17;
+  }
+  const { supplier, customer } = data;
+  const seller = (rows: Array<string | null | undefined | false>, size: number, height: number) => {
+    for (const row of rows) {
+      if (!row) continue;
+      for (const line of wrapText(row, font, size, sellerWidth)) {
+        text(page, line, size, MARGIN, y, font, size === 10 ? INK : MUTED);
+        y -= height;
+      }
+    }
+  };
+  const structuredAddr = [
+    supplier.street?.trim(),
+    [supplier.postal_code?.trim(), supplier.city?.trim()].filter(Boolean).join(" "),
+  ].filter(Boolean);
+  seller(
+    [
+      ...(structuredAddr.length ? structuredAddr : [supplier.address?.trim()]),
+      supplier.country?.trim(),
+    ],
+    10,
+    13,
+  );
+  seller(
+    [
+      supplier.email && words.email(supplier.email),
+      supplier.phone && words.phone(supplier.phone),
+      supplier.tax_id && words.tax_id(supplier.tax_id),
+      supplier.tax_number && words.tax_number(supplier.tax_number),
+    ],
+    9,
+    12,
+  );
 
   // ---------- Buyer block ----------
   const buyerLines = [
-    data.customer.name,
-    data.customer.address_line1,
-    data.customer.address_line2,
-    [data.customer.postal_code, data.customer.city].filter(Boolean).join(" "),
-    data.customer.country,
-    data.customer.tax_id && `USt-IdNr.: ${data.customer.tax_id}`,
-  ].filter(Boolean);
+    customer.name,
+    customer.address_line1,
+    customer.address_line2,
+    [customer.postal_code, customer.city].filter(Boolean).join(" "),
+    customer.country,
+    customer.tax_id && words.customer_tax_id(customer.tax_id),
+  ].flatMap((line) => (line ? wrapText(line, font, 10, WIDTH) : []));
 
   const buyerTop = Math.min(y, metaY + 15) - 26;
-  lines(page, "Rechnungsempfänger", 8, MARGIN, buyerTop, font, MUTED, 11);
-  lines(page, buyerLines.join("\n"), 10, MARGIN, buyerTop - 12, font, INK, 13);
+  text(page, words.bill_to, 8, MARGIN, buyerTop, font, MUTED);
+  lines(page, buyerLines, 10, MARGIN, buyerTop - 12, font, INK, 13);
   const buyerHeight = buyerLines.length * 13 + 12;
 
   // ---------- Line items table ----------
   const tableTop = (at: number): number => {
     hline(page, at, true);
-    tableHeader(page, font, at - 13);
+    tableHeader(page, font, at - 13, words.columns);
     hline(page, at - 28, false);
     return at - 48;
   };
@@ -234,11 +273,11 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   }));
 
   /** A heading, a text or a subtotal, over the columns of the numbers. */
-  const drawOther = ({ kind, text: words, amount }: XmlOtherLine) => {
+  const drawOther = ({ kind, text: typed, amount }: XmlOtherLine) => {
     const bold = kind !== "text";
-    const own = kind === "subtotal" && isSubtotalText(words) ? "Zwischensumme" : words;
+    const own = kind === "subtotal" && isSubtotalText(typed) ? words.subtotal : typed;
     const width = amount === undefined ? TABLE_W - COL_DESC : COL_PRICE - COL_DESC;
-    const rows = wrapText(page, own, font, 9, width).split("\n");
+    const rows = wrapText(own, font, 9, width);
     // A heading keeps the first line of what is below it.
     const height = kind === "heading" ? rows.length * 12 + 8 : 0;
     for (const [i, line] of rows.entries()) {
@@ -256,7 +295,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
 
   others(0);
   for (const [n, it] of items.entries()) {
-    const descLines = wrapText(page, it.desc, font, 9, COL_QTY - COL_DESC - 45).split("\n");
+    const descLines = wrapText(it.desc, font, 9, COL_QTY - COL_DESC - 45);
     for (const [i, line] of descLines.entries()) {
       const at = fit(tableY);
       tableY = at === tableY ? at : tableTop(at);
@@ -276,52 +315,62 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
 
   // ---------- Totals ----------
   // A Kleinunternehmer charges no VAT; the sentence on § 19 UStG says so instead.
-  const taxRows: Array<[string, string]> = data.kleinunternehmer
+  const taxRows = data.kleinunternehmer
     ? []
-    : data.tax_breakdown.map((tax) => [taxLabel(tax), money(tax.tax_amount)]);
+    : words.taxes.map(([label, amount]): [string, string] => [label, money(amount)]);
 
   const totalRows: Array<[string, string]> = [
-    ["Zwischensumme", money(data.subtotal)],
+    [words.subtotal, money(data.subtotal)],
     ...(data.discount_amount
-      ? [
+      ? ([
           [
-            "Rabatt",
+            words.discount,
             discountText(data.discount_amount, currency, localeOverride, numberFormat),
-          ] as [string, string],
-          ["Netto nach Rabatt", money(data.subtotal - data.discount_amount)] as [string, string],
-        ]
+          ],
+          [words.subtotal_after_discount, money(data.subtotal - data.discount_amount)],
+        ] as Array<[string, string]>)
       : []),
     ...taxRows,
   ];
   // Paid before the invoice was issued, as the XML says (BT-113 and BT-115).
   const prepaid = data.prepaid_amount ?? 0;
+  const paidRow: [string, string] = [
+    words.amount_paid,
+    discountText(prepaid, currency, localeOverride, numberFormat),
+  ];
+  const widest = Math.max(
+    ...[...totalRows, paidRow].map(
+      ([label, value]) => font.widthOfTextAtSize(label, 9) + 10 + font.widthOfTextAtSize(value, 9),
+    ),
+  );
+  const labelX = Math.max(TOTALS_LABEL_MIN, Math.min(TOTALS_LABEL, COL_TOTAL - widest));
+  /** A row with the lines of its label: the name you gave a tax can be longer than the room. */
+  const wrapRow = ([label, value]: [string, string]): [string[], string] => {
+    const room = COL_TOTAL - labelX - font.widthOfTextAtSize(value, 9) - 10;
+    return [wrapText(label, font, 9, room), value];
+  };
+  const wrappedRows = totalRows.map(wrapRow);
   // The totals stay together on one page.
-  tableY = fit(tableY - 8, totalRows.length * 13 + (prepaid ? 27 : 0));
-  tableY = drawTotals(page, font, tableY, totalRows);
-  tableY = drawTotal(page, font, tableY, "Gesamtbetrag", money(data.total), 10);
+  const height = wrappedRows.reduce((sum, [label]) => sum + label.length * 11 + 2, 0);
+  tableY = fit(tableY - 8, height + (prepaid ? 27 : 0));
+  tableY = drawTotals(page, font, tableY, labelX, wrappedRows);
+  tableY = drawTotal(page, font, tableY, labelX, words.total, money(data.total), 10);
   if (prepaid) {
-    const paidRow = discountText(prepaid, currency, localeOverride, numberFormat);
-    tableY = drawTotals(page, font, tableY, [["Bereits beglichen", paidRow]]);
-    tableY = drawTotal(page, font, tableY, "Offener Betrag", money(data.total - prepaid), 10);
+    const open = money(data.total - prepaid);
+    tableY = drawTotals(page, font, tableY, labelX, [wrapRow(paidRow)]);
+    tableY = drawTotal(page, font, tableY, labelX, words.amount_due, open, 10);
   }
 
-  const smallBusiness =
-    data.kleinunternehmer && data.before_0_9
-      ? "Kleinunternehmer gemäß §19 Abs.1 UStG: keine Umsatzsteuer ausgewiesen."
-      : smallBusinessNote(data);
-  if (smallBusiness) {
+  if (words.small_business) {
     tableY = fit(tableY - 6);
-    tableY = lines(page, smallBusiness, 8, MARGIN, tableY, font, MUTED, 11);
+    tableY = lines(page, [words.small_business], 8, MARGIN, tableY, font, MUTED, 11);
   }
 
   // ---------- Notes / payment terms ----------
-  const reverseCharge = data.tax_breakdown.some(
-    (t) => (t.category_code || "").toUpperCase() === "AE",
-  );
   const notes = [
-    reverseCharge && "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).",
+    words.reverse_charge,
     // A credit note asks for no money.
-    !isCredit && data.payment_terms && `Zahlungsbedingungen: ${data.payment_terms}`,
+    !isCredit && data.payment_terms && words.payment_terms(data.payment_terms),
     ...printedFrenchNotes(data.type, data.french, !!data.early_payment),
     data.notes,
     !isCredit && data.supplier.bank_details,
@@ -329,12 +378,12 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   if (notes.length) {
     // The heading keeps its first line below it.
     tableY = fit(tableY - 10, 13);
-    tableY = lines(page, "Anmerkungen", 8, MARGIN, tableY, font, MUTED, 11);
+    tableY = lines(page, [words.notes], 8, MARGIN, tableY, font, MUTED, 11);
     for (const n of notes) {
       tableY -= 2;
-      for (const line of wrapText(page, n, font, 9, TABLE_W).split("\n")) {
+      for (const line of wrapText(n, font, 9, TABLE_W)) {
         tableY = fit(tableY);
-        tableY = lines(page, line, 9, MARGIN, tableY, font, INK, 12);
+        tableY = lines(page, [line], 9, MARGIN, tableY, font, INK, 12);
       }
     }
   }
@@ -348,27 +397,17 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
       thickness: 0.3,
       color: FAINT,
     });
-    text(
-      sheet,
-      `E-Rechnung (${isCredit ? "Rechnungskorrektur" : "Rechnung"} · ZUGFeRD/Factur-X) mit eingebettetem XML. Gesamt ${money(data.total)}`,
-      7,
-      MARGIN,
-      28,
-      font,
-      MUTED,
-    );
+    text(sheet, words.footer(money(data.total)), 7, MARGIN, 28, font, MUTED);
     if (pages.length > 1) {
-      right(sheet, `Seite ${i + 1} von ${pages.length}`, 7, RIGHT, 28, font, MUTED);
+      right(sheet, words.page(i + 1, pages.length), 7, RIGHT, 28, font, MUTED);
     }
   }
 
   // ---------- Embed Factur-X XML (PDF/A-3 associated file) ----------
   await embedFacturXmlAndStampPdfA3(pdf, {
-    data,
     facturXml,
     xmlFileName: input.xmlFileName,
-    title,
-    subject,
+    ...words.file,
     created,
   });
 
@@ -376,13 +415,14 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
 }
 
 interface PdfA3Meta {
-  data: XmlInvoiceData;
   /** Factur-X XML (CII) to embed as an associated file. */
   facturXml: string;
   /** Name used for the embedded file stream (default: factur-x.xml). */
   xmlFileName?: string;
   title: string;
   subject: string;
+  /** What the XML is called in the list of attachments. */
+  attachment: string;
   created: Date;
 }
 
@@ -394,12 +434,11 @@ interface PdfA3Meta {
  * same hybrid.
  */
 async function embedFacturXmlAndStampPdfA3(pdf: PDFDocument, meta: PdfA3Meta): Promise<void> {
-  const { data, facturXml } = meta;
-  const isCredit = data.type === "credit_note";
+  const { facturXml } = meta;
   const xmlFileName = meta.xmlFileName || FACTURX_FILE_NAME;
   await pdf.attach(utf8Bytes(facturXml), xmlFileName, {
     mimeType: "application/xml",
-    description: `Factur-X ${isCredit ? "Rechnungskorrektur" : "Rechnung"} ${data.invoice_number}`,
+    description: meta.attachment,
     creationDate: meta.created,
     modificationDate: meta.created,
     afRelationship: AFRelationship.Alternative,
@@ -428,19 +467,16 @@ export async function stampRendererPdf(input: {
   /** Name used for the embedded file stream (default: factur-x.xml). */
   xmlFileName?: string;
 }): Promise<Uint8Array> {
-  const { data } = input;
-  const isCredit = data.type === "credit_note";
+  const { file } = einvoicePdfWords(input.data);
   const created = new Date(Math.floor(Date.now() / 1000) * 1000);
-  const title = `${isCredit ? "Rechnungskorrektur" : "Rechnung"} ${data.invoice_number}`;
-  const subject = `${isCredit ? "Credit note" : "Invoice"} ${data.invoice_number}`;
   const pdf = await PDFDocument.load(input.pdfBytes, { updateMetadata: false });
-  pdf.setTitle(title);
-  pdf.setSubject(subject);
+  pdf.setTitle(file.title);
+  pdf.setSubject(file.subject);
   pdf.setCreator("Inkvoice");
   pdf.setProducer("Inkvoice");
   pdf.setCreationDate(created);
   pdf.setModificationDate(created);
-  await embedFacturXmlAndStampPdfA3(pdf, { ...input, title, subject, created });
+  await embedFacturXmlAndStampPdfA3(pdf, { ...input, ...file, created });
   return pdf.save();
 }
 
@@ -589,7 +625,7 @@ function right(
 
 function lines(
   page: PDFPage,
-  txt: string,
+  rows: string[],
   size: number,
   x: number,
   y: number,
@@ -597,36 +633,45 @@ function lines(
   color = INK,
   lineHeight: number,
 ): number {
-  for (const line of txt.split(/\r?\n/)) {
-    page.drawText(line, { x, y, size, font, color });
+  for (const row of rows) {
+    page.drawText(row, { x, y, size, font, color });
     y -= lineHeight;
   }
   return y;
 }
 
-function wrapText(
-  page: PDFPage,
-  txt: string,
-  font: PDFFont,
-  size: number,
-  maxWidth: number,
-): string {
+/**
+ * The lines a text takes. Line breaks the user typed are kept; each line wraps
+ * on its own, and at a no-break space, as in "1 000,00 €", only if it has to.
+ */
+function wrapText(txt: string, font: PDFFont, size: number, maxWidth: number): string[] {
+  const fits = (line: string) => font.widthOfTextAtSize(line, size) <= maxWidth;
   const out: string[] = [];
-  // Line breaks the user typed are kept; each line wraps on its own.
   for (const paragraph of txt.split(/\r?\n/)) {
+    const words = paragraph
+      .split(/[^\S\u00a0\u202f]+/)
+      .flatMap((word) => (fits(word) ? word : word.split(/[\u00a0\u202f]+/)));
     let line = "";
-    for (const word of paragraph.split(/\s+/)) {
+    for (const word of words) {
       const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !line) {
+      if (fits(candidate)) {
         line = candidate;
-      } else {
-        out.push(line);
-        line = word;
+        continue;
+      }
+      if (line) out.push(line);
+      line = "";
+      // A word that is too long for a line of its own, such as a link.
+      for (const char of word) {
+        if (line && !fits(line + char)) {
+          out.push(line);
+          line = "";
+        }
+        line += char;
       }
     }
     out.push(line);
   }
-  return out.join("\n");
+  return out;
 }
 
 function hline(page: PDFPage, y: number, strong: boolean): number {
@@ -639,13 +684,18 @@ function hline(page: PDFPage, y: number, strong: boolean): number {
   return y;
 }
 
-function tableHeader(page: PDFPage, font: PDFFont, y: number): void {
+function tableHeader(
+  page: PDFPage,
+  font: PDFFont,
+  y: number,
+  [number, description, quantity, price, total]: EinvoicePdfWords["columns"],
+): void {
   const cols: Array<[string, number, boolean]> = [
-    ["Pos.", COL_POS, false],
-    ["Beschreibung", COL_DESC, false],
-    ["Menge", COL_QTY, true],
-    ["Einzelpreis", COL_PRICE, true],
-    ["Gesamt", COL_TOTAL, true],
+    [number, COL_POS, false],
+    [description, COL_DESC, false],
+    [quantity, COL_QTY, true],
+    [price, COL_PRICE, true],
+    [total, COL_TOTAL, true],
   ];
   for (const [label, x, alignRight] of cols) {
     if (alignRight) right(page, label, 8, MARGIN + x, y, font, MUTED);
@@ -657,12 +707,13 @@ function drawTotals(
   page: PDFPage,
   font: PDFFont,
   y: number,
-  rows: Array<[string, string]>,
+  labelX: number,
+  rows: Array<[string[], string]>,
 ): number {
   for (const [label, value] of rows) {
-    text(page, label, 9, MARGIN + TOTALS_LABEL, y, font, INK);
+    const below = lines(page, label, 9, MARGIN + labelX, y, font, INK, 11);
     right(page, value, 9, MARGIN + COL_TOTAL, y, font, INK);
-    y -= 13;
+    y = below - 2;
   }
   return y;
 }
@@ -671,31 +722,17 @@ function drawTotal(
   page: PDFPage,
   bold: PDFFont,
   y: number,
+  labelX: number,
   label: string,
   value: string,
   size: number,
 ): number {
-  text(page, label, size, MARGIN + TOTALS_LABEL, y, bold, INK, true);
+  text(page, label, size, MARGIN + labelX, y, bold, INK, true);
   right(page, value, size, MARGIN + COL_TOTAL, y, bold, INK, true);
   return y - size - 4;
 }
 
 // ---------- formatting helpers ----------
-
-function taxLabel(tax: XmlInvoiceData["tax_breakdown"][number]): string {
-  if (tax.tax_rate === 0) {
-    const zero: Record<string, string> = {
-      E: "Steuerbefreit",
-      AE: "Reverse Charge",
-      K: "Steuerfreie innergem. Lieferung",
-      G: "Steuerfreie Ausfuhr",
-      O: "Nicht steuerbar",
-    };
-    return zero[(tax.category_code || "").toUpperCase()] || "Umsatzsteuer 0 %";
-  }
-  // Written the German way, without trailing zeros: 19 %, 5,5 %, 9,975 %.
-  return `Umsatzsteuer ${percent(tax.tax_rate).replace(".", ",")} %`;
-}
 
 function normalizeEinvoiceLocale(locale: string | null | undefined): string | undefined {
   const tag = (locale || "").trim();

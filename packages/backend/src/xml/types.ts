@@ -1,4 +1,5 @@
 import type { FrenchDetails } from "../services/french-notes";
+import type { DocumentLanguage } from "../utils/tax-name";
 
 /** Structured invoice data DTO for XML generation */
 export interface XmlInvoiceData {
@@ -10,6 +11,9 @@ export interface XmlInvoiceData {
   /** Invoicing period (BG-14: BT-73 start, BT-74 end); ISO dates. */
   service_period?: { start: string; end: string } | null;
   currency: string;
+  /** What the paper of this document is in, German when it is from before 0.9.0. */
+  language: DocumentLanguage;
+  /** What its amounts and dates are written in; null leaves that to the formats below. */
   locale: string | null;
   /** Number format preference from workspace settings (e.g. "1.000,00"). */
   number_format?: string | null;
@@ -29,8 +33,9 @@ export interface XmlInvoiceData {
   /** The unit prices were worked out from prices including tax (how the PDF writes them). */
   prices_include_tax?: boolean;
   /**
-   * The invoice went out before 0.9.0 and stays as it was: its PDF writes 6.5
-   * in every language, and its sentence for a small business is the old one.
+   * The invoice went out before 0.9.0 and stays as it was: its PDF is in German
+   * and writes 6.5 whatever the customer's language is, and its sentence for a
+   * small business is the old one.
    */
   before_0_9?: boolean;
   /** Paid up to the invoice date (BT-113): taken off what the document asks for. */
@@ -63,6 +68,8 @@ export interface XmlInvoiceData {
     tax_id: string | null;
     /** German Steuernummer (tax number; not the USt-IdNr). */
     tax_number: string | null;
+    /** "Tax label" in Settings, "Tax" until someone changes it. */
+    tax_label?: string | null;
     bank_details: string | null;
     /** IBAN for SEPA credit transfer (payment instructions, BG-16/BG-17). */
     iban?: string | null;

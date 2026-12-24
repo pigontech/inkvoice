@@ -119,6 +119,31 @@ export function smallBusinessNote(data: XmlInvoiceData): string | null {
   return exempt && !/§\s*19(?!\d)/.test(data.notes ?? "") ? `${SMALL_BUSINESS_DE}.` : null;
 }
 
+/**
+ * The sentence of the franchise en base for the paper, unless nothing on it is
+ * exempt, or its notes or the name of the tax have it. The XML has it as the
+ * reason of the exemption.
+ */
+export function franchiseNote(data: XmlInvoiceData): string | null {
+  if (!data.franchise_fr) return null;
+  const exempt = data.items.filter(
+    (item) => en16931Category(item.tax_category_code, item.tax_rate, data) === "E",
+  );
+  const said = [data.notes, ...exempt.map((item) => item.tax_name)];
+  return exempt.length > 0 && !said.some((text) => /293\s*B/i.test(text ?? ""))
+    ? SMALL_BUSINESS_FR
+    : null;
+}
+
+const REVERSE_CHARGE_DE = "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).";
+
+/** What an invoice with reverse charge says for the law of the seller's country (§ 14a UStG, art. 242 nonies A). */
+export function reverseChargeNote(data: Pick<XmlInvoiceData, "supplier" | "before_0_9">): string {
+  if (inFrench(data)) return "Autoliquidation.";
+  const german = data.before_0_9 || (data.supplier.country || "").toUpperCase() === "DE";
+  return german ? REVERSE_CHARGE_DE : "Reverse charge.";
+}
+
 function exemption(
   category: string,
   taxName: string | null | undefined,
@@ -295,13 +320,7 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
   if (data.notes) notes.push(data.notes);
   const smallBusiness = smallBusinessNote(data);
   if (smallBusiness) notes.push(smallBusiness);
-  if (groups.some((g) => g.category === "AE")) {
-    notes.push(
-      inFrench(data)
-        ? "Autoliquidation."
-        : "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).",
-    );
-  }
+  if (groups.some((g) => g.category === "AE")) notes.push(reverseChargeNote(data));
 
   // An invoice with lines not subject to VAT (category O) carries no VAT
   // identifiers (BR-O-02); the tax number identifies the seller instead.

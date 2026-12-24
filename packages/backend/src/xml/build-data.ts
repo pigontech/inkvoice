@@ -1,12 +1,13 @@
 import { getDb } from "../database/connection";
 import { discountOffer } from "../services/discount-offer";
 import { plainText, usesMarkdown } from "../services/document-text";
-import { documentFormats, documentLocale, earlyPaymentOffer } from "../services/document-words";
+import { documentFormats, documentLanguage, earlyPaymentOffer } from "../services/document-words";
 import { getBaseCurrency } from "../services/exchange-rate.service";
 import { frenchDetails } from "../services/french-notes";
 import { correctedInvoice } from "../services/invoice.service";
 import { paidAtIssue } from "../services/payment.service";
 import { getAllSettings } from "../services/settings.service";
+import { printedLanguage } from "../services/template.service";
 import type { Invoice } from "../types/invoice";
 import { companyBankText } from "../utils/company-details";
 import { round2 } from "../utils/currency";
@@ -142,11 +143,13 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     invoice.customer_einvoice_receiver_id as string | null,
     invoice.country as string | null,
   );
-  const { locale, localeOverride, hadNoLanguage } = documentLocale(
+  const { locale, localeOverride, hadNoLanguage } = printedLanguage(
     invoice as unknown as Invoice,
     invoice.customer_language as string | null,
     settings,
   );
+  // The e-invoice's own PDF was German for everybody before 0.9.0.
+  const language = hadNoLanguage ? "de" : documentLanguage(locale);
 
   const currency = (invoice.currency as string) || "EUR";
   const offering = invoice as unknown as Invoice & Parameters<typeof discountOffer>[0];
@@ -185,6 +188,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
           }
         : null,
     currency,
+    language,
     // Explicit invoice or customer locale overrides number_format; when neither
     // is set, leave locale null unless settings.number_format is absent.
     locale: localeOverride ?? (!settings.number_format && settings.locale ? settings.locale : null),
@@ -218,8 +222,9 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       country: (settings.company_country || "").toUpperCase() || null,
       tax_id: settings.company_tax_id || null,
       tax_number: settings.company_tax_number || null,
-      // Only the e-invoice's own PDF prints it, in German.
-      bank_details: companyBankText(settings, "de-DE") || null,
+      tax_label: settings.tax_label || null,
+      // Only the e-invoice's own PDF prints it.
+      bank_details: companyBankText(settings, language) || null,
       iban: settings.company_iban || null,
       bic: settings.company_bic || null,
       account_holder: settings.company_account_holder || null,

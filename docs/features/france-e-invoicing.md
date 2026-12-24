@@ -63,7 +63,7 @@ Ask your accountant whether the proposals fit your terms.
 
 Factur-X (ZUGFeRD 2.2 / EN 16931) is one of the formats the French mandate accepts, and
 Inkvoice emits it as a hybrid PDF. Set up a [PDF renderer](/guide/configuration#pdf-attachments): then the PDF is your invoice
-template in the language of the document. Without one it is a plain layout with German words.
+template in the language of the document. Without one it is a plain layout, in the same language.
 
 In the XML, the French business identifiers use the
 ICD codes for SIRENE (`0002`) and SIRET (`0009`):

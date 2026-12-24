@@ -94,6 +94,7 @@ function sendCtx(number: string): SendContext {
       issue_date: "2026-08-01",
       due_date: null,
       currency: "EUR",
+      language: "de",
       locale: null,
       type: "invoice" as const,
       notes: null,
