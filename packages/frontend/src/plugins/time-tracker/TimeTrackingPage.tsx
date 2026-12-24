@@ -13,14 +13,13 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CsvImportDialog } from "@/components/shared/CsvImportDialog";
 import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
-import { DatePicker } from "@/components/shared/DatePicker";
 import { DateRangeFilter } from "@/components/shared/DateRangeFilter";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
@@ -55,9 +54,9 @@ import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { serverTime, todayIso, toLocalIsoDate } from "@/lib/date";
+import { serverTime, todayIso } from "@/lib/date";
 import type { DateRange, DateRangePreset } from "@/lib/date-range";
-import { formatCurrency, formatDate, getCurrentLocale } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
 import {
@@ -67,15 +66,10 @@ import {
   type TtTimeEntry,
   ttApi,
 } from "./api";
-import { formatDurationInput, parseDuration } from "./duration";
-
-function formatDuration(seconds: number | null): string {
-  if (!seconds || seconds < 0) return "0m";
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
-  return `${m}m`;
-}
+import { formatDuration } from "./duration";
+import { EntryDialog } from "./EntryDialog";
+import { IconAction, ProjectDot, ViewTabs } from "./shared";
+import { rangeBounds } from "./week";
 
 function formatClock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -85,38 +79,12 @@ function formatClock(seconds: number): string {
   return `${hh}:${mm}:${ss}`;
 }
 
-/** A time as HH:MM in local time, as a time input takes it. */
-function clockISO(d: Date): string {
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-/** The start of an entry from a local date and an optional HH:MM time. */
-function localStart(date: string, time: string, fallback: Date): Date {
-  const [y, m, d] = date.split("-").map(Number);
-  if (time) {
-    const [hh, mm] = time.split(":").map(Number);
-    return new Date(y, m - 1, d, hh, mm);
-  }
-  return new Date(y, m - 1, d, fallback.getHours(), fallback.getMinutes(), fallback.getSeconds());
-}
-
-/**
- * A range of local calendar days as the UTC timestamps entries start at, so
- * "to" takes in the whole last day (a bare date would stop at its midnight).
- */
-function rangeBounds(range: DateRange): { from?: string; to?: string } {
-  return {
-    from: range.from ? new Date(`${range.from}T00:00:00`).toISOString() : undefined,
-    to: range.to ? new Date(`${range.to}T23:59:59.999`).toISOString() : undefined,
-  };
-}
-
 /** Time is tracked in weeks and billed in months. */
 const PERIOD_PRESETS: DateRangePreset[] = ["this-week", "last-week", "this-month", "last-month"];
 
 // Mirrors the backend summary formula: running entries are excluded, unbilled
-// amount is hours times the entry rate (falling back to the project default).
-// Projects of customers with another currency have an amount of their own.
+// amount is hours times what an hour of the entry costs. Projects of customers
+// with another currency have an amount of their own.
 function computeTotals(entries: TtTimeEntry[], projects: TtProject[]) {
   const projectOf = new Map(projects.map((p) => [p.id, p]));
   let total = 0;
@@ -132,7 +100,7 @@ function computeTotals(entries: TtTimeEntry[], projects: TtProject[]) {
       if (!e.is_billed) {
         unbilled += secs;
         const project = projectOf.get(e.project_id);
-        const amount = (secs / 3600) * (e.rate ?? project?.default_rate ?? 0);
+        const amount = (secs / 3600) * e.effective_rate;
         if (project && amount)
           amounts.set(project.currency, (amounts.get(project.currency) ?? 0) + amount);
       }
@@ -166,38 +134,9 @@ function saveLastUsed(v: { project_id: string; description: string }) {
   }
 }
 
-// Projects carry an optional hex color; fall back to a stable hash of the name
-// so projects stay distinguishable even when no color is configured.
-const COLOR_PALETTE = [
-  "#f59e0b",
-  "#10b981",
-  "#6366f1",
-  "#ec4899",
-  "#06b6d4",
-  "#f97316",
-  "#8b5cf6",
-  "#ef4444",
-];
-
-function hashColor(name: string): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
-  return COLOR_PALETTE[Math.abs(h) % COLOR_PALETTE.length];
-}
-
 /** The currency of rates and amounts that belong to no customer with one of their own. */
 function useTtCurrency(): string {
   return useSettingsStore((s) => s.settings.currency) || "USD";
-}
-
-function ProjectDot({ color, name }: { color: string | null; name: string }) {
-  return (
-    <span
-      aria-hidden
-      className="inline-block size-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: color ?? hashColor(name) }}
-    />
-  );
 }
 
 export default function TimeTrackingPage() {
@@ -303,6 +242,8 @@ export default function TimeTrackingPage() {
           loadSummary();
         }}
       />
+
+      <ViewTabs value="list" />
 
       <SummaryStats totals={totals} currency={currency} />
 
@@ -529,32 +470,6 @@ function TimerWidget({
   );
 }
 
-/** A small icon button named by its tooltip. */
-function IconAction({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-    >
-      {children}
-    </Button>
-  );
-}
-
 function ProjectsManager({
   projects,
   summary,
@@ -648,9 +563,9 @@ function ProjectsManager({
                         {p.name}
                       </span>
                     </span>
-                    {p.default_rate != null && (
+                    {(p.default_rate ?? p.customer_rate) != null && (
                       <span className="text-xs text-muted-foreground ml-2">
-                        {formatCurrency(p.default_rate, p.currency)}/h
+                        {formatCurrency(p.default_rate ?? p.customer_rate ?? 0, p.currency)}/h
                       </span>
                     )}
                     {row && row.unbilled_seconds > 0 && (
@@ -741,6 +656,7 @@ function ProjectDialog({
   const [currency, setCurrency] = useState(defaultCurrency);
   const [rate, setRate] = useState("");
   const [billable, setBillable] = useState(true);
+  const [customerRate, setCustomerRate] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const { dirty, markSaved } = useDirty({ name, customerId, rate, billable });
   const check = useFormValidation<{ name: string }>({
@@ -764,6 +680,19 @@ function ProjectDialog({
     markSaved(initial);
     clearErrors();
   }, [open, project, defaultCurrency, markSaved, clearErrors]);
+
+  useEffect(() => {
+    setCustomerRate(null);
+    if (!open || !customerId) return;
+    let stale = false;
+    ttApi
+      .customerRate(customerId)
+      .then((r) => !stale && setCustomerRate(r.rate))
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, [open, customerId]);
 
   const save = async () => {
     if (!check.validateAll({ name: name.trim() })) return;
@@ -819,7 +748,16 @@ function ProjectDialog({
               quickAdd
             />
           </FormField>
-          <FormField label={t("time_tracker.rate")}>
+          <FormField
+            label={t("time_tracker.rate")}
+            hint={
+              !rate && customerRate != null
+                ? t("time_tracker.uses_customer_rate", {
+                    rate: formatCurrency(customerRate, currency),
+                  })
+                : undefined
+            }
+          >
             <MoneyInput
               currency={currency}
               value={rate}
@@ -832,211 +770,6 @@ function ProjectDialog({
             <Checkbox id="tt-billable" checked={billable} onCheckedChange={setBillable} />
             {t("time_tracker.billable")}
           </label>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
-          <Button onClick={save} disabled={saving}>
-            {t("common.save")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </FormDialog>
-  );
-}
-
-function EntryDialog({
-  open,
-  entry,
-  projects,
-  onOpenChange,
-  onSaved,
-}: {
-  open: boolean;
-  entry: TtTimeEntry | null;
-  projects: TtProject[];
-  onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
-}) {
-  const { t } = useTranslation();
-  const isEdit = !!entry;
-  const [projectId, setProjectId] = useState("");
-  const [description, setDescription] = useState("");
-  const [date, setDate] = useState(todayIso());
-  const [startTime, setStartTime] = useState("");
-  const [hours, setHours] = useState("");
-  const [saving, setSaving] = useState(false);
-  const { dirty, markSaved } = useDirty({ projectId, description, date, startTime, hours });
-  // What the dialog opened with, so an untouched start or duration keeps its
-  // seconds instead of being rounded to the minute the fields show.
-  const opened = useRef({ date: "", startTime: "", hours: "" });
-  const durationLabel = t("time_tracker.duration");
-  const check = useFormValidation<{ projectId: string; hours: string }>({
-    projectId: [required(t("validation.required", { field: t("time_tracker.project") }))],
-    hours: [
-      required(t("validation.required", { field: durationLabel })),
-      (v) => (parseDuration(v) === null ? t("time_tracker.duration_invalid") : undefined),
-      (v) =>
-        (parseDuration(v) ?? 1) > 0
-          ? undefined
-          : t("validation.must_be_positive_field", { field: durationLabel }),
-    ],
-  });
-  const { clearErrors } = check;
-
-  useEffect(() => {
-    if (!open) return;
-    // Entries are stored in UTC; the dialog shows the day and time they
-    // started where the user is.
-    const start = entry ? new Date(serverTime(entry.started_at)) : null;
-    const initial = entry
-      ? {
-          projectId: entry.project_id,
-          description: entry.description ?? "",
-          date: entry.entry_day ?? (start ? toLocalIsoDate(start) : todayIso()),
-          startTime: start && !entry.entry_day ? clockISO(start) : "",
-          hours: formatDurationInput(entry.duration_seconds ?? 0),
-        }
-      : {
-          projectId: projects[0]?.id ?? "",
-          description: "",
-          date: todayIso(),
-          startTime: "",
-          hours: "",
-        };
-    setProjectId(initial.projectId);
-    setDescription(initial.description);
-    setDate(initial.date);
-    setStartTime(initial.startTime);
-    setHours(initial.hours);
-    opened.current = initial;
-    markSaved(initial);
-    clearErrors();
-  }, [open, entry, projects, markSaved, clearErrors]);
-
-  const seconds = parseDuration(hours);
-  const endsAt =
-    startTime && seconds
-      ? new Date(localStart(date, startTime, new Date()).getTime() + seconds * 1000)
-      : null;
-
-  const save = async () => {
-    if (!check.validateAll({ projectId, hours: hours.trim() })) return;
-    const untouchedDuration = isEdit && hours === opened.current.hours;
-    const duration =
-      untouchedDuration && entry?.duration_seconds != null
-        ? entry.duration_seconds
-        : (seconds ?? 0);
-    setSaving(true);
-    try {
-      if (isEdit) {
-        const untouchedStart =
-          date === opened.current.date && startTime === opened.current.startTime;
-        // A cleared start time keeps the clock time the entry had.
-        const started = untouchedStart
-          ? entry!.started_at
-          : localStart(date, startTime, new Date(serverTime(entry!.started_at))).toISOString();
-        await ttApi.updateEntry(entry!.id, {
-          project_id: projectId,
-          description: description || null,
-          // An entry with only a day stays one until it gets a start time.
-          ...(entry!.entry_day && !startTime ? { entry_day: date } : { started_at: started }),
-          duration_seconds: duration,
-        });
-      } else {
-        // Without a start time a new entry starts at 9:00, as before.
-        const nine = new Date();
-        nine.setHours(9, 0, 0, 0);
-        await ttApi.createEntry({
-          project_id: projectId,
-          description: description || null,
-          started_at: localStart(date, startTime, nine).toISOString(),
-          duration_seconds: duration,
-        });
-      }
-      toast.success(isEdit ? t("time_tracker.entry_saved") : t("time_tracker.saved"));
-      onOpenChange(false);
-      onSaved();
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty && !saving}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? t("time_tracker.edit_entry") : t("time_tracker.add_entry")}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <FormField label={t("time_tracker.project")} error={check.getError("projectId")} required>
-            <Select
-              value={projectId}
-              onValueChange={(v) => {
-                setProjectId(v ?? "");
-                check.onChange("projectId", { projectId: v ?? "", hours: hours.trim() });
-              }}
-            >
-              <SelectTrigger className="w-full" aria-invalid={!!check.getError("projectId")}>
-                <SelectValue placeholder={t("time_tracker.project")}>
-                  {projects.find((p) => p.id === projectId)?.name}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {projects.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
-          <FormField label={t("time_tracker.description_label")}>
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              className="max-h-60"
-            />
-          </FormField>
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_8rem]">
-            <FormField label={t("time_tracker.started")} className="min-w-0">
-              <DatePicker value={date} presets={["today", "yesterday"]} onChange={setDate} />
-            </FormField>
-            <FormField label={t("time_tracker.start_time")} hint={t("common.optional")}>
-              <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-            </FormField>
-            <FormField
-              label={durationLabel}
-              hint={
-                endsAt
-                  ? t("time_tracker.ends_at", {
-                      time: endsAt.toLocaleTimeString(getCurrentLocale(), {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }),
-                    })
-                  : t("time_tracker.duration_hint")
-              }
-              error={check.getError("hours")}
-              required
-            >
-              <Input
-                value={hours}
-                placeholder="1:30"
-                autoComplete="off"
-                onChange={(e) => {
-                  setHours(e.target.value);
-                  check.onChange("hours", { projectId, hours: e.target.value.trim() });
-                }}
-              />
-            </FormField>
-          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -1411,7 +1144,6 @@ function InvoiceFromUnbilled({
         // is already tomorrow in the evening west of UTC.
         issue_date: todayIso(),
         lines,
-        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
       toast.success(t("time_tracker.invoice_created", { count: res.entry_count }));
       onCreated();

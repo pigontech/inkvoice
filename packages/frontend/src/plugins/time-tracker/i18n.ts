@@ -78,6 +78,32 @@ registerTranslations("en", {
     unbilled_total: "Unbilled: {{amount}}",
     saved: "Saved",
     deleted: "Deleted",
+
+    edit_rate: "Change hourly rate",
+    no_rate: "No rate",
+    customer_rate_hint:
+      "For this customer's projects without a rate of their own. Unbilled hours take a new rate, billed ones keep theirs.",
+    uses_customer_rate: "Uses the customer's rate of {{rate}} per hour.",
+    no_start_time: "No start time",
+    view_list: "List",
+    view_week: "Week",
+    week_previous: "Previous week",
+    week_next: "Next week",
+    week_add_row: "Add a project",
+    week_remove_row: "Remove from this week",
+    week_copy: "Copy last week's projects",
+    week_copy_none: "Last week has no other projects.",
+    week_empty: "No time in this week yet. Add a project, or copy last week's projects.",
+    week_hint:
+      "Type 1.5, 1:30 or 90m. The arrow keys and Enter move between the cells, Shift+Enter opens the entries of a cell.",
+    week_entries: "Entries: {{count}}",
+    week_total: "This week",
+    week_over_day: "A day has 24 hours",
+    week_saving: "Saving…",
+    week_saved: "Everything is saved",
+    week_not_saved: "Not saved: {{cell}}. {{error}}",
+    week_clear_desc:
+      "It has a description or a start time, which are deleted with it. This cannot be undone.",
   },
 });
 
@@ -157,6 +183,33 @@ registerTranslations("tr", {
     unbilled_total: "Faturalanmamış: {{amount}}",
     saved: "Kaydedildi",
     deleted: "Silindi",
+
+    edit_rate: "Saatlik ücreti değiştir",
+    no_rate: "Ücret yok",
+    customer_rate_hint:
+      "Bu müşterinin kendi ücreti olmayan projeleri için. Yeni ücret faturalanmamış saatlere uygulanır, faturalanmış saatler değişmez.",
+    uses_customer_rate: "Müşterinin saatlik {{rate}} ücreti kullanılır.",
+    no_start_time: "Başlangıç saati yok",
+    view_list: "Liste",
+    view_week: "Hafta",
+    week_previous: "Önceki hafta",
+    week_next: "Sonraki hafta",
+    week_add_row: "Proje ekle",
+    week_remove_row: "Bu haftadan kaldır",
+    week_copy: "Geçen haftanın projelerini kopyala",
+    week_copy_none: "Geçen haftada başka proje yok.",
+    week_empty:
+      "Bu haftada henüz kayıt yok. Bir proje ekleyin veya geçen haftanın projelerini kopyalayın.",
+    week_hint:
+      "1,5, 1:30 veya 90 dk yazın. Ok tuşları ve Enter hücreler arasında gezdirir, Shift+Enter bir hücrenin kayıtlarını açar.",
+    week_entries: "Kayıt sayısı: {{count}}",
+    week_total: "Bu hafta",
+    week_over_day: "Bir gün 24 saattir",
+    week_saving: "Kaydediliyor…",
+    week_saved: "Her şey kaydedildi",
+    week_not_saved: "Kaydedilmedi: {{cell}}. {{error}}",
+    week_clear_desc:
+      "Kaydın açıklaması veya başlangıç saati var, bunlar da silinir. Bu işlem geri alınamaz.",
   },
 });
 
@@ -239,6 +292,33 @@ registerTranslations("de", {
     unbilled_total: "Nicht abgerechnet: {{amount}}",
     saved: "Gespeichert",
     deleted: "Gelöscht",
+
+    edit_rate: "Stundensatz ändern",
+    no_rate: "Kein Satz",
+    customer_rate_hint:
+      "Für Projekte dieses Kunden ohne eigenen Satz. Ein neuer Satz gilt für nicht abgerechnete Stunden, abgerechnete behalten ihren.",
+    uses_customer_rate: "Es gilt der Satz des Kunden von {{rate}} pro Stunde.",
+    no_start_time: "Keine Startzeit",
+    view_list: "Liste",
+    view_week: "Woche",
+    week_previous: "Vorherige Woche",
+    week_next: "Nächste Woche",
+    week_add_row: "Projekt hinzufügen",
+    week_remove_row: "Aus dieser Woche entfernen",
+    week_copy: "Projekte der letzten Woche übernehmen",
+    week_copy_none: "Letzte Woche gab es keine weiteren Projekte.",
+    week_empty:
+      "Noch keine Zeit in dieser Woche. Fügen Sie ein Projekt hinzu oder übernehmen Sie die Projekte der letzten Woche.",
+    week_hint:
+      "Geben Sie 1,5, 1:30 oder 90m ein. Mit den Pfeiltasten und Enter wechseln Sie die Zelle, Umschalt+Enter öffnet die Einträge einer Zelle.",
+    week_entries: "Einträge: {{count}}",
+    week_total: "Diese Woche",
+    week_over_day: "Ein Tag hat 24 Stunden",
+    week_saving: "Wird gespeichert…",
+    week_saved: "Alles gespeichert",
+    week_not_saved: "Nicht gespeichert: {{cell}}. {{error}}",
+    week_clear_desc:
+      "Der Eintrag hat eine Beschreibung oder eine Startzeit, die mit ihm gelöscht werden. Dies kann nicht rückgängig gemacht werden.",
   },
 });
 
@@ -320,6 +400,33 @@ registerTranslations("es", {
     unbilled_total: "Sin facturar: {{amount}}",
     saved: "Guardado",
     deleted: "Eliminado",
+
+    edit_rate: "Cambiar la tarifa por hora",
+    no_rate: "Sin tarifa",
+    customer_rate_hint:
+      "Para los proyectos de este cliente sin tarifa propia. Las horas sin facturar toman la nueva tarifa, las facturadas conservan la suya.",
+    uses_customer_rate: "Se usa la tarifa del cliente, {{rate}} por hora.",
+    no_start_time: "Sin hora de inicio",
+    view_list: "Lista",
+    view_week: "Semana",
+    week_previous: "Semana anterior",
+    week_next: "Semana siguiente",
+    week_add_row: "Añadir un proyecto",
+    week_remove_row: "Quitar de esta semana",
+    week_copy: "Copiar los proyectos de la semana pasada",
+    week_copy_none: "La semana pasada no tiene otros proyectos.",
+    week_empty:
+      "Aún no hay tiempo en esta semana. Añada un proyecto o copie los de la semana pasada.",
+    week_hint:
+      "Escriba 1,5, 1:30 o 90m. Las flechas e Intro cambian de celda, Mayús+Intro abre los registros de una celda.",
+    week_entries: "Registros: {{count}}",
+    week_total: "Esta semana",
+    week_over_day: "Un día tiene 24 horas",
+    week_saving: "Guardando…",
+    week_saved: "Todo está guardado",
+    week_not_saved: "Sin guardar: {{cell}}. {{error}}",
+    week_clear_desc:
+      "Tiene una descripción o una hora de inicio, que se eliminan con él. Esta acción no se puede deshacer.",
   },
 });
 
@@ -401,5 +508,32 @@ registerTranslations("fr", {
     unbilled_total: "Non facturé : {{amount}}",
     saved: "Enregistré",
     deleted: "Supprimé",
+
+    edit_rate: "Modifier le taux horaire",
+    no_rate: "Aucun taux",
+    customer_rate_hint:
+      "Pour les projets de ce client sans taux propre. Les heures non facturées prennent le nouveau taux, les heures facturées gardent le leur.",
+    uses_customer_rate: "Le taux du client s'applique : {{rate}} par heure.",
+    no_start_time: "Sans heure de début",
+    view_list: "Liste",
+    view_week: "Semaine",
+    week_previous: "Semaine précédente",
+    week_next: "Semaine suivante",
+    week_add_row: "Ajouter un projet",
+    week_remove_row: "Retirer de cette semaine",
+    week_copy: "Reprendre les projets de la semaine dernière",
+    week_copy_none: "La semaine dernière ne contient pas d'autres projets.",
+    week_empty:
+      "Aucun temps cette semaine. Ajoutez un projet ou reprenez ceux de la semaine dernière.",
+    week_hint:
+      "Saisissez 1,5, 1:30 ou 90m. Les flèches et Entrée changent de cellule, Maj+Entrée ouvre les entrées d'une cellule.",
+    week_entries: "Entrées : {{count}}",
+    week_total: "Cette semaine",
+    week_over_day: "Une journée compte 24 heures",
+    week_saving: "Enregistrement…",
+    week_saved: "Tout est enregistré",
+    week_not_saved: "Non enregistré : {{cell}}. {{error}}",
+    week_clear_desc:
+      "Elle a une description ou une heure de début, qui seront supprimées avec elle. Cette action est irréversible.",
   },
 });

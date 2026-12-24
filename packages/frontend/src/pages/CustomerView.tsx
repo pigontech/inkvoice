@@ -7,6 +7,7 @@ import { CustomerStatementDialog } from "@/components/customers/CustomerStatemen
 import { SentStatementsCard } from "@/components/customers/SentStatementsCard";
 import { CustomerInvoices } from "@/components/invoices/CustomerInvoices";
 import { usePageTrail } from "@/components/layout/page-trail";
+import { Slot, SlotCustomerProvider } from "@/components/layout/slot-registry";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
@@ -190,6 +191,14 @@ export default function CustomerView() {
               )}
             </CardContent>
           </Card>
+
+          {id && (
+            <SlotCustomerProvider value={id}>
+              <div className="hidden has-[[data-slot=card]]:block">
+                <Slot name="customer-page" />
+              </div>
+            </SlotCustomerProvider>
+          )}
 
           {id && (
             <SentStatementsCard

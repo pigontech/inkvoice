@@ -43,7 +43,7 @@ const PRESET_LABEL_KEYS: Record<DateRangePreset, string> = {
 };
 
 /** The day weeks start on in the business's region. */
-function useWeekStart() {
+export function useWeekStart() {
   const region = useSettingsStore((s) => s.settings.locale);
   return weekStartsOn(region || getCurrentLocale());
 }

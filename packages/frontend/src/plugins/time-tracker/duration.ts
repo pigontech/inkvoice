@@ -39,3 +39,12 @@ export function formatDurationInput(seconds: number): string {
   const minutes = Math.round(Math.max(0, seconds) / 60);
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }
+
+/** A duration as the lists show it, such as "1h 30m". */
+export function formatDuration(seconds: number | null): string {
+  if (!seconds || seconds < 0) return "0m";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  return `${m}m`;
+}

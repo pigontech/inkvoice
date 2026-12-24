@@ -20,6 +20,8 @@
 //   - backup-import-upgrade (preview of a Crater or InvoiceShelf import that a
 //                        plan limit refuses, instead of the plain text; read
 //                        useBackupImport() for the preview)
+//   - customer-page     (cards below the contact details on a customer's page;
+//                        read useSlotCustomer() for the customer's id)
 
 import { createContext, type ReactNode, useContext } from "react";
 import type { BackupImportPreview } from "@/api/client";
@@ -34,7 +36,8 @@ export type SlotName =
   | "login-footer"
   | "settings-payments"
   | "settings-email"
-  | "backup-import-upgrade";
+  | "backup-import-upgrade"
+  | "customer-page";
 
 const slots: Record<SlotName, ReactNode[]> = {
   "top-banners": [],
@@ -47,6 +50,7 @@ const slots: Record<SlotName, ReactNode[]> = {
   "settings-payments": [],
   "settings-email": [],
   "backup-import-upgrade": [],
+  "customer-page": [],
 };
 
 export function registerSlot(name: SlotName, node: ReactNode): void {
@@ -93,4 +97,14 @@ export const BackupImportProvider = BackupImportContext.Provider;
 /** The preview on screen; null outside the import. */
 export function useBackupImport(): BackupImport | null {
   return useContext(BackupImportContext);
+}
+
+const SlotCustomerContext = createContext<string | null>(null);
+
+/** Wraps the customer page's slot so its entries know whose page it is. */
+export const SlotCustomerProvider = SlotCustomerContext.Provider;
+
+/** The id of the customer on screen; null outside their page. */
+export function useSlotCustomer(): string | null {
+  return useContext(SlotCustomerContext);
 }
