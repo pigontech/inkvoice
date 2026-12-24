@@ -63,8 +63,11 @@ function originOf(url: unknown): string {
   }
 }
 
-/** An id or a token in a path, but not a long word such as "outgoing-webhooks". */
-const ID = /(?<=\/)(?:(?=[\w-]*[\dA-Z_])[\w-]{16,}|[\w-]{32,})(?=\/|$)/g;
+/**
+ * An id or a token in a path, but not a long word such as "outgoing-webhooks"
+ * nor the host. A link from the customer portal has a dot: "<id>.<signature>".
+ */
+const ID = /(?<=^\/|[^/]\/)(?:(?=[\w.-]*[\dA-Z_])[\w.-]{16,}|[\w.-]{32,})(?=\/|$)/g;
 
 /** An address without its query and its ids: the id in a customer's link opens the document. */
 const withoutIds = (address: string) => address.replace(/[?#].*$/, "").replace(ID, ":id");

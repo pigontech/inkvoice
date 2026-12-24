@@ -52,6 +52,18 @@ test("no link that opens a document, no address and no session leaves the server
     headers: { "user-agent": "Safari" },
   });
   expect(event.user).toEqual({ id: "u1" });
+  // A link from the customer portal: the document's id and a signature.
+  const signed = `0123456789abcdef0123456789abcdef.${token}${token}abc`;
+  for (const path of [`invoices/${signed}`, `quotes/${signed}/accept`]) {
+    const { request, transaction } = scrubEvent({
+      type: undefined,
+      transaction: `POST /api/v1/public/${path}`,
+      request: { url: `https://bills2.example-company.com/api/v1/public/${path}` },
+    });
+    const left = `/api/v1/public/${path.replace(signed, ":id")}`;
+    expect(transaction).toBe(`POST ${left}`);
+    expect(request?.url).toBe(`https://bills2.example-company.com${left}`);
+  }
   const route = "https://bills.example.com/api/v1/outgoing-webhooks";
   expect(scrubEvent({ type: undefined, request: { url: route } }).request?.url).toBe(route);
 });

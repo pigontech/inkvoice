@@ -8,6 +8,7 @@ import "@/registrations";
 import App from "./App";
 import { initPalette } from "./hooks/use-palette";
 import { I18nProvider } from "./i18n/I18nProvider";
+import { scrubReport } from "./lib/error-report";
 
 // Optional Sentry wiring — only loads if VITE_SENTRY_DSN is set at build time.
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
@@ -18,13 +19,7 @@ if (sentryDsn) {
       dsn: sentryDsn,
       environment: import.meta.env.MODE,
       tracesSampleRate: 0,
-      beforeSend(event) {
-        if (event.user) {
-          delete event.user.email;
-          delete event.user.username;
-        }
-        return event;
-      },
+      beforeSend: scrubReport,
     });
   });
 }
