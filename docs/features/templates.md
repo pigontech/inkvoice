@@ -52,10 +52,10 @@ Templates receive the full invoice data as Mustache variables:
 | `service_date` | Date of supply (Leistungsdatum), when set |
 | `service_period.start`, `service_period.end` | Service period, when set (use <code v-pre>{{#service_period}}…{{/service_period}}</code>) |
 | `status` | Invoice status |
-| `subtotal` | Subtotal before tax and discount |
-| `tax_total` | Total tax amount |
-| `discount_amount` | Discount amount |
-| `total` | Final total |
+| `formatted_subtotal` | Subtotal before tax and discount |
+| `tax_summary` | The tax per rate (use <code v-pre>{{#tax_summary}}…{{/tax_summary}}</code>), each with its `label` and `formatted_amount` |
+| `formatted_discount` | Discount amount |
+| `formatted_total` | Final total |
 | `notes`, `notes_html` | Invoice notes as typed, and [with their Markdown](../TEMPLATE_VARIABLES.md#text-with-markdown) |
 | `payment_terms`, `payment_terms_html` | Payment terms, the same two ways |
 | `currency` | Currency code |
@@ -76,10 +76,10 @@ Templates receive the full invoice data as Mustache variables:
 | `customer.name` | Customer name |
 | `customer.email` | Customer email |
 | `customer.address_line1` | Customer address |
-| `business.name` | Your business name |
-| `business.email` | Your business email |
-| `business.address` | Your business address |
-| `business.logo_url` | Your business logo URL |
+| `company.name` | Your business name |
+| `company.email` | Your business email |
+| `company.address` | Your business address |
+| `company.logo` | Your business logo, the image itself for <code v-pre>&lt;img src="{{company.logo}}"&gt;</code> |
 
 The full list is in [Template Variables](../TEMPLATE_VARIABLES.md).
 

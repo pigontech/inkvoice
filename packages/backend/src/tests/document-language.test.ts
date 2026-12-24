@@ -10,6 +10,7 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { templates } from "../routes/templates";
 import { BUILTIN_TEMPLATES } from "../services/builtin-templates";
+import { createCustomField } from "../services/custom-fields.service";
 import { createCustomer } from "../services/customer.service";
 import { DOCUMENT_WORDS, documentLanguage, documentTexts } from "../services/document-words";
 import {
@@ -19,7 +20,12 @@ import {
   getInvoice,
 } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
-import { buildInvoiceContext, renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
+import {
+  buildInvoiceContext,
+  buildQuoteContext,
+  renderInvoiceHtml,
+  renderQuoteHtml,
+} from "../services/pdf.service";
 import { createQuote, getQuote, publishQuote, updateQuote } from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
 import { createTemplate, getTemplate } from "../services/template.service";
@@ -519,4 +525,58 @@ describe("the tax's name", () => {
     });
     expect(german.taxTitle("No Tax", 0)).toBe("Ohne Steuer");
   });
+});
+
+test("the docs name no template variable that doesn't exist", () => {
+  const root = join(import.meta.dir, "../../../../docs");
+  updateSettings({ watermark_enabled: "true", watermark_image: "data:image/png;base64,Zz" });
+  createCustomField({ place: "document", label: "Link", type: "url" });
+  const { id: customerId } = customer();
+  const invoiceId = invoice(customerId, "Swiss", {
+    custom_fields: { link: "https://example.com" },
+    items: [
+      { description: "Zz", quantity: 2, unit_price: 500, tax_rate: 20 },
+      { description: "Zz", quantity: 0, unit_price: 0, kind: "subtotal" },
+    ],
+  });
+  finaliseForSending(invoiceId);
+  recordPayment(invoiceId, { amount: 100, payment_date: "2026-12-05", method: "cash" });
+  const proforma = createQuote({ ...document(customerId, "Swiss"), kind: "proforma" });
+
+  // Every name, such as "lines.description". A list has the names of its entries.
+  const names = new Set<string>();
+  const collect = (value: unknown, path = "") => {
+    if (Array.isArray(value)) for (const entry of value) collect(entry, path);
+    else if (value && typeof value === "object") {
+      for (const [key, inner] of Object.entries(value)) {
+        names.add(path + key);
+        collect(inner, `${path + key}.`);
+      }
+    }
+  };
+  collect(buildInvoiceContext(invoiceId));
+  collect(buildInvoiceContext(creditNote(invoiceId)));
+  collect(buildQuoteContext(quote(customerId, "Swiss")));
+  collect(buildQuoteContext(proforma.id));
+
+  const page = (file: string, from: string, to: string) => {
+    const text = readFileSync(join(root, file), "utf-8");
+    return text.slice(text.indexOf(from), text.indexOf(to));
+  };
+  const rows = (text: string) =>
+    [...text.matchAll(/^\| (`.*?`) +\|/gm)].flatMap(([, cell]) => [...cell.matchAll(/`([^`]+)`/g)]);
+
+  const guide = rows(page("features/templates.md", "### Template Variables", "The full list is in"))
+    .map(([, name]) => name.replace("[]", ""))
+    .filter((name) => !names.has(name) && !names.has(`lines.${name}`));
+  expect(guide).toEqual([]);
+
+  // Below their own headings the page names what is in a list without the list.
+  const lists = ["", "lines.", "payments.", "custom_fields."];
+  const reference = rows(
+    page("TEMPLATE_VARIABLES.md", "## Invoice and quote templates", "## Email templates"),
+  )
+    .map(([, token]) => token.replace(/[{}#]/g, ""))
+    .filter((name) => !name.includes("<") && !lists.some((list) => names.has(list + name)));
+  expect(reference).toEqual([]);
 });

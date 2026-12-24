@@ -42,22 +42,26 @@ PUT /api/v1/settings
 
 ```json
 {
-  "business_name": "My Company",
-  "business_email": "hello@mycompany.com",
-  "business_phone": "+1-555-0100",
-  "business_address": "123 Main St",
-  "business_city": "New York",
-  "business_state": "NY",
-  "business_postal_code": "10001",
-  "business_country": "US",
-  "business_tax_id": "US987654321",
-  "default_currency": "USD",
-  "invoice_prefix": "INV-",
-  "invoice_next_number": 1001,
+  "company_name": "My Company",
+  "company_email": "hello@mycompany.com",
+  "company_phone": "+1-555-0100",
+  "company_street": "123 Main St",
+  "company_city": "New York",
+  "company_state": "NY",
+  "company_postal_code": "10001",
+  "company_country": "US",
+  "company_tax_id": "US987654321",
+  "currency": "USD",
+  "invoice_number_pattern": "INV-{YYYY}-{SEQ4}",
+  "invoice_number_next": "1001",
   "default_payment_terms": "Net 30",
   "default_notes": "Thank you for your business"
 }
 ```
+
+Send only what you want to change. Every value is a string, numbers and switches too
+(`"true"` or `"false"`); anything else answers `400`. A name that is no setting is left out
+without an error, so look at the names in `GET /api/v1/settings`.
 
 ### Reporting currency
 
