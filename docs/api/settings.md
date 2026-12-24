@@ -498,7 +498,7 @@ Accepts a multipart form upload. The logo is used in invoice templates.
 POST /api/v1/settings/test-email
 ```
 
-Sends a test email to verify SMTP configuration.
+Sends a test email to verify SMTP configuration, in the language of the signed-in user.
 
 **Request Body:**
 

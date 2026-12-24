@@ -5,8 +5,10 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import { createServer, type Server } from "node:net";
+import { createApp } from "../app";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
+import { seed } from "../database/seed";
 import { type ResolvedSmtp, sendEmail, setTenantSmtpResolver } from "../services/email.service";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
@@ -18,9 +20,14 @@ let received = "";
 
 beforeAll(async () => {
   process.env.DATABASE_PATH = TEST_DB;
+  process.env.ADMIN_USER = "admin";
+  process.env.ADMIN_PASS = "testpass123";
+  process.env.JWT_SECRET = "test-secret-key-that-is-at-least-32-chars-long";
   resetEnvCache();
   initDatabase();
   runMigrations();
+  await seed();
+  updateSettings({ company_name: "" });
   server = createServer((sock) => {
     let inData = false;
     sock.write("220 test.example ESMTP\r\n");
@@ -128,4 +135,27 @@ test("what the send or the mail server setup says wins", async () => {
 test("a Reply-To setting that is not an address is left out", async () => {
   updateSettings({ email_reply_to: "not an address" });
   expect((await headersOf()).replyTo).toBeNull();
+});
+
+test("the test email is in the language of whoever asks for it", async () => {
+  setTenantSmtpResolver(async () => smtp);
+  const app = createApp();
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    app.request(`/api/v1${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(body),
+    });
+  const login = await post("/auth/login", { username: "admin", password: "testpass123" });
+  const { data } = (await login.json()) as { data: { token: string } };
+  for (const [language, subject, text] of [
+    ["de", "Test-E-Mail von Inkvoice", "Ihre E-Mail-Einstellungen funktionieren."],
+    ["pt", "Test email from Inkvoice", "Your email settings work."],
+  ]) {
+    const headers = { Authorization: `Bearer ${data.token}`, "Accept-Language": language };
+    const res = await post("/settings/test-email", { to: "ann@acme.test" }, headers);
+    expect(res.status).toBe(200);
+    expect(received).toContain(`Subject: ${subject}\r\n`);
+    expect(received).toContain(text);
+  }
 });

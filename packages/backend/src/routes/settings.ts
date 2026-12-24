@@ -46,6 +46,7 @@ import {
   numberSequence,
   setNextSequence,
 } from "../utils/invoice-number";
+import { requestLanguage } from "../utils/request-language";
 import { refuseUploadInDemo } from "../utils/uploaded-file";
 import { isDestructiveDbOpsEnabled } from "./export";
 
@@ -638,6 +639,14 @@ settings.post("/watermark", async (c) => {
   return c.json({ success: true, data: { watermark: result.dataUri } });
 });
 
+const TEST_EMAIL = {
+  en: { subject: "Test email from Inkvoice", text: "Your email settings work." },
+  de: { subject: "Test-E-Mail von Inkvoice", text: "Ihre E-Mail-Einstellungen funktionieren." },
+  fr: { subject: "E-mail de test d'Inkvoice", text: "Vos paramètres d'e-mail fonctionnent." },
+  es: { subject: "Correo de prueba de Inkvoice", text: "Sus ajustes de correo funcionan." },
+  tr: { subject: "Inkvoice test e-postası", text: "E-posta ayarlarınız çalışıyor." },
+};
+
 settings.post("/test-email", async (c) => {
   const body = await c.req.json();
   const to = body.to;
@@ -648,12 +657,8 @@ settings.post("/test-email", async (c) => {
     return c.json({ success: false, error: verifyResult.error }, 400);
   }
 
-  const result = await sendEmail({
-    to,
-    subject: "Inkvoice — SMTP Test",
-    html: "<p>Your SMTP settings are working correctly.</p>",
-    text: "Your SMTP settings are working correctly.",
-  });
+  const { subject, text } = TEST_EMAIL[requestLanguage(c)];
+  const result = await sendEmail({ to, subject, html: `<p>${text}</p>`, text });
 
   if (!result.success) {
     return c.json({ success: false, error: result.error }, 400);
