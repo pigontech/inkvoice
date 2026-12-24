@@ -4,6 +4,7 @@
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
+import Stripe from "stripe";
 import { createApp } from "../app";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
@@ -27,10 +28,12 @@ beforeAll(async () => {
   initDatabase();
   runMigrations();
   await seed();
-  setStripeClientResolver(null);
+  // Its own client: the one the app keeps may come from a test without a key.
+  setStripeClientResolver(async () => new Stripe("sk_test_signature"));
 });
 
 afterAll(() => {
+  setStripeClientResolver(null);
   closeDatabase();
   if (before.key === undefined) delete process.env.STRIPE_SECRET_KEY;
   else process.env.STRIPE_SECRET_KEY = before.key;
