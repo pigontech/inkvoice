@@ -288,15 +288,17 @@ export interface BankTransaction {
   texts: string | null;
   payment_id: string | null;
   payment_group_id: string | null;
+  expense_id: string | null;
   ignored: number;
 }
 
 export type TransactionState = "open" | "booked" | "ignored";
 
-/** SQL for the state of a booking `b`: a payment that was deleted opens it again. */
+/** SQL for the state of a booking `b`: deleting its payment or expense opens it again. */
 export const STATE = `CASE
   WHEN EXISTS (SELECT 1 FROM payments p WHERE p.id = b.payment_id
-    OR p.payment_group_id = b.payment_group_id) THEN 'booked'
+    OR p.payment_group_id = b.payment_group_id)
+    OR EXISTS (SELECT 1 FROM expenses e WHERE e.id = b.expense_id) THEN 'booked'
   WHEN b.ignored = 1 THEN 'ignored' ELSE 'open' END`;
 
 type KnownTransaction = BankTransaction & { state: TransactionState };
@@ -456,15 +458,16 @@ export function referenceFor(
     : { reference, notes: noteFor(format) };
 }
 
-/** Says which payment a booking is, so that it is done. */
+/** Says which payment or expense a booking is, so that it is done. */
 export function link(
   transactionId: string,
-  { payment_id, payment_group_id }: { payment_id?: string; payment_group_id?: string | null },
+  to: Partial<Pick<BankTransaction, "payment_id" | "payment_group_id" | "expense_id">>,
 ): void {
+  const { payment_id = null, payment_group_id = null, expense_id = null } = to;
   getDb().run(
-    `UPDATE bank_transactions
-     SET payment_id = ?, payment_group_id = ?, ignored = 0, done_at = datetime('now') WHERE id = ?`,
-    [payment_group_id ? null : (payment_id ?? null), payment_group_id ?? null, transactionId],
+    `UPDATE bank_transactions SET payment_id = ?, payment_group_id = ?, expense_id = ?,
+       ignored = 0, done_at = datetime('now') WHERE id = ?`,
+    [payment_group_id ? null : payment_id, payment_group_id, expense_id, transactionId],
   );
 }
 

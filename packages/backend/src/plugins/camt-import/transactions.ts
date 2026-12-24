@@ -56,18 +56,16 @@ export interface ListedTransaction {
   texts: string[];
   file_id: string | null;
   state: TransactionState;
-  /** The invoices a booked one paid. */
+  /** The invoices a booked one paid, or the expense it is. */
   invoices: { id: string; invoice_number: string; amount: number }[];
+  expense: { id: string; label: string | null } | null;
   /** What an open one may be for. */
   suggestion: {
     reason: SuggestionReason;
     invoices: (InvoiceChoice & { amount: number })[];
   } | null;
   /** What may be the same money, entered by hand around the same day. */
-  entered:
-    | { kind: "payment"; id: string; label: string; date: string }
-    | { kind: "expense"; id: string; label: string | null; date: string }
-    | null;
+  entered: { kind: "payment" | "expense"; id: string; label: string | null; date: string } | null;
 }
 
 export interface TransactionList extends PaginatedResponse<ListedTransaction> {
@@ -150,6 +148,7 @@ function listed(
     file_id,
     state,
     invoices: state === "booked" ? paidInvoices(row) : [],
+    expense: state === "booked" ? expenseOf(row) : null,
     suggestion: suggested && {
       reason: suggested.reason,
       invoices: suggested.invoices.map((line) => ({
@@ -174,6 +173,13 @@ const paidInvoices = (row: BankTransaction) =>
     )
     .all(row.payment_id, row.payment_group_id) as ListedTransaction["invoices"];
 
+const EXPENSE_LABEL = "COALESCE(NULLIF(e.vendor, ''), e.description)";
+
+const expenseOf = (row: BankTransaction) =>
+  getDb()
+    .query(`SELECT e.id, ${EXPENSE_LABEL} AS label FROM expenses e WHERE e.id = ?`)
+    .get(row.expense_id) as ListedTransaction["expense"];
+
 /** A payment or an expense of the same amount, up to three days before or after. */
 function enteredByHand({
   amount,
@@ -186,7 +192,7 @@ function enteredByHand({
     amount > 0
       ? getDb()
           .query(
-            `SELECT 'payment' AS kind, i.id, i.invoice_number AS label, p.payment_date AS date
+            `SELECT 'payment' AS kind, p.id, i.invoice_number AS label, p.payment_date AS date
              FROM payments p JOIN invoices i ON i.id = p.invoice_id
              WHERE i.deleted_at IS NULL AND i.currency = ? AND ABS(p.amount - ?) < 0.005
                AND p.method IS NOT 'credit' AND NOT ${IS_LINKED} AND ${near("p.payment_date")}`,
@@ -194,10 +200,11 @@ function enteredByHand({
           .get(currency, amount, booked_on, booked_on)
       : getDb()
           .query(
-            `SELECT 'expense' AS kind, e.id, COALESCE(e.vendor, e.description) AS label,
-                    e.expense_date AS date
+            `SELECT 'expense' AS kind, e.id, ${EXPENSE_LABEL} AS label, e.expense_date AS date
              FROM expenses e
-             WHERE e.currency = ? AND ABS(e.total - ?) < 0.005 AND ${near("e.expense_date")}`,
+             WHERE e.currency = ? AND ABS(e.total - ?) < 0.005
+               AND NOT EXISTS (SELECT 1 FROM bank_transactions l WHERE l.expense_id = e.id)
+               AND ${near("e.expense_date")}`,
           )
           .get(currency, -amount, booked_on, booked_on);
   return row as ListedTransaction["entered"];
@@ -209,6 +216,8 @@ const MAX_CHOICES = 20;
 export function searchInvoices(currency: string, search: string): InvoiceChoice[] {
   const text = search.trim().toLowerCase();
   const amounts = [amountOf(text, "."), amountOf(text, ",")];
+  // 477 finds 477.77 while it is typed.
+  const digits = /^\d+([.,]\d*)?$/.test(text) ? text.replace(",", ".") : null;
   const has = (value: string | null) => !!value?.toLowerCase().includes(text);
   return [...payableInvoices().values()]
     .filter((invoice) => invoice.currency === currency && invoice.balance > 0)
@@ -218,7 +227,8 @@ export function searchInvoices(currency: string, search: string): InvoiceChoice[
         has(invoice.invoice_number) ||
         has(invoice.customer_name) ||
         has(invoice.contact_person) ||
-        amounts.includes(invoice.balance),
+        amounts.includes(invoice.balance) ||
+        (digits !== null && invoice.balance.toFixed(2).startsWith(digits)),
     )
     .sort((a, b) => (a.due_date ?? a.issue_date).localeCompare(b.due_date ?? b.issue_date))
     .slice(0, MAX_CHOICES)
@@ -240,6 +250,11 @@ function getTransaction(id: string): OpenTransaction {
   return row;
 }
 
+function notBooked(transaction: OpenTransaction): OpenTransaction {
+  if (transaction.state !== "booked") return transaction;
+  throw new HttpError(409, "This booking is recorded already", undefined, "CONFLICT");
+}
+
 const refuse = (message: string) => new HttpError(400, message, undefined, "VALIDATION_FAILED");
 
 /**
@@ -255,10 +270,7 @@ export function bookTransaction(
 ): Payment[] {
   const db = getDb();
   const payments = db.transaction((): PaymentMade[] => {
-    const transaction = getTransaction(id);
-    if (transaction.state === "booked") {
-      throw new HttpError(409, "This booking is on an invoice already", undefined, "CONFLICT");
-    }
+    const transaction = notBooked(getTransaction(id));
     if (transaction.amount <= 0) throw refuse("Money that went out can't pay an invoice");
     const used = round2(allocations.reduce((sum, { amount }) => sum + round2(amount), 0));
     if (used > transaction.amount) throw refuse("This is more than the bank booked");
@@ -307,11 +319,28 @@ export function bookTransaction(
   return payments.map(({ payment }) => payment!);
 }
 
+/** Says that a booking is a payment or an expense that is there already. */
+export function linkTransaction(id: string, to: { payment_id: string } | { expense_id: string }) {
+  const db = getDb();
+  const transaction = notBooked(getTransaction(id));
+  if ("expense_id" in to) {
+    if (transaction.amount > 0) throw refuse("Money that came in is no expense");
+    if (!db.query("SELECT 1 FROM expenses WHERE id = ?").get(to.expense_id)) {
+      throw new HttpError(404, "Expense not found", undefined, "NOT_FOUND");
+    }
+  } else {
+    if (transaction.amount < 0) throw refuse("Money that went out can't pay an invoice");
+    const free = `SELECT 1 FROM payments p WHERE p.id = ? AND NOT ${IS_LINKED}`;
+    if (!db.query(free).get(to.payment_id)) {
+      throw new HttpError(404, "Payment not found", undefined, "NOT_FOUND");
+    }
+  }
+  link(id, to);
+}
+
 /** Puts a booking aside that no invoice or expense is for, or takes it back. */
 export function ignoreTransaction(id: string, ignored: boolean): void {
-  if (getTransaction(id).state === "booked") {
-    throw new HttpError(409, "This booking is on an invoice already", undefined, "CONFLICT");
-  }
+  notBooked(getTransaction(id));
   getDb().run(
     "UPDATE bank_transactions SET ignored = ?1, done_at = IIF(?1, datetime('now'), NULL) WHERE id = ?2",
     [ignored ? 1 : 0, id],

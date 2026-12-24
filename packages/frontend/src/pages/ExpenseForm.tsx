@@ -1,6 +1,6 @@
 import { ExternalLink, Repeat as RepeatIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ExpenseReceiptField } from "@/components/expenses/ExpenseReceiptField";
@@ -61,6 +61,20 @@ const DEFAULT_CATEGORIES = [
   "other",
 ];
 
+/** What another page starts a new expense with, passed as the `draft` of the location's state. */
+export interface ExpenseDraft {
+  fields: {
+    vendor?: string;
+    description?: string;
+    expense_date?: string;
+    currency?: string;
+  };
+  /** What was paid, with the tax in it. */
+  total: number;
+  /** The page to open once it is saved. The id of the expense is added at the end. */
+  returnTo: string;
+}
+
 export default function ExpenseForm({ onSave, schedule = false }: Props) {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -78,6 +92,8 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
     distance_rate: currency === defaultCurrency ? Number(settings.mileage_rate) || 0 : 0,
   });
   const isEdit = !!id && id !== "new";
+  const location = useLocation();
+  const draft = isEdit ? undefined : (location.state as { draft?: ExpenseDraft } | null)?.draft;
   const can = useCan();
   // Without update rights the expense opens read-only: same page, no saving.
   const readOnly = isEdit && !can("expenses", "update");
@@ -108,6 +124,8 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
     customer_id: "",
     is_billable: 0,
     notes: "",
+    ...draft?.fields,
+    ...(draft && { amount: draft.total }),
   });
 
   const { dirty: formDirty, markSaved } = useDirty(form);
@@ -234,13 +252,13 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
         markSaved(loaded);
         setReceipt(d.receipt ?? null);
       });
-    } else if (defaultCurrency !== baseCurrency) {
+    } else if (form.currency !== baseCurrency) {
       // The form starts with it, so it is no change to save.
-      suggestRate(defaultCurrency).then((rate) => {
+      suggestRate(form.currency).then((rate) => {
         if (rate !== null) markSaved({ ...savedForm.current, exchange_rate: rate });
       });
     }
-    // defaultCurrency intentionally only seeds the initial new-expense form.
+    // The currency intentionally only seeds the initial new-expense form.
     // biome-ignore lint/correctness/useExhaustiveDependencies: seed-once on mount/id
   }, [id, isEdit, schedule, markSaved, markRepeatSaved, suggestRate]);
 
@@ -319,6 +337,10 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
         toast.success(t("expenses.expense_created"));
         if (newId && repeats && !(await saveRepeat(newId))) {
           navigate(`/expenses/${newId}`, { replace: true });
+          return;
+        }
+        if (newId && draft) {
+          onSave(`${draft.returnTo}${newId}`);
           return;
         }
       }
@@ -438,6 +460,13 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
     taxRate > 0 && amount > 0
       ? formatCurrency(round2(amount + round2((amount * taxRate) / 100)), form.currency)
       : null;
+  /** Picks a tax, and takes it out of what a draft says was paid, unless the amount was changed. */
+  const pickTax = (taxId: string) => {
+    const netOf = (rate: number) => round2((draft?.total ?? 0) / (1 + rate / 100));
+    const rate = taxDefs.find((td) => td.id === taxId)?.rate ?? 0;
+    const paid = draft && form.amount === netOf(taxRate);
+    setForm({ ...form, tax_id: taxId, ...(paid && { amount: netOf(rate) }) });
+  };
   const amountHint = total ? t("expenses.amount_hint_total", { total }) : t("expenses.amount_hint");
 
   // Rebilling updates the expense and writes an invoice, so it needs both.
@@ -587,7 +616,7 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
               <FormField label={t("expenses.tax")}>
                 <NativeSelect
                   value={form.tax_id || noTaxDef?.id || ""}
-                  onChange={(e) => setField("tax_id", e.target.value)}
+                  onChange={(e) => pickTax(e.target.value)}
                 >
                   {!noTaxDef && <option value="">{t("expenses.no_tax")}</option>}
                   {taxDefs.map((td: any) => (

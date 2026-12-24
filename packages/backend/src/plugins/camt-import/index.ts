@@ -24,6 +24,7 @@ import {
   clearOldTexts,
   deleteFile,
   ignoreTransaction,
+  linkTransaction,
   listFiles,
   listTransactions,
   searchInvoices,
@@ -159,6 +160,17 @@ routes.post("/transactions/:id/book", async (c) => {
   const followUp = followUpOf(c, send_confirmation);
   const payments = bookTransaction(c.req.param("id"), allocations, signedIn(c), followUp);
   return c.json(ok({ payments }), 201);
+});
+
+const linkSchema = z.union([
+  z.strictObject({ payment_id: z.string().min(1) }),
+  z.strictObject({ expense_id: z.string().min(1) }),
+]);
+
+// The booking is a payment or an expense that somebody entered by hand.
+routes.post("/transactions/:id/link", async (c) => {
+  linkTransaction(c.req.param("id"), linkSchema.parse(await c.req.json()));
+  return c.json({ success: true });
 });
 
 routes.post("/transactions/:id/ignore", (c) => {

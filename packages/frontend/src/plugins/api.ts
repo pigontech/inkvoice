@@ -3,7 +3,7 @@
 // /api/v1/plugins/* endpoints through this. Mirrors the OSS client's auth: an
 // in-memory Bearer token (when present) plus credentials for cookie sessions.
 
-import { getAuthToken } from "@/api/client";
+import { ApiError, getAuthToken } from "@/api/client";
 
 const BASE = "/api/v1";
 
@@ -17,10 +17,17 @@ export async function pluginFetch<T>(path: string, options: RequestInit = {}): P
   const data = (await res.json().catch(() => ({}))) as {
     success?: boolean;
     error?: string;
+    code?: string;
     data?: unknown;
   };
   if (!res.ok || data?.success === false) {
-    throw new Error(data?.error || `Request failed (${res.status})`);
+    throw new ApiError(
+      data?.error || `Request failed (${res.status})`,
+      res.status,
+      undefined,
+      data?.code,
+      data?.data,
+    );
   }
   return data as T;
 }

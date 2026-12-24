@@ -18,6 +18,7 @@ import {
   deleteFile,
   ignoreTransaction,
   type ListedTransaction,
+  linkTransaction,
   listFiles,
   listTransactions,
   searchInvoices,
@@ -260,8 +261,9 @@ describe("a suggestion", () => {
   });
 
   test("comes with a payment or an expense that was entered by hand", () => {
-    const { id, invoice_number } = invoice(customer("By Hand"), 456.78);
-    recordPayment(id, { amount: 456.78, payment_date: "2026-10-22" });
+    const { id: invoiceId, invoice_number } = invoice(customer("By Hand"), 456.78);
+    recordPayment(invoiceId, { amount: 456.78, payment_date: "2026-10-22" });
+    const { id } = listPayments(invoiceId)[0];
     getDb().run(
       `INSERT INTO expenses (id, vendor, expense_date, amount, total, currency)
        VALUES ('e1', 'Desk Shop', '2026-10-21', 90, 90, 'EUR')`,
@@ -282,6 +284,26 @@ describe("a suggestion", () => {
     });
     expect(only("a desk").entered).toMatchObject({ kind: "expense", id: "e1", label: "Desk Shop" });
     expect(only("a week later").entered).toBeNull();
+
+    const [money, desk] = [only("entered already").id, only("a desk").id];
+    expect(() => linkTransaction(money, { expense_id: "e1" })).toThrow("is no expense");
+    expect(() => linkTransaction(desk, { payment_id: id })).toThrow("can't pay an invoice");
+    linkTransaction(money, { payment_id: id });
+    linkTransaction(desk, { expense_id: "e1" });
+    expect(only("entered already")).toMatchObject({
+      state: "booked",
+      invoices: [{ id: invoiceId, amount: 456.78 }],
+      expense: null,
+    });
+    expect(only("a desk")).toMatchObject({
+      state: "booked",
+      invoices: [],
+      expense: { id: "e1", label: "Desk Shop" },
+    });
+    // One payment is one booking.
+    expect(() => linkTransaction(only("a week later").id, { payment_id: id })).toThrow("not found");
+    getDb().run("DELETE FROM expenses WHERE id = 'e1'");
+    expect(only("a desk")).toMatchObject({ state: "open", expense: null });
   });
 });
 
@@ -322,8 +344,8 @@ describe("booking by hand", () => {
       state: "booked",
       invoices: [{ amount: 60 }, { amount: 40 }],
     });
-    expect(() => bookTransaction(transfer, allocations, BY, {})).toThrow("on an invoice already");
-    expect(() => ignoreTransaction(transfer, true)).toThrow("on an invoice already");
+    expect(() => bookTransaction(transfer, allocations, BY, {})).toThrow("recorded already");
+    expect(() => ignoreTransaction(transfer, true)).toThrow("recorded already");
 
     deletePayment(a.id, payments[0].id);
     expect(only("for both").state).toBe("open");
@@ -392,7 +414,13 @@ describe("booking by hand", () => {
     const [a, b] = [invoice(id, 1234.5), invoice(id, 9, { currency: "USD" })];
     const found = (currency: string, search: string) =>
       searchInvoices(currency, search).map((choice) => choice.id);
-    for (const search of [a.invoice_number.toLowerCase(), "findable", "1.234,50", "1234.5"]) {
+    for (const search of [
+      a.invoice_number.toLowerCase(),
+      "findable",
+      "1.234,50",
+      "1234.5",
+      "1234",
+    ]) {
       expect(found("EUR", search)).toEqual([a.id]);
     }
     expect(found("USD", "Findable")).toEqual([b.id]);
