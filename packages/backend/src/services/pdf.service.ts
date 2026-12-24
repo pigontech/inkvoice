@@ -974,7 +974,8 @@ function proformaInOwnTemplate(
   // Such a template may write the % sign itself, behind a rate that isn't there.
   let template = context.labels.tax ? html : html.replace(/\{\{\s*tax_rate\s*\}\}\s*%/g, "");
   if (!/\{\{[{&]?\s*notes(_html)?\s*\}?\}\}/.test(template)) {
-    const text = '<div style="margin-top: 6mm; font-size: 9pt">{{{proforma_html}}}</div>';
+    const text =
+      '<div style="margin-top: 6mm; font-size: 9pt; white-space: pre-line">{{{proforma_html}}}</div>';
     template = /<\/body>/i.test(template)
       ? template.replace(/<\/body>/i, `${text}</body>`)
       : template + text;

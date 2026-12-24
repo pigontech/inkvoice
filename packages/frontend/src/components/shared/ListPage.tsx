@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
+import { cn } from "@/lib/utils";
 
 // The parts every list page (invoices, quotes, expenses, ...) is built from, so
 // the pages read the same: a title row with the list's size, then the tabs,
@@ -63,7 +64,7 @@ type PageLinkActionProps = {
 /** A title row action that opens another page, drawn like PageAction. */
 export function PageLinkAction({ to, icon: Icon, label, variant }: PageLinkActionProps) {
   return (
-    <Link to={to} title={label} className={buttonVariants({ variant })}>
+    <Link to={to} title={label} className={cn(buttonVariants({ variant }))}>
       <Icon className="h-4 w-4" />
       <span className="max-sm:sr-only">{label}</span>
     </Link>
