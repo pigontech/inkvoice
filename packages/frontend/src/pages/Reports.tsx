@@ -674,7 +674,7 @@ export default function Reports() {
                     {formatCurrency(bucket.total, baseCurrency)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t("reports.invoices_count", { count: bucket.count })}
+                    {plural("reports.invoices_count", bucket.count)}
                   </p>
                 </CardContent>
               </Card>
@@ -755,8 +755,7 @@ export default function Reports() {
                     {formatCurrency(total.amount, data.base_currency)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t("reports.written_off_total_detail", {
-                      count: total.count,
+                    {plural("reports.written_off_total_detail", total.count, {
                       tax: formatCurrency(total.tax, data.base_currency),
                     })}
                   </p>

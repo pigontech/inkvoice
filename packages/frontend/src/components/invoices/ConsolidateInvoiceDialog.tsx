@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -36,6 +37,7 @@ export function ConsolidateInvoiceDialog({
   onConsolidated,
 }: Props) {
   const { t } = useTranslation();
+  const plural = usePlural();
   const numberLabel = useInvoiceNumberLabel();
   const customerFieldId = useId();
   const [customerId, setCustomerId] = useState<string | null>(null);
@@ -145,7 +147,7 @@ export function ConsolidateInvoiceDialog({
                 {t("invoices.consolidate_source_invoices")}
               </span>
               <span className="text-xs text-muted-foreground">
-                {t("common.selected", { count: selected.size.toString() })}
+                {plural("common.selected", selected.size)}
               </span>
             </div>
             <div className="max-h-64 overflow-y-auto rounded-lg border">

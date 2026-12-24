@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
+import { usePlural } from "@/hooks/use-plural";
 import { useServerFeature } from "@/hooks/use-server-feature";
 import { useTranslation } from "@/i18n";
 import {
@@ -62,6 +63,7 @@ export function CsvImportDialog({
   currentUserId = "",
 }: Props) {
   const { t } = useTranslation();
+  const plural = usePlural();
   const [step, setStep] = useState<"upload" | "map" | "preview" | "done">("upload");
   const [fileNames, setFileNames] = useState("");
   const [csvText, setCsvText] = useState<string>("");
@@ -324,10 +326,7 @@ export function CsvImportDialog({
         {source !== "backup" && step === "map" && preview && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              {t("import.map_description", {
-                rows: String(preview.total_rows),
-                file: fileNames,
-              })}
+              {plural("import.map_description", preview.total_rows, { file: fileNames })}
             </p>
             <div className="border border-border rounded-md max-h-72 overflow-auto">
               <table className="w-full text-sm">
@@ -406,7 +405,7 @@ export function CsvImportDialog({
                       count: formatNumber(dryRun.would_create ?? 0),
                       hours: formatNumber(dryRun.hours ?? 0),
                     })
-                  : t("import.dry_run_summary", { count: String(dryRun.would_create ?? 0) })}
+                  : plural("import.dry_run_summary", dryRun.would_create ?? 0)}
               </span>
             </div>
             <ReportNotes resource={resource} report={dryRun} />
@@ -457,7 +456,7 @@ export function CsvImportDialog({
               <div className="space-y-1">
                 <p className="text-sm font-medium text-destructive flex items-center gap-1.5">
                   <AlertCircle className="h-4 w-4" />{" "}
-                  {t("import.error_count", { count: String(dryRun.errors.length) })}
+                  {plural("import.error_count", dryRun.errors.length)}
                 </p>
                 <div className="border border-destructive/30 rounded-md max-h-48 overflow-auto bg-destructive/5">
                   <table className="w-full text-sm">
@@ -492,9 +491,7 @@ export function CsvImportDialog({
               <span>
                 {resource === "time"
                   ? t("import_apps.time_done", { count: formatNumber(result.created ?? 0) })
-                  : t("import.success_summary", {
-                      count: String((result.created ?? 0) + (result.updated ?? 0)),
-                    })}
+                  : plural("import.success_summary", (result.created ?? 0) + (result.updated ?? 0))}
               </span>
             </div>
             {/* The payments to record by hand, so the list is still there after the import. */}
@@ -505,7 +502,7 @@ export function CsvImportDialog({
             )}
             {!!result.failed && (
               <p className="text-sm text-muted-foreground">
-                {t("import.error_count", { count: String(result.failed) })}
+                {plural("import.error_count", result.failed)}
               </p>
             )}
           </div>
@@ -538,7 +535,7 @@ export function CsvImportDialog({
                   {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                   {resource === "time"
                     ? t("import_apps.time_confirm", { count: formatNumber(willWrite) })
-                    : t("import.confirm_button", { count: String(willWrite) })}
+                    : plural("import.confirm_button", willWrite)}
                 </Button>
               </>
             )}

@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { type EinvoiceIssue, einvoiceIssueText, isEinvoiceRefusal } from "@/lib/einvoice-issues";
 import { formatApiError } from "@/lib/format-api-error";
@@ -46,6 +47,7 @@ const FORMAT_LABELS: Record<string, string> = {
 
 function EinvoicePanel({ invoiceId, customerId, draft = false }: Props) {
   const { t } = useTranslation();
+  const plural = usePlural();
   const can = useCan();
   const [records, setRecords] = useState<EinvoiceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,7 +84,7 @@ function EinvoicePanel({ invoiceId, customerId, draft = false }: Props) {
       setIssues(found);
       const errors = found.filter((i) => i.severity === "error");
       if (errors.length) {
-        toast.warning(t("einvoice.emit_with_issues", { count: String(errors.length) }));
+        toast.warning(plural("einvoice.emit_with_issues", errors.length));
       }
       toast.success(
         t("einvoice.emit_success", { format: FORMAT_LABELS[r.data?.format] || r.data?.format }),

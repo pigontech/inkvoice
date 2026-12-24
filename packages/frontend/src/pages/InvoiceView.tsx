@@ -1178,13 +1178,15 @@ export default function InvoiceView({ onBack }: Props) {
         confirmLabel={
           {
             delete: t("common.delete"),
-            void: t("invoices.void"),
+            void: words("void_invoice"),
             unpublish: t("invoices.unpublish"),
             "undo-write-off": t("write_off.undo"),
             "undo-refund": t("refund.undo"),
             "remove-dispute": t("dispute.remove"),
           }[confirmAction?.type ?? ""] ?? t("common.confirm")
         }
+        // "Cancel" is the word for voiding in French.
+        cancelLabel={confirmAction?.type === "void" ? t("common.back") : undefined}
         variant={
           confirmAction?.type === "delete" ||
           confirmAction?.type === "void" ||

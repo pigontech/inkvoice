@@ -537,7 +537,12 @@ export default function Invoices() {
               <Button
                 size="xs"
                 variant="outline"
-                onClick={() => setBatchAction({ action: "void", label: t("invoices.void") })}
+                onClick={() =>
+                  setBatchAction({
+                    action: "void",
+                    label: t(`invoices.void_invoice${selected.size > 1 ? "s" : ""}`),
+                  })
+                }
               >
                 {t("invoices.void")}
               </Button>
@@ -895,6 +900,7 @@ export default function Invoices() {
           }[batchAction?.action ?? ""] ?? ""
         }
         confirmLabel={batchAction?.label || t("common.confirm")}
+        cancelLabel={batchAction?.action === "void" ? t("common.back") : undefined}
         variant={
           batchAction?.action === "delete" ||
           batchAction?.action === "permanent-delete" ||

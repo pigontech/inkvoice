@@ -197,9 +197,9 @@ export default function Customers() {
     try {
       const res = await api.batchCustomers(Array.from(selected), "delete");
       if (res.data.succeeded > 0)
-        toast.success(t("customers.batch_deleted", { count: res.data.succeeded }));
+        toast.success(plural("customers.batch_deleted", res.data.succeeded));
       if (res.data.failed > 0)
-        toast.error(t("customers.batch_delete_failed", { count: res.data.failed }), {
+        toast.error(plural("customers.batch_delete_failed", res.data.failed), {
           description: res.data.errors[0]?.reason,
         });
       setSelected(new Set());
@@ -531,7 +531,7 @@ export default function Customers() {
       <ConfirmDialog
         open={batchDeleteOpen}
         onOpenChange={setBatchDeleteOpen}
-        title={t("customers.batch_delete_title", { count: selected.size })}
+        title={plural("customers.batch_delete_title", selected.size)}
         description={t("customers.batch_delete_description")}
         confirmLabel={t("common.delete")}
         variant="destructive"

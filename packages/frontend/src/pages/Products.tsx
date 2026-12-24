@@ -247,9 +247,8 @@ export default function Products() {
     try {
       const res = await api.batchProducts(Array.from(selected), "delete");
       if (res.data.succeeded > 0)
-        toast.success(t("products.batch_deleted", { count: res.data.succeeded }));
-      if (res.data.failed > 0)
-        toast.error(t("products.batch_delete_failed", { count: res.data.failed }));
+        toast.success(plural("products.batch_deleted", res.data.succeeded));
+      if (res.data.failed > 0) toast.error(plural("products.batch_delete_failed", res.data.failed));
       setSelected(new Set());
       refresh();
     } catch (err: unknown) {
@@ -610,7 +609,7 @@ export default function Products() {
       <ConfirmDialog
         open={batchDeleteOpen}
         onOpenChange={setBatchDeleteOpen}
-        title={t("products.batch_delete_title", { count: selected.size })}
+        title={plural("products.batch_delete_title", selected.size)}
         description={t("products.batch_delete_description")}
         confirmLabel={t("common.delete")}
         variant="destructive"

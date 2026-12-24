@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { type ActivityEntry, activityActor, activityMetadata, chosenOptions } from "@/lib/activity";
 import { serverTime } from "@/lib/date";
@@ -26,6 +27,7 @@ const POLL_INTERVAL = 60_000;
 
 export function NotificationsDropdown() {
   const { t } = useTranslation();
+  const plural = usePlural();
   const navigate = useNavigate();
   const [items, setItems] = useState<ActivityEntry[]>([]);
   // Persist per-user "last read" timestamp so the unread badge survives reloads.
@@ -71,7 +73,7 @@ export function NotificationsDropdown() {
           <span
             role="status"
             className="absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-4 font-semibold text-brand-foreground ring-2 ring-card"
-            aria-label={t("notifications.unread_count", { count: String(unreadCount) })}
+            aria-label={plural("notifications.unread_count", unreadCount)}
           >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>

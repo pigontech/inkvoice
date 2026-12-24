@@ -222,9 +222,8 @@ export default function Expenses() {
     try {
       const res = await api.batchExpenses(Array.from(selected), "delete");
       if (res.data.succeeded > 0)
-        toast.success(t("expenses.batch_deleted", { count: res.data.succeeded }));
-      if (res.data.failed > 0)
-        toast.error(t("expenses.batch_delete_failed", { count: res.data.failed }));
+        toast.success(plural("expenses.batch_deleted", res.data.succeeded));
+      if (res.data.failed > 0) toast.error(plural("expenses.batch_delete_failed", res.data.failed));
       setSelected(new Set());
       refresh();
     } catch (err: unknown) {
@@ -629,7 +628,7 @@ export default function Expenses() {
       <ConfirmDialog
         open={batchDeleteOpen}
         onOpenChange={setBatchDeleteOpen}
-        title={t("expenses.batch_delete_title", { count: selected.size })}
+        title={plural("expenses.batch_delete_title", selected.size)}
         description={t("expenses.batch_delete_description")}
         confirmLabel={t("common.delete")}
         variant="destructive"

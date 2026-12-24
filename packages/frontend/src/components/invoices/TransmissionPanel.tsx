@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCan } from "@/hooks/use-can";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatDate } from "@/lib/utils";
@@ -50,6 +51,7 @@ const STATUS_STYLES: Record<Transmission["status"], string> = {
 
 function TransmissionPanel({ invoiceId, draft = false }: Props) {
   const { t } = useTranslation();
+  const plural = usePlural();
   // Sending, retrying and cancelling all hand the invoice to the network.
   const canSend = useCan()("invoices", "publish");
   const settings = useSettingsStore((s) => s.settings);
@@ -172,7 +174,7 @@ function TransmissionPanel({ invoiceId, draft = false }: Props) {
                     </span>
                   )}
                   <span className="text-xs text-muted-foreground">
-                    {t("peppol.attempts", { count: String(tr.attempt_count) })}
+                    {plural("peppol.attempts", tr.attempt_count)}
                   </span>
                   {tr.status === "failed" && canSend && (
                     <Button

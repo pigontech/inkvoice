@@ -20,6 +20,7 @@ import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/compon
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePlural } from "@/hooks/use-plural";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
@@ -29,6 +30,7 @@ import { useAuthStore } from "@/stores/auth.store";
 
 export default function Users() {
   const { t } = useTranslation();
+  const plural = usePlural();
   const [users, setUsers] = useState<any[]>([]);
   const [editingUser, setEditingUser] = useState<any>(null);
   const [creating, setCreating] = useState(false);
@@ -121,10 +123,8 @@ export default function Users() {
     setActionLoading(true);
     try {
       const res = await api.batchUsers(Array.from(selected), batchAction.action);
-      if (res.data.succeeded > 0)
-        toast.success(t("users.batch_updated", { count: res.data.succeeded }));
-      if (res.data.failed > 0)
-        toast.error(t("users.batch_update_failed", { count: res.data.failed }));
+      if (res.data.succeeded > 0) toast.success(plural("users.batch_updated", res.data.succeeded));
+      if (res.data.failed > 0) toast.error(plural("users.batch_update_failed", res.data.failed));
       setSelected(new Set());
       fetchUsers();
     } catch (err: unknown) {
@@ -415,9 +415,8 @@ export default function Users() {
         onOpenChange={(open) => {
           if (!open) setBatchAction(null);
         }}
-        title={t("users.batch_action_title", {
+        title={plural("users.batch_action_title", selected.size, {
           action: batchAction?.label ?? "",
-          count: selected.size,
         })}
         description={
           batchAction?.action === "delete"
