@@ -1009,6 +1009,9 @@ GET /api/v1/invoices/:id/payments
 Each payment has its `confirmation` as above, or `null` when none was sent. A `failed` one with the
 error `interrupted` was being sent when the server stopped, so it may have arrived.
 
+`cash_discount` is the early-payment discount that the payment took, in the invoice's currency, and
+`0` for most.
+
 ## Send Payment Confirmation
 
 ```
@@ -1026,8 +1029,8 @@ being sent, `502` when the email could not be delivered.
 DELETE /api/v1/invoices/:id/payments/:paymentId
 ```
 
-`404` when the invoice has no such payment. An early-payment discount belongs to the latest payment
-of the invoice and is taken back with that one only. A small difference [written off](#write-off)
+`404` when the invoice has no such payment. An early-payment discount belongs to the payment that
+took it and is taken back with that one only. A small difference [written off](#write-off)
 is taken back with any payment. A `complete` invoice with something open after it is `overdue`,
 `partially_paid` or `sent` again.
 

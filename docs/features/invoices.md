@@ -425,9 +425,9 @@ An invoice can have a discount for paying early:
 - From version 0.8.0 on, the invoice says it in a line under the total, for example `2% discount if you pay by 10 January 2027: 980.00 instead of 1,000.00`, and so does the [e-invoice](./e-invoicing.md). If you wrote the discount into the notes or payment terms yourself, take it out there, or the invoice has it twice.
 - Until the last day, the invoice link, the customer portal, invoice emails and reminders name the reduced amount too, and [online payments](./payments.md#early-payment-discount) take it. The line on the invoice stays after that day and after the payment.
 - When you record a payment dated up to the last day, tick **Apply early-payment discount**. The amount is prefilled to the discounted balance and the invoice settles as paid. If the invoice offers the discount, typing exactly the reduced amount ticks it for you.
-- If the last day has passed, the option is disabled. Deleting the payment that used the discount takes the discount back as well. The discount belongs to the latest payment, so deleting an earlier one leaves it.
+- If the last day has passed, the option is disabled. Deleting the payment that used the discount takes the discount back as well. Deleting another one leaves it.
 - A payment on account or a credit note does not end the offer. A payment counts toward the reduced amount, and a credit note lowers a discount in percent along with the invoice, while a fixed one stays as it is.
-- When your customer takes the discount, the tax becomes less too. Inkvoice's reports and accounting files do not take that into account yet. Some countries want a credit note or a sentence on the invoice for it, so ask your accountant.
+- When your customer takes the discount, the tax can become less too. For businesses in Germany, Austria and Switzerland, the [tax summary](./reports.md#tax-summary) takes it off on the day of the payment. In Belgium and Canada the tax stays as on the invoice. Everywhere else the discount stands below the total for information, because many countries want a credit note or a sentence on the invoice first. Ask your accountant.
 
 These invoices do not have the line, and your customer is not told about a discount:
 

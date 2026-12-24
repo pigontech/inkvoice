@@ -10,6 +10,25 @@ import type { DateRangeParams } from "./report.service";
 // and the tax both become less. That happens on the day of the payment that took
 // it, not on the day of the invoice, so what was reported before stays.
 
+/**
+ * What a discount that was taken does to the tax a business owes: it lowers it,
+ * it does so only once there is a credit note or another document about it, or
+ * it never does.
+ */
+export type DiscountTaxEffect = "lower" | "after_document" | "none";
+
+/**
+ * Germany (§ 17 UStG), Austria and Switzerland want no document for it. Belgium
+ * taxes the reduced price from the start, and Canada the amount on the invoice.
+ * Elsewhere it takes a credit note or a sentence on the invoice, or nobody has
+ * looked it up: then the summary never shows too little tax.
+ */
+export function discountTaxEffect(country: string | null): DiscountTaxEffect {
+  const code = (country ?? "").trim().toUpperCase();
+  if (["DE", "AT", "CH"].includes(code)) return "lower";
+  return ["BE", "CA"].includes(code) ? "none" : "after_document";
+}
+
 /** The part of a discount at one tax rate, or at one set of rates that a line has together. */
 export interface DiscountPart {
   /** The rate of the lines, all of their taxes together. */

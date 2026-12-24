@@ -43,6 +43,12 @@ reports.get("/tax-summary/csv", invoicesExport, (c) => {
     date_from: c.req.query("date_from"),
     date_to: c.req.query("date_to"),
   });
+  // Only what is in the totals, so that the columns add up to them.
+  const discounts = data.early_payment_discount?.in_totals ? data.early_payment_discount.rows : [];
+  const rows = [
+    ...data.rows,
+    ...discounts.map((r) => ({ ...r, tax_name: `Early payment discount taken: ${r.tax_name}` })),
+  ];
   const cols: CsvColumn<(typeof data.rows)[number]>[] = [
     { header: "Tax Name", key: "tax_name" },
     { header: "Rate (%)", key: "tax_rate" },
@@ -52,7 +58,7 @@ reports.get("/tax-summary/csv", invoicesExport, (c) => {
   const date = todayIso();
   const headers = csvHeaders(`tax-summary-${date}.csv`);
   for (const [k, v] of Object.entries(headers)) c.header(k, v);
-  return c.body(buildCsv(data.rows, cols));
+  return c.body(buildCsv(rows, cols));
 });
 
 reports.get("/aging", invoicesRead, (c) => {

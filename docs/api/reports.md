@@ -29,6 +29,13 @@ charged and with the taxable amount before the discount.
 A written-off invoice stays in the rows. `written_off_tax` is the tax in what was
 written off in the range, as in [Written Off](#written-off).
 
+`early_payment_discount` is only there when customers took an early payment
+discount in the range, by the day of the payment. It has `rows` and `totals` like
+the summary itself, with amounts below zero, and `in_totals`: `true` when the
+summary's own `totals` have them taken off already, which goes by the
+[country of your business](/features/reports#tax-summary). The CSV has the rows
+only then.
+
 ## Aging Report
 
 ```

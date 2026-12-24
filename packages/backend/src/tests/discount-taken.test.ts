@@ -24,6 +24,7 @@ import {
   getInvoice,
 } from "../services/invoice.service";
 import { deletePayment, recordPayment } from "../services/payment.service";
+import { getTaxSummary } from "../services/report.service";
 import { updateSettings } from "../services/settings.service";
 import { createTaxDefinition } from "../services/tax.service";
 import { round2 } from "../utils/currency";
@@ -249,6 +250,77 @@ describe("with credit notes", () => {
     credit("01-22", 1);
     pay(116.62, "02-03", true);
     expect(taken()).toEqual([["02-03", 2.38, [19, 2, 0.38]]]);
+  });
+});
+
+describe("the tax summary", () => {
+  const months = (own: number, from: string, to: string) =>
+    getTaxSummary({ date_from: `${own}-${from}-01`, date_to: `${own}-${to}-31` });
+  const row = (tax_rate: number, taxable_amount: number, tax_collected: number) => ({
+    tax_name: "No Tax",
+    tax_rate,
+    taxable_amount,
+    tax_collected,
+  });
+
+  test("the discount has rows of its own in the month of the payment, and lowers the totals", () => {
+    const { year, pay } = scene(TWO_RATES);
+    pay(221.48, "02-03", true);
+    const issued = [row(7, 100, 7), row(19, 100, 19)];
+    const discount = [row(7, -2, -0.14), row(19, -2, -0.38)];
+    expect(months(year, "01", "01")).toEqual({
+      rows: issued,
+      totals: { taxable_amount: 200, tax_collected: 26 },
+      written_off_tax: 0,
+    });
+    expect(months(year, "02", "02")).toEqual({
+      rows: [],
+      totals: { taxable_amount: -4, tax_collected: -0.52 },
+      written_off_tax: 0,
+      early_payment_discount: {
+        rows: discount,
+        totals: { taxable_amount: -4, tax_collected: -0.52 },
+        in_totals: true,
+      },
+    });
+    expect(months(year, "01", "02")).toMatchObject({
+      rows: issued,
+      totals: { taxable_amount: 196, tax_collected: 25.48 },
+      early_payment_discount: { rows: discount },
+    });
+  });
+
+  test("where a document has to come first, it is only named", () => {
+    const { year, pay } = scene(TWO_RATES);
+    pay(221.48, "02-03", true);
+    for (const company_country of ["FR", "GB", "ES", "US", ""]) {
+      updateSettings({ company_country });
+      expect(months(year, "01", "12")).toMatchObject({
+        totals: { taxable_amount: 200, tax_collected: 26 },
+        early_payment_discount: {
+          rows: [row(7, -2, -0.14), row(19, -2, -0.38)],
+          in_totals: false,
+        },
+      });
+    }
+    // The tax stays what the invoice says.
+    for (const company_country of ["BE", "CA"]) {
+      updateSettings({ company_country });
+      expect(months(year, "01", "12")).not.toHaveProperty("early_payment_discount");
+    }
+    updateSettings({ company_country: "DE" });
+  });
+
+  test("without a discount it has nothing new", () => {
+    const { year, pay } = scene(TWO_RATES);
+    pay(221.48, "02-03", false);
+    expect(Object.keys(months(year, "01", "12"))).toEqual(["rows", "totals", "written_off_tax"]);
+  });
+
+  test("it counts in the base currency, at the rate of the invoice", () => {
+    const { year, pay } = scene([item(1000, 19)], { currency: "USD", exchange_rate: 0.5 });
+    pay(1166.2, "02-03", true);
+    expect(months(year, "02", "02").totals).toEqual({ taxable_amount: -10, tax_collected: -1.9 });
   });
 });
 

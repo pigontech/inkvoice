@@ -1163,6 +1163,8 @@
     "rate": "Satz",
     "taxable_amount": "Steuerpflichtiger Betrag",
     "tax_collected": "Vereinnahmte Steuer",
+    "discount_taken": "In Anspruch genommenes Skonto: {{tax}}",
+    "discount_taken_note": "Die Skonti stehen hier nur zur Information und sind in der Summe nicht abgezogen. Ob und wann sie die Steuer mindern, hängt von den Regeln ab, die für Sie gelten, und oft von einer Rechnungskorrektur.",
     "written_off_date": "Datum",
     "written_off_kind": "Art",
     "written_off_amount": "Betrag",

@@ -1163,6 +1163,8 @@
     "rate": "Oran",
     "taxable_amount": "Vergiye tabi tutar",
     "tax_collected": "Tahsil edilen vergi",
+    "discount_taken": "Kullanılan erken ödeme indirimi: {{tax}}",
+    "discount_taken_note": "Erken ödeme indirimleri burada yalnızca bilgi içindir ve toplamdan düşülmedi. Vergiyi azaltıp azaltmayacakları ve ne zaman azaltacakları size uygulanan kurallara, çoğu zaman da ayrı bir belgeye bağlıdır.",
     "written_off_date": "Tarih",
     "written_off_kind": "Tür",
     "written_off_amount": "Tutar",

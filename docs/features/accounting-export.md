@@ -34,6 +34,22 @@ Up to version 0.7.1 the files for QuickBooks and Xero had no credit notes. **If 
 - **Check documents with mixed signs by hand.** An invoice with a negative line, such as a rebate, and a credit note that takes such a line back have positive and negative amounts in one document. QuickBooks doesn't take negative lines, and Xero doesn't say what it makes of them.
 - We know these rules from the guides for both programs and have not tried the files with an account of our own. Look at the drafts in Xero, and at the first few credit notes in QuickBooks, before you approve them. If something is off, please [tell us](https://github.com/pigontech/inkvoice/issues).
 
+## Early payment discounts
+
+When a customer takes an [early payment discount](/features/invoices#early-payment-discount-skonto), the
+payment is less than the invoice. The files for Xero and QuickBooks have the invoice in full and the
+payment as it came in, and nothing about the discount: Inkvoice has no document for it that these
+programs could take. So a rest stays open there until you book it:
+
+- **Xero:** add a credit note for the discount and allocate it to the invoice.
+- **QuickBooks Online:** add a credit memo for the discount and use it when you match the payment.
+
+Use the tax rates of the invoice only if the discount lowers the tax where you are, otherwise no tax.
+Ask your accountant whether your customer needs a credit note from you as well.
+
+The [tax summary](./reports.md#tax-summary) has the discounts of a period with their tax by rate. The DATEV file
+books them, see [below](#early-payment-discounts-in-datev).
+
 ## Xero account codes & tax types
 
 Xero's invoice/bill import requires an **Account Code** and **Tax Type** on every line, which Inkvoice can't know from your chart of accounts. The export fills them with safe defaults you should review:
@@ -173,6 +189,7 @@ Ask your advisor for these numbers. They are kept in your browser, so you enter 
 
 - **Invoices:** invoices and credit notes past draft, by issue date, voided invoices left out. Each invoice is booked gross from the debtor account (Soll) to a revenue account, one booking per tax rate; a credit note books the same way on the Haben side. The invoice number goes to Belegfeld 1, the service date to Leistungsdatum and the due date to Fälligkeit.
 - **Payments:** recorded payments by payment date, booked from the bank account to the debtor account, with the invoice number in Belegfeld 1 so DATEV can clear the open item. A payment by credit is left out, since nothing reached the bank: your advisor clears the invoice against the credit note. What was [paid back](/features/invoices#credit-notes-and-refunds) for a credit note is booked the other way round, on the Haben side of the bank account, with the number of the credit note.
+- **Early payment discounts:** in the payments file, right after the payment that took one, with its date and the same invoice number in Belegfeld 1. So the payment and the discount together close the open item. See [below](#early-payment-discounts-in-datev).
 - Expenses are not exported to DATEV: your advisor books them from the receipts.
 
 ### Revenue accounts
@@ -187,6 +204,25 @@ The revenue accounts are DATEV automatic accounts, so DATEV splits off the VAT i
 | 0 %, customer in another EU country (reverse charge) | 8336 | 4336 |
 | 0 %, customer outside the EU (export) | 8338 | 4338 |
 | Any other rate | 8200 | 4200 |
+
+### Early payment discounts in DATEV
+
+Files made with version 0.7.1 or older have no discounts, so the rest of such an invoice stayed open.
+**If your advisor closed it by hand, do not import the payments of that period again.**
+
+A discount (Skonto) is booked from a discount account to the debtor account, one booking per tax rate,
+split in proportion to the gross amounts. Those for 19 % and 7 % are automatic accounts too, so DATEV
+takes the VAT in the discount back itself:
+
+| Case | SKR03 | SKR04 |
+|---|---|---|
+| 19 % | 8736 | 4736 |
+| 7 % | 8731 | 4731 |
+| 0 %, customer in another EU country (reverse charge) | 8742 | 4742 |
+| Everything else | 8730 | 4730 |
+
+When a [credit note](/features/invoices#credit-notes-and-refunds) for the whole invoice charges the discount
+again, it is booked the other way round, on the date of the credit note.
 
 ### Rules
 

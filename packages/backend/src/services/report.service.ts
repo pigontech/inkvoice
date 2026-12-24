@@ -2,7 +2,9 @@ import { getDb } from "../database/connection";
 import type { WriteOffKind } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
+import type { StoredLineTax } from "../utils/tax-calculator";
 import { getDefaultMethod } from "./customer-payment-method.service";
+import { discountsTaken, discountTaxEffect } from "./discount-taken";
 import { plainText } from "./document-text";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { copyTotal, getInvoice } from "./invoice.service";
@@ -16,11 +18,69 @@ import {
   WENT_BACK,
 } from "./open-amount";
 import { advanceDate, dateDiffDays } from "./recurring.service";
+import { getSetting } from "./settings.service";
 
 export interface DateRangeParams {
   date_from?: string;
   date_to?: string;
 }
+
+interface TaxSummaryRow {
+  tax_name: string;
+  tax_rate: number;
+  taxable_amount: number;
+  tax_collected: number;
+}
+
+/** An amount in the base currency with the taxes on it. */
+interface Taxed {
+  taxable: number;
+  taxes: StoredLineTax[];
+}
+
+/**
+ * Adds amounts up, one row per tax and rate. A line with a combined tax (such
+ * as GST + QST) adds to a row per part, each on the line's full net amount, but
+ * is taxable once in the totals.
+ */
+function sumByTax(amounts: Iterable<Taxed>): {
+  rows: TaxSummaryRow[];
+  totals: Pick<TaxSummaryRow, "taxable_amount" | "tax_collected">;
+} {
+  const byTax = new Map<string, TaxSummaryRow>();
+  const totals = { taxable_amount: 0, tax_collected: 0 };
+  for (const { taxable, taxes } of amounts) {
+    totals.taxable_amount += taxable;
+    for (const { tax_name, tax_rate, tax_amount } of taxes) {
+      const name = tax_name ?? "No Tax";
+      const key = JSON.stringify([tax_rate, name]);
+      const row = byTax.get(key) ?? {
+        tax_name: name,
+        tax_rate,
+        taxable_amount: 0,
+        tax_collected: 0,
+      };
+      row.taxable_amount += taxable;
+      row.tax_collected += tax_amount;
+      totals.tax_collected += tax_amount;
+      byTax.set(key, row);
+    }
+  }
+  const rows = [...byTax.values()].sort(
+    (a, b) => a.tax_rate - b.tax_rate || (a.tax_name < b.tax_name ? -1 : 1),
+  );
+  for (const sums of [...rows, totals]) {
+    // Adding up many amounts leaves floating-point dust behind.
+    sums.taxable_amount = Number(sums.taxable_amount.toFixed(6));
+    sums.tax_collected = Number(sums.tax_collected.toFixed(6));
+  }
+  return { rows, totals };
+}
+
+const inBase = (taxable: number, taxes: StoredLineTax[], rate: number): Taxed => ({
+  taxable: taxable * rate,
+  taxes: taxes.map((tax) => ({ ...tax, tax_amount: tax.tax_amount * rate })),
+});
 
 export function getTaxSummary(params: DateRangeParams) {
   const db = getDb();
@@ -40,44 +100,43 @@ export function getTaxSummary(params: DateRangeParams) {
   }
 
   const where = `WHERE ${conditions.join(" AND ")}`;
-  // Every line counts with what is left of it after the document discount. A
-  // line with a combined tax (such as GST + QST) adds to a row per part, each
-  // on the line's full net amount, but is taxable once in the totals.
-  const byTax = new Map<
-    string,
-    { tax_name: string; tax_rate: number; taxable_amount: number; tax_collected: number }
-  >();
-  const totals = { taxable_amount: 0, tax_collected: 0 };
-  for (const { exchange_rate, lines } of invoiceLines(where, queryParams)) {
-    for (const { taxes, share } of lines) {
-      totals.taxable_amount += share.taxable * exchange_rate;
-      taxes.forEach(({ tax_name, tax_rate }, i) => {
-        const name = tax_name ?? "No Tax";
-        const key = JSON.stringify([tax_rate, name]);
-        const row = byTax.get(key) ?? {
-          tax_name: name,
-          tax_rate,
-          taxable_amount: 0,
-          tax_collected: 0,
-        };
-        row.taxable_amount += share.taxable * exchange_rate;
-        row.tax_collected += share.taxes[i] * exchange_rate;
-        totals.tax_collected += share.taxes[i] * exchange_rate;
-        byTax.set(key, row);
-      });
-    }
-  }
-  const rows = [...byTax.values()].sort(
-    (a, b) => a.tax_rate - b.tax_rate || (a.tax_name < b.tax_name ? -1 : 1),
+  // Every line counts with what is left of it after the document discount.
+  const { rows, totals } = sumByTax(
+    (function* () {
+      for (const { exchange_rate, lines } of invoiceLines(where, queryParams)) {
+        for (const { taxes, share } of lines) {
+          const charged = taxes.map((tax, i) => ({ ...tax, tax_amount: share.taxes[i] }));
+          yield inBase(share.taxable, charged, exchange_rate);
+        }
+      }
+    })(),
   );
-  for (const sums of [...rows, totals]) {
-    // Adding up many amounts leaves floating-point dust behind.
-    sums.taxable_amount = Number(sums.taxable_amount.toFixed(6));
-    sums.tax_collected = Number(sums.tax_collected.toFixed(6));
-  }
 
   // Tax is due when the invoice is issued, so a write-off leaves it above.
-  return { rows, totals, written_off_tax: getWrittenOff(params).totals.all.tax };
+  const written_off_tax = getWrittenOff(params).totals.all.tax;
+  const discounts = getDiscountTax(params);
+  if (!discounts) return { rows, totals, written_off_tax };
+  if (discounts.in_totals) {
+    for (const key of ["taxable_amount", "tax_collected"] as const) {
+      totals[key] = Number((totals[key] + discounts.totals[key]).toFixed(6));
+    }
+  }
+  return { rows, totals, written_off_tax, early_payment_discount: discounts };
+}
+
+/**
+ * The early-payment discounts that were taken in the range, by the day of the
+ * payment, as amounts below zero. Null when there are none, and in a country
+ * where they leave the tax alone.
+ */
+function getDiscountTax(params: DateRangeParams) {
+  const effect = discountTaxEffect(getSetting("company_country"));
+  if (effect === "none") return null;
+  const amounts = discountsTaken(params).flatMap(({ parts, exchange_rate }) =>
+    parts.map(({ net, taxes }) => inBase(net, taxes, -exchange_rate)),
+  );
+  if (amounts.length === 0) return null;
+  return { ...sumByTax(amounts), in_totals: effect === "lower" };
 }
 
 export function getAgingReport() {

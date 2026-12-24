@@ -1163,6 +1163,8 @@
     "rate": "Taux",
     "taxable_amount": "Montant imposable",
     "tax_collected": "Taxe collectée",
+    "discount_taken": "Escompte pour paiement anticipé accordé : {{tax}}",
+    "discount_taken_note": "Les escomptes figurent ici à titre d'information et ne sont pas déduits du total. Leur effet sur la taxe et sa date dépendent des règles applicables à votre activité, et souvent d'un avoir.",
     "written_off_date": "Date",
     "written_off_kind": "Type",
     "written_off_amount": "Montant",

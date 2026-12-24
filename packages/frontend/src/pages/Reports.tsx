@@ -96,6 +96,40 @@ function Folded({
   );
 }
 
+/** One tax of the tax summary. */
+function TaxRow({
+  row,
+  name,
+  currency,
+  className,
+}: {
+  row: { tax_rate: number; taxable_amount: number; tax_collected: number };
+  name: string;
+  currency: string;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const taxable = formatCurrency(row.taxable_amount, currency);
+  return (
+    <TableRow className={className}>
+      <TableCell className={NAME_CELL}>
+        {name}
+        <Folded
+          rows={[
+            [t("reports.rate"), `${row.tax_rate}%`],
+            [t("reports.taxable_amount"), taxable],
+          ]}
+        />
+      </TableCell>
+      <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>{row.tax_rate}%</TableCell>
+      <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>{taxable}</TableCell>
+      <TableCell className="text-right tabular-nums">
+        {formatCurrency(row.tax_collected, currency)}
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function isReportTab(value: string | null | undefined): value is ReportTab {
   return value != null && (REPORT_TABS as readonly string[]).includes(value);
 }
@@ -224,6 +258,19 @@ export default function Reports() {
   /** A group of the aging report: "current", or its days, such as "1-30". */
   const agingLabel = (key: string) =>
     key === "current" ? t("reports.aging_current") : t("reports.aging_days", { days: key });
+
+  // Early-payment discounts lower the tax on the day of the payment. Where that
+  // takes a document first, they stand below the total for information.
+  const discounts = tab === "tax-summary" ? data?.early_payment_discount : undefined;
+  const discountRows = discounts?.rows.map((r: any, i: number) => (
+    <TaxRow
+      key={`discount-${i}`}
+      row={r}
+      name={t("reports.discount_taken", { tax: taxName(r.tax_name) })}
+      currency={baseCurrency}
+      className={discounts.in_totals ? undefined : "text-muted-foreground"}
+    />
+  ));
 
   const fetchReport = useCallback(async () => {
     if (tab === "accounting-export") {
@@ -596,7 +643,7 @@ export default function Reports() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.rows?.length === 0 && (
+                {data.rows?.length === 0 && !discounts && (
                   <TableRow>
                     <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                       {t("reports.no_tax_data")}
@@ -604,32 +651,13 @@ export default function Reports() {
                   </TableRow>
                 )}
                 {data.rows?.map((r: any, i: number) => (
-                  <TableRow key={i}>
-                    <TableCell className={NAME_CELL}>
-                      {taxName(r.tax_name)}
-                      <Folded
-                        rows={[
-                          [t("reports.rate"), `${r.tax_rate}%`],
-                          [
-                            t("reports.taxable_amount"),
-                            formatCurrency(r.taxable_amount, baseCurrency),
-                          ],
-                        ]}
-                      />
-                    </TableCell>
-                    <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
-                      {r.tax_rate}%
-                    </TableCell>
-                    <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
-                      {formatCurrency(r.taxable_amount, baseCurrency)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(r.tax_collected, baseCurrency)}
-                    </TableCell>
-                  </TableRow>
+                  <TaxRow key={i} row={r} name={taxName(r.tax_name)} currency={baseCurrency} />
                 ))}
+                {discounts?.in_totals && discountRows}
                 {data.totals &&
-                  (data.totals.taxable_amount > 0 || data.totals.tax_collected > 0) && (
+                  (data.totals.taxable_amount > 0 ||
+                    data.totals.tax_collected > 0 ||
+                    discounts?.in_totals) && (
                     <TableRow className="font-semibold">
                       <TableCell>
                         {t("common.total")}
@@ -651,8 +679,14 @@ export default function Reports() {
                       </TableCell>
                     </TableRow>
                   )}
+                {discounts && !discounts.in_totals && discountRows}
               </TableBody>
             </Table>
+            {discounts && !discounts.in_totals && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                {t("reports.discount_taken_note")}
+              </p>
+            )}
             {data.written_off_tax > 0 && (
               <p className="mt-4 text-sm text-muted-foreground">
                 {t("reports.written_off_tax_note", {
