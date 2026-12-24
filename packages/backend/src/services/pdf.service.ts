@@ -259,7 +259,7 @@ function documentLanguageContext(
   currency: string,
   totals: { tax_summary: unknown[]; discount_amount: number },
 ) {
-  const { locale, localeOverride, before } = printedLanguage(
+  const { locale, localeOverride, hadNoLanguage, before } = printedLanguage(
     document,
     customer?.language,
     settings,
@@ -278,7 +278,7 @@ function documentLanguageContext(
     customer: { country: customer?.country, tax_id: customer?.tax_id },
     before,
   });
-  return { locale, localeOverride, texts, before };
+  return { locale, localeOverride, texts, hadNoLanguage, before };
 }
 
 /**
@@ -346,21 +346,28 @@ const otherLine = (
   ...(kind === "subtotal" && { formatted_subtotal: amount }),
 });
 
-/** Writes quantities like the amounts, on a document from before 0.8.0 (`before`) as it went out. */
+/**
+ * Writes quantities like the amounts, on a document from before 0.8.0 with a
+ * built-in template (`before`) as it went out. No other template could ask for
+ * them then.
+ */
 function quantityPrinter(before?: string, numberFormat?: string, localeOverride?: string) {
   return (quantity: number) =>
     before ? String(quantity) : formatQuantity(quantity, numberFormat, localeOverride);
 }
 
-/** Writes unit prices with the decimals they have, on a document from before 0.8.0 with the usual ones of its currency. */
+/**
+ * Writes unit prices with the decimals they have, on a document from before
+ * 0.8.0 with the usual ones of its currency, whatever its template is.
+ */
 function unitPricePrinter(
   currency: string,
-  before?: string,
+  before_0_8: boolean,
   numberFormat?: string,
   localeOverride?: string,
 ) {
   return (item: Parameters<typeof formatUnitPrice>[0], inclusive: boolean) =>
-    before
+    before_0_8
       ? formatCurrency(item.unit_price, currency, numberFormat, localeOverride)
       : formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride);
 }
@@ -510,7 +517,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     .get(invoice.customer_id) as Customer | null;
 
   const currency = invoice.currency || settings.currency || "USD";
-  const { locale, localeOverride, texts, before } = documentLanguageContext(
+  const { locale, localeOverride, texts, hadNoLanguage, before } = documentLanguageContext(
     invoice.type === "credit_note" ? "credit_note" : "invoice",
     invoice,
     customer,
@@ -545,7 +552,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     locale,
     texts,
     money,
-    unitPrice: unitPricePrinter(currency, before, numberFormat, localeOverride),
+    unitPrice: unitPricePrinter(currency, hadNoLanguage, numberFormat, localeOverride),
     quantity: quantityPrinter(before, numberFormat, localeOverride),
   });
   const items = printLines(invoice.items);
@@ -783,7 +790,7 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
     .get(quote.customer_id) as Customer | null;
 
   const currency = quote.currency || settings.currency || "USD";
-  const { locale, localeOverride, texts, before } = documentLanguageContext(
+  const { locale, localeOverride, texts, hadNoLanguage, before } = documentLanguageContext(
     "quote",
     quote,
     customer,
@@ -814,7 +821,7 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
     locale,
     texts,
     money: (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
-    unitPrice: unitPricePrinter(currency, before, numberFormat, localeOverride),
+    unitPrice: unitPricePrinter(currency, hadNoLanguage, numberFormat, localeOverride),
     quantity: quantityPrinter(before, numberFormat, localeOverride),
   })(quote.items);
 

@@ -11,7 +11,7 @@ import { createCustomer } from "../services/customer.service";
 import { createInvoice, markSent } from "../services/invoice.service";
 import { renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
 import { createQuote, publishQuote } from "../services/quote.service";
-import { createTemplate } from "../services/template.service";
+import { createTemplate, getTemplate } from "../services/template.service";
 import { formatQuantity } from "../utils/currency";
 import { resetEnvCache } from "../utils/env";
 import { buildXmlInvoiceData } from "../xml/build-data";
@@ -114,7 +114,11 @@ describe("a unit price on the paper", () => {
     cells(html).filter((cell) => /^(0,0|33,33333)/.test(cell) || cell === "33,33\u00a0€");
 
   test("has its own decimals, and cents on what went out before 0.8.0", () => {
-    for (const { id: template_id, name } of templates()) {
+    // An own copy of a template prints the same prices as the built-in one.
+    const [{ id }] = templates();
+    const { html_content, css_content } = getTemplate(id)!;
+    const copy = createTemplate({ name: "My copy", html_content, css_content });
+    for (const { id: template_id, name } of [...templates(), copy]) {
       const invoice = createInvoice({ ...priced(), template_id }).id;
       const quote = createQuote({ ...priced(), template_id }).id;
       const printed = () => [

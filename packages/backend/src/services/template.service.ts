@@ -70,14 +70,19 @@ export function templateFor(document: { template_id: string | null; customer_id:
 /**
  * The language a document prints in. One with only the workspace's takes its
  * template's, if that has one; amounts then keep the number format of Settings.
- * `before` is the built-in template of a document that went out before
- * documents had a language.
+ * `hadNoLanguage` says that a document went out before documents had a language
+ * (0.8.0), `before` is its template when that is a built-in one.
  */
 export function printedLanguage(
   document: IssuedLanguage & { template_id: string | null; customer_id: string },
   customerLanguage: string | null | undefined,
   settings: Record<string, string>,
-): { locale: string; localeOverride: string | undefined; before: string | undefined } {
+): {
+  locale: string;
+  localeOverride: string | undefined;
+  hadNoLanguage: boolean;
+  before: string | undefined;
+} {
   const { locale, localeOverride, hadNoLanguage, isRegion } = documentLocale(
     document,
     customerLanguage,
@@ -86,12 +91,12 @@ export function printedLanguage(
   if (hadNoLanguage) {
     const template = templateFor(document);
     const before = template?.type === "builtin" ? template.name : undefined;
-    return { locale, localeOverride, before };
+    return { locale, localeOverride, hadNoLanguage, before };
   }
   const own = isRegion ? templateLanguage(templateFor(document)?.html_content) : undefined;
   return own
-    ? { locale: own, localeOverride: undefined, before: undefined }
-    : { locale, localeOverride, before: undefined };
+    ? { locale: own, localeOverride: undefined, hadNoLanguage, before: undefined }
+    : { locale, localeOverride, hadNoLanguage, before: undefined };
 }
 
 export function createTemplate(data: Partial<Template>): Template {
