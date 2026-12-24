@@ -14,6 +14,7 @@ import { FormToolbar, PhoneActionBar } from "@/components/invoice-form/FormToolb
 import {
   useFieldsFromCustomer,
   useFormShortcuts,
+  useLeaveForm,
   useLineItems,
   usePreviousLines,
 } from "@/components/invoice-form/hooks";
@@ -46,6 +47,7 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import type { SaveStatus } from "@/components/shared/SaveStatusIndicator";
 import { TagInput } from "@/components/shared/TagInput";
+import { DiscardChangesDialog } from "@/components/shared/UnsavedChangesPrompt";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -198,6 +200,14 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
   const { items, setItems, loadItems } = lines;
   useFormShortcuts(formRef, lines.addItem);
 
+  // What the server has, or what a new quote started with.
+  const savedRef = useRef({ form, items: [] as LineItem[] });
+  /** Fills in what nobody typed, so that leaving the form then loses nothing. */
+  const prefill = useCallback((change: (f: typeof form) => typeof form) => {
+    savedRef.current = { ...savedRef.current, form: change(savedRef.current.form) };
+    setForm(change);
+  }, []);
+
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   // True until an edited quote has loaded, so loading it doesn't trigger autosave.
@@ -300,6 +310,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
       if (draft) {
         // Defaults first: a draft saved by an older version lacks newer fields.
         const draftForm = draft.form as typeof form;
+        prefill((f) => ({ ...f, ...(draft.start as typeof form) }));
         setForm((f) => ({ ...f, ...draftForm }));
         setServicePeriod(!!(draftForm.service_period_start || draftForm.service_period_end));
         setItems((draft.items as LineItem[]).map((it) => ({ ...it, _key: genKey() })));
@@ -315,7 +326,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
           setDefaultNotes(notes);
           // A customer picked meanwhile has set the currency already, and
           // anything typed meanwhile stays.
-          setForm((f) => ({
+          prefill((f) => ({
             ...f,
             currency: f.customer_id ? f.currency : r.data.currency || "USD",
             prices_include_tax: pricesIncludeTax,
@@ -352,7 +363,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
           return;
         }
         setKind(q.kind);
-        setForm({
+        const loaded = {
           customer_id: q.customer_id,
           issue_date: q.issue_date,
           valid_until: q.valid_until || "",
@@ -369,11 +380,13 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
           prices_include_tax: !!q.prices_include_tax,
           tags: q.tags || [],
           custom_fields: q.custom_fields ?? {},
-        });
+        };
+        setForm(loaded);
         setSavedNumber(q.quote_number);
         setServicePeriod(!!(q.service_period_start || q.service_period_end));
         // Lines are stored net; a tax-inclusive quote shows its gross prices.
-        loadItems(editablePrices(q.items, !!q.prices_include_tax));
+        const lines = loadItems(editablePrices(q.items, !!q.prices_include_tax));
+        savedRef.current = { form: loaded, items: lines };
         if (q.updated_at) {
           setLastSavedAt(serverTime(q.updated_at));
           setSaveStatus("saved");
@@ -388,7 +401,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
         toast.error(formatApiError(err, t));
         navigate("/quotes/all", { replace: true });
       });
-  }, [id, isEdit, startKind, navigate, t, setItems, loadItems]);
+  }, [id, isEdit, startKind, navigate, t, setItems, loadItems, prefill]);
 
   // Details of the chosen customer: what the quote inherits from it.
   useEffect(() => {
@@ -455,6 +468,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
   const save = useCallback(
     async (switchUrl: boolean): Promise<SavedQuote> => {
       const payload = buildPayload();
+      const sent = { form, items };
       if (!savedIdRef.current && createRef.current) await createRef.current.catch(() => null);
       // A number another quote has is shown on its field, not as a toast.
       const refused = (err: unknown) => {
@@ -467,6 +481,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
       if (savedIdRef.current) {
         const savedId = savedIdRef.current;
         const r = await api.updateQuote(savedId, payload).catch(refused);
+        savedRef.current = sent;
         setSavedNumber(r.data.quote_number);
         return { id: savedId, quote_number: r.data?.quote_number ?? "" };
       }
@@ -474,6 +489,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
         const created: SavedQuote = { id: r.data.id, quote_number: r.data.quote_number };
         setSavedNumber(created.quote_number);
         savedIdRef.current = created.id;
+        savedRef.current = sent;
         createdIdRef.current = created.id;
         setCreatedId(created.id);
         markRowHighlight("quote", created.id);
@@ -487,7 +503,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
         createRef.current = null;
       }
     },
-    [buildPayload, navigate, kind],
+    [buildPayload, navigate, kind, form, items],
   );
 
   // Whether the autosave still has something to save.
@@ -495,7 +511,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
   // Autosave, new and edited quotes alike: 1.5 s after the last change, once
   // the quote is valid. A new quote becomes a draft at that point. A number that
   // is still being typed waits: leaving its field starts the time again.
-  const autosave = useCallback(async () => {
+  const autosave = useCallback(async (): Promise<boolean> => {
     unsavedRef.current = false;
     setSaveStatus("saving");
     try {
@@ -503,8 +519,10 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
       setLastSavedAt(Date.now());
       setSaveStatus("saved");
       setPreviewKey((k) => k + 1);
+      return true;
     } catch {
       setSaveStatus("error");
+      return false;
     }
   }, [save]);
   useEffect(() => {
@@ -521,6 +539,16 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
     }, 1500);
     return () => clearTimeout(timer);
   }, [form, items, validate, autosave]);
+
+  const { question, letGo } = useLeaveForm({
+    form,
+    items,
+    formRef,
+    savedRef,
+    isValid: () => Object.keys(validate(form, items)).length === 0,
+    save: autosave,
+    isOwn: (to) => to.pathname === `/quotes/${savedIdRef.current}/edit`,
+  });
 
   // The preview shows what is saved, so a change of a moment ago doesn't wait for its turn.
   const openPreview = () => {
@@ -542,8 +570,10 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
   // are saved first (autosave is debounced, so a click could drop them).
   const handleAddCustomer = async (prefillName?: string) => {
     let returnTo = location.pathname + location.search;
+    if (createRef.current) await createRef.current.catch(() => null);
     if (!savedIdRef.current) {
-      saveInvoiceDraft(form, items, undefined, kind);
+      saveInvoiceDraft(form, items, savedRef.current.form, undefined, kind);
+      letGo();
     } else {
       returnTo = quoteFormPath(kind, savedIdRef.current);
       if (Object.keys(validate(form, items)).length === 0) {
@@ -682,7 +712,10 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
   const handleDiscard = async () => {
     if (createRef.current) await createRef.current.catch(() => null);
     if (createdIdRef.current) setConfirmDiscard(true);
-    else navigate("/quotes/all");
+    else {
+      letGo();
+      navigate("/quotes/all");
+    }
   };
 
   const discardDraft = async () => {
@@ -692,6 +725,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
     try {
       await api.deleteQuote(draftId);
       toast.success(t("quote_form.draft_discarded"));
+      letGo();
       navigate("/quotes/all");
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -1064,6 +1098,13 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
       </div>
 
       <PhoneActionBar total={money(totals.total)}>{actionButtons(true)}</PhoneActionBar>
+
+      <DiscardChangesDialog
+        open={question.asking}
+        onStay={question.stay}
+        onDiscard={question.leave}
+        description={t("common.discard_changes_description")}
+      />
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">

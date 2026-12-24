@@ -233,6 +233,13 @@ export function isBlankItem(item: LineItem): boolean {
   );
 }
 
+/** What somebody put into a form, to compare: empty lines and the keys of the rows say nothing. */
+export const formContent = (form: unknown, items: LineItem[]): string =>
+  JSON.stringify([
+    form,
+    items.filter((item) => !isBlankItem(item)).map(({ _key, sort_order, ...line }) => line),
+  ]);
+
 /** A stored invoice or quote line, in the shape the form edits. */
 export function fromApiItem(it: any, index: number): Omit<LineItem, "_key"> {
   return {

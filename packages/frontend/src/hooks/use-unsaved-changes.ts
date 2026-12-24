@@ -52,6 +52,8 @@ let index: number | null = null;
 let passNextPop = false;
 // The step back to the form after a blocked back or forward, which it must not.
 let swallowNextPop = false;
+// What happens once that step is made: until then, the address is not the form's.
+let afterReturn: (() => void) | null = null;
 
 /**
  * The browser's back and forward buttons. Listeners on window run in the
@@ -63,6 +65,8 @@ function onPopState(e: PopStateEvent) {
   if (swallowNextPop) {
     swallowNextPop = false;
     e.stopImmediatePropagation();
+    afterReturn?.();
+    afterReturn = null;
     return;
   }
   const next = historyIndex();
@@ -82,16 +86,17 @@ function onPopState(e: PopStateEvent) {
   e.stopImmediatePropagation();
   const delta = next - index;
   swallowNextPop = true;
+  afterReturn = () =>
+    guard.ask(() => {
+      passNextPop = true;
+      window.history.go(delta);
+    });
   window.history.go(-delta);
-  guard.ask(() => {
-    passNextPop = true;
-    window.history.go(delta);
-  });
 }
 
 /** Closing or reloading the tab: the browser asks its own question. */
 function onBeforeUnload(e: BeforeUnloadEvent) {
-  if (guards.length === 0) return;
+  if (!guardFor(null)) return;
   e.preventDefault();
   // Older browsers ask only when returnValue is set.
   e.returnValue = true;
@@ -140,6 +145,36 @@ function install(nav: Navigator): () => void {
   };
 }
 
+/** Puts a guard up until the function it returns is called. */
+function putUp(guard: Guard, navigator: Navigator): () => void {
+  if (guards.length === 0) uninstall = install(navigator);
+  guards.push(guard);
+  return () => {
+    guards.splice(guards.indexOf(guard), 1);
+    if (guards.length === 0) {
+      uninstall?.();
+      uninstall = null;
+    }
+  };
+}
+
+/** The user's answer to a navigation that waits. */
+function useQuestion() {
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  return {
+    ask: useCallback((leave: () => void) => setPending(() => leave), []),
+    /** A navigation is waiting for the user's answer. */
+    asking: pending !== null,
+    /** Stay on the form; the navigation is dropped. */
+    stay: () => setPending(null),
+    /** Lose the changes and make the navigation. */
+    leave: () => {
+      setPending(null);
+      pending?.();
+    },
+  };
+}
+
 /**
  * Keeps a form with unsaved changes from being left by mistake. While `dirty`,
  * links, the sidebar, Cancel and the browser's back and forward buttons wait
@@ -153,7 +188,8 @@ function install(nav: Navigator): () => void {
 export function useUnsavedChanges(dirty: boolean, allow?: (to: LeaveTarget) => boolean) {
   const { navigator } = useContext(UNSAFE_NavigationContext);
   const { pathname } = useLocation();
-  const [pending, setPending] = useState<(() => void) | null>(null);
+  const question = useQuestion();
+  const { ask } = question;
   const here = useRef(pathname);
   const allowRef = useRef(allow);
   here.current = pathname;
@@ -161,33 +197,75 @@ export function useUnsavedChanges(dirty: boolean, allow?: (to: LeaveTarget) => b
 
   useEffect(() => {
     if (!dirty) return;
-    const guard: Guard = {
-      blocks: (to) =>
-        to === null || (to.pathname !== here.current && !(allowRef.current?.(to) ?? false)),
-      ask: (leave) => setPending(() => leave),
-    };
-    if (guards.length === 0) uninstall = install(navigator);
-    guards.push(guard);
-    return () => {
-      guards.splice(guards.indexOf(guard), 1);
-      if (guards.length === 0) {
-        uninstall?.();
-        uninstall = null;
-      }
-    };
-  }, [dirty, navigator]);
+    return putUp(
+      {
+        blocks: (to) =>
+          to === null || (to.pathname !== here.current && !(allowRef.current?.(to) ?? false)),
+        ask,
+      },
+      navigator,
+    );
+  }, [dirty, navigator, ask]);
 
-  return {
-    /** A navigation is waiting for the user's answer. */
-    asking: pending !== null,
-    /** Stay on the form; the navigation is dropped. */
-    stay: () => setPending(null),
-    /** Lose the changes and make the navigation. */
-    leave: () => {
-      setPending(null);
-      pending?.();
-    },
-  };
+  return question;
+}
+
+/** A form that saves itself. */
+interface SavingForm {
+  /** Whether leaving now would lose something. */
+  unsaved: () => boolean;
+  /** Saves it. False when that is not possible or did not work. */
+  save: () => Promise<boolean>;
+  /** Whether an address is still this form, as the one a new draft gets. */
+  isOwn: (to: LeaveTarget) => boolean;
+}
+
+/**
+ * The same for a form that saves itself a moment after the last change:
+ * whoever leaves before that goes on once it is saved, and is only asked when
+ * it can't be. Closing or reloading the tab can't wait, so the browser asks.
+ */
+export function useSaveBeforeLeaving(form: SavingForm) {
+  const { navigator } = useContext(UNSAFE_NavigationContext);
+  const { pathname, search } = useLocation();
+  const question = useQuestion();
+  const { ask } = question;
+  const latest = useRef({ ...form, here: pathname + search });
+  latest.current = { ...form, here: pathname + search };
+
+  useEffect(() => {
+    // Where to go once it is saved: the last place somebody clicked.
+    let next: (() => void) | null = null;
+    let left = false;
+    const takeDown = putUp(
+      {
+        blocks: (to) => {
+          const { here, isOwn, unsaved } = latest.current;
+          if (to && (to.pathname + to.search === here || isOwn(to))) return false;
+          return unsaved();
+        },
+        ask: (leave) => {
+          const saving = next !== null;
+          next = leave;
+          if (saving) return;
+          latest.current.save().then((saved) => {
+            const go = next;
+            next = null;
+            if (left || !go) return;
+            if (saved) go();
+            else ask(go);
+          });
+        },
+      },
+      navigator,
+    );
+    return () => {
+      left = true;
+      takeDown();
+    };
+  }, [navigator, ask]);
+
+  return question;
 }
 
 /**

@@ -7,12 +7,14 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api } from "@/api/client";
 import type { CatalogProduct } from "@/components/invoice-form/ItemField";
 import type { LineField } from "@/components/invoice-form/LineItemRow";
 import {
   blankItem,
   type CustomerDetails,
+  formContent,
   fromApiItem,
   genKey,
   isBlankItem,
@@ -22,6 +24,7 @@ import {
   type TaxDef,
   taxParts,
 } from "@/components/invoice-form/types";
+import { type LeaveTarget, useSaveBeforeLeaving } from "@/hooks/use-unsaved-changes";
 import {
   type CustomField,
   type FieldValues,
@@ -167,8 +170,10 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
   };
 
   /** Stored lines, for example of the document being edited. */
-  const loadItems = useCallback((rows: any[]) => {
-    setItems(rows.map((row, i) => ({ ...fromApiItem(row, i), _key: genKey() })));
+  const loadItems = useCallback((rows: any[]): LineItem[] => {
+    const loaded = rows.map((row, i) => ({ ...fromApiItem(row, i), _key: genKey() }));
+    setItems(loaded);
+    return loaded;
   }, []);
 
   /** Adds copied lines in place of the empty ones. */
@@ -275,6 +280,73 @@ export function useFieldsFromCustomer(
       set.current((values) => takeOver(values, before, from));
     }
   }, [isNew, fields, customer]);
+}
+
+interface FormState<F> {
+  form: F;
+  items: LineItem[];
+}
+
+interface AutosavedForm<F> extends FormState<F> {
+  formRef: RefObject<HTMLFormElement | null>;
+  /** What the server has, or what a new form started with. */
+  savedRef: RefObject<FormState<F>>;
+  /** Whether the server would take it. */
+  isValid: () => boolean;
+  /** Saves it, and says whether that worked. */
+  save: () => Promise<boolean>;
+  isOwn: (to: LeaveTarget) => boolean;
+}
+
+/**
+ * Leaving an invoice or quote, which saves itself 1.5 s after the last change:
+ * a change of a moment ago is saved first. What can't be saved yet, such as
+ * lines without a customer, is asked about. `letGo` is for the ways out that
+ * keep or drop the content themselves.
+ */
+export function useLeaveForm<F>(current: AutosavedForm<F>) {
+  const latest = useRef(current);
+  latest.current = current;
+  const goneRef = useRef(false);
+
+  const differs = () => {
+    const { form, items, savedRef } = latest.current;
+    return formContent(form, items) !== formContent(savedRef.current.form, savedRef.current.items);
+  };
+
+  // Some fields, such as the exchange rate, only count once they are left.
+  // The browser's back button and closing the tab don't leave them.
+  const leaveField = () => {
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && latest.current.formRef.current?.contains(field)) {
+      flushSync(() => field.blur());
+    }
+  };
+
+  const question = useSaveBeforeLeaving({
+    unsaved: () => {
+      if (goneRef.current) return false;
+      if (differs()) return true;
+      leaveField();
+      return differs();
+    },
+    save: async () => {
+      leaveField();
+      // Once more for what was typed while it was saved.
+      while (differs()) {
+        if (!latest.current.isValid() || !(await latest.current.save())) return false;
+      }
+      return true;
+    },
+    isOwn: current.isOwn,
+  });
+
+  return {
+    question,
+    letGo: () => {
+      goneRef.current = true;
+    },
+  };
 }
 
 /** Ctrl/Cmd+S saves the form, Ctrl/Cmd+Enter adds a line. */

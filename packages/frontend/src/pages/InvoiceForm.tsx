@@ -15,6 +15,7 @@ import { FormToolbar, PhoneActionBar } from "@/components/invoice-form/FormToolb
 import {
   useFieldsFromCustomer,
   useFormShortcuts,
+  useLeaveForm,
   useLineItems,
   usePreviousLines,
 } from "@/components/invoice-form/hooks";
@@ -51,6 +52,7 @@ import { isPresetTerms, paymentTermsToDays } from "@/components/shared/PaymentTe
 import { RecipientsField } from "@/components/shared/RecipientsField";
 import type { SaveStatus } from "@/components/shared/SaveStatusIndicator";
 import { TagInput } from "@/components/shared/TagInput";
+import { DiscardChangesDialog } from "@/components/shared/UnsavedChangesPrompt";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -190,6 +192,14 @@ export default function InvoiceForm({ onSave }: Props) {
   const { items, setItems, loadItems } = lines;
   useFormShortcuts(formRef, lines.addItem);
 
+  // What the server has, or what a new invoice started with.
+  const savedRef = useRef({ form, items: [] as LineItem[] });
+  /** Fills in what nobody typed, so that leaving the form then loses nothing. */
+  const prefill = useCallback((change: (f: typeof form) => typeof form) => {
+    savedRef.current = { ...savedRef.current, form: change(savedRef.current.form) };
+    setForm(change);
+  }, []);
+
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   // True until an edited invoice has loaded, so loading it doesn't trigger autosave.
@@ -270,19 +280,22 @@ export default function InvoiceForm({ onSave }: Props) {
   // A foreign currency starts with the rate the server knows for it: today's or
   // the one used last. Until it answers, another currency can be picked or a
   // rate typed in, and those stay.
-  const suggestRate = useCallback((currency: string) => {
-    api
-      .getSuggestedRate(currency)
-      .then(({ data: { rate } }) => {
-        if (rate === null) return;
-        setForm((f) =>
-          f.currency === currency && f.exchange_rate === 1 ? { ...f, exchange_rate: rate } : f,
-        );
-      })
-      .catch(() => {
-        // It stays 1, and the field says what that means.
-      });
-  }, []);
+  const suggestRate = useCallback(
+    (currency: string) => {
+      api
+        .getSuggestedRate(currency)
+        .then(({ data: { rate } }) => {
+          if (rate === null) return;
+          prefill((f) =>
+            f.currency === currency && f.exchange_rate === 1 ? { ...f, exchange_rate: rate } : f,
+          );
+        })
+        .catch(() => {
+          // It stays 1, and the field says what that means.
+        });
+    },
+    [prefill],
+  );
 
   // The invoice itself: account defaults for a new one, the stored one when editing.
   useEffect(() => {
@@ -294,6 +307,7 @@ export default function InvoiceForm({ onSave }: Props) {
       if (draft) {
         // Defaults first: a draft saved by an older version lacks newer fields.
         const draftForm = draft.form as typeof form;
+        prefill((f) => ({ ...f, ...(draft.start as typeof form) }));
         setForm((f) => ({ ...f, ...draftForm }));
         setServicePeriod(!!(draftForm.service_period_start || draftForm.service_period_end));
         setDueCustom(!!draftForm.payment_terms && !isPresetTerms(draftForm.payment_terms));
@@ -303,7 +317,7 @@ export default function InvoiceForm({ onSave }: Props) {
           const terms = r.data.default_payment_terms || "";
           setDefaultNotes(r.data.default_notes || "");
           setDueCustom(!!terms && !isPresetTerms(terms));
-          setForm((f) => {
+          prefill((f) => {
             // New invoices get a due date derived from the default terms too.
             const days = paymentTermsToDays(terms);
             return {
@@ -351,7 +365,7 @@ export default function InvoiceForm({ onSave }: Props) {
         navigate(`/invoices/${id}`, { replace: true });
         return;
       }
-      setForm({
+      const loaded = {
         customer_id: inv.customer_id,
         invoice_number: inv.invoice_number,
         issue_date: inv.issue_date,
@@ -375,12 +389,14 @@ export default function InvoiceForm({ onSave }: Props) {
         email_to: inv.email_to ? inv.recipients : [],
         tags: inv.tags || [],
         custom_fields: inv.custom_fields ?? {},
-      });
+      };
+      setForm(loaded);
       setServicePeriod(!!(inv.service_period_start || inv.service_period_end));
       setDueCustom(
         !isPresetTerms(inv.payment_terms || "") && !!(inv.payment_terms || inv.due_date),
       );
-      loadItems(editablePrices(inv.items, !!inv.prices_include_tax));
+      const lines = loadItems(editablePrices(inv.items, !!inv.prices_include_tax));
+      savedRef.current = { form: loaded, items: lines };
       if (inv.updated_at) {
         setLastSavedAt(serverTime(inv.updated_at));
         setSaveStatus("saved");
@@ -391,7 +407,7 @@ export default function InvoiceForm({ onSave }: Props) {
       }, 0);
       setEditLoaded(true);
     });
-  }, [id, isEdit, navigate, t, setItems, loadItems, suggestRate]);
+  }, [id, isEdit, navigate, t, setItems, loadItems, suggestRate, prefill]);
 
   // Details of the chosen customer: what the invoice inherits, credit and PEPPOL warnings.
   useEffect(() => {
@@ -456,15 +472,18 @@ export default function InvoiceForm({ onSave }: Props) {
   const save = useCallback(
     async (switchUrl: boolean): Promise<SavedInvoice> => {
       const payload = buildPayload();
+      const sent = { form, items };
       if (!savedIdRef.current && createRef.current) await createRef.current.catch(() => null);
       if (savedIdRef.current) {
         const savedId = savedIdRef.current;
         const r = await api.updateInvoice(savedId, payload);
+        savedRef.current = sent;
         return { id: savedId, invoice_number: r.data?.invoice_number ?? form.invoice_number };
       }
       const pending = api.createInvoice(payload).then((r) => {
         const created: SavedInvoice = { id: r.data.id, invoice_number: r.data.invoice_number };
         savedIdRef.current = created.id;
+        savedRef.current = sent;
         createdIdRef.current = created.id;
         setCreatedId(created.id);
         markRowHighlight("invoice", created.id);
@@ -478,7 +497,7 @@ export default function InvoiceForm({ onSave }: Props) {
         createRef.current = null;
       }
     },
-    [buildPayload, navigate, form.invoice_number],
+    [buildPayload, navigate, form, items],
   );
 
   // Whether the autosave still has something to save.
@@ -486,7 +505,7 @@ export default function InvoiceForm({ onSave }: Props) {
   // Autosave, new and edited invoices alike: 1.5 s after the last change, once
   // the invoice is valid. A new invoice becomes a draft at that point. A number that
   // is still being typed waits: leaving its field starts the time again.
-  const autosave = useCallback(async () => {
+  const autosave = useCallback(async (): Promise<boolean> => {
     unsavedRef.current = false;
     setSaveStatus("saving");
     try {
@@ -494,8 +513,10 @@ export default function InvoiceForm({ onSave }: Props) {
       setLastSavedAt(Date.now());
       setSaveStatus("saved");
       setPreviewKey((k) => k + 1);
+      return true;
     } catch {
       setSaveStatus("error");
+      return false;
     }
   }, [save]);
   useEffect(() => {
@@ -512,6 +533,16 @@ export default function InvoiceForm({ onSave }: Props) {
     }, 1500);
     return () => clearTimeout(timer);
   }, [form, items, validate, autosave]);
+
+  const { question, letGo } = useLeaveForm({
+    form,
+    items,
+    formRef,
+    savedRef,
+    isValid: () => Object.keys(validate(form, items)).length === 0,
+    save: autosave,
+    isOwn: (to) => to.pathname === `/invoices/${savedIdRef.current}/edit`,
+  });
 
   // The preview shows what is saved, so a change of a moment ago doesn't wait for its turn.
   const openPreview = () => {
@@ -554,8 +585,10 @@ export default function InvoiceForm({ onSave }: Props) {
   // We come back here via Customers' return-flow with addedCustomerId in state.
   const handleAddCustomer = async (prefillName?: string) => {
     let returnTo = location.pathname + location.search;
+    if (createRef.current) await createRef.current.catch(() => null);
     if (!savedIdRef.current) {
-      saveInvoiceDraft(form, items);
+      saveInvoiceDraft(form, items, savedRef.current.form);
+      letGo();
     } else {
       returnTo = `/invoices/${savedIdRef.current}/edit`;
       if (Object.keys(validate(form, items)).length === 0) {
@@ -702,6 +735,7 @@ export default function InvoiceForm({ onSave }: Props) {
         return;
       }
     }
+    letGo();
     navigate("/invoices/all");
   };
 
@@ -1181,6 +1215,13 @@ export default function InvoiceForm({ onSave }: Props) {
       </div>
 
       <PhoneActionBar total={money(totals.total)}>{actionButtons(true)}</PhoneActionBar>
+
+      <DiscardChangesDialog
+        open={question.asking}
+        onStay={question.stay}
+        onDiscard={question.leave}
+        description={t("common.discard_changes_description")}
+      />
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
