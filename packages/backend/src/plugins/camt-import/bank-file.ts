@@ -6,6 +6,7 @@ import { type CsvLayout, type CsvLook, lookAtCsv, readCsv } from "./csv-statemen
 import { isOfx, parseOfx } from "./ofx-parser";
 import {
   MAX_FILE_BYTES,
+  noStatement,
   type Statement,
   type StatementFormat,
   StatementRefused,
@@ -75,10 +76,7 @@ export function openFile(
     );
   }
   if (/^\s*</.test(text)) {
-    throw new StatementRefused(
-      "NOT_A_STATEMENT",
-      "This does not look like a bank statement (CAMT.053, OFX or CSV)",
-    );
+    throw noStatement();
   }
   if (/^:20:/m.test(text) && /^:61:/m.test(text)) {
     throw new StatementRefused(

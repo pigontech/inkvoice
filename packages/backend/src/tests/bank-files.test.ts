@@ -165,6 +165,65 @@ describe("amounts", () => {
   });
 });
 
+// The server is one process: a file that takes a minute stops it for everybody.
+describe("a CSV that is made to be slow", () => {
+  const file = (rows: string[]) =>
+    openFile(new TextEncoder().encode(["Date;Amount;Text", ...rows].join("\n")));
+  const row = (cell: string) => `12.03.2026;10,50;"${cell}"`;
+  const inTime = (run: () => void) => {
+    const start = performance.now();
+    run();
+    expect(performance.now() - start).toBeLessThan(1000);
+  };
+
+  const readIt = (opened: ReturnType<typeof openFile>) =>
+    readFile(opened, {
+      encoding: "utf-8",
+      separator: ";",
+      header: true,
+      columns: { 0: "date", 1: "amount", 2: "text" },
+      decimal: ",",
+      date_order: "dmy",
+      currency: "EUR",
+    });
+
+  test("a cell of digits with a letter behind it", () => {
+    const opened = file([row(`${"1".repeat(60_000)}x`), row("RE-1")]);
+    inTime(() => expect(lookAt(opened)!.questions).toEqual(["currency"]));
+    inTime(() => expect(readIt(opened).lines).toHaveLength(2));
+  });
+
+  test("a cell of times with a line break", () => {
+    const opened = file([row(`${" 12:30".repeat(20_000)}\nx`), row("RE-1")]);
+    inTime(() => expect(lookAt(opened)!.questions).toEqual(["currency"]));
+    inTime(() => expect(readIt(opened).lines).toHaveLength(2));
+  });
+
+  test("100 columns are read, more are no statement", () => {
+    const wide = (columns: number, rows: number) =>
+      file(
+        Array(rows).fill(
+          `12.03.2026;10,50;${Array(columns - 2)
+            .fill("a")
+            .join(";")}`,
+        ),
+      );
+    inTime(() => expect(lookAt(wide(100, 400))!.columns).toHaveLength(100));
+    for (const opened of [wide(101, 400), wide(401, 400), wide(4001, 2)]) {
+      inTime(() => expect(() => lookAt(opened)).toThrow("does not look like a bank statement"));
+      expect(() => readIt(opened)).toThrow("does not look like a bank statement");
+    }
+  });
+});
+
+test("a CAMT file can have its currency in single quotes", () => {
+  const amt = (attribute: string) => `<BkToCstmrStmt><Stmt><Ntry><Amt ${attribute}>10.05</Amt>
+    <CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-03-12</Dt></BookgDt></Ntry></Stmt></BkToCstmrStmt>`;
+  for (const attribute of ['Ccy="EUR"', "Ccy='EUR'", "Ccy = 'eur'"]) {
+    expect(parseCamt(amt(attribute)).lines).toMatchObject([{ amount: -10.05, currency: "EUR" }]);
+  }
+});
+
 describe("a collective booking in a CAMT file", () => {
   const part = (amount: string, text: string) => `<TxDtls>
     <Amt Ccy="EUR">${amount}</Amt><CdtDbtInd>CRDT</CdtDbtInd>

@@ -12,6 +12,7 @@ import type { TextEncoding } from "./bank-file";
 import {
   type LineProblem,
   MAX_LINES,
+  noStatement,
   type Statement,
   type StatementLine,
   StatementRefused,
@@ -68,7 +69,16 @@ const SEPARATORS = [";", ",", "\t", "|"];
 /** Enough of a file to see how it is built. */
 const SAMPLE_ROWS = 400;
 
+/** No bank writes this many, and every one of them is looked at. */
+const MAX_COLUMNS = 100;
+
 // ---- Cells ---------------------------------------------------------------
+
+/**
+ * A longer cell is neither a number nor a date. The patterns below try every
+ * way to read one, which takes minutes on a cell as long as a book.
+ */
+const LONGEST_VALUE = 64;
 
 /** For comparing names of columns: small letters without accents, words with one space between. */
 const fold = (text: string) =>
@@ -87,6 +97,7 @@ const CURRENCY_CODES = new Set([...Intl.supportedValuesOf("currency"), "TL"]);
 
 /** The number in a cell without its currency and spaces, or null when it is something else. */
 function bareNumber(cell: string): string | null {
+  if (cell.length > LONGEST_VALUE) return null;
   const plain = cell
     .replace(CURRENCY, (all, before = "", first, last, after = "") => {
       const word = first ?? last;
@@ -127,13 +138,15 @@ export function amountOf(cell: string, decimal: "." | ","): number | null {
 const NUMERIC_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})$/;
 
 /** A date without the time that some banks write behind it. */
-const dayPart = (cell: string) =>
-  cell
-    .trim()
+const dayPart = (cell: string) => {
+  const day = cell.trim();
+  if (day.length > LONGEST_VALUE) return "";
+  return day
     .replace(/[T ]\d{1,2}:\d{2}.*$/, "")
     .replace(/^(\d{1,2})-([A-Za-z]{3,})-(\d{4})$/, "$1 $2 $3")
     .replace(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/, "$1-$2-$3")
     .replace(/^((?:19|20)\d{2})(\d{2})(\d{2})$/, "$1-$2-$3");
+};
 
 const dateOf = (cell: string, order: DateOrder) => parseDate(dayPart(cell), order);
 const isDate = (cell: string) => !!(dateOf(cell, "dmy") ?? dateOf(cell, "mdy"));
@@ -354,12 +367,9 @@ function findSeparator(text: string): string {
 /** Proposes what is in which column, from the names of the columns or else from the cells. */
 function suggestColumns(table: Table, width: number): Record<string, ColumnRole> {
   const columns: Record<string, ColumnRole> = {};
+  const booked = table.rows.slice(0, SAMPLE_ROWS).filter(looksBooked);
   const cells = (index: number) =>
-    table.rows
-      .slice(0, SAMPLE_ROWS)
-      .filter(looksBooked)
-      .map((row) => row.cells[index]?.trim() ?? "")
-      .filter(Boolean);
+    booked.map((row) => row.cells[index]?.trim() ?? "").filter(Boolean);
   const mostly = (index: number, test: (cell: string) => boolean) => {
     const all = cells(index);
     return all.length > 0 && all.filter(test).length >= all.length * 0.6;
@@ -430,10 +440,14 @@ const isComplete = (columns: Record<string, ColumnRole>) =>
 const noLines = () =>
   new StatementRefused("NO_LINES", "No row with a date and an amount found in this file");
 
+const widthOf = ({ rows }: Table) =>
+  Math.max(...rows.slice(0, SAMPLE_ROWS).map((row) => row.cells.length));
+
 function tableOf(text: string, separator: string, header: boolean | undefined): Table {
   const rows = csvRows(text, separator);
   const table = findTable(rows);
   if (!table) throw noLines();
+  if (widthOf(table) > MAX_COLUMNS) throw noStatement();
   if (header === false && table.header) {
     return { header: null, rows: rows.slice(rows.indexOf(table.header)) };
   }
@@ -448,7 +462,7 @@ export function lookAtCsv(
 ): CsvLook {
   const separator = chosen.separator ?? findSeparator(text);
   const table = tableOf(text, separator, chosen.header);
-  const width = Math.max(...table.rows.slice(0, SAMPLE_ROWS).map((row) => row.cells.length));
+  const width = widthOf(table);
   const columns = chosen.columns ?? suggestColumns(table, width);
   const booked = table.rows.filter(looksBooked);
   const cells = (indexes: number[]) =>

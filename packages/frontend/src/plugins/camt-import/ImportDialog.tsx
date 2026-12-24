@@ -21,7 +21,7 @@ import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { usePlural } from "@/hooks/use-plural";
 import { type TFunction, useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 import {
   bankApi,
@@ -371,7 +371,12 @@ function CsvReading({ csv, onChange }: { csv: Csv; onChange: (l: Partial<CsvLayo
                   {[line.name, ...line.refs].filter(Boolean).join(" · ")}
                 </span>
                 <span className="shrink-0 font-medium tabular-nums">
-                  {line.currency ? formatCurrency(line.amount, line.currency) : line.amount}
+                  {line.currency
+                    ? formatCurrency(line.amount, line.currency)
+                    : formatNumber(line.amount, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                 </span>
               </li>
             ))}

@@ -142,7 +142,8 @@ const accountIn = (block: string): string | null =>
 function amountIn(block: string): { value: number | null; currency: string } {
   const amt = block.match(/<(?:[\w.-]+:)?Amt(\s[^<>]*)?>([^<]+)</);
   const value = amt ? Number(amt[2].trim()) : Number.NaN;
-  const currency = amt?.[1]?.match(/\bCcy="([^"]+)"/)?.[1] ?? firstTag(block, "Ccy") ?? "";
+  const currency =
+    amt?.[1]?.match(/\bCcy\s*=\s*["']([^"']+)["']/)?.[1] ?? firstTag(block, "Ccy") ?? "";
   return { value: Number.isFinite(value) ? value : null, currency: currency.toUpperCase() };
 }
 

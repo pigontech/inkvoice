@@ -60,6 +60,12 @@ export class StatementRefused extends Error {
   }
 }
 
+export const noStatement = () =>
+  new StatementRefused(
+    "NOT_A_STATEMENT",
+    "This does not look like a bank statement (CAMT.053, OFX or CSV)",
+  );
+
 export const tooManyLines = () =>
   new StatementRefused("TOO_MANY_LINES", "The statement carries too many bookings to import");
 

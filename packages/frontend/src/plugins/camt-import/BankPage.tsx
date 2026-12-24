@@ -201,7 +201,7 @@ export default function BankPage() {
           />
         )}
         {!!shown?.items.length && (
-          <ul className="divide-y">
+          <ul className="@container divide-y">
             {shown.items.map((item) => (
               <Row key={item.id} item={item} actions={actions} />
             ))}
@@ -284,7 +284,7 @@ function Row({ item, actions }: { item: BankTransaction; actions: Actions }) {
   const incoming = amount > 0;
 
   return (
-    <li className="grid gap-x-4 gap-y-2 px-3 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem] sm:items-center">
+    <li className="grid gap-x-4 gap-y-2 px-3 py-3 text-sm @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem] @3xl:items-center">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium [overflow-wrap:anywhere]">
@@ -308,7 +308,7 @@ function Row({ item, actions }: { item: BankTransaction; actions: Actions }) {
         <Purpose item={item} onLink={() => actions.link(item)} />
       </div>
 
-      <div className="flex items-center justify-end gap-1 max-sm:justify-start">
+      <div className="flex items-center gap-1 @3xl:justify-end">
         {state === "open" && (
           <>
             {incoming ? (
