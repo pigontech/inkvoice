@@ -105,6 +105,10 @@ const REASONS_EN: Record<string, [string, string]> = {
 const SMALL_BUSINESS_DE = "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer)";
 const SMALL_BUSINESS_FR = "TVA non applicable, article 293 B du CGI";
 
+/** A new invoice of a business in France, which has its fixed words in French. */
+export const inFrench = (data: Pick<XmlInvoiceData, "supplier" | "before_0_8">): boolean =>
+  !data.before_0_8 && (data.supplier.country || "").toUpperCase() === "FR";
+
 /** The sentence a Kleinunternehmer's invoice needs, unless nothing on it is exempt or its notes have it. */
 export function smallBusinessNote(data: XmlInvoiceData): string | null {
   if (!data.kleinunternehmer) return null;
@@ -131,7 +135,10 @@ function exemption(
     if (data.kleinunternehmer) {
       return { reason: old ? "Kleinunternehmer gemäß § 19 UStG" : SMALL_BUSINESS_DE, code: null };
     }
-    return { reason: taxName?.trim() || "Steuerbefreit", code: null };
+    return {
+      reason: taxName?.trim() || (inFrench(data) ? "Exonération de TVA" : "Steuerbefreit"),
+      code: null,
+    };
   }
   const table = (data.supplier.country || "").toUpperCase() === "DE" ? REASONS_DE : REASONS_EN;
   const hit = table[category];
@@ -289,7 +296,11 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
   const smallBusiness = smallBusinessNote(data);
   if (smallBusiness) notes.push(smallBusiness);
   if (groups.some((g) => g.category === "AE")) {
-    notes.push("Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).");
+    notes.push(
+      inFrench(data)
+        ? "Autoliquidation."
+        : "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).",
+    );
   }
 
   // An invoice with lines not subject to VAT (category O) carries no VAT

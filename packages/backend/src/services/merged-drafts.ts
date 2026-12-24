@@ -59,6 +59,7 @@ export function keptFromDrafts(drafts: InvoiceWithItems[], today: string) {
     discount_type: percent ? "percentage" : null,
     discount_value: percent ?? 0,
     prices_include_tax: drafts.every((d) => d.prices_include_tax) ? 1 : 0,
+    operation_kind: same(drafts.map((d) => d.operation_kind)),
     notes: [...new Set(notes)].join("\n\n") || null,
     tags: drafts.flatMap((d) => d.tags),
     custom_fields: Object.fromEntries(

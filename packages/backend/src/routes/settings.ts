@@ -196,6 +196,12 @@ const ALLOWED_SETTINGS = new Set([
   "france_enabled",
   "france_transport",
   "france_sender_siren",
+  "french_notes_enabled",
+  "french_operation_kind",
+  "french_note_recovery_costs",
+  "french_note_late_payment",
+  "french_note_no_discount",
+  "french_note_discount_vat",
   "plugin_catalog_url",
   "default_palette",
 ]);

@@ -9,6 +9,7 @@ import type {
   InvoiceItem,
   InvoiceStatus,
   InvoiceWithItems,
+  OperationKind,
   WithWriteOff,
 } from "../types/invoice";
 import { round2 } from "../utils/currency";
@@ -45,6 +46,7 @@ import { usesMarkdown } from "./document-text";
 import { subtotalText } from "./document-words";
 import { maybeAutoTransmit } from "./einvoice-transport.service";
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
+import { storeFrenchNotes } from "./french-notes";
 import { mergeAttachments, removeInvoiceAttachments } from "./invoice-attachment.service";
 import { BY_SYSTEM, invoicesPaid, type PaidBy } from "./invoice-paid";
 import { applyLateFees } from "./late-fee.service";
@@ -121,6 +123,8 @@ interface CreateInvoiceData {
    * takes over what its customer has, and an update keeps the stored ones.
    */
   custom_fields?: Record<string, FieldValue>;
+  /** Only for a business in France; left out, a new invoice goes by the settings and an update keeps it. */
+  operation_kind?: OperationKind | null;
   items: {
     /** An item unless it says otherwise (see `storableLines`). */
     kind?: LineKind;
@@ -359,6 +363,7 @@ function withWriteOff<T extends Invoice>(row: T): WithWriteOff<T> {
     discount_offer_until: _until,
     discount_offer_full: _full,
     discount_offer_reduced: _reduced,
+    french_notes: _frenchNotes,
     ...invoice
   } = row;
   const write_off = write_off_kind && {
@@ -741,8 +746,9 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
        issue_date, due_date, service_date, service_period_start, service_period_end,
        subtotal, tax_total, discount_type, discount_value, discount_amount,
        cash_discount_type, cash_discount_value, cash_discount_days,
-       total, notes, payment_terms, currency, exchange_rate, locale, template_id, email_to, prices_include_tax, tax_rounding)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       total, notes, payment_terms, currency, exchange_rate, locale, template_id, email_to, prices_include_tax, tax_rounding,
+       operation_kind)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         invoiceId,
         invoiceNumber,
@@ -772,6 +778,7 @@ export function createInvoice(data: CreateInvoiceData): InvoiceWithItems {
         data.email_to || null,
         inclusive ? 1 : 0,
         data.tax_rounding ?? "rate",
+        data.operation_kind ?? null,
       ],
     );
 
@@ -836,7 +843,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
   const existing = db
     .query(
       `SELECT id, status, email_to, cash_discount_type, cash_discount_value, cash_discount_days,
-       service_date, service_period_start, service_period_end, currency, exchange_rate
+       service_date, service_period_start, service_period_end, currency, exchange_rate, operation_kind
        FROM invoices WHERE id = ?`,
     )
     .get(id) as {
@@ -851,6 +858,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
     service_date: string | null;
     service_period_start: string | null;
     service_period_end: string | null;
+    operation_kind: OperationKind | null;
   } | null;
   if (!existing || existing.status !== "draft") return null;
 
@@ -879,7 +887,9 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
     data.cash_discount_days === undefined
       ? existing.cash_discount_days
       : (data.cash_discount_days ?? 0);
-  // The same goes for the addresses picked for it, and for the currency.
+  // The same goes for what it bills, the addresses picked for it, and the currency.
+  const operationKind =
+    data.operation_kind === undefined ? existing.operation_kind : data.operation_kind;
   const emailTo = data.email_to === undefined ? existing.email_to : data.email_to || null;
   const currency = data.currency || existing.currency;
 
@@ -903,7 +913,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
        discount_amount = ?, cash_discount_type = ?, cash_discount_value = ?,
        cash_discount_days = ?, total = ?, notes = ?, payment_terms = ?,
        currency = ?, exchange_rate = ?, locale = ?, template_id = ?, email_to = ?, prices_include_tax = ?, tax_rounding = ?,
-       updated_at = datetime('now') WHERE id = ?`,
+       operation_kind = ?, updated_at = datetime('now') WHERE id = ?`,
       [
         data.customer_id,
         data.issue_date,
@@ -930,6 +940,7 @@ export function updateInvoice(id: string, data: CreateInvoiceData): InvoiceWithI
         inclusive ? 1 : 0,
         // A draft from before tax was rounded per rate changes over when it is saved.
         data.tax_rounding ?? "rate",
+        operationKind,
         id,
       ],
     );
@@ -1433,6 +1444,7 @@ export function markSent(id: string, by: PaidBy = BY_SYSTEM): InvoiceWithItems |
       ]);
     }
     storeDiscountOffer(id);
+    storeFrenchNotes(id);
   })();
 
   // Earlier activity entries (e.g. "created") captured the draft placeholder
@@ -1483,6 +1495,7 @@ export function duplicateInvoice(id: string): InvoiceWithItems | null {
     template_id: existing.template_id,
     email_to: existing.email_to,
     prices_include_tax: !!existing.prices_include_tax,
+    operation_kind: existing.operation_kind,
     tags: existing.tags,
     custom_fields: existing.custom_fields,
     items: copyLines(existing),
@@ -1621,8 +1634,8 @@ export function createConsolidated(
        service_date, service_period_start, service_period_end,
        subtotal, tax_total, discount_type, discount_value, discount_amount, total,
        cash_discount_type, cash_discount_value, cash_discount_days, prices_include_tax,
-       notes, payment_terms, currency, exchange_rate, locale, template_id, email_to, tax_rounding)
-       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rate')`,
+       notes, payment_terms, currency, exchange_rate, locale, template_id, email_to, operation_kind, tax_rounding)
+       VALUES (?, ?, ?, 'draft', 'invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rate')`,
       [
         id,
         number,
@@ -1649,6 +1662,7 @@ export function createConsolidated(
         kept.locale,
         kept.template_id,
         emailTo,
+        kept.operation_kind,
       ],
     );
 
@@ -1827,6 +1841,7 @@ export function createCreditNote(
     prices_include_tax: inclusive,
     // And the same rounding, or the VAT would be cents away from the invoice's.
     tax_rounding: source.tax_rounding,
+    operation_kind: source.operation_kind,
     custom_fields: source.custom_fields,
     items: lines.map(({ item, quantity }) => ({
       kind: item.kind,

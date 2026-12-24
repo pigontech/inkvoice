@@ -69,6 +69,7 @@ const WORKSPACE_DEFAULTS = [
   "payment_confirmation_enabled",
   "company_country",
   "mileage_unit",
+  "french_operation_kind",
   "mileage_rate",
 ] as const;
 

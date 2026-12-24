@@ -437,7 +437,7 @@ These invoices do not have the line, and your customer is not told about a disco
 - Invoices printed with a template you edited or made yourself, until you add the [line](/TEMPLATE_VARIABLES#cash-discount-early-payment-skonto) there. The link, the emails and the e-invoice have it all the same.
 - **Belgium:** VAT is due there on the reduced price, also when nobody takes the discount. Inkvoice cannot calculate that yet, so invoices of businesses in Belgium do not offer it.
 
-**France:** an invoice to a business also has to say when there is no such discount. Write "Escompte pour paiement anticipé : néant" into your default notes, Inkvoice does not add it.
+**France:** an invoice to a business also has to say when there is no such discount. Switch on the [French notes](./france-e-invoicing.md#set-up-your-business) in the settings and Inkvoice adds it, only on invoices without a discount. If you wrote "Escompte pour paiement anticipé : néant" into your default notes, take it out there.
 
 ## Sharing
 

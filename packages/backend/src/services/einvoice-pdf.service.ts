@@ -25,6 +25,7 @@ import { formatUnitPrice } from "../utils/unit-price";
 import { percent, smallBusinessNote } from "../xml/en16931";
 import type { XmlInvoiceData, XmlOtherLine } from "../xml/types";
 import { isSubtotalText } from "./document-words";
+import { printedFrenchNotes } from "./french-notes";
 
 // Lightweight A4 renderer for the ZUGFeRD hybrid PDF. It embeds the Factur-X
 // CII XML as an associated file (PDF/A-3 "Alternative" relationship) while the
@@ -321,6 +322,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     reverseCharge && "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).",
     // A credit note asks for no money.
     !isCredit && data.payment_terms && `Zahlungsbedingungen: ${data.payment_terms}`,
+    ...printedFrenchNotes(data.type, data.french, !!data.early_payment),
     data.notes,
     !isCredit && data.supplier.bank_details,
   ].filter((v): v is string => !!v);

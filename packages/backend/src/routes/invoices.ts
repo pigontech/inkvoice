@@ -666,6 +666,9 @@ const invoiceFields = z.object({
   // true: the prices in the body include tax. 0 or 1: what GET returned, with
   // the net prices of its lines.
   prices_include_tax: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
+  // What it bills, for a business in France. On update, an omitted field keeps
+  // the stored value and null goes back to the one in the settings.
+  operation_kind: z.enum(["services", "goods", "both"]).nullish(),
   locale: z.string().max(10).optional().nullable(),
   template_id: z.string().optional().nullable(),
   // Which of the customer's addresses it goes to. On update, an omitted field

@@ -36,6 +36,9 @@ export interface DiscountOffer {
   running: boolean;
 }
 
+/** What an invoice bills, which one from France has to say. */
+export type OperationKind = "services" | "goods" | "both";
+
 export interface Invoice {
   id: string;
   invoice_number: string;
@@ -103,6 +106,10 @@ export interface Invoice {
   issued_locale_is_region: number;
   /** Whether its texts are Markdown (0 or 1), as Settings had it when it went out; null until then. */
   markdown: number | null;
+  /** What it bills. Only for a business in France; a draft without it goes by the settings. */
+  operation_kind: OperationKind | null;
+  /** The French notes it was issued with, as JSON (see french-notes.ts); null for none. */
+  french_notes: string | null;
   template_id: string | null;
   /** The customer's addresses picked for this invoice; null means the main one. */
   email_to: string | null;
@@ -188,6 +195,7 @@ export type WithWriteOff<T extends Invoice = Invoice> = Omit<
   | "discount_offer_until"
   | "discount_offer_full"
   | "discount_offer_reduced"
+  | "french_notes"
 > & { write_off: WriteOff | null };
 
 export interface InvoiceWithItems extends WithWriteOff, CustomFieldValues {

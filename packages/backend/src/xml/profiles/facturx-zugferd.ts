@@ -1,5 +1,7 @@
+import type { FrenchNotes } from "../../services/french-notes";
+import { round2 } from "../../utils/currency";
 import type { XmlProfile } from "../base-profile";
-import { amt, cleanIban, decimal, esc, percent, prepareEn16931 } from "../en16931";
+import { amt, cleanIban, decimal, esc, inFrench, percent, prepareEn16931 } from "../en16931";
 import type { XmlInvoiceData } from "../types";
 import { paymentTerms } from "../ubl-text";
 
@@ -10,6 +12,16 @@ import { paymentTerms } from "../ubl-text";
 
 /** Guideline ID (BT-24) of the EN 16931 profile. */
 export const FACTURX_EN16931_ID = "urn:cen.eu:en16931:2017";
+
+/** The codes of the French rules (BR-FR-08): S services, B goods, M both, 1 for an ordinary invoice. */
+const FRENCH_PROCESS = { services: "S1", goods: "B1", both: "M1" };
+
+/** The notes with what kind each is (BT-21): BR-FR-05 wants all three, BR-FR-06 each only once. */
+const codedNotes = (notes: FrenchNotes): [code: string, text: string][] => [
+  ["PMT", notes.recovery_costs],
+  ["PMD", notes.late_payment],
+  ["AAB", [notes.early_payment, notes.discount_vat].filter(Boolean).join(". ")],
+];
 
 function date102(iso: string): string {
   return iso.slice(0, 10).replace(/-/g, "");
@@ -43,6 +55,12 @@ export class FacturxZugferdProfile implements XmlProfile {
     L.push(`  xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100">`);
 
     L.push(`  <rsm:ExchangedDocumentContext>`);
+    // BT-23, only from France: what the invoice bills.
+    if (data.french?.operation) {
+      L.push(`    <ram:BusinessProcessSpecifiedDocumentContextParameter>`);
+      L.push(`      <ram:ID>${FRENCH_PROCESS[data.french.operation]}</ram:ID>`);
+      L.push(`    </ram:BusinessProcessSpecifiedDocumentContextParameter>`);
+    }
     L.push(`    <ram:GuidelineSpecifiedDocumentContextParameter>`);
     L.push(`      <ram:ID>${FACTURX_EN16931_ID}</ram:ID>`);
     L.push(`    </ram:GuidelineSpecifiedDocumentContextParameter>`);
@@ -56,6 +74,12 @@ export class FacturxZugferdProfile implements XmlProfile {
     );
     for (const note of doc.notes) {
       L.push(`    <ram:IncludedNote><ram:Content>${esc(note)}</ram:Content></ram:IncludedNote>`);
+    }
+    for (const [code, note] of data.french?.notes ? codedNotes(data.french.notes) : []) {
+      if (!note) continue;
+      L.push(
+        `    <ram:IncludedNote><ram:Content>${esc(note)}</ram:Content><ram:SubjectCode>${code}</ram:SubjectCode></ram:IncludedNote>`,
+      );
     }
     L.push(`  </rsm:ExchangedDocument>`);
 
@@ -213,6 +237,8 @@ export class FacturxZugferdProfile implements XmlProfile {
     // --- Settlement: payment, VAT breakdown, allowances, terms, totals ---
     L.push(`    <ram:ApplicableHeaderTradeSettlement>`);
     L.push(`      <ram:PaymentReference>${esc(data.invoice_number)}</ram:PaymentReference>`);
+    // BT-6: France wants the VAT total in euro too (BR-FR-CO-12).
+    if (data.euro_rate) L.push(`      <ram:TaxCurrencyCode>EUR</ram:TaxCurrencyCode>`);
     L.push(`      <ram:InvoiceCurrencyCode>${cur}</ram:InvoiceCurrencyCode>`);
     const iban = cleanIban(s.iban);
     if (iban) {
@@ -257,6 +283,9 @@ export class FacturxZugferdProfile implements XmlProfile {
       );
       L.push(`      </ram:BillingSpecifiedPeriod>`);
     }
+    const [discount, surcharge] = inFrench(data)
+      ? ["Remise", "Majoration"]
+      : ["Rabatt", "Zuschlag"];
     for (const g of doc.groups) {
       if (!g.allowance) continue;
       const charge = g.allowance < 0;
@@ -265,7 +294,7 @@ export class FacturxZugferdProfile implements XmlProfile {
         `        <ram:ChargeIndicator><udt:Indicator>${charge ? "true" : "false"}</udt:Indicator></ram:ChargeIndicator>`,
       );
       L.push(`        <ram:ActualAmount>${amt(Math.abs(g.allowance))}</ram:ActualAmount>`);
-      L.push(`        <ram:Reason>${charge ? "Zuschlag" : "Rabatt"}</ram:Reason>`);
+      L.push(`        <ram:Reason>${charge ? surcharge : discount}</ram:Reason>`);
       L.push(`        <ram:CategoryTradeTax>`);
       L.push(`          <ram:TypeCode>VAT</ram:TypeCode>`);
       L.push(`          <ram:CategoryCode>${g.category}</ram:CategoryCode>`);
@@ -303,6 +332,10 @@ export class FacturxZugferdProfile implements XmlProfile {
     L.push(
       `        <ram:TaxTotalAmount currencyID="${cur}">${amt(doc.taxTotal)}</ram:TaxTotalAmount>`,
     );
+    if (data.euro_rate) {
+      const tax = amt(round2(doc.taxTotal * data.euro_rate));
+      L.push(`        <ram:TaxTotalAmount currencyID="EUR">${tax}</ram:TaxTotalAmount>`);
+    }
     L.push(`        <ram:GrandTotalAmount>${amt(doc.grandTotal)}</ram:GrandTotalAmount>`);
     if (doc.prepaid)
       L.push(`        <ram:TotalPrepaidAmount>${amt(doc.prepaid)}</ram:TotalPrepaidAmount>`);

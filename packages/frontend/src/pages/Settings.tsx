@@ -9,6 +9,7 @@ import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { CustomFieldsCard } from "@/components/settings/CustomFieldsCard";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
 import { EmailTemplates } from "@/components/settings/EmailTemplates";
+import { FrenchInvoicesCard } from "@/components/settings/FrenchInvoicesCard";
 import { NumberPatternField } from "@/components/settings/NumberPatternField";
 import { PaymentConfirmationsCard } from "@/components/settings/PaymentConfirmationsCard";
 import { KeysBadge, SetupBlock } from "@/components/settings/PaymentSetup";
@@ -890,6 +891,12 @@ export default function Settings() {
               )}
             </CardContent>
           </Card>
+          {settings.company_country?.toUpperCase() === "FR" && (
+            <FrenchInvoicesCard
+              settings={settings}
+              onChange={(values) => setSettings({ ...settings, ...values })}
+            />
+          )}
         </TabsContent>
 
         {/* Backups, restore and wipe stay with owners. */}

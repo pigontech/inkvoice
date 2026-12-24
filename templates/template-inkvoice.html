@@ -485,6 +485,11 @@
             <strong>{{labels.payment_terms}}{{labels.colon}}</strong> &nbsp; {{{payment_terms_html}}}
           </div>
           {{/payment_terms}}
+          {{/is_credit_note}}
+          {{#legal_notes}}
+          <div class="payment-terms-line">{{{legal_notes_html}}}</div>
+          {{/legal_notes}}
+          {{^is_credit_note}}
           {{#company.bank_details}}
           <div class="bank-details">
             <h4>{{#is_quote}}{{labels.bank_details}}{{/is_quote}}{{^is_quote}}{{labels.pay_by_transfer}}{{/is_quote}}{{labels.colon}}</h4>

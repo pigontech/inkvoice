@@ -28,7 +28,7 @@ quote starts with, as stored. It returns `currency`, `base_currency`,
 `fiscal_year_start_month`, `prices_include_tax`, `default_payment_terms`,
 `default_notes`, `default_quote_validity_days`, `default_quote_notes`,
 `payment_confirmation_enabled`, `markdown_enabled`, `mileage_rate`,
-`mileage_unit` and `company_country`. One that was never set is left out.
+`mileage_unit`, `french_operation_kind` and `company_country`. One that was never set is left out.
 `email_configured` (`"true"` or `"false"`) says whether the server can send
 email.
 
@@ -154,6 +154,26 @@ through the API.
 |---------|-------|
 | `mileage_rate` | What one kilometer or mile costs, before tax, in the business currency, as a string: `"0.30"`. Empty for none. |
 | `mileage_unit` | `km` or `mi`. `km` when never saved. |
+
+### France
+
+What the invoices of a business in France say, see
+[France E-Invoicing](/features/france-e-invoicing#set-up-your-business). It counts
+only while `company_country` is `FR`, for what is issued from then on.
+
+| Setting | Value |
+|---------|-------|
+| `france_sender_siren` | Your SIREN, 9 digits. |
+| `french_operation_kind` | What you invoice: `services`, `goods` or `both`. Empty when never saved. |
+| `french_notes_enabled` | `"true"` puts the texts below on invoices. Off when never saved. |
+| `french_note_recovery_costs` | The fixed sum for recovery costs. |
+| `french_note_late_payment` | The penalties for paying late. |
+| `french_note_no_discount` | That there is no discount for paying early. An invoice that offers one names it instead. |
+| `french_note_discount_vat` | Only with such an offer and VAT: that the customer deducts the VAT on what they pay. |
+| `einvoice_franchise_fr` | `"true"` for a business that charges no VAT (franchise en base). |
+
+The API has no texts of its own: with `french_notes_enabled` and an empty text,
+the invoice goes out without it.
 
 ### Quote defaults
 

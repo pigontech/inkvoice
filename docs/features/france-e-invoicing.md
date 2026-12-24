@@ -1,12 +1,12 @@
 # France E-Invoicing (Factur-X)
 
 French e-invoicing support: emit EN 16931-compliant **Factur-X** e-invoices with French
-buyer identifiers (SIREN and SIRET) and the franchise-en-base exemption. Delivering them
-over the French network through an approved platform (plateforme agréée, PA) is
-**planned, not available yet**. In France, receiving e-invoices becomes mandatory for
-**all businesses** on **1 September 2026**; issuing becomes mandatory on
-**1 September 2026** for grandes entreprises and ETI, and on **1 September 2027** for PME,
-TPE and micro-entreprises.
+business identifiers (SIREN and SIRET), the notes a French invoice needs and the
+franchise-en-base exemption. Delivering them over the French network through an approved
+platform (plateforme agréée, PA) is **planned, not available yet**. In France, **all
+businesses** have to be able to receive e-invoices since **1 September 2026**. Issuing them
+is mandatory since that day for grandes entreprises and ETI, and from **1 September 2027**
+for PME, TPE and micro-entreprises.
 
 ## Mandate dates
 
@@ -24,8 +24,40 @@ Cloud. A managed delivery path through Qonto, an approved platform, is planned f
 Inkvoice Cloud; this page will say when it is available.
 
 Until then, Inkvoice produces the Factur-X hybrid PDF (PDF/A-3 with the EN 16931 XML
-inside), but French platforms also check rules of their own, and Inkvoice does not cover
-all of them yet. Ask your platform before you rely on the file.
+inside), and you upload it to your platform yourself. Platforms also check rules of their
+own for France. The French sample invoices are checked
+[in CI](./e-invoicing.md#conformance) with version 1.4.0.04 of the rules that FNFE-MPE
+publishes for this kind of file. Your platform has the last word.
+
+## Set up your business
+
+With France as the country of your business, **Settings → E-invoicing** has a card
+**France**:
+
+- **Your SIREN**, 9 digits.
+- **What you invoice:** services, goods, or both. It stands on every invoice you issue from
+  then on, as `Nature des opérations : …`, and in the e-invoice. With goods and services you
+  can change it on each invoice.
+- **I charge no VAT**, for the [franchise en base](#franchise-en-base-de-tva).
+- **Notes on late and early payment.** An invoice to a business has to name the fixed 40 €
+  for recovery costs, the penalties for paying late, and the discount for paying early or
+  that there is none. Switch them on, and the fields are filled with a proposal in French.
+  Change what your own terms say differently, and save.
+
+From then on the texts stand in French under the payment terms of every invoice you issue,
+whatever its language, and in the e-invoice. If your notes or payment terms have such
+sentences already, take them out there, or the invoice has them twice.
+
+- An invoice keeps the texts it was issued with. Invoices from before stay as they are.
+- An invoice with an [early payment discount](./invoices.md#early-payment-discount-skonto)
+  names that instead of saying that there is none. When it has VAT, it also says that your
+  customer deducts only the VAT on what they pay. With that sentence you need no credit note
+  for the discount. Empty the field if you send credit notes instead.
+- A credit note has the notes in its e-invoice only.
+- Templates you edited or made yourself need a [line for the texts](/TEMPLATE_VARIABLES#notes-of-an-invoice-from-france).
+- PEPPOL files don't have the notes. The rules of that network allow only one note.
+
+Ask your accountant whether the proposals fit your terms.
 
 ## Factur-X output
 
@@ -37,7 +69,27 @@ ICD codes for SIRENE (`0002`) and SIRET (`0009`):
 |---|---|---|---|
 | Buyer **SIREN** (9 digits) | Buyer legal registration (BT-47) | `0002` | When the customer has one |
 | Buyer **SIRET** (14 digits) | Buyer identifier (BT-46) | `0009` | When the customer has one |
-| Your **SIREN** | Seller legal registration (BT-30) | `0002` | When the `france_sender_siren` setting is set |
+| Your **SIREN** | Seller legal registration (BT-30) | `0002` | When you entered it in the settings |
+
+What else the file of a business in France has:
+
+| What | Factur-X field | Values |
+|---|---|---|
+| Kind of operation | Business process (BT-23) | `S1` services, `B1` goods, `M1` both |
+| Notes | Invoice note (BT-22) with its subject code (BT-21) | `PMT` recovery costs, `PMD` late payment, `AAB` early payment |
+| VAT total in euro, on an invoice in another currency | BT-111, with BT-6 | At the exchange rate of the invoice, when your reporting currency is the euro |
+
+The rate is the one on the invoice. French VAT law wants the one the European Central Bank
+publishes, so check a rate you typed yourself.
+
+### What the check warns about
+
+When you create the e-invoice, Inkvoice names what a French platform refuses: missing
+notes or kind of operation, a SIREN without 9 digits, a SIRET that doesn't start with the
+SIREN, a missing electronic address, an invoice number with other characters than letters,
+digits and `+ - _ /` or with more than 35 of them, a VAT rate that is none in France, a due
+date before the invoice date, a credit note without its invoice, and another currency
+without a rate. They are warnings: you get the file all the same.
 
 ## Customer SIREN and SIRET fields
 
@@ -53,7 +105,7 @@ Emission reports a validation warning when a French buyer has no SIREN.
 ## Franchise en base de TVA
 
 Businesses under the franchise en base de TVA regime are exempt from VAT (article 293 B du
-CGI). The **Franchise en base** toggle in Settings (`einvoice_franchise_fr`) marks your
+CGI). **I charge no VAT** in the card **France** of the settings marks your
 zero-VAT invoices as exempt in the Factur-X XML:
 
 - Zero-VAT lines are emitted with tax category **E** instead of **Z**.

@@ -2,6 +2,8 @@ import { getDb } from "../database/connection";
 import { discountOffer } from "../services/discount-offer";
 import { plainText, usesMarkdown } from "../services/document-text";
 import { documentFormats, documentLocale, earlyPaymentOffer } from "../services/document-words";
+import { getBaseCurrency } from "../services/exchange-rate.service";
+import { frenchDetails } from "../services/french-notes";
 import { correctedInvoice } from "../services/invoice.service";
 import { paidAtIssue } from "../services/payment.service";
 import { getAllSettings } from "../services/settings.service";
@@ -167,6 +169,9 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     early_payment?.text,
   ].filter(Boolean);
 
+  const needsEuroVat =
+    currency !== "EUR" && !hadNoLanguage && settings.company_country?.toUpperCase() === "FR";
+
   return {
     invoice_number: String(invoice.invoice_number),
     issue_date: String(invoice.issue_date),
@@ -199,6 +204,8 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     prepaid_amount: prepaidAmount(invoice),
     kleinunternehmer,
     franchise_fr: franchiseFr,
+    french: frenchDetails(invoiceId),
+    ...(needsEuroVat && { euro_rate: euroRate(invoice) }),
     france_enabled: franceEnabled,
     supplier: {
       name: settings.company_name || "",
@@ -219,7 +226,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       peppol_endpoint_id: seller?.id ?? null,
       // With a scheme that isn't one the validators refuse the document (BR-CL-25).
       peppol_scheme_id: seller?.scheme && isEasCode(seller.scheme) ? seller.scheme : null,
-      siren: settings.france_sender_siren || null,
+      siren: settings.france_sender_siren?.replace(/\s/g, "") || null,
     },
     customer: {
       name: (invoice.customer_name as string) || "",
@@ -246,6 +253,12 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     ...(between.length > 0 && { between }),
     tax_breakdown,
   };
+}
+
+/** The rate an invoice in another currency was issued with. A rate of 1 means that nobody gave it one. */
+function euroRate(invoice: Record<string, unknown>): number | null {
+  const rate = Number(invoice.exchange_rate);
+  return getBaseCurrency() === "EUR" && rate > 0 && rate !== 1 ? rate : null;
 }
 
 /** What the customer had paid when the invoice was issued (BT-113). */

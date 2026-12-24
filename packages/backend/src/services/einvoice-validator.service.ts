@@ -3,6 +3,7 @@ import { hasValidCharacters, isEasCode, isPeppolCode } from "../utils/electronic
 import { percent, prepareEn16931 } from "../xml/en16931";
 import { numberFits } from "../xml/fatturapa-text";
 import type { XmlInvoiceData } from "../xml/types";
+import { frenchChecks } from "./einvoice-french-checks";
 import { type EinvoiceIssue, error, warning } from "./einvoice-issue";
 import { peppolChecks } from "./einvoice-peppol-checks";
 
@@ -198,6 +199,7 @@ export function validateEinvoice(data: XmlInvoiceData, format?: string): Einvoic
   issues.push(...en16931Checks(data));
   issues.push(...receiverChecks(data, format));
   if (format === "xrechnung-ubl") issues.push(...xrechnungChecks(data));
+  if (format === "zugferd" && sellerCountry === "FR") issues.push(...frenchChecks(data));
   // The rates of combined taxes are no VAT rates.
   if (format === "peppol" && !combinedTaxIssue(data)) {
     issues.push(...peppolChecks(data, prepareEn16931(data)));

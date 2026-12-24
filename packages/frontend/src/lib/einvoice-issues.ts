@@ -53,8 +53,9 @@ const PLACES: Record<Place, string[]> = {
     "peppol_seller_iban_nl",
     "peppol_seller_cvr",
     "peppol_foretaksregisteret",
+    "fr_seller_address",
   ],
-  einvoicing: ["kleinunternehmer_vat"],
+  einvoicing: ["kleinunternehmer_vat", "fr_notes", "fr_operation", "fr_seller_siren"],
   peppol: [
     "peppol_seller_id",
     "peppol_seller_scheme",
@@ -81,6 +82,8 @@ const PLACES: Record<Place, string[]> = {
     "peppol_buyer_vat_id",
     "peppol_buyer_postal_address",
     "peppol_buyer_kennitala",
+    "fr_buyer_siret",
+    "fr_buyer_address",
   ],
 };
 

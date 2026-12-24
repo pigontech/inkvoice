@@ -39,6 +39,7 @@ import {
   type Formats,
   isSubtotalText,
 } from "./document-words";
+import { frenchDetails, printedFrenchNotes } from "./french-notes";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
 import { creditedAmount } from "./open-amount";
 import { listPayments, type Payment, paidAtIssue } from "./payment.service";
@@ -528,6 +529,11 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
   const paymentTerms = localizePaymentTerms(invoice.payment_terms, locale);
+  const legalNotes = printedFrenchNotes(
+    invoice.type,
+    frenchDetails(invoiceId),
+    !!invoice.discount_offer,
+  );
 
   const amountPaid = invoice.amount_paid || 0;
   const cashDiscountApplied = invoice.cash_discount_applied || 0;
@@ -738,6 +744,8 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     })),
     payment_terms: paymentTerms,
     payment_terms_html: textHtml(paymentTerms ?? "", !!invoice.markdown),
+    legal_notes: legalNotes.join("\n") || null,
+    legal_notes_html: legalNotes.map((note) => textHtml(note, false)).join("<br>"),
     ...printedNotes(invoice),
     currency,
   };

@@ -154,6 +154,8 @@ export default function InvoiceForm({ onSave }: Props) {
     cash_discount_value: 0,
     cash_discount_days: 0,
     prices_include_tax: false,
+    // What it bills, for a business in France; "" is what the settings say.
+    operation_kind: "",
     // The customer's addresses it goes to; none means the main one.
     email_to: [] as string[],
     tags: [] as string[],
@@ -167,6 +169,8 @@ export default function InvoiceForm({ onSave }: Props) {
   );
 
   const inBelgium = useSettingsStore((s) => s.settings.company_country?.toUpperCase() === "BE");
+  const inFrance = useSettingsStore((s) => s.settings.company_country?.toUpperCase() === "FR");
+  const usualOperation = useSettingsStore((s) => s.settings.french_operation_kind || "");
 
   const [touched, setTouched] = useState<Set<string>>(new Set());
 
@@ -367,6 +371,7 @@ export default function InvoiceForm({ onSave }: Props) {
         cash_discount_value: inv.cash_discount_value || 0,
         cash_discount_days: inv.cash_discount_days || 0,
         prices_include_tax: !!inv.prices_include_tax,
+        operation_kind: inv.operation_kind || "",
         email_to: inv.email_to ? inv.recipients : [],
         tags: inv.tags || [],
         custom_fields: inv.custom_fields ?? {},
@@ -425,6 +430,7 @@ export default function InvoiceForm({ onSave }: Props) {
       cash_discount_type: form.cash_discount_type || null,
       cash_discount_value: form.cash_discount_value,
       cash_discount_days: form.cash_discount_days,
+      operation_kind: form.operation_kind || null,
       items: items.map(({ _key, ...item }, i) => ({
         ...item,
         sort_order: i,
@@ -718,6 +724,7 @@ export default function InvoiceForm({ onSave }: Props) {
     if (template) parts.push(template.name);
     if (form.tags.length > 0) parts.push(form.tags.join(", "));
     if (form.cash_discount_type) parts.push(t("invoices.cash_discount"));
+    if (form.operation_kind) parts.push(t(`french_invoices.${form.operation_kind}`));
     return parts.length > 0 ? parts.join(" · ") : t("invoice_form.more_options_hint");
   })();
 
@@ -1063,6 +1070,24 @@ export default function InvoiceForm({ onSave }: Props) {
                 ariaLabel={t("tags.title")}
               />
             </FormField>
+            {inFrance && (usualOperation === "both" || form.operation_kind) && (
+              <FormField label={t("french_invoices.operation_here")}>
+                <NativeSelect
+                  value={form.operation_kind || usualOperation}
+                  onChange={(e) => {
+                    const kind = e.target.value;
+                    setForm((f) => ({
+                      ...f,
+                      operation_kind: kind === usualOperation ? "" : kind,
+                    }));
+                  }}
+                >
+                  <option value="both">{t("french_invoices.both")}</option>
+                  <option value="services">{t("french_invoices.services")}</option>
+                  <option value="goods">{t("french_invoices.goods")}</option>
+                </NativeSelect>
+              </FormField>
+            )}
             <div className="space-y-2 md:col-span-2">
               <span className="block text-sm font-medium">{t("invoices.cash_discount")}</span>
               <div className="flex flex-wrap items-end gap-2">

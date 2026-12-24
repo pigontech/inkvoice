@@ -316,6 +316,20 @@ A list is not allowed inside a `<p>`, so take a `<div>`. `{{description}}`, `{{n
 `{{payment_terms}}` stay the text as typed: a template of your own that has them goes on printing what it
 did, with the signs.
 
+### Notes of an invoice from France
+
+What a business in France saved under [Settings → E-invoicing](./features/france-e-invoicing.md#set-up-your-business):
+the kind of operation, recovery costs, late payment and early payment. The built-in templates print it under
+the payment terms. In a template you edited or made yourself, add the line:
+
+```mustache
+{{#legal_notes}}<div>{{{legal_notes_html}}}</div>{{/legal_notes}}
+```
+
+`{{legal_notes}}` is the same as plain text with a line break after each. Both are empty for businesses
+elsewhere, on quotes, and on an invoice issued before the texts were saved. A credit note has only the kind
+of operation.
+
 ### Merged drafts
 
 A [consolidated invoice](./features/invoices.md#consolidated-invoice) can print its lines under the drafts

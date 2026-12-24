@@ -1,3 +1,5 @@
+import type { FrenchDetails } from "../services/french-notes";
+
 /** Structured invoice data DTO for XML generation */
 export interface XmlInvoiceData {
   invoice_number: string;
@@ -40,6 +42,10 @@ export interface XmlInvoiceData {
   kleinunternehmer?: boolean;
   /** True when the seller is a French franchise en base (art. 293 B CGI). */
   franchise_fr?: boolean;
+  /** The notes and the kind of operation that an invoice from France has to have. */
+  french?: FrenchDetails | null;
+  /** Euro per unit of `currency`, on an invoice from France in another currency; null when nobody set a rate. */
+  euro_rate?: number | null;
   /** True when the France network is enabled (drives FR-specific validation). */
   france_enabled?: boolean;
 

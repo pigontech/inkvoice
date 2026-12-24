@@ -360,6 +360,7 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
       template_id: template.template_id,
       email_to: template.email_to,
       prices_include_tax: !!template.prices_include_tax,
+      operation_kind: template.operation_kind,
       tags: template.tags,
       custom_fields: template.custom_fields,
       items: copyLines(template),

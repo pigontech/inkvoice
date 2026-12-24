@@ -249,6 +249,14 @@ returned with the result as `recipients`, a list with `email` first.
 On update, a body without `email_to` keeps the stored addresses, and `null` goes
 back to `email`.
 
+### Kind of operation (France)
+
+`operation_kind` says what an invoice of a business in France bills: `services`,
+`goods` or `both`. Without it the invoice goes by
+[`french_operation_kind`](./settings.md#france) of the settings when it is issued,
+and keeps that. On update, a body without the field keeps the stored one, and
+`null` goes back to the settings. It does nothing for businesses elsewhere.
+
 ## Get Invoice
 
 ```

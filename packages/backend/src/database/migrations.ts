@@ -2096,6 +2096,16 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 73,
+    name: "french_notes",
+    up: (db) => {
+      // What an invoice of a business in France says, stored when it is issued
+      // (see french-notes.ts). NULL on every invoice from before.
+      addColumnIfMissing(db, "invoices", "operation_kind", "TEXT");
+      addColumnIfMissing(db, "invoices", "french_notes", "TEXT");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
