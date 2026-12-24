@@ -968,7 +968,17 @@
     "quote_count_other": "{{count}} teklif",
     "no_matches_title": "Eşleşen teklif yok",
     "no_matches_filters": "Bu filtrelere uyan bir şey yok. Filtreleri değiştirin ya da hepsini temizleyin.",
-    "no_matches_status": "Şu anda bu durumda teklif yok."
+    "no_matches_status": "Şu anda bu durumda teklif yok.",
+    "options": "Seçenekler",
+    "optional": "İsteğe bağlı",
+    "optional_chosen": "İsteğe bağlı, seçildi",
+    "optional_not_chosen": "İsteğe bağlı, seçilmedi",
+    "with_all_options": "Tüm seçeneklerle",
+    "accept_options": "Müşterinin istediklerini işaretleyin. Diğerleri faturaya girmez.",
+    "convert_options": "Bu teklifte seçenekler var ve teklif henüz kabul edilmedi. Önce müşterinin istediklerini işaretleyip kabul edin, sonra faturayı oluşturun.",
+    "option_required": "En az bir seçenek seçin.",
+    "option_changed": "Bu teklif değiştirildi. Güncel halini görmek için sayfayı yenileyin.",
+    "no_option_taken": "seçenek seçilmedi"
   },
   "recurring": {
     "title": "Tekrarlanan faturalar",
@@ -1693,7 +1703,14 @@
     "download_pdf": "PDF indir",
     "files": "Dosyalar",
     "download": "İndir",
-    "download_file": "{{name}} dosyasını indir"
+    "download_file": "{{name}} dosyasını indir",
+    "options": "Seçenekler",
+    "options_hint": "Eklemek istediklerinizi işaretleyin. Toplam, seçiminize göre değişir.",
+    "total_includes_tax": "{{amount}} vergi dahil",
+    "option_required": "Lütfen en az bir seçenek seçin.",
+    "options_failed": "Yeni toplam yüklenemedi. Lütfen tekrar deneyin.",
+    "quote_changed": "Bu teklif, siz açtıktan sonra değiştirildi. Yanıtlamadan önce lütfen yeni halini inceleyin.",
+    "show_new_version": "Yeni halini göster"
   },
   "send_dialog": {
     "send_invoice": "Fatura gönder {{number}}",
@@ -2398,7 +2415,8 @@
     "not_editable": "Yalnızca taslak teklifler düzenlenebilir. Değiştirmek için teklifi kopyalayın.",
     "discard_title": "Bu taslaktan vazgeçilsin mi?",
     "discard_description": "Teklif silinir ve geri getirilemez.",
-    "draft_discarded": "Taslak silindi"
+    "draft_discarded": "Taslak silindi",
+    "optional_hint": "Alıp almamaya müşteri karar verir. O zamana kadar toplama girmez."
   },
   "customer_picker": {
     "searching": "Aranıyor…",

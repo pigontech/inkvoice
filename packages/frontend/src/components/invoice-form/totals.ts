@@ -1,5 +1,5 @@
 import type { LineItem, LineTaxPart } from "@/components/invoice-form/types";
-import { isItem, type LineKind } from "@/lib/line-kinds";
+import { isCounted, type LineKind } from "@/lib/line-kinds";
 import { round2 } from "@/lib/utils";
 
 export interface TaxLine {
@@ -171,12 +171,15 @@ function shareTaxPerRate(lines: PricedLine[], sets: RateSet[]): void {
  * worked out once per rate, on the net total less the discount; with
  * tax-inclusive prices it is taken out of the gross total; a fixed discount is
  * capped at the subtotal and signed like it, and lowers each rate's tax base in
- * proportion. `taxRounding` "line" is for a credit note on an invoice whose tax
- * was rounded on every line.
+ * proportion. An option of a quote only counts once it is chosen.
+ * `taxRounding` "line" is for a credit note on an invoice whose tax was rounded
+ * on every line.
  */
 export function computeTotals(
   items: (Pick<LineItem, "quantity" | "unit_price" | "tax_id" | "tax_rate"> & {
     kind?: LineKind;
+    is_optional?: boolean | number;
+    is_selected?: boolean | number;
     taxes?: LineTaxPart[];
   })[],
   pricesIncludeTax: boolean,
@@ -184,7 +187,7 @@ export function computeTotals(
   discountValue: number,
   taxRounding: TaxRounding = "rate",
 ): InvoiceTotals {
-  const lines = items.filter(isItem).map((item): PricedLine => {
+  const lines = items.filter(isCounted).map((item): PricedLine => {
     // A combined tax works out each of its taxes on the line amount.
     const parts =
       item.taxes && item.taxes.length > 1

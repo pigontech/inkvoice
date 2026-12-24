@@ -968,7 +968,17 @@
     "quote_count_other": "{{count}} devis",
     "no_matches_title": "Aucun devis correspondant",
     "no_matches_filters": "Rien ne correspond à ces filtres. Modifiez-les ou effacez-les tous.",
-    "no_matches_status": "Aucun devis n'a ce statut pour le moment."
+    "no_matches_status": "Aucun devis n'a ce statut pour le moment.",
+    "options": "Options",
+    "optional": "En option",
+    "optional_chosen": "En option, retenu",
+    "optional_not_chosen": "En option, non retenu",
+    "with_all_options": "Avec toutes les options",
+    "accept_options": "Cochez ce que le client retient. Le reste n'est pas facturé.",
+    "convert_options": "Ce devis comporte des options et n'est pas encore accepté. Acceptez-le avec ce que le client retient, puis créez la facture.",
+    "option_required": "Choisissez au moins une option.",
+    "option_changed": "Ce devis a été modifié. Rechargez la page pour voir sa version actuelle.",
+    "no_option_taken": "aucune option retenue"
   },
   "recurring": {
     "title": "Factures récurrentes",
@@ -1693,7 +1703,14 @@
     "download_pdf": "Télécharger le PDF",
     "files": "Fichiers",
     "download": "Télécharger",
-    "download_file": "Télécharger {{name}}"
+    "download_file": "Télécharger {{name}}",
+    "options": "Options",
+    "options_hint": "Cochez ce que vous souhaitez ajouter. Le total suit votre choix.",
+    "total_includes_tax": "dont {{amount}} de taxes",
+    "option_required": "Veuillez choisir au moins une option.",
+    "options_failed": "Le nouveau total n'a pas pu être chargé. Veuillez réessayer.",
+    "quote_changed": "Ce devis a été modifié depuis que vous l'avez ouvert. Veuillez consulter la nouvelle version avant de répondre.",
+    "show_new_version": "Afficher la nouvelle version"
   },
   "send_dialog": {
     "send_invoice": "Envoyer la facture {{number}}",
@@ -2398,7 +2415,8 @@
     "not_editable": "Seuls les devis en brouillon sont modifiables. Dupliquez le devis pour le modifier.",
     "discard_title": "Abandonner ce brouillon ?",
     "discard_description": "Le devis est supprimé et ne peut pas être restauré.",
-    "draft_discarded": "Brouillon abandonné"
+    "draft_discarded": "Brouillon abandonné",
+    "optional_hint": "Le client décide de la retenir ou non. D'ici là, elle ne compte pas dans le total."
   },
   "customer_picker": {
     "searching": "Recherche…",

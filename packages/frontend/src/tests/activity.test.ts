@@ -190,3 +190,12 @@ describe("the activity log", () => {
     expect(activityTime("2026-12-22 10:05:00")).toBe(`${day}.12.2026 ${time}`);
   });
 });
+
+test("an accepted quote names the options that were taken", () => {
+  const t = createT("en");
+  const detail = (chosen_options?: string[]) =>
+    activityDetail(entry({ resource_type: "quote", meta: { chosen_options } }), t, plural);
+  expect(detail(["Hosting", "Training"])).toContain("Hosting, Training");
+  expect(detail([])).toContain(t("quotes.no_option_taken"));
+  expect(detail()).not.toContain(t("quotes.no_option_taken"));
+});

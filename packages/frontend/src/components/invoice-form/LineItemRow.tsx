@@ -8,6 +8,7 @@ import {
   taxLabel,
 } from "@/components/invoice-form/types";
 import { CustomFieldInputs } from "@/components/shared/CustomFieldInputs";
+import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { isBuiltinUnit, useUnitLabel } from "@/hooks/use-unit-label";
@@ -44,6 +45,8 @@ interface LineItemRowProps {
   /** All custom fields; the line asks for its own. */
   customFields: CustomField[];
   onFieldsChange: (index: number, values: FieldValues, key: string) => void;
+  /** On a quote: whether the customer can take the item or leave it. */
+  onOptionalChange?: (index: number, optional: boolean) => void;
 }
 
 export function LineItemRow({
@@ -61,6 +64,7 @@ export function LineItemRow({
   onEnter,
   customFields,
   onFieldsChange,
+  onOptionalChange,
 }: LineItemRowProps) {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
@@ -96,11 +100,11 @@ export function LineItemRow({
               errors={Object.fromEntries(
                 ownFields.map(({ key }) => [key, errors[`item_${index}_field_${key}`]]),
               )}
+              emptyHint={t("custom_fields.needed_to_send")}
             />
           </div>
         )
       }
-              emptyHint={t("custom_fields.needed_to_send")}
     >
       <div className="min-w-0 [grid-area:item]">
         <ItemField
@@ -115,6 +119,19 @@ export function LineItemRow({
           aria-label={t("invoice_form.col_item")}
           aria-describedby={error ? errorId : undefined}
         />
+        {onOptionalChange && (
+          <label
+            className="mt-1 inline-flex min-h-6 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground"
+            title={t("quote_form.optional_hint")}
+          >
+            <Checkbox
+              className="size-3.5"
+              checked={item.is_optional}
+              onCheckedChange={(checked) => onOptionalChange(index, checked)}
+            />
+            {t("quotes.optional")}
+          </label>
+        )}
       </div>
 
       <div className="min-w-0 [grid-area:qty]">

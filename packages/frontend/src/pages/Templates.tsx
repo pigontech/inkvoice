@@ -576,6 +576,13 @@ const TEMPLATE_VARIABLES = [
       { tag: "line_total", desc: "Raw line total number" },
       { tag: "formatted_line_total", desc: "Formatted line total" },
       { tag: "formatted_subtotal", desc: "On a subtotal: what the items above it add up to" },
+      {
+        tag: "option_label",
+        desc: "On an optional line of a quote: Optional, or whether the customer chose it",
+      },
+      { tag: "#is_optional", desc: "Section: only on an optional line" },
+      { tag: "#is_selected", desc: "Section: only on an optional line that is chosen" },
+      { tag: "#is_left_out", desc: "Section: only on an optional line that is not chosen" },
     ],
   },
   {
@@ -603,6 +610,10 @@ const TEMPLATE_VARIABLES = [
         desc: "Net after discount (taxable base)",
       },
       { tag: "formatted_total", desc: "Formatted grand total" },
+      {
+        tag: "with_all_options",
+        desc: "On a quote with options: the total with all of them, in one sentence",
+      },
     ],
   },
   {

@@ -117,6 +117,10 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
     markTouched(`item_${index}_field_${key}`);
   };
 
+  const setOptional = (index: number, is_optional: boolean) => {
+    setItems((prev) => prev.map((it, i) => (i === index ? { ...it, is_optional } : it)));
+  };
+
   // Focus the item field of a line added by keyboard once it has rendered.
   const focusKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -185,6 +189,7 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
     pickProduct,
     updateItem,
     updateFields,
+    setOptional,
     addItem,
     addOther,
     removeItem,

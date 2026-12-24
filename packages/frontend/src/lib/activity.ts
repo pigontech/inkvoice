@@ -84,6 +84,12 @@ function recordName(entry: ActivityEntry, meta: Metadata, t: TFunction): string 
   return entry.resource_id?.slice(0, 8) ?? null;
 }
 
+/** What the customer took of an accepted quote; null when it had no options. */
+export function chosenOptions({ chosen_options }: Metadata, t: TFunction): string | null {
+  if (!Array.isArray(chosen_options)) return null;
+  return chosen_options.join(", ") || t("quotes.no_option_taken");
+}
+
 /** The record an entry is about and what else it says, such as "INV-0012 · contract.pdf". */
 export function activityDetail(
   entry: ActivityEntry,
@@ -96,6 +102,7 @@ export function activityDetail(
   const rate = (value: number, digits = 6) =>
     formatNumber(value, { maximumFractionDigits: digits });
   if (typeof file === "string") parts.push(file);
+  parts.push(chosenOptions(meta, t));
   // The reporting currency changed.
   if (typeof from === "string" && typeof to === "string" && typeof meta.rate === "number") {
     parts.push(`${from} → ${to}`, `1 ${from} = ${rate(meta.rate, 10)} ${to}`);

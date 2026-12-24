@@ -17,6 +17,8 @@ interface TotalsSummaryProps {
   /** With an exchange rate, a foreign-currency total is also shown in the base currency. */
   baseCurrency?: string;
   exchangeRate?: number;
+  /** What a quote comes to with every option; left out for one without options. */
+  withAllOptions?: number;
 }
 
 /** Subtotal, an optional discount, tax per rate and the total. */
@@ -29,6 +31,7 @@ export function TotalsSummary({
   onDiscountChange,
   baseCurrency,
   exchangeRate,
+  withAllOptions,
 }: TotalsSummaryProps) {
   const { t } = useTranslation();
   const money = (amount: number) => formatCurrency(amount, currency);
@@ -111,6 +114,12 @@ export function TotalsSummary({
         <span>{t("common.total")}</span>
         <span className="tabular-nums">{money(totals.total)}</span>
       </div>
+      {withAllOptions !== undefined && (
+        <div className="flex justify-between gap-4 text-xs text-muted-foreground">
+          <span>{t("quotes.with_all_options")}</span>
+          <span className="tabular-nums">{money(withAllOptions)}</span>
+        </div>
+      )}
       {showBase && (
         <div className="flex justify-between gap-4 text-xs text-muted-foreground">
           <span>{t("invoices.in_base_currency", { currency: baseCurrency })}</span>

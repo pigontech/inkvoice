@@ -12,7 +12,7 @@ import {
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import type { CustomField, FieldValues } from "@/lib/custom-fields";
-import { isItem, type LineKind, subtotalAmounts } from "@/lib/line-kinds";
+import { isCounted, isItem, type LineKind, subtotalAmounts } from "@/lib/line-kinds";
 import { formatUnitPrice } from "@/lib/unit-price";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -28,6 +28,9 @@ interface DocumentLine {
   line_total: number;
   custom_fields?: FieldValues;
   custom_field_labels?: Record<string, string>;
+  /** An option of a quote, and whether it was taken (0 or 1). */
+  is_optional?: number;
+  is_selected?: number;
 }
 
 interface LinesTableProps {
@@ -38,6 +41,8 @@ interface LinesTableProps {
   markdown: boolean;
   /** All custom fields, for the ones of the lines. */
   fields?: CustomField[];
+  /** Whether a quote's options can still be chosen. */
+  isOpen?: boolean;
 }
 
 /** The lines of a saved invoice or quote, on its page. */
@@ -47,6 +52,7 @@ export function LinesTable({
   pricesIncludeTax,
   markdown,
   fields = [],
+  isOpen = false,
 }: LinesTableProps) {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
@@ -88,9 +94,20 @@ export function LinesTable({
             );
           }
           return (
-            <TableRow key={line.id}>
+            <TableRow key={line.id} className={cn(!isCounted(line) && "text-muted-foreground")}>
               <TableCell className="whitespace-pre-line">
                 <DocumentText text={line.description} markdown={markdown} />
+                {!!line.is_optional && (
+                  <div className="text-xs text-muted-foreground">
+                    {t(
+                      line.is_selected
+                        ? "quotes.optional_chosen"
+                        : isOpen
+                          ? "quotes.optional"
+                          : "quotes.optional_not_chosen",
+                    )}
+                  </div>
+                )}
                 <LineFieldValues
                   fields={fields}
                   values={line.custom_fields}

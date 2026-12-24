@@ -535,6 +535,20 @@ describe("the document", () => {
     ]);
   });
 
+  test("an own template can ask what a line is", () => {
+    const quote = website();
+    acceptQuote(quote.id, { option_ids: [quote.items[1].id] });
+    const flags = buildQuoteContext(quote.id)!.lines.map((l) => {
+      const { is_optional, is_selected, is_left_out } = l as Record<string, unknown>;
+      return [is_optional, is_selected, is_left_out];
+    });
+    expect(flags).toEqual([
+      [false, false, false],
+      [true, true, false],
+      [true, false, true],
+    ]);
+  });
+
   test("tax numbers come from what is in the total", () => {
     const tax = createTaxDefinition({ name: "HST", rate: 13, vendor_tax_id: "HST-1" }).id;
     const quote = newQuote([

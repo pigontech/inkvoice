@@ -968,7 +968,17 @@
     "quote_count_other": "{{count}} Angebote",
     "no_matches_title": "Keine passenden Angebote",
     "no_matches_filters": "Zu diesen Filtern passt nichts. Ändern Sie sie oder entfernen Sie alle.",
-    "no_matches_status": "Derzeit hat kein Angebot diesen Status."
+    "no_matches_status": "Derzeit hat kein Angebot diesen Status.",
+    "options": "Optionen",
+    "optional": "Optional",
+    "optional_chosen": "Optional, gewählt",
+    "optional_not_chosen": "Optional, nicht gewählt",
+    "with_all_options": "Mit allen Optionen",
+    "accept_options": "Kreuzen Sie an, was der Kunde nimmt. Der Rest wird nicht berechnet.",
+    "convert_options": "Dieses Angebot hat Optionen und ist noch nicht angenommen. Nehmen Sie es mit dem an, was der Kunde nimmt, und erstellen Sie dann die Rechnung.",
+    "option_required": "Wählen Sie mindestens eine Option.",
+    "option_changed": "Dieses Angebot wurde geändert. Laden Sie die Seite neu, um den aktuellen Stand zu sehen.",
+    "no_option_taken": "keine Option gewählt"
   },
   "recurring": {
     "title": "Wiederkehrende Rechnungen",
@@ -1693,7 +1703,14 @@
     "download_pdf": "PDF herunterladen",
     "files": "Dateien",
     "download": "Herunterladen",
-    "download_file": "{{name}} herunterladen"
+    "download_file": "{{name}} herunterladen",
+    "options": "Optionen",
+    "options_hint": "Kreuzen Sie an, was Sie dazunehmen möchten. Der Gesamtbetrag ändert sich mit Ihrer Auswahl.",
+    "total_includes_tax": "enthält {{amount}} Steuer",
+    "option_required": "Bitte wählen Sie mindestens eine Option.",
+    "options_failed": "Der neue Gesamtbetrag konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "quote_changed": "Dieses Angebot wurde geändert, seit Sie es geöffnet haben. Bitte sehen Sie sich die neue Fassung an, bevor Sie antworten.",
+    "show_new_version": "Neue Fassung anzeigen"
   },
   "send_dialog": {
     "send_invoice": "Rechnung {{number}} senden",
@@ -2398,7 +2415,8 @@
     "not_editable": "Nur Angebotsentwürfe können bearbeitet werden. Duplizieren Sie das Angebot, um es zu ändern.",
     "discard_title": "Diesen Entwurf verwerfen?",
     "discard_description": "Das Angebot wird gelöscht und kann nicht wiederhergestellt werden.",
-    "draft_discarded": "Entwurf verworfen"
+    "draft_discarded": "Entwurf verworfen",
+    "optional_hint": "Der Kunde entscheidet, ob er die Position nimmt. Bis dahin zählt sie nicht zum Gesamtbetrag."
   },
   "customer_picker": {
     "searching": "Suche läuft…",

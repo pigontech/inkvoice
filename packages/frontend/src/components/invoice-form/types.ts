@@ -16,6 +16,8 @@ export interface LineItem {
   /** The taxes of a combined tax (such as GST + QST); empty for a line with one tax. */
   taxes: LineTaxPart[];
   sort_order: number;
+  /** An item of a quote that the customer can take or leave. */
+  is_optional: boolean;
   custom_fields: FieldValues;
 }
 
@@ -151,6 +153,7 @@ export function blankItem(sortOrder: number, tax: TaxDef | null): LineItem {
     tax_rate: tax?.rate ?? 0,
     taxes: taxParts(tax),
     sort_order: sortOrder,
+    is_optional: false,
     custom_fields: {},
   };
 }
@@ -228,6 +231,7 @@ export function fromApiItem(it: any, index: number): Omit<LineItem, "_key"> {
         ? it.taxes.map((tax: any) => ({ tax_id: tax.tax_id || "", tax_rate: tax.tax_rate ?? 0 }))
         : [],
     sort_order: it.sort_order ?? index,
+    is_optional: !!it.is_optional,
     custom_fields: it.custom_fields ?? {},
   };
 }

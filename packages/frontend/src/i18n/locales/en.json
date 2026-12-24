@@ -968,7 +968,17 @@
     "quote_count_other": "{{count}} quotes",
     "no_matches_title": "No matching quotes",
     "no_matches_filters": "Nothing matches these filters. Change them or clear them all.",
-    "no_matches_status": "No quotes have this status right now."
+    "no_matches_status": "No quotes have this status right now.",
+    "options": "Options",
+    "optional": "Optional",
+    "optional_chosen": "Optional, chosen",
+    "optional_not_chosen": "Optional, not chosen",
+    "with_all_options": "With all options",
+    "accept_options": "Tick what the customer takes. The rest is not charged.",
+    "convert_options": "This quote has options and nobody has accepted it yet. Accept it with what the customer takes, then make the invoice.",
+    "option_required": "Choose at least one option.",
+    "option_changed": "This quote has been changed. Reload the page to see what it is now.",
+    "no_option_taken": "no option taken"
   },
   "recurring": {
     "title": "Recurring invoices",
@@ -1693,7 +1703,14 @@
     "download_pdf": "Download PDF",
     "files": "Files",
     "download": "Download",
-    "download_file": "Download {{name}}"
+    "download_file": "Download {{name}}",
+    "options": "Options",
+    "options_hint": "Tick what you would like to add. The total follows your choice.",
+    "total_includes_tax": "includes {{amount}} tax",
+    "option_required": "Please choose at least one option.",
+    "options_failed": "The new total could not be loaded. Please try again.",
+    "quote_changed": "This quote has been changed since you opened it. Please look at the new version before you answer.",
+    "show_new_version": "Show the new version"
   },
   "send_dialog": {
     "send_invoice": "Send invoice {{number}}",
@@ -2398,7 +2415,8 @@
     "not_editable": "Only draft quotes can be edited. Duplicate the quote to change it.",
     "discard_title": "Discard this draft?",
     "discard_description": "The quote is deleted and can't be restored.",
-    "draft_discarded": "Draft discarded"
+    "draft_discarded": "Draft discarded",
+    "optional_hint": "The customer decides whether to take it. The total leaves it out until then."
   },
   "customer_picker": {
     "searching": "Searching…",

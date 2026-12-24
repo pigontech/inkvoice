@@ -101,3 +101,22 @@ describe("the form", () => {
     expect(fromApiItem({ description: "Logo" }, 0).kind).toBe("item");
   });
 });
+
+describe("options of a quote", () => {
+  const option = (unit_price: number) => ({ ...item(1, unit_price), is_optional: true });
+
+  test("are neither in a subtotal nor in the total until they are chosen", () => {
+    const lines = [item(1, 100), option(50), other("subtotal"), option(30)];
+    expect(amounts(lines)[2]).toBe(100);
+    expect(computeTotals(lines, false, "", 0).total).toBe(120);
+    const chosen = lines.map((line, i) => (i === 1 ? { ...line, is_selected: 1 } : line));
+    expect(amounts(chosen)[2]).toBe(150);
+    expect(computeTotals(chosen, false, "", 0).total).toBe(180);
+  });
+
+  test("a line from the server keeps the tick, and a new line has none", () => {
+    const stored = { description: "Hosting", quantity: 1, unit_price: 15, is_optional: 1 };
+    expect(fromApiItem(stored as Parameters<typeof fromApiItem>[0], 0).is_optional).toBe(true);
+    expect(blankItem(0, null).is_optional).toBe(false);
+  });
+});

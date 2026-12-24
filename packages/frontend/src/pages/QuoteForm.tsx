@@ -663,6 +663,14 @@ export default function QuoteForm() {
     form.discount_type,
     form.discount_value,
   );
+  const withAllOptions = items.some((item) => item.is_optional)
+    ? computeTotals(
+        items.map((item) => ({ ...item, is_selected: item.is_optional })),
+        form.prices_include_tax,
+        form.discount_type,
+        form.discount_value,
+      ).total
+    : undefined;
   const money = (amount: number) => formatCurrency(amount, form.currency);
 
   const customerTemplate = templates.find((tp) => tp.id === customer?.default_template_id);
@@ -811,6 +819,7 @@ export default function QuoteForm() {
               taxDefs={taxDefs}
               discountType={form.discount_type}
               discountValue={form.discount_value}
+              withAllOptions={withAllOptions}
               onDiscountChange={(type, value) =>
                 setForm((f) => ({ ...f, discount_type: type, discount_value: value }))
               }

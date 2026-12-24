@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
-import { type ActivityEntry, activityActor, activityMetadata } from "@/lib/activity";
+import { type ActivityEntry, activityActor, activityMetadata, chosenOptions } from "@/lib/activity";
 import { serverTime } from "@/lib/date";
 import { formatRelativeTime } from "@/lib/format-relative";
 import {
@@ -106,6 +106,7 @@ export function NotificationsDropdown() {
             const name = activityActor(item, t);
             // A message already says who wrote it.
             const named = item.action === "portal_comment";
+            const detail = typeof meta.preview === "string" ? meta.preview : chosenOptions(meta, t);
             return (
               <DropdownMenuItem
                 key={item.id}
@@ -124,9 +125,9 @@ export function NotificationsDropdown() {
                       <span className="text-muted-foreground"> · {number}</span>
                     )}
                   </div>
-                  {typeof meta.preview === "string" && (
+                  {detail && (
                     <div className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
-                      {meta.preview}
+                      {detail}
                     </div>
                   )}
                   <div className="text-[11px] text-muted-foreground mt-0.5">

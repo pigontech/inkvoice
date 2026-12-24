@@ -18,12 +18,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
-import { type TaxSummaryRow, taxSummaryLabel } from "@/components/invoice-form/types";
+import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
+import {
+  fromApiItem,
+  type LineItem,
+  type TaxSummaryRow,
+  taxSummaryLabel,
+} from "@/components/invoice-form/types";
 import { DocumentText } from "@/components/invoices/DocumentText";
 import { Notice } from "@/components/invoices/InvoiceNotices";
 import { LinesTable } from "@/components/invoices/LinesTable";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
+import { OptionList, type QuoteOption } from "@/components/quotes/OptionList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
 import { RecordTags } from "@/components/shared/RecordTags";
@@ -86,7 +93,11 @@ export default function QuoteView() {
     type: string;
     title: string;
     description: string;
+    /** Accepting comes before converting: the invoice has what the customer took. */
+    convert?: boolean;
   } | null>(null);
+  // The optional lines ticked while accepting.
+  const [chosen, setChosen] = useState<string[]>([]);
   const [actionLoading, setActionLoading] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewHtml, setPreviewHtml] = useState("");
@@ -110,8 +121,8 @@ export default function QuoteView() {
     }
   }, [id, quote?.converted_invoice_id]);
 
-  const fetchQuote = useCallback(() => {
-    api.getQuote(id!).then((r) => {
+  const fetchQuote = useCallback(async () => {
+    await api.getQuote(id!).then((r) => {
       setQuote(r.data);
       setTags(r.data?.tags || []);
       if (r.data?.quote_number) {
@@ -167,9 +178,10 @@ export default function QuoteView() {
     setActionLoading(true);
     try {
       if (confirmAction.type === "accept") {
-        await api.acceptQuote(id!);
+        await api.acceptQuote(id!, chosen);
         toast.success(t("quotes.accepted"));
-        fetchQuote();
+        await fetchQuote();
+        if (confirmAction.convert) setConvertOpen(true);
       } else if (confirmAction.type === "reject") {
         await api.rejectQuote(id!);
         toast.success(t("quotes.rejected"));
@@ -324,6 +336,47 @@ export default function QuoteView() {
     }
   };
 
+  const isOpen = ["draft", "sent"].includes(quote.status);
+  const lines: LineItem[] = editablePrices(
+    quote.items.map((item: any, i: number) => ({ ...fromApiItem(item, i), _key: item.id })),
+    !!quote.prices_include_tax,
+  );
+  const totalWith = (ids: string[]) =>
+    computeTotals(
+      lines.map((line) => ({ ...line, is_selected: ids.includes(line._key) })),
+      !!quote.prices_include_tax,
+      quote.discount_type ?? "",
+      quote.discount_value ?? 0,
+    ).total;
+  const options: QuoteOption[] = isOpen
+    ? lines
+        .filter((line) => line.is_optional)
+        .map(({ _key, description, quantity, unit }) => ({
+          id: _key,
+          description,
+          quantity,
+          unit,
+          adds: round2(totalWith([_key]) - totalWith([])),
+        }))
+    : [];
+
+  /** With options, accepting asks which ones; `convert` goes on to the invoice. */
+  const askToAccept = (convert = false) => {
+    setChosen([]);
+    setConfirmAction({
+      type: "accept",
+      title: t("quotes.accept_title"),
+      description: t(
+        convert
+          ? "quotes.convert_options"
+          : options.length > 0
+            ? "quotes.accept_options"
+            : "quotes.confirm_accept",
+      ),
+      convert,
+    });
+  };
+
   const canPublishMenu =
     can("invoices", "publish") && !quote.is_published && ["draft", "sent"].includes(quote.status);
   const hasMenu =
@@ -375,24 +428,17 @@ export default function QuoteView() {
             {(["sent", "accepted"].includes(quote.status) ||
               (!!quote.is_published && quote.status === "draft")) &&
               can("invoices", "create") && (
-                <Button size="sm" onClick={() => setConvertOpen(true)}>
+                <Button
+                  size="sm"
+                  onClick={() => (options.length > 0 ? askToAccept(true) : setConvertOpen(true))}
+                >
                   <FileText className="h-4 w-4 mr-1" /> {t("quotes.convert_to_invoice")}
                 </Button>
               )}
             {(quote.status === "sent" || (!!quote.is_published && quote.status === "draft")) &&
               can("invoices", "update") && (
                 <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setConfirmAction({
-                        type: "accept",
-                        title: t("quotes.accept_title"),
-                        description: t("quotes.confirm_accept"),
-                      })
-                    }
-                  >
+                  <Button size="sm" variant="outline" onClick={() => askToAccept()}>
                     <CheckCircle className="h-4 w-4 mr-1" /> {t("quotes.accept")}
                   </Button>
                   <Button
@@ -619,6 +665,7 @@ export default function QuoteView() {
             currency={quote.currency}
             pricesIncludeTax={!!quote.prices_include_tax}
             markdown={!!quote.markdown}
+            isOpen={isOpen}
           />
         </CardContent>
       </Card>
@@ -673,6 +720,14 @@ export default function QuoteView() {
               <span>{t("common.total")}</span>
               <span className="tabular-nums">{formatCurrency(quote.total, quote.currency)}</span>
             </div>
+            {quote.total_with_options !== null && (
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>{t("quotes.with_all_options")}</span>
+                <span className="tabular-nums">
+                  {formatCurrency(quote.total_with_options, quote.currency)}
+                </span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -867,7 +922,26 @@ export default function QuoteView() {
         }
         onConfirm={executeAction}
         loading={actionLoading}
-      />
+      >
+        {confirmAction?.type === "accept" && options.length > 0 && (
+          <div className="space-y-3">
+            <OptionList
+              options={options}
+              chosen={chosen}
+              onChange={setChosen}
+              currency={quote.currency}
+              markdown={!!quote.markdown}
+              disabled={actionLoading}
+            />
+            <div className="flex justify-between px-3 font-semibold sm:px-4">
+              <span>{t("common.total")}</span>
+              <span className="tabular-nums" aria-live="polite">
+                {formatCurrency(totalWith(chosen), quote.currency)}
+              </span>
+            </div>
+          </div>
+        )}
+      </ConfirmDialog>
 
       {/* Preview Dialog */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>

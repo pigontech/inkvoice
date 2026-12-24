@@ -379,6 +379,8 @@ function linePrinter(
         ...fields(line),
         // A template that doesn't know options says it with the text.
         description: option ? `${line.description} (${option})` : line.description,
+        is_optional: !!option,
+        is_selected: !!option && isCounted(line),
         option_label: option,
         is_left_out: !isCounted(line),
         description_html: textHtml(line.description, markdown),

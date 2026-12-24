@@ -137,6 +137,7 @@ export function LineItemsEditor({
                     onEnter={lines.handleLineEnter}
                     customFields={customFields}
                     onFieldsChange={lines.updateFields}
+                    onOptionalChange={kind === "quote" ? lines.setOptional : undefined}
                   />
                 ),
               )}

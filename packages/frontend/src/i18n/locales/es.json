@@ -968,7 +968,17 @@
     "quote_count_other": "{{count}} presupuestos",
     "no_matches_title": "Ningún presupuesto coincide",
     "no_matches_filters": "Nada coincide con estos filtros. Cámbielos o bórrelos todos.",
-    "no_matches_status": "Ahora mismo ningún presupuesto tiene este estado."
+    "no_matches_status": "Ahora mismo ningún presupuesto tiene este estado.",
+    "options": "Opciones",
+    "optional": "Opcional",
+    "optional_chosen": "Opcional, elegido",
+    "optional_not_chosen": "Opcional, no elegido",
+    "with_all_options": "Con todas las opciones",
+    "accept_options": "Marque lo que quiere el cliente. Lo demás no se cobra.",
+    "convert_options": "Este presupuesto tiene opciones y aún no está aceptado. Acéptelo con lo que quiere el cliente y después cree la factura.",
+    "option_required": "Elija al menos una opción.",
+    "option_changed": "Este presupuesto ha cambiado. Vuelva a cargar la página para ver cómo está ahora.",
+    "no_option_taken": "sin opciones"
   },
   "recurring": {
     "title": "Facturas recurrentes",
@@ -1693,7 +1703,14 @@
     "download_pdf": "Descargar PDF",
     "files": "Archivos",
     "download": "Descargar",
-    "download_file": "Descargar {{name}}"
+    "download_file": "Descargar {{name}}",
+    "options": "Opciones",
+    "options_hint": "Marque lo que quiera añadir. El total cambia con su elección.",
+    "total_includes_tax": "incluye {{amount}} de impuestos",
+    "option_required": "Elija al menos una opción.",
+    "options_failed": "No se ha podido cargar el nuevo total. Inténtelo de nuevo.",
+    "quote_changed": "Este presupuesto ha cambiado desde que lo abrió. Revise la nueva versión antes de responder.",
+    "show_new_version": "Ver la nueva versión"
   },
   "send_dialog": {
     "send_invoice": "Enviar factura {{number}}",
@@ -2398,7 +2415,8 @@
     "not_editable": "Solo se pueden editar los presupuestos en borrador. Duplique el presupuesto para cambiarlo.",
     "discard_title": "¿Descartar este borrador?",
     "discard_description": "El presupuesto se elimina y no se puede recuperar.",
-    "draft_discarded": "Borrador descartado"
+    "draft_discarded": "Borrador descartado",
+    "optional_hint": "El cliente decide si lo quiere. Hasta entonces no entra en el total."
   },
   "customer_picker": {
     "searching": "Buscando…",

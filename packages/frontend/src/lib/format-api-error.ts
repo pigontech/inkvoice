@@ -49,6 +49,11 @@ export function formatApiError(err: unknown, t: TFunction): string {
         };
         return creditLimitText(creditable_amount, currency, t);
       }
+      case "QUOTE_OPTION_REQUIRED":
+        return t("quotes.option_required");
+      case "QUOTE_OPTION_UNKNOWN":
+      case "QUOTE_CHANGED":
+        return t("quotes.option_changed");
       case "IN_TRASH":
         return t("common.error_in_trash");
       case "PAYLOAD_TOO_LARGE":

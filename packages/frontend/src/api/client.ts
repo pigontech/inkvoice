@@ -1031,8 +1031,12 @@ export const api = {
   deleteQuote: (id: string) => request(`/quotes/${id}`, { method: "DELETE" }),
   publishQuote: (id: string) =>
     request<{ success: boolean; data: any }>(`/quotes/${id}/publish`, { method: "POST" }),
-  acceptQuote: (id: string) =>
-    request<{ success: boolean; data: any }>(`/quotes/${id}/accept`, { method: "POST" }),
+  /** With the ids of the optional lines the customer takes. */
+  acceptQuote: (id: string, option_ids: string[] = []) =>
+    request<{ success: boolean; data: any }>(`/quotes/${id}/accept`, {
+      method: "POST",
+      body: JSON.stringify({ option_ids }),
+    }),
   rejectQuote: (id: string) =>
     request<{ success: boolean; data: any }>(`/quotes/${id}/reject`, { method: "POST" }),
   convertQuoteToInvoice: (id: string) =>
