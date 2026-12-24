@@ -98,28 +98,5 @@ integration using that token stops working immediately. Revocation is permanent.
 
 ## Webhooks (push instead of poll)
 
-If you'd rather be notified than poll, Inkvoice can also **push** events to an
-outgoing webhook URL. Configure these under **Settings → API and webhooks →
-Outgoing webhooks**. Each webhook picks the events it wants:
-
-| Event | Fires when |
-| --- | --- |
-| `invoice.created` | An invoice is created or duplicated |
-| `invoice.sent` | An invoice is sent or marked as sent |
-| `invoice.viewed` | The customer opens the invoice link |
-| `invoice.paid` | An invoice is settled: marked as paid, or paid in full by a recorded, online, automatic or imported payment, or by a credit note or a small difference written off for the rest after a partial payment. Not for a partial payment |
-| `invoice.overdue` | An invoice with something left to pay passes its due date (checked hourly and whenever invoices are listed) |
-| `invoice.voided` | An invoice is voided |
-| `invoice.auto_bill_failed` | An automatic card or SEPA charge fails |
-| `quote.accepted` | A quote is accepted, by the customer or in Inkvoice |
-| `quote.rejected` | A quote is rejected, by the customer or in Inkvoice |
-| `einvoice.transmitted` | An e-invoice is handed to the e-invoicing network |
-| `einvoice.delivered` | The network confirms delivery |
-| `einvoice.rejected` | The recipient or the network rejects the e-invoice |
-| `einvoice.failed` | Sending an e-invoice failed for good |
-| `einvoice.received` | An e-invoice arrives in the inbox |
-
-The **Generic JSON** preset posts `{ "event", "data", "timestamp" }`; the
-**Slack** preset posts a readable `{ "text" }` message for a Slack incoming
-webhook. **Send test** posts a `webhook.test` event to the URL, even while the
-webhook is off, and the result shows under the webhook's recent deliveries.
+If you'd rather be notified than poll, Inkvoice can also **push** events to your
+own service or to Slack. See [Webhooks](/api/webhooks).

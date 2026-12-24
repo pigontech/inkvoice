@@ -15,7 +15,7 @@ interface Migration {
 // Numbered migrations applied in order. Each runs inside a transaction; the
 // schema_migrations row is inserted in the same transaction. Re-running the
 // app is a no-op for already-applied versions.
-const MIGRATIONS: Migration[] = [
+export const MIGRATIONS: Migration[] = [
   {
     version: 1,
     name: "initial_schema",
@@ -1960,6 +1960,28 @@ const MIGRATIONS: Migration[] = [
           `);
         }
       }
+    },
+  },
+  {
+    version: 65,
+    name: "webhook_signatures_and_retries",
+    up: (db) => {
+      // What signs a webhook's deliveries. Each one from before gets its own,
+      // which nobody has seen: its owner makes a new one to check signatures.
+      addColumnIfMissing(db, "outgoing_webhooks", "secret", "TEXT");
+      db.exec(
+        "UPDATE outgoing_webhooks SET secret = lower(hex(randomblob(32))) WHERE secret IS NULL",
+      );
+
+      // A delivery is one row now, however many attempts it takes. Those from
+      // before had their one attempt and are not sent again by themselves.
+      addColumnIfMissing(db, "webhook_deliveries", "status", "TEXT NOT NULL DEFAULT 'failed'");
+      addColumnIfMissing(db, "webhook_deliveries", "next_attempt_at", "TEXT");
+      db.exec(`
+        UPDATE webhook_deliveries SET status = 'delivered' WHERE status_code BETWEEN 200 AND 299;
+        CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_pending
+          ON webhook_deliveries(webhook_id) WHERE status = 'pending';
+      `);
     },
   },
 ];

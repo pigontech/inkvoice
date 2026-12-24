@@ -1,5 +1,7 @@
+import { getDb } from "../database/connection";
 import { inBackground } from "../utils/background";
 import { invoicesPaid, type PaidBy } from "./invoice-paid";
+import { dispatchEvent } from "./outgoing-webhooks.service";
 import type { Payment } from "./payment.service";
 import { confirmsByItself, sendPaymentConfirmations } from "./payment-confirmation.service";
 
@@ -22,15 +24,14 @@ export interface FollowUpOptions {
 }
 
 /**
- * What follows a payment, however it came in: the bell and the `invoice.paid`
- * webhook hear about an invoice it settled, and the customer can get an email
- * about each payment. Every path that takes a payment calls this after
- * recording it. `recordPayment` does not, so that imports and demo data stay
- * silent.
+ * What follows a payment, however it came in: the `payment.received` webhook
+ * hears about it, the bell and the `invoice.paid` webhook about an invoice it
+ * settled, and the customer can get an email about each payment. Every path
+ * that takes a payment calls this after recording it. `recordPayment` does
+ * not, so that imports and demo data stay silent.
  *
- * Webhooks and emails go out in the background, one after the other: a bank
- * statement or a bulk action can settle hundreds of invoices. Neither waits
- * for the other.
+ * Webhooks and emails go out in the background: a bank statement or a bulk
+ * action can settle hundreds of invoices. Neither waits for the other.
  */
 export function paymentMade(
   made: PaymentMade | PaymentMade[],
@@ -46,8 +47,33 @@ export function paymentMade(
     const ids = confirmed.map((payment) => payment.id);
     inBackground(() => sendPaymentConfirmations(ids, { asked: confirm, origin }));
   }
+  paymentsReceived(all.map((m) => m.payment).filter((payment) => payment !== null));
   invoicesPaid(
     all.filter((m) => m.settled).map((m) => m.invoiceId),
     by,
+  );
+}
+
+/** Tells the `payment.received` webhook about money that came in, which customer credit used up is not. */
+function paymentsReceived(payments: Payment[]): void {
+  const received = payments.filter((payment) => payment.method !== "credit");
+  if (!received.length) return;
+  const invoiceOf = getDb().query(
+    `SELECT i.invoice_number, i.currency, c.name AS customer_name
+     FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.id = ?`,
+  );
+  inBackground(() =>
+    Promise.all(
+      received.map(({ id, invoice_id, amount, method, payment_date }) =>
+        dispatchEvent("payment.received", {
+          payment_id: id,
+          invoice_id,
+          amount,
+          method,
+          payment_date,
+          ...(invoiceOf.get(invoice_id) as object | null),
+        }),
+      ),
+    ),
   );
 }

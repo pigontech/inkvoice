@@ -1,10 +1,11 @@
-import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
+import { KeyRound, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { FormField } from "@/components/shared/FormField";
+import { RevealSecretDialog } from "@/components/shared/RevealSecretDialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -170,7 +171,12 @@ export function ApiTokensCard() {
         />
       )}
 
-      <RevealTokenDialog token={revealed} onClose={() => setRevealed(null)} />
+      <RevealSecretDialog
+        value={revealed}
+        title={t("api_tokens.reveal_title")}
+        warning={t("api_tokens.reveal_warning")}
+        onClose={() => setRevealed(null)}
+      />
 
       <ConfirmDialog
         open={deletingId !== null}
@@ -312,59 +318,6 @@ function CreateTokenDialog({
             {t("common.cancel")}
           </Button>
           <Button onClick={submit}>{t("api_tokens.generate")}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function RevealTokenDialog({ token, onClose }: { token: string | null; onClose: () => void }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    if (!token) return;
-    try {
-      await navigator.clipboard.writeText(token);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error(formatApiError(new Error("clipboard"), t));
-    }
-  };
-
-  return (
-    <Dialog
-      open={token !== null}
-      onOpenChange={(o) => {
-        if (!o) onClose();
-      }}
-    >
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("api_tokens.reveal_title")}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <p className="text-sm text-warning">{t("api_tokens.reveal_warning")}</p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-muted px-3 py-2 text-xs font-mono">
-              {token}
-            </code>
-            <Button size="sm" variant="outline" onClick={copy}>
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 mr-1.5" /> {t("api_tokens.copied")}
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5 mr-1.5" /> {t("api_tokens.copy")}
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button onClick={onClose}>{t("api_tokens.done")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -2,6 +2,8 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
+  KeyRound,
   Pencil,
   Plus,
   RotateCcw,
@@ -15,6 +17,7 @@ import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
+import { RevealSecretDialog } from "@/components/shared/RevealSecretDialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -56,6 +59,8 @@ interface Delivery {
   error_message: string | null;
   attempt_count: number;
   created_at: string;
+  status: "pending" | "delivered" | "failed";
+  next_attempt_at: string | null;
 }
 
 const SLACK_HINT = "https://hooks.slack.com/services/T…/B…/…";
@@ -78,8 +83,10 @@ const EVENT_LABELS: Record<string, string> = {
   "invoice.overdue": "webhooks.event_invoice_overdue",
   "invoice.voided": "webhooks.event_invoice_voided",
   "invoice.auto_bill_failed": "webhooks.event_invoice_auto_bill_failed",
+  "payment.received": "webhooks.event_payment_received",
   "quote.accepted": "webhooks.event_quote_accepted",
   "quote.rejected": "webhooks.event_quote_rejected",
+  "customer.created": "webhooks.event_customer_created",
   "einvoice.transmitted": "webhooks.event_einvoice_transmitted",
   "einvoice.delivered": "webhooks.event_einvoice_delivered",
   "einvoice.rejected": "webhooks.event_einvoice_rejected",
@@ -116,6 +123,8 @@ export function OutgoingWebhooksCard() {
   const [editing, setEditing] = useState<Webhook | null>(null);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [renewingId, setRenewingId] = useState<string | null>(null);
+  const [secret, setSecret] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
   // Bumped after a test send, so the open delivery list loads it.
@@ -150,14 +159,27 @@ export function OutgoingWebhooksCard() {
         await api.updateOutgoingWebhook(editing.id, data);
         toast.success(t("webhooks.updated"));
       } else {
-        await api.createOutgoingWebhook(data);
+        const { data: created } = await api.createOutgoingWebhook(data);
         toast.success(t("webhooks.created"));
+        // Slack checks no signature.
+        if (data.preset !== "slack") setSecret(created.secret);
       }
       await fetchWebhooks();
       setEditing(null);
       setCreating(false);
     } catch (err) {
       toast.error(formatApiError(err, t));
+    }
+  };
+
+  const renewSecret = async (id: string) => {
+    try {
+      const { data } = await api.renewOutgoingWebhookSecret(id);
+      setSecret(data.secret);
+    } catch (err) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setRenewingId(null);
     }
   };
 
@@ -227,9 +249,9 @@ export function OutgoingWebhooksCard() {
                       aria-expanded={expandedId === w.id}
                     >
                       {expandedId === w.id ? (
-                        <ChevronDown className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                        <ChevronDown className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground" />
                       ) : (
-                        <ChevronRight className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                        <ChevronRight className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground" />
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -266,6 +288,17 @@ export function OutgoingWebhooksCard() {
                       >
                         <Send /> <span className="max-sm:sr-only">{t("webhooks.send_test")}</span>
                       </Button>
+                      {w.preset !== "slack" && (
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          onClick={() => setRenewingId(w.id)}
+                          aria-label={t("webhooks.secret_new")}
+                          title={t("webhooks.secret_new")}
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                       <Button
                         size="icon-sm"
                         variant="ghost"
@@ -310,6 +343,26 @@ export function OutgoingWebhooksCard() {
       )}
 
       <ConfirmDialog
+        open={renewingId !== null}
+        onOpenChange={(o) => {
+          if (!o) setRenewingId(null);
+        }}
+        title={t("webhooks.secret_new_title")}
+        description={t("webhooks.secret_new_body")}
+        confirmLabel={t("webhooks.secret_new")}
+        onConfirm={() => {
+          if (renewingId) renewSecret(renewingId);
+        }}
+      />
+
+      <RevealSecretDialog
+        value={secret}
+        title={t("webhooks.secret_title")}
+        warning={t("webhooks.secret_warning")}
+        onClose={() => setSecret(null)}
+      />
+
+      <ConfirmDialog
         open={deletingId !== null}
         onOpenChange={(o) => {
           if (!o) setDeletingId(null);
@@ -326,8 +379,17 @@ export function OutgoingWebhooksCard() {
   );
 }
 
+/** "in 5 min.", in the language of the interface. */
+function timeUntil(timestamp: number, language: string): string {
+  const minutes = Math.max(1, Math.round((timestamp - Date.now()) / 60_000));
+  const format = new Intl.RelativeTimeFormat(language, { style: "short" });
+  return minutes < 60
+    ? format.format(minutes, "minute")
+    : format.format(Math.round(minutes / 60), "hour");
+}
+
 function DeliveryList({ webhookId, version }: { webhookId: string; version: number }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -371,14 +433,15 @@ function DeliveryList({ webhookId, version }: { webhookId: string; version: numb
       ) : (
         <ul className="space-y-1">
           {deliveries.map((d) => {
-            const ok = d.status_code !== null && d.status_code >= 200 && d.status_code < 300;
             return (
               <li
                 key={d.id}
                 className="flex items-center gap-2 text-xs py-1 border-b border-border/50 last:border-b-0"
               >
-                {ok ? (
+                {d.status === "delivered" ? (
                   <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
+                ) : d.status === "pending" ? (
+                  <Clock className="h-3.5 w-3.5 text-warning shrink-0" />
                 ) : (
                   <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
                 )}
@@ -387,7 +450,19 @@ function DeliveryList({ webhookId, version }: { webhookId: string; version: numb
                   {eventLabel(d.event_type, t)}
                 </span>
                 <span className="text-muted-foreground flex-1 truncate">
-                  {d.error_message || d.response_body?.slice(0, 80) || "OK"}
+                  {[
+                    d.error_message ||
+                      d.response_body?.slice(0, 80) ||
+                      (d.status === "delivered" ? "OK" : ""),
+                    d.attempt_count > 1 && t("webhooks.attempts", { count: d.attempt_count }),
+                    d.status === "pending" &&
+                      d.next_attempt_at &&
+                      t("webhooks.next_attempt", {
+                        when: timeUntil(serverTime(d.next_attempt_at), language),
+                      }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
                 <span className="text-muted-foreground shrink-0">
                   {formatRelativeTime(serverTime(d.created_at), t)}

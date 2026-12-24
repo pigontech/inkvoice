@@ -77,7 +77,7 @@ When a customer accepts or rejects a quote on its page, the bell in the header s
 quote, and an email goes to your company address. Turn that email off under
 **Settings > Email > Notifications**. Answers that you or your team enter in Inkvoice show in the bell
 too, but send no email. For other tools there are the `quote.accepted` and `quote.rejected`
-[webhooks](/api/integrations#webhooks-push-instead-of-poll).
+[webhooks](/api/webhooks).
 
 ## Converting to Invoice
 

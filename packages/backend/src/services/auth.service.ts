@@ -4,15 +4,29 @@ import { verifyPassword } from "../utils/password";
 import { ALL_ACTIONS, RESOURCES, roleAllows } from "../utils/permissions";
 
 /**
+ * Who a name typed at sign-in belongs to: the user with that username, or else
+ * the one with that email address. An address that several users have belongs
+ * to nobody, they sign in with their username.
+ */
+function findForSignIn(name: string): User | null {
+  const db = getDb();
+  const user = db
+    .query("SELECT * FROM users WHERE username = ? AND is_active = 1")
+    .get(name) as User | null;
+  if (user || !name.includes("@")) return user;
+  const withAddress = db
+    .query("SELECT * FROM users WHERE email = ? COLLATE NOCASE AND is_active = 1 LIMIT 2")
+    .all(name.trim()) as User[];
+  return withAddress.length === 1 ? withAddress[0] : null;
+}
+
+/**
  * The shared password check behind every sign-in path (web login and mobile
  * device sessions). Returns null for an unknown user and a wrong password
  * alike, so callers can't tell the two apart.
  */
-export async function verifyCredentials(username: string, password: string): Promise<User | null> {
-  const db = getDb();
-  const user = db
-    .query("SELECT * FROM users WHERE username = ? AND is_active = 1")
-    .get(username) as User | null;
+export async function verifyCredentials(name: string, password: string): Promise<User | null> {
+  const user = findForSignIn(name);
 
   if (!user) {
     return null;

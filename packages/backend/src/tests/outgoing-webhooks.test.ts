@@ -12,6 +12,7 @@ import {
   listDeliveries,
   retryDelivery,
 } from "../services/outgoing-webhooks.service";
+import { runScheduledTasks } from "../services/scheduler";
 import { backgroundDone } from "../utils/background";
 import { resetEnvCache } from "../utils/env";
 import { setAddressResolver } from "../utils/ssrf-protection";
@@ -219,7 +220,7 @@ describe("dispatchEvent", () => {
     }
   });
 
-  test("retryDelivery fires again and creates a new row", async () => {
+  test("retryDelivery sends the same delivery again", async () => {
     const realFetch = global.fetch;
     global.fetch = mock(async () => new Response("ok", { status: 200 })) as unknown as typeof fetch;
 
@@ -239,8 +240,8 @@ describe("dispatchEvent", () => {
       expect(retried).not.toBeNull();
       expect(retried?.attempt_count).toBe(2);
 
-      const after = listDeliveries(wh.id);
-      expect(after.length).toBe(2);
+      expect(retried?.payload).toBe(original.payload);
+      expect(listDeliveries(wh.id)).toEqual([retried!]);
     } finally {
       global.fetch = realFetch;
     }
@@ -302,7 +303,8 @@ describe("invoice.created, invoice.sent and invoice.voided", () => {
       await Bun.sleep(1);
       expect(atOnce--).toBe(1);
       const { event, data } = JSON.parse(init?.body as string);
-      sent.push({ event, data });
+      const { action: _, ...about } = data;
+      sent.push({ event, data: about });
       return new Response("ok", { status: 200 });
     }) as unknown as typeof fetch;
 
@@ -543,4 +545,17 @@ describe("delivery stays on public addresses", () => {
     );
     expect(moved.status).toBe(400);
   });
+});
+
+test("deliveries end after 30 days, with what was sent in them", async () => {
+  const hook = createWebhook({ name: "Kept", url: "https://example.com/hook", events: [] });
+  const add = (id: string, age: string) =>
+    getDb().run(
+      "INSERT INTO webhook_deliveries (id, webhook_id, event_type, created_at) VALUES (?, ?, 'invoice.paid', datetime('now', ?))",
+      [id, hook.id, age],
+    );
+  add("old", "-31 days");
+  add("recent", "-29 days");
+  await runScheduledTasks();
+  expect(listDeliveries(hook.id).map((d) => d.id)).toEqual(["recent"]);
 });

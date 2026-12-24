@@ -107,4 +107,4 @@ Customers, invoices, quotes and their lines take and return the values by key:
 
 Next to `custom_fields`, a record has `custom_field_labels` with the label of each value. On a document that is out, it is the label of the day it went out.
 
-The [webhooks](./integrations.md) of a document with custom fields have its `custom_fields` too. The public pages and the customer portal never return them.
+The [webhooks](./webhooks.md) about a document or a new customer have its `custom_fields` too. The public pages and the customer portal never return them.
