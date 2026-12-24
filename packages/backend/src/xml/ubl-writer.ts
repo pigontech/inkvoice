@@ -311,8 +311,8 @@ function mapUnitCode(unit: string): string {
     day: "DAY",
     kg: "KGM",
     meter: "MTR",
-    km: "KMT",
-    mile: "SMI",
+    distance_km: "KMT",
+    distance_mi: "SMI",
     lump_sum: "LS",
     month: "MON",
   };

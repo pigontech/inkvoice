@@ -4,12 +4,14 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import { createApp } from "../app";
-import { closeDatabase, initDatabase } from "../database/connection";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { buildInvoiceContext, buildQuoteContext, renderInvoiceHtml } from "../services/pdf.service";
 import { resetEnvCache } from "../utils/env";
 import { localizeUnit } from "../utils/units";
+import { buildXmlInvoiceData } from "../xml/build-data";
+import { getProfile } from "../xml/profile-registry";
 
 const TEST_DB = "./data/test-document-units.db";
 let app: ReturnType<typeof createApp>;
@@ -97,4 +99,34 @@ test("English and languages without a translation print the English words", () =
       "Palette",
     ]);
   }
+});
+
+// Mileage has units of its own since 0.8.0. A "km" or "mile" that somebody added
+// is still theirs, also on what went out before.
+test("a km or mile someone typed prints as typed, without the code of ours", async () => {
+  const codes = (id: string) =>
+    ["ubl-peppol", "facturx-zugferd"].map((profile) =>
+      [
+        ...getProfile(profile)!
+          .generateXml(buildXmlInvoiceData(id))
+          .matchAll(/unitCode="(\w+)"/g),
+      ].map((match) => match[1]),
+    );
+  const printed = (id: string) => buildInvoiceContext(id)?.items.map((item) => item.unit);
+  const typed = await post("/invoices", document(["km", "mile"]));
+  await post(`/invoices/${typed.id}/mark-sent`, {});
+  for (const issued of ["de-DE", "none"]) {
+    getDb().run("UPDATE invoices SET issued_locale = ? WHERE id = ?", [issued, typed.id]);
+    expect(printed(typed.id)).toEqual(["km", "mile"]);
+    expect(codes(typed.id)).toEqual([
+      ["C62", "C62"],
+      ["C62", "C62"],
+    ]);
+  }
+  const ours = await post("/invoices", document(["distance_km", "distance_mi"]));
+  expect(printed(ours.id)).toEqual(["km", "Meile"]);
+  expect(codes(ours.id)).toEqual([
+    ["KMT", "SMI"],
+    ["KMT", "SMI"],
+  ]);
 });

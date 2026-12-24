@@ -493,12 +493,12 @@ describe("Mileage", () => {
       return { line: [quantity, unit, unit_price, description], printed: line.unit, codes };
     };
     expect(await billed({ distance: 120, distance_unit: "km", distance_rate: 0.3 })).toEqual({
-      line: [120, "km", 0.3, "Own car: Izmir to Manisa"],
+      line: [120, "distance_km", 0.3, "Own car: Izmir to Manisa"],
       printed: "km",
       codes: ["KMT", "KMT"],
     });
     expect(await billed({ distance: 12.5, distance_unit: "mi", distance_rate: 0.3004 })).toEqual({
-      line: [12.5, "mile", 0.3004, "Own car: Izmir to Manisa"],
+      line: [12.5, "distance_mi", 0.3004, "Own car: Izmir to Manisa"],
       printed: "Meile",
       codes: ["SMI", "SMI"],
     });

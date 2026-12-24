@@ -68,6 +68,11 @@ export function LineItemRow({
 }: LineItemRowProps) {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
+  // Somebody's own "km" stands for itself, so ours isn't listed next to it.
+  const lineUnits = LINE_UNITS.filter(
+    (unit) =>
+      unit === item.unit || unitLabel(unit).toLowerCase() !== (item.unit ?? "").toLowerCase(),
+  );
   const noTaxDef = plainZeroTax(taxDefs);
   const shownTax = taxDefs.find((td) => td.id === (item.tax_id || noTaxDef?.id));
   // The full name when a long one is cut off in the narrow column.
@@ -157,7 +162,7 @@ export function LineItemRow({
             aria-label={t("invoices.unit")}
             className="field-sizing-content w-auto max-w-[5.5rem] min-w-0 rounded-l-none border-l-0 pr-6 pl-2 text-xs text-muted-foreground"
           >
-            {LINE_UNITS.map((unit) => (
+            {lineUnits.map((unit) => (
               <option key={unit} value={unit}>
                 {unitLabel(unit)}
               </option>

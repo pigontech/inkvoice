@@ -527,7 +527,7 @@ function rebilledAmount({ amount, distance, distance_unit, distance_rate }: Expe
   return distance && distance_rate
     ? {
         quantity: distance,
-        unit: distance_unit === "mi" ? "mile" : "km",
+        unit: `distance_${distance_unit}`,
         unit_price: distance_rate,
       }
     : { quantity: 1, unit_price: amount };

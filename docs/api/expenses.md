@@ -77,7 +77,7 @@ On `PUT`, a body without these three fields leaves them alone as long as
 `amount` stays the same. With another `amount` the expense loses its distance
 and becomes a normal one, and so it does with `distance: null`.
 `POST /api/v1/expenses/:id/rebill` makes a line of the distance times the rate,
-in the unit `km` or `mile`. The CSV export has the three in its last columns.
+in the unit `distance_km` or `distance_mi`. The CSV export has the three in its last columns.
 
 ### Currency
 

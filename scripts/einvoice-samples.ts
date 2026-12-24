@@ -652,6 +652,15 @@ for (const [n, format, to] of [[82, "xrechnung", xrechnung], [85, "zugferd", zug
 await other("ubl-peppol", "88-sections", await invoice(peppolBuyer, sections, sectionTexts));
 await other("fatturapa", "89-sections", await invoice(italianBuyer, sections, sectionTexts));
 
+// Mileage: a distance in km (KMT) and one in miles (SMI).
+const mileage = [
+  { description: "Fahrt nach Potsdam und zurück", quantity: 62.5, unit_price: 0.3, unit: "distance_km", tax_id: T19, tax_rate: 19 },
+  { description: "Mietwagen in den USA", quantity: 212, unit_price: 0.7255, unit: "distance_mi", tax_id: T19, tax_rate: 19 },
+];
+await emit("106-xrechnung-mileage", await invoice(xrechnung, mileage));
+await emit("107-zugferd-mileage", await invoice(zugferd, mileage));
+await other("ubl-peppol", "108-mileage", await invoice(peppolBuyer, mileage));
+
 // Each built-in template printed, with a logo that has transparent parts.
 if (rendererUrl) {
   const logo = Bun.file(join(import.meta.dir, "../docs/branding/inkvoice-lockup.png"));

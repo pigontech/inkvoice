@@ -21,7 +21,7 @@ Create custom categories to organize your products. Categories are managed from 
 
 ## Units
 
-Define custom unit types beyond the built-in options (piece, hour, day, kg, meter, km, mile, lump sum). Manage units from the **Product settings** page.
+Define custom unit types beyond the built-in options (piece, hour, day, kg, meter, lump sum). Manage units from the **Product settings** page.
 
 ## Deactivation
 

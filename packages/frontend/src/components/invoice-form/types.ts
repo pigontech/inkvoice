@@ -112,8 +112,8 @@ export const LINE_UNITS = [
   "day",
   "kg",
   "meter",
-  "km",
-  "mile",
+  "distance_km",
+  "distance_mi",
   "lump_sum",
 ] as const;
 
