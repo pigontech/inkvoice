@@ -830,8 +830,18 @@ describe("the paper", () => {
       document_title: "Pro forma invoice",
       labels: { bank_details: DOCUMENT_WORDS.en.pay_by_transfer, due_date: "Valid until" },
     });
-    invoiced(proforma);
-    expect(buildQuoteContext(proforma.id)!.epc_qr).toBeNull();
+    const invoice = invoiced(proforma);
+    const drafted = buildQuoteContext(proforma.id)!;
+    expect(drafted.epc_qr).toBeNull();
+    expect(drafted.company.bank_details).toBe(printed.company.bank_details);
+    // Once the invoice went out, that one says where to pay.
+    markSent(invoice.id);
+    expect(buildQuoteContext(proforma.id)).toMatchObject({
+      company: { bank_details: "" },
+      bank_text: "",
+    });
+    voidInvoice(invoice.id);
+    expect(buildQuoteContext(proforma.id)!.company.bank_details).not.toBe("");
   });
 
   test("the Turkish line about e-documents is not for it", () => {

@@ -45,7 +45,7 @@ import { frenchDetails, printedFrenchNotes } from "./french-notes";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
 import { creditedAmount } from "./open-amount";
 import { listPayments, type Payment, paidAtIssue } from "./payment.service";
-import { getQuote } from "./quote.service";
+import { getQuote, isInvoiceIssued } from "./quote.service";
 import { withOptions } from "./quote-options";
 import { getAllSettings } from "./settings.service";
 import { printedLanguage, templateFor } from "./template.service";
@@ -808,6 +808,8 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
 
   const currency = quote.currency || settings.currency || "USD";
   const isProforma = quote.kind === "proforma";
+  // That invoice says where to pay, so nobody pays both.
+  const invoiced = isProforma && isInvoiceIssued(quote);
   const taxHidden = isProforma && hidesTax(settings.company_country);
   const { locale, localeOverride, texts, hadNoLanguage, before } = documentLanguageContext(
     quote.kind,
@@ -875,13 +877,14 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
       email: settings.company_email || "",
       phone: settings.company_phone || "",
       ...companyContext(settings, locale, before),
+      ...(invoiced && { bank_details: "" }),
     },
     watermark: buildWatermarkContext(settings, quote.status),
     qr: buildQrContext(settings, quote.share_token, "quote"),
     // Once there is an invoice, that one asks for the money.
     ...(isProforma && {
       // For proformaInOwnTemplate().
-      bank_text: companyBankText(settings, locale),
+      bank_text: invoiced ? "" : companyBankText(settings, locale),
       epc_qr: buildEpcQrContext(settings, {
         invoice_number: quote.quote_number,
         currency,

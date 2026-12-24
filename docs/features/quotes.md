@@ -178,7 +178,7 @@ total. The quote it was made from counts as converted too, so the same work is n
 Complete the draft before you choose **Mark sent**, because an invoice can't be edited after that. If you
 deliver later, enter the expected service date or period. **Mark sent** gives the invoice its number.
 Record the payment with the day it came, and then send the invoice with **Send** under **More actions**, so
-that it shows the payment.
+that it shows the payment. The email then says that the invoice is paid in full.
 
 In the EU, the UK and Switzerland do that right away. Tax is usually due there as soon as you are paid,
 also when you deliver later, and a business customer in the EU or the UK needs an invoice for the payment,
@@ -186,8 +186,8 @@ in some countries by the middle of the next month. Elsewhere, ask your accountan
 invoice: in Türkiye, for example, an invoice before the delivery makes the VAT due.
 
 Paying online with Stripe or PayPal comes with the invoice: a pro forma invoice has only your bank details.
-Once the invoice has gone out, the page behind the link of the pro forma says so. If you delete the invoice
-for good, the pro forma is open again.
+Once the invoice has gone out, the page behind the link of the pro forma says so, and the pro forma no
+longer prints your bank details. If you delete the invoice for good, the pro forma is open again.
 
 ### Tax on a pro forma invoice
 
