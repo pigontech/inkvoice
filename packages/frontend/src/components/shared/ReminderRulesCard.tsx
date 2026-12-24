@@ -192,8 +192,11 @@ export function ReminderRulesCard({ formats = {} }: { formats?: ReminderFormats 
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="text-sm">{t("reminder_rules.title")}</CardTitle>
-          <CardDescription>{t("reminder_rules.description")}</CardDescription>
-          <CardAction>
+          {/* Full width under the title and button, so it stays readable on phones. */}
+          <CardDescription className="col-span-2">
+            {t("reminder_rules.description")}
+          </CardDescription>
+          <CardAction className="row-span-1">
             <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
               <Plus className="h-3.5 w-3.5 mr-1.5" /> {t("reminder_rules.add")}
             </Button>
