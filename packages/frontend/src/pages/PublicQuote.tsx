@@ -6,6 +6,7 @@ import { AcceptQuoteDialog } from "@/components/quotes/AcceptQuoteDialog";
 import { OptionList, type QuoteOption } from "@/components/quotes/OptionList";
 import { useTranslation } from "@/i18n";
 import { isItem } from "@/lib/line-kinds";
+import { readAgain } from "@/lib/read-again";
 import { cn, formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
 
 interface QuotePage {
@@ -37,8 +38,8 @@ type Loaded = { page: QuotePage } | { status: number; code?: string };
 /** The document and the figures of a quote, with the options that are ticked. */
 async function loadQuote(url: string, query = ""): Promise<Loaded> {
   const [previewRes, jsonRes] = await Promise.all([
-    fetch(`${url}/preview${query}`),
-    fetch(`${url}${query}`),
+    readAgain(() => fetch(`${url}/preview${query}`)),
+    readAgain(() => fetch(`${url}${query}`)),
   ]);
   const json = await jsonRes.json().catch(() => null);
   if (!previewRes.ok) return { status: previewRes.status, code: json?.code };

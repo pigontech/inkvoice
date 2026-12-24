@@ -5,6 +5,7 @@ import { CardFeesPaid } from "@/components/invoices/CardFeeLines";
 import { useTranslation } from "@/i18n";
 import type { CardFeePaid } from "@/lib/card-fee";
 import { type CheckoutReturn, finishCheckout } from "@/lib/checkout-return";
+import { readAgain } from "@/lib/read-again";
 import { cn, setAmountLocale } from "@/lib/utils";
 
 interface PaidInvoice {
@@ -51,7 +52,7 @@ export default function PaymentSuccess() {
   useEffect(() => {
     if (!token || !known) return;
     let cancelled = false;
-    fetch(`/api/v1/public/invoices/${encodeURIComponent(token)}`)
+    readAgain(() => fetch(`/api/v1/public/invoices/${encodeURIComponent(token)}`))
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (cancelled || !json?.data) return;

@@ -10,6 +10,7 @@ import { useTranslation } from "@/i18n";
 import type { CardFeeNotice } from "@/lib/card-fee";
 import type { CustomerFile } from "@/lib/invoice-files";
 import { type DiscountOffer, payProblem } from "@/lib/portal-payment";
+import { readAgain } from "@/lib/read-again";
 import { formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
 
 export default function PublicInvoice() {
@@ -37,7 +38,9 @@ export default function PublicInvoice() {
     let cancelled = false;
     (async () => {
       try {
-        const previewRes = await fetch(`/api/v1/public/invoices/${shareToken}/preview`);
+        const previewRes = await readAgain(() =>
+          fetch(`/api/v1/public/invoices/${shareToken}/preview`),
+        );
         if (!previewRes.ok) {
           const notFound = previewRes.status === 404;
           if (!cancelled) {
@@ -47,8 +50,10 @@ export default function PublicInvoice() {
           return;
         }
         const previewText = await previewRes.text();
-        const jsonRes = await fetch(`/api/v1/public/invoices/${shareToken}`);
-        const jsonData = await jsonRes.json().catch(() => null);
+        // The document is worth showing without what belongs to it.
+        const jsonData = await readAgain(() => fetch(`/api/v1/public/invoices/${shareToken}`))
+          .then((res) => res.json())
+          .catch(() => null);
         if (!cancelled) {
           setHtml(previewText);
           if (jsonData?.data) {
@@ -85,7 +90,7 @@ export default function PublicInvoice() {
   useEffect(() => {
     let cancelled = false;
     setFiles([]);
-    fetch(`/api/v1/public/invoices/${shareToken}/attachments`)
+    readAgain(() => fetch(`/api/v1/public/invoices/${shareToken}/attachments`))
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (!cancelled) setFiles(json?.data ?? []);

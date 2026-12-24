@@ -2,7 +2,8 @@
 // answers was half empty and did not say so.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { ApiError, api, askAgainAfter, request, setAuthToken } from "@/api/client";
+import { ApiError, api, request, setAuthToken } from "@/api/client";
+import { askAgainAfter } from "@/lib/read-again";
 import { pluginFetch } from "@/plugins/api";
 
 const realFetch = globalThis.fetch;
@@ -99,6 +100,18 @@ describe("a read that meets a gap", () => {
     await api.listTaxDefinitions();
     expect(sent.map((s) => s.token)).toEqual(["Bearer token", "Bearer second"]);
   });
+});
+
+test("the pages behind a customer's link read the same way, and send once", async () => {
+  const pages = ["PublicInvoice", "PublicQuote", "PaymentSuccess"].map((page) =>
+    Bun.file(`${import.meta.dir}/../pages/${page}.tsx`).text(),
+  );
+  for (const page of await Promise.all(pages)) {
+    const calls = [...page.matchAll(/(readAgain\(\(\) =>\s*)?\bfetch\([^\n]*/g)];
+    expect(calls.length).toBeGreaterThan(0);
+    // What is sent opens an object with the method.
+    for (const [call, again] of calls) expect(!!again).toBe(!call.endsWith("{"));
+  }
 });
 
 describe("is asked once", () => {
