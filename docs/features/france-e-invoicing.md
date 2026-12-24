@@ -1,6 +1,6 @@
 # France E-Invoicing (Factur-X)
 
-French e-invoicing support: emit EN 16931-compliant **Factur-X** e-invoices with French
+French e-invoicing support: create **Factur-X** e-invoices (EN 16931 profile) with French
 business identifiers (SIREN and SIRET), the notes a French invoice needs and the
 franchise-en-base exemption. Delivering them over the French network through an approved
 platform (plateforme agréée, PA) is **planned, not available yet**. In France, **all
@@ -62,7 +62,10 @@ Ask your accountant whether the proposals fit your terms.
 ## Factur-X output
 
 Factur-X (ZUGFeRD 2.2 / EN 16931) is one of the formats the French mandate accepts, and
-Inkvoice emits it as a hybrid PDF. In the XML, the French business identifiers use the
+Inkvoice emits it as a hybrid PDF. Set up a [PDF renderer](/guide/configuration#pdf-attachments): then the PDF is your invoice
+template in the language of the document. Without one it is a plain layout with German words.
+
+In the XML, the French business identifiers use the
 ICD codes for SIRENE (`0002`) and SIRET (`0009`):
 
 | Identifier | Factur-X field | Scheme | When |
@@ -84,12 +87,12 @@ publishes, so check a rate you typed yourself.
 
 ### What the check warns about
 
-When you create the e-invoice, Inkvoice names what a French platform refuses: missing
-notes or kind of operation, a SIREN without 9 digits, a SIRET that doesn't start with the
-SIREN, a missing electronic address, an invoice number with other characters than letters,
-digits and `+ - _ /` or with more than 35 of them, a VAT rate that is none in France, a due
-date before the invoice date, a credit note without its invoice, and another currency
-without a rate. They are warnings: you get the file all the same.
+When you create the e-invoice, Inkvoice warns about things that French platforms refuse:
+missing notes or kind of operation, a SIREN without 9 digits, a SIRET that doesn't start
+with the SIREN, a missing electronic address, an invoice number with other characters
+than letters, digits and `+ - _ /` or with more than 35 of them, a VAT rate that is none
+in France, a due date before the invoice date, a credit note without its invoice, and
+another currency without a rate. They are warnings: you get the file all the same.
 
 ## Customer SIREN and SIRET fields
 

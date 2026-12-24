@@ -872,22 +872,26 @@ export default function Settings() {
                       <option value="xrechnung">{t("settings.einvoice_format_xrechnung")}</option>
                     </NativeSelect>
                   </FormField>
-                  <FormField label={t("settings.einvoice_kleinunternehmer_label")} group>
-                    <label className="flex items-center gap-2 h-9">
-                      <Checkbox
-                        checked={settings.einvoice_kleinunternehmer === "true"}
-                        onCheckedChange={(checked) =>
-                          setSettings({
-                            ...settings,
-                            einvoice_kleinunternehmer: checked ? "true" : "false",
-                          })
-                        }
-                      />
-                      <span className="text-sm text-muted-foreground">
-                        {t("settings.einvoice_kleinunternehmer_checkbox")}
-                      </span>
-                    </label>
-                  </FormField>
+                  {/* A rule of German law. In France it only shows to be switched off. */}
+                  {(settings.company_country?.toUpperCase() !== "FR" ||
+                    settings.einvoice_kleinunternehmer === "true") && (
+                    <FormField label={t("settings.einvoice_kleinunternehmer_label")} group>
+                      <label className="flex items-center gap-2 h-9">
+                        <Checkbox
+                          checked={settings.einvoice_kleinunternehmer === "true"}
+                          onCheckedChange={(checked) =>
+                            setSettings({
+                              ...settings,
+                              einvoice_kleinunternehmer: checked ? "true" : "false",
+                            })
+                          }
+                        />
+                        <span className="text-sm text-muted-foreground">
+                          {t("settings.einvoice_kleinunternehmer_checkbox")}
+                        </span>
+                      </label>
+                    </FormField>
+                  )}
                 </div>
               )}
             </CardContent>

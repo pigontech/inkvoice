@@ -29,6 +29,9 @@ never see the E-Rechnung UI. Enable it under **Settings → E-invoicing**:
 Resolution order per invoice: **customer format → business setting → ZUGFeRD**. A Leitweg-ID turns
 ZUGFeRD into XRechnung.
 
+Set up a [PDF renderer](/guide/configuration#pdf-attachments): then the PDF is your invoice
+template in the language of the document. Without one it is a plain layout with German words.
+
 ## Company requirements
 
 E-invoices take your business profile from **Settings → Business**, the same fields your PDFs

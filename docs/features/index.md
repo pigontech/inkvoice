@@ -20,7 +20,7 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 ## Compliance
 
 - **[E-Invoicing (E-Rechnung)](/features/e-invoicing)** — German ZUGFeRD 2.2 / XRechnung / PEPPOL emission, hybrid PDFs, and an inbox for incoming e-invoices (opt-in module)
-- **[France E-Invoicing (Factur-X)](/features/france-e-invoicing)** — French buyer identifiers (SIREN/SIRET) and the franchise-en-base exemption; delivery through an approved platform is planned
+- **[France E-Invoicing (Factur-X)](/features/france-e-invoicing)** — French business identifiers (SIREN/SIRET), the notes a French invoice needs and the franchise-en-base exemption; delivery through an approved platform is planned
 - **[PEPPOL Transport](/features/peppol-transport)** — send e-invoices over the PEPPOL network (opt-in module, provider-agnostic)
 
 ## Tools
