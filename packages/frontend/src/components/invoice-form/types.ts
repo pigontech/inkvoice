@@ -1,6 +1,7 @@
 import { createT, getLanguage, type TFunction } from "@/i18n";
 import type { CustomField, FieldValues, invalidFields, missingFields } from "@/lib/custom-fields";
 import { isItem, type LineKind } from "@/lib/line-kinds";
+import { formatNumber } from "@/lib/utils";
 
 export interface LineItem {
   _key: string;
@@ -56,10 +57,11 @@ export function taxName(name: string): string {
 export function taxLabel(td: { name: string; rate: number; components?: TaxComponent[] }): string {
   const name = taxName(td.name);
   if (td.components && td.components.length > 1) {
-    return `${name} (${td.components.map((c) => `${c.rate}%`).join(" + ")})`;
+    return `${name} (${td.components.map((c) => `${formatNumber(c.rate)}%`).join(" + ")})`;
   }
-  const rate = `${td.rate}%`;
-  return td.name.replace(/\s/g, "").includes(rate) ? name : `${name} (${rate})`;
+  const rate = `${formatNumber(td.rate)}%`;
+  const said = td.name.replace(/\s/g, "");
+  return said.includes(rate) || said.includes(`${td.rate}%`) ? name : `${name} (${rate})`;
 }
 
 /** A tax row of a saved document's totals (`tax_summary`): one per tax, after the discount. */
@@ -72,7 +74,9 @@ export interface TaxSummaryRow {
 
 /** "GST (5%)", or "Tax 5%" for a rate without a tax definition. */
 export function taxSummaryLabel(row: TaxSummaryRow, taxWord: string): string {
-  return row.name ? taxLabel({ name: row.name, rate: row.rate }) : `${taxWord} ${row.rate}%`;
+  return row.name
+    ? taxLabel({ name: row.name, rate: row.rate })
+    : `${taxWord} ${formatNumber(row.rate)}%`;
 }
 
 /** A saved line's rate as shown: "19%", or "5% + 9.975%" for a combined tax. */

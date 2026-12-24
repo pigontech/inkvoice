@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
-import { taxLabel } from "@/components/invoice-form/types";
+import { taxLabel, taxName } from "@/components/invoice-form/types";
 import { CountrySlot, hasSlot, Slot } from "@/components/layout/slot-registry";
 import { CardFeeCard } from "@/components/settings/CardFeeCard";
 import { CustomFieldsCard } from "@/components/settings/CustomFieldsCard";
@@ -64,12 +64,14 @@ import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/h
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { createT, type Language, languages, useTranslation } from "@/i18n";
 import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/company-details";
+import { taxIdOf } from "@/lib/country-taxes";
 import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { DISTANCE_UNITS } from "@/lib/mileage";
 import { defaultQuoteValidityDays, QUOTE_VALIDITY_DAYS } from "@/lib/quote-validity";
 import { REGION_PRESETS, regionOptions } from "@/lib/region-presets";
 import { isOwner } from "@/lib/roles";
+import { formatNumber } from "@/lib/utils";
 import ProductSettings from "@/pages/ProductSettings";
 import { getSettingsTabs } from "@/pages/settings-tab-registry";
 import Templates from "@/pages/Templates";
@@ -416,6 +418,8 @@ export default function Settings() {
   // A state or province only where addresses carry one, or where one is set.
   const showState =
     STATE_COUNTRIES.has((settings.company_country || "").toUpperCase()) || !!settings.company_state;
+
+  const taxId = taxIdOf((settings.company_country || "").toUpperCase());
 
   const [demoBusy, setDemoBusy] = useState<"sample" | "reset" | null>(null);
   const [demoResetConfirmOpen, setDemoResetConfirmOpen] = useState(false);
@@ -1194,7 +1198,14 @@ export default function Settings() {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField label={t("settings.vat_id")} hint={t("settings.vat_id_hint")}>
+                <FormField
+                  label={t("settings.vat_id")}
+                  hint={
+                    taxId
+                      ? t("settings.onboarding_example", { example: taxId.example })
+                      : t("settings.vat_id_hint")
+                  }
+                >
                   <Input value={settings.company_tax_id || ""} onChange={set("company_tax_id")} />
                 </FormField>
                 <FormField label={t("settings.tax_number")} hint={t("settings.tax_number_hint")}>
@@ -1661,7 +1672,7 @@ export default function Settings() {
                         <tr key={td.id} className="border-b last:border-b-0">
                           <td className="px-4 py-2">
                             <span className="inline-flex flex-wrap items-center gap-1.5">
-                              {td.name}
+                              {taxName(td.name)}
                               {!!td.is_default && (
                                 <Badge className="border-brand-tint bg-brand-soft text-foreground">
                                   {t("settings.tax_default_badge")}
@@ -1670,19 +1681,21 @@ export default function Settings() {
                             </span>
                           </td>
                           <td className="px-4 py-2">
-                            {td.rate}%
+                            {formatNumber(td.rate)}%
                             {td.components?.length > 1 && (
                               <span className="block text-xs text-muted-foreground">
                                 {td.components
                                   .map(
-                                    (c: { name: string; rate: number }) => `${c.name} ${c.rate}%`,
+                                    (c: { name: string; rate: number }) =>
+                                      `${c.name} ${formatNumber(c.rate)}%`,
                                   )
                                   .join(" + ")}
                               </span>
                             )}
                           </td>
                           <td className="px-4 py-2 text-muted-foreground">
-                            {td.description || "—"}
+                            {/* The row of a new installation says the same in English. */}
+                            {(td.name !== "No Tax" && td.description) || "—"}
                           </td>
                           <td className="px-4 py-2 text-right">
                             <div className="flex justify-end gap-1">
