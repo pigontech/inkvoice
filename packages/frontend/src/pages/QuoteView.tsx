@@ -61,7 +61,7 @@ import { formatApiError } from "@/lib/format-api-error";
 import { invoiceNumberLabel } from "@/lib/invoice-number";
 import { type QuoteKind, quoteFormPath, quoteWords } from "@/lib/quote-kind";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
-import { formatCurrency, formatDate, round2 } from "@/lib/utils";
+import { formatCurrency, formatDate, formatPercent, round2 } from "@/lib/utils";
 
 interface InstalmentRow {
   unit: "percent" | "amount";
@@ -868,7 +868,7 @@ export default function QuoteView() {
                 </Button>
               </div>
 
-              <div className="hidden md:grid grid-cols-[1.2fr_110px_1.5fr_1fr_1fr_2rem] gap-2 px-1 text-xs font-medium text-muted-foreground">
+              <div className="hidden md:grid grid-cols-[1.2fr_110px_1fr_1.5fr_1fr_2rem] gap-2 px-1 text-xs font-medium text-muted-foreground">
                 <span>{t("quotes.instalment_value")}</span>
                 <span>{t("quotes.instalment_unit")}</span>
                 <span>{t("quotes.instalment_due_days")}</span>
@@ -882,7 +882,7 @@ export default function QuoteView() {
                 return (
                   <div
                     key={row.key}
-                    className="grid grid-cols-1 md:grid-cols-[1.2fr_110px_1.5fr_1fr_1fr_2rem] gap-2 md:items-center px-1"
+                    className="grid grid-cols-1 md:grid-cols-[1.2fr_110px_1fr_1.5fr_1fr_2rem] gap-2 md:items-center px-1"
                   >
                     <NumberInput
                       value={row.value}
@@ -925,7 +925,7 @@ export default function QuoteView() {
                       className="h-8"
                     />
                     <span className="tabular-nums text-sm text-muted-foreground">
-                      {Number.isFinite(pct) ? `${pct.toFixed(2)}%` : "—"}
+                      {Number.isFinite(pct) ? formatPercent(pct, 2) : "—"}
                     </span>
                     <Button
                       variant="ghost"
@@ -954,7 +954,7 @@ export default function QuoteView() {
                   splitValid ? "text-success" : "text-destructive"
                 }`}
               >
-                {t("quotes.instalment_sum_label", { sum: percentTotal.toFixed(2) })}
+                {t("quotes.instalment_sum_label", { sum: formatPercent(percentTotal, 2) })}
                 {!splitValid && ` · ${t("quotes.instalment_sum_error")}`}
               </div>
             </div>
