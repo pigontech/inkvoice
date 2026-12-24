@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { CountrySlot } from "@/components/layout/slot-registry";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ export function CountryQuestion() {
       >
         <CountryCombobox value={country} onChange={setCountry} disabled={busy} />
       </FormField>
+      <CountrySlot country={country} />
       <div className="flex gap-2">
         <Button
           type="button"

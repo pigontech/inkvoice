@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { taxLabel } from "@/components/invoice-form/types";
-import { hasSlot, Slot } from "@/components/layout/slot-registry";
+import { CountrySlot, hasSlot, Slot } from "@/components/layout/slot-registry";
 import { CardFeeCard } from "@/components/settings/CardFeeCard";
 import { CustomFieldsCard } from "@/components/settings/CustomFieldsCard";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
@@ -1175,6 +1175,7 @@ export default function Settings() {
                   </FormField>
                 )}
               </div>
+              <CountrySlot country={settings.company_country || ""} />
               <PrintedTextField
                 toggleLabel={t("settings.custom_address_toggle")}
                 label={t("settings.custom_address")}

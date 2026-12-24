@@ -22,6 +22,9 @@
 //                        useBackupImport() for the preview)
 //   - customer-page     (cards below the contact details on a customer's page;
 //                        read useSlotCustomer() for the customer's id)
+//   - company-country   (below the country of the business in the first setup,
+//                        the settings and the question above the first invoice;
+//                        read useSlotCountry() for the country picked there)
 
 import { createContext, type ReactNode, useContext } from "react";
 import type { BackupImportPreview } from "@/api/client";
@@ -37,7 +40,8 @@ export type SlotName =
   | "settings-payments"
   | "settings-email"
   | "backup-import-upgrade"
-  | "customer-page";
+  | "customer-page"
+  | "company-country";
 
 const slots: Record<SlotName, ReactNode[]> = {
   "top-banners": [],
@@ -51,6 +55,7 @@ const slots: Record<SlotName, ReactNode[]> = {
   "settings-email": [],
   "backup-import-upgrade": [],
   "customer-page": [],
+  "company-country": [],
 };
 
 export function registerSlot(name: SlotName, node: ReactNode): void {
@@ -107,4 +112,20 @@ export const SlotCustomerProvider = SlotCustomerContext.Provider;
 /** The id of the customer on screen; null outside their page. */
 export function useSlotCustomer(): string | null {
   return useContext(SlotCustomerContext);
+}
+
+const SlotCountryContext = createContext("");
+
+/** The country picked for the business, saved or not, as a two-letter code; "" without one. */
+export function useSlotCountry(): string {
+  return useContext(SlotCountryContext);
+}
+
+/** What overlays say about the country picked for the business. */
+export function CountrySlot({ country }: { country: string }) {
+  return (
+    <SlotCountryContext.Provider value={country.toUpperCase()}>
+      <Slot name="company-country" />
+    </SlotCountryContext.Provider>
+  );
 }

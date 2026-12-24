@@ -1,3 +1,4 @@
+import { CountrySlot } from "@/components/layout/slot-registry";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,7 @@ export function BusinessStep({ business, onChange }: BusinessStepProps) {
           />
         </FormField>
       </div>
+      <CountrySlot country={country} />
       <FormField label={t("settings.street")}>
         <Input
           value={business.company_street}
