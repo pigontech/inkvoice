@@ -293,6 +293,13 @@
       a {
         color: inherit;
       }
+
+      /* On a phone this line is as wide as the number over it, and the name keeps its room. */
+      @media screen and (max-width: 639px) {
+        .not-an-e-document {
+          contain: inline-size;
+        }
+      }
     </style>
   </head>
   <body>

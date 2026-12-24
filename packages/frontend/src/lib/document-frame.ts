@@ -23,7 +23,20 @@ const PHONE_STYLE = `
   [data-fit~="shift"] { margin: 0 0 16px !important; width: auto !important; min-height: 0 !important; }
   [data-fit~="right"] { margin-left: auto !important; }
   [data-fit~="row"] { flex-wrap: wrap !important; gap: 12px !important; }
+  [data-fit~="squeezed"] > * { flex-basis: auto !important; }
 `;
+
+const isRow = (style: CSSStyleDeclaration) =>
+  style.display === "flex" && style.flexDirection === "row";
+
+/** Whether a part of the row, such as the bank details, has no room left beside a wide one. */
+const isSqueezed = (row: HTMLElement) =>
+  [...row.children].some(
+    (part) =>
+      part.clientWidth < row.clientWidth / 3 &&
+      part.scrollHeight > row.clientWidth / 3 &&
+      (part.textContent?.trim().length ?? 0) > 20,
+  );
 
 /** Marks what a template puts at a fixed place of the sheet, so that the phone style can undo it. */
 function markFixedParts(doc: Document) {
@@ -77,16 +90,15 @@ export function fitDocument(frame: HTMLIFrameElement, grow: boolean) {
   if (phone) {
     markFixedParts(doc);
     for (const el of doc.body.querySelectorAll<HTMLElement>("*")) {
-      const flex = doc.defaultView!.getComputedStyle(el);
-      if (
-        flex.display === "flex" &&
-        flex.flexDirection === "row" &&
-        el.scrollWidth > el.clientWidth + 1
-      )
+      if (isRow(doc.defaultView!.getComputedStyle(el)) && el.scrollWidth > el.clientWidth + 1)
         el.dataset.fit = `${el.dataset.fit ?? ""} row`.trim();
     }
     style.textContent = PHONE_STYLE;
     doc.head.append(style);
+    for (const el of doc.body.querySelectorAll<HTMLElement>("*")) {
+      if (isRow(doc.defaultView!.getComputedStyle(el)) && isSqueezed(el))
+        el.dataset.fit = `${el.dataset.fit ?? ""} row squeezed`.trim();
+    }
   }
 
   const width = doc.documentElement.clientWidth;
