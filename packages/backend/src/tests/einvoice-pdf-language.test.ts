@@ -377,7 +377,7 @@ describe("what the law of the seller's country wants", () => {
     const franchise = (over: Changes = {}) =>
       reverse("fr", "FR", { items: [untaxed("Z")], franchise_fr: true, ...over });
     const said = async (data: XmlInvoiceData) =>
-      (await page(data)).filter((run) => /293 ?B/.test(run));
+      (await page(data)).filter((run) => /293 ?B|233-3/.test(run));
     expect(await said(franchise())).toEqual([sentence]);
     expect(await page(franchise())).toContain("Exonéré de TVA");
     // On a document in another language too: it is the sentence of the law.
@@ -385,6 +385,11 @@ describe("what the law of the seller's country wants", () => {
     const named = "TVA non applicable, art. 293 B du CGI";
     expect(await said(franchise({ items: [untaxed("E", named)] }))).toEqual([named]);
     expect(await said(franchise({ notes: "Art. 293B du CGI" }))).toEqual(["Art. 293B du CGI"]);
+    // The article of the CIBS that may stand in its place.
+    const cibs = "TVA non applicable, article L. 233-3 du CIBS";
+    expect(await said(franchise({ notes: cibs }))).toEqual([cibs]);
+    expect(await said(franchise({ items: [untaxed("E", cibs)] }))).toEqual([cibs]);
+    expect(await said(franchise({ notes: "Art. L233-3 CIBS" }))).toEqual(["Art. L233-3 CIBS"]);
     expect(await said(franchise({ items: [untaxed("AE")] }))).toEqual([]);
     expect(await said(franchise({ before_0_9: true }))).toEqual([]);
     // The XML has it as the reason, as before.

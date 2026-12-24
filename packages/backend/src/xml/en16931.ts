@@ -104,6 +104,8 @@ const REASONS_EN: Record<string, [string, string]> = {
 // § 34a UStDV and art. 293 E, II CGI ask for these on the invoice.
 const SMALL_BUSINESS_DE = "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer)";
 const SMALL_BUSINESS_FR = "TVA non applicable, article 293 B du CGI";
+/** That article, or the one of the CIBS that may stand in its place. */
+const FRANCHISE_ARTICLE = /293\s*B|L\.?\s*233-3\b/i;
 
 /** A new invoice of a business in France, which has its fixed words in French. */
 export const inFrench = (data: Pick<XmlInvoiceData, "supplier" | "before_0_9">): boolean =>
@@ -130,7 +132,7 @@ export function franchiseNote(data: XmlInvoiceData): string | null {
     (item) => en16931Category(item.tax_category_code, item.tax_rate, data) === "E",
   );
   const said = [data.notes, ...exempt.map((item) => item.tax_name)];
-  return exempt.length > 0 && !said.some((text) => /293\s*B/i.test(text ?? ""))
+  return exempt.length > 0 && !said.some((text) => FRANCHISE_ARTICLE.test(text ?? ""))
     ? SMALL_BUSINESS_FR
     : null;
 }
