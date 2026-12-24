@@ -419,7 +419,7 @@ export default function QuoteView() {
               </Button>
             )}
 
-            {["draft", "sent"].includes(quote.status) && can("invoices", "publish") && (
+            {["draft", "sent", "accepted"].includes(quote.status) && can("invoices", "publish") && (
               <Button size="sm" variant="outline" onClick={() => setSendDialogOpen(true)}>
                 <Send className="h-4 w-4 mr-1" /> {t("invoices.send")}
               </Button>

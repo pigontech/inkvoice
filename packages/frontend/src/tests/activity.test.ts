@@ -198,4 +198,9 @@ test("an accepted quote names the options that were taken", () => {
   expect(detail(["Hosting", "Training"])).toContain("Hosting, Training");
   expect(detail([])).toContain(t("quotes.no_option_taken"));
   expect(detail()).not.toContain(t("quotes.no_option_taken"));
+
+  const quote = (meta: Record<string, unknown>) =>
+    activityDetail(entry({ resource_type: "quote", meta }), t, plural);
+  expect(quote({ unconfirmed: true })).toContain(t("notifications.quote_unconfirmed"));
+  expect(quote({})).not.toContain(t("notifications.quote_unconfirmed"));
 });

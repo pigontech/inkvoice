@@ -130,6 +130,11 @@ export function NotificationsDropdown() {
                       {detail}
                     </div>
                   )}
+                  {meta.unconfirmed === true && (
+                    <div className="text-[11px] text-warning mt-0.5">
+                      {t("notifications.quote_unconfirmed")}
+                    </div>
+                  )}
                   <div className="text-[11px] text-muted-foreground mt-0.5">
                     {item.user_name && !named ? `${name} · ` : ""}
                     {formatRelativeTime(serverTime(item.created_at), t)}

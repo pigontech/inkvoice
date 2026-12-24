@@ -19,6 +19,8 @@ import {
   mono,
   note,
   paragraph,
+  rowsList,
+  sectionLabel,
   statementTable,
   strong,
 } from "./email-layout";
@@ -645,6 +647,7 @@ const QUOTE_ANSWER_TEXTS: Record<
     /** For a quote with options, with {options} to fill in. */
     chosen: string;
     none_chosen: string;
+    unconfirmed: string;
     quote: string;
     open: string;
     reason: string;
@@ -663,6 +666,7 @@ const QUOTE_ANSWER_TEXTS: Record<
     },
     chosen: "Options taken: {options}.",
     none_chosen: "No option was taken.",
+    unconfirmed: "Your customer got no confirmation by email. Please send them the accepted quote.",
     quote: "Quote",
     open: "Open quote",
     reason: "You're receiving this because emails about answered quotes are on in your settings.",
@@ -680,6 +684,8 @@ const QUOTE_ANSWER_TEXTS: Record<
     },
     chosen: "Seçilen seçenekler: {options}.",
     none_chosen: "Hiçbir seçenek seçilmedi.",
+    unconfirmed:
+      "Müşterinize e-posta ile onay gönderilemedi. Lütfen kabul edilen teklifi kendisine gönderin.",
     quote: "Teklif",
     open: "Teklifi aç",
     reason:
@@ -698,6 +704,8 @@ const QUOTE_ANSWER_TEXTS: Record<
     },
     chosen: "Gewählte Optionen: {options}.",
     none_chosen: "Es wurde keine Option gewählt.",
+    unconfirmed:
+      "Ihr Kunde hat keine Bestätigung per E-Mail erhalten. Bitte senden Sie ihm das angenommene Angebot.",
     quote: "Angebot",
     open: "Angebot öffnen",
     reason:
@@ -716,6 +724,8 @@ const QUOTE_ANSWER_TEXTS: Record<
     },
     chosen: "Opciones elegidas: {options}.",
     none_chosen: "No se ha elegido ninguna opción.",
+    unconfirmed:
+      "Su cliente no ha recibido ninguna confirmación por correo. Envíele el presupuesto aceptado.",
     quote: "Presupuesto",
     open: "Abrir presupuesto",
     reason:
@@ -734,6 +744,8 @@ const QUOTE_ANSWER_TEXTS: Record<
     },
     chosen: "Options retenues : {options}.",
     none_chosen: "Aucune option n'a été retenue.",
+    unconfirmed:
+      "Votre client n'a pas reçu de confirmation par e-mail. Veuillez lui envoyer le devis accepté.",
     quote: "Devis",
     open: "Ouvrir le devis",
     reason:
@@ -750,6 +762,8 @@ interface QuoteAnsweredContext {
   total: string;
   /** What the customer took of a quote with options; null for one without. */
   chosen_options?: string[] | null;
+  /** The customer got no email that confirms what they accepted. */
+  unconfirmed?: boolean;
   /** The quote in the app, when the server knows its public address. */
   quote_url: string | null;
   /** The workspace's language. */
@@ -785,6 +799,7 @@ export function quoteAnsweredEmail(ctx: QuoteAnsweredContext): RenderedEmail {
         }),
       ),
       options ? paragraph(esc(options)) : "",
+      ctx.unconfirmed ? callout("warn", esc(L.unconfirmed)) : "",
       button(esc(L.open), ctx.quote_url),
       note(esc(L.reason), { space: 0 }),
     ].join(""),
@@ -793,8 +808,140 @@ export function quoteAnsweredEmail(ctx: QuoteAnsweredContext): RenderedEmail {
     words.heading,
     sentence,
     options,
+    ctx.unconfirmed ? L.unconfirmed : "",
     ctx.quote_url ? `${L.open}: ${ctx.quote_url}` : "",
     L.reason,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html, text };
+}
+
+interface QuoteConfirmationTexts {
+  subject: string;
+  heading: string;
+  body: string;
+  options: string;
+  no_options: string;
+  attached: string;
+}
+
+/** What a customer gets who accepted a quote on its page, with {number}, {company} and {date} to fill in. */
+const QUOTE_CONFIRMATION_TEXTS: Record<string, QuoteConfirmationTexts> = {
+  en: {
+    subject: "You accepted quote {number} from {company}",
+    heading: "Quote accepted",
+    body: "You accepted quote {number} from {company} on {date}. This email confirms what you accepted.",
+    options: "Options you chose",
+    no_options: "You chose no options.",
+    attached: "The accepted quote is attached.",
+  },
+  tr: {
+    subject: "{company} firmasının {number} numaralı teklifini kabul ettiniz",
+    heading: "Teklif kabul edildi",
+    body: "{company} firmasının {number} numaralı teklifini {date} tarihinde kabul ettiniz. Bu e-posta, kabul ettiklerinizi onaylar.",
+    options: "Seçtiğiniz seçenekler",
+    no_options: "Hiçbir seçenek seçmediniz.",
+    attached: "Kabul ettiğiniz teklif ektedir.",
+  },
+  de: {
+    subject: "Sie haben das Angebot {number} von {company} angenommen",
+    heading: "Angebot angenommen",
+    body: "Sie haben das Angebot {number} von {company} am {date} angenommen. Mit dieser E-Mail bestätigen wir, was Sie angenommen haben.",
+    options: "Gewählte Optionen",
+    no_options: "Sie haben keine Option gewählt.",
+    attached: "Das angenommene Angebot liegt dieser E-Mail bei.",
+  },
+  es: {
+    subject: "Ha aceptado el presupuesto {number} de {company}",
+    heading: "Presupuesto aceptado",
+    body: "Ha aceptado el presupuesto {number} de {company} el {date}. Este correo confirma lo que ha aceptado.",
+    options: "Opciones elegidas",
+    no_options: "No ha elegido ninguna opción.",
+    attached: "Adjuntamos el presupuesto aceptado.",
+  },
+  fr: {
+    subject: "Vous avez accepté le devis {number} de {company}",
+    heading: "Devis accepté",
+    body: "Vous avez accepté le devis {number} de {company} le {date}. Cet e-mail confirme ce que vous avez accepté.",
+    options: "Options retenues",
+    no_options: "Vous n'avez retenu aucune option.",
+    attached: "Le devis accepté est joint à cet e-mail.",
+  },
+};
+
+interface QuoteConfirmationContext {
+  company_name: string;
+  /** Null when the customer has no name. */
+  customer_name: string | null;
+  quote_number: string;
+  /** When they accepted. Dates and amounts are formatted. */
+  date: string;
+  /** What they accepted, without the options. */
+  lines: { text: string; value: string }[];
+  /** The options they chose; null for a quote that has none. */
+  options: { text: string; value: string }[] | null;
+  /** From the lines to the total: the discount and each tax. */
+  rows: [label: string, value: string][];
+  total: string;
+  /** The email carries the quote. */
+  attached: boolean;
+  public_url: string | null;
+  /** The quote's, the customer's or the workspace's language. */
+  locale?: string | null;
+}
+
+/** Confirms to a customer what they accepted: the lines, the options they chose and the total. */
+export function quoteConfirmationEmail(ctx: QuoteConfirmationContext): RenderedEmail {
+  const { from_name: fromName, footer } = businessFrame(ctx.company_name);
+  const lang = documentLanguage(ctx.locale);
+  const L = QUOTE_CONFIRMATION_TEXTS[lang];
+  const labels = DOCUMENT_WORDS[lang];
+  const quote = DOCUMENT_TEXTS[lang].quote;
+  const values = { number: ctx.quote_number, company: fromName, date: ctx.date };
+  const subject = fill(L.subject, values);
+  const words = [
+    greet(PAYMENT_TEXTS[lang].greeting, ctx.customer_name, lang),
+    ctx.attached ? `${fill(L.body, values)} ${L.attached}` : fill(L.body, values),
+  ];
+  const list = (rows: { text: string; value: string }[]) =>
+    rows.length ? rowsList(rows.map((r) => ({ text: escLines(r.text), value: esc(r.value) }))) : "";
+  const listText = (rows: { text: string; value: string }[]) =>
+    rows.map((r) => `- ${r.text.replaceAll("\n", "\n  ")}: ${r.value}`).join("\n");
+
+  const html = emailDocument({
+    lang,
+    title: subject,
+    preheader: `${labels.total}: ${ctx.total}`,
+    header: businessHeader(esc(fromName)),
+    body: [
+      eyebrow(esc(ctx.quote_number)),
+      heading(esc(L.heading)),
+      ...words.map((text) => paragraph(esc(text))),
+      list(ctx.lines),
+      ctx.options?.length ? sectionLabel(esc(L.options)) + list(ctx.options) : "",
+      ctx.options?.length === 0 ? paragraph(esc(L.no_options)) : "",
+      amountPanel(
+        esc(labels.total),
+        esc(ctx.total),
+        "",
+        ctx.rows.map(([label, value]) => [esc(label), esc(value)]),
+      ),
+      button(esc(quote.view), ctx.public_url, { top: 0, space: 8 }),
+    ].join(""),
+    footer: businessFooter(footer),
+  });
+  const text = [
+    L.heading,
+    ...words,
+    listText(ctx.lines),
+    ctx.options?.length ? `${L.options}:\n${listText(ctx.options)}` : "",
+    ctx.options?.length === 0 ? L.no_options : "",
+    [...ctx.rows, [labels.total, ctx.total]]
+      .map(([label, value]) => `${label}: ${value}`)
+      .join("\n"),
+    ctx.public_url ? `${quote.view}: ${ctx.public_url}` : "",
+    footer ? `---\n${footer}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");

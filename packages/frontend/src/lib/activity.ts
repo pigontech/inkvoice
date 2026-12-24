@@ -103,6 +103,7 @@ export function activityDetail(
     formatNumber(value, { maximumFractionDigits: digits });
   if (typeof file === "string") parts.push(file);
   parts.push(chosenOptions(meta, t));
+  if (meta.unconfirmed === true) parts.push(t("notifications.quote_unconfirmed"));
   // The reporting currency changed.
   if (typeof from === "string" && typeof to === "string" && typeof meta.rate === "number") {
     parts.push(`${from} → ${to}`, `1 ${from} = ${rate(meta.rate, 10)} ${to}`);

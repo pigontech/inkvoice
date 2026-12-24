@@ -16,7 +16,13 @@ import {
   setFallbackMailSender,
 } from "../services/email.service";
 import { createWebhook, listDeliveries } from "../services/outgoing-webhooks.service";
-import { createQuote, getQuote, publishQuote, sendQuote } from "../services/quote.service";
+import {
+  createQuote,
+  getQuote,
+  publishQuote,
+  recordQuoteSent,
+  sendQuote,
+} from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
 import { backgroundDone } from "../utils/background";
 import { resetEnvCache } from "../utils/env";
@@ -39,6 +45,8 @@ async function call(path: string, headers: Record<string, string> = {}, body?: s
   await backgroundDone();
   return { status: res.status, json };
 }
+const toBusiness = () => sent.filter((mail) => mail.to === "owner@business.example");
+const toCustomer = () => sent.filter((mail) => mail.to !== "owner@business.example");
 const signedIn = () => ({ Authorization: `Bearer ${token}` });
 
 /** An open quote of 1,200 EUR and its public address. */
@@ -152,13 +160,13 @@ describe("the customer answers on the public page", () => {
         },
       });
 
-      expect(sent).toHaveLength(1);
-      expect(sent[0]).toMatchObject({
-        to: "owner@business.example",
-        subject: `Ada ${action} quote ${number}`,
-      });
-      expect(sent[0].text).toContain(`Ada ${action} quote ${number} for €1,200.00.`);
-      expect(sent[0].text).toContain(`Open quote: https://billing.business.example/quotes/${id}`);
+      const [mail, ...more] = toBusiness();
+      expect(more).toEqual([]);
+      expect(mail.subject).toBe(`Ada ${action} quote ${number}`);
+      expect(mail.text).toContain(`Ada ${action} quote ${number} for €1,200.00.`);
+      expect(mail.text).toContain(`Open quote: https://billing.business.example/quotes/${id}`);
+      expect(mail.text).not.toContain("no confirmation");
+      expect(toCustomer()).toHaveLength(action === "accepted" ? 1 : 0);
     });
   }
 
@@ -181,7 +189,7 @@ describe("the customer answers on the public page", () => {
     await call(`${off.link}/accept`);
     updateSettings({ notify_on_quote_answer: "true", company_email: "" });
     await call(`${openQuote().link}/accept`);
-    expect(sent).toEqual([]);
+    expect(toCustomer()).toEqual(sent);
     expect(entries(off.id)).toHaveLength(1);
   });
 
@@ -213,7 +221,7 @@ describe("the customer answers on the public page", () => {
     expect(sent).toEqual([]);
     deliver();
     await backgroundDone();
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
     setFallbackMailSender({
       isAvailable: async () => true,
       send: async (message) => {
@@ -229,7 +237,7 @@ describe("the customer answers on the public page", () => {
       updateSettings({ locale });
       const { number, link } = openQuote();
       await call(`${link}/accept`);
-      return sent[0].subject.replace(number, "Q");
+      return toBusiness()[0].subject.replace(number, "Q");
     };
     expect(await heard("tr-TR")).toBe("Ada, Q numaralı teklifi kabul etti");
     expect(await heard("de-DE")).toBe("Ada hat das Angebot Q angenommen");
@@ -241,10 +249,157 @@ describe("the customer answers on the public page", () => {
   test("a customer cannot put markup, a second line or their own link in it", async () => {
     const { link } = openQuote("A <b>B</b>\r\n{total}");
     await call(`${link}/accept`, { Origin: "https://evil.example" });
-    expect(sent[0].subject).toStartWith("A <b>B</b> {total} accepted quote");
-    expect(sent[0].html).not.toContain("<b>B</b>");
-    expect(sent[0].html).not.toContain("evil.example");
-    expect(sent[0].text).toContain("https://billing.business.example/quotes/");
+    const [mail] = toBusiness();
+    expect(mail.subject).toStartWith("A <b>B</b> {total} accepted quote");
+    expect(mail.html).not.toContain("<b>B</b>");
+    expect(mail.html).not.toContain("evil.example");
+    expect(mail.text).toContain("https://billing.business.example/quotes/");
+    expect(toCustomer()[0].html).not.toContain("<b>B</b>");
+    expect(toCustomer()[0].html).not.toContain("evil.example");
+  });
+});
+
+describe("the customer gets a confirmation of what they accepted", () => {
+  /** Accepts a quote with 19% tax and the options named, and gives the mail to the customer. */
+  async function confirmed(
+    choose: string[] | null,
+    quote: Partial<Parameters<typeof createQuote>[0]> = {},
+    customer: Partial<Parameters<typeof createCustomer>[0]> = {},
+  ) {
+    const option = { quantity: 1, is_optional: true, tax_rate: 19 };
+    const { id } = createQuote({
+      customer_id: createCustomer({ name: "Ada", email: "ada@client.example", ...customer }).id,
+      issue_date: "2026-12-01",
+      currency: "EUR",
+      items: [
+        { kind: "heading", description: "Shop", quantity: 0, unit_price: 0 },
+        { description: "Design & <build>", quantity: 2.5, unit_price: 100, tax_rate: 19 },
+        ...(choose
+          ? [
+              { ...option, description: "Hosting\nA whole year", unit_price: 120 },
+              { ...option, description: "Training", unit_price: 80 },
+            ]
+          : []),
+      ],
+      ...quote,
+    });
+    const { share_token, items, quote_number } = publishQuote(id)!;
+    const option_ids = items
+      .filter((i) => choose?.some((name) => i.description.startsWith(name)))
+      .map((i) => i.id);
+    sent = [];
+    const res = await call(
+      `/public/quotes/${share_token}/accept`,
+      { "Content-Type": "application/json" },
+      JSON.stringify({ option_ids }),
+    );
+    expect(res.status).toBe(200);
+    return { id, number: quote_number, token: share_token, mail: toCustomer()[0] };
+  }
+
+  test("with the lines, the options they chose and the total with tax", async () => {
+    const { number, token, mail } = await confirmed(["Hosting"]);
+    expect(toCustomer()).toHaveLength(1);
+    expect(mail).toMatchObject({
+      to: "ada@client.example",
+      subject: `You accepted quote ${number} from Business`,
+    });
+    expect(mail.text).toContain("Hi Ada,");
+    expect(mail.text).toContain("This email confirms what you accepted.");
+    expect(mail.text).toContain("- Design & <build>\n  2.5 piece: €250.00");
+    expect(mail.text).toContain("Options you chose:\n- Hosting\n  A whole year: €120.00");
+    expect(mail.text).toContain("Total: €440.30");
+    expect(mail.text).toContain("€70.30");
+    expect(mail.text).toContain(`https://billing.business.example/public/quote/${token}`);
+    expect(mail.text).not.toContain("Training");
+    expect(mail.text).not.toContain("Shop");
+    expect(mail.text).not.toContain("attached");
+    expect(mail.html).toContain("Design &amp; &lt;build&gt;");
+    expect(mail.html).toContain("€440.30");
+  });
+
+  test("a quote without options says nothing about them, one where none was chosen does", async () => {
+    expect((await confirmed(null)).mail.text).not.toMatch(/option/i);
+    expect((await confirmed([])).mail.text).toContain("You chose no options.");
+  });
+
+  test("in the language of the quote, else the customer's, with its dates and amounts", async () => {
+    const { number, mail } = await confirmed([], { locale: "de-DE" }, { language: "fr-FR" });
+    expect(mail.subject).toBe(`Sie haben das Angebot ${number} von Business angenommen`);
+    expect(mail.text).toContain("Hallo Ada,");
+    expect(mail.text).toContain("Sie haben keine Option gewählt.");
+    expect(mail.text).toContain("297,50\u00a0€");
+    for (const [language, subject, none] of [
+      ["fr-FR", "Vous avez accepté le devis Q de Business", "Vous n'avez retenu aucune option."],
+      ["es-ES", "Ha aceptado el presupuesto Q de Business", "No ha elegido ninguna opción."],
+      [
+        "tr-TR",
+        "Business firmasının Q numaralı teklifini kabul ettiniz",
+        "Hiçbir seçenek seçmediniz.",
+      ],
+    ]) {
+      const { number, mail } = await confirmed([], {}, { language });
+      expect(mail.subject.replace(number, "Q")).toBe(subject);
+      expect(mail.text).toContain(none);
+    }
+  });
+
+  test("goes to the people the quote was sent to", async () => {
+    const { id, link } = openQuote();
+    recordQuoteSent(id, ["boss@client.example", "office@client.example"]);
+    await call(`${link}/accept`);
+    expect(toCustomer()).toMatchObject([
+      { to: "boss@client.example", cc: ["office@client.example"] },
+    ]);
+  });
+
+  test("the business hears when none went out", async () => {
+    const note = "Your customer got no confirmation by email. Please send them the accepted quote.";
+    const unconfirmed = (id: string) => JSON.parse(entries(id)[0].metadata!).unconfirmed;
+
+    const nobody = await confirmed(["Training"], {}, { email: "" });
+    expect(sent).toHaveLength(1);
+    expect(toBusiness()[0].text).toContain(note);
+    expect(toBusiness()[0].html).toContain(note);
+    expect(unconfirmed(nobody.id)).toBe(true);
+
+    answer = { success: false, error: "550 No such user" };
+    const refused = await confirmed(["Training"]);
+    expect(toBusiness()[0].text).toContain(note);
+    expect(unconfirmed(refused.id)).toBe(true);
+    expect(JSON.parse(entries(refused.id)[0].metadata!).chosen_options).toEqual(["Training"]);
+
+    answer = { success: true };
+    expect(unconfirmed((await confirmed([])).id)).toBeUndefined();
+    expect(toBusiness()[0].text).not.toContain(note);
+  });
+
+  test("has the accepted quote with it when there is a PDF renderer", async () => {
+    process.env.PDF_RENDERER_URL = "http://renderer.example";
+    resetEnvCache();
+    try {
+      let printed = "";
+      fetchSpy.mockImplementation((async (_url: string, init: RequestInit) => {
+        printed = await new Response(init.body).text();
+        return new Response("%PDF-1.7");
+      }) as unknown as typeof fetch);
+      const { number, mail } = await confirmed(["Hosting"]);
+      expect(mail.attachments).toMatchObject([
+        { filename: `${number}.pdf`, contentType: "application/pdf" },
+      ]);
+      expect(mail.text).toContain("The accepted quote is attached.");
+      expect(printed).toContain("440.30");
+
+      fetchSpy.mockImplementation(
+        (async () => new Response("no", { status: 500 })) as unknown as typeof fetch,
+      );
+      const without = (await confirmed(["Hosting"])).mail;
+      expect(without.attachments ?? []).toEqual([]);
+      expect(without.text).not.toContain("attached");
+    } finally {
+      delete process.env.PDF_RENDERER_URL;
+      resetEnvCache();
+    }
   });
 });
 
@@ -310,7 +465,7 @@ test("what was taken of a quote with options is in the email, the webhook and Sl
       { "Content-Type": "application/json" },
       JSON.stringify({ option_ids }),
     );
-    return sent[0];
+    return toBusiness()[0];
   };
   const both = await answered(["Hosting <fast>\nA whole year", "Training"]);
   expect(both.text).toContain("Options taken: Hosting <fast>, Training.");

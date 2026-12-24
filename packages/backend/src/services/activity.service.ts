@@ -13,6 +13,7 @@ export interface ActivityEntry {
   created_at: string;
 }
 
+/** Notes what somebody did. Gives the id of the entry. */
 export function logActivity(entry: {
   user_id?: string | null;
   user_name?: string | null;
@@ -20,7 +21,7 @@ export function logActivity(entry: {
   resource_type: string;
   resource_id?: string | null;
   metadata?: Record<string, unknown>;
-}): void {
+}): string | null {
   try {
     const db = getDb();
     const id = crypto.randomBytes(16).toString("hex");
@@ -36,9 +37,20 @@ export function logActivity(entry: {
         entry.metadata ? JSON.stringify(entry.metadata) : null,
       ],
     );
+    return id;
   } catch {
     // Fire-and-forget: don't let logging failures break the main operation
+    return null;
   }
+}
+
+/** Adds what became known after an entry was made, such as an email that failed. */
+export function addToActivity(id: string | null, metadata: Record<string, unknown>): void {
+  if (!id) return;
+  getDb().run(
+    "UPDATE activity_log SET metadata = json_patch(COALESCE(metadata, '{}'), ?) WHERE id = ?",
+    [JSON.stringify(metadata), id],
+  );
 }
 
 /**
