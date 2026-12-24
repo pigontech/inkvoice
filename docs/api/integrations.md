@@ -55,9 +55,14 @@ one line per time entry instead of one per project and rate, and `time_zone`
 (such as `Europe/Berlin`) for the days on the lines and the service date; they
 are in UTC without it. Importing time from a CSV
 (`POST /api/v1/plugins/time-tracker/import`) takes both
-`plugins:time-tracker:write` and `customers:write`. Importing a bank statement
-(`POST /api/v1/plugins/camt-import/import`) takes both
-`plugins:camt-import:write` and `invoices:write`.
+`plugins:time-tracker:write` and `customers:write`. Importing a bank file
+(`POST /api/v1/plugins/camt-import/import`, a form with the `file`) and recording
+one of its transactions (`POST /api/v1/plugins/camt-import/transactions/:id/book`)
+take both `plugins:camt-import:write` and `invoices:write`; the list
+(`GET /api/v1/plugins/camt-import/transactions`) takes `plugins:camt-import:read`
+and `invoices:read`. A CSV needs its `layout`, a JSON text with the answer of
+`POST /api/v1/plugins/camt-import/preview`, unless a file with the same header row
+was imported before.
 
 A time entry has a start (`started_at`), or only a day: send `entry_day` as
 `YYYY-MM-DD` with a `duration_seconds` and leave `started_at` out. The lists

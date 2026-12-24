@@ -163,7 +163,7 @@ When a customer pays several invoices with one transfer or cheque, tick the invo
 
 Inkvoice can email the customer when a payment arrives: what you received, when and how, and what is still open. It is off until you tick **Email customers when a payment arrives** under **Settings → Reminders**, and needs [outgoing email](/guide/configuration).
 
-- **Payments you record** start with the box **Email a confirmation to** ticked when the setting is on, and you can change it for each payment. The same box is in the **Mark paid** dialog of an invoice with something open, in **Mark paid** for several invoices and on the bank import page. It shows only when email is set up, the customer has an address and your role may send invoices.
+- **Payments you record** start with the box **Email a confirmation to** ticked when the setting is on, and you can change it for each payment. The same box is in the **Mark paid** dialog of an invoice with something open, in **Mark paid** for several invoices and on the **Bank** page. It shows only when email is set up, the customer has an address and your role may send invoices.
 - **Online payments** and payments taken by **Auto-bill** follow the setting. A payment gets one automatic confirmation, even when Stripe or PayPal reports it twice.
 - **Customer credit** used on an invoice is no money received, so the box starts unticked for it and nothing goes out on its own.
 

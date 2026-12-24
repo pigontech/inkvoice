@@ -2,7 +2,7 @@
 
 Inkvoice ships optional features as **plugins**: statically compiled-in,
 official modules an admin can enable or disable under **Settings → Plugins**.
-The official plugins are Time Tracking and Bank Statement Import.
+The official plugins are Time Tracking and Bank statements.
 
 ## Managing plugins
 
@@ -90,27 +90,69 @@ Track time against projects and turn unbilled hours into draft invoices.
   to the invoice. Only the description of a billed entry can still be changed;
   deleting the invoice frees its hours again.
 
-## Bank Statement Import
+## Bank statements
 
-Upload a CAMT.053 statement (the XML file banks in Europe offer for download) and
-the payments in it are recorded on your invoices. The plugin is off until an admin
-turns it on under **Settings → Plugins**; it then adds **Bank import** to the sidebar.
+Import a file from your bank and record the payments in it on your invoices. The
+plugin is off until an admin turns it on under **Settings → Plugins**; it then adds
+**Bank** to the sidebar. Click **Import file** there.
 
-- Each incoming booking is matched by the invoice number in its reference or
-  remittance text. When the currency agrees and the amount equals what the
-  invoice has left open, the payment is recorded with its date and the invoice
-  becomes paid. The reduced amount of an
-  [early payment discount](./invoices.md#early-payment-discount-skonto) that the
-  invoice offers does the same when it was booked by the last day.
-- Anything else is listed with the reason and left for you: no matching invoice,
-  several that match, a different amount (a part of it, or one payment for
-  several invoices) or a different currency. Outgoing and pending bookings and
-  returned payments are left out.
-- Tick **Email a confirmation to each customer** to send every customer whose
-  payment was recorded a [payment confirmation](./payments.md#payment-confirmations).
-- Importing the same file again records nothing twice.
-- Needs the permission to edit invoices. A scoped API token needs `invoices:write`
-  next to `plugins:camt-import:write`. Files can be up to 5 MB.
+These formats work, up to 5 MB and 5,000 transactions a file:
+
+| Format | Where it comes from |
+|---|---|
+| CAMT.053 (`.xml`) | Banks in Europe |
+| OFX (`.ofx`, `.qfx`) | Banks in North America and the United Kingdom, also for cards |
+| CSV | Nearly every bank |
+
+MT940, PDF and Excel files can't be read. Export CSV instead.
+
+**A CSV looks different at every bank.** Inkvoice recognizes how the file is
+written (character set, separator, decimal sign, date order) and what is in its
+columns, and shows how it reads the first rows. Check it and correct what is wrong:
+the date and the amount are needed, or one column for money in and one for money
+out. What you choose is remembered for the next file with the same header row. Rows
+that can't be read are named by their line number.
+
+**What is recorded right away.** A payment that names the invoice number and pays
+exactly what the invoice has left open, in its currency, is recorded with its date.
+The reduced amount of an
+[early payment discount](./invoices.md#early-payment-discount-skonto) that the
+invoice offers does the same when it was booked by the last day.
+
+**Everything else waits under To do**, with a suggestion where there is one: by the
+invoice number in the text, by amount and customer name, or by the amount alone. A
+suggestion is never recorded without your click.
+
+- **Record payment** or **Choose invoice** opens the payment. Search by number,
+  customer or amount. You can record a part of the money, or more than is open; the
+  rest stays on the invoice as an overpayment.
+- One transfer can pay several invoices of the same customer. They become
+  [one payment](./payments.md#one-payment-for-several-invoices) in Inkvoice.
+- When a payment of the same amount was entered by hand around that day, the line
+  says so. Click **It is the same**, and nothing is recorded twice.
+- **Ignore** puts a line aside. **Take back** under **Ignored** returns it.
+- Deleting the payment opens the line again.
+
+**Money that went out** is only listed when you tick it at the import. It has its
+own tab, where **Make an expense from this** opens the expense form filled in. The
+amount is what you paid, so when you pick a tax there, it is taken out of it.
+
+Bookings that the bank has only noted are left out until a later file has them.
+Files may overlap, and the same file can be imported again: what is there already
+is skipped. Tick **Email a confirmation to each customer** to send a
+[payment confirmation](./payments.md#payment-confirmations) for every payment
+that is recorded.
+
+**What is kept.** Inkvoice does not keep the file, so keep the bank's original for
+as long as the tax law of your country asks. The name, account number and text of a
+line are deleted 90 days after you book or ignore it, or 12 months after the upload
+if it is still open. Only the first and last characters of an account number are
+stored. Deleting a file takes its lines out of the list; payments and expenses stay.
+On your own server you are responsible for this data, and your backups keep it
+longer.
+
+Needs the permission to edit invoices, and for expenses the one to create them. For
+API tokens see [Integrations](../api/integrations.md).
 
 ## Planned plugins
 
@@ -122,7 +164,6 @@ decide what to build next.
 | Plugin | What it would do |
 |---|---|
 | Accounts Payable | Vendors, bills and purchase orders alongside what you invoice. |
-| Bank Statement Matching | MT940 and OFX files as well as CAMT.053, and a list to match unclear payments by hand. |
 | Mac Timer | Start and stop your timer from the menu bar of your Mac. |
 | Mollie Payments | iDEAL, Bancontact and card payments with your own Mollie account. |
 

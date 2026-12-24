@@ -19,26 +19,10 @@
       "versions": []
     },
     {
-      "id": "bank-statement-matching",
-      "name": "Bank Statement Matching",
-      "tagline": "Match the payments on your bank statement with open invoices.",
-      "description": "Upload the statement your bank offers, as CAMT.053, MT940 or OFX, and see\nwhich payment belongs to which invoice. The clear ones are recorded, the\nothers you match by hand in a list.\n\nNot built yet. If you would use it, vote for it, and tell us on GitHub which\nfile your bank offers, or whether you need a direct connection to your bank.\n",
-      "category": "billing",
-      "status": "planned",
-      "availability": "both",
-      "requires_feature": null,
-      "icon": "FileCheck",
-      "docs": "https://github.com/pigontech/inkvoice/blob/main/docs/features/plugins.md",
-      "source": null,
-      "screenshots": [],
-      "latest": null,
-      "versions": []
-    },
-    {
       "id": "camt-import",
-      "name": "Bank Statement Import",
-      "tagline": "Record the payments from your bank statement on your invoices.",
-      "description": "Upload a CAMT.053 statement, the XML file that banks in Europe offer for\ndownload. A payment that names the invoice number and pays exactly what is\nopen is recorded with its date. Everything else is listed with the reason.\n\nOff until an admin turns it on. The file itself is not stored.\n",
+      "name": "Bank statements",
+      "tagline": "Import your bank's files and record the payments on your invoices.",
+      "description": "Import a file from your bank: CAMT.053, OFX or CSV. A payment that names\nthe invoice number and pays exactly what is open is recorded with its\ndate. The others wait in a list, with a suggestion where there is one, and\nyou put them on one invoice or on several. Money that went out can become\nan expense.\n\nOff until an admin turns it on. The file itself is not stored.\n",
       "category": "billing",
       "status": "available",
       "availability": "both",
@@ -48,17 +32,17 @@
       "source": "https://github.com/pigontech/inkvoice/tree/main/packages/backend/src/plugins/camt-import",
       "screenshots": [],
       "latest": {
-        "version": "1.1.0",
+        "version": "2.0.0",
         "min_app": "0.8.0",
-        "released": "2026-12-22",
-        "changelog": "Can email each customer a payment confirmation, and takes credit notes off what is open."
+        "released": "2026-12-28",
+        "changelog": "Reads OFX and CSV files too, and lists every payment, so that you can record the unclear ones by hand. Can email each customer a payment confirmation, and takes credit notes off what is open."
       },
       "versions": [
         {
-          "version": "1.1.0",
+          "version": "2.0.0",
           "min_app": "0.8.0",
-          "released": "2026-12-22",
-          "changelog": "Can email each customer a payment confirmation, and takes credit notes off what is open."
+          "released": "2026-12-28",
+          "changelog": "Reads OFX and CSV files too, and lists every payment, so that you can record the unclear ones by hand. Can email each customer a payment confirmation, and takes credit notes off what is open."
         },
         {
           "version": "1.0.0",

@@ -17,15 +17,10 @@ registerTranslations("en", {
         description:
           "Money going out, in the same place as money coming in: vendor records, bills against them, and purchase orders.\n\nNot built yet. It matters for small agencies and is mostly noise for solo freelancers, so we want to see real demand before building it. If you would use this, say so.",
       },
-      "bank-statement-matching": {
-        tagline: "Match the payments on your bank statement with open invoices.",
-        description:
-          "Upload the statement your bank offers, as CAMT.053, MT940 or OFX, and see which payment belongs to which invoice. The clear ones are recorded, the others you match by hand in a list.\n\nNot built yet. If you would use it, vote for it, and tell us on GitHub which file your bank offers, or whether you need a direct connection to your bank.",
-      },
       "camt-import": {
-        tagline: "Record the payments from your bank statement on your invoices.",
+        tagline: "Import your bank's files and record the payments on your invoices.",
         description:
-          "Upload a CAMT.053 statement, the XML file that banks in Europe offer for download. A payment that names the invoice number and pays exactly what is open is recorded with its date. Everything else is listed with the reason.\n\nOff until an admin turns it on. The file itself is not stored.",
+          "Import a file from your bank: CAMT.053, OFX or CSV. A payment that names the invoice number and pays exactly what is open is recorded with its date. The others wait in a list, with a suggestion where there is one, and you put them on one invoice or on several. Money that went out can become an expense.\n\nOff until an admin turns it on. The file itself is not stored.",
       },
       france: {
         tagline: "Delivery of French e-invoices through an approved platform (planned).",
@@ -138,15 +133,10 @@ registerTranslations("tr", {
         description:
           "Giden para, gelen parayla aynı yerde: tedarikçi kayıtları, onlara ait faturalar ve satın alma siparişleri.\n\nHenüz geliştirilmedi. Küçük ajanslar için önemli, tek başına çalışan serbest çalışanlar içinse çoğunlukla gereksiz; bu yüzden geliştirmeden önce gerçek bir talep görmek istiyoruz. Kullanacaksanız bize bildirin.",
       },
-      "bank-statement-matching": {
-        tagline: "Banka ekstrenizdeki ödemeleri açık faturalarla eşleştirin.",
-        description:
-          "Bankanızın sunduğu ekstreyi CAMT.053, MT940 ya da OFX olarak yükleyin ve hangi ödemenin hangi faturaya ait olduğunu görün. Net olanlar kaydedilir, diğerlerini bir listede elle eşleştirirsiniz.\n\nHenüz geliştirilmedi. Kullanacaksanız oy verin ve bankanızın hangi dosyayı sunduğunu ya da bankanıza doğrudan bir bağlantıya ihtiyacınız olup olmadığını GitHub'da bize yazın.",
-      },
       "camt-import": {
-        tagline: "Banka ekstrenizdeki ödemeleri faturalarınıza kaydedin.",
+        tagline: "Bankanızın dosyalarını içe aktarın ve ödemeleri faturalarınıza kaydedin.",
         description:
-          "Bir CAMT.053 ekstresi yükleyin; bu, Avrupa'daki bankaların indirmeye sunduğu XML dosyasıdır. Fatura numarasını içeren ve tam olarak kalan bakiyeyi ödeyen bir ödeme, tarihiyle birlikte kaydedilir. Geri kalan her şey nedeniyle birlikte listelenir.\n\nBir yönetici açana kadar kapalıdır. Dosyanın kendisi saklanmaz.",
+          "Bankanızdan bir dosya içe aktarın: CAMT.053, OFX veya CSV. Fatura numarasını içeren ve tam olarak kalan bakiyeyi ödeyen bir ödeme, tarihiyle birlikte kaydedilir. Diğerleri, varsa bir öneriyle birlikte listede bekler ve siz onları bir ya da birden fazla faturaya kaydedersiniz. Hesaptan çıkan para gidere dönüştürülebilir.\n\nBir yönetici açana kadar kapalıdır. Dosyanın kendisi saklanmaz.",
       },
       france: {
         tagline: "Fransız e-faturalarının onaylı bir platform üzerinden iletilmesi (planlanıyor).",
@@ -259,15 +249,10 @@ registerTranslations("de", {
         description:
           "Ausgehendes Geld am selben Ort wie eingehendes: Lieferantendaten, Rechnungen dazu und Bestellungen.\n\nNoch nicht entwickelt. Für kleine Agenturen wichtig, für Solo-Freelancer meist überflüssig, daher möchten wir vor der Entwicklung echte Nachfrage sehen. Wenn Sie es nutzen würden, sagen Sie es uns.",
       },
-      "bank-statement-matching": {
-        tagline: "Zahlungen auf Ihrem Bankauszug offenen Rechnungen zuordnen.",
-        description:
-          "Laden Sie den Auszug hoch, den Ihre Bank anbietet, als CAMT.053, MT940 oder OFX, und sehen Sie, welche Zahlung zu welcher Rechnung gehört. Die eindeutigen werden erfasst, die übrigen ordnen Sie in einer Liste von Hand zu.\n\nNoch nicht entwickelt. Wenn Sie es nutzen würden, stimmen Sie dafür ab und schreiben Sie uns auf GitHub, welche Datei Ihre Bank anbietet oder ob Sie eine direkte Verbindung zu Ihrer Bank brauchen.",
-      },
       "camt-import": {
-        tagline: "Zahlungen aus Ihrem Bankauszug auf Ihren Rechnungen erfassen.",
+        tagline: "Dateien Ihrer Bank importieren und Zahlungen auf Ihren Rechnungen erfassen.",
         description:
-          "Laden Sie einen CAMT.053-Auszug hoch, die XML-Datei, die Banken in Europa zum Download anbieten. Eine Zahlung, die die Rechnungsnummer nennt und genau den offenen Betrag begleicht, wird mit ihrem Datum erfasst. Alles andere wird mit dem Grund aufgelistet.\n\nAusgeschaltet, bis ein Admin es einschaltet. Die Datei selbst wird nicht gespeichert.",
+          "Importieren Sie eine Datei Ihrer Bank: CAMT.053, OFX oder CSV. Eine Zahlung, die die Rechnungsnummer nennt und genau den offenen Betrag begleicht, wird mit ihrem Datum erfasst. Die übrigen warten in einer Liste, wo möglich mit einem Vorschlag, und Sie verbuchen sie auf einer oder mehreren Rechnungen. Aus einem Ausgang können Sie eine Ausgabe machen.\n\nAusgeschaltet, bis ein Admin es einschaltet. Die Datei selbst wird nicht gespeichert.",
       },
       france: {
         tagline: "Zustellung französischer E-Rechnungen über eine zugelassene Plattform (geplant).",
@@ -384,15 +369,10 @@ registerTranslations("es", {
         description:
           "El dinero que sale, en el mismo lugar que el que entra: fichas de proveedores, sus facturas y órdenes de compra.\n\nAún no está desarrollado. Es importante para agencias pequeñas y casi irrelevante para quienes trabajan por su cuenta, así que queremos ver una demanda real antes de construirlo. Si lo usaría, díganoslo.",
       },
-      "bank-statement-matching": {
-        tagline: "Concilie los pagos de su extracto bancario con las facturas abiertas.",
-        description:
-          "Suba el extracto que ofrece su banco, en CAMT.053, MT940 u OFX, y vea qué pago corresponde a qué factura. Los claros se registran y los demás los empareja usted a mano en una lista.\n\nAún no está desarrollado. Si lo usaría, vote por él y díganos en GitHub qué archivo ofrece su banco o si necesita una conexión directa con su banco.",
-      },
       "camt-import": {
-        tagline: "Registre en sus facturas los pagos de su extracto bancario.",
+        tagline: "Importe los archivos de su banco y registre los pagos en sus facturas.",
         description:
-          "Suba un extracto CAMT.053, el archivo XML que los bancos de Europa ofrecen para descargar. Un pago que indica el número de factura y paga exactamente lo pendiente se registra con su fecha. Todo lo demás aparece en una lista con el motivo.\n\nDesactivado hasta que un administrador lo active. El archivo en sí no se guarda.",
+          "Importe un archivo de su banco: CAMT.053, OFX o CSV. Un pago que indica el número de factura y paga exactamente lo pendiente se registra con su fecha. Los demás esperan en una lista, con una sugerencia cuando la hay, y usted los registra en una factura o en varias. El dinero que salió se puede convertir en un gasto.\n\nDesactivado hasta que un administrador lo active. El archivo en sí no se guarda.",
       },
       france: {
         tagline:
@@ -507,15 +487,11 @@ registerTranslations("fr", {
         description:
           "L'argent qui sort, au même endroit que l'argent qui entre : fiches fournisseurs, factures associées et bons de commande.\n\nPas encore développé. C'est utile pour les petites agences et surtout superflu pour les freelances solo, donc nous voulons constater une vraie demande avant de le construire. Si vous comptez l'utiliser, dites-le-nous.",
       },
-      "bank-statement-matching": {
-        tagline: "Rapprochez les paiements de votre relevé bancaire des factures ouvertes.",
-        description:
-          "Téléversez le relevé que propose votre banque, en CAMT.053, MT940 ou OFX, et voyez quel paiement correspond à quelle facture. Les paiements clairs sont enregistrés, les autres, vous les rapprochez à la main dans une liste.\n\nPas encore développé. Si vous comptez l'utiliser, votez pour lui et dites-nous sur GitHub quel fichier votre banque propose, ou si vous avez besoin d'une connexion directe à votre banque.",
-      },
       "camt-import": {
-        tagline: "Enregistrez sur vos factures les paiements de votre relevé bancaire.",
+        tagline:
+          "Importez les fichiers de votre banque et enregistrez les paiements sur vos factures.",
         description:
-          "Téléversez un relevé CAMT.053, le fichier XML que les banques en Europe proposent au téléchargement. Un paiement qui indique le numéro de facture et règle exactement le restant dû est enregistré avec sa date. Tout le reste est listé avec la raison.\n\nDésactivé jusqu'à ce qu'un administrateur l'active. Le fichier lui-même n'est pas conservé.",
+          "Importez un fichier de votre banque : CAMT.053, OFX ou CSV. Un paiement qui indique le numéro de facture et règle exactement le restant dû est enregistré avec sa date. Les autres attendent dans une liste, avec une suggestion quand il y en a une, et vous les enregistrez sur une ou plusieurs factures. L'argent sorti peut devenir une dépense.\n\nDésactivé jusqu'à ce qu'un administrateur l'active. Le fichier lui-même n'est pas conservé.",
       },
       france: {
         tagline:
