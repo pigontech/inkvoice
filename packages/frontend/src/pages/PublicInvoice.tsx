@@ -10,7 +10,7 @@ import { useTranslation } from "@/i18n";
 import type { CardFeeNotice } from "@/lib/card-fee";
 import type { CustomerFile } from "@/lib/invoice-files";
 import { type DiscountOffer, payProblem } from "@/lib/portal-payment";
-import { readAgain } from "@/lib/read-again";
+import { isAway, readAgain } from "@/lib/read-again";
 import { formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
 
 export default function PublicInvoice() {
@@ -42,7 +42,7 @@ export default function PublicInvoice() {
           fetch(`/api/v1/public/invoices/${shareToken}/preview`),
         );
         if (!previewRes.ok) {
-          const notFound = previewRes.status === 404;
+          const notFound = previewRes.status === 404 && !isAway(previewRes);
           if (!cancelled) {
             setError(t(notFound ? "public.invoice_not_found" : "public.document_unavailable"));
             setLoading(false);

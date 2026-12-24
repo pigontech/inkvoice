@@ -1,10 +1,11 @@
-import { ApiError } from "@/api/client";
+import { ApiError, isUnreachable } from "@/api/client";
 import { NotFound } from "@/components/shared/NotFound";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
 
 /** Whether an error says that there is no such record, and not that it could not be read. */
-export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
+export const isNotFound = (error: unknown) =>
+  error instanceof ApiError && error.status === 404 && !isUnreachable(error);
 
 /** In place of a page whose record could not be read. */
 export function LoadFailed({ error }: { error?: unknown }) {

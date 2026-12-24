@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { ApiError, api, setAuthToken, setOnUnauthorized } from "@/api/client";
+import { api, isUnreachable, setAuthToken, setOnUnauthorized } from "@/api/client";
 import { hasUnsavedChanges } from "@/hooks/use-unsaved-changes";
 
 interface User {
@@ -128,13 +128,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const res = await api.getMe();
         set({ user: res.data, isLoading: false });
       } catch (err) {
-        // A proxy answers without a message of the app.
-        const unreachable =
-          !(err instanceof ApiError) ||
-          ((err.status === 502 || err.status === 503) && err.message === "Request failed");
         // A handed-off token the server refused must not ride on later calls.
         setAuthToken(null);
-        set({ user: null, token: null, isLoading: false, unreachable });
+        set({ user: null, token: null, isLoading: false, unreachable: isUnreachable(err) });
       }
     },
 

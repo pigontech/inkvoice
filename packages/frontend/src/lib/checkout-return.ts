@@ -1,3 +1,5 @@
+import { isAway } from "@/lib/read-again";
+
 /** What the server found out about a payment on Stripe's page. */
 export type CheckoutReturn =
   | "paid"
@@ -21,7 +23,7 @@ export async function finishCheckout(token: string, sessionId: string): Promise<
     body: JSON.stringify({ session_id: sessionId }),
   }).then(async (res) => {
     if (res.ok) return (await res.json()).data.state as CheckoutReturn;
-    return res.status === 404 ? "unknown" : "unconfirmed";
+    return res.status === 404 && !isAway(res) ? "unknown" : "unconfirmed";
   });
   const late = new Promise<CheckoutReturn>((resolve) =>
     setTimeout(() => resolve("unconfirmed"), 15_000),

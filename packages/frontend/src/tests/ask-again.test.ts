@@ -3,6 +3,9 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { ApiError, api, request, setAuthToken } from "@/api/client";
+import { isNotFound } from "@/components/shared/LoadFailed";
+import { finishCheckout } from "@/lib/checkout-return";
+import { formatApiError } from "@/lib/format-api-error";
 import { askAgainAfter } from "@/lib/read-again";
 import { pluginFetch } from "@/plugins/api";
 
@@ -55,6 +58,7 @@ describe("a read that meets a gap", () => {
     ["no answer", gone],
     ["a proxy's 502", proxy(502)],
     ["a proxy's 503", proxy(503)],
+    ["a proxy that knows no such app for a moment", proxy(404)],
   ] as const) {
     test(`${name}: once or twice, and the page gets its answer`, async () => {
       for (const gaps of [[gap], [gap, gap]]) {
@@ -102,6 +106,23 @@ describe("a read that meets a gap", () => {
   });
 });
 
+test("what a proxy says about an app that is away is not the app's word", async () => {
+  const shown = async (answer: Answer) => {
+    answers = [answer];
+    const err = await failure(api.listTaxDefinitions());
+    return [isNotFound(err), formatApiError(err, ((key: string) => key) as never)];
+  };
+  expect(await shown(proxy(404))).toEqual([false, "common.error_unavailable"]);
+  expect(await shown(app(404))).toEqual([true, "No"]);
+
+  const back = async (answer: Answer) => {
+    answers = [answer];
+    return finishCheckout("link", "cs_1");
+  };
+  expect(await back(proxy(404))).toBe("unconfirmed");
+  expect(await back(app(404))).toBe("unknown");
+});
+
 test("the pages behind a customer's link read the same way, and send once", async () => {
   const pages = ["PublicInvoice", "PublicQuote", "PaymentSuccess"].map((page) =>
     Bun.file(`${import.meta.dir}/../pages/${page}.tsx`).text(),
@@ -111,13 +132,15 @@ test("the pages behind a customer's link read the same way, and send once", asyn
     expect(calls.length).toBeGreaterThan(0);
     // What is sent opens an object with the method.
     for (const [call, again] of calls) expect(!!again).toBe(!call.endsWith("{"));
+    // A document is gone only when the app says so.
+    for (const [, rest] of page.matchAll(/status === 404(.*)/g)) expect(rest).toMatch(/[aA]way/);
   }
 });
 
 describe("is asked once", () => {
   test("whatever changes something", async () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
-      for (const gap of [gone, proxy(502), proxy(503)]) {
+      for (const gap of [gone, proxy(502), proxy(503), proxy(404)]) {
         sent = [];
         answers = [gap, ok];
         expect(await failure(request("/customers", { method }))).not.toBeNull();

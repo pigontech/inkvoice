@@ -7,6 +7,12 @@ export const isJson = (res: Response) =>
   (res.headers.get("content-type") || "").includes("application/json");
 
 /**
+ * Whether a proxy says that the app is away. Some know no address of an app
+ * that is being replaced, and say 404. In JSON it is the app's own answer.
+ */
+export const isAway = (res: Response) => [404, 502, 503].includes(res.status) && !isJson(res);
+
+/**
  * Sends a read again when it meets a short gap, such as a server that restarts
  * or a phone that changes networks: nothing answered, or a proxy did. Only for
  * reads: a change that got no answer may have worked.
@@ -20,9 +26,7 @@ export async function readAgain(
     const short = () => performance.now() - started < NO_GAP_AFTER && !signal?.aborted;
     try {
       const res = await read();
-      // In JSON it is the app's own answer, and counts.
-      const gap = (res.status === 502 || res.status === 503) && !isJson(res);
-      if (!gap || !short()) return res;
+      if (!isAway(res) || !short()) return res;
     } catch (err) {
       // fetch throws a TypeError when no answer came.
       if (!(err instanceof TypeError) || !short()) throw err;

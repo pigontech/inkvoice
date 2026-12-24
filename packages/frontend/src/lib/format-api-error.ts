@@ -1,4 +1,4 @@
-import { ApiError } from "@/api/client";
+import { ApiError, isUnreachable } from "@/api/client";
 import type { TFunction } from "@/i18n";
 import { formatFeePercent } from "@/lib/card-fee";
 import { formatCurrency } from "@/lib/utils";
@@ -138,11 +138,7 @@ export function formatApiError(err: unknown, t: TFunction): string {
         .find((m) => typeof m === "string" && m.length > 0);
       if (first) return first;
     }
-    if (err.status === 502 || err.status === 503) {
-      return err.message && err.message !== "Request failed"
-        ? err.message
-        : t("common.error_unavailable");
-    }
+    if (isUnreachable(err)) return t("common.error_unavailable");
     if (err.message && err.message !== "Request failed" && err.message !== "Unauthorized") {
       return err.message;
     }

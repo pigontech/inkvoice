@@ -6,7 +6,7 @@ import { AcceptQuoteDialog } from "@/components/quotes/AcceptQuoteDialog";
 import { OptionList, type QuoteOption } from "@/components/quotes/OptionList";
 import { useTranslation } from "@/i18n";
 import { isItem } from "@/lib/line-kinds";
-import { readAgain } from "@/lib/read-again";
+import { isAway, readAgain } from "@/lib/read-again";
 import { cn, formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
 
 interface QuotePage {
@@ -33,7 +33,7 @@ interface QuotePage {
   version?: string;
 }
 
-type Loaded = { page: QuotePage } | { status: number; code?: string };
+type Loaded = { page: QuotePage } | { status: number; away: boolean };
 
 /** The document and the figures of a quote, with the options that are ticked. */
 async function loadQuote(url: string, query = ""): Promise<Loaded> {
@@ -42,7 +42,7 @@ async function loadQuote(url: string, query = ""): Promise<Loaded> {
     readAgain(() => fetch(`${url}${query}`)),
   ]);
   const json = await jsonRes.json().catch(() => null);
-  if (!previewRes.ok) return { status: previewRes.status, code: json?.code };
+  if (!previewRes.ok) return { status: previewRes.status, away: isAway(previewRes) };
   const quote = json?.data?.quote;
   return {
     page: {
@@ -101,7 +101,11 @@ export default function PublicQuote() {
         setError("");
       } else {
         setError(
-          t(loaded.status === 404 ? "public.quote_not_found" : "public.document_unavailable"),
+          t(
+            loaded.status === 404 && !loaded.away
+              ? "public.quote_not_found"
+              : "public.document_unavailable",
+          ),
         );
       }
     } catch {

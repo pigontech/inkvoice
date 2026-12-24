@@ -101,6 +101,7 @@ describe("the first page", () => {
     for (const [err, shows] of [
       [new TypeError("Failed to fetch"), "failed"],
       [new ApiError("Request failed", 502), "failed"],
+      [new ApiError("Request failed", 404), "failed"],
       [new ApiError("Unauthorized", 401), "sign-in"],
       [new ApiError("Not available", 503), "sign-in"],
     ] as const) {

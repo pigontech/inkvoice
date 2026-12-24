@@ -167,6 +167,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether nothing answered, or only a proxy, whose words are not the app's: see `isAway`. */
+export const isUnreachable = (err: unknown) =>
+  !(err instanceof ApiError) ||
+  ([404, 502, 503].includes(err.status) && err.message === "Request failed");
+
 /** Why one invoice or customer of a batch was not changed, as ApiError has it. */
 interface BatchError {
   id: string;

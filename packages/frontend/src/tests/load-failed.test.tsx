@@ -40,6 +40,7 @@ describe("a record that does not come", () => {
     for (const error of [
       new TypeError("Failed to fetch"),
       new ApiError("Request failed", 502),
+      new ApiError("Request failed", 404),
       new ApiError("Forbidden", 403),
       undefined,
     ]) {
