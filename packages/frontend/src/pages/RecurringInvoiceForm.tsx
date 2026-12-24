@@ -15,7 +15,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { usePlural } from "@/hooks/use-plural";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { todayIso, upcomingRuns } from "@/lib/date";
+import { savedRun, todayIso, upcomingRuns } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
@@ -171,7 +171,7 @@ export default function RecurringInvoiceForm() {
         setFrequency(loaded.frequency);
         setIntervalValue(loaded.intervalValue);
         setNextRunDate(loaded.nextRunDate);
-        setRun({ date: s.next_run_date, day: s.run_day });
+        setRun(savedRun(s));
         setEndDate(loaded.endDate);
         setAutoSend(loaded.autoSend);
         setAutoBill(loaded.autoBill);

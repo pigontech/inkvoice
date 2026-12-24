@@ -83,12 +83,12 @@ function makeCustomer(name: string): string {
 }
 
 describe("a monthly schedule that starts on the 31st", () => {
-  const start = () => {
+  const start = (frequency = "monthly") => {
     const template_invoice_id = makeTemplateInvoice();
     return createRecurring({
       customer_id: customerId,
       template_invoice_id,
-      frequency: "monthly",
+      frequency,
       next_run_date: "2027-01-31",
     });
   };
@@ -112,6 +112,35 @@ describe("a monthly schedule that starts on the 31st", () => {
       // Another date is another day.
       expect(updateRecurring(id, { next_run_date: "2027-04-28" })!.run_day).toBe(28);
       expect(await run(id, "2027-04-28")).toBe("2027-05-28");
+    } finally {
+      setSystemTime();
+      getDb().run("UPDATE recurring_invoices SET status = 'completed' WHERE id = ?", [id]);
+    }
+  });
+
+  test("weekly runs that become monthly go on from their next date, not from the 31st", async () => {
+    const { id } = start("weekly");
+    try {
+      await run(id, "2027-01-31");
+      await run(id, "2027-02-07");
+      expect(await run(id, "2027-02-14")).toBe("2027-02-21");
+      updateRecurring(id, { frequency: "monthly", next_run_date: "2027-02-21" });
+      expect(await run(id, "2027-02-21")).toBe("2027-03-21");
+      expect(await run(id, "2027-03-21")).toBe("2027-04-21");
+    } finally {
+      setSystemTime();
+      getDb().run("UPDATE recurring_invoices SET status = 'completed' WHERE id = ?", [id]);
+    }
+  });
+
+  test("monthly runs that become yearly keep the 31st", async () => {
+    const { id } = start();
+    try {
+      expect(await run(id, "2027-01-31")).toBe("2027-02-28");
+      expect(updateRecurring(id, { frequency: "yearly" })!.run_day).toBe(31);
+      expect(await run(id, "2027-02-28")).toBe("2028-02-29");
+      expect(updateRecurring(id, { frequency: "monthly" })!.run_day).toBe(31);
+      expect(await run(id, "2028-02-29")).toBe("2028-03-31");
     } finally {
       setSystemTime();
       getDb().run("UPDATE recurring_invoices SET status = 'completed' WHERE id = ?", [id]);

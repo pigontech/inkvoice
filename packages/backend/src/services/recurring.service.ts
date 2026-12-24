@@ -173,11 +173,9 @@ export function updateRecurring(
   if (data.template_invoice_id !== undefined) set("template_invoice_id", data.template_invoice_id);
   if (data.frequency !== undefined) set("frequency", data.frequency);
   if (data.interval_value !== undefined) set("interval_value", data.interval_value);
-  // The same date sent back is no new day: on 28 February it can be the 31st.
-  if (data.next_run_date !== undefined && data.next_run_date !== existing.next_run_date) {
-    set("next_run_date", data.next_run_date);
-    set("run_day", dayOf(data.next_run_date));
-  }
+  if (data.next_run_date !== undefined) set("next_run_date", data.next_run_date);
+  const runDay = newRunDay(existing, data);
+  if (runDay !== undefined) set("run_day", runDay);
   if (data.end_date !== undefined) set("end_date", data.end_date || null);
   if (data.auto_send !== undefined) set("auto_send", data.auto_send ? 1 : 0);
   if (data.auto_bill !== undefined) set("auto_bill", data.auto_bill ? 1 : 0);
@@ -277,6 +275,23 @@ export function advanceDate(
   return toIsoDate(d);
 }
 
+const byMonth = (frequency: string) => frequency === "monthly" || frequency === "yearly";
+
+/**
+ * The day of the month a schedule keeps to after an edit, when that is a new
+ * one: with another date, or when daily or weekly runs become monthly ones,
+ * which go on from the next date and not from the day it all began.
+ */
+export function newRunDay(
+  existing: Schedule,
+  data: { next_run_date?: string; frequency?: string },
+): number | undefined {
+  const next = data.next_run_date ?? existing.next_run_date;
+  const starts = !byMonth(existing.frequency) && byMonth(data.frequency ?? existing.frequency);
+  // The same date sent back is no new day: on 28 February it can be the 31st.
+  return next !== existing.next_run_date || starts ? dayOf(next) : undefined;
+}
+
 /** What the schedules of invoices and of expenses have in common. */
 export interface Schedule {
   id: string;
@@ -284,7 +299,7 @@ export interface Schedule {
   interval_value: number;
   next_run_date: string;
   end_date: string | null;
-  /** The day of the month it started on. */
+  /** The day of the month it started on. Only monthly and yearly runs keep to it. */
   run_day: number;
 }
 

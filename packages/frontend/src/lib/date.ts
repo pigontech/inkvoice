@@ -38,6 +38,15 @@ export function addDaysIso(iso: string, days: number): string {
 export type RunFrequency = "daily" | "weekly" | "monthly" | "yearly";
 
 /**
+ * The day of the month a saved schedule keeps to. Daily and weekly runs have
+ * none: made monthly, they go on from the day of their next date.
+ */
+export function savedRun(schedule: { frequency: string; next_run_date: string; run_day: number }) {
+  const byMonth = schedule.frequency === "monthly" || schedule.frequency === "yearly";
+  return byMonth ? { date: schedule.next_run_date, day: schedule.run_day } : null;
+}
+
+/**
  * The run after `iso` for a recurring schedule, as the server counts it:
  * months and years keep the day of the month, or take the last day of a
  * shorter month (31 January, then 28 February). With `runDay`, the day it

@@ -7,6 +7,7 @@ import {
   addDaysIso,
   advanceRunDate,
   dueRuns,
+  savedRun,
   todayIso,
   toLocalIsoDate,
   upcomingRuns,
@@ -47,6 +48,15 @@ describe("toLocalIsoDate and addDaysIso", () => {
     expect(addDaysIso("2026-02-28", 1)).toBe("2026-03-01");
     expect(addDaysIso("2026-12-31", 1)).toBe("2027-01-01");
   });
+});
+
+test("only monthly and yearly schedules keep the day they started on", () => {
+  const schedule = { next_run_date: "2027-01-21", run_day: 31 };
+  expect(savedRun({ ...schedule, frequency: "weekly" })).toBeNull();
+  expect(savedRun({ ...schedule, frequency: "daily" })).toBeNull();
+  for (const frequency of ["monthly", "yearly"]) {
+    expect(savedRun({ ...schedule, frequency })).toEqual({ date: "2027-01-21", day: 31 });
+  }
 });
 
 describe("advanceRunDate", () => {

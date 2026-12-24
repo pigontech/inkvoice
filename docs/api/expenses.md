@@ -147,9 +147,9 @@ first one:
 What is due on or before today is added at once, up to twelve expenses, and the
 scheduler adds the rest. `PUT` changes the fields it gets and leaves the others
 alone; the expenses that are there stay as they are. A schedule also has
-`status` (`active`, `paused` or `completed`), `run_day` (the day of the month it
-started on), `total_generated`, `last_generated_at` and `total`, the amount with
-the tax its next expense gets.
+`status` (`active`, `paused` or `completed`), `run_day` (the day of the month
+that monthly and yearly schedules keep to), `total_generated`,
+`last_generated_at` and `total`, the amount with the tax its next expense gets.
 
 `DELETE` removes the schedule and keeps its expenses. The permissions and the
 API token scopes are those of expenses.

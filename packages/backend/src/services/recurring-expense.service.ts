@@ -13,6 +13,7 @@ import {
   claimRun,
   dayOf,
   invalid,
+  newRunDay,
 } from "./recurring.service";
 
 // Expenses that come back: rent, hosting, insurance. The dates, the end and the
@@ -209,11 +210,9 @@ export function updateRecurringExpense(
   if (data.frequency !== undefined) set("frequency", data.frequency);
   if (data.interval_value !== undefined) set("interval_value", data.interval_value);
   if (data.end_date !== undefined) set("end_date", data.end_date || null);
-  // The same date sent back is no new day: on 28 February it can be the 31st.
-  if (data.next_run_date !== undefined && data.next_run_date !== existing.next_run_date) {
-    set("next_run_date", data.next_run_date);
-    set("run_day", dayOf(data.next_run_date));
-  }
+  if (data.next_run_date !== undefined) set("next_run_date", data.next_run_date);
+  const runDay = newRunDay(existing, data);
+  if (runDay !== undefined) set("run_day", runDay);
   if (sets.length > 0) {
     getDb().run(
       `UPDATE recurring_expenses SET ${sets.join(", ")}, updated_at = datetime('now') WHERE id = ?`,

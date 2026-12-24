@@ -29,7 +29,7 @@ import { maxLength, required, useFormValidation } from "@/hooks/use-form-validat
 import { useFrequencyLabel } from "@/hooks/use-frequency-label";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { advanceRunDate, todayIso, toLocalIsoDate } from "@/lib/date";
+import { advanceRunDate, savedRun, todayIso, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { formatMileage, type Mileage, mileageAmount } from "@/lib/mileage";
@@ -226,7 +226,7 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
             };
             setRepeat(loaded);
             markRepeatSaved({ repeats: true, repeat: loaded });
-            setRun({ date: data.next_run_date, day: data.run_day });
+            setRun(savedRun(data));
             return { data: { ...data, expense_date: data.next_run_date } };
           })
         : api.getExpense(id);

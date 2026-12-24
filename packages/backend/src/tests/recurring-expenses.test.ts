@@ -16,6 +16,7 @@ import {
   getRecurringExpense,
   processRecurringExpenses,
   type RecurringExpenseData,
+  updateRecurringExpense,
 } from "../services/recurring-expense.service";
 import { createTaxDefinition, deleteTaxDefinition } from "../services/tax.service";
 import { resetEnvCache } from "../utils/env";
@@ -106,6 +107,24 @@ test("a schedule on the 31st takes the last day of a shorter month and is back o
   await on("2027-05-01");
   processRecurringExpenses();
   expect(dates()).toEqual(["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]);
+});
+
+test("weekly runs that become monthly go on from their next date, monthly ones made yearly keep the 31st", async () => {
+  const id = rent({ frequency: "weekly" });
+  await on("2027-02-14");
+  processRecurringExpenses();
+  expect(getRecurringExpense(id)).toMatchObject({ next_run_date: "2027-02-21", run_day: 31 });
+  updateRecurringExpense(id, { frequency: "monthly", next_run_date: "2027-02-21" });
+  await on("2027-04-01");
+  processRecurringExpenses();
+  expect(getRecurringExpense(id)).toMatchObject({ next_run_date: "2027-04-21", run_day: 21 });
+  expect(dates().slice(-2)).toEqual(["2027-02-21", "2027-03-21"]);
+
+  await on("2027-02-01");
+  const other = rent();
+  processRecurringExpenses();
+  expect(getRecurringExpense(other)!.next_run_date).toBe("2027-02-28");
+  expect(updateRecurringExpense(other, { frequency: "yearly" })!.run_day).toBe(31);
 });
 
 test("two ticks at once add one expense per period", async () => {
