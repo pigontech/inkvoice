@@ -9,8 +9,8 @@ const EITHER_WAY = /^[1-9]\d{0,2},\d{3}$/;
 /**
  * Reads a number as somebody types or pastes it: "6,5", "1.234,56", "1,234.56"
  * or "1 234,5". Where a comma can mean both, as in "1,234", the number format
- * of the workspace decides. A single point is always the decimal point, since
- * number fields show their value with one. NaN when there is no digit.
+ * of the workspace decides. A single point is always the decimal point. NaN when
+ * there is no digit.
  */
 export function readNumber(text: string): number {
   // Only digits and marks between them; a mark at the end has nothing to say yet.

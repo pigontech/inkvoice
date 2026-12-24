@@ -2,7 +2,7 @@ import * as React from "react"
 import { useEffect, useRef, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { readNumber } from "@/lib/read-number"
-import { cn } from "@/lib/utils"
+import { cn, decimalMark } from "@/lib/utils"
 
 interface NumberInputProps
   extends Omit<React.ComponentProps<"input">, "type" | "value" | "onChange" | "min" | "max" | "step"> {
@@ -25,13 +25,27 @@ interface NumberInputProps
   live?: boolean
 }
 
-/** What stays of the text while it is typed: digits, marks, and a minus in front where one may be. */
+/**
+ * What stays of the text while it is typed: digits, marks, and a minus in front
+ * where one may be. A whole number ends at its first mark, which stays, so that
+ * the 5 of "1.5" is not taken for a second digit.
+ */
 function sanitize(input: string, opts: { allowNegative: boolean; integer: boolean }): string {
   const minus = opts.allowNegative && /^[-\u2212]/.test(input) ? "-" : ""
-  return minus + input.replace(opts.integer ? /\D/g : /[^\d.,\s'\u2019]/g, "")
+  const rest = opts.integer ? (input.match(/\d+[.,]?/)?.[0] ?? "") : input.replace(/[^\d.,\s'\u2019]/g, "")
+  return minus + rest
 }
 
+/** The value with the decimal mark that amounts have on screen. */
 function formatForDisplay(
+  value: number | string | undefined | null,
+  decimals?: number,
+  maxDecimals?: number,
+): string {
+  return plainNumber(value, decimals, maxDecimals).replace(".", decimalMark())
+}
+
+function plainNumber(
   value: number | string | undefined | null,
   decimals?: number,
   maxDecimals?: number,
@@ -71,15 +85,12 @@ function NumberInput({
 }: NumberInputProps) {
   const isFocused = useRef(false)
   const [typing, setTyping] = useState(false)
-  const [displayValue, setDisplayValue] = useState(() =>
-    formatForDisplay(value, decimals, maxDecimals),
-  )
+  const shown = formatForDisplay(value, decimals, maxDecimals)
+  const [displayValue, setDisplayValue] = useState(shown)
 
   useEffect(() => {
-    if (!isFocused.current) {
-      setDisplayValue(formatForDisplay(value, decimals, maxDecimals))
-    }
-  }, [value, decimals, maxDecimals])
+    if (!isFocused.current) setDisplayValue(shown)
+  }, [value, shown])
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     isFocused.current = true
@@ -136,4 +147,4 @@ function NumberInput({
   )
 }
 
-export { NumberInput, formatForDisplay, isTypingNumber }
+export { NumberInput, formatForDisplay, isTypingNumber, sanitize }
