@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useTranslation } from "@/i18n";
+import { PRINT_STYLE } from "@/lib/document-frame";
 
 export function PublicLayout() {
   const { t } = useTranslation();
@@ -65,10 +66,7 @@ export function PublicLayout() {
       const doc = iframe.contentDocument || iframe.contentWindow?.document;
       if (!doc) return;
       const printHtml = html.includes("</head>")
-        ? html.replace(
-            "</head>",
-            "<style>@page { size: A4; margin: 10mm; } body { padding: 10mm; }</style></head>",
-          )
+        ? html.replace("</head>", `${PRINT_STYLE}</head>`)
         : html;
       doc.open();
       doc.write(printHtml);

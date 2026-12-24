@@ -74,6 +74,7 @@ import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
+import { PRINT_STYLE } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { isDraftNumber } from "@/lib/invoice-number";
 import { toastPayment } from "@/lib/payment-confirmation";
@@ -417,10 +418,7 @@ export default function InvoiceView({ onBack }: Props) {
       const doc = iframe.contentDocument || iframe.contentWindow?.document;
       if (!doc) return;
       const printHtml = html.includes("</head>")
-        ? html.replace(
-            "</head>",
-            "<style>@page { size: A4; margin: 5mm; } body { padding: 5mm; }</style></head>",
-          )
+        ? html.replace("</head>", `${PRINT_STYLE}</head>`)
         : html;
       doc.open();
       doc.write(printHtml);

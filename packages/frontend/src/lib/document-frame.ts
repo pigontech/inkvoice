@@ -4,6 +4,9 @@
  */
 export const DOCUMENT_SANDBOX = "allow-same-origin allow-popups allow-popups-to-escape-sandbox";
 
+/** The margins of a printed document, the same from its page in the app and from the customer's link. */
+export const PRINT_STYLE = "<style>@page { size: A4; margin: 5mm; } body { padding: 5mm; }</style>";
+
 /** Below this width a document is laid out for a phone. */
 const PHONE = 640;
 

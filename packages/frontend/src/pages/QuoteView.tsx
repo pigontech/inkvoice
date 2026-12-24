@@ -57,6 +57,7 @@ import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useTranslation } from "@/i18n";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
+import { PRINT_STYLE } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { invoiceNumberLabel } from "@/lib/invoice-number";
 import { type QuoteKind, quoteFormPath, quoteWords } from "@/lib/quote-kind";
@@ -328,10 +329,7 @@ export default function QuoteView() {
       const doc = iframe.contentDocument || iframe.contentWindow?.document;
       if (!doc) return;
       const printHtml = html.includes("</head>")
-        ? html.replace(
-            "</head>",
-            "<style>@page { size: A4; margin: 10mm; } body { padding: 10mm; }</style></head>",
-          )
+        ? html.replace("</head>", `${PRINT_STYLE}</head>`)
         : html;
       doc.open();
       doc.write(printHtml);
