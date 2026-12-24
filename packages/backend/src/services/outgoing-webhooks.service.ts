@@ -317,6 +317,13 @@ function wants(webhook: OutgoingWebhook, event_type: string): boolean {
   }
 }
 
+/** Clears the log, and sends nothing. */
+export function deleteOldDeliveries(): void {
+  getDb().run("DELETE FROM webhook_deliveries WHERE created_at < datetime('now', ?)", [
+    `-${DELIVERY_DAYS} days`,
+  ]);
+}
+
 /** The hourly job: gives up on what waits too long, clears the log and sends what is due. */
 export function tickWebhooks(): void {
   const db = getDb();
@@ -327,9 +334,7 @@ export function tickWebhooks(): void {
     [GIVE_UP_AFTER],
   );
   if (changes > 0) webhookDeliveriesTotal.inc({ status: "failed" }, changes);
-  db.run("DELETE FROM webhook_deliveries WHERE created_at < datetime('now', ?)", [
-    `-${DELIVERY_DAYS} days`,
-  ]);
+  deleteOldDeliveries();
   const waiting = db
     .query("SELECT DISTINCT webhook_id FROM webhook_deliveries WHERE status = 'pending'")
     .all() as Array<{ webhook_id: string }>;
