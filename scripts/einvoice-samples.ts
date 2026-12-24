@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 // Writes a set of German sample e-invoices (XRechnung XML, ZUGFeRD XML and
-// hybrid PDF) by driving the real API in-process against a throwaway
-// database, with the payload the invoice form sends. CI validates the output
-// with the official KoSIT validator and Mustang
+// hybrid PDF), and in folders of their own PEPPOL BIS files from several
+// countries and FatturaPA files, by driving the real API in-process against a
+// throwaway database, with the payload the invoice form sends. CI validates the
+// output with the official KoSIT validator and Mustang
 // (.github/workflows/einvoice-conformance.yml); see docs/features/e-invoicing.md
 // to run the same check locally.
 //
@@ -508,8 +509,8 @@ await emit("56-xrechnung-hash-line", await invoice(xrechnung, hashLines));
 const hashEverywhere = { ...hashTerms, ...hashNote };
 await emit("57-zugferd-hash", await invoice(zugferd, hashLines, hashEverywhere));
 
-// The formats that KoSIT and Mustang don't know, each in a folder of its own,
-// for its own validator.
+// The formats that the XRechnung configuration and Mustang don't know, each in a
+// folder of its own, for its own validator.
 async function other(profile: string, name: string, invoiceId: string) {
   mkdirSync(join(outDir, profile), { recursive: true });
   const xml = await api("GET", `/api/v1/invoices/${invoiceId}/xml/${profile}`);
@@ -674,6 +675,132 @@ if (rendererUrl) {
     await emit(`template-${slug}-sections`, await invoice(zugferd, sections, { template_id: id }));
     await emit(`template-${slug}-two-pages`, await invoice(zugferd, manyLines, { template_id: id }));
   }
+}
+
+// PEPPOL BIS Billing 3.0: first what a German business sends, then an invoice
+// inside each country that has rules of its own.
+async function peppol(name: string, invoiceId: string) {
+  const { issues } = await json("GET", `/api/v1/invoices/${invoiceId}/einvoice/check`);
+  // The validator refuses these files for a warning too.
+  const wrong = (issues as { severity: string; code: string }[]).filter(
+    (i) => i.severity === "error" || i.code.startsWith("peppol_"),
+  );
+  if (wrong.length) throw new Error(`${name}: ${wrong.map((i) => i.code).join(", ")}`);
+  await other("ubl-peppol", name, invoiceId);
+}
+const peppolGerman = {
+  ...buyer,
+  einvoice_format: "peppol",
+  einvoice_receiver_scheme: "9930",
+  einvoice_receiver_id: "DE987654321",
+};
+const peppolAustrian = {
+  ...euBuyer,
+  einvoice_format: "peppol",
+  einvoice_receiver_scheme: "9914",
+  einvoice_receiver_id: "ATU12345678",
+};
+const toGerman = await customer(peppolGerman);
+const toAustrian = await customer(peppolAustrian);
+const toAmerican = await customer({
+  name: "Example Prints Inc.",
+  email: "ap@example.com",
+  country: "US",
+  tax_id: "12-3456789",
+  address_line1: "1 Main Street",
+  city: "Springfield",
+  postal_code: "62701",
+  einvoice_format: "peppol",
+  einvoice_receiver_scheme: "0088",
+  einvoice_receiver_id: "1234567890128",
+});
+await api("PUT", "/api/v1/settings", {
+  einvoice_format: "peppol",
+  peppol_enabled: "true",
+  peppol_sender_scheme: "9930",
+  peppol_sender_id: "DE123456789",
+});
+await peppol("90-19-and-7", await invoice(toGerman, mixed, { payment_terms: "" }));
+const discounted = await invoice(toGerman, mixed, { ...discount, notes: "Vielen Dank #1, #2" });
+await peppol("91-discount", discounted);
+await peppol("92-discount-credit-note", await creditFor(discounted));
+await peppol("93-tax-inclusive", await invoice(toGerman, grossPrices, inclusive));
+await peppol("94-partly-prepaid", await prepaid(toGerman, 500));
+await peppol("95-sections", await invoice(toGerman, sections, sectionTexts));
+await peppol("96-small-prices", await invoice(toGerman, smallPrices));
+await peppol("97-zero-rated", await invoice(toGerman, zeroRated));
+await peppol("98-exempt", await invoice(toGerman, exempt));
+const reversed = await invoice(toAustrian, reverseCharge, { ...discount, notes: "Projekt Wien" });
+await peppol("99-reverse-charge", reversed);
+await peppol("100-reverse-charge-credit-note", await creditFor(reversed));
+await peppol("101-intra-eu-supply", await invoice(toAustrian, intraEuSupply, serviceDate));
+await peppol("102-export", await invoice(toAmerican, exportGoods));
+await peppol("103-not-subject", await invoice(toAmerican, notSubject));
+await peppol(
+  "104-service-period-early-payment",
+  await invoice(toGerman, standard, { ...servicePeriod, ...early }),
+);
+// § 19 UStG: a tax number, no VAT ID.
+await api("PUT", "/api/v1/settings", {
+  einvoice_kleinunternehmer: "true",
+  company_tax_id: "",
+  peppol_sender_scheme: "0088",
+  peppol_sender_id: "1234567890128",
+});
+await peppol("105-kleinunternehmer", await invoice(toGerman, smallBusiness));
+await api("PUT", "/api/v1/settings", { einvoice_kleinunternehmer: "false" });
+
+const domestic = {
+  nl: { rates: [21, 9], vat: ["NL123456789B01", "NL987654321B01"], scheme: "0106", ids: ["12345678", "87654321"], place: ["Keizersgracht 1", "1015 CJ", "Amsterdam"], iban: "NL91ABNA0417164300", currency: "EUR" },
+  be: { rates: [21, 6], vat: ["BE0123456749", "BE0202239951"], scheme: "0208", ids: ["0123456749", "0202239951"], place: ["Wetstraat 1", "1000", "Brussel"], iban: "BE68539007547034", currency: "EUR" },
+  se: { rates: [25, 12], vat: ["SE123456789701", "SE556000016701"], scheme: "0007", ids: ["1234567897", "5560000167"], place: ["Storgatan 1", "111 22", "Stockholm"], iban: "SE4550000000058398257466", currency: "SEK" },
+  dk: { rates: [25], vat: ["DK12345674", "DK87654321"], scheme: "0184", ids: ["12345674", "87654321"], place: ["Strøget 1", "1160", "København"], iban: "DK5000400440116243", currency: "DKK" },
+  no: { rates: [25, 15], vat: ["NO123456785MVA", "NO974760673MVA"], scheme: "0192", ids: ["123456785", "974760673"], place: ["Karl Johans gate 1", "0154", "Oslo"], iban: "NO9386011117947", currency: "NOK" },
+  it: { rates: [22, 10], vat: ["IT01234567890", "IT09876543210"], scheme: "0211", ids: ["IT01234567890", "IT09876543210"], place: ["Via Roma 1", "00185", "Roma"], iban: "IT60X0542811101000000123456", currency: "EUR" },
+  fr: { rates: [20, 5.5], vat: ["FR40552100554", "FR83404833048"], scheme: "0002", ids: ["552100554", "404833048"], place: ["12 rue de la Paix", "75002", "Paris"], iban: "FR7630006000011234567890189", currency: "EUR" },
+};
+let next = 106;
+for (const [key, { rates, vat, scheme, ids, place, iban, currency }] of Object.entries(domestic)) {
+  const country = key.toUpperCase();
+  const [street, postal_code, city] = place;
+  await api("PUT", "/api/v1/settings", {
+    company_name: "Example Studio",
+    company_street: street,
+    company_city: city,
+    company_postal_code: postal_code,
+    company_country: country,
+    company_tax_id: vat[0],
+    // Norway wants the company to say that it is in the business register.
+    company_tax_number: country === "NO" ? "Foretaksregisteret" : "",
+    company_iban: iban,
+    company_bic: "",
+    company_account_holder: "Example Studio",
+    peppol_sender_scheme: scheme,
+    peppol_sender_id: ids[0],
+  });
+  const to = await customer({
+    name: "Example Customer",
+    email: "accounts@example.org",
+    country,
+    tax_id: vat[1],
+    address_line1: street,
+    city,
+    postal_code,
+    einvoice_format: "peppol",
+    einvoice_receiver_scheme: scheme,
+    einvoice_receiver_id: ids[1],
+  });
+  const lines = [];
+  for (const rate of rates) {
+    const body = { name: `VAT ${country} ${rate}`, rate, category_code: "S" };
+    const tax_id = (await json("POST", "/api/v1/tax-definitions", body)).id as string;
+    const line = { description: `Work at ${rate} %`, quantity: 3, unit_price: 99.99, unit: "hour" };
+    lines.push({ ...line, tax_id, tax_rate: rate });
+  }
+  const texts = { locale: "en", currency, payment_terms: "Net 14", notes: "Thank you", ...discount };
+  const sent = await invoice(to, lines, texts);
+  await peppol(`${next++}-${key}`, sent);
+  await peppol(`${next++}-${key}-credit-note`, await creditFor(sent));
 }
 
 closeDatabase();
