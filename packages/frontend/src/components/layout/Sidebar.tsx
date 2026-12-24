@@ -357,7 +357,7 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
             <DropdownMenuTrigger
               aria-label={user?.display_name || user?.username || ""}
               className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-md p-1 text-left outline-none transition-colors hover:bg-accent",
+                "flex cursor-pointer items-center gap-2 rounded-md p-1 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
                 compact && "justify-center",
               )}
             >

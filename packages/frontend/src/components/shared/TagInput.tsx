@@ -80,7 +80,7 @@ export function TagInput({
               <button
                 type="button"
                 aria-label={t("tags.remove", { tag })}
-                className="rounded-full hover:text-foreground text-muted-foreground focus:outline-none"
+                className="rounded-full hover:text-foreground text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 onClick={(e) => {
                   e.stopPropagation();
                   onChange(value.filter((v) => v.toLowerCase() !== tag.toLowerCase()));
