@@ -21,17 +21,22 @@ interface PageHeaderProps {
   children?: ReactNode;
 }
 
-/** A page's title row: the title, the size of the list or a description, and the actions. */
+/**
+ * A page's title row: the title, the size of the list or a description, and the
+ * actions. Where they don't fit beside a whole title, they go below it.
+ */
 export function PageHeader({ title, count, description, children }: PageHeaderProps) {
   return (
-    <div className="flex min-h-8 items-center justify-between gap-3">
-      <div className="flex min-w-0 items-baseline gap-x-2.5 max-sm:flex-wrap">
+    <div className="flex min-h-8 items-center justify-between gap-x-3 gap-y-2 sm:flex-wrap">
+      <div className="flex min-w-0 grow items-baseline gap-x-2.5 max-sm:flex-wrap">
         <h1 className="text-title font-semibold sm:truncate">{title}</h1>
         {count && (
           <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
         )}
         {description && (
-          <p className="truncate text-sm text-muted-foreground max-sm:hidden">{description}</p>
+          <p className="w-0 grow truncate text-sm text-muted-foreground max-sm:hidden">
+            {description}
+          </p>
         )}
       </div>
       {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
