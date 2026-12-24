@@ -23,7 +23,7 @@ import {
   rejectQuote,
   updateQuote,
 } from "../services/quote.service";
-import { quoteOptions, quoteVersion, withOptions } from "../services/quote-options";
+import { chosenOptions, quoteOptions, quoteVersion, withOptions } from "../services/quote-options";
 import { updateSettings } from "../services/settings.service";
 import { createTaxDefinition } from "../services/tax.service";
 import { backgroundDone } from "../utils/background";
@@ -346,6 +346,26 @@ describe("the customer's page", () => {
     expect(getQuote(quote.id)).toMatchObject({ status: "accepted", total: 1200 });
   });
 
+  test("who comes second hears when the quote was accepted with other options", async () => {
+    const quote = website();
+    const link = published(quote);
+    const version = quoteVersion(quote);
+    const [hosting, training] = [idOf(quote, "Hosting"), idOf(quote, "Training")];
+    const accept = (option_ids: string[], seen = version) =>
+      call("POST", `${link}/accept`, { option_ids, version: seen });
+    expect((await accept([hosting])).status).toBe(200);
+    expect((await accept([hosting])).status).toBe(200);
+    for (const other of [
+      await accept([]),
+      await accept([training]),
+      await accept([hosting, training]),
+      await accept([hosting], "of-another-day"),
+    ]) {
+      expect(other).toMatchObject({ status: 400, json: { code: "QUOTE_CLOSED" } });
+    }
+    expect(chosenOptions(getQuote(quote.id)!)).toEqual(["Hosting"]);
+  });
+
   test("ids of another quote or of a line that is no option are refused", async () => {
     const other = website();
     const quote = website();
@@ -421,6 +441,16 @@ describe("the business", () => {
       (item) => item.resource_id === quote.id && item.action === "accepted",
     )!;
     expect(JSON.parse(entry.metadata!).chosen_options).toEqual(["Training"]);
+  });
+
+  test("has to say which options are taken, so that an older app does not leave them out", async () => {
+    const quote = website();
+    const path = `/quotes/${quote.id}/accept`;
+    const res = await call("POST", path, undefined, true);
+    expect(res).toMatchObject({ status: 400, json: { code: "QUOTE_CHOICE_NEEDED" } });
+    expect(getQuote(quote.id)!.status).toBe("draft");
+    expect((await call("POST", path, { option_ids: [] }, true)).status).toBe(200);
+    expect(getQuote(quote.id)).toMatchObject({ status: "accepted", total: 1200 });
   });
 
   test("nothing about options is said of a quote without them", async () => {

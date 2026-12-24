@@ -31,6 +31,7 @@ import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
 import { quoteAnswered } from "../services/quote-answer.service";
 import {
+  isChoiceOf,
   isOpenQuote,
   type QuoteChoice,
   quoteOptions,
@@ -400,11 +401,16 @@ const choiceSchema = z.object({
 publicRoutes.post("/quotes/:shareToken/accept", async (c) => {
   const quote = quoteService.getQuoteByShareToken(c.req.param("shareToken"));
   if (!quote) return c.json({ success: false, error: "Quote not found" }, 404);
-  if (quote.status === "accepted") return c.json({ success: true, data: { status: "accepted" } });
   if (quote.status === "expired") return c.json(QUOTE_EXPIRED, 400);
 
   // A page from before there were options sends nothing, and takes none.
   const choice = choiceSchema.parse(await c.req.json().catch(() => ({})));
+  if (quote.status === "accepted") {
+    // Pressed twice, or somebody else was first and took other options.
+    return isChoiceOf(quote, choice)
+      ? c.json({ success: true, data: { status: "accepted" } })
+      : c.json(quoteClosed("This quote was accepted with other options"), 400);
+  }
   const updated = quoteService.acceptQuote(quote.id, choice);
   if (!updated) return c.json(quoteClosed("This quote can no longer be accepted"), 400);
   quoteAnswered(updated, BY_CLIENT);

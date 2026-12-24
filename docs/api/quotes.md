@@ -214,11 +214,14 @@ POST /api/v1/quotes/:id/accept
 ```
 
 For a quote with [optional lines](#optional-lines) the body says which ones the customer takes, by the
-`id` of the line. Without a body none is taken.
+`id` of the line, or `[]` for none:
 
 ```json
 { "option_ids": ["3f2a..."] }
 ```
+
+Without `option_ids` such a quote is refused with `400` and `code: "QUOTE_CHOICE_NEEDED"`, because the
+choice can't be changed later.
 
 The totals then have what was chosen, and stay that way. An id that isn't an optional line of this
 quote is refused with `400` and `code: "QUOTE_OPTION_UNKNOWN"`. A quote of nothing but options needs one
@@ -242,9 +245,10 @@ POST /api/v1/public/quotes/:shareToken/reject   (no sign-in)
 
 What the buttons on the quote's page call. They fire the same webhooks and email
 the company address, unless `notify_on_quote_answer` is off (see
-[Settings](./settings.md#notifications-about-quotes)). After the quote's last valid day they are refused
-with `400` and `code: "QUOTE_EXPIRED"`, and once the quote can't be answered any more with
-`code: "QUOTE_CLOSED"`.
+[Settings](./settings.md#notifications-about-quotes)). A customer who accepts gets an email that
+[confirms it](../features/quotes.md#when-a-customer-answers). After the quote's last valid day they are refused
+with `400` and `code: "QUOTE_EXPIRED"`, and once the quote can't be answered any more, or was accepted
+with other options, with `code: "QUOTE_CLOSED"`.
 
 For a quote with [optional lines](#optional-lines), `GET /api/v1/public/quotes/:shareToken` returns
 `options` (each with its `id`, `description`, `quantity`, `unit` and `adds`, what it adds to the total,
@@ -257,7 +261,7 @@ answer has both:
 ```
 
 If the quote was edited in the meantime, a request with the old `version` is refused with `409` and
-`code: "QUOTE_CHANGED"`.
+`code: "QUOTE_CHANGED"`. The page sends the `version` for every quote.
 
 ## Reminders Sent
 

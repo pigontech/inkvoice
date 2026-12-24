@@ -92,6 +92,10 @@ const optionIds = (quote: QuoteWithItems) =>
 export const isWithoutChoice = (quote: QuoteWithItems) =>
   optionIds(quote).length > 0 && !quote.items.some(isCounted);
 
+/** Whether a quote is open and has options, of which somebody still has to say which are taken. */
+export const needsChoice = (quote: QuoteWithItems | null) =>
+  !!quote && isOpenQuote(quote) && optionIds(quote).length > 0;
+
 /** What a quote comes to with every option, or null when there is nothing (more) to choose. */
 export function totalWithOptions(quote: QuoteWithItems): number | null {
   const ids = optionIds(quote);
@@ -149,6 +153,14 @@ export function withChoice(quote: QuoteWithItems, choice: QuoteChoice): QuoteWit
     );
   }
   return options.length > 0 ? withOptions(quote, chosen) : quote;
+}
+
+/** Whether an accepted quote was accepted as it was seen, with exactly these options. */
+export function isChoiceOf(quote: QuoteWithItems, { option_ids, version }: QuoteChoice): boolean {
+  if (version && version !== quoteVersion(quote)) return false;
+  const taken = quote.items.filter((item) => item.is_selected).map((item) => item.id);
+  const chosen = new Set(option_ids ?? []);
+  return chosen.size === taken.length && taken.every((id) => chosen.has(id));
 }
 
 /** The same for good: a quote that is only options needs one of them. */

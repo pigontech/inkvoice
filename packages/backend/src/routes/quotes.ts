@@ -13,6 +13,7 @@ import type { PaidBy } from "../services/invoice-paid";
 import { bccForSend, oneLine } from "../services/invoice-send.service";
 import * as quoteService from "../services/quote.service";
 import { quoteAnswered } from "../services/quote-answer.service";
+import { needsChoice } from "../services/quote-options";
 import { listQuoteReminders } from "../services/quote-reminder.service";
 import {
   quoteEmail,
@@ -276,11 +277,22 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
   return c.json({ success: true, data: updated });
 });
 
+const CHOICE_NEEDED = {
+  success: false,
+  error:
+    "This quote has optional lines. Accept it in the browser, where you can say which ones the customer takes.",
+  code: "QUOTE_CHOICE_NEEDED",
+};
+
 // The options the customer chose, when the business accepts in their name.
 const acceptSchema = z.object({ option_ids: z.array(z.string().max(64)).max(500).optional() });
 
 quotes.post("/:id/accept", requirePermission("invoices", "update"), async (c) => {
   const choice = acceptSchema.parse(await c.req.json().catch(() => ({})));
+  // The choice can't be changed later, so an app that knows no options must not leave them all out.
+  if (!choice.option_ids && needsChoice(quoteService.getQuote(c.req.param("id")))) {
+    return c.json(CHOICE_NEEDED, 400);
+  }
   const quote = quoteService.acceptQuote(c.req.param("id"), choice);
   if (!quote) {
     return c.json({ success: false, error: "Quote not found or cannot be accepted" }, 400);

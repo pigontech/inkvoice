@@ -49,8 +49,8 @@ of a website. Headings, texts and subtotals can't be optional.
   say what it comes to with all of them. Emails and the list of quotes have the total without options.
 - **On the quote's page** the customer sees the options under the document, each with what it adds to
   the total, tax included. Nothing is ticked beforehand. With every tick the total and the document
-  change, and **Accept quote** takes what is ticked. If you change the quote while the page is open,
-  the customer is asked to look at the new version first.
+  change, and accepting takes what is ticked. If you change the quote while the page is open, the
+  customer is asked to look at the new version first.
 - **When you accept a quote in Inkvoice** for the customer, the dialog asks which options they take.
   **Convert to invoice** asks the same when nobody has accepted the quote yet.
 - **After that** the choice stays. The quote still lists every option and says which ones were
@@ -93,6 +93,20 @@ again up to two more times on that day.
 addresses, and those that failed with the reason. Deleting a rule removes its entries from the list.
 
 ## When a Customer Answers
+
+**Accept quote** on the quote's page opens a last look: the lines, the options that were chosen and the
+total with tax. Only the button under it accepts the quote. It says that accepting means an
+obligation to pay, unless the total is zero.
+
+When a customer accepts on the page, they get an email that confirms the quote, the options they chose
+and the total. It is in the language of the quote and has the quote with it as a PDF, if a
+[PDF renderer](/guide/configuration#pdf-attachments) is set up. It goes to the addresses you sent the quote to,
+or to the customer's main address. Without email set up, or without an address, nothing goes out:
+send the accepted quote yourself. The bell, and the email you get, tell you when that is so.
+
+**Selling to consumers:** Inkvoice shows the total with tax and names the obligation to pay on the last
+button. What your customers have to be told beyond that, such as who you are, delivery times and the
+right of withdrawal, depends on your country and on what you sell. Put it in the quote's notes.
 
 When a customer accepts or rejects a quote on its page, the bell in the header shows it and opens the
 quote, and an email goes to your company address. Turn that email off under
