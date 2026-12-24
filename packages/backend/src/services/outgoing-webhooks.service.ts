@@ -9,6 +9,7 @@
 import crypto from "node:crypto";
 import { getCurrentTenantId, getDb } from "../database/connection";
 import { webhookDeliveriesTotal } from "../middleware/metrics";
+import { HttpError } from "../utils/http-error";
 import { logger } from "../utils/logger";
 import { publicFetchError, readBody, safeFetch } from "../utils/safe-fetch";
 import { withCustomFields } from "./custom-fields.service";
@@ -26,6 +27,9 @@ const RETRY_AFTER_SECONDS = [30, 5 * 60, 60 * 60, 6 * 60 * 60, 24 * 60 * 60];
 
 /** Later than any attempt is due: what still waits then was held up by a switch or an outage. */
 const GIVE_UP_AFTER = "-2 days";
+
+/** An event goes to all of them at once, each to an address somebody typed in. */
+const MAX_WEBHOOKS = 50;
 
 /** What is due later than this is sent by the hourly tick. */
 const TIMER_SECONDS = 60 * 60;
@@ -83,6 +87,11 @@ export function createWebhook(data: {
   is_active?: boolean;
 }): OutgoingWebhook & { secret: string } {
   const db = getDb();
+  const { n } = db.query("SELECT COUNT(*) AS n FROM outgoing_webhooks").get() as { n: number };
+  if (n >= MAX_WEBHOOKS) {
+    const message = `There can be up to ${MAX_WEBHOOKS} webhooks. Delete one you no longer need first.`;
+    throw new HttpError(409, message, undefined, "TOO_MANY_WEBHOOKS", { limit: MAX_WEBHOOKS });
+  }
   const id = crypto.randomBytes(16).toString("hex");
   const secret = newSecret();
   db.run(

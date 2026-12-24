@@ -2030,6 +2030,7 @@
     "created": "Webhook erstellt",
     "updated": "Webhook aktualisiert",
     "deleted": "Webhook gelöscht",
+    "too_many": "Es sind bis zu {{limit}} Webhooks möglich. Löschen Sie zuerst einen, den Sie nicht mehr brauchen.",
     "delivery_retried": "Zustellung wiederholt",
     "retry": "Zustellung wiederholen",
     "send_test": "Test senden",

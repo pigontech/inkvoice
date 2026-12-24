@@ -2030,6 +2030,7 @@
     "created": "Webhook oluşturuldu",
     "updated": "Webhook güncellendi",
     "deleted": "Webhook silindi",
+    "too_many": "En fazla {{limit}} webhook olabilir. Önce artık gerekmeyen birini silin.",
     "delivery_retried": "Teslimat yeniden denendi",
     "retry": "Teslimatı yeniden dene",
     "send_test": "Test gönder",

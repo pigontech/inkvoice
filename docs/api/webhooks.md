@@ -148,7 +148,7 @@ For owners and Admins, with the token rules of the
 | --- | --- | --- |
 | `GET` | `/api/v1/outgoing-webhooks/events` | The events there are |
 | `GET` | `/api/v1/outgoing-webhooks` | All webhooks, without their secrets |
-| `POST` | `/api/v1/outgoing-webhooks` | Adds one from `name`, `url`, `events` and, if you like, `preset` (`generic` or `slack`) and `is_active`. The answer holds its `secret` |
+| `POST` | `/api/v1/outgoing-webhooks` | Adds one from `name`, `url`, `events` and, if you like, `preset` (`generic` or `slack`) and `is_active`. The answer holds its `secret`. There can be up to 50, one more is refused with `409` and the code `TOO_MANY_WEBHOOKS` |
 | `PUT` | `/api/v1/outgoing-webhooks/:id` | Changes the fields you send |
 | `POST` | `/api/v1/outgoing-webhooks/:id/secret` | Makes a new `secret` and returns it |
 | `POST` | `/api/v1/outgoing-webhooks/:id/test` | Sends a test event and returns the delivery |

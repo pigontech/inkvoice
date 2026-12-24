@@ -41,6 +41,8 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("custom_fields.in_use");
       case "TOO_MANY_FIELDS":
         return t("custom_fields.too_many", { limit: (err.data as { limit: number }).limit });
+      case "TOO_MANY_WEBHOOKS":
+        return t("webhooks.too_many", { limit: (err.data as { limit: number }).limit });
       case "CUSTOMER_IN_USE":
         return t(`customers.in_use.${(err.data as { by: string }).by}`);
       case "CREDIT_NOTE":

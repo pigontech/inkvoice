@@ -8,8 +8,10 @@ import { seed } from "../database/seed";
 import { markOverdueInvoices } from "../services/invoice.service";
 import {
   createWebhook,
+  deleteWebhook,
   dispatchEvent,
   listDeliveries,
+  listWebhooks,
   retryDelivery,
 } from "../services/outgoing-webhooks.service";
 import { runScheduledTasks } from "../services/scheduler";
@@ -102,6 +104,39 @@ describe("outgoing webhook CRUD", () => {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     expect(del.status).toBe(200);
+  });
+
+  test("up to 50, and those that are there go on", async () => {
+    const add = () =>
+      app.request("/api/v1/outgoing-webhooks", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "One",
+          url: "https://example.com/h",
+          events: ["invoice.paid"],
+        }),
+      });
+    for (let i = listWebhooks().length; i < 50; i++) expect((await add()).status).toBe(201);
+    const refused = await add();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: "TOO_MANY_WEBHOOKS", data: { limit: 50 } });
+    // From before there was a limit.
+    getDb().run(
+      "INSERT INTO outgoing_webhooks (id, name, url, events) VALUES ('old', 'Old', 'https://example.com/h', '[]')",
+    );
+    const ids = listWebhooks().map((webhook) => webhook.id);
+    expect(ids).toHaveLength(51);
+    const rename = await app.request("/api/v1/outgoing-webhooks/old", {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Still here" }),
+    });
+    expect(rename.status).toBe(200);
+    expect((await add()).status).toBe(409);
+    for (const id of ids) deleteWebhook(id);
+    expect((await add()).status).toBe(201);
+    deleteWebhook(listWebhooks()[0].id);
   });
 
   test("rejects events outside the supported set", async () => {
