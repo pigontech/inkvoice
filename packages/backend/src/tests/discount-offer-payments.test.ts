@@ -102,7 +102,7 @@ function invoice(discount: object = { cash_discount_value: 2 }) {
 }
 const expire = (id: string) =>
   getDb().run("UPDATE invoices SET discount_offer_until = ? WHERE id = ?", [
-    addDays(TODAY, -1),
+    addDays(TODAY, -2),
     id,
   ]);
 const credit = (id: string, amount: number) =>
