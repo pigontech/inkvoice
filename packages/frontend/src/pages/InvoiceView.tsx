@@ -73,6 +73,7 @@ import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
+import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { isDraftNumber } from "@/lib/invoice-number";
 import { toastPayment } from "@/lib/payment-confirmation";
@@ -1209,7 +1210,7 @@ export default function InvoiceView({ onBack }: Props) {
             </div>
           ) : (
             <iframe
-              sandbox="allow-same-origin"
+              sandbox={DOCUMENT_SANDBOX}
               srcDoc={previewHtml.replace("</head>", "<style>body{padding:40px}</style></head>")}
               className="w-full h-full border-0 rounded"
               title={t("invoices.preview")}

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { AcceptQuoteDialog } from "@/components/quotes/AcceptQuoteDialog";
 import { OptionList, type QuoteOption } from "@/components/quotes/OptionList";
 import { useTranslation } from "@/i18n";
+import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import { isItem } from "@/lib/line-kinds";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
@@ -194,7 +195,7 @@ export default function PublicQuote() {
   return (
     <div>
       <iframe
-        sandbox="allow-same-origin"
+        sandbox={DOCUMENT_SANDBOX}
         srcDoc={page.html}
         className="w-full border-0"
         style={{ minHeight: "900px" }}

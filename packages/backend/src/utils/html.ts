@@ -48,7 +48,8 @@ export const RENDERED_DOCUMENT_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:";
 
 export function withDocumentCsp(html: string): string {
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${RENDERED_DOCUMENT_CSP}">`;
+  // A link in the notes opens a tab of its own, not inside the frame that shows the paper.
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${RENDERED_DOCUMENT_CSP}"><base target="_blank">`;
   // Straight after the doctype (so the page stays in standards mode) and
   // before anything the template wrote, so nothing it contains runs first.
   const doctype = html.match(/^\s*<!doctype[^>]*>/i);

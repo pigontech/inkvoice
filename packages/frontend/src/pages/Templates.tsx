@@ -44,6 +44,7 @@ import { Input } from "@/components/ui/input";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { createT, type TFunction, useTranslation } from "@/i18n";
+import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { cn } from "@/lib/utils";
 
@@ -139,7 +140,7 @@ function TemplateThumbnail({ templateId }: { templateId: string }) {
             title={t("templates.thumbnail_title")}
             aria-hidden="true"
             tabIndex={-1}
-            sandbox="allow-same-origin"
+            sandbox={DOCUMENT_SANDBOX}
             className="pointer-events-none absolute top-0 left-0 border-0"
             style={{
               width: `${A4_WIDTH}px`,
@@ -778,7 +779,7 @@ function LivePreviewIframe({ html, title, fit }: { html: string; title: string; 
             ref={iframeRef}
             srcDoc={srcDoc}
             title={title}
-            sandbox="allow-same-origin"
+            sandbox={DOCUMENT_SANDBOX}
             onLoad={handleLoad}
             className="absolute top-0 left-0 origin-top-left border-0 bg-white"
             style={{ width: A4_WIDTH, height: docHeight, transform: `scale(${scale})` }}
@@ -790,7 +791,7 @@ function LivePreviewIframe({ html, title, fit }: { html: string; title: string; 
           srcDoc={srcDoc}
           className="h-full w-full bg-white"
           title={title}
-          sandbox="allow-same-origin"
+          sandbox={DOCUMENT_SANDBOX}
           onLoad={handleLoad}
         />
       )}

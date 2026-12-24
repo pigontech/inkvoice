@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
+import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import type { CustomerFile } from "@/lib/invoice-files";
 import { type DiscountOffer, payProblem } from "@/lib/portal-payment";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -168,7 +169,7 @@ export default function PublicInvoice() {
         </div>
       )}
       <iframe
-        sandbox="allow-same-origin"
+        sandbox={DOCUMENT_SANDBOX}
         srcDoc={html}
         className="w-full border-0"
         style={{ minHeight: "900px" }}

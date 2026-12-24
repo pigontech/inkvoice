@@ -2,6 +2,7 @@ import { FileText, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { useTranslation } from "@/i18n";
+import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import { cn } from "@/lib/utils";
 
 /** A4 width in CSS pixels; the template is laid out at this width and scaled to fit. */
@@ -116,7 +117,7 @@ export function InvoicePreviewPanel({
           frames.map((frame) => (
             <iframe
               key={frame.key}
-              sandbox="allow-same-origin"
+              sandbox={DOCUMENT_SANDBOX}
               srcDoc={frame.html}
               title={t("invoice_form.preview")}
               tabIndex={-1}

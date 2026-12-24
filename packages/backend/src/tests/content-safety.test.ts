@@ -186,6 +186,10 @@ describe("rendered documents", () => {
     expect(html).toContain("default-src 'none'");
   });
 
+  test("a link in the document leaves the frame that shows it", () => {
+    expect(withDocumentCsp("<p>x</p>")).toEndWith('<base target="_blank"><p>x</p>');
+  });
+
   test("an invoice preview has the CSP in the document, not only in the header", async () => {
     const customer = await app.request("/api/v1/customers", {
       method: "POST",

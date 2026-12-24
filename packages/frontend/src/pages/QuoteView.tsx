@@ -54,6 +54,7 @@ import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useTranslation } from "@/i18n";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
+import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { invoiceNumberLabel } from "@/lib/invoice-number";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
@@ -952,7 +953,7 @@ export default function QuoteView() {
             </div>
           ) : (
             <iframe
-              sandbox="allow-same-origin"
+              sandbox={DOCUMENT_SANDBOX}
               srcDoc={previewHtml.replace("</head>", "<style>body{padding:40px}</style></head>")}
               className="w-full h-full border-0 rounded"
               title={t("invoices.preview")}
