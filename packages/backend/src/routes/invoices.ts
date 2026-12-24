@@ -493,7 +493,7 @@ invoices.post("/import", requirePermission("invoices", "create"), async (c) => {
         would_create: plan.invoices.length,
         new_customers: plan.new_customers,
         skipped_existing: plan.skipped_existing.length,
-        written_off: plan.invoices.filter((i) => i.written_off).map((i) => i.invoice_number),
+        written_off: plan.invoices.filter((i) => i.written_off_at).map((i) => i.invoice_number),
         paid_amount_unknown: plan.paid_amount_unknown,
         errors: plan.errors,
         first_preview: plan.invoices.slice(0, 3).map((i) => ({

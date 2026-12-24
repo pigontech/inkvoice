@@ -5,6 +5,7 @@ import { cellAt } from "../utils/csv-parser";
 import { detectDateOrder, parseAmount, parseDate } from "../utils/csv-values";
 import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
+import { latestToday } from "../utils/date";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
 import { type FieldColumn, fieldReader, suggestFieldColumns } from "./custom-field-csv";
 import * as customerService from "./customer.service";
@@ -89,8 +90,8 @@ export interface PlannedInvoice {
   total: number;
   amount_paid: number;
   paid_date: string | null;
-  /** The other app closed it without the money: the open rest is a bad debt. */
-  written_off: boolean;
+  /** The day of the write-off when the other app closed it without the money: the open rest is a bad debt. */
+  written_off_at: string | null;
 }
 
 interface Discount {
@@ -534,6 +535,16 @@ export function planInvoiceImport(
       } else amountPaid = paidAmount;
     }
 
+    // Nothing is open any more, and it was not all paid.
+    const writtenOff =
+      balance === 0 &&
+      paidAmount !== null &&
+      (status === "sent" || status === "partially_paid") &&
+      invoiceTotal > 0;
+    const paidDate = parseDate(head.paid_date, order);
+    // A deposit can be older than the invoice, a write-off can't. Nor can it be in the future.
+    const writeOffDate = paidDate && paidDate > issueDate ? paidDate : issueDate;
+
     const exists = !!customerByName.get(customer);
     if (!exists) newCustomers.add(customer.toLowerCase());
     invoices.push({
@@ -552,13 +563,8 @@ export function planInvoiceImport(
       discount: best.way.discount,
       total: invoiceTotal,
       amount_paid: round2(amountPaid),
-      paid_date: parseDate(head.paid_date, order),
-      // Nothing is open any more, and it was not all paid.
-      written_off:
-        balance === 0 &&
-        paidAmount !== null &&
-        (status === "sent" || status === "partially_paid") &&
-        invoiceTotal > 0,
+      paid_date: paidDate,
+      written_off_at: writtenOff && writeOffDate <= latestToday() ? writeOffDate : null,
     });
   }
 
@@ -595,10 +601,11 @@ export function runInvoiceImport(plan: ImportPlan): {
   );
 
   for (const inv of plan.invoices) {
+    const key = inv.customer_name.toLowerCase();
+    let customerId = customerIds.get(key);
+    let isNew = false;
     try {
       db.transaction(() => {
-        const key = inv.customer_name.toLowerCase();
-        let customerId = customerIds.get(key);
         if (!customerId) {
           const found = findCustomer.get(inv.customer_name) as { id: string } | null;
           if (found) customerId = found.id;
@@ -608,9 +615,8 @@ export function runInvoiceImport(plan: ImportPlan): {
               email: inv.customer_email ?? undefined,
               currency: inv.currency ?? undefined,
             }).id;
-            customersCreated++;
+            isNew = true;
           }
-          customerIds.set(key, customerId);
         }
 
         const invoice = invoiceService.createInvoice({
@@ -648,12 +654,19 @@ export function runInvoiceImport(plan: ImportPlan): {
           if (!paid.success) throw new Error(paid.error);
         }
         if (inv.status === "void") markImported.run("voided", invoice.id);
-        if (inv.written_off) {
-          const date = inv.paid_date ?? inv.issue_date;
-          writeOffInvoice(invoice.id, { kind: "bad_debt", date, note: "Imported" }, BY_SYSTEM);
+        // An amount in a currency without cents may leave nothing open.
+        if (inv.written_off_at && invoiceService.getInvoice(invoice.id)!.open_amount > 0) {
+          writeOffInvoice(
+            invoice.id,
+            { kind: "bad_debt", date: inv.written_off_at, note: "Imported" },
+            BY_SYSTEM,
+          );
         }
         invoiceService.markImportedOverdue(invoice.id);
       })();
+      // Only now: with a row that fails, the customer it created is gone too.
+      if (customerId) customerIds.set(key, customerId);
+      if (isNew) customersCreated++;
       created++;
     } catch (err) {
       errors.push({

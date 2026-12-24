@@ -470,3 +470,81 @@ describe("import with line items", () => {
     expect(invoiceByNumber("M-2")).not.toBeNull();
   });
 });
+
+describe("invoices that the other app closed without the money", () => {
+  const HEADERS =
+    "invoice_number,customer_name,issue_date,due_date,paid_date,status,currency,description,quantity,unit_price,total,amount_paid,balance";
+  const customers = (name: string) =>
+    (
+      getDb().query("SELECT COUNT(*) AS n FROM customers WHERE name = ?").get(name) as {
+        n: number;
+      }
+    ).n;
+
+  test("a deposit before the invoice date writes the rest off on the invoice date", async () => {
+    const csv = [
+      HEADERS,
+      "W-1,Alpha,2026-03-10,2026-04-10,2026-03-01,sent,EUR,Work,1,100,100,40,0",
+      "W-2,Alpha,2026-05-10,2026-06-10,,sent,EUR,Work,1,200,200,0,200",
+      "W-3,Alpha,2026-06-10,2026-07-10,,paid,EUR,Work,1,300,300,300,0",
+    ].join("\n");
+    const dry = await importCsv(csv, true);
+    expect(dry.body.data).toMatchObject({
+      would_create: 3,
+      new_customers: 1,
+      written_off: ["W-1"],
+    });
+    const { body } = await importCsv(csv, false);
+    expect(body.data).toMatchObject({ created: 3, customers_created: 1, failed: 0, errors: [] });
+    const first = invoiceByNumber("W-1")!;
+    expect(first).toMatchObject({
+      status: "written_off",
+      written_off_at: "2026-03-10",
+      written_off_amount: 60,
+    });
+    expect(
+      getDb().query("SELECT payment_date FROM payments WHERE invoice_id = ?").get(first.id),
+    ).toEqual({ payment_date: "2026-03-01" });
+    expect(invoiceByNumber("W-2")).toMatchObject({ customer_name: "Alpha", status: "overdue" });
+    expect(invoiceByNumber("W-3")).toMatchObject({ customer_name: "Alpha", status: "paid" });
+    expect(customers("Alpha")).toBe(1);
+  });
+
+  test("a write-off in the future or of nothing is left out, and the invoice comes in", async () => {
+    const csv = [
+      HEADERS,
+      "W-4,Beta,2099-03-10,2099-04-10,,sent,EUR,Work,1,100,100,40,0",
+      "W-5,Beta,2026-03-10,2026-04-10,2099-03-01,sent,EUR,Work,1,100,100,0,0",
+      "W-6,Beta,2026-03-10,2026-04-10,,sent,JPY,Work,1,100.3,100.3,100,0",
+    ].join("\n");
+    const dry = await importCsv(csv, true);
+    expect(dry.body.data).toMatchObject({ would_create: 3, written_off: ["W-6"] });
+    const { body } = await importCsv(csv, false);
+    expect(body.data).toMatchObject({ created: 3, failed: 0 });
+    expect(invoiceByNumber("W-4")).toMatchObject({ status: "partially_paid", amount_paid: 40 });
+    expect(invoiceByNumber("W-5")).toMatchObject({ status: "overdue", written_off_at: null });
+    expect(invoiceByNumber("W-6")).toMatchObject({ status: "paid", written_off_at: null });
+  });
+
+  test("an invoice that fails leaves the others of its new customer alone", async () => {
+    getDb().run(
+      `CREATE TRIGGER refuse_invoice BEFORE INSERT ON invoices WHEN NEW.invoice_number = 'F-1'
+       BEGIN SELECT RAISE(ABORT, 'refused'); END`,
+    );
+    const csv = [
+      HEADERS,
+      "F-1,Gamma,2026-03-10,,,sent,EUR,Work,1,100,100,0,100",
+      "F-2,Gamma,2026-03-11,,,sent,EUR,Work,1,200,200,0,200",
+      "F-3,gamma,2026-03-12,,,sent,EUR,Work,1,300,300,0,300",
+    ].join("\n");
+    const { body } = await importCsv(csv, false);
+    getDb().run("DROP TRIGGER refuse_invoice");
+    expect(body.data).toMatchObject({
+      created: 2,
+      customers_created: 1,
+      errors: [{ row: 2, reason: "F-1: refused" }],
+    });
+    expect(invoiceByNumber("F-2")!.customer_id).toBe(invoiceByNumber("F-3")!.customer_id);
+    expect(customers("Gamma")).toBe(1);
+  });
+});
