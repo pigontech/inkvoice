@@ -164,9 +164,6 @@ export default function PublicQuote() {
       if (res.ok && data?.success) {
         const answer = data.data?.status || (decision === "accept" ? "accepted" : "rejected");
         setPage({ ...page, status: answer });
-        toast.success(
-          decision === "accept" ? t("public.quote_accepted") : t("public.quote_rejected"),
-        );
         // The document says what was taken now.
         if (options.length > 0) await load();
       } else if (data?.code === "QUOTE_EXPIRED") {
@@ -284,12 +281,12 @@ export default function PublicQuote() {
         </div>
       )}
       {status === "accepted" && (
-        <div className="flex justify-center py-6">
+        <div className="flex justify-center py-6" role="status">
           <p className="text-success font-semibold text-lg">{t("public.quote_accepted")}</p>
         </div>
       )}
       {status === "rejected" && (
-        <div className="flex justify-center py-6">
+        <div className="flex justify-center py-6" role="status">
           <p className="text-muted-foreground font-semibold text-lg">
             {t("public.quote_rejected")}
           </p>
