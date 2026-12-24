@@ -106,6 +106,11 @@ const NAMES: Record<string, string | [string, string]> = {
   statement_auto_filter: "statements.auto_title",
   stripe_enabled: "settings.stripe_title",
   stripe_sepa_enabled: "settings.stripe_title",
+  card_fee_enabled: "card_fee.title",
+  card_fee_percent: "card_fee.title",
+  card_fee_confirmed_at: "card_fee.title",
+  card_fee_confirmed_by: "card_fee.title",
+  card_fee_confirmed_country: "card_fee.title",
   paypal_enabled: "settings.paypal_title",
   plugin_catalog_url: "plugins.title",
 };

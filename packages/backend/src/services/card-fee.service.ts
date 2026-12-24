@@ -9,6 +9,7 @@ import {
   type Place,
 } from "../utils/card-fee-places";
 import { companyBankText } from "../utils/company-details";
+import { HttpError } from "../utils/http-error";
 import { toPay } from "./discount-offer";
 import { getEnabledGateways } from "./payment-gateways/registry";
 import { getAllSettings, getSetting } from "./settings.service";
@@ -86,18 +87,34 @@ export function confirmCardFee(
   before: Record<string, string>,
   after: Record<string, string>,
   confirmedBy: string | null,
-): Record<string, string> | { error: string } {
+): Record<string, string> {
   if (!["true", "false", "", undefined].includes(after.card_fee_enabled)) {
-    return { error: 'Setting "card_fee_enabled" must be "true" or "false"' };
+    throw new HttpError(400, 'Setting "card_fee_enabled" must be "true" or "false"');
   }
   if (after.card_fee_enabled !== "true") return {};
   const { has_key, limit, problem } = cardFeeStatus(after);
-  if (!has_key) return { error: "A card fee needs STRIPE_PUBLISHABLE_KEY" };
-  if (limit === null) return { error: "A card fee is not available where your business is" };
-  if (problem) return { error: "A card fee needs the name of your business" };
+  if (!has_key || limit === null || problem) {
+    const why = !has_key
+      ? "it needs STRIPE_PUBLISHABLE_KEY"
+      : limit === null
+        ? "the law where your business is does not allow it, or its state is missing"
+        : "it needs the name of your business";
+    throw new HttpError(
+      400,
+      `A card fee can't be switched on: ${why}`,
+      undefined,
+      "CARD_FEE_UNAVAILABLE",
+    );
+  }
   const percent = readPercent(after.card_fee_percent);
   if (percent === null || percent > limit) {
-    return { error: `Setting "card_fee_percent" must be a number above 0 and up to ${limit}` };
+    throw new HttpError(
+      400,
+      `Setting "card_fee_percent" must be a number above 0 and up to ${limit}`,
+      undefined,
+      "CARD_FEE_PERCENT",
+      { limit },
+    );
   }
   const confirmed =
     before.card_fee_enabled === "true" &&
@@ -105,7 +122,12 @@ export function confirmCardFee(
     percent <= (readPercent(before.card_fee_percent) ?? 0);
   if (confirmed) return {};
   if (confirmedBy === null) {
-    return { error: 'Send "card_fee_confirm": "true" to confirm that the card fee is allowed' };
+    throw new HttpError(
+      400,
+      'Send "card_fee_confirm": "true" to confirm that the card fee is allowed',
+      undefined,
+      "CARD_FEE_CONFIRM",
+    );
   }
   return {
     card_fee_confirmed_at: new Date().toISOString(),

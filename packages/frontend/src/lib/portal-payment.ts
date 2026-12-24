@@ -80,6 +80,10 @@ const PAY_PROBLEMS: Record<string, string> = {
   NOTHING_DUE: "public.nothing_due",
   PAYMENT_PROCESSING: "public.payment_processing",
   PAYMENT_UNAVAILABLE: "public.payment_unavailable",
+  // The card form that a card fee needs.
+  CARD_DECLINED: "public.card_declined",
+  AMOUNT_CHANGED: "public.amount_changed",
+  PAYMENT_UNCONFIRMED: "public.payment_unconfirmed",
 };
 
 /** The text that says why an online payment could not start, by the server's code. */

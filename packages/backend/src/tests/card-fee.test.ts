@@ -778,7 +778,7 @@ describe("the settings", () => {
   test("nobody switches it on without confirming it, and who did is kept", async () => {
     off();
     const on = { card_fee_enabled: "true", card_fee_percent: "2.5" };
-    expect((await save(on)).error).toContain("card_fee_confirm");
+    expect(await save(on)).toMatchObject({ status: 400, code: "CARD_FEE_CONFIRM" });
     expect(isCardFeeOn()).toBe(false);
     const made = await save({ ...on, card_fee_confirm: "true", card_fee_confirmed_by: "someone" });
     expect(made.data).toMatchObject({
@@ -809,10 +809,17 @@ describe("the settings", () => {
     off();
     const on = { card_fee_enabled: "true", card_fee_confirm: "true" };
     for (const card_fee_percent of ["3.01", "0", "", "-1", "2,9", "abc", "2.999"]) {
-      expect((await save({ ...on, card_fee_percent })).status).toBe(400);
+      expect(await save({ ...on, card_fee_percent })).toMatchObject({
+        status: 400,
+        code: "CARD_FEE_PERCENT",
+        data: { limit: 3 },
+      });
     }
     for (const company_state of ["", "TX", "California", "nowhere"]) {
-      expect((await save({ ...on, card_fee_percent: "1", company_state })).status).toBe(400);
+      expect(await save({ ...on, card_fee_percent: "1", company_state })).toMatchObject({
+        status: 400,
+        code: "CARD_FEE_UNAVAILABLE",
+      });
     }
     expect((await save({ ...on, card_fee_percent: "1", company_name: "" })).status).toBe(400);
     expect((await save({ ...on, card_fee_percent: "3" })).status).toBe(200);

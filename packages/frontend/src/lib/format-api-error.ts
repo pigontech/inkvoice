@@ -1,5 +1,6 @@
 import { ApiError } from "@/api/client";
 import type { TFunction } from "@/i18n";
+import { formatFeePercent } from "@/lib/card-fee";
 import { formatCurrency } from "@/lib/utils";
 
 /** What can still be credited on an invoice that has credit notes, and what to do for more. */
@@ -64,6 +65,14 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("group_payment.in_trash", {
           number: (err.data as { invoice_number: string }).invoice_number,
         });
+      case "CARD_FEE_UNAVAILABLE":
+        return t("card_fee.error_unavailable");
+      case "CARD_FEE_PERCENT":
+        return t("card_fee.error_percent", {
+          limit: formatFeePercent((err.data as { limit: number }).limit),
+        });
+      case "CARD_FEE_CONFIRM":
+        return t("card_fee.error_confirm");
       case "PAYLOAD_TOO_LARGE":
         return t("common.error_request_too_large");
       case "INTERNAL_ERROR":

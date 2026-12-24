@@ -42,7 +42,7 @@ import { DisputedBadge, invoiceStatusKey } from "@/components/invoices/InvoiceSt
 import { LinesTable } from "@/components/invoices/LinesTable";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
-import { RefundDialog } from "@/components/invoices/RefundDialog";
+import { CardFeeRefund, RefundDialog } from "@/components/invoices/RefundDialog";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { TransmissionPanel } from "@/components/invoices/TransmissionPanel";
 import { WriteOffDialog } from "@/components/invoices/WriteOffDialog";
@@ -812,8 +812,8 @@ export default function InvoiceView({ onBack }: Props) {
       {/* Credit Note Banner */}
       {invoice.type === "credit_note" && (
         <div className="flex items-center gap-2 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm">
-          <ReceiptText className="h-4 w-4 text-warning" />
-          <span>
+          <ReceiptText className="h-4 w-4 shrink-0 text-warning" />
+          <div>
             {invoice.reference_invoice_number ? (
               <>
                 {t("invoices.credit_note_for")}{" "}
@@ -827,7 +827,8 @@ export default function InvoiceView({ onBack }: Props) {
             ) : (
               t("invoices.credit_note_without_invoice")
             )}
-          </span>
+            <CardFeeRefund refund={invoice.card_fee_refund} currency={invoice.currency} />
+          </div>
         </div>
       )}
 

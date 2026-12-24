@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { DocumentFrame } from "@/components/DocumentFrame";
+import { CardFeesPaid } from "@/components/invoices/CardFeeLines";
+import { CardFeePayment } from "@/components/invoices/CardFeePayment";
 import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
+import type { CardFeeNotice } from "@/lib/card-fee";
 import type { CustomerFile } from "@/lib/invoice-files";
 import { type DiscountOffer, payProblem } from "@/lib/portal-payment";
 import { formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
@@ -21,6 +24,9 @@ export default function PublicInvoice() {
   const [companyName, setCompanyName] = useState("");
   const [saveCard, setSaveCard] = useState(false);
   const [sepaOffered, setSepaOffered] = useState(false);
+  const [cardFee, setCardFee] = useState<CardFeeNotice | null>(null);
+  // Counts up to read the invoice again.
+  const [version, setVersion] = useState(0);
   const [files, setFiles] = useState<CustomerFile[]>([]);
   // The header above the page names the document too.
   const setIsCreditNote = useOutletContext<((yes: boolean) => void) | undefined>();
@@ -50,6 +56,7 @@ export default function PublicInvoice() {
             setInvoiceData(jsonData.data.invoice);
             setCompanyName(jsonData.data.settings?.company_name || "");
             setSepaOffered(jsonData.data.sepa_debit_offered === true);
+            setCardFee(jsonData.data.card_fee ?? null);
             // Prefer the multi-gateway list; fall back to the legacy flag.
             const methods: Array<{ id: string; label: string }> = jsonData.data.payment_methods
               ?.length
@@ -72,7 +79,8 @@ export default function PublicInvoice() {
       cancelled = true;
       setAmountLocale(null);
     };
-  }, [shareToken, t]);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: version asks for it again.
+  }, [shareToken, t, version]);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,6 +154,22 @@ export default function PublicInvoice() {
     }
   };
 
+  // Where a card fee comes on top, the card is typed in here and never kept.
+  const byCard = cardFee && paymentMethods.some((m) => m.id === "stripe") ? cardFee : null;
+  const payButtons = paymentMethods
+    .filter((m) => !byCard || m.id !== "stripe")
+    .map((m) => (
+      <button
+        key={m.id}
+        type="button"
+        onClick={() => handlePay(m.id)}
+        disabled={paying !== null}
+        className="px-8 py-3 border border-brand-edge bg-brand text-brand-foreground font-semibold rounded-lg hover:bg-brand-hover disabled:opacity-50 text-lg"
+      >
+        {paying === m.id ? t("public.redirecting") : t("public.pay_with", { method: m.label })}
+      </button>
+    ));
+
   return (
     <div>
       {credited > 0 && (
@@ -217,7 +241,20 @@ export default function PublicInvoice() {
       {paymentMethods.length > 0 &&
         (early ? early.to_pay : balanceDue) > 0 &&
         invoiceData?.status !== "paid" &&
-        !invoiceData?.payment_processing && (
+        !invoiceData?.payment_processing &&
+        (byCard ? (
+          <CardFeePayment
+            shareToken={shareToken!}
+            notice={byCard}
+            currency={invoiceData.currency}
+            business={companyName}
+            payOnStripesPage={() => handlePay("stripe")}
+            onChanged={() => setVersion((v) => v + 1)}
+            busy={paying !== null}
+          >
+            {payButtons}
+          </CardFeePayment>
+        ) : (
           <div className="flex flex-col items-center gap-3 py-6">
             {paymentMethods.some((m) => m.id === "stripe") && (
               <label className="flex items-start gap-2 max-w-md text-left text-sm text-muted-foreground">
@@ -232,23 +269,17 @@ export default function PublicInvoice() {
                 </span>
               </label>
             )}
-            <div className="flex flex-wrap justify-center gap-3">
-              {paymentMethods.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => handlePay(m.id)}
-                  disabled={paying !== null}
-                  className="px-8 py-3 border border-brand-edge bg-brand text-brand-foreground font-semibold rounded-lg hover:bg-brand-hover disabled:opacity-50 text-lg"
-                >
-                  {paying === m.id
-                    ? t("public.redirecting")
-                    : t("public.pay_with", { method: m.label })}
-                </button>
-              ))}
-            </div>
+            <div className="flex flex-wrap justify-center gap-3">{payButtons}</div>
           </div>
-        )}
+        ))}
+      {invoiceData?.card_fees_paid?.length > 0 && (
+        <CardFeesPaid
+          payments={invoiceData.card_fees_paid}
+          currency={invoiceData.currency}
+          business={companyName}
+          number={invoiceData.invoice_number}
+        />
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { taxLabel } from "@/components/invoice-form/types";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
+import { CardFeeCard } from "@/components/settings/CardFeeCard";
 import { CustomFieldsCard } from "@/components/settings/CustomFieldsCard";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
 import { EmailTemplates } from "@/components/settings/EmailTemplates";
@@ -2090,6 +2091,13 @@ export default function Settings() {
               />
             </CardContent>
           </Card>
+          {!overlayPayments && (
+            <CardFeeCard
+              settings={settings}
+              saved={saved}
+              onChange={(values) => setSettings((s) => ({ ...s, ...values }))}
+            />
+          )}
           {/* Without its own keys an overlay can't take PayPal, so the card would be a dead switch. */}
           {(!overlayPayments || paypalConfigured) && (
             <Card className="mt-4">

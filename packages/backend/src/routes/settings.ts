@@ -438,13 +438,8 @@ settings.put("/", async (c) => {
   // and when, is kept, and never taken from the request.
   const cardFeeConfirmed = parsed.data.card_fee_confirm === "true";
   if (touchesCardFee(current, filtered, cardFeeConfirmed)) {
-    const confirmation = confirmCardFee(
-      current,
-      { ...current, ...filtered },
-      cardFeeConfirmed ? (c.get("user")?.username ?? "") : null,
-    );
-    if ("error" in confirmation) return c.json({ success: false, error: confirmation.error }, 400);
-    Object.assign(filtered, confirmation);
+    const by = cardFeeConfirmed ? (c.get("user")?.username ?? "") : null;
+    Object.assign(filtered, confirmCardFee(current, { ...current, ...filtered }, by));
   }
 
   // Not stored as sent: "Next number" for each sequence, checked against the

@@ -694,6 +694,12 @@ export default function Reports() {
                 })}
               </p>
             )}
+            {data.card_fees > 0 && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                {t("card_fee.report")}: {formatCurrency(data.card_fees, baseCurrency)}.{" "}
+                {t("card_fee.tax_nz")}
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
@@ -1044,6 +1050,13 @@ export default function Reports() {
               })}
             </p>
           )}
+          {data.card_fees > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t("card_fee.report_note", {
+                amount: formatCurrency(data.card_fees, data.base_currency),
+              })}
+            </p>
+          )}
           <Card>
             <CardContent className="@container pt-6">
               <Table className="[&_th]:whitespace-normal">
@@ -1056,13 +1069,18 @@ export default function Reports() {
                     <TableHead className={cn("text-right", WIDE_ONLY)}>
                       {t("reports.total_expenses")}
                     </TableHead>
+                    {data.card_fees > 0 && (
+                      <TableHead className={cn("text-right", WIDE_ONLY)}>
+                        {t("card_fee.report")}
+                      </TableHead>
+                    )}
                     <TableHead className="text-right">{t("reports.net_income")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {(!data.months || data.months.length === 0) && (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                         {t("reports.no_pl_data")}
                       </TableCell>
                     </TableRow>
@@ -1081,6 +1099,14 @@ export default function Reports() {
                               t("reports.total_expenses"),
                               formatCurrency(r.expenses, data.base_currency),
                             ],
+                            ...(data.card_fees > 0
+                              ? [
+                                  [
+                                    t("card_fee.report"),
+                                    formatCurrency(r.card_fees, data.base_currency),
+                                  ] as [string, string],
+                                ]
+                              : []),
                           ]}
                         />
                       </TableCell>
@@ -1090,6 +1116,11 @@ export default function Reports() {
                       <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
                         {formatCurrency(r.expenses, data.base_currency)}
                       </TableCell>
+                      {data.card_fees > 0 && (
+                        <TableCell className={cn("text-right tabular-nums", WIDE_ONLY)}>
+                          {formatCurrency(r.card_fees, data.base_currency)}
+                        </TableCell>
+                      )}
                       <TableCell
                         className={`text-right tabular-nums font-medium ${
                           r.net < 0 ? "text-destructive" : ""

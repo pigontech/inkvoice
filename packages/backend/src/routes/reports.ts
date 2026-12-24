@@ -238,6 +238,8 @@ reports.get("/profit-loss/csv", invoicesExport, expensesExport, (c) => {
     { header: "Month", key: "month" },
     { header: "Revenue", key: "revenue" },
     { header: "Expenses", key: "expenses" },
+    // Only where customers paid some, so that nobody else's file changes.
+    ...(data.card_fees > 0 ? [{ header: "Card Fees", key: "card_fees" } as const] : []),
     { header: "Net Income", key: "net" },
   ];
   const date = todayIso();

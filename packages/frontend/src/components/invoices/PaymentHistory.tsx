@@ -30,6 +30,8 @@ interface Payment {
   reference: string | null;
   notes: string | null;
   confirmation: PaymentConfirmation | null;
+  /** What the customer paid on top of it for using a card. */
+  surcharge_amount?: number;
   /** Set when the payment is part of one that covered several invoices. */
   payment_group_id?: string | null;
   group_total?: number | null;
@@ -141,6 +143,14 @@ export function PaymentHistory({
         })
       : null;
 
+  const cardFeeLine = (p: Payment) =>
+    p.surcharge_amount
+      ? t("card_fee.on_payment", {
+          fee: formatCurrency(p.surcharge_amount, currency),
+          total: formatCurrency(p.amount + p.surcharge_amount, currency),
+        })
+      : null;
+
   if (payments.length === 0) return null;
 
   return (
@@ -183,8 +193,16 @@ export function PaymentHistory({
                         .join(" · ")}
                     </PhoneLine>
                     {groupLine(p) && <PhoneLine>{groupLine(p)}</PhoneLine>}
+                    {cardFeeLine(p) && <PhoneLine>{cardFeeLine(p)}</PhoneLine>}
                   </TableCell>
-                  <TableCell className={WIDE_ONLY}>{METHOD_LABELS[p.method] || p.method}</TableCell>
+                  <TableCell className={WIDE_ONLY}>
+                    {METHOD_LABELS[p.method] || p.method}
+                    {cardFeeLine(p) && (
+                      <div className="text-xs whitespace-normal text-muted-foreground">
+                        {cardFeeLine(p)}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
                     {p.reference || "-"}
                     {groupLine(p) && (

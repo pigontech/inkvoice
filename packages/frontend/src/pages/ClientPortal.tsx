@@ -246,6 +246,8 @@ export default function ClientPortal() {
       {inv.share_token ? (
         <Link
           to={`/public/invoice/${inv.share_token}`}
+          // A new page, as only the invoice's own may load Stripe's card form.
+          reloadDocument
           className={cn(
             "font-medium text-primary underline underline-offset-4 hover:no-underline",
             className,

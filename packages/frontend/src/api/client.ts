@@ -286,6 +286,18 @@ export interface SepaSetupCheck {
   missing_events: string[];
 }
 
+/** What the card fee settings say about a place, and what is missing for a fee there. */
+export interface CardFeeStatus {
+  has_key: boolean;
+  /** The highest percent there; null where a fee is not allowed. */
+  limit: number | null;
+  problem: "country" | "state_missing" | "state" | "company_name" | null;
+  /** Whether invoices show a way to pay without the fee. */
+  free_way: boolean;
+  webhooks_checked: boolean;
+  missing_events: string[];
+}
+
 export interface PayableInvoice {
   id: string;
   invoice_number: string;
@@ -366,6 +378,12 @@ export const api = {
   // What the workspace's Stripe account still lacks for SEPA Direct Debit (admin only)
   checkSepaSetup: () =>
     request<{ success: boolean; data: SepaSetupCheck }>("/settings/stripe-sepa-check"),
+
+  // Whether a card fee is possible in a place, as the address fields have it (admin only)
+  getCardFee: (country: string, state: string) =>
+    request<{ success: boolean; data: CardFeeStatus }>(
+      `/settings/card-fee?${new URLSearchParams({ country, state })}`,
+    ),
 
   // Dashboard
   getDashboardStats: () => request<{ success: boolean; data: any }>("/dashboard/stats"),

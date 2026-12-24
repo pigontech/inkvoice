@@ -5,9 +5,9 @@ import es from "../i18n/locales/es.json";
 
 // The Spanish interface says usted. These words only fit tú, so none of them
 // may appear. Forms that a hint also uses for what Inkvoice does (envía, crea,
-// se asigna) are left out.
+// se asigna) are left out, and so is what the business or Inkvoice adds.
 const INFORMAL =
-  /(?<!\p{L})(tú|tus?|ti|te|contigo|estás|puedes|podrás|quieres|tienes|tendrás|debes|necesitas|autorizas|recibirás|haz|pulsa|añade|busca|escribe|organiza|revoca|convierte|introduce|asegúrate|actívalo|añádelos?)(?!\p{L})/iu;
+  /(?<!\p{L})(tú|tus?|ti|te|contigo|estás|puedes|podrás|quieres|tienes|tendrás|debes|necesitas|autorizas|recibirás|haz|pulsa|(?<!\{\{business\}\} |se |les )añade|busca|escribe|organiza|revoca|convierte|introduce|asegúrate|actívalo|añádelos?)(?!\p{L})/iu;
 
 const PLUGIN_FILES = ["i18n.ts", "camt-import/i18n.ts", "time-tracker/i18n.ts"];
 
