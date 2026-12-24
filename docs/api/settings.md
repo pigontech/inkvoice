@@ -122,8 +122,8 @@ switch of a new invoice or quote starts.
 
 ### Next number
 
-`invoice_number_next`, `quote_number_next` and `credit_note_number_next` report
-the sequence the next document gets, and `invoice_number_next_min` (and so on)
+`invoice_number_next`, `quote_number_next`, `proforma_number_next` and
+`credit_note_number_next` report the sequence the next document gets, and `invoice_number_next_min` (and so on)
 the lowest it can be set to: one above the highest number in use that starts
 the same way. Both are empty for a pattern without `{SEQ}`, and neither is
 stored. Send one to continue the sequence from there, for example after moving
@@ -387,7 +387,7 @@ Returns the number a pattern gives next, without saving anything:
 { "success": true, "data": { "number": "RE-2026-00012", "next": 12, "min": 1 } }
 ```
 
-`kind` is `invoice`, `quote` or `credit_note`. `pattern` defaults to the stored
+`kind` is `invoice`, `quote`, `proforma` or `credit_note`. `pattern` defaults to the stored
 one, and `next` to where the sequence stands. `next` and `min` are `null` for a
 pattern without `{SEQ}`.
 

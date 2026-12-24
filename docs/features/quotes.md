@@ -142,6 +142,46 @@ When converting to instalments, each row defines one invoice:
 
 The quote is marked **Converted** and the quote view lists each generated invoice with its number, status, and total.
 
+## Pro forma invoices
+
+A pro forma invoice asks for the money before there is an invoice, for example when a customer has to
+pay in advance or needs a paper for their own approval. It has the lines, the total and your bank
+details, says on it that it is not a tax invoice, and has a number of its own, such as `PRO-2026-0001`.
+It lives on the **Quotes** page, with the label **Pro forma** beside its number. Once you have one,
+**Type** above the list shows only the quotes or only the pro forma invoices.
+
+There are two ways to make one:
+
+- **New pro forma invoice** on the Quotes page opens the same form as a quote, without optional lines.
+- **Create pro forma invoice** under **More actions** on a quote's page takes over its customer, lines,
+  discount, tags and service date. The notes and the last valid day of the quote stay behind. With
+  [optional lines](#optional-lines) that nobody has chosen yet, it first asks which ones to take. Each
+  of the two pages links to the other.
+
+**Send** emails it with a link and, when a [PDF renderer](/guide/configuration#pdf-attachments) is set
+up, as a PDF. The email has a text of its own, not the one you saved for quotes, and you can change it
+before it goes out. With the [payment code](./invoices.md#bank-details-and-payment-qr-code) turned on, the document has
+one for the whole total. The customer has nothing to accept or reject, it gets no
+[reminders](#reminders), and it doesn't expire: a **Valid until** day is only printed.
+
+When the money is there, or whenever you want to bill it, click **Convert to invoice**. That makes one
+draft invoice for the full total, which gets the next invoice number when you send it. The quote it was
+made from counts as converted too, so the same work is not billed twice. The payment is recorded on
+the invoice, and paying online with Stripe or PayPal comes with the invoice as well: a pro forma invoice
+has only your bank details. Once the invoice has gone out, the page behind the link of the pro forma
+says so. If you delete the invoice again, the pro forma is open again.
+
+A pro forma invoice is not an invoice: it is in no report, no tax figure and no export for your
+accountant, and there is no e-invoice of it.
+
+### Tax on a pro forma invoice
+
+In some countries a business owes the tax that a document shows, also when that document is no
+invoice. For a business in Germany, Austria, Switzerland or Liechtenstein, a pro forma invoice therefore
+leaves out the tax rates and tax amounts. It shows the net total, the total to pay, and a sentence that
+says the total includes the tax and that the invoice will show it separately. The app itself still
+shows you the tax. In every other country the tax is printed as on a quote.
+
 ## Sharing
 
 Like invoices, published quotes get a unique public link. Customers can view the quote details and download a PDF preview.

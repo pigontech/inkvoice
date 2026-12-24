@@ -60,15 +60,16 @@ after the sequence: `INV-{SEQ5}`. What counts is the day you send the invoice, n
 `X` for a name without letters. `{CUSTOMER}-{SEQ4}` numbers an invoice for Acme Widgets Company
 `AWC-0001`: each set of initials has its own sequence, which customers with the same initials
 share. Put it after the sequence, as in `{SEQ4}-{CUSTOMER}`, for one sequence across all
-customers. A quote gets its number when it is first saved and keeps it when you change its
+customers. A quote or pro forma invoice gets its number when it is first saved and keeps it when you change its
 customer.
 
 ### Start at a number of your choice
 
 **Next number** beside each pattern sets where the sequence goes on, for continuing from the tool
 you used before: enter `457` and the next invoice is `INV-2026-0457`. It can't go below a number
-already in use. Quotes and credit notes have their own patterns and next numbers. With
-`{CUSTOMER}` before the sequence, it is where the sequence of every customer starts.
+already in use. Quotes, [pro forma invoices](./quotes.md#pro-forma-invoices) and credit notes have their
+own patterns and next numbers. With `{CUSTOMER}` before the sequence, it is where the sequence of every
+customer starts.
 
 To continue a different number for each customer, set **Next invoice number** in the customer's
 form, under **Preferences**. Enter `1274` for Acme Widgets Company and their next invoice is

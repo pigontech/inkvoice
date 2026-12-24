@@ -1,5 +1,8 @@
 # Quotes API
 
+Quotes and [pro forma invoices](../features/quotes.md#pro-forma-invoices). Both are quotes here, told
+apart by [`kind`](#pro-forma-invoices).
+
 ## List Quotes
 
 ```
@@ -11,6 +14,7 @@ GET /api/v1/quotes
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `status` | string | Filter by status (`draft`, `sent`, `accepted`, `rejected`, `expired`, `converted`) |
+| `kind` | string | Only `quote` or only `proforma`. Without it both |
 | `customer_id` | string | Filter by customer |
 | `from` | string | Issued on or after this date (ISO 8601) |
 | `to` | string | Issued on or before this date (ISO 8601) |
@@ -19,7 +23,7 @@ GET /api/v1/quotes
 | `page` | number | Page number |
 | `limit` | number | Items per page |
 
-Draft and sent quotes whose `valid_until` date has passed are marked `expired`
+Draft and sent quotes, but no pro forma invoices, whose `valid_until` date has passed are marked `expired`
 before the list is read, and once an hour by the server. The date has passed when
 the day has ended in every time zone, 12 hours after midnight UTC.
 
@@ -29,9 +33,10 @@ the day has ended in every time zone, 12 hours after midnight UTC.
 GET /api/v1/quotes/counts
 ```
 
-Takes the list's `customer_id`, `from`, `to`, `search` and `tags` filters and returns
-how many quotes match them in each status, plus the size of the whole list. A
-`status` in the query is ignored. The trash is not counted.
+Takes the list's `kind`, `customer_id`, `from`, `to`, `search` and `tags` filters and returns
+how many quotes match them in each status, plus the size of the whole list, and in
+`by_kind` how much of it is quotes and pro forma invoices. A `status` in the query is
+ignored. The trash is not counted.
 
 ```json
 {
@@ -45,7 +50,8 @@ how many quotes match them in each status, plus the size of the whole list. A
       "expired": 1,
       "converted": 4
     },
-    "total": 11
+    "total": 11,
+    "by_kind": { "quote": 9, "proforma": 2 }
   }
 }
 ```
@@ -79,8 +85,11 @@ POST /api/v1/quotes
 }
 ```
 
+`kind` is optional: `proforma` makes a [pro forma invoice](#pro-forma-invoices), anything
+left out a `quote`.
+
 `quote_number` is optional: without it the quote takes the next number of the
-quote number pattern. A number another quote already has (one in the trash
+quote number pattern, and a pro forma invoice the next one of its own. A number another quote already has (one in the trash
 included) is refused with `409` and `code: "CONFLICT"`, with the error under
 `errors.quote_number`.
 
@@ -105,6 +114,24 @@ are stored net either way, as on invoices.
 
 An entry of `items` can be a heading, a text or a subtotal, with the same `kind`
 [as on invoices](./invoices.md#headings-texts-and-subtotals).
+
+### Pro forma invoices
+
+A quote with `kind: "proforma"` is a pro forma invoice. It takes the same body, has the same routes and is
+returned in the same shape, with these differences:
+
+- `kind` can't be changed later: another one in an update is refused with `400` and
+  `code: "KIND_FIXED"`.
+- Items with `is_optional: true`, [accepting](#accept), [rejecting](#reject) and instalments
+  are refused with `400` and `code: "NOT_FOR_PROFORMA"`.
+- It never becomes `expired`, and there are no reminders about it.
+- It can be [converted](#convert-to-invoice) in any other status than `converted`. The quote it was
+  made from is then `converted` too. When the invoice is deleted, a pro forma invoice is `sent` again.
+
+Every quote is returned with `kind` and, on its own, with `from_quote`: the quote that a
+pro forma invoice was [made from](#duplicate), or `null`. `proformas` lists the pro forma invoices of a quote.
+Each entry has an `id`, a `quote_number` and a `status`. The public quote has neither. It has `invoice_issued`
+instead, which is `true` once the invoice that a pro forma invoice became has gone out.
 
 ### Optional lines
 
@@ -302,6 +329,17 @@ was about.
 POST /api/v1/quotes/:id/duplicate
 ```
 
+Without a body it copies the quote or the pro forma invoice. With this one it makes a pro forma invoice for
+a quote:
+
+```json
+{ "kind": "proforma" }
+```
+
+It gets the quote's customer, currency, language, template, service date, discount, tags, custom fields and lines, with the
+chosen ones of its [optional lines](#optional-lines), today's date and a number of its own, but not the notes
+and `valid_until`. The answer is the new quote with `201`, or `400` for a quote that can't be converted either.
+
 ## Convert to Invoice
 
 ```
@@ -320,4 +358,4 @@ due date they give.
 GET /api/v1/quotes/next-number?customer_id=...
 ```
 
-`customer_id` is optional. It fills in `{CUSTOMER}` when the number pattern has it.
+`kind=proforma` gives the next number of a pro forma invoice. `customer_id` is optional. It fills in `{CUSTOMER}` when the number pattern has it.

@@ -6,7 +6,7 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 
 - **[Invoices](/features/invoices)**: Create, send, track and manage invoices from draft to paid, with headings, texts and subtotals between the lines, files, and an [early payment discount](/features/invoices#early-payment-discount-skonto)
 - **[Credit notes and refunds](/features/invoices#credit-notes-and-refunds)**: Correct an invoice that is already out, in full or in part
-- **[Quotes](/features/quotes)**: Send quotes to clients, with [optional lines](/features/quotes#optional-lines) they choose themselves, then convert accepted quotes to invoices, also in [instalments](/features/quotes#instalments)
+- **[Quotes](/features/quotes)**: Send quotes to clients, with [optional lines](/features/quotes#optional-lines) they choose themselves, then convert accepted quotes to invoices, also in [instalments](/features/quotes#instalments). [Pro forma invoices](/features/quotes#pro-forma-invoices) ask for the money before there is an invoice
 - **[Customers](/features/customers)**: Your client directory with contact details and tax IDs, [account statements](/features/customers#account-statements) and a [client portal](/features/customers#client-portal)
 - **[Products](/features/products)**: Maintain a catalog of products and services with pricing, categories and units
 - **[Tags](/features/tags)**: Free-form tags on invoices and customers with list filtering

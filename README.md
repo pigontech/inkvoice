@@ -37,7 +37,7 @@ Inkvoice is open-source invoicing software under the MIT license that you host y
 ## Features
 
 **Invoicing**
-- Invoices, quotes that convert to invoices, recurring invoices and credit notes
+- Invoices, quotes and pro forma invoices that convert to invoices, recurring invoices and credit notes
 - Customizable PDF templates (Mustache HTML), and documents and emails in your customer's language
 - Headings, texts and subtotals between the items, [custom fields](https://docs.inkvoice.app/features/custom-fields), and files on invoices
 - [Optional lines in quotes](https://docs.inkvoice.app/features/quotes#optional-lines): customers tick what they want and accept online
