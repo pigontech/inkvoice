@@ -75,10 +75,36 @@ function activeMarks() {
   return NUMBER_MARKS[displayFormats.numberFormat];
 }
 
+/**
+ * Building an Intl.NumberFormat takes far longer than using it, and a form with
+ * many lines writes hundreds of amounts for each letter typed. So each one is
+ * built once and kept. There are only a few dozen, and they never change.
+ */
+const keptFormats = new Map<string, Intl.NumberFormat>();
+
+/** Throws like the constructor for a currency or locale that Intl refuses, and keeps nothing then. */
+function keptFormat(locale: string, options: Intl.NumberFormatOptions = {}): Intl.NumberFormat {
+  const key = `${locale} ${JSON.stringify(options)}`;
+  let format = keptFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, options);
+    keptFormats.set(key, format);
+  }
+  return format;
+}
+
+const decimalMarks = new Map<string, string>();
+
 /** The decimal mark amounts are shown with: that of the number format, else of the interface language. */
 export function decimalMark(): string {
-  const parts = new Intl.NumberFormat(numberLocale()).formatToParts(0.5);
-  return activeMarks()?.decimal ?? parts.find((p) => p.type === "decimal")?.value ?? ".";
+  const locale = numberLocale();
+  let mark = activeMarks()?.decimal ?? decimalMarks.get(locale);
+  if (mark === undefined) {
+    const parts = keptFormat(locale).formatToParts(0.5);
+    mark = parts.find((p) => p.type === "decimal")?.value ?? ".";
+    decimalMarks.set(locale, mark);
+  }
+  return mark;
 }
 
 // "always" groups four-digit numbers too; the ES2020 typings only know booleans.
@@ -90,7 +116,7 @@ const ALWAYS_GROUP = { useGrouping: "always" } as unknown as Intl.NumberFormatOp
  * in compact German), so grouping is forced while one is set.
  */
 function screenFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
-  return new Intl.NumberFormat(locale, activeMarks() ? { ...ALWAYS_GROUP, ...options } : options);
+  return keptFormat(locale, activeMarks() ? { ...ALWAYS_GROUP, ...options } : options);
 }
 
 /** A number in the interface language, with the marks of the number format from Settings. */
@@ -149,7 +175,7 @@ export function formatCurrency(
       ...ownDigits(currency, options),
       ...options,
     };
-    if (numberFormat) return new Intl.NumberFormat(locale, currencyOptions).format(amount);
+    if (numberFormat) return keptFormat(locale, currencyOptions).format(amount);
     return formatWithMarks(screenFormatter(locale, currencyOptions), amount);
   } catch {
     // Documents predating the currency dropdown can carry a half-typed code
@@ -158,7 +184,7 @@ export function formatCurrency(
     try {
       const plainOptions = { minimumFractionDigits: 2, maximumFractionDigits: 2, ...options };
       formatted = numberFormat
-        ? new Intl.NumberFormat(locale, plainOptions).format(amount)
+        ? keptFormat(locale, plainOptions).format(amount)
         : formatWithMarks(screenFormatter(locale, plainOptions), amount);
     } catch {
       formatted = amount.toFixed(2);
