@@ -1153,6 +1153,7 @@ export default function InvoiceForm({ onSave }: Props) {
             if (!open) setSendTarget(null);
           }}
           invoiceId={sendTarget.id}
+          customerId={form.customer_id}
           customerEmail={recipients[0] ?? null}
           customerCc={recipients.slice(1).join(", ")}
           invoiceNumber={sendTarget.invoice_number}

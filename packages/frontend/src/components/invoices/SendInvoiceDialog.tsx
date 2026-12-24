@@ -2,6 +2,7 @@ import { FileText, Loader2, Paperclip, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiError, api, type EmailDraft } from "@/api/client";
+import { EinvoiceIssueList } from "@/components/invoices/EinvoiceIssueList";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,8 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   invoiceId: string;
+  /** For the link to the customer's page next to what an e-invoice is missing. */
+  customerId?: string | null;
   customerEmail: string | null;
   /** The other addresses it goes to, separated by commas. */
   customerCc?: string;
@@ -80,6 +83,7 @@ export function SendInvoiceDialog({
   open,
   onOpenChange,
   invoiceId,
+  customerId,
   customerEmail,
   customerCc = "",
   invoiceNumber,
@@ -444,11 +448,12 @@ export function SendInvoiceDialog({
               data-testid="einvoice-send-warning"
             >
               <p className="font-medium">{t("send_dialog.einvoice_errors_title")}</p>
-              <ul className="mt-1 space-y-1 text-destructive">
-                {einvoiceErrors.map((issue) => (
-                  <li key={issue.code}>{einvoiceIssueText(issue, t)}</li>
-                ))}
-              </ul>
+              <EinvoiceIssueList
+                issues={einvoiceErrors}
+                customerId={customerId}
+                newTab
+                className="mt-1"
+              />
               <p className="mt-2 text-xs text-muted-foreground">
                 {t("send_dialog.einvoice_errors_hint")}
               </p>

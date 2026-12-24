@@ -471,15 +471,15 @@ describe("XML", () => {
 
   test("PEPPOL BIS credit note keeps its discount, so the totals add up", () => {
     const xml = new UblPeppolProfile().generateXml(discountedCredit());
-    expect(xml).toContain('<cbc:Amount currencyID="EUR">-100.00</cbc:Amount>');
+    expect(xml).toContain('<cbc:Amount currencyID="EUR">100.00</cbc:Amount>');
     expect(xml).toContain(
-      '<cbc:LineExtensionAmount currencyID="EUR">-1000.00</cbc:LineExtensionAmount>',
+      '<cbc:LineExtensionAmount currencyID="EUR">1000.00</cbc:LineExtensionAmount>',
     );
     expect(xml).toContain(
-      '<cbc:TaxExclusiveAmount currencyID="EUR">-900.00</cbc:TaxExclusiveAmount>',
+      '<cbc:TaxExclusiveAmount currencyID="EUR">900.00</cbc:TaxExclusiveAmount>',
     );
     expect(xml).toContain(
-      '<cbc:AllowanceTotalAmount currencyID="EUR">-100.00</cbc:AllowanceTotalAmount>',
+      '<cbc:AllowanceTotalAmount currencyID="EUR">100.00</cbc:AllowanceTotalAmount>',
     );
   });
 

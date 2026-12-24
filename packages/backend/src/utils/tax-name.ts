@@ -12,7 +12,7 @@ const EU = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO
 const VAT_ID_COUNTRIES = new Set(`${EU} GB CH LI NO`.split(" "));
 
 /** What a VAT ID starts with: such a country's code, EL in Greece, XI in Northern Ireland. */
-const VAT_ID_PREFIXES = new Set([...VAT_ID_COUNTRIES, "EL", "XI"]);
+export const VAT_ID_PREFIXES = new Set([...VAT_ID_COUNTRIES, "EL", "XI"]);
 
 /** Countries with a value-added tax, whatever they call it at home. */
 const VAT_COUNTRIES = new Set([

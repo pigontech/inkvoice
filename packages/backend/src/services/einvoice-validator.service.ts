@@ -3,18 +3,10 @@ import { hasValidCharacters, isEasCode, isPeppolCode } from "../utils/electronic
 import { percent, prepareEn16931 } from "../xml/en16931";
 import { numberFits } from "../xml/fatturapa-text";
 import type { XmlInvoiceData } from "../xml/types";
+import { type EinvoiceIssue, error, warning } from "./einvoice-issue";
+import { peppolChecks } from "./einvoice-peppol-checks";
 
-export type EinvoiceSeverity = "error" | "warning";
-
-export interface EinvoiceIssue {
-  severity: EinvoiceSeverity;
-  /** Stable id; the app shows the message translated by this code. */
-  code: string;
-  /** English text, for API clients and codes the app has no translation for. */
-  message: string;
-  /** The values inside `message`, so a client can word it in another language. */
-  params?: Record<string, string>;
-}
+export type { EinvoiceIssue } from "./einvoice-issue";
 
 /**
  * Business-rule validation of invoice data before it is emitted as an
@@ -22,7 +14,7 @@ export interface EinvoiceIssue {
  * monetary sums, VAT categories); German specifics (USt-IdNr format,
  * Steuernummer, reverse charge) surface as errors/warnings. With `format`
  * "xrechnung-ubl" the XRechnung (BR-DE) requirements are checked too, with
- * "peppol" what PEPPOL asks of the customer's address.
+ * "peppol" those of PEPPOL BIS Billing 3.0.
  */
 export function validateEinvoice(data: XmlInvoiceData, format?: string): EinvoiceIssue[] {
   const issues: EinvoiceIssue[] = [];
@@ -206,6 +198,10 @@ export function validateEinvoice(data: XmlInvoiceData, format?: string): Einvoic
   issues.push(...en16931Checks(data));
   issues.push(...receiverChecks(data, format));
   if (format === "xrechnung-ubl") issues.push(...xrechnungChecks(data));
+  // The rates of combined taxes are no VAT rates.
+  if (format === "peppol" && !combinedTaxIssue(data)) {
+    issues.push(...peppolChecks(data, prepareEn16931(data)));
+  }
 
   return issues;
 }
@@ -299,9 +295,7 @@ function en16931Checks(data: XmlInvoiceData): EinvoiceIssue[] {
   const s = data.supplier;
   const c = data.customer;
   if (!s.country) {
-    issues.push(
-      error("seller_country", "Your country is required (Settings → E-invoicing). [BR-9]"),
-    );
+    issues.push(error("seller_country", "Your country is required (Settings → Business). [BR-9]"));
   }
   if (!c.country) {
     issues.push(error("buyer_country", "The customer's country is required. [BR-11]"));
@@ -448,7 +442,7 @@ function xrechnungChecks(data: XmlInvoiceData): EinvoiceIssue[] {
     issues.push(
       error(
         "xr_seller_city_postcode",
-        "XRechnung needs your postcode and city (Settings → E-invoicing). [BR-DE-3, BR-DE-4]",
+        "XRechnung needs your postcode and city (Settings → Business). [BR-DE-3, BR-DE-4]",
       ),
     );
   }
@@ -479,12 +473,4 @@ function xrechnungChecks(data: XmlInvoiceData): EinvoiceIssue[] {
     );
   }
   return issues;
-}
-
-function error(code: string, message: string, params?: Record<string, string>): EinvoiceIssue {
-  return { severity: "error", code, message, ...(params && { params }) };
-}
-
-function warning(code: string, message: string, params?: Record<string, string>): EinvoiceIssue {
-  return { severity: "warning", code, message, ...(params && { params }) };
 }

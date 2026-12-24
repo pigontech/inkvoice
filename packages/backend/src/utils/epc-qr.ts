@@ -105,8 +105,8 @@ export function normalizeIban(iban: string): string {
   return iban.replace(/\s+/g, "").toUpperCase();
 }
 
-/** mod-97-10 check per ISO 7064. */
-function ibanChecksumValid(iban: string): boolean {
+/** The check digits of a normalized IBAN: mod-97-10 per ISO 7064. */
+export function passesIbanCheck(iban: string): boolean {
   const rearranged = iban.slice(4) + iban.slice(0, 4);
   let remainder = 0;
   for (const char of rearranged) {
@@ -129,7 +129,7 @@ export function isSepaIban(iban: string): boolean {
   if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(normalized)) return false;
   const expectedLength = SEPA_IBAN_LENGTHS[normalized.slice(0, 2)];
   if (expectedLength === undefined || normalized.length !== expectedLength) return false;
-  return ibanChecksumValid(normalized);
+  return passesIbanCheck(normalized);
 }
 
 /** Collapse anything that would forge a new payload line into a single space. */

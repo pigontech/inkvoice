@@ -132,6 +132,58 @@ export function hasValidCharacters({ scheme, id }: ElectronicAddress): boolean {
   return /^[A-Z]{2}$/.test(scheme ?? "") || /^[A-Za-z0-9._~-]+$/.test(id);
 }
 
+/** The digits times their weights, added up. */
+const weighted = (digits: string, weights: number[]): number =>
+  weights.reduce((sum, weight, i) => sum + weight * Number(digits[i]), 0);
+
+/**
+ * The schemes whose numbers PEPPOL checks (PEPPOL-COMMON-R040 to -R056), each
+ * with a number that passes.
+ */
+const FORMATS: Record<string, { example: string; fits: (id: string) => boolean }> = {
+  // Sweden: the last digit is a check digit (Luhn).
+  "0007": {
+    example: "1234567897",
+    fits: (id) => {
+      const doubled = [...id].map((digit, i) => Number(digit) * (i % 2 ? 1 : 2));
+      return (
+        /^\d{10}$/.test(id) && doubled.reduce((sum, n) => sum + (n > 9 ? n - 9 : n), 0) % 10 === 0
+      );
+    },
+  },
+  "0088": { example: "1234567890128", fits: (id) => isGln(id) },
+  "0106": { example: "12345678", fits: (id) => /^\d{8}$/.test(id) },
+  // Australia: one off the first digit, then a sum that 89 divides.
+  "0151": {
+    example: "51824753556",
+    fits: (id) =>
+      /^\d{11}$/.test(id) &&
+      (weighted(id, [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19]) - 10) % 89 === 0,
+  },
+  "0184": { example: "12345674", fits: (id) => /^(DK)?\d{8}$/.test(id) },
+  "0190": { example: "00000001234567890000", fits: (id) => /^\d{20}$/.test(id) },
+  // Norway: the last digit is a check digit (modulus 11).
+  "0192": {
+    example: "123456785",
+    fits: (id) =>
+      /^\d{9}$/.test(id) &&
+      (11 - (weighted(id, [3, 2, 7, 6, 5, 4, 3, 2]) % 11)) % 11 === Number(id[8]),
+  },
+  // Belgium: the last two digits are 97 less the rest of the first eight.
+  "0208": {
+    example: "0123456749",
+    fits: (id) =>
+      /^[01]\d{9}$/.test(id) && 97 - (Number(id.slice(0, 8)) % 97) === Number(id.slice(8)),
+  },
+  "9944": { example: "NL123456789B01", fits: (id) => /^NL\d{9}B\d{2}$/.test(id) },
+};
+
+/** A valid number of the scheme for an identifier that PEPPOL refuses, or null when it is fine. */
+export function exampleForInvalid({ scheme, id }: { scheme: string; id: string }): string | null {
+  const format = FORMATS[scheme];
+  return !format || format.fits(id) ? null : format.example;
+}
+
 /** The EAS code for what somebody typed: a code, or a name of the Peppol list such as "de:vat". */
 function schemeCode(typed: string): string {
   const scheme = typed.replace(/\s+/g, "").toUpperCase();

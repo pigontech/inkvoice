@@ -2,6 +2,7 @@ import { Download, FileCode2, FileText, Loader2, RefreshCw, Trash2, Zap } from "
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
+import { EinvoiceIssueList } from "@/components/invoices/EinvoiceIssueList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { formatDate } from "@/lib/utils";
 
 interface Props {
   invoiceId: string;
+  customerId?: string | null;
   /** A draft has a placeholder number, so the e-invoice waits until it is sent. */
   draft?: boolean;
 }
@@ -42,14 +44,14 @@ const FORMAT_LABELS: Record<string, string> = {
   peppol: "PEPPOL BIS 3.0",
 };
 
-function EinvoicePanel({ invoiceId, draft = false }: Props) {
+function EinvoicePanel({ invoiceId, customerId, draft = false }: Props) {
   const { t } = useTranslation();
   const can = useCan();
   const [records, setRecords] = useState<EinvoiceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [emitting, setEmitting] = useState(false);
   const [deleting, setDeleting] = useState<EinvoiceRecord | null>(null);
-  // Issues from the last emit, so the user sees what to fix.
+  // What to put right: before the e-invoice is made its errors, after it all issues.
   const [issues, setIssues] = useState<EinvoiceIssue[]>([]);
 
   const load = useCallback(() => {
@@ -59,9 +61,17 @@ function EinvoicePanel({ invoiceId, draft = false }: Props) {
     });
   }, [invoiceId]);
 
+  const check = useCallback(() => {
+    api
+      .checkEinvoice(invoiceId)
+      .then((r) => setIssues(r.data.issues.filter((issue) => issue.severity === "error")))
+      .catch(() => setIssues([]));
+  }, [invoiceId]);
+
   useEffect(() => {
     load();
-  }, [load]);
+    check();
+  }, [load, check]);
 
   async function emit() {
     setEmitting(true);
@@ -119,7 +129,10 @@ function EinvoicePanel({ invoiceId, draft = false }: Props) {
           <Button
             variant="outline"
             size="sm"
-            onClick={load}
+            onClick={() => {
+              load();
+              check();
+            }}
             disabled={loading}
             aria-label={t("common.refresh")}
           >
@@ -142,16 +155,7 @@ function EinvoicePanel({ invoiceId, draft = false }: Props) {
         {issues.length > 0 && (
           <div className="mb-4 rounded-md border p-3 text-sm">
             <p className="font-medium mb-1">{t("einvoice.issues_title")}</p>
-            <ul className="space-y-1">
-              {issues.map((issue) => (
-                <li
-                  key={issue.code}
-                  className={issue.severity === "error" ? "text-destructive" : "text-warning"}
-                >
-                  {einvoiceIssueText(issue, t)}
-                </li>
-              ))}
-            </ul>
+            <EinvoiceIssueList issues={issues} customerId={customerId} />
           </div>
         )}
         {loading ? (

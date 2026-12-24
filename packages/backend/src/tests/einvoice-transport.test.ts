@@ -62,7 +62,7 @@ async function makeEnqueueableInvoice() {
       city: "Antwerpen",
       postal_code: "2000",
       einvoice_receiver_scheme: "0208",
-      einvoice_receiver_id: "0456123456",
+      einvoice_receiver_id: "0456123494",
     }),
   });
   customerId = ((await cust.json()) as any).data.id;
@@ -111,7 +111,7 @@ function sendCtx(number: string): SendContext {
         city: "Brussel",
         postal_code: "1000",
         country: "BE",
-        tax_id: "BE0123456789",
+        tax_id: "BE0123456749",
         tax_number: null,
         bank_details: null,
         peppol_endpoint_id: null,
@@ -127,7 +127,7 @@ function sendCtx(number: string): SendContext {
         state: null,
         postal_code: "2000",
         country: "BE",
-        tax_id: "BE0123456789",
+        tax_id: "BE0123456749",
         tax_number: null,
         einvoice_format: null,
         leitweg_id: null,
@@ -182,7 +182,7 @@ beforeAll(async () => {
     method: "PUT",
     body: JSON.stringify({
       company_name: "Seller BV",
-      company_tax_id: "BE0123456789",
+      company_tax_id: "BE0123456749",
       company_country: "BE",
       company_street: "Hoofdstraat 5",
       company_city: "Brussel",
@@ -191,7 +191,7 @@ beforeAll(async () => {
       peppol_enabled: "true",
       peppol_transport: "fake",
       peppol_sender_scheme: "0208",
-      peppol_sender_id: "0123456789",
+      peppol_sender_id: "0123456749",
       peppol_auto_send: "false",
       peppol_environment: "test",
     }),
@@ -322,7 +322,7 @@ describe("enqueue preconditions (§9.2)", () => {
     res = await authed(`/api/v1/einvoices/${invoiceId}/transmit`, { method: "POST" });
     expect(res.status).toBe(422);
     expect(((await res.json()) as any).code).toBe("sender_id_missing");
-    updateSettings({ peppol_sender_id: originalSender ?? "0123456789" });
+    updateSettings({ peppol_sender_id: originalSender ?? "0123456749" });
 
     // Disabled transport.
     updateSettings({ peppol_enabled: "false" });
@@ -362,7 +362,7 @@ describe("enqueue preconditions (§9.2)", () => {
         name: "No Address",
         country: "BE",
         einvoice_receiver_scheme: "0208",
-        einvoice_receiver_id: "0456123456",
+        einvoice_receiver_id: "0456123494",
       }),
     });
     const custId = ((await cust.json()) as any).data.id;
@@ -402,8 +402,8 @@ describe("outbound flow (§9)", () => {
     expect(fakeTransportState.sent[0].transmissionId).toBe(transmission_id);
     expect(fakeTransportState.sent[0].documentType).toBe("invoice");
     expect(fakeTransportState.sent[0].xml).toContain("urn:oasis:names:specification:ubl");
-    expect(fakeTransportState.sent[0].sender.value).toBe("0123456789");
-    expect(fakeTransportState.sent[0].receiver.value).toBe("0456123456");
+    expect(fakeTransportState.sent[0].sender.value).toBe("0123456749");
+    expect(fakeTransportState.sent[0].receiver.value).toBe("0456123494");
 
     const afterTick = row(transmission_id);
     expect(afterTick.sent_at).not.toBeNull();
@@ -434,41 +434,77 @@ describe("outbound flow (§9)", () => {
     expect(secondId).not.toBe(transmission_id);
   });
 
+  test("the sender identity is the seller's address in every e-invoice, while PEPPOL is on", async () => {
+    const address = async (profile: string) => {
+      const res = await authed(`/api/v1/invoices/${invoiceId}/xml/${profile}`);
+      const seller = (await res.text()).split(/AccountingCustomerParty|BuyerTradeParty/)[0];
+      return /<(?:cbc:EndpointID|ram:URIID) schemeID="([^"]*)">([^<]*)</.exec(seller)?.slice(1);
+    };
+    const all = async () => ({
+      ubl: await address("ubl-peppol"),
+      xrechnung: await address("xrechnung-ubl"),
+      zugferd: await address("facturx-zugferd"),
+    });
+    const same = (id: string[] | undefined) => ({ ubl: id, xrechnung: id, zugferd: id });
+    const email = ["EM", "seller@example.com"];
+    updateSettings({ company_email: email[1] });
+    expect(await all()).toEqual(same(["0208", "0123456749"]));
+
+    // Its page is hidden while PEPPOL is off.
+    updateSettings({ peppol_enabled: "false" });
+    expect(await all()).toEqual({ ...same(email), ubl: undefined });
+    // The older setting of the API, which never mixes with half of the other.
+    updateSettings({ company_peppol_scheme: "9925", company_peppol_id: "BE0123456749" });
+    expect(await all()).toEqual(same(["9925", "BE0123456749"]));
+    updateSettings({ peppol_enabled: "true", peppol_sender_scheme: "" });
+    expect(await all()).toEqual(same(["9925", "BE0123456749"]));
+    // No validator takes a scheme that isn't on the list.
+    updateSettings({ company_peppol_scheme: "VAT" });
+    expect(await all()).toEqual({ ...same(email), ubl: undefined });
+
+    updateSettings({
+      company_email: "",
+      company_peppol_scheme: "",
+      company_peppol_id: "",
+      peppol_sender_scheme: "0208",
+    });
+  });
+
   test("both identities go out as the network knows them, however they were typed", async () => {
     resetFakeTransport();
     clearTransmissions();
     getDb().run(
-      "UPDATE customers SET einvoice_receiver_scheme = 'BE:EN', einvoice_receiver_id = '0456.123.456' WHERE id = ?",
+      "UPDATE customers SET einvoice_receiver_scheme = 'BE:EN', einvoice_receiver_id = '0456.123.494' WHERE id = ?",
       [customerId],
     );
-    updateSettings({ peppol_sender_id: "0123 456 789" });
+    updateSettings({ peppol_sender_id: "0123 456 749" });
     const res = await authed(`/api/v1/einvoices/${invoiceId}/transmit`, { method: "POST" });
     expect(res.status).toBe(201);
     const { transmission_id } = ((await res.json()) as any).data;
     expect(row(transmission_id)).toMatchObject({
       receiver_scheme: "0208",
-      receiver_id: "0456123456",
-      sender_id: "0123456789",
+      receiver_id: "0456123494",
+      sender_id: "0123456749",
     });
 
     // The identity changes while the document waits.
-    updateSettings({ peppol_sender_scheme: "9925", peppol_sender_id: "BE0123456789" });
+    updateSettings({ peppol_sender_scheme: "9925", peppol_sender_id: "BE0123456749" });
     await processTransportQueue();
     expect(fakeTransportState.sent[0]).toMatchObject({
-      sender: { scheme: "9925", value: "BE0123456789" },
-      receiver: { scheme: "0208", value: "0456123456" },
+      sender: { scheme: "9925", value: "BE0123456749" },
+      receiver: { scheme: "0208", value: "0456123494" },
     });
     expect(fakeTransportState.sent[0].xml).toContain(
-      '<cbc:EndpointID schemeID="0208">0456123456</cbc:EndpointID>',
+      '<cbc:EndpointID schemeID="0208">0456123494</cbc:EndpointID>',
     );
     expect(row(transmission_id)).toMatchObject({
       sender_scheme: "9925",
-      sender_id: "BE0123456789",
+      sender_id: "BE0123456749",
     });
 
-    updateSettings({ peppol_sender_scheme: "0208", peppol_sender_id: "0123456789" });
+    updateSettings({ peppol_sender_scheme: "0208", peppol_sender_id: "0123456749" });
     getDb().run(
-      "UPDATE customers SET einvoice_receiver_scheme = '0208', einvoice_receiver_id = '0456123456' WHERE id = ?",
+      "UPDATE customers SET einvoice_receiver_scheme = '0208', einvoice_receiver_id = '0456123494' WHERE id = ?",
       [customerId],
     );
   });
@@ -704,7 +740,7 @@ describe("inbound webhooks (§11)", () => {
     resetFakeTransport();
     clearTransmissions();
     const state = await registerReceiver({
-      participant: { scheme: "0208", value: "0123456789" },
+      participant: { scheme: "0208", value: "0123456749" },
       legalName: "Seller BV",
       countryCode: "BE",
       contactEmail: "billing@example.com",
@@ -987,13 +1023,13 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     expect(body.currency).toBe("EUR");
     expect(body.from).toEqual({
       name: "Seller BV",
-      tax_id: "BE0123456789",
+      tax_id: "BE0123456749",
       peppol_id: "0208:A",
       address: { street: "Hoofdstraat 5", city: "Brussel", postal_code: "1000", country: "BE" },
     });
     expect(body.to).toEqual({
       name: "Buyer BV",
-      tax_id: "BE0123456789",
+      tax_id: "BE0123456749",
       peppol_id: "0208:B",
       address: { street: "Kerkstraat 1", city: "Antwerpen", postal_code: "2000", country: "BE" },
     });
@@ -1280,7 +1316,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     const provision = JSON.parse(String(calls[0].init.body));
     expect(provision.name).toBe("Seller BV");
     expect(provision.peppol_id).toBe("0208:A"); // refused without one
-    expect(provision.tax_id).toBe("BE0123456789");
+    expect(provision.tax_id).toBe("BE0123456749");
     expect(provision.country).toBe("BE");
     const sent = JSON.parse(String(calls[1].init.body));
     expect(sent.company_id).toBe("com_new");
@@ -1298,10 +1334,10 @@ describe("peppol.sh driver (stubbed fetch)", () => {
       return Response.json({ id: "prov-3", status: "queued" });
     };
 
-    globalThis.fetch = withCompany(stub, "9925:BE0123456789");
+    globalThis.fetch = withCompany(stub, "9925:BE0123456749");
     await peppolShTransport.send(sendCtx("INV-3"));
     expect(calls).toEqual(["PATCH /v1/companies/com_old", "POST /v1/documents"]);
-    expect(patched).toEqual({ peppol_id: "0208:A", country: "BE", tax_id: "BE0123456789" });
+    expect(patched).toEqual({ peppol_id: "0208:A", country: "BE", tax_id: "BE0123456749" });
 
     // The same one in other letters is the same one.
     calls.length = 0;
@@ -1473,10 +1509,10 @@ describe("peppol.sh driver (stubbed fetch)", () => {
   test("lookup queries the SMP domain and maps the capability shape", async () => {
     updateSettings({ peppol_environment: "test" });
     globalThis.fetch = (async (url: unknown) => {
-      expect(String(url)).toBe("https://api.peppol.sh/v1/lookup/0208:0456123456?domain=smk");
+      expect(String(url)).toBe("https://api.peppol.sh/v1/lookup/0208:0456123494?domain=smk");
       return new Response(
         JSON.stringify({
-          participant_id: { scheme: "0208", id: "0456123456" },
+          participant_id: { scheme: "0208", id: "0456123494" },
           services: [
             {
               document_type_id:
@@ -1491,7 +1527,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     }) as unknown as typeof fetch;
     const cap = await peppolShTransport.lookupParticipant({
       scheme: "0208",
-      value: "0456123456",
+      value: "0456123494",
     });
     expect(cap.exists).toBe(true);
     expect(cap.documentTypes).toEqual(["invoice"]);
@@ -1501,12 +1537,12 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     // Production environment queries the sml domain.
     updateSettings({ peppol_environment: "production" });
     globalThis.fetch = (async (url: unknown) => {
-      expect(String(url)).toBe("https://api.peppol.sh/v1/lookup/0208:0456123456?domain=sml");
+      expect(String(url)).toBe("https://api.peppol.sh/v1/lookup/0208:0456123494?domain=sml");
       return new Response(JSON.stringify({ services: [] }), { status: 200 });
     }) as unknown as typeof fetch;
     const prod = await peppolShTransport.lookupParticipant({
       scheme: "0208",
-      value: "0456123456",
+      value: "0456123494",
     });
     expect(prod.exists).toBe(true);
     expect(prod.documentTypes).toEqual([]);
@@ -1519,7 +1555,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     try {
       const sandbox = await peppolShTransport.lookupParticipant({
         scheme: "0208",
-        value: "0456123456",
+        value: "0456123494",
       });
       expect(sandbox.documentTypes).toEqual(["invoice", "credit-note"]);
     } finally {
@@ -1559,7 +1595,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
         if (u.includes("/v1/lookup/")) {
           return new Response(
             JSON.stringify({
-              participant_id: { scheme: "0208", id: "0456123456" },
+              participant_id: { scheme: "0208", id: "0456123494" },
               services: [
                 {
                   document_type_id:
@@ -1575,7 +1611,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
-      }, "0208:0123456789");
+      }, "0208:0123456749");
 
       // Enqueue: the orchestrator runs the real driver's SMP lookup first.
       const enq = await authed(`/api/v1/einvoices/${invoiceId}/transmit`, { method: "POST" });
@@ -1591,7 +1627,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
       expect(String(row(transmissionId).transport_id)).toBe("peppol-sh");
 
       const lookupCall = calls.find((c) => c.url.includes("/v1/lookup/"));
-      expect(lookupCall?.url).toBe("https://api.peppol.sh/v1/lookup/0208:0456123456?domain=smk");
+      expect(lookupCall?.url).toBe("https://api.peppol.sh/v1/lookup/0208:0456123494?domain=smk");
 
       const sendCall = calls.find((c) => c.url.endsWith("/v1/documents"));
       expect(sendCall).toBeDefined();
@@ -1610,12 +1646,12 @@ describe("peppol.sh driver (stubbed fetch)", () => {
       // Parties come from the tenant's company profile and the customer.
       expect(body.from).toMatchObject({
         name: "Seller BV",
-        tax_id: "BE0123456789",
-        peppol_id: "0208:0123456789",
+        tax_id: "BE0123456749",
+        peppol_id: "0208:0123456749",
       });
       expect(body.to).toMatchObject({
         name: "Buyer BV",
-        peppol_id: "0208:0456123456",
+        peppol_id: "0208:0456123494",
       });
       expect(body.lines).toHaveLength(1);
       expect(body.lines[0]).toMatchObject({
@@ -1652,7 +1688,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
         if (u.includes("/v1/lookup/")) {
           return new Response(
             JSON.stringify({
-              participant_id: { scheme: "0208", id: "0456123456" },
+              participant_id: { scheme: "0208", id: "0456123494" },
               services: [
                 {
                   document_type_id:
@@ -1667,7 +1703,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
         // Permanent 4xx: the provider accepted nothing and retries would not
         // plausibly succeed, so the orchestrator must fail the row at once.
         return new Response("provider says no", { status: 400 });
-      }, "0208:0123456789");
+      }, "0208:0123456749");
 
       const enq = await authed(`/api/v1/einvoices/${invoiceId}/transmit`, { method: "POST" });
       expect(enq.status).toBe(201);

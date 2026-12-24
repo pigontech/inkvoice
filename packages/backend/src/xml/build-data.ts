@@ -8,7 +8,7 @@ import { getAllSettings } from "../services/settings.service";
 import type { Invoice } from "../types/invoice";
 import { companyBankText } from "../utils/company-details";
 import { round2 } from "../utils/currency";
-import { electronicAddress } from "../utils/electronic-address";
+import { electronicAddress, isEasCode } from "../utils/electronic-address";
 import { isItem, subtotalAmounts } from "../utils/line-kinds";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { taxByRate } from "../utils/tax-calculator";
@@ -126,7 +126,15 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
   // France network enabled → drive FR-specific validation.
   const franceEnabled = settings.france_enabled === "true";
 
-  const seller = electronicAddress(settings.company_peppol_scheme, settings.company_peppol_id);
+  // Of Settings → PEPPOL, which shows while PEPPOL is on. The older pair can
+  // still be set over the API. A scheme and an ID only count together.
+  const sender =
+    settings.peppol_enabled === "true"
+      ? electronicAddress(settings.peppol_sender_scheme, settings.peppol_sender_id)
+      : null;
+  const seller = sender?.scheme
+    ? sender
+    : electronicAddress(settings.company_peppol_scheme, settings.company_peppol_id);
   const receiver = electronicAddress(
     invoice.customer_einvoice_receiver_scheme as string | null,
     invoice.customer_einvoice_receiver_id as string | null,
@@ -208,7 +216,8 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       bic: settings.company_bic || null,
       account_holder: settings.company_account_holder || null,
       peppol_endpoint_id: seller?.id ?? null,
-      peppol_scheme_id: seller?.scheme ?? null,
+      // With a scheme that isn't one the validators refuse the document (BR-CL-25).
+      peppol_scheme_id: seller?.scheme && isEasCode(seller.scheme) ? seller.scheme : null,
       siren: settings.france_sender_siren || null,
     },
     customer: {

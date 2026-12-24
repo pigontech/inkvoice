@@ -1079,7 +1079,11 @@ export default function InvoiceView({ onBack }: Props) {
 
       {/* E-invoice (XRechnung / ZUGFeRD) */}
       {einvoiceEnabled && !inTrash && (
-        <EinvoicePanel invoiceId={id!} draft={invoice.status === "draft"} />
+        <EinvoicePanel
+          invoiceId={id!}
+          customerId={invoice.customer_id}
+          draft={invoice.status === "draft"}
+        />
       )}
 
       {/* E-invoice transport (send + delivery state) */}
@@ -1224,6 +1228,7 @@ export default function InvoiceView({ onBack }: Props) {
         open={sendDialogOpen}
         onOpenChange={setSendDialogOpen}
         invoiceId={id!}
+        customerId={invoice.customer_id}
         customerEmail={invoice.recipients?.[0] ?? null}
         customerCc={invoice.recipients?.slice(1).join(", ")}
         invoiceNumber={invoice.invoice_number}
