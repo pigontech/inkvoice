@@ -309,11 +309,14 @@ describe("time-tracker invoice defaults", () => {
       "GBP",
     ]);
     const project = createProject({ name: "Pound", customer_id: customerId, default_rate: 80 });
+    expect(project.currency).toBe("GBP");
     createEntry(admin.userId, {
       project_id: project.id,
       started_at: secondsAgo(7200),
       duration_seconds: 3600,
     });
+    const open = getSummary(admin).find((row) => row.project_id === project.id);
+    expect(open?.currency).toBe("GBP");
     const invoice = createInvoiceFromUnbilled({ customer_id: customerId }, admin)?.invoice;
     expect(invoice?.currency).toBe("GBP");
   });

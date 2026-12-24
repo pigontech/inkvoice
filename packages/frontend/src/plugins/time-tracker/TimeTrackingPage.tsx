@@ -116,12 +116,13 @@ const PERIOD_PRESETS: DateRangePreset[] = ["this-week", "last-week", "this-month
 
 // Mirrors the backend summary formula: running entries are excluded, unbilled
 // amount is hours times the entry rate (falling back to the project default).
+// Projects of customers with another currency have an amount of their own.
 function computeTotals(entries: TtTimeEntry[], projects: TtProject[]) {
-  const rateOf = new Map(projects.map((p) => [p.id, p.default_rate]));
+  const projectOf = new Map(projects.map((p) => [p.id, p]));
   let total = 0;
   let billable = 0;
   let unbilled = 0;
-  let amount = 0;
+  const amounts = new Map<string, number>();
   for (const e of entries) {
     if (e.duration_seconds == null) continue;
     const secs = e.duration_seconds;
@@ -130,11 +131,14 @@ function computeTotals(entries: TtTimeEntry[], projects: TtProject[]) {
       billable += secs;
       if (!e.is_billed) {
         unbilled += secs;
-        amount += (secs / 3600) * (e.rate ?? rateOf.get(e.project_id) ?? 0);
+        const project = projectOf.get(e.project_id);
+        const amount = (secs / 3600) * (e.rate ?? project?.default_rate ?? 0);
+        if (project && amount)
+          amounts.set(project.currency, (amounts.get(project.currency) ?? 0) + amount);
       }
     }
   }
-  return { total, billable, unbilled, amount };
+  return { total, billable, unbilled, amounts };
 }
 
 // Remembers the last project + description used for the timer so starting again
@@ -181,7 +185,7 @@ function hashColor(name: string): string {
   return COLOR_PALETTE[Math.abs(h) % COLOR_PALETTE.length];
 }
 
-/** Rates are entered in the default currency, which invoices made from time also use. */
+/** The currency of rates and amounts that belong to no customer with one of their own. */
 function useTtCurrency(): string {
   return useSettingsStore((s) => s.settings.currency) || "USD";
 }
@@ -328,7 +332,6 @@ export default function TimeTrackingPage() {
         {canBill && (
           <InvoiceFromUnbilled
             summary={summary}
-            currency={currency}
             onCreated={() => {
               loadEntries();
               loadSummary();
@@ -368,7 +371,7 @@ function SummaryStats({
   totals,
   currency,
 }: {
-  totals: { total: number; billable: number; unbilled: number; amount: number };
+  totals: { total: number; billable: number; unbilled: number; amounts: Map<string, number> };
   currency: string;
 }) {
   const { t } = useTranslation();
@@ -378,7 +381,9 @@ function SummaryStats({
     { label: t("time_tracker.stat_unbilled"), value: formatDuration(totals.unbilled) },
     {
       label: t("time_tracker.stat_unbilled_value"),
-      value: formatCurrency(totals.amount, currency),
+      value:
+        [...totals.amounts].map(([own, amount]) => formatCurrency(amount, own)).join(" + ") ||
+        formatCurrency(0, currency),
     },
   ];
   return (
@@ -566,7 +571,6 @@ function ProjectsManager({
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
-  const currency = useTtCurrency();
   const archivedId = useId();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TtProject | null>(null);
@@ -646,7 +650,7 @@ function ProjectsManager({
                     </span>
                     {p.default_rate != null && (
                       <span className="text-xs text-muted-foreground ml-2">
-                        {formatCurrency(p.default_rate, currency)}/h
+                        {formatCurrency(p.default_rate, p.currency)}/h
                       </span>
                     )}
                     {row && row.unbilled_seconds > 0 && (
@@ -729,10 +733,12 @@ function ProjectDialog({
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
-  const currency = useTtCurrency();
+  const defaultCurrency = useTtCurrency();
   const isEdit = !!project;
   const [name, setName] = useState("");
   const [customerId, setCustomerId] = useState("");
+  // The rate is in the currency that the customer is billed in.
+  const [currency, setCurrency] = useState(defaultCurrency);
   const [rate, setRate] = useState("");
   const [billable, setBillable] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -752,11 +758,12 @@ function ProjectDialog({
     };
     setName(initial.name);
     setCustomerId(initial.customerId);
+    setCurrency(project?.currency ?? defaultCurrency);
     setRate(initial.rate);
     setBillable(initial.billable);
     markSaved(initial);
     clearErrors();
-  }, [open, project, markSaved, clearErrors]);
+  }, [open, project, defaultCurrency, markSaved, clearErrors]);
 
   const save = async () => {
     if (!check.validateAll({ name: name.trim() })) return;
@@ -804,7 +811,10 @@ function ProjectDialog({
           <FormField label={t("time_tracker.customer")}>
             <CustomerCombobox
               value={customerId}
-              onChange={(id) => setCustomerId(id)}
+              onChange={(id, customer) => {
+                setCustomerId(id);
+                setCurrency(customer?.currency || defaultCurrency);
+              }}
               noneLabel={t("time_tracker.no_customer")}
               quickAdd
             />
@@ -1348,11 +1358,9 @@ function EntriesTable({
 
 function InvoiceFromUnbilled({
   summary,
-  currency,
   onCreated,
 }: {
   summary: TtSummaryRow[];
-  currency: string;
   onCreated: () => void;
 }) {
   const { t } = useTranslation();
@@ -1388,6 +1396,7 @@ function InvoiceFromUnbilled({
     return {
       unbilled: rows.reduce((s, r) => s + r.unbilled_seconds, 0),
       amount: rows.reduce((s, r) => s + r.unbilled_amount, 0),
+      currency: rows[0]?.currency ?? "USD",
     };
   }, [periodSummary, summary, customerId]);
 
@@ -1429,7 +1438,7 @@ function InvoiceFromUnbilled({
             {preview.unbilled > 0
               ? t("time_tracker.unbilled_preview", {
                   hours: formatDuration(preview.unbilled),
-                  amount: formatCurrency(preview.amount, currency),
+                  amount: formatCurrency(preview.amount, preview.currency),
                 })
               : t("time_tracker.no_unbilled")}
           </p>

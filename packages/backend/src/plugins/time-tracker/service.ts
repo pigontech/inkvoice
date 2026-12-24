@@ -5,6 +5,7 @@
 // route layer.
 
 import { getDb } from "../../database/connection";
+import { newDocumentCurrency } from "../../services/exchange-rate.service";
 import { createInvoice } from "../../services/invoice.service";
 import { onCurrentInvoice } from "../../services/merged-drafts";
 import { getAllSettings } from "../../services/settings.service";
@@ -49,6 +50,8 @@ export interface TtProject {
   is_archived: number;
   created_at: string;
   updated_at: string;
+  /** What its rate is in: an invoice from its time has the customer's currency. */
+  currency: string;
 }
 
 export interface TtTimeEntry {
@@ -73,12 +76,18 @@ const nowIso = () => new Date().toISOString();
 
 // --- Projects ---------------------------------------------------------------
 
+/** With the currency that an invoice for the customer starts in. */
+function withCurrency<T extends { customer_id: string | null }>(row: T) {
+  return { ...row, currency: newDocumentCurrency(row.customer_id) };
+}
+
 export function listProjects(includeArchived = false): TtProject[] {
   const db = getDb();
   const where = includeArchived ? "" : "WHERE is_archived = 0";
-  return db
+  const rows = db
     .query(`SELECT * FROM tt_projects ${where} ORDER BY name COLLATE NOCASE`)
-    .all() as TtProject[];
+    .all() as Omit<TtProject, "currency">[];
+  return rows.map(withCurrency);
 }
 
 export interface ProjectInput {
@@ -111,7 +120,11 @@ export function createProject(input: ProjectInput): TtProject {
 
 export function getProject(id: string): TtProject | null {
   const db = getDb();
-  return (db.query("SELECT * FROM tt_projects WHERE id = ?").get(id) as TtProject) ?? null;
+  const row = db.query("SELECT * FROM tt_projects WHERE id = ?").get(id) as Omit<
+    TtProject,
+    "currency"
+  > | null;
+  return row && withCurrency(row);
 }
 
 export function updateProject(id: string, input: ProjectInput): TtProject | null {
@@ -431,6 +444,8 @@ export interface SummaryRow {
   billable_seconds: number;
   unbilled_seconds: number;
   unbilled_amount: number;
+  /** What the amount is in. */
+  currency: string;
 }
 
 export function getSummary(actor: Actor, filters: EntryFilters = {}): SummaryRow[] {
@@ -454,7 +469,7 @@ export function getSummary(actor: Actor, filters: EntryFilters = {}): SummaryRow
     params.push(filters.to);
   }
   const where = `WHERE ${conditions.join(" AND ")}`;
-  return db
+  const rows = db
     .query(
       `SELECT p.id as project_id, p.name as project_name, p.customer_id,
               SUM(e.duration_seconds) as total_seconds,
@@ -468,7 +483,8 @@ export function getSummary(actor: Actor, filters: EntryFilters = {}): SummaryRow
          GROUP BY p.id
          ORDER BY p.name COLLATE NOCASE`,
     )
-    .all(...params) as SummaryRow[];
+    .all(...params) as Omit<SummaryRow, "currency">[];
+  return rows.map(withCurrency);
 }
 
 // --- Invoice from unbilled time ---------------------------------------------

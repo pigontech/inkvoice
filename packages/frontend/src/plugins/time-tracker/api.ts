@@ -14,6 +14,8 @@ export interface TtProject {
   is_archived: number;
   created_at: string;
   updated_at: string;
+  /** What its rate is in: the customer's currency, or the default one. */
+  currency: string;
 }
 
 export interface TtTimeEntry {
@@ -43,6 +45,7 @@ export interface TtSummaryRow {
   billable_seconds: number;
   unbilled_seconds: number;
   unbilled_amount: number;
+  currency: string;
 }
 
 export interface ProjectInput {
