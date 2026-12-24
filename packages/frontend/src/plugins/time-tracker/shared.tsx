@@ -1,7 +1,7 @@
 // Parts that the pages of the time tracker share.
 
-import type { ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { type ReactNode, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
@@ -69,9 +69,19 @@ export const WEEK_PATH = "/time-tracking/week";
 export function ViewTabs({ value }: { value: "list" | "week" }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const select = (view: string) => navigate(view === "week" ? WEEK_PATH : LIST_PATH);
+  const { state } = useLocation();
+  const tabs = useRef<HTMLDivElement>(null);
+  const select = (view: string) =>
+    navigate(view === "week" ? WEEK_PATH : LIST_PATH, { state: { fromTabs: true } });
+
+  // The other view is a page of its own. The keyboard stays on the tab there.
+  const fromTabs = !!(state as { fromTabs?: boolean } | null)?.fromTabs;
+  useEffect(() => {
+    if (fromTabs) tabs.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus();
+  }, [fromTabs]);
+
   return (
-    <Tabs value={value} onValueChange={(v) => select(String(v))}>
+    <Tabs ref={tabs} value={value} onValueChange={(v) => select(String(v))}>
       <OverflowTabsList
         tabs={[
           { value: "list", label: t("time_tracker.view_list") },

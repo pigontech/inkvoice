@@ -60,7 +60,15 @@ are in UTC without it. Importing time from a CSV
 `plugins:camt-import:write` and `invoices:write`.
 
 A time entry has a start (`started_at`), or only a day: send `entry_day` as
-`YYYY-MM-DD` with a `duration_seconds` and leave `started_at` out.
+`YYYY-MM-DD` with a `duration_seconds` and leave `started_at` out. The lists
+`GET /api/v1/plugins/time-tracker/entries` and `/summary` take a period as `from`
+and `to`: moments such as `2026-03-01T00:00:00Z`. Send `time_zone` with them, so
+that entries with only a day are matched by the days those moments are on there.
+Each entry in the list has its `effective_rate`: its own `rate`, its project's
+`default_rate` or its customer's rate, otherwise 0. Read the customer's rate from
+`GET /api/v1/plugins/time-tracker/customers/:id/rate`; an admin sets it with a
+`PUT` of `{ "rate": 80 }`, or `null` for none. The hours of a billed entry can't
+be changed (`409`), only its description.
 
 A scoped token that hits a resource it wasn't granted — or a non-integration
 area such as `settings` or `users` — receives `403 Forbidden`. A **full-access**

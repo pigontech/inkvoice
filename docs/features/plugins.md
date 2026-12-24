@@ -52,12 +52,28 @@ Track time against projects and turn unbilled hours into draft invoices.
   customer with a default hourly rate. Project management is admin-only. An
   archived project leaves the timer and the project list until **Show
   archived** is on.
+- **Rates**: an hour costs what its entry says, otherwise the rate of the
+  project, otherwise the rate of the customer, otherwise nothing. Admins set a
+  customer's rate on the customer's page. A new rate counts for every hour that
+  isn't billed yet, also for past ones; billed hours keep theirs.
 - **Timer**: start/stop a personal timer from the Time Tracking page. One
   running timer per user.
 - **Entries**: manual or timer-captured time with duration, rate, and
   billable flag. Non-admin users see and edit only their own entries;
   admins see and manage all entries. The list filters by project, user (admins)
   and period, such as this week or last month.
+- **Week**: the second tab of the page is a timesheet with a row per project and a
+  column per day, for your own time. Type `1.5`, `1:30` or `90m` into a cell; it
+  is saved when you leave it, and stays red with the reason when it could not be
+  saved. Tab, the arrow keys and Enter move between the cells, Esc takes back what
+  you typed, and an emptied cell deletes its entry. **Copy last week's projects**
+  brings last week's rows over, without their hours. A cell with several entries
+  shows their sum and opens the list of them, as Shift+Enter does for every cell.
+  Billed hours can't be changed. The week starts on the day that is usual in the
+  **Region** of your settings, and a phone shows one day at a time.
+- **Days without a time**: hours typed into the week, or added without a start
+  time, belong to their day in every time zone. They have no start time, and
+  invoices, filters and totals go by the day.
 - **Import**: admins can bring in time from a CSV, with **Harvest** and
   **FreshBooks** as ready choices. The preview shows how many entries, hours,
   customers and projects it adds, and you pick the account each person's
@@ -71,7 +87,8 @@ Track time against projects and turn unbilled hours into draft invoices.
   same hours, and the service date covers the days worked.
   The period takes in whole days in your time zone, the last one included.
   Requires invoice creation permission. Entries are marked billed and linked
-  to the invoice.
+  to the invoice. Only the description of a billed entry can still be changed;
+  deleting the invoice frees its hours again.
 
 ## Bank Statement Import
 

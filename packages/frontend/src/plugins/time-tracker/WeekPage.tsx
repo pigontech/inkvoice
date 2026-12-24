@@ -2,7 +2,7 @@
 // into the cells. It is always the signed-in user's own time. A cell is saved
 // when it is left; one that isn't saved stays red, with its text.
 
-import { ChevronLeft, ChevronRight, Clock, Copy, List, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Copy, List, Lock, X } from "lucide-react";
 import {
   type KeyboardEvent,
   useCallback,
@@ -358,7 +358,13 @@ export default function WeekPage() {
           className="relative h-8 w-full rounded-md border border-transparent bg-muted px-2 text-right text-sm tabular-nums outline-none hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span className="absolute inset-y-0 left-1.5 flex items-center text-[10px] text-muted-foreground">
-            {running ? <Clock className="size-3" /> : there.length > 1 ? there.length : null}
+            {running ? (
+              <Clock className="size-3" />
+            ) : there.length > 1 ? (
+              there.length
+            ) : (
+              <Lock className="size-3" />
+            )}
           </span>
           {cellText(there)}
         </button>
@@ -547,7 +553,7 @@ export default function WeekPage() {
                     <li key={p.id} className="flex items-center gap-3 py-2">
                       <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
                         <ProjectDot color={p.color} name={p.name} />
-                        <span className="truncate">{p.name}</span>
+                        <span className="line-clamp-2 wrap-anywhere">{p.name}</span>
                         {removeRow(p)}
                       </span>
                       <div className="w-28 shrink-0">{cellOf(p, row, day, 0)}</div>
@@ -596,7 +602,7 @@ export default function WeekPage() {
                           <th scope="row" className="py-1.5 pr-2 text-left font-medium">
                             <span className="flex min-w-0 items-center gap-2">
                               <ProjectDot color={p.color} name={p.name} />
-                              <span className="truncate" title={p.name}>
+                              <span className="line-clamp-2 wrap-anywhere" title={p.name}>
                                 {p.name}
                               </span>
                               {removeRow(p)}
