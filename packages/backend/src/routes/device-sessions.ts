@@ -26,7 +26,7 @@ const optionalText = z.string().max(100).nullish();
 
 const deviceSchema = z.object({
   name: z.string().trim().min(1, "Device name is required").max(100),
-  platform: z.enum(["ios", "android", "browser"]),
+  platform: z.enum(["ios", "android", "macos", "browser"]),
   model: optionalText,
   os_version: optionalText,
   app_version: optionalText,
@@ -46,7 +46,7 @@ function requestIp(c: Context): string | null {
 }
 
 // Password sign-in for the mobile app, and for other clients that keep their
-// own token, such as a browser extension (platform "browser"). Shares the
+// own token, such as a Mac app or a browser extension (platform "browser"). Shares the
 // login limiter and the credential check with /auth/login, but returns an
 // opaque bearer token and never sets a cookie. Tenancy needs no extra binding:
 // the session row is written to the request's (tenant) DB, the only place it

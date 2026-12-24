@@ -1,4 +1,4 @@
-import { Globe, Smartphone, Trash2 } from "lucide-react";
+import { Globe, Laptop, Smartphone, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -15,6 +15,7 @@ type DeviceSession = Awaited<ReturnType<typeof api.listDeviceSessions>>["data"][
 const PLATFORM_LABEL_KEYS: Record<DeviceSession["platform"], string> = {
   ios: "device_sessions.platform_ios",
   android: "device_sessions.platform_android",
+  macos: "device_sessions.platform_macos",
   browser: "device_sessions.platform_browser",
 };
 
@@ -69,6 +70,8 @@ export function DeviceSessionsCard() {
                   <div className="flex items-start gap-2 min-w-0">
                     {s.platform === "browser" ? (
                       <Globe className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+                    ) : s.platform === "macos" ? (
+                      <Laptop className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
                     ) : (
                       <Smartphone className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
                     )}

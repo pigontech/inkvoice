@@ -1601,7 +1601,7 @@ export const api = {
       data: Array<{
         id: string;
         name: string;
-        platform: "ios" | "android" | "browser";
+        platform: "ios" | "android" | "macos" | "browser";
         model: string | null;
         os_version: string | null;
         app_version: string | null;
