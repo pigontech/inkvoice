@@ -232,6 +232,8 @@ export function CsvImportDialog({
           : null;
 
   const willWrite = (dryRun?.would_create ?? 0) + (dryRun?.would_update ?? 0);
+  // Harvest's contacts add to customers that are there, so "0 rows ready" would be wrong.
+  const onlyUpdates = !dryRun?.would_create && !!dryRun?.would_update;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -405,10 +407,15 @@ export function CsvImportDialog({
                       count: formatNumber(dryRun.would_create ?? 0),
                       hours: formatNumber(dryRun.hours ?? 0),
                     })
-                  : plural("import.dry_run_summary", dryRun.would_create ?? 0)}
+                  : onlyUpdates
+                    ? t("import_apps.will_update", { count: formatNumber(willWrite) })
+                    : plural("import.dry_run_summary", dryRun.would_create ?? 0)}
               </span>
             </div>
-            <ReportNotes resource={resource} report={dryRun} />
+            <ReportNotes
+              resource={resource}
+              report={onlyUpdates ? { ...dryRun, would_update: 0 } : dryRun}
+            />
             {resource === "time" && !!dryRun.people?.length && (
               <div className="space-y-1.5">
                 <p className="text-sm font-medium">{t("import_apps.people")}</p>
