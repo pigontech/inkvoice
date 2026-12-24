@@ -117,6 +117,10 @@ export function activityDetail(
   if (entry.resource_type === "invoice" && typeof number === "number") {
     parts.push(plural("invoices.invoice_count", number));
   }
+  // What a schedule added at once after a break.
+  if (entry.resource_type === "expense" && typeof number === "number") {
+    parts.push(plural("expenses.expense_count", number));
+  }
   return parts.filter(Boolean).join(" · ");
 }
 

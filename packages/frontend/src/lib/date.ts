@@ -40,9 +40,15 @@ export type RunFrequency = "daily" | "weekly" | "monthly" | "yearly";
 /**
  * The run after `iso` for a recurring schedule, as the server counts it:
  * months and years keep the day of the month, or take the last day of a
- * shorter month (31 January, then 28 February).
+ * shorter month (31 January, then 28 February). With `runDay`, the day it
+ * started on, the month after that is back on it, as the expenses are.
  */
-export function advanceRunDate(iso: string, frequency: string, interval: number): string {
+export function advanceRunDate(
+  iso: string,
+  frequency: string,
+  interval: number,
+  runDay?: number,
+): string {
   const [y, m, d] = iso.split("-").map(Number);
   if (frequency === "daily") return addDaysIso(iso, interval);
   if (frequency === "weekly") return addDaysIso(iso, 7 * interval);
@@ -51,7 +57,7 @@ export function advanceRunDate(iso: string, frequency: string, interval: number)
   const lastDay = new Date(
     Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
   ).getUTCDate();
-  first.setUTCDate(Math.min(d, lastDay));
+  first.setUTCDate(Math.min(runDay ?? d, lastDay));
   return first.toISOString().split("T")[0];
 }
 
@@ -66,17 +72,37 @@ export function upcomingRuns(
   interval: number,
   end: string,
   count = 3,
+  runDay?: number,
 ): { dates: string[]; ends: boolean } {
   const dates: string[] = [];
   if (!start || interval < 1) return { dates, ends: false };
   let day = start;
   while (dates.length < count) {
     dates.push(day);
-    const next = advanceRunDate(day, frequency, interval);
+    const next = advanceRunDate(day, frequency, interval, runDay);
     if (end && next > end) return { dates, ends: true };
     day = next;
   }
   return { dates, ends: false };
+}
+
+/** How many runs of a schedule from `start` are due on or before `today`. */
+export function dueRuns(
+  start: string,
+  frequency: string,
+  interval: number,
+  end: string,
+  today: string,
+  runDay?: number,
+): number {
+  if (!start || interval < 1) return 0;
+  let count = 0;
+  let day = start;
+  while (day <= today && (!end || day <= end) && count < 1000) {
+    count++;
+    day = advanceRunDate(day, frequency, interval, runDay);
+  }
+  return count;
 }
 
 /**

@@ -8,14 +8,14 @@ import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
+import { RepeatEvery } from "@/components/shared/RepeatEvery";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NumberInput } from "@/components/ui/number-input";
 import { usePlural } from "@/hooks/use-plural";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { type RunFrequency, todayIso, upcomingRuns } from "@/lib/date";
+import { todayIso, upcomingRuns } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
@@ -31,13 +31,6 @@ interface TemplateOption {
   /** Set when it offers a discount for paying early. */
   cash_discount_type: string | null;
 }
-
-const UNITS: Record<RunFrequency, string> = {
-  daily: "day",
-  weekly: "week",
-  monthly: "month",
-  yearly: "year",
-};
 
 export default function RecurringInvoiceForm() {
   const navigate = useNavigate();
@@ -317,30 +310,12 @@ export default function RecurringInvoiceForm() {
             </p>
           )}
 
-          <FormField label={t("recurring.repeat_every")} group>
-            <div className="flex gap-2">
-              <NumberInput
-                aria-label={t("recurring.interval")}
-                className="w-20"
-                value={intervalValue}
-                min={1}
-                integer
-                onValueChange={setIntervalValue}
-              />
-              <NativeSelect
-                aria-label={t("recurring.frequency")}
-                className="w-40"
-                value={frequency}
-                onChange={(e) => setFrequency(e.target.value)}
-              >
-                {(Object.keys(UNITS) as RunFrequency[]).map((f) => (
-                  <option key={f} value={f}>
-                    {plural(`recurring.unit_${UNITS[f]}`, intervalValue)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-          </FormField>
+          <RepeatEvery
+            interval={intervalValue}
+            frequency={frequency}
+            onIntervalChange={setIntervalValue}
+            onFrequencyChange={setFrequency}
+          />
 
           <div className="grid grid-cols-2 gap-4">
             <FormField label={isEdit ? t("recurring.next_run") : t("recurring.start_date")}>

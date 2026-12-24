@@ -17,6 +17,8 @@ export interface Expense {
   is_billable: number;
   billed_invoice_id: string | null;
   notes: string | null;
+  /** The schedule that made this expense, or that was made from it. */
+  recurring_expense_id: string | null;
   created_at: string;
   updated_at: string;
 }

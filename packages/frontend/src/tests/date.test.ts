@@ -3,7 +3,14 @@
 // UTC is still on the day before.
 
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
-import { addDaysIso, advanceRunDate, todayIso, toLocalIsoDate, upcomingRuns } from "@/lib/date";
+import {
+  addDaysIso,
+  advanceRunDate,
+  dueRuns,
+  todayIso,
+  toLocalIsoDate,
+  upcomingRuns,
+} from "@/lib/date";
 
 const originalTz = process.env.TZ;
 
@@ -51,6 +58,28 @@ describe("advanceRunDate", () => {
     expect(advanceRunDate("2026-11-30", "monthly", 3)).toBe("2027-02-28");
     expect(advanceRunDate("2026-12-31", "monthly", 1)).toBe("2027-01-31");
     expect(advanceRunDate("2028-02-29", "yearly", 1)).toBe("2029-02-28");
+  });
+});
+
+describe("the runs of a schedule that keeps the day it started on", () => {
+  test("a shorter month does not move the ones after it", () => {
+    expect(advanceRunDate("2026-02-28", "monthly", 1, 31)).toBe("2026-03-31");
+    expect(upcomingRuns("2026-02-28", "monthly", 1, "", 3, 31).dates).toEqual([
+      "2026-02-28",
+      "2026-03-31",
+      "2026-04-30",
+    ]);
+  });
+
+  test("the ones due already are counted, until the end", () => {
+    const due = (end: string, today: string) => dueRuns("2026-01-31", "monthly", 1, end, today, 31);
+    expect(due("", "2026-01-30")).toBe(0);
+    expect(due("", "2026-01-31")).toBe(1);
+    expect(due("", "2026-03-30")).toBe(2);
+    expect(due("", "2026-03-31")).toBe(3);
+    expect(due("2026-02-28", "2026-12-01")).toBe(2);
+    expect(dueRuns("", "monthly", 1, "", "2026-12-01")).toBe(0);
+    expect(dueRuns("2026-01-31", "monthly", 0, "", "2026-12-01")).toBe(0);
   });
 });
 

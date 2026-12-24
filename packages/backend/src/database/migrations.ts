@@ -2025,6 +2025,50 @@ export const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 70,
+    name: "recurring_expenses",
+    up: (db) => {
+      // What an expense has, except what belongs to one day only: its date, the
+      // exchange rate and the receipt. `run_day` is the day of the month the
+      // schedule started on, which next_run_date loses in a shorter month.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS recurring_expenses (
+          id TEXT PRIMARY KEY,
+          vendor TEXT,
+          category TEXT,
+          description TEXT,
+          amount REAL NOT NULL,
+          tax_id TEXT REFERENCES tax_definitions(id),
+          currency TEXT NOT NULL,
+          customer_id TEXT REFERENCES customers(id),
+          is_billable INTEGER NOT NULL DEFAULT 0,
+          notes TEXT,
+          frequency TEXT NOT NULL,
+          interval_value INTEGER NOT NULL DEFAULT 1,
+          next_run_date TEXT NOT NULL,
+          run_day INTEGER NOT NULL,
+          end_date TEXT,
+          status TEXT NOT NULL DEFAULT 'active',
+          total_generated INTEGER NOT NULL DEFAULT 0,
+          last_generated_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_recurring_expenses_due
+          ON recurring_expenses(status, next_run_date);
+      `);
+      addColumnIfMissing(
+        db,
+        "expenses",
+        "recurring_expense_id",
+        "TEXT REFERENCES recurring_expenses(id) ON DELETE SET NULL",
+      );
+      db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_expenses_recurring ON expenses(recurring_expense_id)",
+      );
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -332,6 +332,8 @@ function App() {
                   </RequirePermission>
                 }
               />
+              <Route path="/expenses/recurring" element={<Expenses />} />
+              <Route path="/expenses/recurring/:id" element={<Expenses />} />
               <Route path="/expenses/:id" element={<Expenses />} />
               <Route
                 path="/einvoices"

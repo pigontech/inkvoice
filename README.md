@@ -52,7 +52,7 @@ Inkvoice is open-source invoicing software under the MIT license that you host y
 - Automatic payment reminders, customer statements and a client portal
 
 **Expenses and reports**
-- Expenses with receipts, categories and billable expenses
+- Expenses with receipts, categories and billable expenses, and recurring ones for rent or hosting
 - Reports: tax summary, receivables aging, profit and loss, revenue by customer and by product, expenses by category, currency breakdown and cash-flow forecast, each with CSV export
 - Accounting export for QuickBooks Online, Xero and DATEV
 

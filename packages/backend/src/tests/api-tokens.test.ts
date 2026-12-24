@@ -153,6 +153,21 @@ describe("api-token scope enforcement", () => {
     expect((await withBearer("/api/v1/customers", readOnly)).status).toBe(403);
   });
 
+  test("the schedules of expenses go with the expenses", async () => {
+    expect((await withBearer("/api/v1/recurring-expenses", readOnly)).status).toBe(403);
+    const res = await withBearer("/api/v1/api-tokens", sessionToken, {
+      method: "POST",
+      body: JSON.stringify({ name: "costs", scopes: ["expenses:read"] }),
+    });
+    const { token } = ((await res.json()) as any).data;
+    expect((await withBearer("/api/v1/recurring-expenses", token)).status).toBe(200);
+    const write = await withBearer("/api/v1/recurring-expenses", token, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(write.status).toBe(403);
+  });
+
   test("a non-integration resource is forbidden for scoped tokens", async () => {
     expect((await withBearer("/api/v1/settings", readOnly)).status).toBe(403);
   });

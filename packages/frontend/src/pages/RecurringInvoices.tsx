@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
+import { useFrequencyLabel } from "@/hooks/use-frequency-label";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
@@ -33,18 +34,11 @@ const STATUS_TABS = [
 ];
 const RECURRING_TAB_SEGMENTS = new Set(STATUS_TABS.map((tab) => tab.value));
 
-// The unit an "every N ..." schedule counts in, per frequency.
-const INTERVAL_UNITS: Record<string, string> = {
-  daily: "days",
-  weekly: "weeks",
-  monthly: "months",
-  yearly: "years",
-};
-
 export default function RecurringInvoices() {
   const { t } = useTranslation();
   const plural = usePlural();
   const formatCount = useFormatCount();
+  const frequencyLabel = useFrequencyLabel();
   // Recurring schedules are covered by the invoices permission.
   const can = useCan();
   const canEdit = can("invoices", "update");
@@ -58,13 +52,6 @@ export default function RecurringInvoices() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const navigate = useNavigate();
-
-  const FREQ_LABELS: Record<string, string> = {
-    daily: t("recurring.freq_daily"),
-    weekly: t("recurring.freq_weekly"),
-    monthly: t("recurring.freq_monthly"),
-    yearly: t("recurring.freq_yearly"),
-  };
   const { tab } = useParams<{ tab: string }>();
   const statusFilter = tab && RECURRING_TAB_SEGMENTS.has(tab) ? tab : "all";
 
@@ -144,12 +131,6 @@ export default function RecurringInvoices() {
     label: t(s.labelKey),
     count: items ? inTab(s.value).length : undefined,
   }));
-  const frequencyLabel = (item: any) =>
-    item.interval_value > 1 && INTERVAL_UNITS[item.frequency]
-      ? t(`recurring.every_${INTERVAL_UNITS[item.frequency]}`, {
-          count: formatCount(item.interval_value),
-        })
-      : FREQ_LABELS[item.frequency] || item.frequency;
   const colCount = hasActions ? 7 : 6;
 
   return (

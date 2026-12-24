@@ -195,6 +195,33 @@ export interface ExpenseCounts {
   total: number;
 }
 
+/** A schedule that adds an expense every so often. */
+export interface RecurringExpense {
+  id: string;
+  vendor: string | null;
+  category: string | null;
+  description: string | null;
+  /** Before tax. */
+  amount: number;
+  /** With the tax its next expense gets. */
+  total: number;
+  tax_id: string | null;
+  tax_name: string | null;
+  currency: string;
+  customer_id: string | null;
+  customer_name: string | null;
+  is_billable: number;
+  notes: string | null;
+  frequency: string;
+  interval_value: number;
+  next_run_date: string;
+  /** The day of the month it started on. */
+  run_day: number;
+  end_date: string | null;
+  status: "active" | "paused" | "completed";
+  total_generated: number;
+}
+
 export interface ProductCounts {
   /** Products that match the search, per category name. */
   by_category: Record<string, number>;
@@ -781,6 +808,32 @@ export const api = {
       success: boolean;
       data: { succeeded: number; failed: number; errors: { id: string; reason: string }[] };
     }>("/expenses/batch", { method: "POST", body: JSON.stringify({ ids, action }) }),
+  listRecurringExpenses: () =>
+    request<{ success: boolean; data: RecurringExpense[] }>("/recurring-expenses"),
+  getRecurringExpense: (id: string) =>
+    request<{ success: boolean; data: RecurringExpense }>(`/recurring-expenses/${id}`),
+  /** Repeats the expense `expense_id`, which is then the first one of the schedule. */
+  repeatExpense: (data: {
+    expense_id: string;
+    frequency: string;
+    interval_value: number;
+    end_date: string | null;
+  }) =>
+    request<{ success: boolean; data: RecurringExpense }>("/recurring-expenses", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateRecurringExpense: (id: string, data: any) =>
+    request<{ success: boolean; data: RecurringExpense }>(`/recurring-expenses/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  pauseRecurringExpense: (id: string) =>
+    request(`/recurring-expenses/${id}/pause`, { method: "POST" }),
+  resumeRecurringExpense: (id: string) =>
+    request(`/recurring-expenses/${id}/resume`, { method: "POST" }),
+  deleteRecurringExpense: (id: string) =>
+    request(`/recurring-expenses/${id}`, { method: "DELETE" }),
   /** Attaches the receipt file (a photo or a PDF) to an expense, replacing the one it had. */
   uploadExpenseReceipt: (id: string, file: File) => {
     const formData = new FormData();

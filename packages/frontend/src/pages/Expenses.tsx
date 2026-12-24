@@ -1,8 +1,19 @@
-import { Download, Paperclip, Pencil, Plus, Receipt, SearchX, Trash2, Upload } from "lucide-react";
+import {
+  Download,
+  Paperclip,
+  Pencil,
+  Plus,
+  Receipt,
+  Repeat,
+  SearchX,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api, type ExpenseCounts } from "@/api/client";
+import { api, type ExpenseCounts, type RecurringExpense } from "@/api/client";
+import { RecurringExpenses } from "@/components/expenses/RecurringExpenses";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import {
   ColumnVisibilityMenu,
@@ -50,6 +61,9 @@ const BILLING_TABS: { value: BillableFilter; labelKey: string }[] = [
   { value: "billable", labelKey: "expenses.tab_billable" },
   { value: "unbilled", labelKey: "expenses.tab_unbilled" },
 ];
+// The schedules, a list of its own beside the expenses.
+const RECURRING = "recurring";
+const RECURRING_PATH = "/expenses/recurring";
 
 /** The list filters other than the tab, as query parameters. */
 function filterParams(search: string, dateRange: { from?: string; to?: string }) {
@@ -77,6 +91,7 @@ export default function Expenses() {
   const [loadedView, setLoadedView] = useState<BillableFilter | null>(null);
   const [counts, setCounts] = useState<ExpenseCounts | null>(null);
   const [countsVersion, setCountsVersion] = useState(0);
+  const [schedules, setSchedules] = useState<RecurringExpense[] | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
@@ -98,6 +113,8 @@ export default function Expenses() {
   const canEdit = can("expenses", "update");
   const canDelete = can("expenses", "delete");
   const isNew = location.pathname === "/expenses/new";
+  const onRecurring = location.pathname === RECURRING_PATH;
+  const isSchedule = !!id && location.pathname === `${RECURRING_PATH}/${id}`;
   const isForm = isNew || (!!id && isRecordId(id));
 
   // Typing in the search sends a request per key; only the latest one may land.
@@ -137,6 +154,22 @@ export default function Expenses() {
       cancelled = true;
     };
   }, [isForm, search, dateRange, countsVersion]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: countsVersion asks for a refetch after a change
+  useEffect(() => {
+    if (isForm) return;
+    let cancelled = false;
+    api
+      .listRecurringExpenses()
+      .then((res) => {
+        if (!cancelled) setSchedules(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setSchedules([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isForm, countsVersion]);
   // After a change, the rows and the numbers both need a new look.
   const refresh = () => {
     fetchExpenses();
@@ -154,7 +187,8 @@ export default function Expenses() {
     }
   }, [isForm]);
 
-  useNewEntityShortcut(() => navigate("/expenses/new"), canCreate && !isForm);
+  const openNew = () => navigate(onRecurring ? "/expenses/new?repeat=1" : "/expenses/new");
+  useNewEntityShortcut(openNew, canCreate && !isForm);
 
   const { label: dateLabel, active: dateActive } = useDateRangeLabel(dateRange);
 
@@ -175,8 +209,10 @@ export default function Expenses() {
   if (isForm) {
     return (
       <ExpenseForm
-        onSave={() => {
-          navigate("/expenses");
+        key={isSchedule ? "schedule" : "expense"}
+        schedule={isSchedule}
+        onSave={(path = "/expenses") => {
+          navigate(path);
           fetchExpenses();
         }}
       />
@@ -250,23 +286,33 @@ export default function Expenses() {
     if (tab === "unbilled") return unbilled;
     return not_billable + unbilled + billed;
   };
-  const billingTabs = BILLING_TABS.map((tab) => ({
-    value: tab.value,
-    label: t(tab.labelKey),
-    count: tabCount(tab.value),
-  }));
+  const billingTabs = [
+    ...BILLING_TABS.map((tab) => ({
+      value: tab.value as string,
+      label: t(tab.labelKey),
+      count: tabCount(tab.value),
+    })),
+    { value: RECURRING, label: t("expenses.tab_recurring"), count: schedules?.length },
+  ];
+  const currentTab = onRecurring ? RECURRING : billable;
   const selectTab = (value: string) => {
+    if (value === RECURRING) {
+      setSelected(new Set());
+      navigate(RECURRING_PATH);
+      return;
+    }
     setBillable(value as BillableFilter);
     setPage(1);
+    if (onRecurring) navigate("/expenses");
   };
 
-  return (
-    <div className="space-y-4">
+  const header = (
+    <>
       <PageHeader
         title={t("expenses.title")}
         count={counts ? plural("expenses.expense_count", counts.total) : null}
       >
-        {canCreate && (
+        {canCreate && !onRecurring && (
           <PageAction
             variant="outline"
             icon={Upload}
@@ -274,7 +320,7 @@ export default function Expenses() {
             onClick={() => setImportOpen(true)}
           />
         )}
-        {can("expenses", "export") && (
+        {can("expenses", "export") && !onRecurring && (
           <PageAction
             variant="outline"
             icon={Download}
@@ -293,21 +339,36 @@ export default function Expenses() {
         {canCreate && (
           <PageAction
             icon={Plus}
-            label={t("expenses.add_expense")}
-            title={`${t("expenses.add_expense")} (N)`}
-            onClick={() => navigate("/expenses/new")}
+            label={t(onRecurring ? "expenses.add_recurring" : "expenses.add_expense")}
+            title={`${t(onRecurring ? "expenses.add_recurring" : "expenses.add_expense")} (N)`}
+            onClick={openNew}
           />
         )}
       </PageHeader>
 
-      <Tabs value={billable} onValueChange={(v) => selectTab(String(v))}>
+      <Tabs value={currentTab} onValueChange={(v) => selectTab(String(v))}>
         <OverflowTabsList
           tabs={billingTabs}
-          value={billable}
+          value={currentTab}
           onValueChange={selectTab}
           moreLabel={t("common.more")}
         />
       </Tabs>
+    </>
+  );
+
+  if (onRecurring) {
+    return (
+      <div className="space-y-4">
+        {header}
+        <RecurringExpenses schedules={schedules} onChanged={() => setCountsVersion((v) => v + 1)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {header}
 
       <BatchActionToolbar selectedCount={selected.size} onClear={() => setSelected(new Set())}>
         <Button size="xs" variant="destructive" onClick={() => setBatchDeleteOpen(true)}>
@@ -525,6 +586,13 @@ export default function Expenses() {
                         className="ml-1.5 inline h-3.5 w-3.5 text-muted-foreground"
                         role="img"
                         aria-label={t("expenses.has_receipt")}
+                      />
+                    )}
+                    {!!e.recurring_expense_id && (
+                      <Repeat
+                        className="ml-1.5 inline h-3.5 w-3.5 text-muted-foreground"
+                        role="img"
+                        aria-label={t("expenses.is_recurring")}
                       />
                     )}
                     <PhoneLine>

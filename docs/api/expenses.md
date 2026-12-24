@@ -63,6 +63,66 @@ import. On `PUT`, leaving it out keeps the stored one.
 [invoices](/api/invoices#exchange-rate). On `PUT`, leaving it out keeps the
 stored rate while the currency stays the same.
 
+An expense that belongs to a schedule has its id in `recurring_expense_id`
+(`null` for the others), and `GET /api/v1/expenses/:id` also returns
+`recurring` with the schedule's `id`, `frequency`, `interval_value`,
+`next_run_date` and `status`. The link is not part of the body of `POST` or
+`PUT`.
+
+## Recurring expenses
+
+A schedule adds an expense on each of its dates. The rules are described under
+[Recurring Expenses](/features/recurring#recurring-expenses).
+
+```
+GET    /api/v1/recurring-expenses
+GET    /api/v1/recurring-expenses/:id
+POST   /api/v1/recurring-expenses
+PUT    /api/v1/recurring-expenses/:id
+DELETE /api/v1/recurring-expenses/:id
+POST   /api/v1/recurring-expenses/:id/pause
+POST   /api/v1/recurring-expenses/:id/resume
+```
+
+To repeat an expense that is there, send its id. It becomes the first one of
+the schedule, and the next follows a period later:
+
+```json
+{ "expense_id": "9c1e...", "frequency": "monthly", "interval_value": 1, "end_date": null }
+```
+
+To start one without an expense, send the fields of an expense (without
+`expense_date`, `exchange_rate` and `receipt_reference`) and the date of the
+first one:
+
+```json
+{
+  "vendor": "Hetzner",
+  "category": "Hosting",
+  "amount": 49.9,
+  "currency": "EUR",
+  "frequency": "monthly",
+  "next_run_date": "2027-01-31"
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `frequency` | `daily`, `weekly`, `monthly` or `yearly` |
+| `interval_value` | Every how many of them, 1 when left out |
+| `next_run_date` | The date of the next expense (ISO 8601) |
+| `end_date` | Optional. The last expense is the one on or before this date |
+
+What is due on or before today is added at once, up to twelve expenses, and the
+scheduler adds the rest. `PUT` changes the fields it gets and leaves the others
+alone; the expenses that are there stay as they are. A schedule also has
+`status` (`active`, `paused` or `completed`), `run_day` (the day of the month it
+started on), `total_generated`, `last_generated_at` and `total`, the amount with
+the tax its next expense gets.
+
+`DELETE` removes the schedule and keeps its expenses. The permissions and the
+API token scopes are those of expenses.
+
 ## Suggestions
 
 ```

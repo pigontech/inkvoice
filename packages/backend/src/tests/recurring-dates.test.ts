@@ -16,6 +16,13 @@ describe("recurring run dates", () => {
     expect(advanceDate("2026-12-31", "monthly", 1)).toBe("2027-01-31");
   });
 
+  test("with the day it started on, a schedule is back on it in the next longer month", () => {
+    expect(advanceDate("2026-02-28", "monthly", 1)).toBe("2026-03-28");
+    expect(advanceDate("2026-02-28", "monthly", 1, 31)).toBe("2026-03-31");
+    expect(advanceDate("2029-02-28", "yearly", 3, 29)).toBe("2032-02-29");
+    expect(advanceDate("2026-02-28", "weekly", 1, 31)).toBe("2026-03-07");
+  });
+
   test("years keep the day, and 29 February falls back to the 28th", () => {
     expect(advanceDate("2026-06-01", "yearly", 1)).toBe("2027-06-01");
     expect(advanceDate("2028-02-29", "yearly", 1)).toBe("2029-02-28");

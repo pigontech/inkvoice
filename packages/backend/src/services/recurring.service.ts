@@ -89,7 +89,7 @@ export function isRepeated(invoiceId: string): boolean {
     .get(invoiceId);
 }
 
-function invalid(field: string, message: string): HttpError {
+export function invalid(field: string, message: string): HttpError {
   return new HttpError(400, message, { [field]: [message] }, "VALIDATION_FAILED");
 }
 
@@ -99,20 +99,21 @@ function invalid(field: string, message: string): HttpError {
  * instead of a foreign key failure.
  */
 function checkReferences(data: Partial<CreateRecurringData>): void {
-  const db = getDb();
-  if (data.customer_id !== undefined) {
-    const customer = db.query("SELECT 1 FROM customers WHERE id = ?").get(data.customer_id);
-    if (!customer) throw invalid("customer_id", "Customer not found");
-  }
+  if (data.customer_id !== undefined) checkCustomer(data.customer_id);
   if (data.template_invoice_id !== undefined) {
-    const template = db
+    const template = getDb()
       .query("SELECT 1 FROM invoices WHERE id = ? AND deleted_at IS NULL AND type = 'invoice'")
       .get(data.template_invoice_id);
     if (!template) throw invalid("template_invoice_id", "Template invoice not found");
   }
 }
 
-function checkEndDate(nextRunDate: string, endDate: string | null | undefined): void {
+export function checkCustomer(id: string): void {
+  const customer = getDb().query("SELECT 1 FROM customers WHERE id = ?").get(id);
+  if (!customer) throw invalid("customer_id", "Customer not found");
+}
+
+export function checkEndDate(nextRunDate: string, endDate: string | null | undefined): void {
   if (endDate && endDate < nextRunDate) {
     throw invalid("end_date", "The end date is before the start date");
   }
@@ -232,9 +233,15 @@ export function deleteRecurring(id: string): { success: boolean; error?: string 
  * The run after `dateStr`, counted in UTC so the server's time zone cannot
  * shift it. Months and years keep the day of the month where the target month
  * has it, and take its last day where it does not: a monthly schedule on the
- * 31st runs on 28 February instead of skipping to 3 March.
+ * 31st runs on 28 February instead of skipping to 3 March. With `runDay`, the
+ * day it started on, it is back on 31 March; without it stays on the 28th.
  */
-export function advanceDate(dateStr: string, frequency: string, interval: number): string {
+export function advanceDate(
+  dateStr: string,
+  frequency: string,
+  interval: number,
+  runDay?: number,
+): string {
   const d = new Date(`${dateStr}T00:00:00Z`);
   switch (frequency) {
     case "daily":
@@ -246,7 +253,7 @@ export function advanceDate(dateStr: string, frequency: string, interval: number
     case "monthly":
     case "yearly": {
       const months = frequency === "monthly" ? interval : 12 * interval;
-      const day = d.getUTCDate();
+      const day = runDay ?? d.getUTCDate();
       d.setUTCDate(1);
       d.setUTCMonth(d.getUTCMonth() + months);
       const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
@@ -255,6 +262,43 @@ export function advanceDate(dateStr: string, frequency: string, interval: number
     }
   }
   return toIsoDate(d);
+}
+
+/** What the schedules of invoices and of expenses have in common. */
+export interface Schedule {
+  id: string;
+  frequency: string;
+  interval_value: number;
+  next_run_date: string;
+  end_date: string | null;
+  /** The day of the month it started on; only the ones of expenses keep it. */
+  run_day?: number;
+}
+
+/**
+ * Takes the run that is due and moves the schedule on to the next one, or ends
+ * it. It only matches while next_run_date is still the date read before, so a
+ * second run for the same period (a "generate now" during the scheduler pass,
+ * say) gets false and must create nothing. Call it in the transaction that
+ * creates the record.
+ */
+export function claimRun(
+  table: "recurring_invoices" | "recurring_expenses",
+  schedule: Schedule,
+): boolean {
+  const { id, next_run_date: due, end_date: end } = schedule;
+  const next = advanceDate(due, schedule.frequency, schedule.interval_value, schedule.run_day);
+  const claim = getDb().run(
+    `UPDATE ${table} SET
+       total_generated = total_generated + 1,
+       last_generated_at = datetime('now'),
+       next_run_date = ?,
+       status = ?,
+       updated_at = datetime('now')
+     WHERE id = ? AND status = 'active' AND next_run_date = ?`,
+    [next, end && next > end ? "completed" : "active", id, due],
+  );
+  return claim.changes === 1;
 }
 
 /**
@@ -289,31 +333,10 @@ export async function generateInvoice(recurringId: string): Promise<string | nul
 
   const today = todayIso();
   const db = getDb();
-  const nextRunDate = advanceDate(
-    recurring.next_run_date,
-    recurring.frequency,
-    recurring.interval_value,
-  );
 
-  // Check if completed
-  const newStatus = recurring.end_date && nextRunDate > recurring.end_date ? "completed" : "active";
-
-  // Claim this run and create its invoice in one transaction: the claim only
-  // matches while next_run_date is still the date read above, so a second
-  // run for the same period (a "generate now" during the scheduler pass, say)
-  // creates nothing.
+  // Claim this run and create its invoice in one transaction.
   const newInvoice = db.transaction(() => {
-    const claim = db.run(
-      `UPDATE recurring_invoices SET
-         total_generated = total_generated + 1,
-         last_generated_at = datetime('now'),
-         next_run_date = ?,
-         status = ?,
-         updated_at = datetime('now')
-       WHERE id = ? AND status = 'active' AND next_run_date = ?`,
-      [nextRunDate, newStatus, recurringId, recurring.next_run_date],
-    );
-    if (claim.changes !== 1) return null;
+    if (!claimRun("recurring_invoices", recurring)) return null;
     // Without the service date: each run bills a new supply.
     const invoice = createInvoice({
       customer_id: recurring.customer_id,

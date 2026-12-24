@@ -308,9 +308,10 @@ export function deleteTaxDefinition(id: string): { success: boolean; error?: str
     .query(
       `SELECT (SELECT COUNT(*) FROM invoice_items WHERE tax_id = ?)
             + (SELECT COUNT(*) FROM quote_items WHERE tax_id = ?)
-            + (SELECT COUNT(*) FROM expenses WHERE tax_id = ?) as count`,
+            + (SELECT COUNT(*) FROM expenses WHERE tax_id = ?)
+            + (SELECT COUNT(*) FROM recurring_expenses WHERE tax_id = ?) as count`,
     )
-    .get(id, id, id) as { count: number };
+    .get(id, id, id, id) as { count: number };
 
   if (usedInProducts.count > 0 || usedInItems.count > 0) {
     return { success: false, error: "Cannot delete tax definition that is in use" };

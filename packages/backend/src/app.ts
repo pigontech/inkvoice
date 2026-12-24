@@ -33,6 +33,7 @@ import { products } from "./routes/products";
 import { publicRoutes } from "./routes/public";
 import { quotes } from "./routes/quotes";
 import { recurring } from "./routes/recurring";
+import { recurringExpenses } from "./routes/recurring-expenses";
 import { releaseNotes } from "./routes/release-notes";
 import { reminders } from "./routes/reminders";
 import { reports } from "./routes/reports";
@@ -182,6 +183,7 @@ export function createApp(options?: CreateAppOptions): Hono {
   app.route("/api/v1/templates", templates);
   app.route("/api/v1/dashboard", dashboard);
   app.route("/api/v1/recurring-invoices", recurring);
+  app.route("/api/v1/recurring-expenses", recurringExpenses);
   app.route("/api/v1/reports", reports);
   app.route("/api/v1/search", searchRoutes);
   app.route("/api/v1/reminder-rules", reminders);

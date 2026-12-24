@@ -25,7 +25,7 @@ export function checkedCurrency<T extends string | null | undefined>(
 
 /** The same for a request that changes a record, or adds one when there is no `id`. */
 export function currencyFor<T extends string | null | undefined>(
-  table: "invoices" | "quotes" | "expenses" | "customers",
+  table: "invoices" | "quotes" | "expenses" | "recurring_expenses" | "customers",
   currency: T,
   id?: string,
 ): T {

@@ -1,6 +1,6 @@
 # Recurring Invoices
 
-Automate invoice generation for subscription billing, retainers, or any regular billing cycle.
+Automate invoice generation for subscription billing, retainers, or any regular billing cycle. [Expenses](#recurring-expenses) can repeat too.
 
 ## Creating a Recurring Invoice
 
@@ -44,3 +44,23 @@ Turning on either toggle finalises the generated invoice right away (it is numbe
 | **Generate now** | Immediately create the next invoice regardless of schedule |
 | **Edit** | Change the customer, the template invoice, the next invoice date or the rest of the schedule for future invoices. To change the lines or the files, edit the template invoice. |
 | **Delete** | Remove the recurring template (existing generated invoices are not affected) |
+
+## Recurring Expenses
+
+Rent, hosting, insurance: an expense that comes back can add itself.
+
+1. Open **Expenses** and add the expense, or open one you already have
+2. Turn on **Repeat this expense** and set **Repeat every** and, if there is one, the **End date**. The form lists the next three dates
+3. Save
+
+The expense you saved is the first one. On each following date Inkvoice adds a new one with the same vendor, category, description, amount, tax, currency, customer and notes. It is an expense like any other: change it, attach its receipt, bill it to the customer. A receipt is never copied. In a foreign currency each expense gets the exchange rate that is known when it is added.
+
+The **Recurring** tab under **Expenses** lists the schedules with their next date. There you can edit, pause, resume or delete them:
+
+- **Edit** changes the expenses still to come, never the ones that are there
+- **Pause** and **Resume**: the dates in between are not made up for, and the schedule goes on with its next date
+- **Delete** removes the schedule. The expenses it added stay
+
+A schedule on the 31st adds its expense on the last day of a shorter month and is back on the 31st after that: 31 January, 28 February, 31 March.
+
+When Inkvoice was off for a while, it adds the expenses it missed, each with the date it was due, up to twelve per schedule in one go. The rest follows within the hour. The [activity log](./index.md) names what was added.

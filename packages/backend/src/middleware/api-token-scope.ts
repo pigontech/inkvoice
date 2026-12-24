@@ -64,6 +64,8 @@ function resourceForPath(path: string): string | null {
   const segments = path.split("/");
   const resource = segments[3];
   if (RESOURCE_SET.has(resource)) return resource;
+  // Their schedules hold nothing but expenses.
+  if (resource === "recurring-expenses") return "expenses";
   if (resource !== "plugins") return null;
   // /api/v1/plugins/<id>/<something>: a plugin's own routes. The management
   // routes (/plugins, /plugins/catalog/..., PUT /plugins/<id>) stay closed:

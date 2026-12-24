@@ -411,6 +411,12 @@ export function deleteCustomer(id: string): { success: boolean; error?: string; 
       "UPDATE expenses SET customer_id = NULL, updated_at = datetime('now') WHERE customer_id = ?",
       [id],
     );
+    // So do the schedules of expenses, which can't bill nobody.
+    db.run(
+      `UPDATE recurring_expenses SET customer_id = NULL, is_billable = 0,
+         updated_at = datetime('now') WHERE customer_id = ?`,
+      [id],
+    );
     db.run("UPDATE einvoice_inbox SET customer_id = NULL WHERE customer_id = ?", [id]);
     db.run("DELETE FROM customers WHERE id = ?", [id]);
     removeItemTags(id, "customer");

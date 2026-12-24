@@ -28,7 +28,7 @@ interface ExpenseListParams {
 }
 
 /** Resolve tax rate from a tax definition (if any) and derive tax_amount + total. */
-function deriveTotals(
+export function deriveTotals(
   amount: number,
   taxId: string | null,
 ): {
@@ -108,6 +108,15 @@ export interface ExpenseRow extends Expense {
   has_receipt: number;
 }
 
+/** What an expense says about the schedule it belongs to. */
+export interface ExpenseSchedule {
+  id: string;
+  frequency: string;
+  interval_value: number;
+  next_run_date: string;
+  status: string;
+}
+
 /** What a client sees about an attached receipt; the bytes come from the receipt endpoint. */
 export interface ExpenseReceiptMeta {
   file_name: string;
@@ -118,6 +127,7 @@ export interface ExpenseReceiptMeta {
 
 export interface ExpenseDetail extends ExpenseRow {
   receipt: ExpenseReceiptMeta | null;
+  recurring: ExpenseSchedule | null;
 }
 
 export function listExpenses(params: ExpenseListParams): PaginatedResponse<ExpenseRow> {
@@ -253,7 +263,17 @@ export function getExpense(id: string): ExpenseDetail | null {
     .get(id) as ExpenseRow | null;
   if (!row) return null;
   const [expense] = onCurrentInvoice([row], "billed_invoice_id");
-  return { ...expense, receipt: getExpenseReceiptMeta(id) };
+  return { ...expense, receipt: getExpenseReceiptMeta(id), recurring: expenseSchedule(expense) };
+}
+
+function expenseSchedule({ recurring_expense_id: id }: Expense): ExpenseSchedule | null {
+  if (!id) return null;
+  return getDb()
+    .query(
+      `SELECT id, frequency, interval_value, next_run_date, status
+       FROM recurring_expenses WHERE id = ?`,
+    )
+    .get(id) as ExpenseSchedule | null;
 }
 
 export function createExpense(data: Partial<Expense>): Expense {
@@ -265,8 +285,9 @@ export function createExpense(data: Partial<Expense>): Expense {
 
   db.run(
     `INSERT INTO expenses (id, vendor, category, description, expense_date, amount, tax_id,
-       tax_rate, tax_amount, total, currency, exchange_rate, receipt_reference, customer_id, is_billable, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       tax_rate, tax_amount, total, currency, exchange_rate, receipt_reference, customer_id, is_billable, notes,
+       recurring_expense_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       data.vendor || null,
@@ -284,6 +305,7 @@ export function createExpense(data: Partial<Expense>): Expense {
       data.customer_id || null,
       data.is_billable ?? 0,
       data.notes || null,
+      data.recurring_expense_id || null,
     ],
   );
 

@@ -13,6 +13,7 @@ import { tickWebhooks } from "./outgoing-webhooks.service";
 import { autoExpireQuotes } from "./quote.service";
 import { processQuoteReminders } from "./quote-reminder.service";
 import { processAllDue } from "./recurring.service";
+import { processRecurringExpenses } from "./recurring-expense.service";
 import { processAllReminders } from "./reminder.service";
 import { processAllStatements } from "./statement-schedule.service";
 
@@ -108,6 +109,18 @@ export async function runScheduledTasks(): Promise<void> {
     }
   } catch (err) {
     logger.error({ err }, "Scheduler recurring error");
+  }
+
+  try {
+    const expenses = processRecurringExpenses();
+    if (expenses.generated > 0 || expenses.errors > 0) {
+      logger.info(
+        { generated: expenses.generated, errors: expenses.errors },
+        "Scheduler: recurring expenses added",
+      );
+    }
+  } catch (err) {
+    logger.error({ err }, "Scheduler recurring expense error");
   }
 
   // Also done whenever invoices are listed; here so invoice.overdue fires

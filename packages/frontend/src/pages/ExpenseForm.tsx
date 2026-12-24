@@ -1,9 +1,10 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Repeat as RepeatIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ExpenseReceiptField } from "@/components/expenses/ExpenseReceiptField";
+import { type Repeat, RepeatFields } from "@/components/expenses/RepeatFields";
 import { plainZeroTax, taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -24,18 +25,25 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-can";
 import { maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
+import { useFrequencyLabel } from "@/hooks/use-frequency-label";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
-import { toLocalIsoDate } from "@/lib/date";
+import { advanceRunDate, todayIso, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { receiptFileProblem } from "@/lib/receipt-file";
-import { formatCurrency, round2 } from "@/lib/utils";
+import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
-  onSave: () => void;
+  /** Saved; `path` is where to go when that is not the list of expenses. */
+  onSave: (path?: string) => void;
+  /** Edits the schedule of an expense that comes back, instead of an expense. */
+  schedule?: boolean;
 }
+
+const SCHEDULES = "/expenses/recurring";
+const dayOf = (iso: string) => Number(iso.slice(8, 10));
 
 /** Offered in the user's language after the categories used before. */
 const DEFAULT_CATEGORIES = [
@@ -51,10 +59,12 @@ const DEFAULT_CATEGORIES = [
   "other",
 ];
 
-export default function ExpenseForm({ onSave }: Props) {
+export default function ExpenseForm({ onSave, schedule = false }: Props) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const frequencyLabel = useFrequencyLabel();
+  const [searchParams] = useSearchParams();
   const defaultCurrency = useSettingsStore((s) => s.settings.currency) || "USD";
   const baseCurrency = useSettingsStore(
     (s) => s.settings.base_currency || s.settings.currency || "USD",
@@ -87,7 +97,32 @@ export default function ExpenseForm({ onSave }: Props) {
     notes: "",
   });
 
-  const { dirty, markSaved } = useDirty(form);
+  const { dirty: formDirty, markSaved } = useDirty(form);
+  // How the expense comes back: a choice to make here, or the schedule's own.
+  const wantsRepeat = !isEdit && searchParams.has("repeat");
+  const [repeats, setRepeats] = useState(wantsRepeat || schedule);
+  const [repeat, setRepeat] = useState<Repeat>({
+    frequency: "monthly",
+    interval_value: 1,
+    end_date: "",
+  });
+  const { dirty: repeatDirty, markSaved: markRepeatSaved } = useDirty({ repeats, repeat });
+  const dirty = formDirty || repeatDirty;
+  // The schedule this expense belongs to.
+  const [recurring, setRecurring] = useState<{
+    id: string;
+    frequency: string;
+    interval_value: number;
+    next_run_date: string;
+    status: string;
+  } | null>(null);
+  // The date a schedule was loaded with, and the day of the month it started on.
+  const [run, setRun] = useState<{ date: string; day: number } | null>(null);
+  const runDay = run && run.date === form.expense_date ? run.day : dayOf(form.expense_date);
+  const next =
+    schedule || !form.expense_date
+      ? form.expense_date
+      : advanceRunDate(form.expense_date, repeat.frequency, repeat.interval_value, runDay);
   // The expense as loaded, so a receipt change can move the saved state with it.
   const savedForm = useRef(form);
   // The receipt file the server holds, and one chosen for an expense not saved yet.
@@ -134,9 +169,23 @@ export default function ExpenseForm({ onSave }: Props) {
         // The defaults are still offered.
       });
     if (isEdit) {
-      api.getExpense(id).then((r) => {
+      const load: Promise<{ data: any }> = schedule
+        ? api.getRecurringExpense(id).then(({ data }) => {
+            const loaded = {
+              frequency: data.frequency,
+              interval_value: data.interval_value,
+              end_date: data.end_date || "",
+            };
+            setRepeat(loaded);
+            markRepeatSaved({ repeats: true, repeat: loaded });
+            setRun({ date: data.next_run_date, day: data.run_day });
+            return { data: { ...data, expense_date: data.next_run_date } };
+          })
+        : api.getExpense(id);
+      load.then((r) => {
         const d = r.data;
         setBilledInvoiceId(d.billed_invoice_id || null);
+        setRecurring(d.recurring ?? null);
         const loaded = {
           vendor: d.vendor || "",
           category: d.category || "",
@@ -165,11 +214,33 @@ export default function ExpenseForm({ onSave }: Props) {
     }
     // defaultCurrency intentionally only seeds the initial new-expense form.
     // biome-ignore lint/correctness/useExhaustiveDependencies: seed-once on mount/id
-  }, [id, isEdit, markSaved, suggestRate]);
+  }, [id, isEdit, schedule, markSaved, markRepeatSaved, suggestRate]);
+
+  /** Repeats the saved expense, when that was asked for. Says so, and gives false, when it fails. */
+  const saveRepeat = async (expenseId: string): Promise<boolean> => {
+    try {
+      const { data } = await api.repeatExpense({
+        expense_id: expenseId,
+        ...repeat,
+        end_date: repeat.end_date || null,
+      });
+      toast.success(
+        data.status === "active" && data.next_run_date > todayIso()
+          ? t("expenses.repeat_saved", { date: formatDate(data.next_run_date) })
+          : t("recurring.schedule_created"),
+      );
+      return true;
+    } catch (err: unknown) {
+      toast.error(t("expenses.repeat_failed", { error: formatApiError(err, t) }));
+      return false;
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateAll(form)) return;
+    // The field says what is wrong.
+    if (repeats && repeat.end_date && repeat.end_date < next) return;
     setLoading(true);
     try {
       const data = {
@@ -177,9 +248,26 @@ export default function ExpenseForm({ onSave }: Props) {
         tax_id: form.tax_id || null,
         customer_id: form.customer_id || null,
       };
+      if (schedule && id) {
+        // Its date is the next one's; the rate and the receipt come with each expense.
+        const { expense_date, exchange_rate: _rate, receipt_reference: _receipt, ...rest } = data;
+        await api.updateRecurringExpense(id, {
+          ...rest,
+          ...repeat,
+          end_date: repeat.end_date || null,
+          next_run_date: expense_date,
+        });
+        toast.success(t("recurring.schedule_updated"));
+        onSave(SCHEDULES);
+        return;
+      }
       if (isEdit) {
         await api.updateExpense(id, data);
         toast.success(t("expenses.expense_updated"));
+        if (repeats && !(await saveRepeat(id))) {
+          markSaved(form);
+          return;
+        }
       } else {
         const res = await api.createExpense(data);
         const newId: string | undefined = res?.data?.id;
@@ -191,13 +279,18 @@ export default function ExpenseForm({ onSave }: Props) {
             // The expense is saved: open it, so the file can be attached there.
             toast.error(t("expenses.receipt_upload_failed", { error: formatApiError(err, t) }));
             setPendingReceipt(null);
+            if (repeats) await saveRepeat(newId);
             navigate(`/expenses/${newId}`, { replace: true });
             return;
           }
         }
         toast.success(t("expenses.expense_created"));
+        if (newId && repeats && !(await saveRepeat(newId))) {
+          navigate(`/expenses/${newId}`, { replace: true });
+          return;
+        }
       }
-      onSave();
+      onSave(wantsRepeat && repeats ? SCHEDULES : undefined);
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
     } finally {
@@ -307,17 +400,18 @@ export default function ExpenseForm({ onSave }: Props) {
   // Rebilling updates the expense and writes an invoice, so it needs both.
   const canRebill =
     isEdit &&
+    !schedule &&
     !readOnly &&
     can("invoices", "create") &&
     !!form.is_billable &&
     !!form.customer_id &&
     !billedInvoiceId;
 
+  const editTitle = schedule ? t("recurring.edit_schedule") : t("expenses.edit_expense");
   usePageTrail([
     { label: t("nav.expenses"), href: "/expenses" },
-    {
-      label: isEdit ? form.vendor || t("expenses.edit_expense") : t("expenses.new_expense"),
-    },
+    ...(schedule ? [{ label: t("expenses.tab_recurring"), href: SCHEDULES }] : []),
+    { label: isEdit ? form.vendor || editTitle : t("expenses.new_expense") },
   ]);
 
   return (
@@ -326,11 +420,11 @@ export default function ExpenseForm({ onSave }: Props) {
         readOnly
           ? form.vendor || t("expenses.expense_info")
           : isEdit
-            ? t("expenses.edit_expense")
+            ? editTitle
             : t("expenses.new_expense")
       }
       onSubmit={handleSubmit}
-      onCancel={() => navigate("/expenses")}
+      onCancel={() => navigate(schedule || wantsRepeat ? SCHEDULES : "/expenses")}
       submitLabel={readOnly ? undefined : t("common.save")}
       submitting={loading}
       dirty={(dirty || !!pendingReceipt) && !rebilling}
@@ -352,10 +446,14 @@ export default function ExpenseForm({ onSave }: Props) {
                   aria-invalid={!!getError("vendor")}
                 />
               </FormField>
-              <FormField label={t("expenses.date")} error={getError("expense_date")} required>
+              <FormField
+                label={schedule ? t("expenses.next_expense") : t("expenses.date")}
+                error={getError("expense_date")}
+                required
+              >
                 <DatePicker
                   value={form.expense_date}
-                  presets={["today", "yesterday"]}
+                  presets={schedule ? undefined : ["today", "yesterday"]}
                   onChange={(day) => setField("expense_date", day)}
                   onBlur={() => onBlur("expense_date", form)}
                   aria-invalid={!!getError("expense_date")}
@@ -425,54 +523,111 @@ export default function ExpenseForm({ onSave }: Props) {
               </FormField>
             </div>
 
-            <ExchangeRateField
-              fromCurrency={form.currency}
-              baseCurrency={baseCurrency}
-              rate={form.exchange_rate}
-              onChange={(rate) => setForm((f) => ({ ...f, exchange_rate: rate }))}
-              amount={form.amount}
-            />
+            {!schedule && (
+              <ExchangeRateField
+                fromCurrency={form.currency}
+                baseCurrency={baseCurrency}
+                rate={form.exchange_rate}
+                onChange={(rate) => setForm((f) => ({ ...f, exchange_rate: rate }))}
+                amount={form.amount}
+              />
+            )}
           </CardContent>
         </Card>
       </fieldset>
 
+      {(schedule || recurring || can("expenses", "create")) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">{t("expenses.repeat")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {recurring ? (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <RepeatIcon className="h-4 w-4 text-muted-foreground" aria-hidden />
+                <span>{frequencyLabel(recurring)}</span>
+                <span className="text-muted-foreground">
+                  {recurring.status === "active"
+                    ? `${t("expenses.next_expense")}: ${formatDate(recurring.next_run_date)}`
+                    : t(`recurring.status_${recurring.status}`)}
+                </span>
+                <Link
+                  to={recurring.status === "completed" ? SCHEDULES : `${SCHEDULES}/${recurring.id}`}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {t("expenses.open_schedule")}
+                </Link>
+              </p>
+            ) : (
+              !schedule && (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="repeat_expense"
+                      checked={repeats}
+                      onCheckedChange={(checked) => setRepeats(!!checked)}
+                      disabled={readOnly}
+                      aria-describedby="repeat_expense_hint"
+                    />
+                    <Label htmlFor="repeat_expense" className="text-sm font-normal">
+                      {t("expenses.repeat_this")}
+                    </Label>
+                  </div>
+                  <p id="repeat_expense_hint" className="pl-6 text-xs text-muted-foreground">
+                    {t("expenses.repeat_hint")}
+                  </p>
+                </div>
+              )
+            )}
+            {!recurring && repeats && (
+              <fieldset disabled={readOnly} className="min-w-0 space-y-4">
+                <RepeatFields value={repeat} onChange={setRepeat} next={next} runDay={runDay} />
+              </fieldset>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Not in the fieldset: the receipt and "View invoice" must stay usable when read-only. */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">{t("expenses.receipt")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <FormField
-            label={t("expenses.receipt_file")}
-            hint={pendingReceipt ? t("expenses.receipt_pending") : undefined}
-            group
-          >
-            <ExpenseReceiptField
-              file={
-                receipt
-                  ? { name: receipt.file_name, size: receipt.size }
-                  : pendingReceipt
-                    ? { name: pendingReceipt.name, size: pendingReceipt.size }
-                    : null
-              }
-              viewUrl={receipt && id ? api.expenseReceiptUrl(id) : undefined}
-              downloadUrl={receipt && id ? api.expenseReceiptUrl(id, true) : undefined}
-              canEdit={!readOnly}
-              busy={receiptBusy}
-              onPick={handlePickReceipt}
-              onRemove={() => (receipt ? setRemoveReceiptOpen(true) : setPendingReceipt(null))}
-            />
-          </FormField>
-          <FormField label={t("expenses.receipt_reference")}>
-            <Input
-              value={form.receipt_reference}
-              onChange={(e) => setField("receipt_reference", e.target.value)}
-              placeholder={t("expenses.receipt_placeholder")}
-              disabled={readOnly}
-            />
-          </FormField>
-        </CardContent>
-      </Card>
+      {/* A receipt belongs to one expense, so a schedule has none. */}
+      {!schedule && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">{t("expenses.receipt")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <FormField
+              label={t("expenses.receipt_file")}
+              hint={pendingReceipt ? t("expenses.receipt_pending") : undefined}
+              group
+            >
+              <ExpenseReceiptField
+                file={
+                  receipt
+                    ? { name: receipt.file_name, size: receipt.size }
+                    : pendingReceipt
+                      ? { name: pendingReceipt.name, size: pendingReceipt.size }
+                      : null
+                }
+                viewUrl={receipt && id ? api.expenseReceiptUrl(id) : undefined}
+                downloadUrl={receipt && id ? api.expenseReceiptUrl(id, true) : undefined}
+                canEdit={!readOnly}
+                busy={receiptBusy}
+                onPick={handlePickReceipt}
+                onRemove={() => (receipt ? setRemoveReceiptOpen(true) : setPendingReceipt(null))}
+              />
+            </FormField>
+            <FormField label={t("expenses.receipt_reference")}>
+              <Input
+                value={form.receipt_reference}
+                onChange={(e) => setField("receipt_reference", e.target.value)}
+                placeholder={t("expenses.receipt_placeholder")}
+                disabled={readOnly}
+              />
+            </FormField>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
