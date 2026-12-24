@@ -1,8 +1,11 @@
 import { Loader2, Upload } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import type { TaxDef } from "@/components/invoice-form/types";
+import { BusinessStep } from "@/components/onboarding/BusinessStep";
+import { type TaxChoice, TaxStep } from "@/components/onboarding/TaxStep";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
@@ -10,42 +13,72 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n";
-import {
-  detectDefaultCountry,
-  findPresetByCountry,
-  onboardingNumberFormat,
-  onboardingRegion,
-  REGION_PRESETS,
-  reportingFollowsCurrency,
-} from "@/i18n/region-presets";
+import { detectDefaultCountry, onboardingRegion, regionOf } from "@/i18n/region-presets";
+import { type CountryTaxes, exemptionOf, taxesOf } from "@/lib/country-taxes";
 import { formatApiError } from "@/lib/format-api-error";
+import { type BusinessAnswers, missingTaxes, onboardingSettings } from "@/lib/onboarding";
+import { REGION_PRESETS, regionOptions } from "@/lib/region-presets";
 import { useSettingsStore } from "@/stores/settings.store";
 
-const TOTAL_STEPS = 4;
+const TITLES = [
+  "settings.onboarding_business_title",
+  "settings.onboarding_tax_title",
+  "settings.onboarding_logo_title",
+  "settings.onboarding_customer_title",
+] as const;
+
+/** The tax step for a country: its standard rate is ticked, and neither answer is given. */
+function startingTax(country: string, taxes: CountryTaxes | null, word: string): TaxChoice {
+  return {
+    charges: "",
+    rates: taxes ? taxes.rates.slice(0, 1) : [],
+    own: { name: country === "US" ? "Sales tax" : word, rate: "" },
+    note: exemptionOf(country)?.note ?? "",
+  };
+}
 
 export default function OnboardingWizard() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const navigate = useNavigate();
   const fetchSettings = useSettingsStore((s) => s.fetchSettings);
   const initialSettings = useSettingsStore((s) => s.settings);
 
   const [step, setStep] = useState(1);
   const [busy, setBusy] = useState(false);
-  const [companyName, setCompanyName] = useState(
-    initialSettings.company_name && initialSettings.company_name !== "My Company"
-      ? initialSettings.company_name
-      : "",
+  const [business, setBusiness] = useState<BusinessAnswers>(() => ({
+    company_name:
+      initialSettings.company_name && initialSettings.company_name !== "My Company"
+        ? initialSettings.company_name
+        : "",
+    company_country: initialSettings.company_country || detectDefaultCountry(language),
+    company_street: initialSettings.company_street ?? "",
+    company_postal_code: initialSettings.company_postal_code ?? "",
+    company_city: initialSettings.company_city ?? "",
+    company_state: initialSettings.company_state ?? "",
+    company_tax_id: initialSettings.company_tax_id ?? "",
+    company_tax_number: initialSettings.company_tax_number ?? "",
+  }));
+  const country = business.company_country;
+  const [countryChosen, setCountryChosen] = useState(false);
+  const [region, setRegion] = useState(() =>
+    onboardingRegion(initialSettings, regionOf(country, language)),
   );
-  const [country, setCountry] = useState<string>(() => detectDefaultCountry());
-  const [initialRegion] = useState(() =>
-    onboardingRegion(initialSettings, findPresetByCountry(country)),
-  );
-  const [currency, setCurrency] = useState(initialRegion.currency);
-  const [locale, setLocale] = useState(initialRegion.locale);
-  const [dateFormat, setDateFormat] = useState(initialRegion.date_format);
+  const taxes = useMemo(() => taxesOf(country, region.locale), [country, region.locale]);
+  const [tax, setTax] = useState(() => startingTax(country, taxes, t("invoices.tax")));
+  const regions = useMemo(() => regionOptions(language, region.locale), [language, region.locale]);
   const [logo, setLogo] = useState<string | null>(initialSettings.company_logo || null);
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
+
+  const changeBusiness = (change: Partial<BusinessAnswers>) => {
+    setBusiness((b) => ({ ...b, ...change }));
+    const next = change.company_country;
+    if (!next || next === country) return;
+    setCountryChosen(true);
+    const nextRegion = regionOf(next, language);
+    setRegion(nextRegion);
+    setTax(startingTax(next, taxesOf(next, nextRegion.locale), t("invoices.tax")));
+  };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -58,28 +91,52 @@ export default function OnboardingWizard() {
     }
   };
 
-  const finish = async (skipCustomer: boolean) => {
+  /** The taxes that the tax step says, the one for new lines first. */
+  const chosenTaxes = () => {
+    if (tax.charges !== "yes") return [];
+    if (taxes) return tax.rates.map((rate) => ({ name: taxes.name, rate }));
+    const name = tax.own.name.trim();
+    return name && tax.own.rate ? [{ name, rate: tax.own.rate }] : [];
+  };
+
+  /** Creates the taxes that were ticked and says which one new lines start with. */
+  const saveTaxes = async (): Promise<Record<string, string>> => {
+    const chosen = chosenTaxes();
+    if (chosen.length === 0) return {};
+    const existing: TaxDef[] = (await api.listTaxDefinitions()).data;
+    for (const missing of missingTaxes(chosen, existing)) {
+      const created = await api.createTaxDefinition({ ...missing, category_code: "S" });
+      existing.push(created.data);
+    }
+    const [first] = chosen;
+    const start = existing.find((e) => e.name === first.name && Number(e.rate) === first.rate);
+    return start ? { default_tax_id: start.id } : {};
+  };
+
+  /** Saves the first `done` steps and closes the setup. */
+  const save = async (done: number) => {
     setBusy(true);
     try {
-      const settingsUpdate: Record<string, string> = {
-        onboarding_completed: "true",
-      };
-      if (companyName) settingsUpdate.company_name = companyName;
-      // The business country (e-invoices need it); keep one set earlier.
-      if (country && !initialSettings.company_country) settingsUpdate.company_country = country;
-      if (currency) {
-        settingsUpdate.currency = currency;
-        if (reportingFollowsCurrency(initialSettings)) settingsUpdate.base_currency = currency;
-      }
-      if (locale) {
-        settingsUpdate.locale = locale;
-        const numberFormat = onboardingNumberFormat(initialSettings, locale);
-        if (numberFormat) settingsUpdate.number_format = numberFormat;
-      }
-      if (dateFormat) settingsUpdate.date_format = dateFormat;
-      await api.updateSettings(settingsUpdate);
+      const defaultTax = done >= 2 ? await saveTaxes() : {};
+      await api.updateSettings({
+        ...onboardingSettings(
+          initialSettings,
+          {
+            business,
+            countryChosen,
+            region,
+            tax: {
+              charges: tax.charges,
+              note: tax.note,
+              exemptSetting: exemptionOf(country)?.setting,
+            },
+          },
+          done,
+        ),
+        ...defaultTax,
+      });
 
-      if (!skipCustomer && customerName.trim()) {
+      if (done >= TITLES.length && customerName.trim()) {
         await api.createCustomer({
           name: customerName.trim(),
           email: customerEmail.trim() || undefined,
@@ -87,20 +144,7 @@ export default function OnboardingWizard() {
       }
 
       await fetchSettings();
-      toast.success(t("settings.onboarding_completed_toast"));
-      navigate("/", { replace: true });
-    } catch (err: unknown) {
-      toast.error(formatApiError(err, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const skip = async () => {
-    setBusy(true);
-    try {
-      await api.updateSettings({ onboarding_completed: "true" });
-      await fetchSettings();
+      if (done >= TITLES.length) toast.success(t("settings.onboarding_completed_toast"));
       navigate("/", { replace: true });
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -123,7 +167,7 @@ export default function OnboardingWizard() {
           </div>
           <button
             type="button"
-            onClick={skip}
+            onClick={() => save(step - 1)}
             disabled={busy}
             className="text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
           >
@@ -134,76 +178,57 @@ export default function OnboardingWizard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm flex items-center justify-between">
-              <span>
-                {step === 1 && t("settings.onboarding_region_title")}
-                {step === 2 && t("settings.onboarding_business_title")}
-                {step === 3 && t("settings.onboarding_logo_title")}
-                {step === 4 && t("settings.onboarding_customer_title")}
-              </span>
+              <span>{t(TITLES[step - 1])}</span>
               <span className="text-xs text-muted-foreground font-normal">
-                {t("settings.onboarding_step", { step: String(step), total: String(TOTAL_STEPS) })}
+                {t("settings.onboarding_step", {
+                  step: String(step),
+                  total: String(TITLES.length),
+                })}
               </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {step === 1 && (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {t("settings.onboarding_region_hint")}
-                </p>
-                <FormField label={t("settings.onboarding_country")}>
-                  <NativeSelect
-                    value={country}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setCountry(next);
-                      const preset = findPresetByCountry(next);
-                      if (preset) {
-                        setCurrency(preset.currency);
-                        setLocale(preset.locale);
-                        setDateFormat(preset.date_format);
-                      }
-                    }}
-                    // biome-ignore lint/a11y/noAutofocus: intentional focus on wizard step entry
-                    autoFocus
-                  >
-                    {REGION_PRESETS.map((p) => (
-                      <option key={p.country} value={p.country}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </FormField>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField label={t("settings.currency")}>
-                    <CurrencyCombobox value={currency} onChange={setCurrency} />
-                  </FormField>
-                  <FormField label={t("settings.locale")}>
-                    <Input
-                      value={locale}
-                      onChange={(e) => setLocale(e.target.value)}
-                      placeholder="en-US"
-                    />
-                  </FormField>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("settings.onboarding_region_change_later")}
-                </p>
-              </>
-            )}
+            {step === 1 && <BusinessStep business={business} onChange={changeBusiness} />}
 
             {step === 2 && (
               <>
-                <p className="text-sm text-muted-foreground">
-                  {t("settings.onboarding_business_hint")}
+                <TaxStep
+                  taxes={taxes}
+                  choice={tax}
+                  complete={chosenTaxes().length > 0}
+                  onChange={(change) => setTax((c) => ({ ...c, ...change }))}
+                />
+                <div className="grid grid-cols-1 gap-4 border-t pt-4 sm:grid-cols-2">
+                  <FormField label={t("settings.currency")}>
+                    <CurrencyCombobox
+                      value={region.currency}
+                      onChange={(currency) => setRegion((r) => ({ ...r, currency }))}
+                    />
+                  </FormField>
+                  <FormField label={t("settings.locale")}>
+                    <NativeSelect
+                      value={region.locale}
+                      onChange={(e) => {
+                        const formats = REGION_PRESETS[e.target.value];
+                        setRegion((r) => ({
+                          ...r,
+                          locale: e.target.value,
+                          date_format: formats?.date ?? r.date_format,
+                          number_format: formats?.number ?? r.number_format,
+                        }));
+                      }}
+                    >
+                      {regions.map((option) => (
+                        <option key={option.code} value={option.code}>
+                          {option.name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </FormField>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.onboarding_region_hint")}
                 </p>
-                <FormField label={t("settings.company_name")}>
-                  <Input
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                    autoFocus
-                  />
-                </FormField>
               </>
             )}
 
@@ -271,12 +296,12 @@ export default function OnboardingWizard() {
           >
             {t("settings.onboarding_back")}
           </Button>
-          {step < TOTAL_STEPS ? (
+          {step < TITLES.length ? (
             <Button onClick={() => setStep((s) => s + 1)} disabled={busy}>
               {t("settings.onboarding_next")}
             </Button>
           ) : (
-            <Button onClick={() => finish(false)} disabled={busy}>
+            <Button onClick={() => save(step)} disabled={busy}>
               {busy && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
               {t("settings.onboarding_finish")}
             </Button>

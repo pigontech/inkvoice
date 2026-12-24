@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { CountryQuestion } from "@/components/invoice-form/CountryQuestion";
 import { CustomerStep } from "@/components/invoice-form/CustomerStep";
 import { DuePicker } from "@/components/invoice-form/DuePicker";
 import {
@@ -769,6 +770,8 @@ export default function InvoiceForm({ onSave }: Props) {
 
       <div className="grid items-start gap-6 @min-[1080px]/page:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
         <div className="min-w-0 max-w-[880px] space-y-4">
+          <CountryQuestion />
+
           {/* 1. Customer */}
           <CustomerStep
             step={1}

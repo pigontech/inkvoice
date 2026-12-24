@@ -374,9 +374,9 @@ invoice's due date. Each rule has its own subject and text, and can be limited t
 customer has or has not opened.
 
 A new install starts with one rule, **Overdue reminder**, which goes out seven days after the due
-date and is worded in the language you pick in the first-run setup. Change it, switch it off or
-delete it as you like. An install that was set up before this rule existed keeps the rules it has
-and gets none added.
+date and is worded in the language of the region from the
+[first setup](/guide/getting-started#first-setup). Change it, switch it off or delete it as you like.
+An install that was set up before this rule existed keeps the rules it has and gets none added.
 
 Reminders only go out when email is set up, to customers that have an email address, and once per
 rule and invoice. Paid, voided, written-off, [disputed](#disputed-invoices) and draft invoices are

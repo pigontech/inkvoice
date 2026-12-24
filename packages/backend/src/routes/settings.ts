@@ -182,6 +182,8 @@ const ALLOWED_SETTINGS = new Set([
   "watermark_image",
   "watermark_enabled",
   "onboarding_completed",
+  // Set by skipping the first setup: the first invoice asks for the country.
+  "ask_company_country",
   "peppol_enabled",
   "peppol_transport",
   "peppol_sender_scheme",
@@ -198,8 +200,10 @@ const ALLOWED_SETTINGS = new Set([
 
 /** One entry per save in the activity log: which settings changed, never their values. */
 function logSettingsChange(c: Context, changed: string[]) {
-  // The setup's own mark, which nobody sets by hand.
-  const names = changed.filter((key) => key !== "onboarding_completed");
+  // The setup's own marks, which nobody sets by hand.
+  const names = changed.filter(
+    (key) => key !== "onboarding_completed" && key !== "ask_company_country",
+  );
   if (!names.length) return;
   logActivity({
     user_id: c.get("userId"),

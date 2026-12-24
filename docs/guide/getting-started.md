@@ -50,6 +50,8 @@ docker compose up -d
 
 Navigate to [http://localhost:3000](http://localhost:3000) and log in with the credentials you set above.
 
+The first sign-in opens a short [first setup](#first-setup).
+
 ::: tip
 Putting this on the public internet? Terminate TLS in front of it, then switch to
 `COOKIE_SECURE: "true"` and add `ENABLE_HSTS: "true"`.
@@ -57,6 +59,26 @@ Putting this on the public internet? Terminate TLS in front of it, then switch t
 
 The `latest` tag is the newest release. To choose yourself when to update, pin a release tag such as
 `ghcr.io/pigontech/inkvoice:0.8.0`. See [Which image tag](/guide/deployment#which-image-tag).
+
+## First setup
+
+After the first sign-in Inkvoice asks for what an invoice needs, in four steps. Everything is
+optional and can be changed later in **Settings**.
+
+1. **Your business:** name, country, address and tax number. The country starts with the one of your
+   browser's time zone. The name of the tax number is the one your country uses, and in Germany there
+   is a field for the Steuernummer too.
+2. **Tax and currency:** the tax rates of your country. If you charge the tax, the standard rate is
+   ticked, and only ticked rates are created. The first of them is the one new invoice lines start
+   with. If you charge no tax, say so, and check the
+   sentence that goes into the notes of your new invoices. In a country without a list you type the
+   name and the rate of your tax.
+3. **Logo.**
+4. **Your first customer.**
+
+**Skip setup** closes it on any step and keeps the steps before it. If you skip the first one, the
+region, the formats and the currency follow the country that was detected, there is no tax rate, and
+your first invoice asks once which country your business is in.
 
 ## Manual Setup
 

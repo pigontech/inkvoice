@@ -68,4 +68,7 @@ export const CURRENCIES: Currency[] = [
   { code: "COP", name: "Colombian Peso", symbol: "CO$" },
   { code: "ARS", name: "Argentine Peso", symbol: "AR$" },
   { code: "VND", name: "Vietnamese Dong", symbol: "₫" },
+  { code: "HUF", name: "Hungarian Forint", symbol: "Ft" },
+  { code: "RON", name: "Romanian Leu", symbol: "lei" },
+  { code: "ISK", name: "Icelandic Króna", symbol: "kr" },
 ];
