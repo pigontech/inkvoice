@@ -111,8 +111,9 @@ describe("GET /export/sqlite", () => {
   });
 
   describe("with a large database", () => {
-    /** Copies that still have a name, and those that are open without one. */
-    const named = () => readdirSync(tmpdir()).filter((f) => f.startsWith("inkvoice-snapshot-"));
+    /** Our copies that still have a name, and those that are open without one. */
+    const named = () =>
+      readdirSync(tmpdir()).filter((f) => f.startsWith(`inkvoice-snapshot-${process.pid}-`));
     const open = () =>
       readdirSync("/dev/fd").filter((fd) => {
         try {
