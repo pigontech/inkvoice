@@ -8,7 +8,7 @@ import { round2 } from "../utils/currency";
 import { earliestToday, moveWithIssueDate, todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { generateQuoteNumber } from "../utils/invoice-number";
-import type { LineKind } from "../utils/line-kinds";
+import { isCounted, type LineKind } from "../utils/line-kinds";
 import { dueDateFor } from "../utils/payment-terms";
 import { type StoredTaxLine, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
 import {
@@ -34,6 +34,15 @@ import {
 } from "./invoice.service";
 import { documentTaxSummary, withLineTaxes } from "./line-taxes";
 import { currentInvoices, onCurrentInvoice } from "./merged-drafts";
+import {
+  chooseOptions,
+  isOpenQuote,
+  isWithoutChoice,
+  linesToInvoice,
+  priceQuoteLines,
+  type QuoteChoice,
+  totalWithOptions,
+} from "./quote-options";
 import { getSetting } from "./settings.service";
 import { getTagsForItem, getTagsForItems, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
@@ -92,6 +101,8 @@ interface CreateQuoteData {
     /** A combined tax's parts, as GET returns them in `taxes`. */
     taxes?: { tax_id?: string | null; tax_rate?: number | null }[] | null;
     sort_order?: number;
+    /** The customer can take the item or leave it; see quote-options.ts. */
+    is_optional?: boolean | 0 | 1;
     custom_fields?: Record<string, FieldValue>;
   }[];
 }
@@ -309,11 +320,12 @@ export function getQuote(id: string): QuoteWithItems | null {
       .all(id) as QuoteItem[],
   ).map(withCustomFields);
 
-  return {
+  const full = {
     ...withCustomFields(quote),
     markdown: Number(usesMarkdown(quote)),
     items,
-    tax_summary: documentTaxSummary(items, quote.discount_amount),
+    tax_summary: documentTaxSummary(items.filter(isCounted), quote.discount_amount),
+    total_with_options: null,
     tags: getTagsForItem(id, "quote"),
     customer: {
       id: quote.cust_id,
@@ -322,20 +334,37 @@ export function getQuote(id: string): QuoteWithItems | null {
       language: quote.customer_language,
     },
   };
+  return { ...full, total_with_options: totalWithOptions(full) };
+}
+
+/**
+ * The lines of an update with the options they were: a client that knows none,
+ * such as an older version of the app, sends an option back as an ordinary line.
+ */
+function keptOptions<T extends { description: string; is_optional?: boolean | 0 | 1 }>(
+  lines: T[],
+  saved: { description: string; is_optional: number }[],
+): T[] {
+  const left = [...saved];
+  return lines.map((line) => {
+    const at = left.findIndex((s) => s.description.trim() === line.description.trim());
+    const [before] = at < 0 ? [] : left.splice(at, 1);
+    return { ...line, is_optional: line.is_optional ?? !!before?.is_optional };
+  });
 }
 
 /** Stores a quote's lines, priced by priceLines, with their combined taxes' parts. */
 function insertQuoteItems(
   quoteId: string,
-  items: ReturnType<typeof linesToStore>,
+  items: ReturnType<typeof linesToStore<CreateQuoteData["items"][number]>>,
   taxes: ResolvedLineTax[],
   lines: ReturnType<typeof priceLines>["lines"],
   saved: SavedLine[] = [],
 ): void {
   const itemStmt = getDb().prepare(
     `INSERT INTO quote_items (id, quote_id, kind, product_id, description, quantity, unit_price,
-     unit, tax_id, tax_rate, tax_amount, line_total, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     unit, tax_id, tax_rate, tax_amount, line_total, sort_order, is_optional)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const itemIds = items.map((item, i) => {
     const itemId = crypto.randomBytes(16).toString("hex");
@@ -353,6 +382,7 @@ function insertQuoteItems(
       lines[i].tax_amount,
       lines[i].line_total,
       item.sort_order ?? 0,
+      item.is_optional ? 1 : 0,
     );
     return itemId;
   });
@@ -373,7 +403,7 @@ export function createQuote(data: CreateQuoteData): QuoteWithItems {
     // are stored net, as on invoices.
     const items = linesToStore(data);
     const taxes = items.map((item) => resolveLineTax(item, "definition"));
-    const { totals, lines, inclusive } = priceLines(items, taxes, data);
+    const { totals, lines, inclusive } = priceQuoteLines(items, taxes, data);
 
     db.run(
       `INSERT INTO quotes (id, quote_number, customer_id, status,
@@ -452,12 +482,12 @@ export function updateQuote(id: string, data: CreateQuoteData): QuoteWithItems |
     // prices_include_tax holds net prices, and so does one with the 0 or 1 of GET.
     const saved = db
       .query(
-        "SELECT kind, description, custom_values FROM quote_items WHERE quote_id = ? ORDER BY sort_order, created_at",
+        "SELECT kind, description, custom_values, is_optional FROM quote_items WHERE quote_id = ? ORDER BY sort_order, created_at",
       )
-      .all(id) as SavedLine[];
-    const items = linesToStore(data, saved);
+      .all(id) as (SavedLine & { is_optional: number })[];
+    const items = keptOptions(linesToStore(data, saved), saved);
     const taxes = items.map((item) => resolveLineTax(item, "definition"));
-    const { totals, lines, inclusive } = priceLines(items, taxes, data);
+    const { totals, lines, inclusive } = priceQuoteLines(items, taxes, data);
 
     db.run(
       `UPDATE quotes SET quote_number = ?, customer_id = ?, issue_date = ?, valid_until = ?,
@@ -577,15 +607,48 @@ export function recordQuoteSent(id: string, sentTo: string[] = []): void {
   );
 }
 
-export function acceptQuote(id: string): QuoteWithItems | null {
+/**
+ * Accepts a quote with the options that were chosen, none unless `choice` says
+ * so. From then on the choice and the total stay. Throws an HttpError for a
+ * choice the quote doesn't have.
+ */
+export function acceptQuote(id: string, choice: QuoteChoice = {}): QuoteWithItems | null {
   const db = getDb();
-  const existing = db
-    .query("SELECT status FROM quotes WHERE id = ? AND deleted_at IS NULL")
-    .get(id) as { status: string } | null;
-  if (!existing || !["sent", "draft"].includes(existing.status)) return null;
+  return db.transaction(() => {
+    const quote = getQuote(id);
+    if (!quote || quote.deleted_at || !isOpenQuote(quote)) return null;
 
-  db.run("UPDATE quotes SET status = 'accepted', updated_at = datetime('now') WHERE id = ?", [id]);
-  return getQuote(id);
+    const accepted = chooseOptions(quote, choice);
+    if (accepted !== quote) storeChoice(accepted);
+    db.run("UPDATE quotes SET status = 'accepted', updated_at = datetime('now') WHERE id = ?", [
+      id,
+    ]);
+    return getQuote(id);
+  })();
+}
+
+/** Stores which options were chosen, with the amounts that follow from it. */
+function storeChoice(quote: QuoteWithItems): void {
+  const db = getDb();
+  for (const item of quote.items) {
+    db.run("UPDATE quote_items SET is_selected = ?, line_total = ?, tax_amount = ? WHERE id = ?", [
+      item.is_selected,
+      item.line_total,
+      item.tax_amount,
+      item.id,
+    ]);
+    for (const tax of item.taxes) {
+      db.run(
+        `UPDATE quote_item_taxes SET taxable_amount = ?, tax_amount = ?
+         WHERE quote_item_id = ? AND tax_definition_id = ?`,
+        [item.line_total, tax.tax_amount, item.id, tax.tax_id],
+      );
+    }
+  }
+  db.run(
+    "UPDATE quotes SET subtotal = ?, discount_amount = ?, tax_total = ?, total = ? WHERE id = ?",
+    [quote.subtotal, quote.discount_amount, quote.tax_total, quote.total, quote.id],
+  );
 }
 
 export function rejectQuote(id: string): QuoteWithItems | null {
@@ -622,11 +685,24 @@ export function duplicateQuote(id: string): QuoteWithItems | null {
     prices_include_tax: inclusive,
     tags: existing.tags,
     custom_fields: existing.custom_fields,
-    items: entryLines(existing.items, inclusive),
+    items: entryLines(existing.items, inclusive).map((line, i) => ({
+      ...line,
+      is_optional: !!existing.items[i].is_optional,
+    })),
   });
 }
 
 class ConversionConflict extends Error {}
+
+/** Why no invoice can be made from a quote, or null. */
+function notConvertible(quote: QuoteWithItems): string | null {
+  if (quote.status === "converted") return "Quote has already been converted";
+  if (quote.status === "rejected" || quote.status === "expired") {
+    return `Cannot convert a ${quote.status} quote`;
+  }
+  if (isWithoutChoice(quote)) return "None of the options of this quote is chosen";
+  return null;
+}
 
 export function convertToInvoice(
   quoteId: string,
@@ -636,12 +712,8 @@ export function convertToInvoice(
   const db = getDb();
   const existing = getQuote(quoteId);
   if (!existing) return { success: false, error: "Quote not found" };
-  if (existing.status === "converted") {
-    return { success: false, error: "Quote has already been converted" };
-  }
-  if (existing.status === "rejected" || existing.status === "expired") {
-    return { success: false, error: `Cannot convert a ${existing.status} quote` };
-  }
+  const refusal = notConvertible(existing);
+  if (refusal) return { success: false, error: refusal };
 
   // Create the invoice and mark the quote in one transaction. The update only
   // matches a quote still open for conversion, so converting it twice at
@@ -668,7 +740,7 @@ export function convertToInvoice(
       prices_include_tax: inclusive,
       tags: existing.tags,
       custom_fields: existing.custom_fields,
-      items: entryLines(existing.items, inclusive),
+      items: entryLines(linesToInvoice(existing), inclusive),
     });
 
     const claim = db.run(
@@ -851,12 +923,8 @@ export function convertQuoteToInvoices(
   const db = getDb();
   const existing = getQuote(quoteId);
   if (!existing) return { success: false, error: "Quote not found" };
-  if (existing.status === "converted") {
-    return { success: false, error: "Quote has already been converted" };
-  }
-  if (existing.status === "rejected" || existing.status === "expired") {
-    return { success: false, error: `Cannot convert a ${existing.status} quote` };
-  }
+  const refusal = notConvertible(existing);
+  if (refusal) return { success: false, error: refusal };
   if (!instalments.length) return { success: false, error: "At least one instalment is required" };
 
   // Resolve each instalment to a percentage of the quote total. An amount
@@ -873,7 +941,7 @@ export function convertQuoteToInvoices(
   // Tax-inclusive quotes split their gross prices, so each invoice stays
   // tax-inclusive like the quote.
   const inclusive = !!existing.prices_include_tax;
-  const quoteLines = entryLines(existing.items, inclusive);
+  const quoteLines = entryLines(linesToInvoice(existing), inclusive);
   const whole = wholeInvoice(quoteLines, existing);
 
   const invoices: {

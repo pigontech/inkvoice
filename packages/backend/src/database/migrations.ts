@@ -1984,6 +1984,16 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 66,
+    name: "optional_quote_lines",
+    up: (db) => {
+      // An option the customer can take, and whether they took it. No line is
+      // one so far, so every total stays what it is.
+      addColumnIfMissing(db, "quote_items", "is_optional", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "quote_items", "is_selected", "INTEGER NOT NULL DEFAULT 0");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

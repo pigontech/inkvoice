@@ -12,19 +12,26 @@ export type LineKind = (typeof LINE_KINDS)[number];
 
 export const isItem = (line: { kind?: LineKind | null }) => !line.kind || line.kind === "item";
 
+/** Whether a line is in the total: every item, but an option of a quote only once it is chosen. */
+export const isCounted = (line: {
+  kind?: LineKind | null;
+  is_optional?: number | boolean | null;
+  is_selected?: number | boolean | null;
+}) => isItem(line) && (!line.is_optional || !!line.is_selected);
+
 /**
  * What each subtotal comes to, null for every other line: the items since the
- * last heading or subtotal, at the amounts the document shows for them. It is
- * worked out here and never stored.
+ * last heading or subtotal that are in the total, at the amounts the document
+ * shows for them. It is worked out here and never stored.
  */
-export function subtotalAmounts<T extends { kind?: LineKind | null }>(
+export function subtotalAmounts<T extends Parameters<typeof isCounted>[0]>(
   lines: T[],
   amountOf: (line: T) => number,
 ): (number | null)[] {
   let sum = 0;
   return lines.map((line) => {
     if (isItem(line)) {
-      sum += amountOf(line);
+      if (isCounted(line)) sum += amountOf(line);
       return null;
     }
     if (line.kind === "text") return null;
@@ -52,6 +59,7 @@ const NO_ITEM = {
   tax_rate: 0,
   taxes: null,
   custom_fields: undefined,
+  is_optional: false,
 };
 
 /**

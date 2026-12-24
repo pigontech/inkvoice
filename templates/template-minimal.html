@@ -182,6 +182,9 @@
         white-space: pre-line;
         color: #666;
       }
+      .items tbody tr.left-out td {
+        color: #666;
+      }
 
       .items tbody tr.group-subtotal td {
         padding: 2.5mm 0;
@@ -390,9 +393,9 @@
             </tr>
             {{/is_subtotal}}
             {{#is_item}}
-            <tr>
+            <tr{{#is_left_out}} class="left-out"{{/is_left_out}}>
               <td class="description">
-                <div class="item-text">{{{description_html}}}</div>
+                <div class="item-text">{{{description_html}}}</div>{{#option_label}}<div class="meta-line field">{{option_label}}</div>{{/option_label}}
                 {{#custom_fields}}<div class="meta-line field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}
                 {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_text}}{{/tax_rate}}</div>{{/unit}}
               </td>
@@ -443,6 +446,9 @@
           {{#early_payment_offer}}
           <div class="offer">{{early_payment_offer}}</div>
           {{/early_payment_offer}}
+          {{#with_all_options}}
+          <div class="offer">{{with_all_options}}</div>
+          {{/with_all_options}}
           {{#has_cash_discount_applied}}
           <div class="row discount">
             <span>{{labels.early_payment_discount_applied}}</span>

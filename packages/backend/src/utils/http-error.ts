@@ -33,6 +33,9 @@ export type ErrorCode =
   | "CUSTOM_FIELD_IN_USE"
   | "TOO_MANY_FIELDS"
   | "IN_TRASH"
+  | "QUOTE_CHANGED"
+  | "QUOTE_OPTION_REQUIRED"
+  | "QUOTE_OPTION_UNKNOWN"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {

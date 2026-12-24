@@ -276,8 +276,12 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
   return c.json({ success: true, data: updated });
 });
 
-quotes.post("/:id/accept", requirePermission("invoices", "update"), (c) => {
-  const quote = quoteService.acceptQuote(c.req.param("id"));
+// The options the customer chose, when the business accepts in their name.
+const acceptSchema = z.object({ option_ids: z.array(z.string().max(64)).max(500).optional() });
+
+quotes.post("/:id/accept", requirePermission("invoices", "update"), async (c) => {
+  const choice = acceptSchema.parse(await c.req.json().catch(() => ({})));
+  const quote = quoteService.acceptQuote(c.req.param("id"), choice);
   if (!quote) {
     return c.json({ success: false, error: "Quote not found or cannot be accepted" }, 400);
   }

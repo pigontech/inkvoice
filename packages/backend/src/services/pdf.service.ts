@@ -17,7 +17,7 @@ import { buildEpcPayload } from "../utils/epc-qr";
 import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
 import { statusForCustomer } from "../utils/invoice-status";
-import { type LineKind, subtotalAmounts } from "../utils/line-kinds";
+import { isCounted, type LineKind, subtotalAmounts } from "../utils/line-kinds";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
 import type { TaxSummaryRow } from "../utils/tax-calculator";
@@ -38,6 +38,7 @@ import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.servic
 import { creditedAmount } from "./open-amount";
 import { listPayments, type Payment, paidAtIssue } from "./payment.service";
 import { getQuote } from "./quote.service";
+import { withOptions } from "./quote-options";
 import { getAllSettings } from "./settings.service";
 import { printedLanguage, templateFor } from "./template.service";
 
@@ -348,12 +349,15 @@ function linePrinter(
     money,
     unitPrice,
     fields,
+    optionLabel = () => "",
   }: {
     locale: string;
     texts: ReturnType<typeof documentTexts>;
     money: (amount: number) => string;
     unitPrice: (item: Parameters<typeof formatUnitPrice>[0], inclusive: boolean) => string;
     fields: (line: { id: string }) => ReturnType<ReturnType<typeof fieldPrinter>>;
+    /** What an option of a quote is called, "" for every other line. */
+    optionLabel?: (line: { id: string }) => string;
   },
 ) {
   const namesTaxes = document.items.some(hasCombinedTax);
@@ -369,10 +373,14 @@ function linePrinter(
       if (line.kind !== "item") {
         return { ...otherLine(line.kind, line.description, markdown), ...fields(line) };
       }
+      const option = optionLabel(line);
       return {
         ...kindFlags("item"),
         ...fields(line),
-        description: line.description,
+        // A template that doesn't know options says it with the text.
+        description: option ? `${line.description} (${option})` : line.description,
+        option_label: option,
+        is_left_out: !isCounted(line),
         description_html: textHtml(line.description, markdown),
         quantity: line.quantity,
         unit: localizeUnit(line.unit, locale),
@@ -726,9 +734,11 @@ export function renderInvoiceHtml(
   return renderDocument(template.html_content, context);
 }
 
-export function buildQuoteContext(quoteId: string) {
-  const quote = getQuote(quoteId);
-  if (!quote) return null;
+/** With `optionIds`, as it is with these options, which nobody has accepted yet. */
+export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
+  const stored = getQuote(quoteId);
+  if (!stored) return null;
+  const quote = optionIds ? withOptions(stored, optionIds) : stored;
 
   const settings = getAllSettings();
   const db = getDb();
@@ -749,8 +759,22 @@ export function buildQuoteContext(quoteId: string) {
   const numberFormat = settings.number_format || undefined;
   const values = documentFields("quote", quoteId);
   const fields = fieldPrinter(texts.yes, documentFormats(currency, settings, localeOverride));
+  const isAnswered = ["accepted", "converted"].includes(quote.status);
+  const options = new Map(
+    quote.items
+      .filter((item) => item.is_optional)
+      .map((item) => [
+        item.id,
+        item.is_selected
+          ? texts.option_chosen
+          : isAnswered
+            ? texts.option_not_chosen
+            : texts.option,
+      ]),
+  );
   const lines = linePrinter(quote, {
     fields: (line) => fields("line_item", values.lines.get(line.id)),
+    optionLabel: (line) => options.get(line.id) ?? "",
     locale,
     texts,
     money: (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
@@ -828,16 +852,22 @@ export function buildQuoteContext(quoteId: string) {
       (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
       texts.taxTitle,
     ),
-    tax_registrations: taxRegistrations(quote.items, texts.registration),
+    tax_registrations: taxRegistrations(quote.items.filter(isCounted), texts.registration),
     formatted_total: formatCurrency(quote.total, currency, numberFormat, localeOverride),
+    with_all_options:
+      quote.total_with_options === null
+        ? null
+        : texts.withAllOptions(
+            formatCurrency(quote.total_with_options, currency, numberFormat, localeOverride),
+          ),
     ...printedNotes(quote),
     currency,
   };
 }
 
-export function renderQuoteHtml(quoteId: string): string | null {
+export function renderQuoteHtml(quoteId: string, optionIds?: string[]): string | null {
   const quote = getQuote(quoteId);
-  const context = buildQuoteContext(quoteId);
+  const context = buildQuoteContext(quoteId, optionIds);
   const template = quote && templateFor(quote);
   if (!context || !template) return null;
 

@@ -44,6 +44,12 @@ interface DocumentWords {
   no_tax: string;
   /** A custom field with a tick. */
   yes: string;
+  /** Under an item of a quote that the customer can take or leave, and what they did. */
+  option: string;
+  option_chosen: string;
+  option_not_chosen: string;
+  /** Under the total of a quote, which leaves the options out. */
+  with_all_options: string;
   /** Your number for one tax, such as "GST No.". */
   registration: string;
   amounts_in: string;
@@ -119,6 +125,10 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     tax_number: "Tax number",
     no_tax: "No Tax",
     yes: "Yes",
+    option: "Optional",
+    option_chosen: "Optional, chosen",
+    option_not_chosen: "Optional, not chosen",
+    with_all_options: "With all options: {total}",
     registration: "{name} No.",
     amounts_in: "All amounts in {currency}",
     description: "Description",
@@ -196,6 +206,10 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     tax_number: "Vergi numarası",
     no_tax: "Vergi yok",
     yes: "Evet",
+    option: "İsteğe bağlı",
+    option_chosen: "İsteğe bağlı, seçildi",
+    option_not_chosen: "İsteğe bağlı, seçilmedi",
+    with_all_options: "Tüm seçeneklerle: {total}",
     registration: "{name} numarası",
     amounts_in: "Tüm tutarlar {currency} cinsindendir",
     description: "Açıklama",
@@ -271,6 +285,10 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     tax_number: "Steuernr.",
     no_tax: "Ohne Steuer",
     yes: "Ja",
+    option: "Optional",
+    option_chosen: "Optional, gewählt",
+    option_not_chosen: "Optional, nicht gewählt",
+    with_all_options: "Mit allen Optionen: {total}",
     registration: "{name}-Nr.",
     amounts_in: "Alle Beträge in {currency}",
     description: "Beschreibung",
@@ -350,6 +368,10 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     tax_number: "Número fiscal",
     no_tax: "Sin impuestos",
     yes: "Sí",
+    option: "Opcional",
+    option_chosen: "Opcional, elegido",
+    option_not_chosen: "Opcional, no elegido",
+    with_all_options: "Con todas las opciones: {total}",
     registration: "N.º de {name}",
     amounts_in: "Todos los importes en {currency}",
     description: "Descripción",
@@ -430,6 +452,10 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     tax_number: "Numéro fiscal",
     no_tax: "Sans taxe",
     yes: "Oui",
+    option: "En option",
+    option_chosen: "En option, retenu",
+    option_not_chosen: "En option, non retenu",
+    with_all_options: "Avec toutes les options : {total}",
     registration: "Numéro de {name}",
     amounts_in: "Tous les montants sont en {currency}",
     description: "Description",
@@ -614,6 +640,10 @@ export function documentTexts(document: {
     until,
     no_tax,
     yes,
+    option,
+    option_chosen,
+    option_not_chosen,
+    with_all_options,
     registration,
     early_payment_percentage,
     early_payment_amount,
@@ -651,6 +681,10 @@ export function documentTexts(document: {
           : "",
     },
     yes,
+    option,
+    option_chosen,
+    option_not_chosen,
+    withAllOptions: (total: string) => fill(with_all_options, { total }),
     dated: (date: string) => fill(dated, { date }),
     until: (date: string) => fill(until, { date }),
     registration: (name: string) => fill(registration, { name }),

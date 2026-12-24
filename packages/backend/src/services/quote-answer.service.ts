@@ -9,6 +9,7 @@ import { quoteAnsweredEmail } from "./email-templates";
 import { BY_CLIENT, type PaidBy } from "./invoice-paid";
 import { oneLine } from "./invoice-send.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
+import { chosenOptions } from "./quote-options";
 import { getAllSettings } from "./settings.service";
 
 /**
@@ -20,13 +21,16 @@ import { getAllSettings } from "./settings.service";
 export function quoteAnswered(quote: QuoteWithItems, by: PaidBy): void {
   const answer = quote.status === "accepted" ? "accepted" : "rejected";
   const customer_name = quote.customer?.name ?? null;
+  // Only for a quote with options: what was taken, which can be nothing.
+  const taken = answer === "accepted" ? chosenOptions(quote) : null;
+  const options = taken ? { chosen_options: taken } : {};
   logActivity({
     user_id: by.id,
     user_name: by.name,
     action: answer,
     resource_type: "quote",
     resource_id: quote.id,
-    metadata: { quote_number: quote.quote_number, customer_name },
+    metadata: { quote_number: quote.quote_number, customer_name, ...options },
   });
   inBackground(() =>
     dispatchEvent(`quote.${answer}`, {
@@ -35,15 +39,17 @@ export function quoteAnswered(quote: QuoteWithItems, by: PaidBy): void {
       total: quote.total,
       currency: quote.currency,
       customer_name,
+      ...options,
     }),
   );
-  if (by === BY_CLIENT) inBackground(() => emailBusiness(quote, answer));
+  if (by === BY_CLIENT) inBackground(() => emailBusiness(quote, answer, taken));
 }
 
 /** Emails the company address about the customer's answer, unless that is turned off. */
 async function emailBusiness(
   quote: QuoteWithItems,
   answer: "accepted" | "rejected",
+  chosen_options: string[] | null,
 ): Promise<void> {
   const settings = getAllSettings();
   const to = settings.company_email;
@@ -65,6 +71,7 @@ async function emailBusiness(
       numberFormat,
       numberFormat ? undefined : locale,
     ),
+    chosen_options,
     quote_url: origin ? `${origin}/quotes/${quote.id}` : null,
     locale,
   });

@@ -33,8 +33,8 @@ let sent: OutgoingEmail[] = [];
 let answer: SendEmailResult = { success: true };
 const fetchSpy = spyOn(globalThis, "fetch");
 
-async function call(path: string, headers: Record<string, string> = {}) {
-  const res = await app.request(`/api/v1${path}`, { method: "POST", headers });
+async function call(path: string, headers: Record<string, string> = {}, body?: string) {
+  const res = await app.request(`/api/v1${path}`, { method: "POST", headers, body });
   const json = (await res.json()) as any;
   await backgroundDone();
   return { status: res.status, json };
@@ -280,6 +280,50 @@ test("Slack gets a sentence", async () => {
       `:x: Quote *${rejected.number}* rejected by *Ada*: 1200 EUR`,
     ]),
   );
+});
+
+test("what was taken of a quote with options is in the email, the webhook and Slack", async () => {
+  const [generic, slack] = [webhook("generic"), webhook("slack")];
+  const text = (hook: string) => JSON.parse(listDeliveries(hook)[0].payload!);
+  const answered = async (choose: string[], locale = "en-US") => {
+    updateSettings({ locale });
+    const { id } = createQuote({
+      customer_id: createCustomer({ name: "Ada" }).id,
+      issue_date: "2026-12-01",
+      currency: "EUR",
+      items: [
+        { description: "Work", quantity: 1, unit_price: 100 },
+        {
+          description: "Hosting <fast>\nA whole year",
+          quantity: 1,
+          unit_price: 20,
+          is_optional: true,
+        },
+        { description: "Training", quantity: 1, unit_price: 5, is_optional: true },
+      ],
+    });
+    const { share_token, items } = publishQuote(id)!;
+    const option_ids = items.filter((i) => choose.includes(i.description)).map((i) => i.id);
+    sent = [];
+    await call(
+      `/public/quotes/${share_token}/accept`,
+      { "Content-Type": "application/json" },
+      JSON.stringify({ option_ids }),
+    );
+    return sent[0];
+  };
+  const both = await answered(["Hosting <fast>\nA whole year", "Training"]);
+  expect(both.text).toContain("Options taken: Hosting <fast>, Training.");
+  expect(both.text).toContain("€125.00");
+  expect(both.html).toContain("Hosting &lt;fast&gt;, Training");
+  expect(text(generic).data.chosen_options).toEqual(["Hosting <fast>", "Training"]);
+  expect(text(slack).text).toEndWith("125 EUR (options: Hosting <fast>, Training)");
+
+  expect((await answered([])).text).toContain("No option was taken.");
+  expect((await answered([], "tr-TR")).text).toContain("Hiçbir seçenek seçilmedi.");
+  expect((await answered(["Training"], "de-DE")).text).toContain("Gewählte Optionen: Training.");
+  expect((await answered(["Training"], "es-ES")).text).toContain("Opciones elegidas: Training.");
+  expect((await answered(["Training"], "fr-FR")).text).toContain("Options retenues : Training.");
 });
 
 test("the events can be picked and the switch can be saved", async () => {

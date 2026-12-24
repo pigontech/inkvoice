@@ -25,6 +25,8 @@ const line = z
       .optional()
       .nullable(),
     sort_order: z.number().optional(),
+    // Quotes only: the customer decides whether to take it.
+    is_optional: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
     custom_fields: customFieldValues("line_item"),
   })
   .superRefine((value, ctx) => {

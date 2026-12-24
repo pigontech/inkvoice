@@ -642,6 +642,9 @@ export function quoteReminderEmail(ctx: QuoteReminderEmailContext): RenderedEmai
 const QUOTE_ANSWER_TEXTS: Record<
   string,
   Record<"accepted" | "rejected", { subject: string; heading: string; body: string }> & {
+    /** For a quote with options, with {options} to fill in. */
+    chosen: string;
+    none_chosen: string;
     quote: string;
     open: string;
     reason: string;
@@ -658,6 +661,8 @@ const QUOTE_ANSWER_TEXTS: Record<
       heading: "Quote rejected",
       body: "{customer} rejected quote {number} for {total}.",
     },
+    chosen: "Options taken: {options}.",
+    none_chosen: "No option was taken.",
     quote: "Quote",
     open: "Open quote",
     reason: "You're receiving this because emails about answered quotes are on in your settings.",
@@ -673,6 +678,8 @@ const QUOTE_ANSWER_TEXTS: Record<
       heading: "Teklif reddedildi",
       body: "{customer}, {total} tutarındaki {number} numaralı teklifi reddetti.",
     },
+    chosen: "Seçilen seçenekler: {options}.",
+    none_chosen: "Hiçbir seçenek seçilmedi.",
     quote: "Teklif",
     open: "Teklifi aç",
     reason:
@@ -689,6 +696,8 @@ const QUOTE_ANSWER_TEXTS: Record<
       heading: "Angebot abgelehnt",
       body: "{customer} hat das Angebot {number} über {total} abgelehnt.",
     },
+    chosen: "Gewählte Optionen: {options}.",
+    none_chosen: "Es wurde keine Option gewählt.",
     quote: "Angebot",
     open: "Angebot öffnen",
     reason:
@@ -705,6 +714,8 @@ const QUOTE_ANSWER_TEXTS: Record<
       heading: "Presupuesto rechazado",
       body: "{customer} ha rechazado el presupuesto {number} por {total}.",
     },
+    chosen: "Opciones elegidas: {options}.",
+    none_chosen: "No se ha elegido ninguna opción.",
     quote: "Presupuesto",
     open: "Abrir presupuesto",
     reason:
@@ -721,6 +732,8 @@ const QUOTE_ANSWER_TEXTS: Record<
       heading: "Devis refusé",
       body: "{customer} a refusé le devis {number} d'un montant de {total}.",
     },
+    chosen: "Options retenues : {options}.",
+    none_chosen: "Aucune option n'a été retenue.",
     quote: "Devis",
     open: "Ouvrir le devis",
     reason:
@@ -735,6 +748,8 @@ interface QuoteAnsweredContext {
   customer_name: string;
   /** Formatted with its currency. */
   total: string;
+  /** What the customer took of a quote with options; null for one without. */
+  chosen_options?: string[] | null;
   /** The quote in the app, when the server knows its public address. */
   quote_url: string | null;
   /** The workspace's language. */
@@ -749,6 +764,11 @@ export function quoteAnsweredEmail(ctx: QuoteAnsweredContext): RenderedEmail {
   const values = { customer: ctx.customer_name, number: ctx.quote_number, total: ctx.total };
   const subject = fill(words.subject, values);
   const sentence = fill(words.body, values);
+  const options = ctx.chosen_options?.length
+    ? fill(L.chosen, { options: ctx.chosen_options.join(", ") })
+    : ctx.chosen_options
+      ? L.none_chosen
+      : "";
   const html = emailDocument({
     lang,
     title: subject,
@@ -764,6 +784,7 @@ export function quoteAnsweredEmail(ctx: QuoteAnsweredContext): RenderedEmail {
           total: strong(esc(ctx.total)),
         }),
       ),
+      options ? paragraph(esc(options)) : "",
       button(esc(L.open), ctx.quote_url),
       note(esc(L.reason), { space: 0 }),
     ].join(""),
@@ -771,6 +792,7 @@ export function quoteAnsweredEmail(ctx: QuoteAnsweredContext): RenderedEmail {
   const text = [
     words.heading,
     sentence,
+    options,
     ctx.quote_url ? `${L.open}: ${ctx.quote_url}` : "",
     L.reason,
   ]

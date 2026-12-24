@@ -217,10 +217,12 @@ function formatPayload(
         total?: number;
         currency?: string;
         customer_name?: string;
+        chosen_options?: string[];
       };
       const [icon, verb] =
         event_type === "quote.accepted" ? [":tada:", "accepted"] : [":x:", "rejected"];
       message = `${icon} Quote *${q.quote_number ?? ""}* ${verb} by *${q.customer_name ?? ""}*: ${q.total ?? ""} ${q.currency ?? ""}`;
+      if (q.chosen_options?.length) message += ` (options: ${q.chosen_options.join(", ")})`;
     } else if (event_type === "invoice.auto_bill_failed") {
       const inv = data as { invoice_number?: string; reason?: string };
       message = `:x: Automatic payment for invoice *${inv.invoice_number ?? ""}* failed${inv.reason ? `: ${inv.reason}` : ""}`;

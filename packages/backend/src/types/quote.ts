@@ -60,6 +60,10 @@ export interface QuoteItem {
   tax_amount: number;
   line_total: number;
   sort_order: number;
+  /** An option: only in the totals once it is chosen (0 or 1). */
+  is_optional: number;
+  /** Whether it was chosen when the quote was accepted (0 or 1). */
+  is_selected: number;
   created_at: string;
   /** Every tax on the line (set on lines getQuote returns). */
   taxes?: LineTax[];
@@ -69,6 +73,8 @@ export interface QuoteWithItems extends Quote, CustomFieldValues {
   items: (QuoteItem & { taxes: LineTax[] } & CustomFieldValues)[];
   /** The tax rows of the totals: one per tax, after the document discount. */
   tax_summary: TaxSummaryRow[];
+  /** What it comes to with every option, as long as none could be chosen yet; else null. */
+  total_with_options: number | null;
   tags: string[];
   customer?: {
     id: string;

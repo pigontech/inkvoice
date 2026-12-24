@@ -1,4 +1,5 @@
 import { type Context, Hono } from "hono";
+import { z } from "zod";
 import { getDb } from "../database/connection";
 import { bucketRateLimiter } from "../middleware/rate-limiter";
 import { backupImportLimits } from "../services/backup-import.service";
@@ -30,6 +31,13 @@ import { getProcessingPayment } from "../services/payment-processing.service";
 import * as quoteService from "../services/quote.service";
 import { quoteAnswered } from "../services/quote-answer.service";
 import {
+  isOpenQuote,
+  type QuoteChoice,
+  quoteOptions,
+  quoteVersion,
+  withChoice,
+} from "../services/quote-options";
+import {
   BUILT_IN_PALETTE,
   getAllSettings,
   getDefaultPalette,
@@ -38,6 +46,7 @@ import {
 } from "../services/settings.service";
 import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stripe.service";
 import type { InvoiceStatus } from "../types/invoice";
+import type { QuoteWithItems } from "../types/quote";
 import { companyAddressText } from "../utils/company-details";
 import { round2 } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
@@ -339,14 +348,22 @@ publicRoutes.get("/invoices/:shareToken/preview", async (c) => {
   return c.html(html);
 });
 
+/** The options a customer has ticked on the page of a quote: `?options=<id>,<id>&version=<version>`. */
+const tickedOptions = (c: Context, quote: QuoteWithItems): QuoteChoice => ({
+  option_ids: isOpenQuote(quote) ? c.req.query("options")?.split(",").filter(Boolean) : undefined,
+  version: isOpenQuote(quote) ? c.req.query("version") : undefined,
+});
+
 publicRoutes.get("/quotes/:shareToken", (c) => {
   const shareToken = c.req.param("shareToken");
-  const quote = quoteService.getQuoteByShareToken(shareToken);
+  const stored = quoteService.getQuoteByShareToken(shareToken);
 
-  if (!quote) {
+  if (!stored) {
     return c.json({ success: false, error: "Quote not found" }, 404);
   }
 
+  const ticked = tickedOptions(c, stored);
+  const quote = ticked.option_ids ? withChoice(stored, ticked) : stored;
   const settings = getAllSettings();
   // Tags are the business's own labels, and whom it emailed is its own affair.
   // Custom fields are on the document itself, as far as customers may see them.
@@ -356,6 +373,8 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
     success: true,
     data: {
       quote: { ...publicQuote, items: quote.items.map(withoutCustomFields) },
+      options: quoteOptions(quote),
+      version: quoteVersion(quote),
       settings: {
         company_name: settings.company_name,
         company_email: settings.company_email,
@@ -373,13 +392,20 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
 const QUOTE_EXPIRED = { success: false, error: "This quote has expired", code: "QUOTE_EXPIRED" };
 const quoteClosed = (error: string) => ({ success: false, error, code: "QUOTE_CLOSED" });
 
-publicRoutes.post("/quotes/:shareToken/accept", (c) => {
+const choiceSchema = z.object({
+  option_ids: z.array(z.string().max(64)).max(500).optional(),
+  version: z.string().max(64).optional(),
+});
+
+publicRoutes.post("/quotes/:shareToken/accept", async (c) => {
   const quote = quoteService.getQuoteByShareToken(c.req.param("shareToken"));
   if (!quote) return c.json({ success: false, error: "Quote not found" }, 404);
   if (quote.status === "accepted") return c.json({ success: true, data: { status: "accepted" } });
   if (quote.status === "expired") return c.json(QUOTE_EXPIRED, 400);
 
-  const updated = quoteService.acceptQuote(quote.id);
+  // A page from before there were options sends nothing, and takes none.
+  const choice = choiceSchema.parse(await c.req.json().catch(() => ({})));
+  const updated = quoteService.acceptQuote(quote.id, choice);
   if (!updated) return c.json(quoteClosed("This quote can no longer be accepted"), 400);
   quoteAnswered(updated, BY_CLIENT);
   return c.json({ success: true, data: { status: updated.status } });
@@ -444,8 +470,10 @@ publicRoutes.get("/quotes/:shareToken/preview", async (c) => {
     return c.json({ success: false, error: "Quote not found" }, 404);
   }
 
+  const ticked = tickedOptions(c, quote);
+  if (ticked.option_ids) withChoice(quote, ticked);
   const { renderQuoteHtml } = await import("../services/pdf.service");
-  const html = renderQuoteHtml(quote.id);
+  const html = renderQuoteHtml(quote.id, ticked.option_ids);
   if (!html) {
     return c.json(
       {
