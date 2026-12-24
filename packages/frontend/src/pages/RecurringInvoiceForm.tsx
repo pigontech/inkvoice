@@ -24,6 +24,8 @@ interface TemplateOption {
   id: string;
   invoice_number: string;
   total: number;
+  /** With late fees, which stay behind: what a copy comes to. */
+  copy_total?: number;
   currency: string;
   issue_date: string;
   /** Set when it offers a discount for paying early. */
@@ -289,8 +291,8 @@ export default function RecurringInvoiceForm() {
               {templates.map((inv) => (
                 <option key={inv.id} value={inv.id}>
                   {[
-                    inv.invoice_number,
-                    formatCurrency(inv.total, inv.currency),
+                    numberLabel(inv.invoice_number),
+                    formatCurrency(inv.copy_total ?? inv.total, inv.currency),
                     formatDate(inv.issue_date),
                   ].join(" · ")}
                 </option>

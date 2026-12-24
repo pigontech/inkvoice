@@ -12,6 +12,7 @@ import {
   createInvoice,
   duplicateInvoice,
   getInvoice,
+  listInvoices,
   markSent,
 } from "../services/invoice.service";
 import { applyLateFees } from "../services/late-fee.service";
@@ -126,6 +127,18 @@ describe("an invoice with two late fees", () => {
       ["Retainer", 1000],
     ]);
     expect(quote.data.total).toBe(1200);
+  });
+
+  test("the invoice list says what a copy comes to", () => {
+    const late = lateInvoice();
+    const { id } = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-12-01",
+      items: [{ description: "Retainer", quantity: 1, unit_price: 10, tax_rate: 0 }],
+    });
+    const listed = new Map(listInvoices({ page: 1, limit: 100 }).items.map((i) => [i.id, i]));
+    expect([listed.get(late)?.total, listed.get(late)?.copy_total]).toEqual([1250, 1200]);
+    expect(listed.get(id)?.copy_total).toBeUndefined();
   });
 
   test("a fee someone entered as a line is copied like any other", () => {

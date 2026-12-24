@@ -370,9 +370,26 @@ function withWriteOff<T extends Invoice>(row: T): WithWriteOff<T> {
 }
 
 type InvoiceListItem = WithWriteOff<
-  Invoice & { customer_name: string; open_amount: number; tags: string[] }
+  Invoice & {
+    customer_name: string;
+    open_amount: number;
+    /** Only with late fees: what a copy of the invoice comes to without them. */
+    copy_total?: number;
+    tags: string[];
+  }
 > &
   CustomFieldValues;
+
+/** What a copy of each of these invoices comes to, for those that have a late fee. */
+function copyTotals(ids: string[]): Map<string, number> {
+  const rows = getDb()
+    .query(
+      `SELECT DISTINCT invoice_id FROM invoice_items
+       WHERE is_late_fee = 1 AND invoice_id IN (${ids.map(() => "?").join(",")})`,
+    )
+    .all(...ids) as { invoice_id: string }[];
+  return new Map(rows.map((row) => [row.invoice_id, copyTotal(getInvoice(row.invoice_id)!)]));
+}
 
 export function listInvoices(params: InvoiceListParams): PaginatedResponse<InvoiceListItem> {
   const db = getDb();
@@ -409,9 +426,11 @@ export function listInvoices(params: InvoiceListParams): PaginatedResponse<Invoi
   const ids = items.map((i) => i.id);
   const tags = getTagsForItems(ids, "invoice");
   const open = openAmounts(ids);
+  const copies = copyTotals(ids);
   const taggedItems: InvoiceListItem[] = items.map((item) => ({
     ...withCustomFields(withWriteOff(item)),
     open_amount: open.get(item.id) ?? 0,
+    copy_total: copies.get(item.id),
     tags: tags.get(item.id) ?? [],
   }));
 
