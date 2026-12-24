@@ -3,10 +3,15 @@ import { unlinkSync } from "node:fs";
 import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
-import { seed, seedDemoDataIfEmpty } from "../database/seed";
+import { seed, seedDemoData, seedDemoDataIfEmpty } from "../database/seed";
 import "../plugins"; // registers official plugins so their migrations exist
+import { listTransactions } from "../plugins/camt-import/transactions";
 import { runPluginMigrations } from "../plugins/runner";
+import { isPluginEnabled } from "../plugins/settings";
+import { getQuote, listQuotes } from "../services/quote.service";
 import { advanceDate } from "../services/recurring.service";
+import { listRecurringExpenses } from "../services/recurring-expense.service";
+import { resetDemoData } from "../services/scheduler";
 import { getAllSettings, updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -188,6 +193,108 @@ describe("demo time tracking seed", () => {
     expect(projects).toBeGreaterThanOrEqual(2);
     expect(entries).toBeGreaterThanOrEqual(15);
     expect(running).toBe(0);
+  });
+});
+
+describe("what only the public demo shows", () => {
+  const n = (sql: string) => (getDb().query(sql).get() as { n: number }).n;
+
+  test("a quote with options, a field, a repeating expense, a trip and a bank file", async () => {
+    await bootFresh(true);
+    expect(seedDemoDataIfEmpty()).toBe(true);
+
+    const acme = listQuotes({ page: 1, limit: 100 }).items.find(
+      (q) => q.customer_name === "Acme Corp" && q.status === "sent",
+    )!;
+    const quote = getQuote(acme.id)!;
+    expect(quote.items.map((item) => item.kind)).toEqual([
+      "heading",
+      "item",
+      "subtotal",
+      "heading",
+      "item",
+      "subtotal",
+      "heading",
+      "item",
+      "item",
+    ]);
+    const options = quote.items.filter((item) => item.is_optional);
+    expect(options).toHaveLength(2);
+    const fixed = quote.items.filter((item) => !item.is_optional);
+    expect(quote.total).toBe(fixed.reduce((sum, i) => sum + i.quantity * i.unit_price, 0));
+    expect(quote.notes).toContain("**What is included**");
+    expect(quote.share_token).toBeTruthy();
+
+    const { custom_values } = getDb()
+      .query(
+        `SELECT i.custom_values FROM invoices i JOIN invoice_comments c ON c.invoice_id = i.id
+         WHERE c.body LIKE '%PO-2026-118%' AND c.author_type = 'customer'`,
+      )
+      .get() as { custom_values: string };
+    expect(custom_values).toContain("PO-2026-118");
+
+    const [rent, ...others] = listRecurringExpenses();
+    expect(others).toHaveLength(0);
+    expect(rent).toMatchObject({ description: "Studio rent", frequency: "monthly" });
+    expect(rent.next_run_date > new Date().toISOString().slice(0, 10)).toBe(true);
+    expect(
+      getDb()
+        .query("SELECT distance_unit, distance_rate, amount FROM expenses WHERE distance = 64")
+        .get(),
+    ).toEqual({ distance_unit: "mi", distance_rate: 0.725, amount: 46.4 });
+
+    expect(isPluginEnabled("camt-import")).toBe(true);
+    const bank = listTransactions({ page: 1, limit: 100 });
+    expect(bank.open).toEqual({ in: 3, out: 3 });
+    const reasons = bank.items
+      .filter((b) => b.amount > 0)
+      .map((b) => [b.name, b.suggestion?.reason ?? null]);
+    expect(Object.fromEntries(reasons)).toEqual({
+      "TechStart Inc": "customer",
+      "Tokyo Digital Co": "number",
+      "Acme Corp": null,
+    });
+
+    expect(
+      n("SELECT COUNT(*) AS n FROM customers WHERE created_at > datetime('now', '-1 day')"),
+    ).toBe(0);
+    expect(
+      n(`SELECT COUNT(*) AS n FROM customers c WHERE EXISTS (
+           SELECT 1 FROM invoices i WHERE i.customer_id = c.id AND i.issue_date < c.created_at)`),
+    ).toBe(0);
+  });
+
+  test("the sample data of a normal installation has none of it", async () => {
+    await bootFresh(false);
+    const before = getAllSettings();
+    seedDemoData();
+    for (const table of ["custom_fields", "recurring_expenses", "bank_transactions"]) {
+      expect([table, n(`SELECT COUNT(*) AS n FROM ${table}`)]).toEqual([table, 0]);
+    }
+    expect(n("SELECT COUNT(*) AS n FROM quote_items WHERE kind != 'item' OR is_optional = 1")).toBe(
+      0,
+    );
+    expect(n("SELECT COUNT(*) AS n FROM expenses WHERE distance IS NOT NULL")).toBe(0);
+    expect(getAllSettings()).toEqual(before);
+  });
+
+  test("the reset gives the same data every time", async () => {
+    await bootFresh(true);
+    seedDemoDataIfEmpty();
+    const tables = [
+      "customers",
+      "invoices",
+      "quotes",
+      "expenses",
+      "custom_fields",
+      "bank_transactions",
+    ];
+    const rows = () => tables.map((table) => n(`SELECT COUNT(*) AS n FROM ${table}`));
+    const first = rows();
+    for (let i = 0; i < 2; i++) {
+      await resetDemoData();
+      expect(rows()).toEqual(first);
+    }
   });
 });
 

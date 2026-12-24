@@ -1,17 +1,29 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import { importFile } from "../plugins/camt-import/service";
 import { runPluginMigrations } from "../plugins/runner";
+import { setPluginEnabled } from "../plugins/settings";
+import { createCustomField, replaceFields } from "../services/custom-fields.service";
 import { createCustomer, enableCustomerPortal } from "../services/customer.service";
 import { storeDiscountOffer } from "../services/discount-offer";
 import { createExpense, saveExpenseReceipt } from "../services/expense.service";
 import { createInvoice, getInvoice } from "../services/invoice.service";
 import { addAttachment } from "../services/invoice-attachment.service";
+import { openAmount } from "../services/open-amount";
 import { recordPayment } from "../services/payment.service";
-import { convertQuoteToInvoices, convertToInvoice, createQuote } from "../services/quote.service";
+import {
+  convertQuoteToInvoices,
+  convertToInvoice,
+  createQuote,
+  updateQuote,
+} from "../services/quote.service";
 import { createRecurring } from "../services/recurring.service";
+import { repeatExpense } from "../services/recurring-expense.service";
 import { createRule, removeUntouchedDefaultRule } from "../services/reminder.service";
 import { createTaxDefinition } from "../services/tax.service";
+import type { Invoice } from "../types/invoice";
 import { round2 } from "../utils/currency";
+import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
 import { getDb } from "./connection";
 
@@ -23,7 +35,8 @@ import { getDb } from "./connection";
  * every status (one converted into deposit and balance invoices), recurring
  * invoices, reminder rules that follow read receipts, expenses with receipts,
  * tags, time tracking, customer e-invoice profiles, GST and QST as one combined
- * tax, a portal, comments, extra users and an activity trail.
+ * tax, a portal, comments, extra users and an activity trail. The public demo
+ * gets a little more, see `seedDemoExtras`.
  *
  * Every date is relative to today, so the dashboard always shows a live
  * business. Everything is deterministic except ids and tokens. Customer
@@ -739,6 +752,145 @@ function smallPdf(title: string, ...lines: string[]): Uint8Array {
 
 function tableExists(name: string): boolean {
   return !!getDb().query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+}
+
+/**
+ * What only the public demo shows: a quote with headings and options, a field
+ * of one's own, an expense that repeats, a trip by car and bookings from a bank
+ * file. "Load sample data" leaves it out, as it switches settings on.
+ */
+function seedDemoExtras(
+  customerIds: Record<string, string>,
+  products: Record<string, DemoProduct & { id: string }>,
+  lumiereOpen: string,
+): void {
+  const db = getDb();
+  const find = <T>(sql: string, ...values: string[]) => db.query(sql).get(...values) as T;
+
+  // Customers from before their first document, not ten new ones this month.
+  db.run(
+    `UPDATE customers SET created_at = COALESCE((
+       SELECT datetime(MIN(issue_date), '-4 days', '+9 hours') FROM (
+         SELECT customer_id, issue_date FROM invoices
+         UNION ALL SELECT customer_id, issue_date FROM quotes)
+       WHERE customer_id = customers.id), created_at)`,
+  );
+
+  // The number the customer asks for in the comment on this invoice.
+  const { key } = createCustomField({ place: "document", label: "Purchase order", type: "text" });
+  replaceFields("invoices", lumiereOpen, { [key]: "PO-2026-118" });
+
+  const { id: quoteId } = find<{ id: string }>(
+    "SELECT id FROM quotes WHERE customer_id = ? AND status = 'sent'",
+    customerIds.acme,
+  );
+  const line = (kind: "heading" | "subtotal", description: string) => ({
+    kind,
+    description,
+    quantity: 0,
+    unit_price: 0,
+  });
+  const item = (product: string, quantity: number, description: string, is_optional = false) => {
+    const { id, unit, unit_price } = products[product];
+    return { product_id: id, description, quantity, unit, unit_price, is_optional };
+  };
+  // Only a draft can be edited.
+  db.run("UPDATE quotes SET status = 'draft' WHERE id = ?", [quoteId]);
+  updateQuote(quoteId, {
+    customer_id: customerIds.acme,
+    issue_date: day(-3),
+    valid_until: day(27),
+    currency: "USD",
+    notes: [
+      "**What is included**",
+      "",
+      "- Two rounds of changes for every page",
+      "- A test site from the first week on",
+      "- Training for your team, one hour online",
+      "",
+      "Prices valid for 30 days. Work starts within two weeks of acceptance.",
+    ].join("\n"),
+    items: [
+      line("heading", "Design"),
+      item("design", 12, "Page layouts and icons for the customer dashboard"),
+      line("subtotal", "Subtotal"),
+      line("heading", "Development"),
+      item("dev", 40, "Customer dashboard with sign-in, orders and invoices"),
+      line("subtotal", "Subtotal"),
+      line("heading", "Optional"),
+      item(
+        "maintenance",
+        12,
+        "Care plan for the first year: updates, backups and small changes",
+        true,
+      ),
+      item("seo", 1, "SEO audit before launch", true),
+    ],
+  });
+  db.run("UPDATE quotes SET status = 'sent' WHERE id = ?", [quoteId]);
+
+  const rent = find<{ id: string }>(
+    "SELECT id FROM expenses WHERE description = 'Studio rent' ORDER BY expense_date DESC",
+  );
+  repeatExpense(rent.id, { frequency: "monthly" });
+
+  const trip = createExpense({
+    vendor: "Own car",
+    category: "Travel",
+    description: "Visit to the Acme warehouse in Tacoma and back",
+    expense_date: day(-9),
+    distance: 64,
+    currency: "USD",
+    customer_id: customerIds.acme,
+    is_billable: 1,
+  });
+  db.run("UPDATE expenses SET created_at = ?, updated_at = ? WHERE id = ?", [
+    stamp(-9, 17),
+    stamp(-9, 17),
+    trip.id,
+  ]);
+
+  if (!tableExists("bank_files")) return;
+  setPluginEnabled("camt-import", true);
+  const newest = (customer: string, status: string) =>
+    find<Invoice>(
+      "SELECT * FROM invoices WHERE customer_id = ? AND status = ? ORDER BY issue_date DESC",
+      customerIds[customer],
+      status,
+    );
+  const website = newest("techstart", "sent");
+  const month = new Date(website.issue_date).toLocaleString("en-US", {
+    month: "long",
+    timeZone: "UTC",
+  });
+  const bookings: [number, string, string, number][] = [
+    [-1, "TechStart Inc", `${month} website work`, openAmount(website)],
+    [-1, "Cascade Coffee Supply", "Coffee for the studio", -64.2],
+    [-2, "Tokyo Digital Co", `Part payment ${newest("tokyo", "overdue").invoice_number}`, 1500],
+    [-3, "Seattle Parking Garage", "Parking, client visit", -18.5],
+    [-4, "Acme Corp", "Reimbursement parking", 48],
+    [-6, "Puget Print Shop", "Order 5512, brochures", -240],
+  ];
+  const csv = [
+    "Date,Name,Description,Amount",
+    ...bookings.map(([ago, name, text, amount]) =>
+      [day(ago), name, `"${text}"`, amount.toFixed(2)].join(","),
+    ),
+  ].join("\n");
+  importFile(new TextEncoder().encode(csv), {
+    name: "cascade-bank.csv",
+    layout: {
+      encoding: "utf-8",
+      separator: ",",
+      header: true,
+      columns: { "0": "date", "1": "name", "2": "text", "3": "amount" },
+      decimal: ".",
+      date_order: "mdy",
+      currency: "USD",
+    },
+    outgoing: true,
+    followUp: { confirm: false },
+  });
 }
 
 export function seedDemoData(): void {
@@ -1474,7 +1626,6 @@ function seedAll(): Record<string, number> {
       amount: 129.99,
     },
   ];
-  let expenseCount = 0;
   for (const e of expenses) {
     const created = createExpense({
       vendor: e.vendor,
@@ -1510,7 +1661,6 @@ function seedAll(): Record<string, number> {
         created.id,
       ]);
     }
-    expenseCount++;
   }
 
   // ── Team: a bookkeeper and an outside accountant ─────────────────────────
@@ -1723,6 +1873,8 @@ function seedAll(): Record<string, number> {
     }
   }
 
+  if (getEnv().DEMO_MODE) seedDemoExtras(customerIds, products, lumiereOpen);
+
   const count = (table: string, where = "1 = 1") =>
     (db.query(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get() as { n: number }).n;
   return {
@@ -1733,7 +1885,7 @@ function seedAll(): Record<string, number> {
     payments: count("payments"),
     quotes: count("quotes"),
     recurring: count("recurring_invoices"),
-    expenses: expenseCount,
+    expenses: count("expenses"),
     timeEntries: entryCount,
   };
 }

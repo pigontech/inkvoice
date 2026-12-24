@@ -48,6 +48,10 @@ const DEMO_SETTINGS: Record<string, string> = {
   default_notes: "Thank you for your business. Payment is due within 30 days.",
   // E-invoices for the EU customers that ask for them (XRechnung, ZUGFeRD/Factur-X, PEPPOL).
   einvoice_enabled: "true",
+  // Lists and bold text in the notes, and trips at the US rate for business miles.
+  markdown_enabled: "true",
+  mileage_unit: "mi",
+  mileage_rate: "0.725",
 };
 
 /** Whether `html` is exactly a version of built-in `name` that some release bundled. */
