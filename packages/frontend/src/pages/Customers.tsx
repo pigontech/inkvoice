@@ -142,6 +142,8 @@ export default function Customers() {
   if (isForm) {
     return (
       <CustomerForm
+        // Its own form each: the details of one are not saved over another.
+        key={id ?? "new"}
         onSave={() => {
           // When reached via "Add customer" from another page, return there and
           // hand off the new customer's id so the caller can auto-select it.

@@ -29,7 +29,13 @@ import { useSettingsStore } from "@/stores/settings.store";
  * Read-only customer detail page. Opening a customer from the list or search
  * lands here; editing is an explicit action (pencil → /customers/:id/edit).
  */
-export default function CustomerView() {
+export default function CustomerPage() {
+  const { id } = useParams();
+  // Its own page each: the search and the notifications go from one to the next.
+  return <CustomerView key={id} />;
+}
+
+function CustomerView() {
   const { t } = useTranslation();
   const plural = usePlural();
   const canEdit = useCan()("customers", "update");

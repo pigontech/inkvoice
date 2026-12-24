@@ -45,6 +45,7 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
+import { useOwnForm } from "@/hooks/use-own-form";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
@@ -117,6 +118,7 @@ export default function Expenses() {
   const onRecurring = location.pathname === RECURRING_PATH;
   const isSchedule = !!id && location.pathname === `${RECURRING_PATH}/${id}`;
   const isForm = isNew || (!!id && isRecordId(id));
+  const { key: formKey, onCreated } = useOwnForm(id);
 
   // Typing in the search sends a request per key; only the latest one may land.
   const listRequest = useRef(0);
@@ -210,7 +212,8 @@ export default function Expenses() {
   if (isForm) {
     return (
       <ExpenseForm
-        key={isSchedule ? "schedule" : "expense"}
+        key={`${isSchedule ? "schedule" : "expense"} ${formKey}`}
+        onCreated={onCreated}
         schedule={isSchedule}
         onSave={(path = "/expenses") => {
           navigate(path);

@@ -327,7 +327,15 @@ function App() {
               />
               <Route path="/expenses/recurring" element={<Expenses />} />
               <Route path="/expenses/recurring/:id" element={<Expenses />} />
-              <Route path="/expenses/:id" element={<Expenses />} />
+              {/* As under /expenses/new, so that the form stays when a new expense gets its address. */}
+              <Route
+                path="/expenses/:id"
+                element={
+                  <RequirePermission resource="expenses" action="read">
+                    <Expenses />
+                  </RequirePermission>
+                }
+              />
               <Route
                 path="/einvoices"
                 element={

@@ -16,7 +16,6 @@ import {
   useFormShortcuts,
   useLeaveForm,
   useLineItems,
-  useOwnForm,
   usePreviousLines,
 } from "@/components/invoice-form/hooks";
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
@@ -59,6 +58,7 @@ import { isTypingNumber } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
 import { useCustomFields } from "@/hooks/use-custom-fields";
+import { useOwnForm } from "@/hooks/use-own-form";
 import { useTranslation } from "@/i18n";
 import { type FieldValues, invalidFields, missingFields } from "@/lib/custom-fields";
 import { addDaysIso, serverTime, todayIso } from "@/lib/date";

@@ -155,8 +155,6 @@ export default function InvoiceView({ onBack }: Props) {
         sublabel: r.data.customer?.name ?? undefined,
       });
     }
-    // Moving here from the invoice keeps the page mounted: drop its list.
-    if (r.data.type === "credit_note") setCreditNotes([]);
     await Promise.all([
       r.data.type !== "credit_note" &&
         api.listCreditNotes(id!).then((cn) => setCreditNotes(cn.data)),

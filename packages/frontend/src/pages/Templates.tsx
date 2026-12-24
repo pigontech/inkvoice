@@ -240,6 +240,7 @@ export default function Templates() {
   if (isEditing && editingTemplate) {
     return (
       <TemplateEditor
+        key={editingTemplate.id}
         template={editingTemplate}
         onSave={handleSave}
         onCancel={() => navigate("/settings/templates")}

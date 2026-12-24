@@ -301,7 +301,8 @@ export default function Invoices() {
   if (isView) {
     return (
       <Suspense fallback={<InvoicePageFallback />}>
-        <InvoiceView onBack={() => navigate("/invoices/all")} />
+        {/* Its own page each: an invoice and its credit notes link to each other. */}
+        <InvoiceView key={id} onBack={() => navigate("/invoices/all")} />
       </Suspense>
     );
   }

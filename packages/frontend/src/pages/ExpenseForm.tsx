@@ -41,6 +41,8 @@ import { useSettingsStore } from "@/stores/settings.store";
 interface Props {
   /** Saved; `path` is where to go when that is not the list of expenses. */
   onSave: (path?: string) => void;
+  /** Told which expense a new form has made, before the page moves on to it. */
+  onCreated?: (id: string) => void;
   /** Edits the schedule of an expense that comes back, instead of an expense. */
   schedule?: boolean;
 }
@@ -76,7 +78,7 @@ export interface ExpenseDraft {
   returnTo: string;
 }
 
-export default function ExpenseForm({ onSave, schedule = false }: Props) {
+export default function ExpenseForm({ onSave, onCreated, schedule = false }: Props) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -335,7 +337,10 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
       } else {
         const res = await api.createExpense(data);
         const newId: string | undefined = res?.data?.id;
-        if (newId) markRowHighlight("expense", newId);
+        if (newId) {
+          markRowHighlight("expense", newId);
+          onCreated?.(newId);
+        }
         if (newId && pendingReceipt) {
           try {
             await api.uploadExpenseReceipt(newId, pendingReceipt);

@@ -179,6 +179,8 @@ export default function Products() {
   if (isForm) {
     return (
       <ProductForm
+        // Its own form each: the details of one are not saved over another.
+        key={id ?? "new"}
         onSave={() => {
           // When reached via "Add product" from another page, return there and
           // hand off the new product's id so the caller can auto-select it.

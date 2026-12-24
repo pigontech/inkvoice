@@ -32,7 +32,13 @@ interface TemplateOption {
   cash_discount_type: string | null;
 }
 
-export default function RecurringInvoiceForm() {
+export default function RecurringInvoiceFormPage() {
+  const { id } = useParams();
+  // Its own form each: the details of one are not saved over another.
+  return <RecurringInvoiceForm key={id ?? "new"} />;
+}
+
+function RecurringInvoiceForm() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const plural = usePlural();
