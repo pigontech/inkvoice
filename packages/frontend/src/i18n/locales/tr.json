@@ -522,6 +522,12 @@
     "delete_title": "Müşteriyi sil",
     "delete_description": "Bu müşteriyi silmek istediğinizden emin misiniz? Faturası olan müşteriler silinemez.",
     "batch_delete_description": "Seçili müşteriler silinecek. Faturası olan müşteriler atlanacaktır.",
+    "in_use": {
+      "invoices": "Bu müşterinin faturaları var, bu yüzden silinemez.",
+      "trash": "Bu müşterinin çöp kutusunda hâlâ faturaları var. Önce onları orada kalıcı olarak silin.",
+      "quotes": "Bu müşterinin teklifleri var. Önce onları silin.",
+      "recurring": "Bu müşterinin yinelenen faturaları var. Önce onları silin."
+    },
     "customer_deleted": "Müşteri silindi",
     "batch_deleted_one": "{{count}} müşteri silindi",
     "batch_deleted_other": "{{count}} müşteri silindi",
@@ -2625,6 +2631,7 @@
   },
   "date_picker": {
     "open_calendar": "Tarih seç",
+    "not_a_date": "\"{{text}}\" bir tarih değil. Şu biçimde girin: {{format}}.",
     "previous_month": "Önceki ay",
     "next_month": "Sonraki ay",
     "clear": "Tarihi temizle",

@@ -140,7 +140,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Why one invoice of a batch was not changed, as ApiError has it. */
+/** Why one invoice or customer of a batch was not changed, as ApiError has it. */
 interface BatchError {
   id: string;
   reason: string;
@@ -987,7 +987,7 @@ export const api = {
   batchCustomers: (ids: string[], action: string) =>
     request<{
       success: boolean;
-      data: { succeeded: number; failed: number; errors: { id: string; reason: string }[] };
+      data: { succeeded: number; failed: number; errors: BatchError[] };
     }>("/customers/batch", {
       method: "POST",
       body: JSON.stringify({ ids, action }),

@@ -376,23 +376,27 @@ export function updateCustomer(
   };
 }
 
-export function deleteCustomer(id: string): { success: boolean; error?: string } {
+/** What still needs a customer, so that the app can say it in its own language. */
+export type CustomerUse = "invoices" | "trash" | "quotes" | "recurring";
+
+export function deleteCustomer(id: string): { success: boolean; error?: string; by?: CustomerUse } {
   const db = getDb();
   const has = (sql: string) => db.query(sql).get(id) != null;
+  const usedBy = (by: CustomerUse, error: string) => ({ success: false, error, by });
   if (has("SELECT 1 FROM invoices WHERE customer_id = ? AND deleted_at IS NULL")) {
-    return { success: false, error: "Cannot delete customer with existing invoices" };
+    return usedBy("invoices", "Cannot delete customer with existing invoices");
   }
   if (has("SELECT 1 FROM invoices WHERE customer_id = ?")) {
-    return {
-      success: false,
-      error: "Cannot delete customer with invoices in the trash. Delete them permanently first.",
-    };
+    return usedBy(
+      "trash",
+      "Cannot delete customer with invoices in the trash. Delete them permanently first.",
+    );
   }
   if (has("SELECT 1 FROM quotes WHERE customer_id = ? AND deleted_at IS NULL")) {
-    return { success: false, error: "Cannot delete customer with existing quotes" };
+    return usedBy("quotes", "Cannot delete customer with existing quotes");
   }
   if (has("SELECT 1 FROM recurring_invoices WHERE customer_id = ?")) {
-    return { success: false, error: "Cannot delete customer with recurring invoices" };
+    return usedBy("recurring", "Cannot delete customer with recurring invoices");
   }
 
   db.transaction(() => {

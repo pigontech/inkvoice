@@ -522,6 +522,12 @@
     "delete_title": "Kunde löschen",
     "delete_description": "Möchten Sie diesen Kunden wirklich löschen? Kunden mit vorhandenen Rechnungen können nicht gelöscht werden.",
     "batch_delete_description": "Dies löscht die ausgewählten Kunden. Kunden mit vorhandenen Rechnungen werden übersprungen.",
+    "in_use": {
+      "invoices": "Dieser Kunde hat Rechnungen und kann deshalb nicht gelöscht werden.",
+      "trash": "Im Papierkorb liegen noch Rechnungen dieses Kunden. Löschen Sie sie dort zuerst endgültig.",
+      "quotes": "Dieser Kunde hat Angebote. Löschen Sie sie zuerst.",
+      "recurring": "Dieser Kunde hat wiederkehrende Rechnungen. Löschen Sie sie zuerst."
+    },
     "customer_deleted": "Kunde gelöscht",
     "batch_deleted_one": "{{count}} Kunde gelöscht",
     "batch_deleted_other": "{{count}} Kunden gelöscht",
@@ -2625,6 +2631,7 @@
   },
   "date_picker": {
     "open_calendar": "Datum wählen",
+    "not_a_date": "„{{text}}“ ist kein Datum. Geben Sie es so ein: {{format}}.",
     "previous_month": "Vorheriger Monat",
     "next_month": "Nächster Monat",
     "clear": "Datum entfernen",

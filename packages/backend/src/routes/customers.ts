@@ -267,12 +267,15 @@ customers.put("/:id/tags", requirePermission("customers", "update"), async (c) =
   return c.json({ success: true, data: { tags: getTagsForItem(id, "customer") } });
 });
 
+const inUse = ({ by }: ReturnType<typeof customerService.deleteCustomer>) =>
+  by && { code: "CUSTOMER_IN_USE", data: { by } };
+
 customers.delete("/:id", requirePermission("customers", "delete"), (c) => {
   const id = c.req.param("id");
   const customer = customerService.getCustomer(id);
   const result = customerService.deleteCustomer(id);
   if (!result.success) {
-    return c.json({ success: false, error: result.error }, 409);
+    return c.json({ success: false, error: result.error, ...inUse(result) }, 409);
   }
   logActivity({
     user_id: c.get("userId"),
@@ -387,7 +390,7 @@ customers.post("/import", requirePermission("customers", "create"), async (c) =>
 customers.post("/batch", requirePermission("customers", "delete"), async (c) => {
   const body = await c.req.json();
   const parsed = batchSchema.parse(body);
-  const errors: { id: string; reason: string }[] = [];
+  const errors: { id: string; reason: string; code?: string; data?: unknown }[] = [];
   let succeeded = 0;
 
   for (const id of parsed.ids) {
@@ -395,7 +398,7 @@ customers.post("/batch", requirePermission("customers", "delete"), async (c) => 
     if (result.success) {
       succeeded++;
     } else {
-      errors.push({ id, reason: result.error || "Cannot delete" });
+      errors.push({ id, reason: result.error || "Cannot delete", ...inUse(result) });
     }
   }
 

@@ -522,6 +522,12 @@
     "delete_title": "Supprimer le client",
     "delete_description": "Voulez-vous vraiment supprimer ce client ? Les clients ayant des factures existantes ne peuvent pas être supprimés.",
     "batch_delete_description": "Cette action supprimera les clients sélectionnés. Les clients ayant des factures existantes seront ignorés.",
+    "in_use": {
+      "invoices": "Ce client a des factures, il ne peut donc pas être supprimé.",
+      "trash": "Des factures de ce client sont encore dans la corbeille. Supprimez-les-y d'abord définitivement.",
+      "quotes": "Ce client a des devis. Supprimez-les d'abord.",
+      "recurring": "Ce client a des factures récurrentes. Supprimez-les d'abord."
+    },
     "customer_deleted": "Client supprimé",
     "batch_deleted_one": "{{count}} client supprimé",
     "batch_deleted_other": "{{count}} clients supprimés",
@@ -2625,6 +2631,7 @@
   },
   "date_picker": {
     "open_calendar": "Choisir une date",
+    "not_a_date": "« {{text}} » n'est pas une date. Saisissez-la ainsi : {{format}}.",
     "previous_month": "Mois précédent",
     "next_month": "Mois suivant",
     "clear": "Effacer la date",

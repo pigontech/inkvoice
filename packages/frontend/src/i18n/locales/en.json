@@ -522,6 +522,12 @@
     "delete_title": "Delete customer",
     "delete_description": "Are you sure you want to delete this customer? Customers with existing invoices cannot be deleted.",
     "batch_delete_description": "This will delete the selected customers. Customers with existing invoices will be skipped.",
+    "in_use": {
+      "invoices": "This customer has invoices, so it can't be deleted.",
+      "trash": "Invoices of this customer are still in the trash. Delete them there for good first.",
+      "quotes": "This customer has quotes. Delete them first.",
+      "recurring": "This customer has recurring invoices. Delete them first."
+    },
     "customer_deleted": "Customer deleted",
     "batch_deleted_one": "{{count}} customer deleted",
     "batch_deleted_other": "{{count}} customers deleted",
@@ -2625,6 +2631,7 @@
   },
   "date_picker": {
     "open_calendar": "Choose date",
+    "not_a_date": "\"{{text}}\" is not a date. Enter it as {{format}}.",
     "previous_month": "Previous month",
     "next_month": "Next month",
     "clear": "Clear date",

@@ -522,6 +522,12 @@
     "delete_title": "Eliminar cliente",
     "delete_description": "¿Seguro que desea eliminar este cliente? Los clientes con facturas existentes no se pueden eliminar.",
     "batch_delete_description": "Esto eliminará los clientes seleccionados. Los clientes con facturas existentes se omitirán.",
+    "in_use": {
+      "invoices": "Este cliente tiene facturas, por eso no se puede eliminar.",
+      "trash": "Aún hay facturas de este cliente en la papelera. Elimínelas allí definitivamente primero.",
+      "quotes": "Este cliente tiene presupuestos. Elimínelos primero.",
+      "recurring": "Este cliente tiene facturas recurrentes. Elimínelas primero."
+    },
     "customer_deleted": "Cliente eliminado",
     "batch_deleted_one": "{{count}} cliente eliminado",
     "batch_deleted_other": "{{count}} clientes eliminados",
@@ -2625,6 +2631,7 @@
   },
   "date_picker": {
     "open_calendar": "Elegir fecha",
+    "not_a_date": "«{{text}}» no es una fecha. Escríbala así: {{format}}.",
     "previous_month": "Mes anterior",
     "next_month": "Mes siguiente",
     "clear": "Borrar fecha",

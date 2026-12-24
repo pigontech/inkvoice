@@ -2,7 +2,7 @@ import { Download, Pencil, Plus, SearchX, Trash2, Upload, Users } from "lucide-r
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import {
   ColumnVisibilityMenu,
@@ -199,9 +199,13 @@ export default function Customers() {
       const res = await api.batchCustomers(Array.from(selected), "delete");
       if (res.data.succeeded > 0)
         toast.success(plural("customers.batch_deleted", res.data.succeeded));
-      if (res.data.failed > 0)
+      const first = res.data.errors[0];
+      if (first)
         toast.error(plural("customers.batch_delete_failed", res.data.failed), {
-          description: res.data.errors[0]?.reason,
+          description: formatApiError(
+            new ApiError(first.reason, 409, undefined, first.code, first.data),
+            t,
+          ),
         });
       setSelected(new Set());
       refresh();

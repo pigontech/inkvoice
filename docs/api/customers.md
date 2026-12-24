@@ -123,7 +123,8 @@ Without `next` it is the number the customer's next invoice gets. `data` is
 DELETE /api/v1/customers/:id
 ```
 
-Fails if the customer has existing invoices.
+Fails with `409` and the code `CUSTOMER_IN_USE` while something still needs the customer. `data.by` says
+what: `invoices`, `trash` (invoices in the trash), `quotes` or `recurring`.
 
 ## Export CSV
 

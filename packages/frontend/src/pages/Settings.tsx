@@ -59,7 +59,7 @@ import { useChooseLanguage } from "@/hooks/use-account-language";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { BUILT_IN_PALETTE, PALETTES, parsePalette, setInstallPalette } from "@/hooks/use-palette";
 import { useDirty } from "@/hooks/use-unsaved-changes";
-import { type Language, languages, useTranslation } from "@/i18n";
+import { createT, type Language, languages, useTranslation } from "@/i18n";
 import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/company-details";
 import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
@@ -305,7 +305,8 @@ export default function Settings() {
         await chooseLanguage(pendingLanguage);
         setPendingLanguage(null);
       }
-      toast.success(t("settings.settings_saved"));
+      // `t` still speaks the language from before.
+      toast.success(createT(pendingLanguage ?? language)("settings.settings_saved"));
     } catch (err: unknown) {
       if (reportingRate) throw err;
       if (err instanceof ApiError && err.code === "BASE_CURRENCY_RATE_MISSING") {
