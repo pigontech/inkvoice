@@ -551,6 +551,7 @@ const TEMPLATE_VARIABLES = [
       { tag: "customer.state", desc: "State/province" },
       { tag: "customer.postal_code", desc: "Postal/ZIP code" },
       { tag: "customer.country", desc: "Country code (ISO)" },
+      { tag: "customer.place_lines", desc: "Section: city and country as an address has them" },
       { tag: "customer.tax_id", desc: "Customer tax/VAT ID" },
     ],
   },
