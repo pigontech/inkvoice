@@ -36,7 +36,9 @@ async function handleGatewayWebhook(c: Context, gatewayId: string) {
   } catch (err) {
     // The reason (bad signature, a provider message) is for the operator's
     // log, not for whoever sent the request.
-    logger.warn({ err, gateway: gatewayId }, "Gateway webhook rejected");
+    // Only its message: Stripe's error carries everything that was sent.
+    const reason = err instanceof Error ? err.message : String(err);
+    logger.warn({ reason, gateway: gatewayId }, "Gateway webhook rejected");
     return c.json({ error: "Webhook rejected" }, 400);
   }
 }

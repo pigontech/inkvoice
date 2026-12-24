@@ -255,6 +255,7 @@ describe("card capture from checkout", () => {
           paymentMethods: {
             retrieve: async () => ({
               id: "pm_captured",
+              customer: "cus_captured",
               card: { brand: "mastercard", last4: "5555", exp_month: 4, exp_year: 2031 },
             }),
             detach: async () => ({}),

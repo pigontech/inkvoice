@@ -475,6 +475,9 @@ export async function saveMethodFromCheckoutSession(
     if (!methodId || !gatewayCustomerId) return;
 
     const method = await stripe.paymentMethods.retrieve(methodId);
+    // Removed here meanwhile, which detaches it: a late message must not bring
+    // it back.
+    if (!method.customer) return;
     const { saveMethod } = await import("./customer-payment-method.service");
     const sepa = method.type === "sepa_debit";
     saveMethod({
@@ -627,7 +630,7 @@ export function hasProcessingPayment(invoiceId: string): boolean {
 export async function handlePaymentIntentEvent(
   type: "payment_intent.succeeded" | "payment_intent.payment_failed",
   intent: Stripe.PaymentIntent,
-  paidAt?: number,
+  happenedAt?: number,
 ): Promise<boolean> {
   const invoiceId = intent.metadata?.invoice_id;
   if (!invoiceId) return false;
@@ -635,7 +638,7 @@ export async function handlePaymentIntentEvent(
 
   if (intent.metadata?.auto_bill === "1") {
     const { settleAutoBillIntent } = await import("./auto-bill.service");
-    return settleAutoBillIntent(type, intent, paidAt);
+    return settleAutoBillIntent(type, intent, happenedAt);
   }
 
   if (type === "payment_intent.succeeded") {
@@ -657,7 +660,7 @@ export async function handlePaymentIntentEvent(
         invoiceId,
         {
           amount: round2(charged - (fee?.amount ?? 0)),
-          payment_date: stripeDay(paidAt),
+          payment_date: stripeDay(happenedAt),
           method: paymentMethodFor(pending?.method_type ?? intent.payment_method_types?.[0]),
           reference: intent.id,
           notes: "Paid via Stripe",
@@ -665,7 +668,7 @@ export async function handlePaymentIntentEvent(
           surcharge_cards: fee?.cards,
         },
         agreedDiscount(intent.metadata),
-        paidAt,
+        happenedAt,
       );
     } catch (err) {
       if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") return false;
@@ -693,7 +696,7 @@ export async function handlePaymentIntentEvent(
   clearPaymentProcessing(intent.id);
   const code = intent.last_payment_error?.code ?? intent.last_payment_error?.decline_code;
   const { reportDebitFailure } = await import("./auto-bill.service");
-  await reportDebitFailure(invoiceId, intent, code ?? "payment_failed");
+  await reportDebitFailure(invoiceId, intent, code ?? "payment_failed", happenedAt);
   return false;
 }
 

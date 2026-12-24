@@ -358,6 +358,7 @@ describe("a debit started from the invoice page", () => {
           paymentMethods: {
             retrieve: async () => ({
               id: "pm_sepa_saved",
+              customer: "cus_m",
               type: "sepa_debit",
               sepa_debit: { country: "DE", last4: "3000" },
             }),

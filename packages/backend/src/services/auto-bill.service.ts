@@ -470,14 +470,24 @@ export async function processAutoBillRetries(): Promise<{
 export const MANDATE_REVOKED_CODES = new Set(["debit_not_authorized"]);
 
 /**
+ * Stripe repeats a message for three days, and the owner can send one again
+ * weeks later. `failedAt` is when the debit failed, in seconds.
+ */
+const isOldFailure = (failedAt: number | undefined) =>
+  failedAt !== undefined && failedAt < Date.now() / 1000 - 86400;
+
+/**
  * A bank debit failed after it was accepted. A revoked mandate is forgotten
  * and the customer is asked to set up a new one (never retried); any other
  * failure leaves the invoice open for the customer and tells the merchant.
+ * Of a failure from days ago only the merchant hears, and nobody does once
+ * the invoice is settled in another way.
  */
 export async function reportDebitFailure(
   invoiceId: string,
   intent: Stripe.PaymentIntent,
   code: string,
+  failedAt?: number,
 ): Promise<{ emailed: boolean }> {
   const invoice = getInvoice(invoiceId);
   if (!invoice) return { emailed: false };
@@ -485,22 +495,25 @@ export async function reportDebitFailure(
     typeof intent.payment_method === "string" ? intent.payment_method : intent.payment_method?.id;
   const revoked = MANDATE_REVOKED_CODES.has(code);
   if (revoked && methodId) forgetRevokedMethod("stripe", methodId);
+  if (!["sent", "partially_paid", "overdue"].includes(invoice.status)) return { emailed: false };
 
   let emailed = false;
   let error: string | undefined;
-  try {
-    const sent = await sendInvoiceEmail(invoiceId, {
-      attachEinvoice: true,
-      skipInvalidEinvoice: true,
-      ...(revoked
-        ? { message: mandateRevokedNote(emailFormats(invoice, getAllSettings()).locale) }
-        : {}),
-    });
-    emailed = sent.success;
-    if (!sent.success) error = sent.error;
-  } catch (err) {
-    error = err instanceof Error ? err.message : String(err);
-    logger.warn({ err, invoiceId }, "Could not email the customer after a failed debit");
+  if (!isOldFailure(failedAt)) {
+    try {
+      const sent = await sendInvoiceEmail(invoiceId, {
+        attachEinvoice: true,
+        skipInvalidEinvoice: true,
+        ...(revoked
+          ? { message: mandateRevokedNote(emailFormats(invoice, getAllSettings()).locale) }
+          : {}),
+      });
+      emailed = sent.success;
+      if (!sent.success) error = sent.error;
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+      logger.warn({ err, invoiceId }, "Could not email the customer after a failed debit");
+    }
   }
   await notifyFailure(
     invoiceId,
@@ -516,12 +529,13 @@ export async function reportDebitFailure(
  * Stripe reported how an auto-bill debit that was processing ended. Success
  * records the payment; a revoked mandate stops the dunning and asks the
  * customer for a new one; any other failure is retried on the usual schedule
- * while attempts remain. Returns whether a payment was recorded.
+ * while attempts remain, unless it is days old. Returns whether a payment was
+ * recorded.
  */
 export async function settleAutoBillIntent(
   type: "payment_intent.succeeded" | "payment_intent.payment_failed",
   intent: Stripe.PaymentIntent,
-  paidAt?: number,
+  happenedAt?: number,
 ): Promise<boolean> {
   const invoiceId = intent.metadata?.invoice_id;
   if (!invoiceId) return false;
@@ -560,13 +574,13 @@ export async function settleAutoBillIntent(
         invoiceId,
         {
           amount,
-          payment_date: stripeDay(paidAt),
+          payment_date: stripeDay(happenedAt),
           method: pending?.method_type === "card" ? "card" : "direct_debit",
           reference: intent.id,
           notes: "Auto-billed via Stripe",
         },
         agreedDiscount(intent.metadata),
-        paidAt,
+        happenedAt,
       );
     } catch (err) {
       if (!isUniqueConstraintViolation(err)) throw err;
@@ -594,7 +608,7 @@ export async function settleAutoBillIntent(
     intent.last_payment_error?.code ?? intent.last_payment_error?.decline_code ?? "payment_failed";
   const revoked = MANDATE_REVOKED_CODES.has(code);
   const attemptNo = attempt?.attempt_no ?? 1;
-  const canRetry = !revoked && attemptNo < MAX_ATTEMPTS;
+  const canRetry = !revoked && attemptNo < MAX_ATTEMPTS && !isOldFailure(happenedAt);
   if (attempt) {
     db.run(
       `UPDATE auto_bill_attempts SET status = ?, error_code = ?, error_message = ?, next_retry_at = ?
@@ -610,6 +624,6 @@ export async function settleAutoBillIntent(
     );
   }
   if (canRetry) return false;
-  await reportDebitFailure(invoiceId, intent, code);
+  await reportDebitFailure(invoiceId, intent, code, happenedAt);
   return false;
 }

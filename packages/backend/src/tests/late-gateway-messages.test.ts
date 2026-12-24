@@ -8,6 +8,8 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
+import { listMethodsForCustomer } from "../services/customer-payment-method.service";
+import { setFallbackMailSender } from "../services/email.service";
 import { createInvoice, finaliseForSending, getInvoice } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
 import { paypalGateway } from "../services/payment-gateways/paypal.gateway";
@@ -15,6 +17,7 @@ import {
   getProcessingPayment,
   markPaymentProcessing,
 } from "../services/payment-processing.service";
+import { updateSettings } from "../services/settings.service";
 import { processStripeEvent, setStripeClientResolver, stripeDay } from "../services/stripe.service";
 import { todayIso, toIsoDate } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
@@ -203,4 +206,92 @@ test("PayPal gets its event back exactly as it sent it", async () => {
     webhook_event: JSON.parse(rawBody),
   });
   expect(getInvoice(id)?.status).toBe("paid");
+});
+
+describe("a debit that failed", () => {
+  const mails: string[] = [];
+  beforeAll(() => {
+    updateSettings({ company_email: "owner@example.test", notify_on_auto_bill_failure: "true" });
+    setFallbackMailSender({
+      isAvailable: () => true,
+      send: async (mail: { to: string | string[] }) => {
+        mails.push(String(mail.to));
+        return { success: true };
+      },
+    } as any);
+  });
+  afterAll(() => setFallbackMailSender(null));
+
+  const mailed = async (source: "checkout" | "auto_bill", created: number, paidByHand = false) => {
+    const id = sentInvoice(100);
+    const reference = `pi_failed_${id}`;
+    markPaymentProcessing({
+      reference,
+      invoice_id: id,
+      gateway: "stripe",
+      method_type: "sepa_debit",
+      amount: 100,
+      currency: "USD",
+      source,
+    });
+    if (source === "auto_bill") {
+      getDb().run(
+        "INSERT INTO auto_bill_attempts (id, invoice_id, attempt_no, status, gateway_reference) VALUES (?, ?, 1, 'processing', ?)",
+        [reference, id, reference],
+      );
+    }
+    if (paidByHand) recordPayment(id, { amount: 100, payment_date: todayIso(), method: "card" });
+    mails.length = 0;
+    const failed = intent(id, 100, reference, source === "auto_bill" ? { auto_bill: "1" } : {});
+    for (let i = 0; i < 2; i++) await send("payment_intent.payment_failed", failed, created);
+    expect(getProcessingPayment(id)).toBeNull();
+    const attempt = getDb()
+      .query("SELECT status, next_retry_at FROM auto_bill_attempts WHERE invoice_id = ?")
+      .get(id) as { status: string; next_retry_at: string | null } | null;
+    return { to: mails.map((to) => to.replace(/.*<|>.*/g, "")), attempt };
+  };
+
+  test("just now is reported to the customer and the business, once", async () => {
+    expect((await mailed("checkout", NOW)).to).toEqual(["pay@globex.test", "owner@example.test"]);
+  });
+
+  test("days ago is reported to the business alone, and nothing is charged again", async () => {
+    expect((await mailed("checkout", TEN_DAYS_AGO)).to).toEqual(["owner@example.test"]);
+    expect(await mailed("auto_bill", TEN_DAYS_AGO)).toEqual({
+      to: ["owner@example.test"],
+      attempt: { status: "hard_failed", next_retry_at: null },
+    });
+  });
+
+  test("on an invoice that is settled by now is reported to nobody", async () => {
+    expect((await mailed("checkout", NOW, true)).to).toEqual([]);
+  });
+});
+
+test("a card that was removed meanwhile does not come back", async () => {
+  const id = sentInvoice(100);
+  const method = { id: "pm_late", customer: "cus_late" as string | null, card: { last4: "4242" } };
+  setStripeClientResolver(
+    async () =>
+      ({
+        paymentIntents: {
+          retrieve: async () => ({
+            id: "pi_card",
+            payment_method: "pm_late",
+            customer: "cus_late",
+          }),
+        },
+        paymentMethods: { retrieve: async () => method },
+      }) as any,
+  );
+  const paid = session(id, 100, "pi_card");
+  const metadata = { invoice_id: id, customer_id, save_card: "1" };
+  await send("checkout.session.completed", { ...paid, metadata });
+  const saved = listMethodsForCustomer(customer_id);
+  expect(saved.map((m) => m.last4)).toEqual(["4242"]);
+
+  getDb().run("DELETE FROM customer_payment_methods WHERE id = ?", [saved[0].id]);
+  method.customer = null;
+  await send("checkout.session.completed", { ...paid, metadata });
+  expect(listMethodsForCustomer(customer_id)).toEqual([]);
 });
