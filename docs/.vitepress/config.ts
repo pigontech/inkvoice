@@ -52,6 +52,7 @@ export default defineConfig({
           { text: "Customers", link: "/features/customers" },
           { text: "Products", link: "/features/products" },
           { text: "Recurring Invoices", link: "/features/recurring" },
+          { text: "Expenses", link: "/features/expenses" },
           { text: "Custom Fields", link: "/features/custom-fields" },
           { text: "Tags", link: "/features/tags" },
           { text: "Templates", link: "/features/templates" },

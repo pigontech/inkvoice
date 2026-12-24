@@ -49,6 +49,7 @@ import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { formatMileage } from "@/lib/mileage";
 import { isRecordId } from "@/lib/record-id";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import ExpenseForm from "@/pages/ExpenseForm";
@@ -625,6 +626,11 @@ export default function Expenses() {
                 {isColVisible("total") && (
                   <TableCell className="text-right tabular-nums font-medium">
                     {formatCurrency(e.total, e.currency)}
+                    {!!e.distance && (
+                      <div className="text-xs font-normal text-muted-foreground">
+                        {formatMileage(e, e.currency)}
+                      </div>
+                    )}
                   </TableCell>
                 )}
                 {isColVisible("billable") && (

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
-import type { Expense } from "../types/expense";
+import type { DistanceUnit, Expense } from "../types/expense";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import {
@@ -13,6 +13,8 @@ import {
 import { newDocumentCurrency, resolveExchangeRate } from "./exchange-rate.service";
 import { createInvoice } from "./invoice.service";
 import { onCurrentInvoice } from "./merged-drafts";
+import { invalid } from "./recurring.service";
+import { getSetting } from "./settings.service";
 
 interface ExpenseListParams {
   category?: string;
@@ -55,6 +57,57 @@ export function deriveTotals(
     tax_rate: taxRate,
     tax_amount: taxAmount,
     total: round2(amount + taxAmount),
+  };
+}
+
+/**
+ * What a new mileage expense starts with. The rate of Settings, if there is one,
+ * is in the business currency.
+ */
+function mileageDefaults(currency: string | undefined): {
+  distance_unit: DistanceUnit;
+  distance_rate: number | null;
+} {
+  const own = newDocumentCurrency();
+  const rate = (currency || own) === own ? Number(getSetting("mileage_rate")) : 0;
+  return {
+    distance_unit: getSetting("mileage_unit") === "mi" ? "mi" : "km",
+    distance_rate: rate > 0 ? rate : null,
+  };
+}
+
+type Mileage = Pick<Expense, "distance" | "distance_unit" | "distance_rate">;
+const NO_MILEAGE: Mileage = { distance: null, distance_unit: null, distance_rate: null };
+
+/**
+ * The amount of an expense and, when it is a mileage one, what it is worked out
+ * from: distance times rate, rounded like a line of an invoice. A client that
+ * knows no mileage sends none of the three fields. They then stay as they are,
+ * unless it changes the amount: that makes it an expense like any other.
+ */
+function amountAndMileage(
+  data: Partial<Expense>,
+  existing: Mileage & Pick<Expense, "amount"> = { ...NO_MILEAGE, amount: 0 },
+): Mileage & Pick<Expense, "amount"> {
+  const amount = data.amount ?? 0;
+  const { distance = existing.distance, distance_unit, distance_rate } = data;
+  const unnamed = [data.distance, distance_unit, distance_rate].every((v) => v === undefined);
+  if (unnamed && round2(amount) !== existing.amount) return { ...NO_MILEAGE, amount };
+  if (!distance) return { ...NO_MILEAGE, amount };
+
+  const defaults = mileageDefaults(data.currency);
+  const rate = distance_rate ?? existing.distance_rate ?? defaults.distance_rate;
+  if (!rate) throw invalid("distance_rate", "A mileage expense needs a rate");
+  const worked = round2(distance * rate);
+  if (worked <= 0) throw invalid("distance", "Distance times rate must be above 0");
+  if (data.amount !== undefined && round2(amount) !== worked) {
+    throw invalid("amount", `Distance times rate is ${worked}, not ${amount}`);
+  }
+  return {
+    distance,
+    distance_unit: distance_unit ?? existing.distance_unit ?? defaults.distance_unit,
+    distance_rate: rate,
+    amount: worked,
   };
 }
 
@@ -279,15 +332,15 @@ function expenseSchedule({ recurring_expense_id: id }: Expense): ExpenseSchedule
 export function createExpense(data: Partial<Expense>): Expense {
   const db = getDb();
   const id = crypto.randomBytes(16).toString("hex");
-  const amount = data.amount ?? 0;
+  const { amount, distance, distance_unit, distance_rate } = amountAndMileage(data);
   const { tax_id, tax_rate, tax_amount, total } = deriveTotals(amount, data.tax_id || null);
   const currency = data.currency || newDocumentCurrency();
 
   db.run(
     `INSERT INTO expenses (id, vendor, category, description, expense_date, amount, tax_id,
        tax_rate, tax_amount, total, currency, exchange_rate, receipt_reference, customer_id, is_billable, notes,
-       recurring_expense_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       recurring_expense_id, distance, distance_unit, distance_rate)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       data.vendor || null,
@@ -306,6 +359,9 @@ export function createExpense(data: Partial<Expense>): Expense {
       data.is_billable ?? 0,
       data.notes || null,
       data.recurring_expense_id || null,
+      distance,
+      distance_unit,
+      distance_rate,
     ],
   );
 
@@ -314,9 +370,7 @@ export function createExpense(data: Partial<Expense>): Expense {
 
 export function updateExpense(id: string, data: Partial<Expense>): Expense | null {
   const db = getDb();
-  const existing = db
-    .query("SELECT id, receipt_reference, currency, exchange_rate FROM expenses WHERE id = ?")
-    .get(id) as Pick<Expense, "id" | "receipt_reference" | "currency" | "exchange_rate"> | null;
+  const existing = db.query("SELECT * FROM expenses WHERE id = ?").get(id) as Expense | null;
   if (!existing) return null;
 
   // A client that does not send receipt_reference (the mobile app edits an
@@ -328,13 +382,14 @@ export function updateExpense(id: string, data: Partial<Expense>): Expense | nul
   // The same for the currency.
   const currency = data.currency || existing.currency;
 
-  const amount = data.amount ?? 0;
+  const { amount, distance, distance_unit, distance_rate } = amountAndMileage(data, existing);
   const { tax_id, tax_rate, tax_amount, total } = deriveTotals(amount, data.tax_id || null);
 
   db.run(
     `UPDATE expenses SET vendor = ?, category = ?, description = ?, expense_date = ?, amount = ?,
        tax_id = ?, tax_rate = ?, tax_amount = ?, total = ?, currency = ?, exchange_rate = ?, receipt_reference = ?,
-       customer_id = ?, is_billable = ?, notes = ?, updated_at = datetime('now')
+       customer_id = ?, is_billable = ?, notes = ?, distance = ?, distance_unit = ?, distance_rate = ?,
+       updated_at = datetime('now')
      WHERE id = ?`,
     [
       data.vendor || null,
@@ -352,6 +407,9 @@ export function updateExpense(id: string, data: Partial<Expense>): Expense | nul
       data.customer_id || null,
       data.is_billable ?? 0,
       data.notes || null,
+      distance,
+      distance_unit,
+      distance_rate,
       id,
     ],
   );
@@ -464,6 +522,17 @@ export function deleteExpenseReceipt(expenseId: string): boolean {
   return true;
 }
 
+/** The amount as a line has it: a mileage expense is its distance times the rate. */
+function rebilledAmount({ amount, distance, distance_unit, distance_rate }: Expense) {
+  return distance && distance_rate
+    ? {
+        quantity: distance,
+        unit: distance_unit === "mi" ? "mile" : "km",
+        unit_price: distance_rate,
+      }
+    : { quantity: 1, unit_price: amount };
+}
+
 /**
  * Re-bill a billable expense to its linked customer by creating a draft invoice
  * with a single line item derived from the expense. The expense is then stamped
@@ -499,8 +568,7 @@ export function rebillExpense(id: string): {
       items: [
         {
           description,
-          quantity: 1,
-          unit_price: expense.amount,
+          ...rebilledAmount(expense),
           tax_id: expense.tax_id,
         },
       ],

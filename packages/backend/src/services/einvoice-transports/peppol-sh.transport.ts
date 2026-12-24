@@ -566,6 +566,8 @@ function mapUnitCode(unit: string): string {
     day: "DAY",
     kg: "KGM",
     meter: "MTR",
+    km: "KMT",
+    mile: "SMI",
     lump_sum: "LS",
     month: "MON",
   };

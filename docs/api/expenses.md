@@ -55,6 +55,32 @@ added on top to give `tax_amount` and `total`. A billable expense
 (`is_billable: 1`) needs a `customer_id`; without one the request fails with
 `400`. The CSV import applies the same amount rule.
 
+### Mileage
+
+An expense with a `distance` is a mileage expense. The server works out its
+`amount`: distance times rate, rounded like a line of an invoice.
+
+```json
+{ "expense_date": "2027-01-12", "distance": 120, "distance_unit": "km", "distance_rate": 0.3 }
+```
+
+| Field | Description |
+|-------|-------------|
+| `distance` | The distance driven, above 0. `null` for an expense without one |
+| `distance_unit` | `km` or `mi`. The one of the [mileage settings](/api/settings#mileage) when left out |
+| `distance_rate` | What one kilometer or mile costs, before tax, in the currency of the expense. The rate of the settings when left out, if the expense is in the business currency. Without any rate the request fails with `400` |
+
+`amount` can be left out. One that is not distance times rate is rejected with
+`400`.
+
+On `PUT`, a body without these three fields leaves them alone as long as
+`amount` stays the same. With another `amount` the expense loses its distance
+and becomes a normal one, and so it does with `distance: null`.
+`POST /api/v1/expenses/:id/rebill` makes a line of the distance times the rate,
+in the unit `km` or `mile`. The CSV export has the three in its last columns.
+
+### Currency
+
 `currency` is optional: without it a new expense is in the workspace's currency,
 also when it is for a customer with another one, and so is every row of the CSV
 import. On `PUT`, leaving it out keeps the stored one.

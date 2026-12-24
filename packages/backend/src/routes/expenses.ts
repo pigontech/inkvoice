@@ -4,6 +4,7 @@ import { requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
 import { logActivity } from "../services/activity.service";
 import * as expenseService from "../services/expense.service";
+import { DISTANCE_UNITS } from "../types/expense";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
 import { currencyFor } from "../utils/currency-code";
@@ -66,6 +67,9 @@ const expenseCsvColumns: CsvColumn<ExpenseExportRow>[] = [
   { header: "Customer", key: "customer_name" },
   { header: "Billable", key: "is_billable", formatter: (v) => (v === 1 ? "Yes" : "No") },
   { header: "Receipt", key: "receipt_reference" },
+  { header: "Distance", key: "distance" },
+  { header: "Distance Unit", key: "distance_unit" },
+  { header: "Distance Rate", key: "distance_rate" },
 ];
 
 expenses.get("/export/csv", requirePermission("expenses", "export"), (c) => {
@@ -236,9 +240,18 @@ export const expenseFields = z.object({
 
 const expenseSchema = expenseFields
   .extend({
+    // Not needed with a distance: the server works it out.
+    amount: expenseFields.shape.amount.optional(),
+    distance: z.number().positive().max(1_000_000).nullish(),
+    distance_unit: z.enum(DISTANCE_UNITS).nullish(),
+    distance_rate: z.number().positive().nullish(),
     expense_date: z.string().min(1),
     exchange_rate: z.number().positive().optional(),
     receipt_reference: z.string().max(500).nullish(),
+  })
+  .refine((v) => v.amount !== undefined || !!v.distance, {
+    path: ["amount"],
+    message: "An expense needs an amount or a distance",
   })
   // Billing an expense on means billing someone.
   .refine((v) => v.is_billable !== 1 || !!v.customer_id, {

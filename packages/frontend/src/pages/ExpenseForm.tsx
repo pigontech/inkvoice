@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ExpenseReceiptField } from "@/components/expenses/ExpenseReceiptField";
+import { MileageFields } from "@/components/expenses/MileageFields";
 import { type Repeat, RepeatFields } from "@/components/expenses/RepeatFields";
 import { plainZeroTax, taxLabel } from "@/components/invoice-form/types";
 import { usePageTrail } from "@/components/layout/page-trail";
@@ -31,8 +32,9 @@ import { useTranslation } from "@/i18n";
 import { advanceRunDate, todayIso, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
+import { formatMileage, type Mileage, mileageAmount } from "@/lib/mileage";
 import { receiptFileProblem } from "@/lib/receipt-file";
-import { formatCurrency, formatDate, round2 } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, round2 } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 interface Props {
@@ -69,6 +71,12 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
   const baseCurrency = useSettingsStore(
     (s) => s.settings.base_currency || s.settings.currency || "USD",
   );
+  const settings = useSettingsStore((s) => s.settings);
+  // What a mileage expense starts with. The rate is in the business currency.
+  const mileageDefaults = (currency: string) => ({
+    distance_unit: settings.mileage_unit || "km",
+    distance_rate: currency === defaultCurrency ? Number(settings.mileage_rate) || 0 : 0,
+  });
   const isEdit = !!id && id !== "new";
   const can = useCan();
   // Without update rights the expense opens read-only: same page, no saving.
@@ -88,6 +96,11 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
     description: "",
     expense_date: toLocalIsoDate(new Date()),
     amount: 0,
+    /** Distance times rate instead of an amount. */
+    mileage: false,
+    distance: 0,
+    distance_unit: "km",
+    distance_rate: 0,
     tax_id: "",
     currency: defaultCurrency,
     exchange_rate: 1,
@@ -131,16 +144,27 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [removeReceiptOpen, setRemoveReceiptOpen] = useState(false);
 
+  const amount = form.mileage ? mileageAmount(form) : form.amount;
+  const aboveZero = (field: string, mileage: boolean) => (value: unknown) =>
+    form.mileage === mileage && typeof value === "number" && value <= 0
+      ? t("validation.above_zero_field", { field })
+      : undefined;
   const { validateAll, onBlur, onChange, getError } = useFormValidation({
     vendor: [
       maxLength(t("validation.max_length", { field: t("expenses.vendor"), max: "255" }), 255),
     ],
     expense_date: [required(t("validation.required", { field: t("expenses.date") }))],
-    amount: [
-      (value: unknown) =>
-        typeof value === "number" && value <= 0
-          ? t("validation.above_zero_field", { field: t("expenses.amount") })
-          : undefined,
+    amount: [aboveZero(t("expenses.amount"), false)],
+    distance: [aboveZero(t("expenses.distance"), true)],
+    distance_rate: [
+      aboveZero(t("expenses.distance_rate", { unit: form.distance_unit }), true),
+      // 0.01 km at 0.10 is no amount.
+      (_rate, f) => {
+        const typed = f as unknown as Mileage;
+        return typed.distance > 0
+          ? aboveZero(t("expenses.amount"), true)(mileageAmount(typed))
+          : undefined;
+      },
     ],
   });
 
@@ -192,6 +216,10 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
           description: d.description || "",
           expense_date: d.expense_date || toLocalIsoDate(new Date()),
           amount: d.amount ?? 0,
+          mileage: !!d.distance,
+          distance: d.distance ?? 0,
+          distance_unit: d.distance_unit || "km",
+          distance_rate: d.distance_rate ?? 0,
           tax_id: d.tax_id || "",
           currency: d.currency || defaultCurrency,
           exchange_rate: d.exchange_rate ?? 1,
@@ -243,8 +271,12 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
     if (repeats && repeat.end_date && repeat.end_date < next) return;
     setLoading(true);
     try {
+      const { mileage, distance, distance_unit, distance_rate, ...fields } = form;
       const data = {
-        ...form,
+        ...fields,
+        // The server works the amount out. A schedule has no distance, only an amount.
+        ...(mileage && { amount: undefined, distance, distance_unit, distance_rate }),
+        ...(!mileage && !schedule && { distance: null }),
         tax_id: form.tax_id || null,
         customer_id: form.customer_id || null,
       };
@@ -362,6 +394,21 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
     }
   };
 
+  // Switched on it starts with the defaults, switched off it keeps the amount.
+  const toggleMileage = (on: boolean) => {
+    const defaults = mileageDefaults(form.currency);
+    setForm({
+      ...form,
+      mileage: on,
+      amount: amount || form.amount,
+      ...(on && {
+        category: form.category || t("expenses.category_travel"),
+        distance_unit: form.distance ? form.distance_unit : defaults.distance_unit,
+        distance_rate: form.distance_rate || defaults.distance_rate,
+      }),
+    });
+  };
+
   const setField = (field: string, value: any) => {
     const newForm = { ...form, [field]: value };
     setForm(newForm);
@@ -387,15 +434,11 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
   // The amount is before tax: the server adds the chosen rate on top, rounded
   // the same way here.
   const taxRate = taxDefs.find((td) => td.id === (form.tax_id || noTaxDef?.id))?.rate ?? 0;
-  const amountHint =
-    taxRate > 0 && form.amount > 0
-      ? t("expenses.amount_hint_total", {
-          total: formatCurrency(
-            round2(form.amount + round2((form.amount * taxRate) / 100)),
-            form.currency,
-          ),
-        })
-      : t("expenses.amount_hint");
+  const total =
+    taxRate > 0 && amount > 0
+      ? formatCurrency(round2(amount + round2((amount * taxRate) / 100)), form.currency)
+      : null;
+  const amountHint = total ? t("expenses.amount_hint_total", { total }) : t("expenses.amount_hint");
 
   // Rebilling updates the expense and writes an invoice, so it needs both.
   const canRebill =
@@ -465,6 +508,7 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
               <Textarea
                 value={form.description}
                 onChange={(e) => setField("description", e.target.value)}
+                placeholder={form.mileage ? t("expenses.mileage_description") : undefined}
                 rows={2}
               />
             </FormField>
@@ -485,26 +529,61 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
             <CardTitle className="text-sm">{t("expenses.amount_info")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <FormField
-                label={t("expenses.amount")}
-                error={getError("amount")}
-                hint={amountHint}
-                required
-              >
-                <MoneyInput
-                  currency={form.currency}
-                  value={form.amount}
-                  min={0}
-                  onValueChange={(v) => {
-                    const newForm = { ...form, amount: v };
-                    setForm(newForm);
-                    onChange("amount" as any, newForm as any);
-                    onBlur("amount", newForm);
-                  }}
-                  aria-invalid={!!getError("amount")}
+            {!schedule && (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="is_mileage"
+                  checked={form.mileage}
+                  onCheckedChange={(checked) => toggleMileage(!!checked)}
+                  disabled={readOnly}
                 />
-              </FormField>
+                <Label htmlFor="is_mileage" className="text-sm font-normal">
+                  {t("expenses.mileage")}
+                </Label>
+              </div>
+            )}
+            {form.mileage && (
+              <MileageFields
+                value={form}
+                currency={form.currency}
+                onChange={(change) => {
+                  const newForm = { ...form, ...change };
+                  setForm(newForm);
+                  for (const field of Object.keys(change)) onChange(field as any, newForm as any);
+                }}
+                errors={{
+                  distance: getError("distance"),
+                  distance_rate: getError("distance_rate"),
+                }}
+              />
+            )}
+            <div
+              className={cn(
+                "grid grid-cols-1 gap-4",
+                form.mileage ? "sm:grid-cols-2" : "sm:grid-cols-3",
+              )}
+            >
+              {!form.mileage && (
+                <FormField
+                  label={t("expenses.amount")}
+                  error={getError("amount")}
+                  hint={amountHint}
+                  required
+                >
+                  <MoneyInput
+                    currency={form.currency}
+                    value={form.amount}
+                    min={0}
+                    onValueChange={(v) => {
+                      const newForm = { ...form, amount: v };
+                      setForm(newForm);
+                      onChange("amount" as any, newForm as any);
+                      onBlur("amount", newForm);
+                    }}
+                    aria-invalid={!!getError("amount")}
+                  />
+                </FormField>
+              )}
               <FormField label={t("expenses.tax")}>
                 <NativeSelect
                   value={form.tax_id || noTaxDef?.id || ""}
@@ -523,13 +602,26 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
               </FormField>
             </div>
 
+            {form.mileage && amount > 0 && (
+              <p
+                className="rounded-md bg-muted/60 px-3 py-2 text-sm tabular-nums"
+                aria-live="polite"
+              >
+                {t(total ? "expenses.mileage_amount_total" : "expenses.mileage_amount", {
+                  mileage: formatMileage(form, form.currency),
+                  amount: formatCurrency(amount, form.currency),
+                  ...(total && { total }),
+                })}
+              </p>
+            )}
+
             {!schedule && (
               <ExchangeRateField
                 fromCurrency={form.currency}
                 baseCurrency={baseCurrency}
                 rate={form.exchange_rate}
                 onChange={(rate) => setForm((f) => ({ ...f, exchange_rate: rate }))}
-                amount={form.amount}
+                amount={amount}
               />
             )}
           </CardContent>
@@ -574,7 +666,7 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
                     </Label>
                   </div>
                   <p id="repeat_expense_hint" className="pl-6 text-xs text-muted-foreground">
-                    {t("expenses.repeat_hint")}
+                    {t(form.mileage ? "expenses.repeat_mileage_hint" : "expenses.repeat_hint")}
                   </p>
                 </div>
               )

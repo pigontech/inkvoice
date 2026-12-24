@@ -61,6 +61,8 @@ The **Recurring** tab under **Expenses** lists the schedules with their next dat
 - **Pause** and **Resume**: the dates in between are not made up for, and the schedule goes on with its next date
 - **Delete** removes the schedule. The expenses it added stay
 
+A [mileage expense](/features/expenses#mileage) can repeat too. The schedule copies its amount, not the distance.
+
 A schedule on the 31st adds its expense on the last day of a shorter month and is back on the 31st after that: 31 January, 28 February, 31 March.
 
 When Inkvoice was off for a while, it adds the expenses it missed, each with the date it was due, up to twelve per schedule in one go. The rest follows within the hour. The [activity log](./index.md) names what was added.

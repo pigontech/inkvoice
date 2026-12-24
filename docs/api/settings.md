@@ -27,7 +27,8 @@ quote starts with, as stored. It returns `currency`, `base_currency`,
 `exchange_rate_auto_fetch`, `locale`, `date_format`, `number_format`,
 `fiscal_year_start_month`, `prices_include_tax`, `default_payment_terms`,
 `default_notes`, `default_quote_validity_days`, `default_quote_notes`,
-`payment_confirmation_enabled`, `markdown_enabled` and `company_country`. One that was never set is left out.
+`payment_confirmation_enabled`, `markdown_enabled`, `mileage_rate`,
+`mileage_unit` and `company_country`. One that was never set is left out.
 `email_configured` (`"true"` or `"false"`) says whether the server can send
 email.
 
@@ -143,6 +144,16 @@ is rejected with `400`. Sending the current value changes nothing.
 payment terms of invoices and quotes as
 [Markdown](../features/invoices.md#bold-links-and-lists). Off when never saved.
 It goes for drafts and for what is issued from then on.
+
+### Mileage
+
+What a new [mileage expense](/api/expenses#mileage) starts with, in the app and
+through the API.
+
+| Setting | Value |
+|---------|-------|
+| `mileage_rate` | What one kilometer or mile costs, before tax, in the business currency, as a string: `"0.30"`. Empty for none. |
+| `mileage_unit` | `km` or `mi`. `km` when never saved. |
 
 ### Quote defaults
 

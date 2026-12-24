@@ -1,0 +1,35 @@
+# Expenses
+
+Keep what you spend next to what you bill: the [reports](/features/reports) set it off against your income, and what you spent for a customer goes onto an invoice in one click.
+
+## Adding an expense
+
+1. Open **Expenses** and choose **Add expense**
+2. Fill in the vendor, the date, a description and a category. Vendors and categories you used before come up as suggestions
+3. Enter the amount before tax and pick a tax. The total with tax is shown under it
+4. Attach the receipt: a photo or a PDF, up to 10 MB
+5. Save
+
+An expense in a foreign currency keeps the exchange rate of its date, and you can change it.
+
+## Mileage
+
+For a trip with your own car, turn on **Mileage (distance × rate)** in the expense and enter the distance and the rate. Inkvoice works out the amount: 120 km × €0.30 = €36.00. **Double it for the way back** saves you the sum for a return trip. Put where you went and why into the description, as tax offices ask for it.
+
+Set the rate and the unit (kilometers or miles) that new mileage expenses start with under **Settings → General → Mileage**. A rate has up to four decimals. Inkvoice doesn't come with official rates: they change, and they depend on the country and the vehicle. A new default leaves the expenses alone that you already have.
+
+Billed to a customer, a mileage expense becomes a line with the distance as its quantity, such as 120 km at €0.30. Turn the switch off to make it a normal expense. The amount stays.
+
+## Billing an expense to a customer
+
+Turn on **Billable to customer** and choose the customer. **Re-bill to client** then makes a draft invoice with the expense on it, and the expense links to it. The **Unbilled** tab lists what still waits.
+
+## Expenses that repeat
+
+Rent, hosting, insurance: turn on **Repeat this expense**. See [Recurring Expenses](/features/recurring#recurring-expenses).
+
+## Import and export
+
+**Import CSV** and **Export CSV** are on the Expenses page. The [accounting export](/features/accounting-export) writes files for QuickBooks and Xero.
+
+The API is described under [Expenses API](/api/expenses).

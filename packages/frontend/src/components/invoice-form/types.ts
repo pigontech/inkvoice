@@ -106,7 +106,16 @@ export function plainZeroTax<T extends Pick<TaxDef, "rate" | "category_code">>(
   );
 }
 
-export const LINE_UNITS = ["piece", "hour", "day", "kg", "meter", "lump_sum"] as const;
+export const LINE_UNITS = [
+  "piece",
+  "hour",
+  "day",
+  "kg",
+  "meter",
+  "km",
+  "mile",
+  "lump_sum",
+] as const;
 
 /** What the form shows about the chosen customer, and what a document inherits from it. */
 export interface CustomerDetails {

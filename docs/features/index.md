@@ -25,6 +25,7 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 
 ## Tools
 
+- **[Expenses](/features/expenses)**: What you spent, with receipts, mileage and expenses that repeat, billed on to a customer in one click
 - **[Templates](/features/templates)** — Customize invoice appearance with Mustache HTML templates
 - **[Reports](/features/reports)** — Tax summaries, aging reports, and revenue breakdowns
 - **PDF Generation** — Generate and download professional PDFs from any invoice or quote

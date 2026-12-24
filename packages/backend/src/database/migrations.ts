@@ -2069,6 +2069,17 @@ export const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 71,
+    name: "expense_mileage",
+    up: (db) => {
+      // An expense with a distance is a mileage one: its amount is the distance
+      // times the rate. All three are null on every other expense.
+      addColumnIfMissing(db, "expenses", "distance", "REAL");
+      addColumnIfMissing(db, "expenses", "distance_unit", "TEXT");
+      addColumnIfMissing(db, "expenses", "distance_rate", "REAL");
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

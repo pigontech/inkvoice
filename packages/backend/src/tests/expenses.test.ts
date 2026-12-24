@@ -5,8 +5,12 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { buildInvoiceContext } from "../services/pdf.service";
+import { runRecurringExpense } from "../services/recurring-expense.service";
 import { resetEnvCache } from "../utils/env";
 import { sniffUploadType } from "../utils/uploaded-file";
+import { buildXmlInvoiceData } from "../xml/build-data";
+import { getProfile } from "../xml/profile-registry";
 
 const TEST_DB = "./data/test-expenses.db";
 let app: Hono;
@@ -395,5 +399,131 @@ describe("Expense rules and suggestions", () => {
     expect(data.vendors.filter((v) => v.toLowerCase() === "hetzner")).toEqual(["Hetzner"]);
     expect(data.vendors).toContain("Deutsche Bahn");
     expect(data.vendors).not.toContain("");
+  });
+});
+
+describe("Mileage", () => {
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await authed(`/api/v1${path}`, { method, body: JSON.stringify(body) });
+    return { status: res.status, ...((await res.json()) as any) };
+  };
+  const drive = { vendor: "Own car", description: "Izmir to Manisa", expense_date: "2026-12-01" };
+  const add = (body: Record<string, unknown>) => call("POST", "/expenses", { ...drive, ...body });
+  const mileage = (e: any) => [e.amount, e.distance, e.distance_unit, e.distance_rate];
+
+  test("the server works out the amount, rounded like a line of an invoice", async () => {
+    const { data } = await add({ distance: 12.7, distance_unit: "km", distance_rate: 0.38 });
+    expect(mileage(data)).toEqual([4.83, 12.7, "km", 0.38]);
+    expect(data.total).toBe(4.83);
+    // Half a cent goes up: 12.5 x 0.3004 = 3.755.
+    const half = await add({ distance: 12.5, distance_unit: "mi", distance_rate: 0.3004 });
+    expect(mileage(half.data)).toEqual([3.76, 12.5, "mi", 0.3004]);
+    // The amount can be there too, when it is the right one.
+    expect((await add({ distance: 10, distance_rate: 0.3, amount: 3 })).status).toBe(201);
+    expect(await add({ distance: 10, distance_rate: 0.3, amount: 4 })).toMatchObject({
+      status: 400,
+      errors: { amount: ["Distance times rate is 3, not 4"] },
+    });
+  });
+
+  test("a distance or a rate that makes no amount is refused", async () => {
+    for (const body of [
+      { distance: 0, distance_rate: 0.3 },
+      { distance: -5, distance_rate: 0.3 },
+      { distance: 5, distance_rate: 0 },
+      { distance: 0.01, distance_rate: 0.1 },
+      { distance: 5, distance_unit: "league", distance_rate: 0.3 },
+      { distance_rate: 0.3 },
+      {},
+    ]) {
+      expect((await add(body)).status).toBe(400);
+    }
+  });
+
+  test("the unit and the rate are those of Settings when they are left out", async () => {
+    expect((await add({ distance: 100 })).errors.distance_rate).toHaveLength(1);
+    await call("PUT", "/settings", { mileage_unit: "mi", mileage_rate: "0.7" });
+    const { data } = await add({ distance: 100 });
+    expect(mileage(data)).toEqual([70, 100, "mi", 0.7]);
+    // It is in the business currency, and says nothing about another one.
+    expect((await add({ distance: 100, currency: "CHF" })).status).toBe(400);
+    // A default that changes later changes no expense, also when that one is edited.
+    await call("PUT", "/settings", { mileage_unit: "km", mileage_rate: "0.4" });
+    const edited = await call("PUT", `/expenses/${data.id}`, { ...drive, distance: 200 });
+    expect(mileage(edited.data)).toEqual([140, 200, "mi", 0.7]);
+    await call("PUT", "/settings", { mileage_unit: "", mileage_rate: "" });
+  });
+
+  test("a client that knows no mileage keeps it, until it changes the amount", async () => {
+    const { data } = await add({ distance: 120, distance_unit: "km", distance_rate: 0.3 });
+    const put = (body: Record<string, unknown>) =>
+      call("PUT", `/expenses/${data.id}`, { ...drive, ...body });
+    expect(mileage((await put({ amount: 36, notes: "Read" })).data)).toEqual([36, 120, "km", 0.3]);
+    expect(mileage((await put({ amount: 40 })).data)).toEqual([40, null, null, null]);
+    // And back, and out of it on purpose.
+    const again = await put({ distance: 120, distance_unit: "km", distance_rate: 0.3 });
+    expect(mileage(again.data)).toEqual([36, 120, "km", 0.3]);
+    // What GET returns can be sent back.
+    const sent = await call("PUT", `/expenses/${data.id}`, again.data);
+    expect(mileage(sent.data)).toEqual([36, 120, "km", 0.3]);
+    expect(mileage((await put({ distance: null, amount: 36 })).data)).toEqual([
+      36,
+      null,
+      null,
+      null,
+    ]);
+    expect((await put({ distance: null })).status).toBe(400);
+  });
+
+  test("billing makes a line of the distance at the rate, in the language of the invoice", async () => {
+    const customer = await call("POST", "/customers", { name: "Kunde", language: "de-DE" });
+    const billed = async (body: Record<string, unknown>) => {
+      const { data } = await add({ customer_id: customer.data.id, is_billable: 1, ...body });
+      const { data: rebilled } = await call("POST", `/expenses/${data.id}/rebill`);
+      const { data: invoice } = await call("GET", `/invoices/${rebilled.invoice_id}`);
+      expect(invoice.total).toBe(data.total);
+      const [{ quantity, unit, unit_price, description }] = invoice.items;
+      const [line] = buildInvoiceContext(invoice.id)!.items;
+      const codes = ["ubl-peppol", "facturx-zugferd"].map(
+        (id) =>
+          getProfile(id)!
+            .generateXml(buildXmlInvoiceData(invoice.id))
+            .match(/unitCode="(\w+)"/)?.[1],
+      );
+      return { line: [quantity, unit, unit_price, description], printed: line.unit, codes };
+    };
+    expect(await billed({ distance: 120, distance_unit: "km", distance_rate: 0.3 })).toEqual({
+      line: [120, "km", 0.3, "Own car: Izmir to Manisa"],
+      printed: "km",
+      codes: ["KMT", "KMT"],
+    });
+    expect(await billed({ distance: 12.5, distance_unit: "mi", distance_rate: 0.3004 })).toEqual({
+      line: [12.5, "mile", 0.3004, "Own car: Izmir to Manisa"],
+      printed: "Meile",
+      codes: ["SMI", "SMI"],
+    });
+  });
+
+  test("a schedule made from one copies the amount only", async () => {
+    const { data } = await add({ distance: 10, distance_unit: "km", distance_rate: 0.3 });
+    const first = await call("POST", "/recurring-expenses", {
+      expense_id: data.id,
+      frequency: "yearly",
+    });
+    expect(first.data).toMatchObject({ amount: 3 });
+    expect(first.data).not.toHaveProperty("distance");
+    getDb().run("UPDATE recurring_expenses SET next_run_date = '2026-12-02'");
+    runRecurringExpense(first.data.id);
+    const [made] = getDb()
+      .query("SELECT * FROM expenses WHERE expense_date = '2026-12-02'")
+      .all() as any[];
+    expect(mileage(made)).toEqual([3, null, null, null]);
+    expect(mileage((await call("GET", `/expenses/${data.id}`)).data)).toEqual([3, 10, "km", 0.3]);
+  });
+
+  test("the CSV export has the distance", async () => {
+    const csv = await (await authed("/api/v1/expenses/export/csv?search=Own")).text();
+    expect(csv.split("\n")[0].trim()).toEndWith("Receipt,Distance,Distance Unit,Distance Rate");
+    expect(csv).toContain(",12.7,km,0.38");
   });
 });

@@ -151,6 +151,8 @@ const ALLOWED_SETTINGS = new Set([
   "payment_confirmation_enabled",
   "payment_email_subject",
   "payment_email_body",
+  "mileage_unit",
+  "mileage_rate",
   "late_fee_enabled",
   "late_fee_type",
   "late_fee_value",

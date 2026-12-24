@@ -1,6 +1,6 @@
 /**
- * The units every install starts with are stored as fixed keys ("piece",
- * "lump_sum"), which the e-invoice formats turn into unit codes. Documents
+ * The units every install starts with, and those of a distance, are stored as
+ * fixed keys ("piece", "km"), which the e-invoice formats turn into unit codes. Documents
  * print them in their own language instead; a unit someone added is printed
  * exactly as typed.
  *
@@ -13,6 +13,8 @@ const UNIT_TEXT: Record<string, Record<string, string>> = {
     day: "day",
     kg: "kg",
     meter: "meter",
+    km: "km",
+    mile: "mile",
     lump_sum: "lump sum",
   },
   de: {
@@ -21,6 +23,8 @@ const UNIT_TEXT: Record<string, Record<string, string>> = {
     day: "Tag",
     kg: "kg",
     meter: "Meter",
+    km: "km",
+    mile: "Meile",
     lump_sum: "Pauschale",
   },
   tr: {
@@ -29,6 +33,8 @@ const UNIT_TEXT: Record<string, Record<string, string>> = {
     day: "gün",
     kg: "kg",
     meter: "metre",
+    km: "km",
+    mile: "mil",
     lump_sum: "götürü",
   },
   es: {
@@ -37,6 +43,8 @@ const UNIT_TEXT: Record<string, Record<string, string>> = {
     day: "día",
     kg: "kg",
     meter: "metro",
+    km: "km",
+    mile: "milla",
     lump_sum: "tanto alzado",
   },
   fr: {
@@ -45,6 +53,8 @@ const UNIT_TEXT: Record<string, Record<string, string>> = {
     day: "jour",
     kg: "kg",
     meter: "mètre",
+    km: "km",
+    mile: "mile",
     lump_sum: "forfait",
   },
 };

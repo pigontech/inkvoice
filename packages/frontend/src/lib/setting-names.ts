@@ -87,6 +87,8 @@ const NAMES: Record<string, string | [string, string]> = {
   payment_email_subject: ["settings.email_templates", "settings.email_template_payment"],
   payment_email_body: ["settings.email_templates", "settings.email_template_payment"],
   payment_confirmation_enabled: "payment_confirmation.title",
+  mileage_unit: "settings.mileage",
+  mileage_rate: "settings.mileage",
   late_fee_enabled: "settings.late_fees",
   late_fee_type: "settings.late_fees",
   late_fee_value: "settings.late_fees",

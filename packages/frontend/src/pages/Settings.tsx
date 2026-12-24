@@ -22,6 +22,7 @@ import { DeviceSessionsCard } from "@/components/shared/DeviceSessionsCard";
 import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
 import { FormDialog } from "@/components/shared/FormDialog";
 import { FormField } from "@/components/shared/FormField";
+import { MoneyInput } from "@/components/shared/MoneyInput";
 import { OutgoingWebhooksCard } from "@/components/shared/OutgoingWebhooksCard";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { PaymentTermsPicker } from "@/components/shared/PaymentTermsPicker";
@@ -63,6 +64,7 @@ import { createT, type Language, languages, useTranslation } from "@/i18n";
 import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/company-details";
 import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
+import { DISTANCE_UNITS } from "@/lib/mileage";
 import { defaultQuoteValidityDays, QUOTE_VALIDITY_DAYS } from "@/lib/quote-validity";
 import { REGION_PRESETS, regionOptions } from "@/lib/region-presets";
 import { isOwner } from "@/lib/roles";
@@ -785,6 +787,39 @@ export default function Settings() {
                   </span>
                 </label>
               </FormField>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="text-sm">{t("settings.mileage")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField label={t("settings.mileage_rate")}>
+                  <MoneyInput
+                    currency={settings.currency}
+                    value={settings.mileage_rate || ""}
+                    min={0}
+                    maxDecimals={4}
+                    onEmpty={() => setSettings({ ...settings, mileage_rate: "" })}
+                    onValueChange={(v) => setSettings({ ...settings, mileage_rate: String(v) })}
+                  />
+                </FormField>
+                <FormField label={t("settings.mileage_unit")}>
+                  <NativeSelect
+                    value={settings.mileage_unit || "km"}
+                    onChange={(e) => setSettings({ ...settings, mileage_unit: e.target.value })}
+                  >
+                    {DISTANCE_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </FormField>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("settings.mileage_hint")}</p>
             </CardContent>
           </Card>
         </TabsContent>

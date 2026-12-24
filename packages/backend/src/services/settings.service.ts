@@ -47,7 +47,7 @@ export function getAllSettings(): Record<string, string> {
 }
 
 // What everyone who works in the app needs from Settings: the currency, the
-// formats, what a new invoice or quote starts with, whether a recorded payment
+// formats, what a new invoice, quote or mileage expense starts with, whether a recorded payment
 // emails the customer unless they say otherwise, and the country the invoice
 // form goes by. GET /settings is for owners and Admins, so the other roles read
 // these. Documents print most of them anyway; never add a credential or
@@ -68,6 +68,8 @@ const WORKSPACE_DEFAULTS = [
   "markdown_enabled",
   "payment_confirmation_enabled",
   "company_country",
+  "mileage_unit",
+  "mileage_rate",
 ] as const;
 
 /** The settings every signed-in user may read, as stored. */
