@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { PayableInvoice } from "../api/client";
-import { shareOut } from "../lib/group-payment";
+import { changeShare, shareOut, staysOpen, sumOf } from "../lib/group-payment";
 
 function invoice(id: string, balance: number, reduced: number | null = null): PayableInvoice {
   return {
@@ -38,5 +38,44 @@ describe("sharing out one payment", () => {
     // The full amount came in all the same.
     expect(share(list, 200)).toEqual({ a: 100, b: 100 });
     expect(share(list, 195, "2026-12-11")).toEqual({ a: 100, b: 95 });
+  });
+});
+
+describe("changing a share by hand", () => {
+  const [a, b] = [invoice("a", 600), invoice("b", 400)];
+  const shares = { a: 600, b: 400 };
+
+  test("the amount received follows while nobody typed it", () => {
+    const next = changeShare({ shares, received: 1000, typed: false }, b, 300);
+    expect(next).toEqual({ shares: { a: 600, b: 300 }, received: 900 });
+    expect(changeShare({ ...next, typed: false }, a, 0.1).received).toBe(300.1);
+  });
+
+  test("an amount received that was typed stays, whatever the shares come to", () => {
+    const less = changeShare({ shares, received: 1000, typed: true }, b, 300);
+    expect(less).toEqual({ shares: { a: 600, b: 300 }, received: 1000 });
+    const more = changeShare({ shares: { a: 600, b: 0 }, received: 600, typed: true }, b, 50);
+    expect(more.received).toBe(600);
+    expect(sumOf(more.shares)).toBe(650);
+  });
+
+  test("a share is never below zero or above what is open", () => {
+    const payment = { shares, received: 1000, typed: false };
+    expect(changeShare(payment, b, 900).shares.b).toBe(400);
+    expect(changeShare(payment, b, -5).shares.b).toBe(0);
+  });
+});
+
+describe("what stays open on an invoice", () => {
+  test("is what its share leaves", () => {
+    expect(staysOpen(invoice("a", 100.1), 100.1, "2026-12-10")).toBe(0);
+    expect(staysOpen(invoice("a", 100.1), 40, "2026-12-10")).toBe(60.1);
+    expect(staysOpen(invoice("a", 100), 0, "2026-12-10")).toBe(100);
+  });
+
+  test("is nothing with the discount, on a day that still has it", () => {
+    expect(staysOpen(invoice("a", 100, 98), 98, "2026-12-10")).toBe(0);
+    expect(staysOpen(invoice("a", 100, 98), 97, "2026-12-10")).toBe(3);
+    expect(staysOpen(invoice("a", 100, 98), 98, "2026-12-11")).toBe(2);
   });
 });

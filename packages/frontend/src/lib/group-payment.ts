@@ -33,3 +33,28 @@ export function shareOut(
   for (const invoice of ticked) give(invoice, invoice.balance);
   return shares;
 }
+
+/** What the shares come to together. */
+export function sumOf(shares: Record<string, number>): number {
+  return round2(Object.values(shares).reduce((sum, share) => sum + share, 0));
+}
+
+/** What a share leaves open on its invoice: nothing if it takes the early-payment discount. */
+export function staysOpen(invoice: PayableInvoice, share: number, day: string): number {
+  return share === reducedOn(invoice, day) ? 0 : round2(invoice.balance - share);
+}
+
+/**
+ * Changes one share by hand, to what is open at most. The amount received
+ * follows the shares until somebody has `typed` it. From then on it stays, and
+ * the difference shows as not applied.
+ */
+export function changeShare(
+  payment: { shares: Record<string, number>; received: number; typed: boolean },
+  invoice: PayableInvoice,
+  value: number,
+): { shares: Record<string, number>; received: number } {
+  const share = Math.min(Math.max(0, value), invoice.balance);
+  const shares = { ...payment.shares, [invoice.id]: share };
+  return { shares, received: payment.typed ? payment.received : sumOf(shares) };
+}

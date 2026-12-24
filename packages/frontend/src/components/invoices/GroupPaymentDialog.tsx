@@ -17,7 +17,7 @@ import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
-import { reducedOn, shareOut } from "@/lib/group-payment";
+import { changeShare, reducedOn, shareOut, staysOpen, sumOf } from "@/lib/group-payment";
 import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 
 interface Props {
@@ -43,7 +43,10 @@ export function GroupPaymentDialog({
   const [invoices, setInvoices] = useState<PayableInvoice[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [receivedTouched, setReceivedTouched] = useState(false);
+  // Typed by hand, the amount received stays as it is. A share changed by hand only
+  // keeps it from following what the ticked invoices owe.
+  const [receivedTyped, setReceivedTyped] = useState(false);
+  const [shareChanged, setShareChanged] = useState(false);
   const [received, setReceived] = useState(0);
   const [amounts, setAmounts] = useState<Record<string, number>>({});
   const [paymentDate, setPaymentDate] = useState(todayIso());
@@ -56,6 +59,7 @@ export function GroupPaymentDialog({
   const { dirty, markSaved } = useDirty({
     selected: [...selected],
     received,
+    amounts,
     reference,
     paymentDate,
   });
@@ -64,7 +68,8 @@ export function GroupPaymentDialog({
     if (!open) return;
     let cancelled = false;
     setLoadingList(true);
-    setReceivedTouched(false);
+    setReceivedTyped(false);
+    setShareChanged(false);
     const today = todayIso();
     setReference("");
     setPaymentDate(today);
@@ -73,11 +78,18 @@ export function GroupPaymentDialog({
     const fill = (list: PayableInvoice[], picked: Set<string>) => {
       // Start from what the picked invoices owe.
       const owed = round2(list.filter((i) => picked.has(i.id)).reduce((n, i) => n + i.balance, 0));
+      const shares = shareOut(list, picked, owed, today);
       setInvoices(list);
       setSelected(picked);
       setReceived(owed);
-      setAmounts(shareOut(list, picked, owed, today));
-      markSaved({ selected: [...picked], received: owed, reference: "", paymentDate: today });
+      setAmounts(shares);
+      markSaved({
+        selected: [...picked],
+        received: owed,
+        amounts: shares,
+        reference: "",
+        paymentDate: today,
+      });
     };
     fill([], new Set());
     api
@@ -99,7 +111,7 @@ export function GroupPaymentDialog({
   const totalOf = (ids: Set<string>) =>
     round2(invoices.filter((i) => ids.has(i.id)).reduce((sum, i) => sum + i.balance, 0));
 
-  const applied = round2(Object.values(amounts).reduce((sum, v) => sum + v, 0));
+  const applied = sumOf(amounts);
   const unapplied = round2(received - applied);
   const canRecord = !loadingList && selected.size >= 1 && applied > 0 && unapplied === 0 && !saving;
 
@@ -109,8 +121,7 @@ export function GroupPaymentDialog({
     const next = new Set(selected);
     if (on) next.add(id);
     else next.delete(id);
-    // Until the amount received is typed in, it follows what the ticked invoices owe.
-    const nextReceived = receivedTouched ? received : totalOf(next);
+    const nextReceived = receivedTyped || shareChanged ? received : totalOf(next);
     setSelected(next);
     setReceived(nextReceived);
     setAmounts(shareOut(invoices, next, nextReceived, paymentDate));
@@ -118,7 +129,6 @@ export function GroupPaymentDialog({
 
   const changeReceived = (value: number) => {
     if (value === received) return;
-    setReceivedTouched(true);
     setReceived(value);
     setAmounts(shareOut(invoices, selected, value, paymentDate));
   };
@@ -132,21 +142,12 @@ export function GroupPaymentDialog({
     setPaymentDate(day);
   };
 
-  const setAmount = (id: string, value: number) => {
-    const inv = invoices.find((i) => i.id === id);
-    const capped = Math.min(Math.max(0, value), inv?.balance ?? value);
-    if (capped === (amounts[id] ?? 0)) return;
-    const next = { ...amounts, [id]: capped };
-    // A hand-edited share changes what was received, so the figures stay in step.
-    setReceivedTouched(true);
-    setAmounts(next);
-    setReceived(
-      round2(
-        Object.entries(next)
-          .filter(([k]) => selected.has(k))
-          .reduce((n, [, v]) => n + v, 0),
-      ),
-    );
+  const setAmount = (invoice: PayableInvoice, value: number) => {
+    const next = changeShare({ shares: amounts, received, typed: receivedTyped }, invoice, value);
+    if (next.shares[invoice.id] === (amounts[invoice.id] ?? 0)) return;
+    setShareChanged(true);
+    setAmounts(next.shares);
+    setReceived(next.received);
   };
 
   const handleSubmit = async () => {
@@ -190,6 +191,8 @@ export function GroupPaymentDialog({
               value={received}
               min={0}
               disabled={loadingList}
+              // Also for the amount that is there already: typing it again is a choice.
+              onInput={() => setReceivedTyped(true)}
               onValueChange={changeReceived}
             />
           </FormField>
@@ -222,6 +225,7 @@ export function GroupPaymentDialog({
                 {invoices.map((inv) => {
                   const on = selected.has(inv.id);
                   const reduced = reducedOn(inv, paymentDate);
+                  const left = on ? staysOpen(inv, amounts[inv.id] ?? 0, paymentDate) : 0;
                   const money = (amount: number) => formatCurrency(amount, inv.currency);
                   return (
                     <li key={inv.id} className="flex items-center gap-3 px-3 py-2 text-sm">
@@ -248,6 +252,11 @@ export function GroupPaymentDialog({
                                 })}
                           </div>
                         )}
+                        {left > 0 && (
+                          <div className="text-xs text-warning">
+                            {t("group_payment.stays_open", { amount: money(left) })}
+                          </div>
+                        )}
                       </div>
                       <div className="w-32">
                         {on && (
@@ -258,7 +267,7 @@ export function GroupPaymentDialog({
                             currency={inv.currency}
                             value={amounts[inv.id] ?? 0}
                             min={0}
-                            onValueChange={(v) => setAmount(inv.id, v)}
+                            onValueChange={(v) => setAmount(inv, v)}
                           />
                         )}
                       </div>
@@ -280,8 +289,10 @@ export function GroupPaymentDialog({
                 {formatCurrency(unapplied, currency)}
               </span>
             </div>
-            {unapplied > 0 && (
-              <p className="text-xs text-warning">{t("group_payment.unapplied_blocked")}</p>
+            {unapplied !== 0 && (
+              <p className="text-xs text-warning">
+                {t(unapplied > 0 ? "group_payment.unapplied_blocked" : "group_payment.overapplied")}
+              </p>
             )}
           </div>
           {confirmation.offered && (
