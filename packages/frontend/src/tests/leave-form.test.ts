@@ -3,6 +3,7 @@ import {
   blankItem,
   formContent,
   fromApiItem,
+  isUnchanged,
   type LineItem,
 } from "../components/invoice-form/types";
 import { consumeInvoiceDraft, saveInvoiceDraft } from "../lib/invoice-draft";
@@ -42,6 +43,35 @@ describe("whether leaving an invoice or quote would lose something", () => {
     const stored = { description: "Design", quantity: 1, unit_price: 100, tax_rate: 19 };
     const load = (): LineItem[] => [{ ...fromApiItem(stored, 0), _key: String(Math.random()) }];
     expect(formContent(form, load())).toBe(formContent(form, load()));
+  });
+});
+
+describe("whether an open draft has something to save", () => {
+  const saved = { form, items: [line()] };
+
+  test("not when it is only opened, or was saved last", () => {
+    expect(isUnchanged({ form, items: saved.items }, saved)).toBe(true);
+  });
+
+  test("every change counts, also one that brings the old content back", () => {
+    expect(isUnchanged({ form: { ...form, notes: "" }, items: saved.items }, saved)).toBe(false);
+    expect(isUnchanged({ form: { ...form }, items: saved.items }, saved)).toBe(false);
+    expect(isUnchanged({ form, items: [...saved.items] }, saved)).toBe(false);
+  });
+
+  test("a rate that is filled in counts, though leaving would lose nothing", () => {
+    const fill = (f: typeof form) => ({ ...f, exchange_rate: 1.17 });
+    const [now, start] = [fill(form), fill(form)];
+    expect(formContent(now, saved.items)).toBe(formContent(start, saved.items));
+    expect(isUnchanged({ form: now, items: saved.items }, { ...saved, form: start })).toBe(false);
+  });
+
+  test("both forms ask before they save, and wait for no timer", async () => {
+    for (const page of ["InvoiceForm", "QuoteForm"]) {
+      const source = await Bun.file(`${import.meta.dir}/../pages/${page}.tsx`).text();
+      expect(source).toContain("if (isUnchanged({ form, items }, savedRef.current)) return;");
+      expect(source).not.toMatch(/setTimeout\([^)]*\) => \{[^}]*\}, 0\)/);
+    }
   });
 });
 

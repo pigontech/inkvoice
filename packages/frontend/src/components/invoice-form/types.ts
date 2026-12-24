@@ -240,6 +240,16 @@ export const formContent = (form: unknown, items: LineItem[]): string =>
     items.filter((item) => !isBlankItem(item)).map(({ _key, sort_order, ...line }) => line),
   ]);
 
+/**
+ * Whether a form still holds the very objects that were loaded or saved last. Every
+ * change makes new ones, also one that brings the old content back. Not a question
+ * for `formContent`: a suggested exchange rate is no loss, but has to be saved.
+ */
+export const isUnchanged = (
+  now: { form: unknown; items: LineItem[] },
+  saved: { form: unknown; items: LineItem[] },
+): boolean => now.form === saved.form && now.items === saved.items;
+
 /** A stored invoice or quote line, in the shape the form edits. */
 export function fromApiItem(it: any, index: number): Omit<LineItem, "_key"> {
   return {

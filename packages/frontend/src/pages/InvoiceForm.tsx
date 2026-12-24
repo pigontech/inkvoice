@@ -34,6 +34,7 @@ import {
   type CustomerDetails,
   fieldErrors,
   genKey,
+  isUnchanged,
   type LineItem,
   lineErrors,
   type TaxDef,
@@ -215,8 +216,6 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  // True until an edited invoice has loaded, so loading it doesn't trigger autosave.
-  const initialLoadRef = useRef(isEdit);
 
   usePageTrail([
     { label: t("nav.invoices"), href: "/invoices" },
@@ -320,6 +319,10 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
     [prefill],
   );
 
+  // Read through a ref where the invoice is loaded: another language is no reason to
+  // load it again, over what is typed.
+  const tRef = useRef(t);
+  tRef.current = t;
   // The invoice itself: account defaults for a new one, the stored one when editing.
   useEffect(() => {
     if (!isEdit) {
@@ -370,18 +373,17 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
       return;
     }
 
-    initialLoadRef.current = true;
     setLoaded(false);
     api.getInvoice(id!).then((r) => {
       const inv = r.data;
       if (inv.deleted_at) {
-        toast.error(t("common.error_in_trash"));
+        toast.error(tRef.current("common.error_in_trash"));
         navigate(`/invoices/${id}`, { replace: true });
         return;
       }
       if (!isInvoiceFormEditable(inv)) {
         toast.error(
-          t(
+          tRef.current(
             inv.type === "credit_note"
               ? "invoices.credit_note_not_editable"
               : "invoices.invoice_not_editable",
@@ -426,13 +428,9 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
         setLastSavedAt(serverTime(inv.updated_at));
         setSaveStatus("saved");
       }
-      // Re-arm autosave after fresh load. Wait one tick so the form/items state updates first.
-      setTimeout(() => {
-        initialLoadRef.current = false;
-      }, 0);
       setLoaded(true);
     }, setLoadError);
-  }, [id, isEdit, navigate, t, setItems, loadItems, suggestRate, prefill]);
+  }, [id, isEdit, navigate, setItems, loadItems, suggestRate, prefill]);
 
   // Details of the chosen customer: what the invoice inherits, credit and PEPPOL warnings.
   useEffect(() => {
@@ -547,7 +545,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
   }, [save]);
   useEffect(() => {
     unsavedRef.current = false;
-    if (initialLoadRef.current) return;
+    if (isUnchanged({ form, items }, savedRef.current)) return;
     if (Object.keys(validate(form, items)).length > 0) {
       // Nothing is saved while a field is refused, so it doesn't say "Saved".
       setSaveStatus((status) => (status === "saved" ? "idle" : status));

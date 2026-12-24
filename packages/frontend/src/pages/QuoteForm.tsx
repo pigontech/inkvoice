@@ -33,6 +33,7 @@ import {
   type CustomerDetails,
   fieldErrors,
   genKey,
+  isUnchanged,
   type LineItem,
   lineErrors,
   type TaxDef,
@@ -223,8 +224,6 @@ function QuoteForm({ startKind, onCreated }: Props) {
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  // True until an edited quote has loaded, so loading it doesn't trigger autosave.
-  const initialLoadRef = useRef(isEdit);
 
   usePageTrail([
     { label: t("nav.quotes"), href: "/quotes/all" },
@@ -324,6 +323,10 @@ function QuoteForm({ startKind, onCreated }: Props) {
     };
   }, [isEdit, form.customer_id, kind]);
 
+  // Read through a ref where the quote is loaded: another language is no reason to
+  // load it again, over what is typed.
+  const tRef = useRef(t);
+  tRef.current = t;
   // The quote itself: account defaults for a new one, the stored one when editing.
   useEffect(() => {
     if (!isEdit) {
@@ -372,7 +375,6 @@ function QuoteForm({ startKind, onCreated }: Props) {
       return;
     }
 
-    initialLoadRef.current = true;
     setLoaded(false);
     api
       .getQuote(id!)
@@ -381,8 +383,8 @@ function QuoteForm({ startKind, onCreated }: Props) {
         if (q.deleted_at || q.status !== "draft") {
           toast.error(
             q.deleted_at
-              ? t("common.error_in_trash")
-              : quoteWords(q.kind, t)("quote_form.not_editable"),
+              ? tRef.current("common.error_in_trash")
+              : quoteWords(q.kind, tRef.current)("quote_form.not_editable"),
           );
           navigate(`/quotes/${id}`, { replace: true });
           return;
@@ -416,17 +418,13 @@ function QuoteForm({ startKind, onCreated }: Props) {
           setLastSavedAt(serverTime(q.updated_at));
           setSaveStatus("saved");
         }
-        // Re-arm autosave once the loaded values have rendered.
-        setTimeout(() => {
-          initialLoadRef.current = false;
-        }, 0);
         setLoaded(true);
       })
       .catch((err: unknown) => {
-        toast.error(formatApiError(err, t));
+        toast.error(formatApiError(err, tRef.current));
         navigate("/quotes/all", { replace: true });
       });
-  }, [id, isEdit, startKind, navigate, t, setItems, loadItems, prefill]);
+  }, [id, isEdit, startKind, navigate, setItems, loadItems, prefill]);
 
   // Details of the chosen customer: what the quote inherits from it.
   useEffect(() => {
@@ -553,7 +551,7 @@ function QuoteForm({ startKind, onCreated }: Props) {
   }, [save]);
   useEffect(() => {
     unsavedRef.current = false;
-    if (initialLoadRef.current) return;
+    if (isUnchanged({ form, items }, savedRef.current)) return;
     if (Object.keys(validate(form, items)).length > 0) {
       // Nothing is saved while a field is refused, so it doesn't say "Saved".
       setSaveStatus((status) => (status === "saved" ? "idle" : status));
