@@ -24,6 +24,15 @@ if (sentryDsn) {
   });
 }
 
+// After an update the server no longer has the files of the version this tab runs.
+// Load the new version when the tab asks for one of them, but not again and again.
+window.addEventListener("vite:preloadError", () => {
+  const last = Number(sessionStorage.getItem("inkvoice_reloaded_at"));
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem("inkvoice_reloaded_at", String(Date.now()));
+  window.location.reload();
+});
+
 initPalette();
 
 createRoot(document.getElementById("root")!).render(
