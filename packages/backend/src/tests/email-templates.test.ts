@@ -52,6 +52,35 @@ describe("invoiceDeliveryEmail", () => {
     expect(result.text).toContain("John Doe");
   });
 
+  test("a paid one says so, and names no date to pay by", () => {
+    const email = (paid: boolean, locale: string) =>
+      invoiceDeliveryEmail({
+        company_name: "Acme Inc",
+        customer_name: "Jane",
+        invoice_number: "INV-001",
+        total: "100,00 €",
+        currency: "EUR",
+        due_date: "23.01.2027",
+        public_url: null,
+        locale,
+        paid,
+      });
+    for (const [locale, says] of [
+      ["en", "The invoice is paid in full."],
+      ["tr", "Faturanın tamamı ödendi."],
+      ["de", "Die Rechnung ist vollständig bezahlt."],
+      ["es", "La factura está pagada por completo."],
+      ["fr", "La facture est entièrement réglée."],
+    ]) {
+      for (const part of ["html", "text"] as const) {
+        expect(email(true, locale)[part]).toContain(says);
+        expect(email(true, locale)[part]).not.toContain("23.01.2027");
+        expect(email(false, locale)[part]).not.toContain(says);
+        expect(email(false, locale)[part]).toContain("23.01.2027");
+      }
+    }
+  });
+
   test("handles missing public_url", () => {
     const result = invoiceDeliveryEmail({
       company_name: "Acme Inc",

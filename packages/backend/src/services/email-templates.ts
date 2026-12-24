@@ -329,7 +329,7 @@ interface DocumentEmail {
   currency: string;
   /** The due or valid-until date, formatted, or the invoice a credit note corrects. */
   detail: string | null;
-  /** The early-payment discount on an invoice while it is offered. */
+  /** The early-payment discount on an invoice while it is offered, or that it is paid. */
   offer?: string | null;
   public_url: string | null;
   custom_message?: string;
@@ -491,6 +491,8 @@ interface InvoiceEmailContext {
   due_date: string | null;
   /** The early-payment discount it offers, in one line, while that runs. */
   early_payment_offer?: string | null;
+  /** Paid in full before it goes out, as after a pro forma invoice. */
+  paid?: boolean;
   public_url: string | null;
   custom_message?: string;
   /** The invoice's, the customer's or the workspace's language. */
@@ -509,8 +511,9 @@ export function invoiceDeliveryEmail(ctx: InvoiceEmailContext): CustomerEmail {
     ...ctx,
     ...frame,
     number: ctx.invoice_number,
-    detail: ctx.due_date,
-    offer: ctx.early_payment_offer,
+    // Paid already, so it names no date to pay by.
+    detail: ctx.paid ? null : ctx.due_date,
+    offer: ctx.paid ? PAYMENT_TEXTS[lang].settled : ctx.early_payment_offer,
   });
   return withSavedTemplate("invoice", lang, bundled, templateValues(ctx, frame));
 }

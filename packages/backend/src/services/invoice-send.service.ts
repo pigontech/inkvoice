@@ -178,6 +178,7 @@ function deliveryEmail(
     invoice_number: number,
     due_date: invoice.due_date ? date(invoice.due_date) : null,
     early_payment_offer: offerLine(invoice.id, locale, formats),
+    paid: invoice.status === "paid",
   });
 }
 
