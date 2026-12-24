@@ -997,7 +997,10 @@ export default function Invoices() {
         resource="invoices"
         open={importOpen}
         onOpenChange={setImportOpen}
-        onImported={fetchInvoices}
+        onImported={() => {
+          fetchInvoices();
+          setCountsVersion((v) => v + 1);
+        }}
       />
     </div>
   );
