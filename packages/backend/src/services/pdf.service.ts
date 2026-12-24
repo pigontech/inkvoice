@@ -10,7 +10,12 @@ import type {
 } from "../types/invoice";
 import type { QuoteWithItems } from "../types/quote";
 import { cashDiscountOn } from "../utils/cash-discount";
-import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
+import {
+  companyAddressText,
+  companyBankText,
+  countryName,
+  customerPlaceLines,
+} from "../utils/company-details";
 import { formatCurrency, formatQuantity, round2 } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
@@ -624,6 +629,8 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
           postal_code: customer.postal_code,
           country: customer.country,
           country_name: countryName(customer.country, locale),
+          // Left out of a document from before 0.8.0, which keeps the order it had.
+          place_lines: before ? null : customerPlaceLines(customer, settings, locale),
           tax_id: customer.tax_id,
         }
       : fields("customer"),
@@ -841,6 +848,8 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
           postal_code: customer.postal_code,
           country: customer.country,
           country_name: countryName(customer.country, locale),
+          // Left out of a document from before 0.8.0, which keeps the order it had.
+          place_lines: before ? null : customerPlaceLines(customer, settings, locale),
           tax_id: customer.tax_id,
         }
       : fields("customer"),

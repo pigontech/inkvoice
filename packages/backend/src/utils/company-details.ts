@@ -8,6 +8,8 @@
  * only that text, so it keeps printing as it did.
  */
 
+import type { Customer } from "../types/customer";
+
 type Settings = Record<string, string | undefined>;
 
 /** Countries that write the city, then the postcode, on one line. */
@@ -46,6 +48,33 @@ function field(settings: Settings, key: string): string {
   return (settings[key] || "").trim();
 }
 
+/** Town, region and postcode in the order the country writes them. */
+function placeLines(place: { postcode: string; city: string; state: string; country: string }) {
+  const { postcode, city, state, country } = place;
+  const town = [city, state].filter(Boolean).join(", ");
+  if (POSTCODE_ON_OWN_LINE.has(country)) return [town, postcode];
+  if (CITY_BEFORE_POSTCODE.has(country)) return [`${town} ${postcode}`.trim()];
+  return [[`${postcode} ${city}`.trim(), state].filter(Boolean).join(", ")];
+}
+
+/**
+ * The lines below a customer's street: the place, and the country's name in
+ * `locale`. A customer without a country counts as one of the business's own.
+ */
+export function customerPlaceLines(
+  customer: Pick<Customer, "city" | "state" | "postal_code" | "country">,
+  settings: Settings,
+  locale: string,
+): string[] {
+  const place = placeLines({
+    postcode: (customer.postal_code || "").trim(),
+    city: (customer.city || "").trim(),
+    state: (customer.state || "").trim(),
+    country: (customer.country || settings.company_country || "").trim().toUpperCase(),
+  });
+  return [...place, countryName(customer.country, locale) || ""].filter(Boolean);
+}
+
 /** The address lines a document prints for your business, in `locale`. */
 export function companyAddressText(settings: Settings, locale: string): string {
   if (field(settings, "company_address")) return settings.company_address as string;
@@ -56,14 +85,7 @@ export function companyAddressText(settings: Settings, locale: string): string {
   const state = field(settings, "company_state");
   const country = field(settings, "company_country").toUpperCase();
 
-  const lines = [street];
-  if (POSTCODE_ON_OWN_LINE.has(country)) {
-    lines.push([city, state].filter(Boolean).join(", "), postcode);
-  } else if (CITY_BEFORE_POSTCODE.has(country)) {
-    lines.push(`${[city, state].filter(Boolean).join(", ")} ${postcode}`.trim());
-  } else {
-    lines.push([`${postcode} ${city}`.trim(), state].filter(Boolean).join(", "));
-  }
+  const lines = [street, ...placeLines({ postcode, city, state, country })];
   // A country alone is no address: onboarding sets it before anything else.
   if (!lines.some(Boolean)) return "";
   lines.push(countryName(country, locale) || "");

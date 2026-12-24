@@ -1,7 +1,7 @@
 import Mustache from "mustache";
 import { getDb } from "../database/connection";
 import type { Customer } from "../types/customer";
-import { companyAddressText, countryName } from "../utils/company-details";
+import { companyAddressText, customerPlaceLines } from "../utils/company-details";
 import { formatCurrency, round2 } from "../utils/currency";
 import { formatDateStr, todayIso } from "../utils/date";
 import { escapeLines, escapeMultiline, withDocumentCsp } from "../utils/html";
@@ -338,9 +338,7 @@ export function buildStatementData(
   const addr = escapeLines([
     customer.address_line1,
     customer.address_line2,
-    [customer.postal_code, customer.city].filter(Boolean).join(" "),
-    customer.state,
-    countryName(customer.country, lang),
+    ...customerPlaceLines(customer, settings, lang),
   ]);
 
   return {

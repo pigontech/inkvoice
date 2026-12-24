@@ -396,8 +396,13 @@
         {{#customer.email}}<div>{{customer.email}}</div>{{/customer.email}}
         {{#customer.address_line1}}<div>{{customer.address_line1}}</div>{{/customer.address_line1}}
         {{#customer.address_line2}}<div>{{customer.address_line2}}</div>{{/customer.address_line2}}
+        {{#customer.place_lines}}
+        <div>{{.}}</div>
+        {{/customer.place_lines}}
+        {{^customer.place_lines}}
         {{#customer.city}}<div>{{customer.city}}{{#customer.state}}, {{customer.state}}{{/customer.state}} {{customer.postal_code}}</div>{{/customer.city}}
         {{#customer.country}}<div>{{customer.country}}</div>{{/customer.country}}
+        {{/customer.place_lines}}
         {{#customer.tax_id}}<div class="tax-id">{{labels.customer_tax_id}}{{labels.colon}} {{customer.tax_id}}</div>{{/customer.tax_id}}
         {{#customer.custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/customer.custom_fields}}
       </div>

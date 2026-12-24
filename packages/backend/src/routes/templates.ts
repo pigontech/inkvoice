@@ -278,6 +278,7 @@ function getSampleContext(html: string) {
       postal_code: "62701",
       country: "US",
       country_name: countryName("US", locale),
+      place_lines: ["Springfield, IL 62701", countryName("US", locale)],
     },
     lines,
     items: lines,

@@ -221,6 +221,7 @@ Pulled from the **Settings** page.
 | `{{customer.postal_code}}`       |                                                                    |
 | `{{customer.country}}`           | ISO 3166-1 alpha-2 code (`US`, `TR`, …).                           |
 | `{{customer.country_name}}`      | Full country name in the active locale (`United States`, `Türkiye`).|
+| `{{#customer.place_lines}}`      | Section: the lines below the street, each as `{{.}}`. City, state and postal code in the order the customer's country writes them (`53115 Bonn`, `New York, NY 10014`), then the country's name. Empty on documents issued before version 0.8.0. |
 | `{{customer.tax_id}}`            |                                                                    |
 
 ### Line items

@@ -415,6 +415,10 @@
                     {{#customer.contact_person}}<p>{{customer.contact_person}}</p>{{/customer.contact_person}}
                     {{#customer.address_line1}}<p>{{customer.address_line1}}</p>{{/customer.address_line1}}
                     {{#customer.address_line2}}<p>{{customer.address_line2}}</p>{{/customer.address_line2}}
+                    {{#customer.place_lines}}
+                    <p>{{.}}</p>
+                    {{/customer.place_lines}}
+                    {{^customer.place_lines}}
                     {{#customer.city}}
                     <p>{{customer.postal_code}} {{customer.city}}{{#customer.state}}, {{customer.state}}{{/customer.state}}</p>
                     {{/customer.city}}
@@ -422,6 +426,7 @@
                     {{#customer.postal_code}}<p>{{customer.postal_code}}</p>{{/customer.postal_code}}
                     {{/customer.city}}
                     {{#customer.country_name}}<p>{{customer.country_name}}</p>{{/customer.country_name}}{{^customer.country_name}}{{#customer.country}}<p>{{customer.country}}</p>{{/customer.country}}{{/customer.country_name}}
+                    {{/customer.place_lines}}
                 </div>
             </div>
 

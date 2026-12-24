@@ -403,6 +403,10 @@
             {{#customer.contact_person}}<p>{{customer.contact_person}}</p>{{/customer.contact_person}}
             {{#customer.address_line1}}<p>{{customer.address_line1}}</p>{{/customer.address_line1}}
             {{#customer.address_line2}}<p>{{customer.address_line2}}</p>{{/customer.address_line2}}
+            {{#customer.place_lines}}
+            <p>{{.}}</p>
+            {{/customer.place_lines}}
+            {{^customer.place_lines}}
             {{#customer.city}}
             <p>{{customer.city}}{{#customer.state}}, {{customer.state}}{{/customer.state}} {{customer.postal_code}}</p>
             {{/customer.city}}
@@ -410,6 +414,7 @@
             {{#customer.postal_code}}<p>{{customer.postal_code}}</p>{{/customer.postal_code}}
             {{/customer.city}}
             {{#customer.country_name}}<p>{{customer.country_name}}</p>{{/customer.country_name}}{{^customer.country_name}}{{#customer.country}}<p>{{customer.country}}</p>{{/customer.country}}{{/customer.country_name}}
+            {{/customer.place_lines}}
             {{#customer.phone}}<p class="phone">{{labels.phone}}{{labels.colon}} {{customer.phone}}</p>{{/customer.phone}}
             {{#customer.email}}<p>{{customer.email}}</p>{{/customer.email}}
             {{#customer.custom_fields}}<p class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</p>{{/customer.custom_fields}}
