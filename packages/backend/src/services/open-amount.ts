@@ -89,6 +89,10 @@ export const MONEY_KEPT = `CASE WHEN ${MONEY_CAME_IN} THEN ${MONEY_RECEIVED}
 const CLOSED = (doc: string) => `(${doc}.status IN ('paid', 'complete')
   OR (${doc}.status = 'written_off' AND ${doc}.amount_paid > 0))`;
 
+/** SQL for whether payments, early-payment discount and write-off alone do not cover an invoice. */
+const NEEDS_CREDIT = (doc: string) => `(${doc}.total - COALESCE(${doc}.amount_paid, 0)
+  - COALESCE(${doc}.cash_discount_applied, 0) - ${doc}.written_off_amount > ${NOTHING(doc)})`;
+
 /**
  * SQL for whether a document `i` counts in settled revenue, with KEPT_TOTAL and
  * on its own date: an invoice nothing more is expected on, and a credit note of
@@ -102,13 +106,24 @@ export const SETTLED = `IIF(i.type = 'credit_note' AND i.reference_invoice_id IS
     SELECT 1 FROM invoices o
     WHERE o.id = i.reference_invoice_id AND ${CLOSED("o")}
       AND o.deleted_at IS NULL
-      AND (${CLOSED("i")}
-        OR o.total - COALESCE(o.amount_paid, 0) - COALESCE(o.cash_discount_applied, 0)
-           - o.written_off_amount > ${NOTHING("o")})),
+      AND (${CLOSED("i")} OR ${NEEDS_CREDIT("o")})),
   ${CLOSED("i")})`;
 
-/** SQL for what a document `i` brings in: its total less what was written off, in its own currency. */
-export const KEPT_TOTAL = "(i.total - i.written_off_amount)";
+/** SQL for the early-payment discount on an invoice `i` that the credit notes in settled revenue left. */
+const DISCOUNT_GIVEN = `IIF(COALESCE(i.cash_discount_applied, 0) = 0, 0, i.cash_discount_applied
+  - ${TAKEN_BACK(
+    "i.cash_discount_applied",
+    `(SELECT COALESCE(SUM(-cn.total), 0) FROM invoices cn
+       WHERE ${LIVE_CREDIT_NOTE} AND cn.status != 'draft'
+         AND (${CLOSED("cn")} OR ${NEEDS_CREDIT("i")}))`,
+    "i.total",
+  )})`;
+
+/**
+ * SQL for what a document `i` brings in, in its own currency: its total less
+ * what was written off and the discount given for paying early.
+ */
+export const KEPT_TOTAL = `(i.total - i.written_off_amount - ${DISCOUNT_GIVEN})`;
 
 /** What the issued credit notes take off an invoice, in its own currency. */
 export function creditedAmount(invoiceId: string): number {

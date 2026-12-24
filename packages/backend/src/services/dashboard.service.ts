@@ -230,9 +230,9 @@ export function getRevenueChart(compareYoy = false) {
 
 /**
  * The customers who brought in the most revenue, counted as the stat strip and
- * the chart count it: settled invoices, less what was written off and settled
- * credit notes, in the base currency. invoice_count is every invoice the customer has, the
- * list a click on the row opens.
+ * the chart count it: settled invoices, less what was written off or given for
+ * paying early and settled credit notes, in the base currency. invoice_count is
+ * every invoice the customer has, the list a click on the row opens.
  */
 export function getTopCustomersByRevenue(limit = 5) {
   const db = getDb();

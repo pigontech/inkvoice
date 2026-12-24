@@ -208,8 +208,8 @@ export function getRevenueByProduct(params: DateRangeParams): {
   // A document counts when money came in on it, or when it counts on the
   // dashboard and in profit and loss. So an invoice that is paid without a
   // payment on it counts in full, and a credit note takes its lines off again.
-  // The document discount and what was written off come off every line alike,
-  // while the quantity stays: it was sold.
+  // The document discount, one for paying early and what was written off come off
+  // every line alike, while the quantity stays: it was sold.
   const revenue = `SUM(ii.line_total
                 * COALESCE((i.subtotal - i.discount_amount) / NULLIF(i.subtotal, 0), 1)
                 * COALESCE(${KEPT_TOTAL} / NULLIF(i.total, 0), 1)
@@ -373,8 +373,8 @@ export function getProfitAndLoss(params: DateRangeParams): {
 } {
   const db = getDb();
 
-  // Revenue: settled invoices less what was written off and settled credit
-  // notes in range.
+  // Revenue: settled invoices less what was written off or given for paying
+  // early, and settled credit notes in range.
   const revConditions = [SETTLED, "i.deleted_at IS NULL"];
   const revParams: string[] = [];
   if (params.date_from) {

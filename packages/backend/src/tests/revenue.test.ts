@@ -363,7 +363,26 @@ describe("the dashboard and profit and loss", () => {
     pay(id, 950);
     credit(id, 0.6);
     expect(getInvoice(id)!.status).toBe("paid");
-    expect(revenue()).toEqual(all(1000));
+    expect(revenue()).toEqual(all(950));
+  });
+
+  test("a discount for paying early is no revenue, as in the report by customer", () => {
+    const { invoice, revenue } = settled("Paid early");
+    const id = invoice();
+    getDb().run("UPDATE invoices SET cash_discount_applied = 20 WHERE id = ?", [id]);
+    pay(id, 980);
+    expect(getInvoice(id)!.status).toBe("paid");
+    const byCustomer = () =>
+      getRevenueByCustomer({}).find((r) => r.customer_name === "Paid early")!.total_revenue;
+    expect(revenue()).toEqual(all(980));
+    expect(byCustomer()).toBe(980);
+
+    // A credit note for all of it takes the discount back too: 980 were paid and went back.
+    const note = credit(id, 1);
+    expect(revenue()).toEqual(all(980));
+    settleInvoice(note);
+    expect(revenue()).toEqual(all(0));
+    expect(byCustomer()).toBe(0);
   });
 
   test("a second currency counts in the base currency, and a rest below its unit is none", () => {
@@ -491,8 +510,8 @@ describe("the dashboard and profit and loss", () => {
       getDb().run("UPDATE invoices SET cash_discount_applied = 100 WHERE id = ?", [yen]);
       pay(yen, 500);
       writeOff(yen, "bad_debt");
-      // The discount is part of what an invoice counts with, as it was before.
-      expect(revenue()).toEqual(all(300));
+      // 1,000 less the discount of 100 and the 400 that were never paid, at 0.5.
+      expect(revenue()).toEqual(all(250));
     });
 
     test("by customer and on the customer page it is what was paid, as before", () => {

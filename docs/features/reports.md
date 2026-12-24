@@ -58,7 +58,8 @@ The lines of the same invoices count here, in full and before tax, also when onl
 A discount on the whole invoice comes off all of its lines in the same share.
 So do those of an invoice that is paid without a payment on it, for example because a credit note
 covers all of it.
-What was written off on an invoice comes off all of its lines in the same share.
+What was written off on an invoice, or given as an early-payment discount, comes off all of its lines
+in the same share.
 The lines of a credit note come off when it counts on the dashboard, see below.
 
 ### By Currency
@@ -108,7 +109,7 @@ If you filed a tax return with the old figures, compare it with the tax summary 
 
 The main dashboard provides at-a-glance metrics:
 
-- **Total revenue**: Sum of all paid and completed invoices with their full total, less credit notes and what was written off. An invoice written off after a partial payment counts with the part that was paid. A credit note counts on its own date, but only when its invoice counts: once the credit note is marked as paid, or when it helped to settle the invoice, because the payments alone do not cover it. One without an invoice counts once it is marked as paid. Partial payments are not in it, so it can differ from the revenue reports
+- **Total revenue**: Sum of all paid and completed invoices with their full total, less credit notes, early-payment discounts and what was written off. An invoice written off after a partial payment counts with the part that was paid. A credit note counts on its own date, but only when its invoice counts: once the credit note is marked as paid, or when it helped to settle the invoice, because the payments alone do not cover it. One without an invoice counts once it is marked as paid. Partial payments are not in it, so it can differ from the revenue reports
 - **Outstanding**: What is still open (total less payments, early-payment discounts and credit notes) on sent, partially paid and overdue invoices
 - **Overdue**: The part of it past the due date
 - **Invoice counts**: By status
