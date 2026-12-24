@@ -73,7 +73,10 @@ under the title and the second one under the totals:
 ```
 
 A template of your own that has no `{{labels.not_an_invoice}}` prints both sentences in front of the notes, or
-at the end of the page when it prints no notes. Where the tax is left to the invoice, `{{labels.tax}}`, the
+at the end of the page when it prints no notes. When it has no `{{company.bank_details}}` either, they stand
+there too. A template with neither `{{labels.title}}` nor `{{document_title}}` is not used for a pro forma
+invoice, which then prints in the Inkvoice template: a title you typed, such as "Invoice", would be wrong on
+it. Where the tax is left to the invoice, `{{labels.tax}}`, the
 `tax_rate`, `tax_label` and `tax_text` of the lines and `{{#tax_summary}}` are empty.
 
 ### Labels
