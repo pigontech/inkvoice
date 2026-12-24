@@ -73,6 +73,7 @@ export interface ImportResult {
   added: number;
   pending: number;
   outgoing: number;
+  known_outgoing: number;
 }
 
 export type TransactionState = "open" | "booked" | "ignored";

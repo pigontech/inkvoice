@@ -399,11 +399,13 @@ function CsvReading({ csv, onChange }: { csv: Csv; onChange: (l: Partial<CsvLayo
 function ResultText({ result, leftOut }: { result: ImportResult; leftOut: boolean }) {
   const { t } = useTranslation();
   const plural = usePlural();
-  const { rows, paid, pending, outgoing } = result;
+  const { rows, paid, pending, known_outgoing } = result;
   const count = (test: (row: ImportResult["rows"][number]) => boolean) => rows.filter(test).length;
   const unreadable = rows.filter((row) => row.status === "invalid");
-  const known = count((row) => row.status === "duplicate");
-  const waiting = rows.length - paid - known - unreadable.length;
+  const knownIn = count((row) => row.status === "duplicate");
+  const waiting = rows.length - paid - knownIn - unreadable.length;
+  const known = knownIn + known_outgoing;
+  const outgoing = result.outgoing - known_outgoing;
   const texts = [
     paid > 0 && plural("bank_import.result_paid", paid),
     waiting > 0 && plural("bank_import.result_waiting", waiting),

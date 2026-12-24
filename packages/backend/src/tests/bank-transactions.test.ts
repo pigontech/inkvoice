@@ -140,7 +140,17 @@ describe("reading a file", () => {
     });
     expect(list("rent October")).toEqual([]);
 
-    expect(read(file, { outgoing: true })).toMatchObject({ added: 1, outgoing: 1 });
+    expect(read(file, { outgoing: true })).toMatchObject({
+      added: 1,
+      outgoing: 1,
+      known_outgoing: 0,
+    });
+    // The same file once more: nothing in it is new, also not what went out.
+    expect(read(file, { outgoing: true })).toMatchObject({
+      added: 0,
+      outgoing: 1,
+      known_outgoing: 1,
+    });
     expect(only("rent October")).toMatchObject({ amount: -800, suggestion: null });
     expect(listTransactions({ page: 1, limit: 1 })).toMatchObject({
       total: 2,

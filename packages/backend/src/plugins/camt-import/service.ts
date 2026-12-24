@@ -166,6 +166,8 @@ export interface ImportResult {
   pending: number;
   /** Bookings of money that went out, taken in or not. */
   outgoing: number;
+  /** Those of them that another file had already, if they were asked for. */
+  known_outgoing: number;
 }
 
 export interface ImportOptions {
@@ -196,7 +198,15 @@ export function importFile(
   const { format, lines, pending } = readFile(file, layout ?? undefined);
 
   const db = getDb();
-  const result: ImportResult = { format, rows: [], paid: 0, added: 0, pending, outgoing: 0 };
+  const result: ImportResult = {
+    format,
+    rows: [],
+    paid: 0,
+    added: 0,
+    pending,
+    outgoing: 0,
+    known_outgoing: 0,
+  };
   const made: PaymentMade[] = [];
   db.transaction(() => {
     const fileId = newId();
@@ -224,6 +234,7 @@ export function importFile(
       }
       const { transaction, isNew } = keep(line, keyOf(line), fileId);
       if (isNew) result.added++;
+      else if (out) result.known_outgoing++;
       if (!out) result.rows.push(match(line, transaction, importing));
     }
     forgetEmptyFile(fileId, signature, layout);
