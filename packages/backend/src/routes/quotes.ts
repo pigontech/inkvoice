@@ -16,6 +16,7 @@ import { quoteAnswered } from "../services/quote-answer.service";
 import { needsChoice } from "../services/quote-options";
 import { listQuoteReminders } from "../services/quote-reminder.service";
 import {
+  linkToken,
   quoteEmail,
   quoteEmailDraft,
   quotePdfAttachment,
@@ -226,7 +227,7 @@ quotes.post("/:id/send", requirePermission("invoices", "publish"), async (c) => 
   if (customerEmail && emailConfigured) {
     // Read again: publishing may just have given the quote its share token.
     const current = quoteService.getQuote(quote.id) ?? quote;
-    const publicUrl = quotePublicUrl(current.share_token, publicOrigin(c) || undefined);
+    const publicUrl = quotePublicUrl(linkToken(current), publicOrigin(c) || undefined);
     const email = quoteEmail(current, publicUrl, text("message") || undefined);
     const body = text("body");
 

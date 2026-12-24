@@ -28,6 +28,11 @@ export function quoteEmail(quote: Quote, publicUrl: string | null, message?: str
   });
 }
 
+/** The token a link to the quote can carry: none before it is published, its page answers 404. */
+export function linkToken(quote: Pick<Quote, "is_published" | "share_token">): string | null {
+  return quote.is_published ? quote.share_token : null;
+}
+
 /** The link a quote email carries, or null without a token or an address. */
 export function quotePublicUrl(shareToken: string | null, requestOrigin?: string): string | null {
   const origin = resolvePublicOrigin(requestOrigin);
@@ -54,7 +59,7 @@ export function quoteEmailDraft(
   if (!quote) return null;
   const token = PUBLISHES_ON_SEND.includes(quote.status)
     ? quoteService.ensureShareToken(quote.id)
-    : quote.share_token;
+    : linkToken(quote);
   const email = quoteEmail(quote, quotePublicUrl(token, requestOrigin));
   return {
     number: quote.quote_number,

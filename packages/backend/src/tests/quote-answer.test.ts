@@ -9,7 +9,7 @@ import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { listActivity } from "../services/activity.service";
-import { createCustomer } from "../services/customer.service";
+import { createCustomer, enableCustomerPortal } from "../services/customer.service";
 import {
   type OutgoingEmail,
   type SendEmailResult,
@@ -351,6 +351,32 @@ describe("the customer gets a confirmation of what they accepted", () => {
     expect(toCustomer()).toMatchObject([
       { to: "boss@client.example", cc: ["office@client.example"] },
     ]);
+  });
+
+  test("no email links to a quote that is not published, its page would answer 404", async () => {
+    const customer = createCustomer({ name: "Ada", email: "ada@client.example" });
+    const { id } = createQuote({
+      customer_id: customer.id,
+      issue_date: "2026-12-01",
+      items: [{ description: "Work", quantity: 1, unit_price: 100 }],
+    });
+    const draft = () => call(`/quotes/${id}/email-draft`, signedIn());
+    // The send dialog gives it a token, then somebody marks it as sent by hand.
+    expect((await draft()).json.data.body).toContain("/public/quote/");
+    sendQuote(id);
+    expect(getQuote(id)).toMatchObject({ is_published: 0, share_token: expect.any(String) });
+
+    const portal = enableCustomerPortal(customer.id)!.token;
+    const seen = (await (await app.request(`/api/v1/public/portal/${portal}`)).json()) as any;
+    await call(`/public/quotes/${seen.data.quotes[0].share_token}/accept`);
+    expect(getQuote(id)!.status).toBe("accepted");
+    expect((await draft()).json.data.body).not.toContain("/public/quote/");
+    await call(`/quotes/${id}/send`, signedIn());
+    expect(toCustomer()).toHaveLength(2);
+    for (const mail of toCustomer()) {
+      expect(mail.text).not.toContain("/public/quote/");
+      expect(mail.html).not.toContain("/public/quote/");
+    }
   });
 
   test("the business hears when none went out", async () => {

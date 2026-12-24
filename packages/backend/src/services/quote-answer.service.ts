@@ -16,7 +16,7 @@ import { bccForSend, emailFormats, oneLine } from "./invoice-send.service";
 import { dispatchEvent } from "./outgoing-webhooks.service";
 import { buildQuoteContext } from "./pdf.service";
 import { chosenOptions } from "./quote-options";
-import { quotePdfAttachment, quotePublicUrl } from "./quote-send.service";
+import { linkToken, quotePdfAttachment, quotePublicUrl } from "./quote-send.service";
 import { getAllSettings } from "./settings.service";
 
 /**
@@ -112,7 +112,7 @@ async function confirmToCustomer(quote: QuoteWithItems): Promise<boolean> {
       ],
       total: money(quote.total),
       attached: attachments.length > 0,
-      public_url: quotePublicUrl(quote.share_token),
+      public_url: quotePublicUrl(linkToken(quote)),
       locale,
     });
     const result = await sendEmail({
