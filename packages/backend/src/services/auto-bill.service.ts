@@ -521,6 +521,7 @@ export async function reportDebitFailure(
 export async function settleAutoBillIntent(
   type: "payment_intent.succeeded" | "payment_intent.payment_failed",
   intent: Stripe.PaymentIntent,
+  paidAt?: number,
 ): Promise<boolean> {
   const invoiceId = intent.metadata?.invoice_id;
   if (!invoiceId) return false;
@@ -551,7 +552,7 @@ export async function settleAutoBillIntent(
     }
     if (paymentAlreadyRecorded(invoiceId, intent.id)) return false;
     const currency = intent.currency?.toUpperCase() || pending?.currency || "EUR";
-    const { agreedDiscount, fromStripeAmount } = await import("./stripe.service");
+    const { agreedDiscount, fromStripeAmount, stripeDay } = await import("./stripe.service");
     const amount = fromStripeAmount(intent.amount_received || intent.amount, currency);
     let recorded: RecordPaymentResult;
     try {
@@ -559,12 +560,13 @@ export async function settleAutoBillIntent(
         invoiceId,
         {
           amount,
-          payment_date: todayIso(),
+          payment_date: stripeDay(paidAt),
           method: pending?.method_type === "card" ? "card" : "direct_debit",
           reference: intent.id,
           notes: "Auto-billed via Stripe",
         },
         agreedDiscount(intent.metadata),
+        paidAt,
       );
     } catch (err) {
       if (!isUniqueConstraintViolation(err)) throw err;

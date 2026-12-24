@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import { getDb } from "../database/connection";
 import type { CardFeeCards } from "../utils/card-fee-places";
 import { round2 } from "../utils/currency";
-import { todayIso } from "../utils/date";
+import { todayIso, toIsoDate } from "../utils/date";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
 import {
@@ -367,8 +367,21 @@ function invoiceCurrency(invoiceId: string): string {
   return row?.currency ?? "";
 }
 
-/** Record a completed Checkout session against its invoice; returns whether it was recorded. */
-export function handlePaymentSuccess(session: Stripe.Checkout.Session): boolean {
+/**
+ * The day of a payment that Stripe reported with `time` (in seconds). Stripe
+ * repeats a message for days, and it can be sent again weeks later.
+ */
+export function stripeDay(time: number | undefined): string {
+  const today = todayIso();
+  const day = time ? toIsoDate(new Date(time * 1000)) : today;
+  return day < today ? day : today;
+}
+
+/**
+ * Record a completed Checkout session against its invoice; returns whether it
+ * was recorded. `paidAt` is when Stripe says it happened, in seconds.
+ */
+export function handlePaymentSuccess(session: Stripe.Checkout.Session, paidAt?: number): boolean {
   const invoiceId = session.metadata?.invoice_id;
   if (!invoiceId) return false;
   // "complete" is not "paid": a delayed method (bank debit) completes the
@@ -402,12 +415,13 @@ export function handlePaymentSuccess(session: Stripe.Checkout.Session): boolean 
       invoiceId,
       {
         amount,
-        payment_date: todayIso(),
+        payment_date: stripeDay(paidAt),
         method: paymentMethodFor(pending?.method_type),
         reference,
         notes: "Paid via Stripe",
       },
       agreedDiscount(session.metadata),
+      paidAt,
     );
     if (reference) clearPaymentProcessing(reference);
   } catch (err) {
@@ -574,8 +588,11 @@ export async function chargeOffSession(ctx: OffSessionContext): Promise<OffSessi
  * bank debit comes back "unpaid" and is shown as processing until its
  * PaymentIntent succeeds or fails. Returns whether a payment was recorded.
  */
-export function handleCheckoutCompleted(session: Stripe.Checkout.Session): boolean {
-  if (session.payment_status === "paid") return handlePaymentSuccess(session);
+export function handleCheckoutCompleted(
+  session: Stripe.Checkout.Session,
+  paidAt?: number,
+): boolean {
+  if (session.payment_status === "paid") return handlePaymentSuccess(session, paidAt);
   const invoiceId = session.metadata?.invoice_id;
   const paymentIntentId =
     typeof session.payment_intent === "string"
@@ -610,6 +627,7 @@ export function hasProcessingPayment(invoiceId: string): boolean {
 export async function handlePaymentIntentEvent(
   type: "payment_intent.succeeded" | "payment_intent.payment_failed",
   intent: Stripe.PaymentIntent,
+  paidAt?: number,
 ): Promise<boolean> {
   const invoiceId = intent.metadata?.invoice_id;
   if (!invoiceId) return false;
@@ -617,7 +635,7 @@ export async function handlePaymentIntentEvent(
 
   if (intent.metadata?.auto_bill === "1") {
     const { settleAutoBillIntent } = await import("./auto-bill.service");
-    return settleAutoBillIntent(type, intent);
+    return settleAutoBillIntent(type, intent, paidAt);
   }
 
   if (type === "payment_intent.succeeded") {
@@ -639,7 +657,7 @@ export async function handlePaymentIntentEvent(
         invoiceId,
         {
           amount: round2(charged - (fee?.amount ?? 0)),
-          payment_date: todayIso(),
+          payment_date: stripeDay(paidAt),
           method: paymentMethodFor(pending?.method_type ?? intent.payment_method_types?.[0]),
           reference: intent.id,
           notes: "Paid via Stripe",
@@ -647,6 +665,7 @@ export async function handlePaymentIntentEvent(
           surcharge_cards: fee?.cards,
         },
         agreedDiscount(intent.metadata),
+        paidAt,
       );
     } catch (err) {
       if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") return false;
@@ -679,6 +698,26 @@ export async function handlePaymentIntentEvent(
 }
 
 /**
+ * Whether the bank debit of a session has still not ended. The message about
+ * its start can come after the one about its end, and would leave the invoice
+ * processing for good.
+ */
+async function isStillProcessing(session: Stripe.Checkout.Session): Promise<boolean> {
+  const id =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : session.payment_intent?.id;
+  if (!id) return true;
+  try {
+    const intent = await (await getStripe()).paymentIntents.retrieve(id);
+    return intent.status === "processing";
+  } catch (err) {
+    logger.warn({ err, sessionId: session.id }, "Could not ask Stripe how a debit stands");
+    return true;
+  }
+}
+
+/**
  * Process one verified Stripe event. Shared by the gateway webhook here and
  * by a deployment that verifies events on its own endpoint.
  */
@@ -689,7 +728,10 @@ export async function processStripeEvent(
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
-      const recorded = handleCheckoutCompleted(session);
+      const recorded =
+        session.payment_status === "unpaid" && !(await isStillProcessing(session))
+          ? false
+          : handleCheckoutCompleted(session, event.created);
       await saveMethodFromCheckoutSession(session);
       return { handled: true, recorded };
     }
@@ -701,6 +743,7 @@ export async function processStripeEvent(
       const recorded = await handlePaymentIntentEvent(
         event.type,
         event.data.object as Stripe.PaymentIntent,
+        event.created,
       );
       return { handled: true, recorded };
     }

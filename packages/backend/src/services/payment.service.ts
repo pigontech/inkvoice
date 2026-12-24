@@ -199,18 +199,38 @@ export function recordPayment(
  * took off for paying early: it was agreed when the customer started to pay,
  * so it counts however long the confirmation takes, but never for more than is
  * open besides the payment. Only for what a gateway has verified: no request
- * may bring a discount in here.
+ * may bring a discount in here. `paidAt` is when the customer paid, in seconds,
+ * for a message that can come late: by then somebody may have entered the
+ * payment by hand, and booking it as well would make credit that nobody has.
  */
 export function recordGatewayPayment(
   invoiceId: string,
   data: PaymentInput,
   agreedDiscount = 0,
+  paidAt?: number,
 ): RecordPaymentResult {
   const { amount } = data;
-  return bookPayment(invoiceId, data, (invoice) => ({
-    amount,
-    discount: Math.max(0, Math.min(agreedDiscount, round2(openAmount(invoice) - amount))),
-  }));
+  return bookPayment(invoiceId, data, (invoice) => {
+    const open = openAmount(invoice);
+    if (paidAt !== undefined && amount > open && enteredSince(invoiceId, paidAt)) {
+      return "Not booked: a payment entered here after the customer paid may be the same money";
+    }
+    return { amount, discount: Math.max(0, Math.min(agreedDiscount, round2(open - amount))) };
+  });
+}
+
+/**
+ * Whether somebody entered a payment after `time` (in seconds), so that a late
+ * message of the gateway may be about the same money. Stripe's own payments
+ * don't count: each of them is money of its own.
+ */
+function enteredSince(invoiceId: string, time: number): boolean {
+  return !!getDb()
+    .query(
+      `SELECT 1 FROM payments WHERE invoice_id = ? AND created_at > datetime(?, 'unixepoch')
+       AND COALESCE(reference, '') NOT GLOB 'pi_*' AND COALESCE(reference, '') NOT GLOB 'cs_*' LIMIT 1`,
+    )
+    .get(invoiceId, time);
 }
 
 /** The early-payment discount for a payment that has to take it, or why it can't. */
