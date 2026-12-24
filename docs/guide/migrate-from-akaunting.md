@@ -44,7 +44,11 @@ Open the customers file in a spreadsheet app and save its first sheet, `customer
 
 ## 4. Prepare the invoices file
 
-Google Sheets, LibreOffice Calc and Excel all work. The formulas below are for an app set to English. In Google Sheets you can set that for one file, under **File → Settings → Locale → United States**. In Excel or LibreOffice in another language the names of the functions differ.
+Google Sheets, LibreOffice Calc and Excel all work. The formulas below are for an app set to English.
+
+- **Google Sheets:** you can set that for one file, under **File → Settings → Locale → United States**.
+- **LibreOffice:** open **Tools → Options → LibreOffice Calc → Formula** (on a Mac **LibreOffice → Settings**). Set the formula syntax to **Excel A1**, tick **Use English function names**, and put a comma as the separator for **Function**. Without that the cells say `#NAME?` or `Err:508`. When you paste, leave **Tab** and **Evaluate formulas** ticked.
+- **Excel** in another language has other names for the functions.
 
 1. Open the invoices file. It has six sheets, among them `invoices`, `invoice_items`, `invoice_totals` and `invoice_transactions`. Leave their names as they are.
 2. Add an empty sheet and name it `inkvoice`.
