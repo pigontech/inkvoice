@@ -203,9 +203,17 @@
         margin-top: 8mm;
       }
 
+      /* A total too long for the box makes its line longer to the left. */
       .totals {
         width: 70mm;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
         font-size: 10pt;
+      }
+
+      .totals > * {
+        width: 100%;
       }
 
       .totals .row {
@@ -221,6 +229,8 @@
       }
 
       .totals .row.total {
+        width: auto;
+        min-width: 100%;
         margin-top: 1.5mm;
         padding-top: 3mm;
         border-top: 1px solid #1f1f1f;
