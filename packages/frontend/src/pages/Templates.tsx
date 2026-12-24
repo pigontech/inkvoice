@@ -767,9 +767,14 @@ function LivePreviewIframe({ html, title, fit }: { html: string; title: string; 
   }, []);
 
   const handleLoad = useCallback(() => {
-    const height = iframeRef.current?.contentDocument?.documentElement.scrollHeight;
-    if (height) setDocHeight(Math.max(A4_HEIGHT, height));
+    const measure = () => {
+      const height = iframeRef.current?.contentDocument?.documentElement.scrollHeight;
+      if (height) setDocHeight(Math.max(A4_HEIGHT, height));
+    };
+    measure();
     restoreScroll();
+    // Safari can get to the fonts of the document only after the load event.
+    iframeRef.current?.contentDocument?.fonts.ready.then(measure);
   }, [restoreScroll]);
 
   // Fit: the whole page width shows, scaled down to the pane (never up), and

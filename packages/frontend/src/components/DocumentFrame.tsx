@@ -37,7 +37,14 @@ export function DocumentFrame({ html, title, className, grow = false }: Props) {
       srcDoc={html}
       className={className}
       title={title}
-      onLoad={(e) => fitDocument(e.currentTarget, grow)}
+      onLoad={(e) => {
+        const frame = e.currentTarget;
+        const fit = () => fitDocument(frame, grow);
+        fit();
+        // A font can arrive after the load event, in Safari even one that is in the
+        // document, and with it the lines break elsewhere.
+        frame.contentDocument?.fonts.ready.then(fit);
+      }}
     />
   );
 }

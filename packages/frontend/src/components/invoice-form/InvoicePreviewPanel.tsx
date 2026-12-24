@@ -86,8 +86,13 @@ export function InvoicePreviewPanel({
   }, []);
 
   const handleLoad = (key: number, iframe: HTMLIFrameElement) => {
-    const height = iframe.contentDocument?.documentElement.scrollHeight;
-    if (height) setDocHeight(Math.max(PAGE_HEIGHT, height));
+    const measure = () => {
+      const height = iframe.contentDocument?.documentElement.scrollHeight;
+      if (height) setDocHeight(Math.max(PAGE_HEIGHT, height));
+    };
+    measure();
+    // Safari can get to the fonts of the document only after the load event.
+    iframe.contentDocument?.fonts.ready.then(measure);
     // Show this version and drop the older ones; a newer frame still loading stays hidden.
     setFrames((prev) =>
       prev.filter((f) => f.key >= key).map((f) => (f.key === key ? { ...f, ready: true } : f)),
