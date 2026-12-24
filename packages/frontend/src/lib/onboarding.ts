@@ -83,3 +83,20 @@ export function missingTaxes<T extends { name: string; rate: number }>(
     (tax) => !existing.some((e) => e.name === tax.name && Number(e.rate) === tax.rate),
   );
 }
+
+/**
+ * The tax that new lines start with: the first chosen one. Without any, a
+ * business that charges no tax must not start with a rate that was there
+ * before, such as the 19% of a server set up for Germany: "" is none.
+ */
+export function startTax(
+  chosen: { name: string; rate: number }[],
+  existing: { id: string; name: string; rate: number; is_default?: number | boolean | null }[],
+): string | undefined {
+  const [first] = chosen;
+  if (first) {
+    return existing.find((e) => e.name === first.name && Number(e.rate) === first.rate)?.id;
+  }
+  const free = existing.filter((e) => Number(e.rate) === 0);
+  return (free.find((e) => e.is_default) ?? free[0])?.id ?? "";
+}

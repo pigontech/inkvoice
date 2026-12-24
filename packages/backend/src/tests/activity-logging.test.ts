@@ -370,7 +370,11 @@ describe("activity logging for invoices, settings and e-invoices", () => {
 
     // The end of the first setup is nothing somebody changed.
     await authedJson("PUT", "/api/v1/settings", { onboarding_completed: "true" });
+    // Nor is the question that a skipped setup leaves for the first invoice.
+    await authedJson("PUT", "/api/v1/settings", { ask_company_country: "true" });
     expect(activityRows("settings")).toHaveLength(1);
+    const saved = await authedJson("GET", "/api/v1/settings");
+    expect((await saved.json()).data.ask_company_country).toBe("true");
   });
 
   test("an uploaded logo is a changed setting", async () => {

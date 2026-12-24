@@ -21,7 +21,7 @@ export interface TaxChoice {
 }
 
 interface TaxStepProps {
-  /** The rates of the country, the standard one first; null where there is no list. */
+  /** What the country charges, the standard rate first; null or without rates where there is no list. */
   taxes: CountryTaxes | null;
   choice: TaxChoice;
   /** Whether the answer names a tax to create. */
@@ -42,7 +42,7 @@ export function TaxStep({ taxes, choice, complete, onChange }: TaxStepProps) {
   const name = useId();
   // Nothing is ticked before "I charge": a tick says that the rate is created.
   const ticked = choice.charges === "yes" ? choice.rates : [];
-  const word = taxes?.name ?? t("settings.onboarding_tax_word");
+  const word = taxes?.name || t("settings.onboarding_tax_word");
 
   return (
     <fieldset className="min-w-0 space-y-2">
@@ -63,7 +63,7 @@ export function TaxStep({ taxes, choice, complete, onChange }: TaxStepProps) {
             {t("settings.onboarding_tax_yes", { tax: word })}
           </span>
         </label>
-        {taxes ? (
+        {taxes && taxes.rates.length > 0 ? (
           <div className="mt-2 space-y-2 pl-7">
             {taxes.rates.map((rate, i) => (
               <label key={rate} className="flex cursor-pointer items-center gap-2 text-sm">

@@ -70,9 +70,14 @@ optional and can be changed later in **Settings**.
    is a field for the Steuernummer too.
 2. **Tax and currency:** the tax rates of your country. If you charge the tax, the standard rate is
    ticked, and only ticked rates are created. The first of them is the one new invoice lines start
-   with. If you charge no tax, say so, and check the
-   sentence that goes into the notes of your new invoices. In a country without a list you type the
-   name and the rate of your tax.
+   with. Some places have other rates than the rest of their country, such as Madeira or Réunion:
+   the list follows your postal code. Where one rate can't be right for everybody, such as in the
+   United States, Canada or India, you type the name and the rate of your tax.
+
+   If you charge no tax, say so, and check the sentence that goes into the notes of your new
+   invoices. In Germany this also turns on the Kleinunternehmer setting for e-invoices. In the rest
+   of the EU it creates a tax of 0% with the sentence as its name, so an e-invoice says that you are
+   exempt, and why.
 3. **Logo.**
 4. **Your first customer.**
 

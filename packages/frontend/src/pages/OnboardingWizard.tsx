@@ -14,9 +14,9 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n";
 import { detectDefaultCountry, onboardingRegion, regionOf } from "@/i18n/region-presets";
-import { type CountryTaxes, exemptionOf, taxesOf } from "@/lib/country-taxes";
+import { type CountryTaxes, exemptionNote, exemptionOf, taxesOf } from "@/lib/country-taxes";
 import { formatApiError } from "@/lib/format-api-error";
-import { type BusinessAnswers, missingTaxes, onboardingSettings } from "@/lib/onboarding";
+import { type BusinessAnswers, missingTaxes, onboardingSettings, startTax } from "@/lib/onboarding";
 import { REGION_PRESETS, regionOptions } from "@/lib/region-presets";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -28,12 +28,18 @@ const TITLES = [
 ] as const;
 
 /** The tax step for a country: its standard rate is ticked, and neither answer is given. */
-function startingTax(country: string, taxes: CountryTaxes | null, word: string): TaxChoice {
+function startingTax(
+  country: string,
+  locale: string,
+  taxes: CountryTaxes | null,
+  word: string,
+): TaxChoice {
   return {
     charges: "",
     rates: taxes ? taxes.rates.slice(0, 1) : [],
-    own: { name: country === "US" ? "Sales tax" : word, rate: "" },
-    note: exemptionOf(country)?.note ?? "",
+    // Where several taxes can be meant, the name is left open.
+    own: { name: country === "US" ? "Sales tax" : taxes ? "" : word, rate: "" },
+    note: exemptionNote(country, locale),
   };
 }
 
@@ -63,8 +69,14 @@ export default function OnboardingWizard() {
   const [region, setRegion] = useState(() =>
     onboardingRegion(initialSettings, regionOf(country, language)),
   );
-  const taxes = useMemo(() => taxesOf(country, region.locale), [country, region.locale]);
-  const [tax, setTax] = useState(() => startingTax(country, taxes, t("invoices.tax")));
+  const postalCode = business.company_postal_code;
+  const taxes = useMemo(
+    () => taxesOf(country, region.locale, postalCode),
+    [country, region.locale, postalCode],
+  );
+  const [tax, setTax] = useState(() =>
+    startingTax(country, region.locale, taxes, t("invoices.tax")),
+  );
   const regions = useMemo(() => regionOptions(language, region.locale), [language, region.locale]);
   const [logo, setLogo] = useState<string | null>(initialSettings.company_logo || null);
   const [customerName, setCustomerName] = useState("");
@@ -72,12 +84,17 @@ export default function OnboardingWizard() {
 
   const changeBusiness = (change: Partial<BusinessAnswers>) => {
     setBusiness((b) => ({ ...b, ...change }));
-    const next = change.company_country;
-    if (!next || next === country) return;
-    setCountryChosen(true);
-    const nextRegion = regionOf(next, language);
-    setRegion(nextRegion);
-    setTax(startingTax(next, taxesOf(next, nextRegion.locale), t("invoices.tax")));
+    const next = change.company_country || country;
+    const nextRegion = next === country ? region : regionOf(next, language);
+    if (next !== country) {
+      setCountryChosen(true);
+      setRegion(nextRegion);
+    }
+    // A few postal codes have other rates than their country.
+    const nextTaxes = taxesOf(next, nextRegion.locale, change.company_postal_code ?? postalCode);
+    if (next !== country || String(nextTaxes?.rates) !== String(taxes?.rates)) {
+      setTax(startingTax(next, nextRegion.locale, nextTaxes, t("invoices.tax")));
+    }
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -91,26 +108,29 @@ export default function OnboardingWizard() {
     }
   };
 
+  const exemption = tax.charges === "no" ? exemptionOf(country, tax.note) : {};
+
   /** The taxes that the tax step says, the one for new lines first. */
   const chosenTaxes = () => {
+    if (exemption.tax) return [exemption.tax];
     if (tax.charges !== "yes") return [];
-    if (taxes) return tax.rates.map((rate) => ({ name: taxes.name, rate }));
+    const charged = (name: string, rate: number) => ({ name, rate, category_code: "S" });
+    if (taxes?.rates.length) return tax.rates.map((rate) => charged(taxes.name, rate));
     const name = tax.own.name.trim();
-    return name && tax.own.rate ? [{ name, rate: tax.own.rate }] : [];
+    return name && tax.own.rate ? [charged(name, tax.own.rate)] : [];
   };
 
   /** Creates the taxes that were ticked and says which one new lines start with. */
   const saveTaxes = async (): Promise<Record<string, string>> => {
     const chosen = chosenTaxes();
-    if (chosen.length === 0) return {};
+    if (chosen.length === 0 && tax.charges !== "no") return {};
     const existing: TaxDef[] = (await api.listTaxDefinitions()).data;
     for (const missing of missingTaxes(chosen, existing)) {
-      const created = await api.createTaxDefinition({ ...missing, category_code: "S" });
+      const created = await api.createTaxDefinition(missing);
       existing.push(created.data);
     }
-    const [first] = chosen;
-    const start = existing.find((e) => e.name === first.name && Number(e.rate) === first.rate);
-    return start ? { default_tax_id: start.id } : {};
+    const start = startTax(chosen, existing);
+    return start === undefined ? {} : { default_tax_id: start };
   };
 
   /** Saves the first `done` steps and closes the setup. */
@@ -128,7 +148,7 @@ export default function OnboardingWizard() {
             tax: {
               charges: tax.charges,
               note: tax.note,
-              exemptSetting: exemptionOf(country)?.setting,
+              exemptSetting: exemption.setting,
             },
           },
           done,
