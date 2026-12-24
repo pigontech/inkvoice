@@ -53,6 +53,8 @@ export default function RecurringInvoiceForm() {
   const [frequency, setFrequency] = useState("monthly");
   const [intervalValue, setIntervalValue] = useState(1);
   const [nextRunDate, setNextRunDate] = useState(todayIso());
+  // The date a schedule was loaded with, and the day of the month it started on.
+  const [run, setRun] = useState<{ date: string; day: number } | null>(null);
   const [endDate, setEndDate] = useState("");
   const [autoSend, setAutoSend] = useState(false);
   const [autoBill, setAutoBill] = useState(false);
@@ -169,6 +171,7 @@ export default function RecurringInvoiceForm() {
         setFrequency(loaded.frequency);
         setIntervalValue(loaded.intervalValue);
         setNextRunDate(loaded.nextRunDate);
+        setRun({ date: s.next_run_date, day: s.run_day });
         setEndDate(loaded.endDate);
         setAutoSend(loaded.autoSend);
         setAutoBill(loaded.autoBill);
@@ -185,8 +188,16 @@ export default function RecurringInvoiceForm() {
   }, [id, navigate, t, markSaved]);
 
   const upcoming = useMemo(
-    () => upcomingRuns(nextRunDate, frequency, intervalValue, endDate),
-    [nextRunDate, frequency, intervalValue, endDate],
+    () =>
+      upcomingRuns(
+        nextRunDate,
+        frequency,
+        intervalValue,
+        endDate,
+        3,
+        run?.date === nextRunDate ? run.day : undefined,
+      ),
+    [nextRunDate, frequency, intervalValue, endDate, run],
   );
   // The saved template stays an option while it is the one chosen.
   const templates =

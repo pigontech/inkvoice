@@ -76,7 +76,7 @@ function recurringByMonth(): Record<string, number> {
 
 describe("cash-flow forecast, monthly recurring invoices", () => {
   test("a schedule on the 31st is counted in February, as the scheduler runs it on the 28th", () => {
-    // Scheduler runs: 2027-01-31, 02-28, 03-28, 04-28, 05-28.
+    // Scheduler runs: 2027-01-31, 02-28, 03-31, 04-30, 05-31.
     schedule("2027-01-31");
     expect(recurringByMonth()).toEqual({
       "2026-12": 0,
@@ -101,7 +101,7 @@ describe("cash-flow forecast, monthly recurring invoices", () => {
   });
 
   test("an end date on 28 February still includes the February run", () => {
-    // Scheduler runs 2027-01-31 and 2027-02-28, then completes (03-28 is after the end).
+    // Scheduler runs 2027-01-31 and 2027-02-28, then completes (03-31 is after the end).
     schedule("2027-01-31", "2027-02-28");
     expect(recurringByMonth()).toEqual({
       "2026-12": 0,
@@ -174,9 +174,20 @@ describe("cash-flow forecast, recurring invoices with a due date", () => {
   });
 
   test("two invoices can be due in one month and none in another", () => {
-    // Made 01-31, 02-28, 03-28; due 03-02, 03-30, 04-27. The next is after the end date.
+    // Made 01-31, 02-28, 03-31; due 03-02, 03-30, 04-30. The next is after the end date.
     scheduleDueAfter(30, "2027-01-31", "2027-03-31");
     expect(expected()).toEqual({ "2027-03": 200, "2027-04": 100 });
+  });
+
+  test("a schedule on the 31st is back on it after February", () => {
+    // Made 01-31, 02-28, 03-31 and 04-30, each due the day after.
+    scheduleDueAfter(1, "2027-01-31");
+    expect(expected()).toEqual({
+      "2027-02": 100,
+      "2027-03": 100,
+      "2027-04": 100,
+      "2027-05": 100,
+    });
   });
 
   test("the end date is about when the last one is made, not when it is due", () => {

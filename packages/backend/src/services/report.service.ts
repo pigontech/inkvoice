@@ -729,7 +729,7 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
   // template invoice comes to in the month that copy is due.
   const recurringRows = db
     .query(
-      `SELECT customer_id, frequency, interval_value, next_run_date, end_date, auto_bill,
+      `SELECT customer_id, frequency, interval_value, next_run_date, run_day, end_date, auto_bill,
               template_invoice_id
        FROM recurring_invoices WHERE status = 'active'`,
     )
@@ -738,6 +738,7 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
     frequency: string;
     interval_value: number;
     next_run_date: string;
+    run_day: number;
     end_date: string | null;
     auto_bill: number;
     template_invoice_id: string;
@@ -769,7 +770,7 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
       if (monthSet.has(key)) {
         recurringByMonth.set(key, (recurringByMonth.get(key) ?? 0) + amount);
       }
-      const next = advanceDate(cursor, r.frequency, r.interval_value);
+      const next = advanceDate(cursor, r.frequency, r.interval_value, r.run_day);
       // Unknown frequency: advanceDate returns the same date, so stop.
       if (next <= cursor) break;
       cursor = next;

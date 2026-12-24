@@ -345,8 +345,26 @@ describe("schema migration runner", () => {
     ]);
   });
 
+  test("version 76 takes the day of a schedule from its next date", () => {
+    const old = schemaAtVersion(75);
+    old.exec(`
+      INSERT INTO customers (id, name) VALUES ('c', 'C');
+      INSERT INTO invoices (id, invoice_number, customer_id, issue_date) VALUES ('i', '1', 'c', '2026-01-01');
+      INSERT INTO recurring_invoices (id, customer_id, template_invoice_id, frequency, next_run_date)
+      VALUES ('last', 'c', 'i', 'monthly', '2026-12-31'), ('first', 'c', 'i', 'monthly', '2027-01-01');
+      CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+        applied_at TEXT NOT NULL DEFAULT (datetime('now')));
+      INSERT INTO schema_migrations (version, name) VALUES (75, 'x');
+    `);
+    runWith(old, () => runMigrations());
+    expect(old.query("SELECT id, run_day FROM recurring_invoices ORDER BY id").values()).toEqual([
+      ["first", 1],
+      ["last", 31],
+    ]);
+  });
+
   test("migrations reach the latest version", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(75);
+    expect(LATEST_MIGRATION_VERSION).toBe(76);
   });
 
   test("webhooks from before version 65 get a secret, and their deliveries are over", () => {

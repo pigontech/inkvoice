@@ -23,7 +23,7 @@ Automate invoice generation for subscription billing, retainers, or any regular 
 
 A background scheduler checks for due recurring invoices and automatically creates new invoices based on the template.
 
-Monthly and yearly schedules keep their day of the month. Where a month is shorter, the invoice is made on its last day instead, and later invoices follow that new day: a schedule on the 31st runs on 28 February, then on 28 March.
+Monthly and yearly schedules keep their day of the month. Where a month is shorter, the invoice is made on its last day instead, and the next one is back on the day the schedule started on: a schedule on the 31st runs on 28 February, then on 31 March.
 
 An invoice in a foreign currency gets the exchange rate of its own day when **Auto-fetch rates** is on in **Settings → General**. Otherwise it takes the rate you used last for that currency. See [Several currencies](./reports.md#several-currencies).
 

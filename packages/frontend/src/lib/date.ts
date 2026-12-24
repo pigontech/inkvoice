@@ -41,7 +41,7 @@ export type RunFrequency = "daily" | "weekly" | "monthly" | "yearly";
  * The run after `iso` for a recurring schedule, as the server counts it:
  * months and years keep the day of the month, or take the last day of a
  * shorter month (31 January, then 28 February). With `runDay`, the day it
- * started on, the month after that is back on it, as the expenses are.
+ * started on, the month after that is back on it.
  */
 export function advanceRunDate(
   iso: string,
@@ -64,7 +64,8 @@ export function advanceRunDate(
 /**
  * The next `count` runs of a schedule from `start`, as the scheduler makes
  * them: the first always runs, and the schedule ends once the next date is
- * after `end`, which `ends` reports.
+ * after `end`, which `ends` reports. `runDay` is the day of the month it
+ * started on, when `start` is the last day of a shorter month.
  */
 export function upcomingRuns(
   start: string,
@@ -72,7 +73,7 @@ export function upcomingRuns(
   interval: number,
   end: string,
   count = 3,
-  runDay?: number,
+  runDay = Number(start.slice(8, 10)),
 ): { dates: string[]; ends: boolean } {
   const dates: string[] = [];
   if (!start || interval < 1) return { dates, ends: false };

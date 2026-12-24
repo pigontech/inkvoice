@@ -86,7 +86,7 @@ describe("the runs of a schedule that keeps the day it started on", () => {
 describe("upcomingRuns", () => {
   test("lists the next three runs", () => {
     expect(upcomingRuns("2026-01-31", "monthly", 1, "")).toEqual({
-      dates: ["2026-01-31", "2026-02-28", "2026-03-28"],
+      dates: ["2026-01-31", "2026-02-28", "2026-03-31"],
       ends: false,
     });
   });

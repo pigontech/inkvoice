@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, mock, setSystemTime, test } from "bun:test";
 import crypto from "node:crypto";
 import { unlinkSync } from "node:fs";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
@@ -10,7 +10,10 @@ import { createInvoice, getInvoice } from "../services/invoice.service";
 import {
   createRecurring,
   generateInvoice,
+  getRecurring,
+  pauseRecurring,
   processAllDue,
+  resumeRecurring,
   updateRecurring,
 } from "../services/recurring.service";
 import { updateSettings } from "../services/settings.service";
@@ -78,6 +81,61 @@ function makeCustomer(name: string): string {
   getDb().run("INSERT INTO customers (id, name) VALUES (?, ?)", [id, name]);
   return id;
 }
+
+describe("a monthly schedule that starts on the 31st", () => {
+  const start = () => {
+    const template_invoice_id = makeTemplateInvoice();
+    return createRecurring({
+      customer_id: customerId,
+      template_invoice_id,
+      frequency: "monthly",
+      next_run_date: "2027-01-31",
+    });
+  };
+  const on = (day: string) => setSystemTime(new Date(`${day}T10:00:00Z`));
+  /** Makes the invoice that is due on this day and gives the date after it. */
+  const run = async (id: string, day: string) => {
+    on(day);
+    expect(await generateInvoice(id)).not.toBeNull();
+    return getRecurring(id)!.next_run_date;
+  };
+
+  test("is back on the 31st after February, also when it was edited in between", async () => {
+    const { id, run_day } = start();
+    expect(run_day).toBe(31);
+    try {
+      expect(await run(id, "2027-01-31")).toBe("2027-02-28");
+      // The form sends the date back as it is.
+      updateRecurring(id, { interval_value: 1, next_run_date: "2027-02-28" });
+      expect(await run(id, "2027-02-28")).toBe("2027-03-31");
+      expect(await run(id, "2027-03-31")).toBe("2027-04-30");
+      // Another date is another day.
+      expect(updateRecurring(id, { next_run_date: "2027-04-28" })!.run_day).toBe(28);
+      expect(await run(id, "2027-04-28")).toBe("2027-05-28");
+    } finally {
+      setSystemTime();
+      getDb().run("UPDATE recurring_invoices SET status = 'completed' WHERE id = ?", [id]);
+    }
+  });
+
+  test("a break moves the day only when the date is over", async () => {
+    const { id } = start();
+    try {
+      await run(id, "2027-01-31");
+      pauseRecurring(id);
+      on("2027-02-20");
+      resumeRecurring(id);
+      expect(getRecurring(id)).toMatchObject({ next_run_date: "2027-02-28", run_day: 31 });
+      pauseRecurring(id);
+      on("2027-03-05");
+      resumeRecurring(id);
+      expect(getRecurring(id)).toMatchObject({ next_run_date: "2027-03-05", run_day: 5 });
+    } finally {
+      setSystemTime();
+      getDb().run("UPDATE recurring_invoices SET status = 'completed' WHERE id = ?", [id]);
+    }
+  });
+});
 
 describe("recurring invoice scheduler", () => {
   test("generateInvoice materializes a new invoice and advances next_run_date", async () => {

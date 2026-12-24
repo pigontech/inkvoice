@@ -6,7 +6,14 @@ import { logger } from "../utils/logger";
 import { logActivity } from "./activity.service";
 import { newDocumentCurrency } from "./exchange-rate.service";
 import { createExpense, deriveTotals } from "./expense.service";
-import { advanceDate, checkCustomer, checkEndDate, claimRun, invalid } from "./recurring.service";
+import {
+  advanceDate,
+  checkCustomer,
+  checkEndDate,
+  claimRun,
+  dayOf,
+  invalid,
+} from "./recurring.service";
 
 // Expenses that come back: rent, hosting, insurance. The dates, the end and the
 // claim of a run are those of recurring invoices (recurring.service.ts).
@@ -88,8 +95,6 @@ export function getRecurringExpense(id: string): RecurringExpenseRow | null {
   const row = getDb().query(`${SELECT} WHERE r.id = ?`).get(id) as StoredRow | null;
   return row && withTotal(row);
 }
-
-const dayOf = (date: string) => Number(date.slice(8, 10));
 
 function checkBillable(isBillable: number, customerId: string | null | undefined): void {
   if (isBillable === 1 && !customerId) {

@@ -14,6 +14,8 @@ export interface RecurringInvoice {
   frequency: string;
   interval_value: number;
   next_run_date: string;
+  /** The day of the month it started on, which next_run_date loses in a shorter month. */
+  run_day: number;
   end_date: string | null;
   status: string;
   auto_send: number;
@@ -119,6 +121,9 @@ export function checkEndDate(nextRunDate: string, endDate: string | null | undef
   }
 }
 
+/** The day of the month of a date. */
+export const dayOf = (date: string) => Number(date.slice(8, 10));
+
 export function createRecurring(data: CreateRecurringData): RecurringProfile {
   checkReferences(data);
   checkEndDate(data.next_run_date, data.end_date);
@@ -126,8 +131,8 @@ export function createRecurring(data: CreateRecurringData): RecurringProfile {
   const id = crypto.randomBytes(16).toString("hex");
 
   db.run(
-    `INSERT INTO recurring_invoices (id, customer_id, template_invoice_id, frequency, interval_value, next_run_date, end_date, auto_send, auto_bill, copies_cash_discount)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    `INSERT INTO recurring_invoices (id, customer_id, template_invoice_id, frequency, interval_value, next_run_date, run_day, end_date, auto_send, auto_bill, copies_cash_discount)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     [
       id,
       data.customer_id,
@@ -135,6 +140,7 @@ export function createRecurring(data: CreateRecurringData): RecurringProfile {
       data.frequency,
       data.interval_value || 1,
       data.next_run_date,
+      dayOf(data.next_run_date),
       data.end_date || null,
       data.auto_send ? 1 : 0,
       data.auto_bill ? 1 : 0,
@@ -167,7 +173,11 @@ export function updateRecurring(
   if (data.template_invoice_id !== undefined) set("template_invoice_id", data.template_invoice_id);
   if (data.frequency !== undefined) set("frequency", data.frequency);
   if (data.interval_value !== undefined) set("interval_value", data.interval_value);
-  if (data.next_run_date !== undefined) set("next_run_date", data.next_run_date);
+  // The same date sent back is no new day: on 28 February it can be the 31st.
+  if (data.next_run_date !== undefined && data.next_run_date !== existing.next_run_date) {
+    set("next_run_date", data.next_run_date);
+    set("run_day", dayOf(data.next_run_date));
+  }
   if (data.end_date !== undefined) set("end_date", data.end_date || null);
   if (data.auto_send !== undefined) set("auto_send", data.auto_send ? 1 : 0);
   if (data.auto_bill !== undefined) set("auto_bill", data.auto_bill ? 1 : 0);
@@ -196,13 +206,16 @@ export function resumeRecurring(id: string): boolean {
   const existing = getRecurring(id);
   if (!existing || existing.status !== "paused") return false;
 
-  // If next_run_date is in the past, advance to today
+  // If next_run_date is in the past, start again today, on today's day of the month
   const today = todayIso();
-  const nextRun = existing.next_run_date < today ? today : existing.next_run_date;
+  const [nextRun, runDay] =
+    existing.next_run_date < today
+      ? [today, dayOf(today)]
+      : [existing.next_run_date, existing.run_day];
 
   db.run(
-    "UPDATE recurring_invoices SET status = 'active', next_run_date = ?, updated_at = datetime('now') WHERE id = ?",
-    [nextRun, id],
+    "UPDATE recurring_invoices SET status = 'active', next_run_date = ?, run_day = ?, updated_at = datetime('now') WHERE id = ?",
+    [nextRun, runDay, id],
   );
   return true;
 }
@@ -271,8 +284,8 @@ export interface Schedule {
   interval_value: number;
   next_run_date: string;
   end_date: string | null;
-  /** The day of the month it started on; only the ones of expenses keep it. */
-  run_day?: number;
+  /** The day of the month it started on. */
+  run_day: number;
 }
 
 /**

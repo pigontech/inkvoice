@@ -2128,6 +2128,19 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "payments", "surcharge_cards", "TEXT");
     },
   },
+  {
+    version: 76,
+    name: "recurring_run_day",
+    up: (db) => {
+      // The day of the month a schedule started on, which next_run_date loses
+      // in a shorter month. Until now nothing kept it, so the next date has to do.
+      addColumnIfMissing(db, "recurring_invoices", "run_day", "INTEGER");
+      db.exec(`
+        UPDATE recurring_invoices SET run_day = CAST(substr(next_run_date, 9, 2) AS INTEGER)
+        WHERE run_day IS NULL
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
