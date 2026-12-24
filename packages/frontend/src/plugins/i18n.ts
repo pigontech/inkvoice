@@ -30,7 +30,7 @@ registerTranslations("en", {
       france: {
         tagline: "Delivery of French e-invoices through an approved platform (planned).",
         description:
-          "Planned: delivery of French e-invoices through an approved platform (plateforme agréée) connected to Inkvoice Cloud. It is not available yet, and enabling the plugin does not send anything over the French network.\n\nFactur-X output (EN 16931 profile), SIREN and SIRET fields on customers and the franchise en base exemption are built into the self-hosted app today. Approved platforms also check rules of their own for France, and Inkvoice does not cover all of them yet. Ask your platform before you rely on the file.",
+          "Planned: delivery of French e-invoices through an approved platform (plateforme agréée) connected to Inkvoice Cloud. It is not available yet, and enabling the plugin does not send anything over the French network.\n\nFactur-X output (EN 16931 profile), SIREN and SIRET fields on customers, the notes a French invoice needs and the franchise en base exemption are built into the self-hosted app today. Our French sample invoices are checked with version 1.4.0.04 of the rules that FNFE-MPE publishes. Inkvoice does not send the file to your platform, and your platform has the last word.",
       },
       "macos-timer": {
         tagline: "Start and stop your timer from the menu bar of your Mac.",
@@ -151,7 +151,7 @@ registerTranslations("tr", {
       france: {
         tagline: "Fransız e-faturalarının onaylı bir platform üzerinden iletilmesi (planlanıyor).",
         description:
-          "Planlanıyor: Fransız e-faturalarının, Inkvoice Cloud'a bağlı onaylı bir platform (plateforme agréée) üzerinden iletilmesi. Henüz kullanıma açık değil ve eklentiyi etkinleştirmek Fransız ağı üzerinden hiçbir şey göndermez.\n\nFactur-X çıktısı (EN 16931 profili), müşterilerdeki SIREN ve SIRET alanları ve franchise en base muafiyeti bugün kendi sunucunuzda çalışan uygulamada yerleşik olarak bulunur. Onaylı platformlar Fransa'ya özgü kuralları da denetler ve Inkvoice bunların hepsini henüz karşılamıyor. Dosyaya güvenmeden önce platformunuza sorun.",
+          "Planlanıyor: Fransız e-faturalarının, Inkvoice Cloud'a bağlı onaylı bir platform (plateforme agréée) üzerinden iletilmesi. Henüz kullanıma açık değil ve eklentiyi etkinleştirmek Fransız ağı üzerinden hiçbir şey göndermez.\n\nFactur-X çıktısı (EN 16931 profili), müşterilerdeki SIREN ve SIRET alanları, bir Fransız faturasında bulunması gereken notlar ve franchise en base muafiyeti bugün kendi sunucunuzda çalışan uygulamada yerleşik olarak bulunur. Örnek Fransız faturalarımız, FNFE-MPE'nin yayımladığı kuralların 1.4.0.04 sürümüyle denetlenir. Inkvoice dosyayı platformunuza göndermez ve son sözü platformunuz söyler.",
       },
       "macos-timer": {
         tagline: "Zamanlayıcınızı Mac'inizin menü çubuğundan başlatın ve durdurun.",
@@ -272,7 +272,7 @@ registerTranslations("de", {
       france: {
         tagline: "Zustellung französischer E-Rechnungen über eine zugelassene Plattform (geplant).",
         description:
-          "Geplant: die Zustellung französischer E-Rechnungen über eine zugelassene Plattform (plateforme agréée), die mit Inkvoice Cloud verbunden ist. Sie ist noch nicht verfügbar, und das Aktivieren des Plugins sendet nichts über das französische Netz.\n\nFactur-X-Ausgabe (Profil EN 16931), SIREN- und SIRET-Felder bei Kunden und die Befreiung „franchise en base“ sind heute in die selbst gehostete App integriert. Zugelassene Plattformen prüfen auch eigene Regeln für Frankreich, und Inkvoice deckt noch nicht alle davon ab. Fragen Sie Ihre Plattform, bevor Sie sich auf die Datei verlassen.",
+          "Geplant: die Zustellung französischer E-Rechnungen über eine zugelassene Plattform (plateforme agréée), die mit Inkvoice Cloud verbunden ist. Sie ist noch nicht verfügbar, und das Aktivieren des Plugins sendet nichts über das französische Netz.\n\nFactur-X-Ausgabe (Profil EN 16931), SIREN- und SIRET-Felder bei Kunden, die Hinweise, die eine französische Rechnung braucht, und die Befreiung „franchise en base“ sind heute in die selbst gehostete App integriert. Unsere französischen Musterrechnungen werden mit Version 1.4.0.04 der Regeln geprüft, die FNFE-MPE veröffentlicht. Inkvoice sendet die Datei nicht an Ihre Plattform, und Ihre Plattform hat das letzte Wort.",
       },
       "macos-timer": {
         tagline: "Ihren Timer in der Menüleiste Ihres Macs starten und stoppen.",
@@ -398,7 +398,7 @@ registerTranslations("es", {
         tagline:
           "Entrega de facturas electrónicas francesas a través de una plataforma autorizada (planificada).",
         description:
-          "Planificado: la entrega de facturas electrónicas francesas a través de una plataforma autorizada (plateforme agréée) conectada a Inkvoice Cloud. Aún no está disponible, y activar el plugin no envía nada por la red francesa.\n\nLa salida Factur-X (perfil EN 16931), los campos SIREN y SIRET en los clientes y la exención franchise en base ya vienen integrados hoy en la aplicación autoalojada. Las plataformas autorizadas también comprueban reglas propias de Francia, e Inkvoice todavía no las cubre todas. Pregunte a su plataforma antes de confiar en el archivo.",
+          "Planificado: la entrega de facturas electrónicas francesas a través de una plataforma autorizada (plateforme agréée) conectada a Inkvoice Cloud. Aún no está disponible, y activar el plugin no envía nada por la red francesa.\n\nLa salida Factur-X (perfil EN 16931), los campos SIREN y SIRET en los clientes, las menciones que necesita una factura francesa y la exención franchise en base ya vienen integrados hoy en la aplicación autoalojada. Nuestras facturas francesas de ejemplo se comprueban con la versión 1.4.0.04 de las reglas que publica FNFE-MPE. Inkvoice no envía el archivo a su plataforma, y su plataforma tiene la última palabra.",
       },
       "macos-timer": {
         tagline: "Inicie y detenga su temporizador desde la barra de menús de su Mac.",
@@ -521,7 +521,7 @@ registerTranslations("fr", {
         tagline:
           "Acheminement des factures électroniques françaises via une plateforme agréée (planifié).",
         description:
-          "Planifié : l'acheminement des factures électroniques françaises via une plateforme agréée connectée à Inkvoice Cloud. Il n'est pas encore disponible, et activer le plugin n'envoie rien sur le réseau français.\n\nLa sortie Factur-X (profil EN 16931), les champs SIREN et SIRET des clients et l'exonération de la franchise en base sont intégrés dès aujourd'hui à l'application auto-hébergée. Les plateformes agréées vérifient aussi des règles propres à la France, et Inkvoice ne les couvre pas encore toutes. Demandez à votre plateforme avant de vous fier au fichier.",
+          "Planifié : l'acheminement des factures électroniques françaises via une plateforme agréée connectée à Inkvoice Cloud. Il n'est pas encore disponible, et activer le plugin n'envoie rien sur le réseau français.\n\nLa sortie Factur-X (profil EN 16931), les champs SIREN et SIRET des clients, les mentions qu'exige une facture française et l'exonération de la franchise en base sont intégrés dès aujourd'hui à l'application auto-hébergée. Nos exemples de factures françaises sont vérifiés avec la version 1.4.0.04 des règles que publie la FNFE-MPE. Inkvoice n'envoie pas le fichier à votre plateforme, et c'est elle qui a le dernier mot.",
       },
       "macos-timer": {
         tagline: "Démarrez et arrêtez votre minuteur depuis la barre des menus de votre Mac.",

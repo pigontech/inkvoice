@@ -253,7 +253,8 @@ DELETE /api/v1/einvoices/inbox/:id
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
 service period, intra-EU supply, two pages, paid in advance, paid later, small prices, quantities with three
 decimals, prices including tax, the last instalment of a quote and its credit note, a receiver ID
-with its scheme, 200 lines, an early payment discount, headings and texts between the items, and for PEPPOL also
+with its scheme, 200 lines, an early payment discount, headings and texts between the items, invoices and
+credit notes of a business in France, and for PEPPOL also
 invoices and credit notes inside Belgium, Denmark, France, Italy, the Netherlands, Norway and Sweden)
 and checks them with:
 
@@ -264,7 +265,10 @@ and checks them with:
 - **Mustang**: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML, profile), and that
   the amounts add up to the cent. It gets every file twice: in the app's own layout, and as the
   invoice's template printed by [Gotenberg](/guide/configuration#pdf-attachments), and each
-  built-in template once more with a logo.
+  built-in template once more with a logo;
+- the **rules of FNFE-MPE for France** (BR-FR, version 1.4.0.04 for CII): the Factur-X XML of a business
+  in France. They come compiled from
+  [`phive-rules-france`](https://github.com/phax/phive-rules).
 
 To run the same check locally (Java 11+), download the versions pinned in the workflow, then:
 
@@ -273,6 +277,7 @@ bun run scripts/einvoice-samples.ts samples
 java -jar validator-standalone.jar -s xrechnung/scenarios.xml -r xrechnung -o reports samples/*.xml
 java -jar validator-standalone.jar -s peppol/scenarios.xml -r peppol -o reports samples/ubl-peppol/*.xml
 java -jar Mustang-CLI.jar --action validate --source samples/01-zugferd-19.pdf
+java -cp validator-standalone.jar net.sf.saxon.Transform -s:samples/28-zugferd-france-siren-siret.xml -xsl:BR-FR-CII.xslt -o:report.svrl
 ```
 
 ## Storage & retention

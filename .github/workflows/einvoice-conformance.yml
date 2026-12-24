@@ -6,7 +6,9 @@ name: E-invoice conformance
 #   EN 16931 (CII, the ZUGFeRD/Factur-X XML);
 # - KoSIT validator + BIS configuration: PEPPOL BIS Billing 3.0 (UBL);
 # - Mustang: the ZUGFeRD hybrid PDF (PDF/A-3 via veraPDF, embedded XML), in the
-#   app's own layout and as the invoice's template printed by Gotenberg.
+#   app's own layout and as the invoice's template printed by Gotenberg;
+# - the rules of FNFE-MPE for France (BR-FR, version 1.4.0.04 for CII), on the
+#   samples of a French seller. They come compiled from phive-rules-france.
 # Versions and SHA-256 sums are pinned; bump them together.
 #
 # PEPPOL BIS 3.1.0 is mandatory from 2027-02-22. When
@@ -32,6 +34,8 @@ on:
       - "packages/backend/src/services/html-pdf.service.ts"
       - "packages/backend/src/services/document-words.ts"
       - "packages/backend/src/services/discount-offer.ts"
+      - "packages/backend/src/services/french-notes.ts"
+      - "packages/frontend/src/lib/french-notes.ts"
       - "templates/**"
       - "scripts/einvoice-samples.ts"
       - ".github/workflows/einvoice-conformance.yml"
@@ -49,6 +53,8 @@ on:
       - "packages/backend/src/services/html-pdf.service.ts"
       - "packages/backend/src/services/document-words.ts"
       - "packages/backend/src/services/discount-offer.ts"
+      - "packages/backend/src/services/french-notes.ts"
+      - "packages/frontend/src/lib/french-notes.ts"
       - "templates/**"
       - "scripts/einvoice-samples.ts"
       - ".github/workflows/einvoice-conformance.yml"
@@ -66,6 +72,9 @@ env:
   PEPPOL_SHA256: 399395de5f6240a76ccc5751e4ee9dd329e37f5f7cfe4ee5c93188294ce8cd68
   MUSTANG_URL: https://github.com/ZUGFeRD/mustangproject/releases/download/core-2.26.0/Mustang-CLI-2.26.0.jar
   MUSTANG_SHA256: 42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736
+  FRANCE_URL: https://repo1.maven.org/maven2/com/helger/phive/rules/phive-rules-france/5.1.4/phive-rules-france-5.1.4.jar
+  FRANCE_SHA256: 1bbb7e6e6f0776aa92cdf270e53970fa38030912397b4d1618445bf4aad58489
+  FRANCE_XSLT: external/schematron/ctc/1.4.0.04/xslt/20260903_BR-FR-Flux2-Schematron-CII_V1.4.0.04.xslt
 
 jobs:
   validate:
@@ -90,7 +99,7 @@ jobs:
         id: tools
         with:
           path: .validators
-          key: einvoice-validators-${{ env.KOSIT_SHA256 }}-${{ env.XRECHNUNG_SHA256 }}-${{ env.PEPPOL_SHA256 }}-${{ env.MUSTANG_SHA256 }}
+          key: einvoice-validators-${{ env.KOSIT_SHA256 }}-${{ env.XRECHNUNG_SHA256 }}-${{ env.PEPPOL_SHA256 }}-${{ env.MUSTANG_SHA256 }}-${{ env.FRANCE_SHA256 }}
       - name: Download validators
         if: steps.tools.outputs.cache-hit != 'true'
         run: |
@@ -99,12 +108,15 @@ jobs:
           curl -sSfL -o .validators/xrechnung.zip "$XRECHNUNG_URL"
           curl -sSfL -o .validators/peppol.zip "$PEPPOL_URL"
           curl -sSfL -o .validators/mustang.jar "$MUSTANG_URL"
+          curl -sSfL -o .validators/france.jar "$FRANCE_URL"
           echo "$KOSIT_SHA256  .validators/kosit.jar" | sha256sum -c -
           echo "$XRECHNUNG_SHA256  .validators/xrechnung.zip" | sha256sum -c -
           echo "$PEPPOL_SHA256  .validators/peppol.zip" | sha256sum -c -
           echo "$MUSTANG_SHA256  .validators/mustang.jar" | sha256sum -c -
+          echo "$FRANCE_SHA256  .validators/france.jar" | sha256sum -c -
           unzip -q .validators/xrechnung.zip -d .validators/xrechnung
           unzip -q .validators/peppol.zip -d .validators/peppol
+          unzip -q .validators/france.jar "$FRANCE_XSLT" -d .validators/france
 
       - name: Generate samples
         run: bun run scripts/einvoice-samples.ts samples
@@ -141,6 +153,25 @@ jobs:
             grep -ohE '<rep:message [^>]*level="(warning|error)"[^>]*>[^<]*' "$report" | sed "s|^|$name: |" || true
             if ! grep -q "<rep:accept>" "$report"; then
               echo "::error::PEPPOL BIS rejected $xml"
+              status=1
+            fi
+          done
+          exit $status
+
+      # Saxon is part of the KoSIT jar. The report has a failed-assert per broken
+      # rule; without any fired-rule the file was not looked at.
+      - name: Rules of FNFE-MPE (Factur-X from France)
+        if: always()
+        run: |
+          mkdir -p reports/france
+          status=0
+          for xml in samples/*france*.xml; do
+            report="reports/france/$(basename "$xml" .xml).svrl"
+            java -cp .validators/kosit.jar net.sf.saxon.Transform \
+              -s:"$xml" -xsl:".validators/france/$FRANCE_XSLT" -o:"$report" || status=1
+            if ! grep -q "fired-rule" "$report" || grep -q "failed-assert" "$report"; then
+              grep -A3 "failed-assert" "$report" || true
+              echo "::error::The French rules rejected $xml"
               status=1
             fi
           done

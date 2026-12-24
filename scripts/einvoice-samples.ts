@@ -16,6 +16,7 @@
 import { PDFArray, PDFDocument, type PDFRawStream } from "pdf-lib";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { FRENCH_NOTES } from "../packages/frontend/src/lib/french-notes";
 
 const outDir = resolve(process.argv[2] || "einvoice-samples");
 rmSync(outDir, { recursive: true, force: true });
@@ -201,6 +202,9 @@ async function invoice(customerId: string, items: unknown[], extra: Record<strin
   return inv.id as string;
 }
 
+const day = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
 async function emit(name: string, invoiceId: string) {
   printed = null;
   const record = await json("POST", `/api/v1/invoices/${invoiceId}/einvoice/emit`);
@@ -352,14 +356,14 @@ const instalmentLines = [
   { description: "Druckbogen", quantity: 3333, unit_price: 0.1799, tax_id: T7, tax_rate: 7 },
   { description: "Reinzeichnung", quantity: 3, unit_price: 33.33, tax_id: T19, tax_rate: 19 },
 ];
-const lastInstalment = async (customerId: string) => {
+const lastInstalment = async (customerId: string, items: unknown[] = instalmentLines) => {
   const quote = await json("POST", "/api/v1/quotes", {
     customer_id: customerId,
     issue_date: "2026-11-02",
     valid_until: "2026-12-02",
     currency: "EUR",
     locale: "de",
-    items: instalmentLines,
+    items,
     discount_type: "percentage",
     discount_value: 7.5,
   });
@@ -390,6 +394,7 @@ await emit("13-xrechnung-kleinunternehmer", await invoice(xrechnung, smallBusine
 // France: a French seller and buyer with their business identifiers. The
 // seller SIREN is the legal registration (BT-30), the buyer SIREN its legal
 // registration (BT-47), both ICD 0002; the buyer SIRET is BT-46, ICD 0009.
+// The notes and what it bills are those the French rules want (BR-FR-05, -08).
 await api("PUT", "/api/v1/settings", {
   einvoice_kleinunternehmer: "false",
   company_name: "Atelier Exemple SARL",
@@ -404,7 +409,10 @@ await api("PUT", "/api/v1/settings", {
   company_account_holder: "Atelier Exemple SARL",
   locale: "fr",
   france_enabled: "true",
-  france_sender_siren: "552100554",
+  france_sender_siren: "552 100 554",
+  french_notes_enabled: "true",
+  french_operation_kind: "services",
+  ...FRENCH_NOTES,
 });
 const frBuyer = await customer({
   name: "Client Exemple SAS",
@@ -439,6 +447,43 @@ await emit(
     inclusive,
   ),
 );
+const TFR5 = (
+  await json("POST", "/api/v1/tax-definitions", { name: "TVA 5,5 %", rate: 5.5, category_code: "S" })
+).id as string;
+const inFrench = { locale: "fr", payment_terms: "Paiement à 30 jours." };
+const frenchLines = [
+  { description: "Création graphique", quantity: 8, unit_price: 90, unit: "hour", tax_id: TFR, tax_rate: 20 },
+  { description: "Catalogues imprimés", quantity: 40, unit_price: 12.35, unit: "piece", tax_id: TFR5, tax_rate: 5.5 },
+];
+const frenchOffer = await invoice(frBuyer, frenchLines, {
+  ...inFrench,
+  operation_kind: "both",
+  issue_date: day(0),
+  due_date: day(30),
+  cash_discount_type: "percentage",
+  cash_discount_value: 2,
+  cash_discount_days: 10,
+});
+await emit("110-zugferd-france-early-payment", frenchOffer);
+await emit("111-zugferd-france-early-payment-credit-note", await creditFor(frenchOffer));
+const frenchLast = await lastInstalment(frBuyer, frenchLines);
+await emit("112-zugferd-france-last-instalment", frenchLast);
+await emit("113-zugferd-france-last-instalment-credit-note", await creditFor(frenchLast));
+// The VAT is in euro too, at the rate of the invoice (BR-FR-CO-12).
+await emit(
+  "114-zugferd-france-us-dollar",
+  await invoice(frBuyer, frenchLines, { ...inFrench, currency: "USD", exchange_rate: 0.85317 }),
+);
+await emit(
+  "115-zugferd-france-reverse-charge",
+  await invoice(euZugferd, reverseCharge, { ...inFrench, ...discount, operation_kind: "services" }),
+);
+await api("PUT", "/api/v1/settings", { einvoice_franchise_fr: "true" });
+await emit(
+  "116-zugferd-france-franchise",
+  await invoice(frBuyer, smallBusiness, { ...inFrench, operation_kind: "goods" }),
+);
+await api("PUT", "/api/v1/settings", { einvoice_franchise_fr: "false" });
 
 // Back in Germany, with buyers that have a VAT number as their receiver ID:
 // once with the scheme's code and once with its name, as people typed it.
@@ -560,8 +605,6 @@ await other(
 // the payment terms, between two German parties also the line of XRechnung
 // (BR-DE-18). An offer has to run when the invoice is issued, so these are
 // dated today.
-const day = (days: number) =>
-  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 const early = {
   issue_date: day(0),
   due_date: day(30),
