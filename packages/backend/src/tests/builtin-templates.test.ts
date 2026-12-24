@@ -55,4 +55,18 @@ describe("bundled invoice templates", () => {
       });
     }
   }
+
+  // Inkvoice and DIN 5008 have tables there, their columns keep apart by themselves.
+  for (const [slug, row, total] of [
+    ["swiss", ".totals .row", ".totals .grand-total"],
+    ["editorial", ".totals-row", ".totals-box .totals-grand"],
+    ["minimal", ".totals .row", ".totals .row"],
+  ]) {
+    test(`${slug} keeps a label and a long amount apart in the totals`, () => {
+      const rule = (selector: string) =>
+        templateHtml(slug).split(`\n${slug === "minimal" ? "      " : "    "}${selector} {`)[1];
+      expect(rule(row)?.split("}")[0]).toMatch(/\bgap: \d/);
+      expect(rule(total)?.split("}")[0]).toMatch(/\bgap: \d/);
+    });
+  }
 });
