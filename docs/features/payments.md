@@ -35,6 +35,12 @@ STRIPE_PUBLISHABLE_KEY=pk_live_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
+### 5. Check That Stripe's Messages Arrive
+
+Inkvoice learns of a payment only from the webhook. After the first one, open your endpoint in the Stripe Dashboard: under **Event deliveries**, each message should show `200`. If some failed, fix the cause and send them again there, which Stripe allows for 15 days. A payment that arrives late is booked on the day the customer paid.
+
+If you recorded such a payment by hand in the meantime, Inkvoice doesn't book it a second time when it is more than what is still open. **Activity** then has the entry "Online payment could not be recorded".
+
 ## PayPal
 
 ### 1. Create a PayPal App
