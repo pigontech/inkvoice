@@ -24,6 +24,7 @@ import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-late-gateway-messages.db";
 const NOW = Math.floor(Date.now() / 1000);
+const HOUR = 3600;
 const TEN_DAYS_AGO = NOW - 10 * 86400;
 const TEN_DAYS_AGO_DAY = toIsoDate(new Date(TEN_DAYS_AGO * 1000));
 const realFetch = globalThis.fetch;
@@ -146,6 +147,16 @@ describe("a payment that was entered by hand before the message came", () => {
     }
   });
 
+  test("nor is it when somebody entered it minutes before the customer had paid", async () => {
+    const id = sentInvoice(100);
+    recordPayment(id, { amount: 100, payment_date: todayIso(), method: "card" });
+    const inTenMinutes = NOW + 600;
+    await send("checkout.session.completed", session(id, 100, "pi_right_now"), inTenMinutes);
+    await send("payment_intent.succeeded", intent(id, 100, "pi_right_now"), inTenMinutes);
+    expect(payments(id).map((p) => p.reference)).toEqual([null]);
+    expect(notBooked(id)).toBe(1);
+  });
+
   test("does not stop a payment that fits what is open", async () => {
     const id = sentInvoice(100);
     recordPayment(id, { amount: 40, payment_date: todayIso(), method: "check" });
@@ -155,10 +166,24 @@ describe("a payment that was entered by hand before the message came", () => {
   });
 
   test("two payments of the customer are both booked: one by hand first, or both with Stripe", async () => {
-    const byHand = sentInvoice(100);
-    recordPayment(byHand, { amount: 100, payment_date: todayIso(), method: "bank_transfer" });
-    await send("checkout.session.completed", session(byHand, 100, "pi_after_hand"), NOW + 5);
-    expect(payments(byHand)).toHaveLength(2);
+    // The customer had the page open since before, and Stripe reports the payment twice.
+    const types = ["checkout.session.completed", "payment_intent.succeeded"];
+    for (const [i, order] of [types, types.toReversed()].entries()) {
+      const byHand = sentInvoice(100);
+      recordPayment(byHand, { amount: 100, payment_date: todayIso(), method: "bank_transfer" });
+      const pi = `pi_after_hand_${i}`;
+      for (const type of order) {
+        const isSession = type === "checkout.session.completed";
+        const object = isSession ? session(byHand, 100, pi) : intent(byHand, 100, pi);
+        await send(
+          type,
+          { ...object, created: isSession ? NOW - HOUR : NOW + 2 * HOUR },
+          NOW + 2 * HOUR,
+        );
+      }
+      expect(payments(byHand).map((p) => p.reference)).toEqual([null, pi]);
+      expect(notBooked(byHand)).toBe(0);
+    }
 
     const twice = sentInvoice(100);
     await send("checkout.session.completed", session(twice, 100, "pi_twice_2"));

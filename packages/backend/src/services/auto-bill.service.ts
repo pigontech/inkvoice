@@ -566,7 +566,9 @@ export async function settleAutoBillIntent(
     }
     if (paymentAlreadyRecorded(invoiceId, intent.id)) return false;
     const currency = intent.currency?.toUpperCase() || pending?.currency || "EUR";
-    const { agreedDiscount, fromStripeAmount, stripeDay } = await import("./stripe.service");
+    const { agreedDiscount, enteredFrom, fromStripeAmount, stripeDay } = await import(
+      "./stripe.service"
+    );
     const amount = fromStripeAmount(intent.amount_received || intent.amount, currency);
     let recorded: RecordPaymentResult;
     try {
@@ -580,7 +582,7 @@ export async function settleAutoBillIntent(
           notes: "Auto-billed via Stripe",
         },
         agreedDiscount(intent.metadata),
-        intent.created,
+        enteredFrom(intent.created),
       );
     } catch (err) {
       if (!isUniqueConstraintViolation(err)) throw err;

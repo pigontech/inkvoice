@@ -200,9 +200,9 @@ export function recordPayment(
  * so it counts however long the confirmation takes, but never for more than is
  * open besides the payment. Only for what a gateway has verified: no request
  * may bring a discount in here. `begunAt` is when the customer began to pay, in
- * seconds, for a message that can come late, as a bank debit's always does: by
- * then somebody may have entered the payment by hand, and booking it as well
- * would make credit that nobody has.
+ * seconds, for a message that can come late, as a bank debit's always does: a
+ * payment entered by hand since then may be the same money, and booking it as
+ * well would make credit that nobody has.
  */
 export function recordGatewayPayment(
   invoiceId: string,

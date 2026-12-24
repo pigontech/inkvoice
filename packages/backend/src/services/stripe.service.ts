@@ -378,10 +378,23 @@ export function stripeDay(time: number | undefined): string {
 }
 
 /**
- * Record a completed Checkout session against its invoice; returns whether it
- * was recorded. `paidAt` is when Stripe says it happened, in seconds.
+ * From when on a payment entered by hand may be the one the customer made at
+ * `time` (both in seconds): who says "I am paying right now" may be marked as
+ * paid before the payment is through.
  */
-export function handlePaymentSuccess(session: Stripe.Checkout.Session, paidAt?: number): boolean {
+export const enteredFrom = (time: number): number => time - 1800;
+
+/**
+ * Record a completed Checkout session against its invoice; returns whether it
+ * was recorded. `paidAt` is when Stripe says it happened, in seconds. `begunAt`
+ * is for recordGatewayPayment: when the page was opened, unless the caller
+ * knows when the customer paid.
+ */
+export function handlePaymentSuccess(
+  session: Stripe.Checkout.Session,
+  paidAt?: number,
+  begunAt = session.created,
+): boolean {
   const invoiceId = session.metadata?.invoice_id;
   if (!invoiceId) return false;
   // "complete" is not "paid": a delayed method (bank debit) completes the
@@ -421,7 +434,7 @@ export function handlePaymentSuccess(session: Stripe.Checkout.Session, paidAt?: 
         notes: "Paid via Stripe",
       },
       agreedDiscount(session.metadata),
-      session.created,
+      begunAt,
     );
     if (reference) clearPaymentProcessing(reference);
   } catch (err) {
@@ -594,8 +607,9 @@ export async function chargeOffSession(ctx: OffSessionContext): Promise<OffSessi
 export function handleCheckoutCompleted(
   session: Stripe.Checkout.Session,
   paidAt?: number,
+  begunAt?: number,
 ): boolean {
-  if (session.payment_status === "paid") return handlePaymentSuccess(session, paidAt);
+  if (session.payment_status === "paid") return handlePaymentSuccess(session, paidAt, begunAt);
   const invoiceId = session.metadata?.invoice_id;
   const paymentIntentId =
     typeof session.payment_intent === "string"
@@ -668,7 +682,7 @@ export async function handlePaymentIntentEvent(
           surcharge_cards: fee?.cards,
         },
         agreedDiscount(intent.metadata),
-        intent.created,
+        enteredFrom(intent.created),
       );
     } catch (err) {
       if ((err as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE") return false;
@@ -731,10 +745,13 @@ export async function processStripeEvent(
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
+      // A card is paid when its session completes, days after the page was opened at times.
+      const begunAt =
+        event.type === "checkout.session.completed" ? enteredFrom(event.created) : undefined;
       const recorded =
         session.payment_status === "unpaid" && !(await isStillProcessing(session))
           ? false
-          : handleCheckoutCompleted(session, event.created);
+          : handleCheckoutCompleted(session, event.created, begunAt);
       await saveMethodFromCheckoutSession(session);
       return { handled: true, recorded };
     }
