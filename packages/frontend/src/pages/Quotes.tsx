@@ -50,8 +50,8 @@ function filterParams(
   dateRange: { from?: string; to?: string },
   tags: string[],
 ) {
-  const params: Record<string, string> = {};
-  if (kind) params.kind = kind;
+  // Without a kind the server leaves the pro forma invoices out.
+  const params: Record<string, string> = { kind: kind ?? "all" };
   if (search) params.search = search;
   if (dateRange.from) params.from = dateRange.from;
   if (dateRange.to) params.to = dateRange.to;

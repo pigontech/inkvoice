@@ -56,7 +56,10 @@ import { getTagsForItem, getTagsForItems, setItemTags } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
 interface QuoteFilterParams {
-  /** "quote" or "proforma"; without it both. */
+  /**
+   * "quote", "proforma" or "all". Without it only quotes: a client from before
+   * pro forma invoices would show them as quotes that nobody can accept.
+   */
   kind?: string;
   status?: string;
   customer_id?: string;
@@ -145,9 +148,10 @@ function buildQuoteFilters(params: QuoteFilterParams): {
   const conditions: string[] = ["q.deleted_at IS NULL"];
   const queryParams: string[] = [];
 
-  if (params.kind) {
+  const kind = params.kind || "quote";
+  if (kind !== "all") {
     conditions.push("q.kind = ?");
-    queryParams.push(params.kind);
+    queryParams.push(kind);
   }
   if (params.status) {
     conditions.push("q.status = ?");
@@ -230,9 +234,9 @@ const QUOTE_STATUSES: QuoteStatus[] = [
 export interface QuoteCounts {
   /** Quotes that match the filters, per status. A status filter is not applied. */
   by_status: Record<QuoteStatus, number>;
-  /** Every quote outside the trash, with no filter applied. */
+  /** Everything of the asked kind outside the trash, with no other filter applied. */
   total: number;
-  /** The same, apart for quotes and pro forma invoices. */
+  /** The same for quotes and for pro forma invoices, whichever kind was asked for. */
   by_kind: Record<QuoteKind, number>;
 }
 
@@ -273,7 +277,8 @@ export function countQuotes(
     .all() as { kind: QuoteKind; count: number }[];
   const by_kind: Record<QuoteKind, number> = { quote: 0, proforma: 0 };
   for (const { kind, count } of kinds) by_kind[kind] = count;
-  return { by_status, total: by_kind.quote + by_kind.proforma, by_kind };
+  const totals: Record<string, number> = { ...by_kind, all: by_kind.quote + by_kind.proforma };
+  return { by_status, total: totals[params.kind || "quote"] ?? 0, by_kind };
 }
 
 export function listQuotes(

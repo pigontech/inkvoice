@@ -546,19 +546,29 @@ describe("the API", () => {
       (await call("GET", `/quotes${query}`)).json.data.items
         .map((q: { id: string }) => q.id)
         .sort();
-    expect(await ids("")).toEqual([quote.id, made.json.data.id].sort());
+    // A client from before pro forma invoices asks without a kind.
+    expect(await ids("")).toEqual([quote.id]);
     expect(await ids("?kind=quote")).toEqual([quote.id]);
     expect(await ids("?kind=proforma")).toEqual([made.json.data.id]);
+    expect(await ids("?kind=all")).toEqual([quote.id, made.json.data.id].sort());
+    expect(await ids("?kind=invoice")).toEqual([]);
 
-    expect((await call("GET", "/quotes/counts")).json.data).toMatchObject({
-      by_status: { draft: 2 },
-      total: 2,
-      by_kind: { quote: 1, proforma: 1 },
-    });
-    expect((await call("GET", "/quotes/counts?kind=proforma")).json.data).toMatchObject({
-      by_status: { draft: 1 },
-      total: 2,
-    });
+    newProforma();
+    const counts = async (query: string) => (await call("GET", `/quotes/counts${query}`)).json.data;
+    const by_kind = { quote: 1, proforma: 2 };
+    for (const [query, count] of [
+      ["", 1],
+      ["?kind=quote", 1],
+      ["?kind=proforma", 2],
+      ["?kind=all", 3],
+      ["?kind=invoice", 0],
+    ] as const) {
+      expect(await counts(query)).toMatchObject({
+        by_status: { draft: count },
+        total: count,
+        by_kind,
+      });
+    }
 
     const copy = await call("POST", `/quotes/${made.json.data.id}/duplicate`);
     expect(copy.json.data).toMatchObject({

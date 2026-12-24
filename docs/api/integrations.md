@@ -104,6 +104,9 @@ Typical polling loop:
 `updated_since` combines with the other list filters (`status`, `customer_id`,
 `page`, `limit`, …) documented on each resource page.
 
+Quotes come without the pro forma invoices. Add `kind=all` for both, or `kind=proforma`
+for only those.
+
 ## 5. Revoking a token
 
 In **Settings → API and webhooks**, use the trash icon next to a token to revoke it. Any

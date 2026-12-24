@@ -14,7 +14,7 @@ GET /api/v1/quotes
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `status` | string | Filter by status (`draft`, `sent`, `accepted`, `rejected`, `expired`, `converted`) |
-| `kind` | string | Only `quote` or only `proforma`. Without it both |
+| `kind` | string | `quote`, `proforma` or `all` for both. Without it only quotes |
 | `customer_id` | string | Filter by customer |
 | `from` | string | Issued on or after this date (ISO 8601) |
 | `to` | string | Issued on or before this date (ISO 8601) |
@@ -34,9 +34,9 @@ GET /api/v1/quotes/counts
 ```
 
 Takes the list's `kind`, `customer_id`, `from`, `to`, `search` and `tags` filters and returns
-how many quotes match them in each status, plus the size of the whole list, and in
-`by_kind` how much of it is quotes and pro forma invoices. A `status` in the query is
-ignored. The trash is not counted.
+how many match them in each status, plus in `total` how many there are of that `kind` without
+the other filters. Without a `kind` both count quotes only. `by_kind` always has the number of
+quotes and of pro forma invoices. A `status` in the query is ignored. The trash is not counted.
 
 ```json
 {
@@ -48,9 +48,9 @@ ignored. The trash is not counted.
       "accepted": 1,
       "rejected": 0,
       "expired": 1,
-      "converted": 4
+      "converted": 2
     },
-    "total": 11,
+    "total": 9,
     "by_kind": { "quote": 9, "proforma": 2 }
   }
 }
