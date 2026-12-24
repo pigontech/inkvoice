@@ -17,6 +17,8 @@ export interface PaymentMethodListItem {
 
 interface PaymentMethodListProps {
   methods: PaymentMethodListItem[];
+  /** What to say without a card. */
+  empty: string;
   onRemove?: (id: string) => void;
   readOnly?: boolean;
 }
@@ -31,11 +33,16 @@ function capitalize(s: string): string {
  * way to add a card from the admin side). `readOnly` hides the remove
  * control entirely for a future fully read-only placement.
  */
-export function PaymentMethodList({ methods, onRemove, readOnly = false }: PaymentMethodListProps) {
+export function PaymentMethodList({
+  methods,
+  empty,
+  onRemove,
+  readOnly = false,
+}: PaymentMethodListProps) {
   const { t } = useTranslation();
 
   if (methods.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("portal.saved_cards_empty")}</p>;
+    return <p className="text-sm text-muted-foreground">{empty}</p>;
   }
 
   return (

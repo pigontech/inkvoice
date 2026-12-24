@@ -583,6 +583,7 @@
     "portal_enabled_with_email": "Portal etkinleştirildi ve hoş geldiniz e-postası gönderildi",
     "portal_disabled": "Portal erişimi kapatıldı",
     "total_revenue": "Toplam gelir",
+    "saved_cards_empty": "Kayıtlı kart yok. Müşteriler, bir faturayı çevrim içi öderken kartlarını kaydedebilir.",
     "last_invoice": "Son fatura",
     "recent_invoices": "Son faturalar",
     "invoice_number": "Fatura No",

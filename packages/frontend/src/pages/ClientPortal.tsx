@@ -534,6 +534,7 @@ export default function ClientPortal() {
             <h2 className="text-lg font-semibold mb-3">{t("portal.saved_cards")}</h2>
             <PaymentMethodList
               methods={paymentMethods}
+              empty={t("portal.saved_cards_empty")}
               onRemove={(id) => setRemovingMethodId(id)}
             />
           </div>

@@ -216,6 +216,7 @@ export default function CustomerView() {
             <CardContent>
               <PaymentMethodList
                 methods={paymentMethods}
+                empty={t("customers.saved_cards_empty")}
                 onRemove={canEdit ? (methodId) => setRemovingMethodId(methodId) : undefined}
               />
             </CardContent>

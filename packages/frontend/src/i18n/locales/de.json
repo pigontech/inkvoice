@@ -583,6 +583,7 @@
     "portal_enabled_with_email": "Portal aktiviert und Willkommens-E-Mail gesendet",
     "portal_disabled": "Portalzugang deaktiviert",
     "total_revenue": "Gesamtumsatz",
+    "saved_cards_empty": "Keine gespeicherten Karten. Kunden können eine speichern, wenn sie eine Rechnung online bezahlen.",
     "last_invoice": "Letzte Rechnung",
     "recent_invoices": "Neueste Rechnungen",
     "invoice_number": "Rechnungsnr.",

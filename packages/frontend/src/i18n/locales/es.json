@@ -583,6 +583,7 @@
     "portal_enabled_with_email": "Portal activado y correo de bienvenida enviado",
     "portal_disabled": "Acceso al portal desactivado",
     "total_revenue": "Ingresos totales",
+    "saved_cards_empty": "No hay tarjetas guardadas. Los clientes pueden guardar una al pagar una factura en línea.",
     "last_invoice": "Última factura",
     "recent_invoices": "Facturas recientes",
     "invoice_number": "N.º de factura",

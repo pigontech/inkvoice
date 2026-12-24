@@ -583,6 +583,7 @@
     "portal_enabled_with_email": "Portal enabled and welcome email sent",
     "portal_disabled": "Portal access disabled",
     "total_revenue": "Total revenue",
+    "saved_cards_empty": "No saved cards. Customers can save one when they pay an invoice online.",
     "last_invoice": "Last invoice",
     "recent_invoices": "Recent invoices",
     "invoice_number": "Invoice #",

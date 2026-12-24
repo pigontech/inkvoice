@@ -583,6 +583,7 @@
     "portal_enabled_with_email": "Portail activé et e-mail de bienvenue envoyé",
     "portal_disabled": "Accès au portail désactivé",
     "total_revenue": "Chiffre d'affaires total",
+    "saved_cards_empty": "Aucune carte enregistrée. Les clients peuvent en enregistrer une lorsqu'ils paient une facture en ligne.",
     "last_invoice": "Dernière facture",
     "recent_invoices": "Factures récentes",
     "invoice_number": "Facture n°",
