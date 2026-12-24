@@ -97,7 +97,9 @@ already has (one in the trash included) is refused with `409` and
 `code: "CONFLICT"`, with the error under `errors.invoice_number`.
 
 `currency` is optional: without it the invoice is in the customer's currency, or
-in the workspace's when the customer has none.
+in the workspace's when the customer has none. A code that is no currency
+answers `400` with `code: "UNKNOWN_CURRENCY"`, as it does on quotes, customers and
+expenses.
 
 `locale` is optional: the invoice's own language, such as `de-DE`. Without it the
 invoice is in the customer's language, or in the workspace's when the customer has
