@@ -579,6 +579,16 @@ const TEMPLATE_VARIABLES = [
     ],
   },
   {
+    group: "Custom Fields",
+    vars: [
+      {
+        tag: "custom_fields",
+        desc: "Section: your fields on the document, inside the lines those of the line. Inside: {{label}}, {{value}}, {{url}} for a link",
+      },
+      { tag: "customer.custom_fields", desc: "Section: your fields on the customer" },
+    ],
+  },
+  {
     group: "Totals",
     vars: [
       { tag: "formatted_subtotal", desc: "Formatted subtotal" },
@@ -896,6 +906,8 @@ function TemplateEditor({
         snippet = `{{#company.logo}}<img src="{{company.logo}}" alt="" style="max-height:60px;">{{/company.logo}}`;
       } else if (tag === "tax_registrations") {
         snippet = `{{#tax_registrations}}<div>{{label}}: {{number}}</div>{{/tax_registrations}}`;
+      } else if (tag.endsWith("custom_fields")) {
+        snippet = `{{#${tag}}}<div>{{label}}{{labels.colon}} {{value}}</div>{{/${tag}}}`;
       } else if (tag === "qr") {
         snippet = `{{#qr}}<img src="{{qr.image}}" alt="" style="width:25mm;height:25mm">{{/qr}}`;
       } else if (tag === "epc_qr") {

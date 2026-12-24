@@ -285,7 +285,7 @@ export function deleteCustomField(id: string): CustomField {
 
 // ---- Values
 
-function httpUrl(value: string): string | null {
+export function httpUrl(value: string): string | null {
   try {
     const { protocol, href } = new URL(value);
     return protocol === "http:" || protocol === "https:" ? href : null;

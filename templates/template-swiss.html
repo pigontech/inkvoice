@@ -108,6 +108,17 @@
       display: flex;
       flex-direction: column;
     }
+    .hero-dates.fields {
+      flex-wrap: wrap;
+      gap: 10px 32px;
+    }
+    .hero-dates.fields:empty { display: none; }
+    .field { overflow-wrap: anywhere; }
+    .items-table .field {
+      font-size: 11.5px;
+      font-weight: 400;
+      color: #666;
+    }
     .date-label {
       font-size: 10px;
       text-transform: uppercase;
@@ -357,6 +368,7 @@
       </div>
       {{/service_period}}
     </div>
+    <div class="hero-dates fields">{{#custom_fields}}<div class="date-item"><span class="date-label">{{label}}</span><span class="date-value field">{{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</span></div>{{/custom_fields}}</div>
   </div>
 
   <!-- PARTIES -->
@@ -384,6 +396,7 @@
         {{#customer.city}}<div>{{customer.city}}{{#customer.state}}, {{customer.state}}{{/customer.state}} {{customer.postal_code}}</div>{{/customer.city}}
         {{#customer.country}}<div>{{customer.country}}</div>{{/customer.country}}
         {{#customer.tax_id}}<div class="tax-id">{{labels.customer_tax_id}}{{labels.colon}} {{customer.tax_id}}</div>{{/customer.tax_id}}
+        {{#customer.custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/customer.custom_fields}}
       </div>
     </div>
   </div>
@@ -422,7 +435,7 @@
       {{/is_subtotal}}
       {{#is_item}}
       <tr>
-        <td class="desc">{{{description_html}}}</td>
+        <td class="desc">{{{description_html}}}{{#custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}</td>
         <td class="num">{{quantity}} {{unit}}</td>
         <td class="num">{{formatted_unit_price}}</td>
         <td class="num">{{tax_label}}</td>

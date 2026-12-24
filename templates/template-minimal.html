@@ -163,6 +163,10 @@
         margin-top: 0.5mm;
       }
 
+      .field {
+        overflow-wrap: anywhere;
+      }
+
       .items tbody tr.group-header {
         break-after: avoid;
       }
@@ -326,6 +330,7 @@
             {{#customer.country_name}}<p>{{customer.country_name}}</p>{{/customer.country_name}}{{^customer.country_name}}{{#customer.country}}<p>{{customer.country}}</p>{{/customer.country}}{{/customer.country_name}}
             {{#customer.email}}<p>{{customer.email}}</p>{{/customer.email}}
             {{#customer.tax_id}}<p>{{labels.customer_tax_id}}{{labels.colon}} {{customer.tax_id}}</p>{{/customer.tax_id}}
+            {{#customer.custom_fields}}<p class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</p>{{/customer.custom_fields}}
           </div>
         </div>
         <div class="col">
@@ -349,6 +354,10 @@
           <div class="label" style="margin-top: 4mm">{{labels.service_period}}</div>
           <div class="value">{{service_period.start}} {{service_period.until}}</div>
           {{/service_period}}
+          {{#custom_fields}}
+          <div class="label" style="margin-top: 4mm">{{label}}</div>
+          <div class="value field">{{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>
+          {{/custom_fields}}
         </div>
       </div>
 
@@ -384,6 +393,7 @@
             <tr>
               <td class="description">
                 <div class="item-text">{{{description_html}}}</div>
+                {{#custom_fields}}<div class="meta-line field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}
                 {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_text}}{{/tax_rate}}</div>{{/unit}}
               </td>
               <td class="num">{{quantity}}</td>

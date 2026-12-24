@@ -8,6 +8,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { BUILTIN_TEMPLATES } from "../services/builtin-templates";
 import {
   createCustomField,
   listCustomFields,
@@ -23,6 +24,7 @@ import {
   markSent,
   updateInvoice,
 } from "../services/invoice.service";
+import { renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
 import {
   convertQuoteToInvoices,
   convertToInvoice,
@@ -35,6 +37,8 @@ import {
 } from "../services/quote.service";
 import { createRecurring, generateInvoice } from "../services/recurring.service";
 import { search } from "../services/search.service";
+import { updateSettings } from "../services/settings.service";
+import { createTemplate } from "../services/template.service";
 import type { CustomField } from "../types/custom-field";
 import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
@@ -102,7 +106,7 @@ afterAll(() => {
 const all = {
   po_number: "PO-1",
   hours: 12.5,
-  start: "2026-12-24",
+  start: "2026-11-02",
   urgent: true,
   team: "South",
   site: "https://a.example/x",
@@ -512,6 +516,83 @@ describe("the fields of the customer on a document", () => {
     expect(printed("quotes", out.id)).toContain('"New"');
     updateInvoice(draft.id, { ...base, customer_id: id, items: [line] });
     expect(printed("invoices", draft.id)).toBeNull();
+  });
+});
+
+describe("on paper", () => {
+  beforeAll(() => updateSettings({ date_format: "DD.MM.YYYY" }));
+  const templateId = (name: string) =>
+    (getDb().query("SELECT id FROM templates WHERE name = ?").get(name) as { id: string }).id;
+  const text = (html: string | null) =>
+    html!
+      .replace(/<style[\s\S]*?<\/style>/g, "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ");
+  const german = () =>
+    createCustomer({
+      name: "Papier GmbH",
+      language: "de-DE",
+      custom_fields: { segment: "B2B-Kunde", po_number: "RAHMEN-1" },
+    }).id;
+
+  for (const { name } of BUILTIN_TEMPLATES) {
+    test(`${name} prints them on an invoice and a quote`, () => {
+      const data = { customer_id: german(), template_id: templateId(name) };
+      for (const html of [renderInvoiceHtml(invoice(data).id), renderQuoteHtml(quote(data).id)]) {
+        const page = text(html);
+        for (const part of ["PO number", "PO-1", "12,5", "02.11.2026", "Ja", "South", "SN-7"]) {
+          expect(page).toContain(part);
+        }
+        expect(html).toContain('<a href="https:&#x2F;&#x2F;a.example&#x2F;x">');
+        // Fields of customers print when they are asked to, which these are not.
+        expect(page).not.toContain("B2B-Kunde");
+        expect(page.split("SN-7")).toHaveLength(2);
+      }
+    });
+  }
+
+  test("those of the customer once they are asked for, on drafts from then on", () => {
+    const data = { customer_id: german(), template_id: templateId("Swiss") };
+    const sent = invoice(data);
+    markSent(sent.id);
+    const draft = invoice(data);
+    updateCustomField(fields.segment.id, { show_on_documents: true });
+    expect(text(renderInvoiceHtml(draft.id))).toContain("Segment: B2B-Kunde");
+    expect(text(renderInvoiceHtml(sent.id))).not.toContain("B2B-Kunde");
+    updateCustomField(fields.segment.id, { show_on_documents: false });
+  });
+
+  test("a template can print one by its key, and a line never that of its document", () => {
+    const own = createTemplate({
+      name: "Keys",
+      html_content:
+        "[{{custom.po_number}}|{{custom.nothing}}|{{customer.custom.segment}}]{{#lines}}({{description}}:{{custom.serial_number}}:{{#custom_fields}}{{key}}{{/custom_fields}}){{/lines}}",
+    });
+    const { id } = invoice({
+      customer_id: german(),
+      template_id: own.id,
+      items: [
+        { ...line, kind: "heading", description: "Head" },
+        { ...line, custom_fields: { serial_number: "SN-7" } },
+        line,
+      ],
+    });
+    expect(renderInvoiceHtml(id)).toContain(
+      "[PO-1||B2B-Kunde](Head::)(Work:SN-7:serial_number)(Work::)",
+    );
+  });
+
+  test("the editor shows your fields with a sample of each", async () => {
+    const html = "{{#custom_fields}}{{label}}={{value}};{{/custom_fields}}";
+    const res = await app.request("/api/v1/templates/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ html_content: html }),
+    });
+    const page = await res.text();
+    for (const part of ["PO number=ABC-123;", "Urgent=Yes;", "Team=North;"]) {
+      expect(page).toContain(part);
+    }
   });
 });
 

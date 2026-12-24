@@ -5,9 +5,11 @@
 // CSP that currently happens to block script execution.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
-import { closeDatabase, initDatabase } from "../database/connection";
+import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { BUILTIN_TEMPLATES } from "../services/builtin-templates";
+import { createCustomField } from "../services/custom-fields.service";
 import { createCustomer } from "../services/customer.service";
 import { createInvoice, markSent } from "../services/invoice.service";
 import { renderInvoiceHtml } from "../services/pdf.service";
@@ -102,5 +104,48 @@ describe("invoice render escaping (company address + bank details)", () => {
     // company.address is rendered unescaped in every built-in template, so its
     // escaped form must be present.
     expect(html!).toContain("&lt;script&gt;");
+  });
+});
+
+describe("custom fields", () => {
+  test("a payload in a label, a value or a link is escaped in every template", () => {
+    const payload = "<svg onload=alert(3)>";
+    const url = `https://a.example/?q="onmouseover="alert(1)`;
+    const values: Record<string, Record<string, string>> = {};
+    for (const place of ["customer", "document", "line_item"] as const) {
+      const text = createCustomField({
+        place,
+        label: IMG_PAYLOAD,
+        type: "text",
+        show_on_documents: true,
+      });
+      const link = createCustomField({
+        place,
+        label: "Link",
+        type: "url",
+        show_on_documents: true,
+      });
+      values[place] = { [text.key]: payload, [link.key]: url };
+    }
+    const customer = createCustomer({ name: "Fields", custom_fields: values.customer });
+    for (const { name } of BUILTIN_TEMPLATES) {
+      const template = getDb().query("SELECT id FROM templates WHERE name = ?").get(name) as {
+        id: string;
+      };
+      const invoice = createInvoice({
+        customer_id: customer.id,
+        issue_date: "2026-01-01",
+        template_id: template.id,
+        custom_fields: values.document,
+        items: [
+          { description: "Work", quantity: 1, unit_price: 1, custom_fields: values.line_item },
+        ],
+      });
+      const html = renderInvoiceHtml(invoice.id)!;
+      expect(html).not.toContain(IMG_PAYLOAD);
+      expect(html).not.toContain(payload);
+      expect(html).not.toContain('"onmouseover=');
+      expect(html.split("&lt;svg onload")).toHaveLength(4);
+    }
   });
 });

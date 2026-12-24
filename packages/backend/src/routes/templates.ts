@@ -1,9 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { requirePermission } from "../middleware/auth";
-import { documentTexts, templateLanguage } from "../services/document-words";
+import { listCustomFields } from "../services/custom-fields.service";
+import { documentFormats, documentTexts, templateLanguage } from "../services/document-words";
+import { fieldPrinter } from "../services/pdf.service";
 import { getAllSettings } from "../services/settings.service";
 import * as templateService from "../services/template.service";
+import type { FieldPlace } from "../types/custom-field";
 import { countryName } from "../utils/company-details";
 import { formatCurrency } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
@@ -170,6 +173,26 @@ const SAMPLE_EPC_PAYLOAD = buildEpcPayload({
   remittance: "INV-2026-0001",
 });
 
+const SAMPLE_VALUES = {
+  text: "ABC-123",
+  number: 12.5,
+  date: "2026-04-01",
+  checkbox: true,
+  url: "https://example.com",
+};
+
+/** Your own fields, each with a value of its type. */
+const sampleFields = (place: FieldPlace) =>
+  listCustomFields(place)
+    .filter((field) => !field.archived_at)
+    .map(({ key, label, type, options, show_on_documents }) => ({
+      key,
+      label,
+      type,
+      value: type === "select" ? options[0] : SAMPLE_VALUES[type],
+      show: show_on_documents,
+    }));
+
 /** An invoice as a customer without a language of their own would get it. */
 function getSampleContext(html: string) {
   const settings = getAllSettings();
@@ -190,8 +213,11 @@ function getSampleContext(html: string) {
   const date = (day: string) => formatDateStr(day, settings.date_format || undefined);
   const money = (amount: number) => formatCurrency(amount, "USD", settings.number_format);
   const paymentTerms = localizePaymentTerms("Net 30", locale);
+  const formats = documentFormats("USD", settings, undefined);
+  const fields = fieldPrinter(texts.yes, formats);
   const lines = [
     {
+      ...fields("line_item", sampleFields("line_item")),
       is_item: true,
       description: "Web Design",
       description_html: "Web Design",
@@ -204,6 +230,7 @@ function getSampleContext(html: string) {
       formatted_line_total: money(1500),
     },
     {
+      ...fields("line_item"),
       is_item: true,
       description: "Support",
       description_html: "Support",
@@ -237,7 +264,9 @@ function getSampleContext(html: string) {
       tax_id: "CHE-123.456.789 MWST",
       bank_details: "IBAN: CH00 0000 0000 0000 0000 0<br>Bank: Example Bank AG",
     },
+    ...fields("document", sampleFields("document")),
     customer: {
+      ...fields("customer", sampleFields("customer")),
       name: "Acme Inc.",
       contact_person: "John Doe",
       email: "john@example.com",

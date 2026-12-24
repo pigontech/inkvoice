@@ -117,12 +117,12 @@
         margin: 0;
       }
 
-      /* ---------- Infoblock: aligned with the address window's top line, right of it ---------- */
+      /* ---------- Infoblock: aligned with the address window's top line, right of it ----------
+         In the flow, so that a long one moves the content below it down. */
       .info-block {
-        position: absolute;
-        top: 45mm;
-        left: 125mm;
+        margin: -50mm 0 0 100mm;
         width: 65mm;
+        min-height: 50mm;
         font-size: 8.5pt;
       }
 
@@ -144,6 +144,11 @@
 
       .info-block .info-row.range span:last-child {
         text-align: right;
+      }
+
+      .info-block .info-row .label.field {
+        max-width: 50%;
+        overflow-wrap: break-word;
       }
 
       .info-block .info-row.range .nowrap {
@@ -202,6 +207,15 @@
       .items-table tbody td.description {
         width: 45%;
         white-space: pre-line;
+      }
+
+      .field {
+        overflow-wrap: anywhere;
+      }
+
+      .items-table .field {
+        font-size: 8pt;
+        color: #555;
       }
 
       .items-table tbody tr.group-header {
@@ -440,12 +454,24 @@
                     <span><span class="nowrap">{{service_period.start}}</span> <span class="nowrap">{{service_period.until}}</span></span>
                 </div>
                 {{/service_period}}
+                {{#custom_fields}}
+                <div class="info-row range">
+                    <span class="label field">{{label}}</span>
+                    <span class="field">{{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</span>
+                </div>
+                {{/custom_fields}}
                 {{#customer.tax_id}}
                 <div class="info-row">
                     <span class="label">{{labels.customer_tax_id_full}}</span>
                     <span>{{customer.tax_id}}</span>
                 </div>
                 {{/customer.tax_id}}
+                {{#customer.custom_fields}}
+                <div class="info-row range">
+                    <span class="label field">{{label}}</span>
+                    <span class="field">{{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</span>
+                </div>
+                {{/customer.custom_fields}}
             </div>
 
             <div class="currency-note">{{labels.amounts_in}}</div>
@@ -481,7 +507,7 @@
                     {{/is_subtotal}}
                     {{#is_item}}
                     <tr>
-                        <td class="description">{{{description_html}}}</td>
+                        <td class="description">{{{description_html}}}{{#custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}</td>
                         <td class="center">{{tax_label}}</td>
                         <td class="num">{{formatted_unit_price}}</td>
                         <td class="num">{{quantity}}</td>

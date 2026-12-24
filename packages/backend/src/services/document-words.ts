@@ -42,6 +42,8 @@ interface DocumentWords {
   tax_number: string;
   /** The tax a new installation comes with, which is called "No Tax". */
   no_tax: string;
+  /** A custom field with a tick. */
+  yes: string;
   /** Your number for one tax, such as "GST No.". */
   registration: string;
   amounts_in: string;
@@ -116,6 +118,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Phone",
     tax_number: "Tax number",
     no_tax: "No Tax",
+    yes: "Yes",
     registration: "{name} No.",
     amounts_in: "All amounts in {currency}",
     description: "Description",
@@ -192,6 +195,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Telefon",
     tax_number: "Vergi numarası",
     no_tax: "Vergi yok",
+    yes: "Evet",
     registration: "{name} numarası",
     amounts_in: "Tüm tutarlar {currency} cinsindendir",
     description: "Açıklama",
@@ -266,6 +270,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Telefon",
     tax_number: "Steuernr.",
     no_tax: "Ohne Steuer",
+    yes: "Ja",
     registration: "{name}-Nr.",
     amounts_in: "Alle Beträge in {currency}",
     description: "Beschreibung",
@@ -344,6 +349,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Teléfono",
     tax_number: "Número fiscal",
     no_tax: "Sin impuestos",
+    yes: "Sí",
     registration: "N.º de {name}",
     amounts_in: "Todos los importes en {currency}",
     description: "Descripción",
@@ -423,6 +429,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Téléphone",
     tax_number: "Numéro fiscal",
     no_tax: "Sans taxe",
+    yes: "Oui",
     registration: "Numéro de {name}",
     amounts_in: "Tous les montants sont en {currency}",
     description: "Description",
@@ -606,6 +613,7 @@ export function documentTexts(document: {
     dated,
     until,
     no_tax,
+    yes,
     registration,
     early_payment_percentage,
     early_payment_amount,
@@ -642,6 +650,7 @@ export function documentTexts(document: {
           ? NOT_AN_E_DOCUMENT
           : "",
     },
+    yes,
     dated: (date: string) => fill(dated, { date }),
     until: (date: string) => fill(until, { date }),
     registration: (name: string) => fill(registration, { name }),

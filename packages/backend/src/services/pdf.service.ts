@@ -1,5 +1,6 @@
 import Mustache from "mustache";
 import { getDb } from "../database/connection";
+import type { FieldPlace, StoredField } from "../types/custom-field";
 import type { Customer } from "../types/customer";
 import type {
   InvoiceConsolidation,
@@ -23,12 +24,14 @@ import type { TaxSummaryRow } from "../utils/tax-calculator";
 import { countryCode } from "../utils/tax-name";
 import { formatUnitPrice } from "../utils/unit-price";
 import { localizeUnit } from "../utils/units";
+import { documentFields, httpUrl, listCustomFields } from "./custom-fields.service";
 import { textHtml } from "./document-text";
 import {
   type DocumentKind,
   documentFormats,
   documentTexts,
   earlyPaymentOffer,
+  type Formats,
   isSubtotalText,
 } from "./document-words";
 import { correctedInvoice, getConsolidation, getInvoice } from "./invoice.service";
@@ -272,6 +275,36 @@ function documentLanguageContext(
   return { locale, localeOverride, texts, before };
 }
 
+/**
+ * Custom fields for a template: `custom_fields` lists those to print, and
+ * `custom` has every one by its key. Both are always there, or a line without
+ * them would print those of its document.
+ */
+export function fieldPrinter(yes: string, formats: Pick<Formats, "date" | "number">) {
+  const keys = new Map<FieldPlace, Record<string, string>>();
+  const text = ({ type, value }: StoredField) => {
+    if (value === true) return yes;
+    if (typeof value === "number") return formats.number(value);
+    return type === "date" ? formats.date(String(value)) : String(value);
+  };
+  return (place: FieldPlace, fields: StoredField[] = []) => {
+    const empty =
+      keys.get(place) ?? Object.fromEntries(listCustomFields(place).map(({ key }) => [key, ""]));
+    keys.set(place, empty);
+    return {
+      custom_fields: fields
+        .filter((field) => field.show)
+        .map((field) => ({
+          key: field.key,
+          label: field.label,
+          value: text(field),
+          url: field.type === "url" ? httpUrl(String(field.value)) : null,
+        })),
+      custom: { ...empty, ...Object.fromEntries(fields.map((field) => [field.key, text(field)])) },
+    };
+  };
+}
+
 /** What a line is, for a template. */
 const kindFlags = (kind: LineKind) => ({
   is_item: kind === "item",
@@ -314,11 +347,13 @@ function linePrinter(
     texts,
     money,
     unitPrice,
+    fields,
   }: {
     locale: string;
     texts: ReturnType<typeof documentTexts>;
     money: (amount: number) => string;
     unitPrice: (item: Parameters<typeof formatUnitPrice>[0], inclusive: boolean) => string;
+    fields: (line: { id: string }) => ReturnType<ReturnType<typeof fieldPrinter>>;
   },
 ) {
   const namesTaxes = document.items.some(hasCombinedTax);
@@ -328,11 +363,15 @@ function linePrinter(
     return lines.map((line, i) => {
       if (line.kind === "subtotal") {
         const text = isSubtotalText(line.description) ? texts.labels.subtotal : line.description;
-        return otherLine("subtotal", text, markdown, money(subtotals[i] ?? 0));
+        const amount = money(subtotals[i] ?? 0);
+        return { ...otherLine("subtotal", text, markdown, amount), ...fields(line) };
       }
-      if (line.kind !== "item") return otherLine(line.kind, line.description, markdown);
+      if (line.kind !== "item") {
+        return { ...otherLine(line.kind, line.description, markdown), ...fields(line) };
+      }
       return {
         ...kindFlags("item"),
+        ...fields(line),
         description: line.description,
         description_html: textHtml(line.description, markdown),
         quantity: line.quantity,
@@ -461,7 +500,10 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
 
   const date = (day: string) => formatDateStr(day, dateFormat, localeOverride);
   const money = (amount: number) => formatCurrency(amount, currency, numberFormat, localeOverride);
+  const values = documentFields("invoice", invoiceId);
+  const fields = fieldPrinter(texts.yes, documentFormats(currency, settings, localeOverride));
   const printLines = linePrinter(invoice, {
+    fields: (line) => fields("line_item", values.lines.get(line.id)),
     locale,
     texts,
     money,
@@ -469,6 +511,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride),
   });
   const items = printLines(invoice.items);
+  const noFields = fields("line_item");
   // When the work of a draft was done, else when the draft was made. Its number
   // only when somebody gave it one: a placeholder means nothing to a customer.
   // A late fee came later than the drafts, so it belongs to none of them.
@@ -501,9 +544,12 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
   const lines = byDraft
     ? [
         ...byDraft.sources.flatMap((draft) => [
-          otherLine("heading", draft.invoice_number, false),
+          { ...otherLine("heading", draft.invoice_number, false), ...noFields },
           ...draft.items,
-          otherLine("subtotal", texts.labels.subtotal, false, draft.formatted_subtotal),
+          {
+            ...otherLine("subtotal", texts.labels.subtotal, false, draft.formatted_subtotal),
+            ...noFields,
+          },
         ]),
         ...byDraft.late_fees,
       ]
@@ -542,8 +588,10 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       currency,
       open_amount: invoice.open_amount === live.open_amount ? live.open_amount : 0,
     }),
+    ...fields("document", values.document),
     customer: customer
       ? {
+          ...fields("customer", values.customer),
           name: customer.name,
           contact_person: customer.contact_person,
           email: customer.email,
@@ -557,7 +605,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
           country_name: countryName(customer.country, locale),
           tax_id: customer.tax_id,
         }
-      : {},
+      : fields("customer"),
     lines,
     // The two parts of it, for a template from before `lines`.
     items,
@@ -699,7 +747,10 @@ export function buildQuoteContext(quoteId: string) {
   );
   const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
+  const values = documentFields("quote", quoteId);
+  const fields = fieldPrinter(texts.yes, documentFormats(currency, settings, localeOverride));
   const lines = linePrinter(quote, {
+    fields: (line) => fields("line_item", values.lines.get(line.id)),
     locale,
     texts,
     money: (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
@@ -737,8 +788,10 @@ export function buildQuoteContext(quoteId: string) {
     },
     watermark: buildWatermarkContext(settings, quote.status),
     qr: buildQrContext(settings, quote.share_token, "quote"),
+    ...fields("document", values.document),
     customer: customer
       ? {
+          ...fields("customer", values.customer),
           name: customer.name,
           contact_person: customer.contact_person,
           email: customer.email,
@@ -752,7 +805,7 @@ export function buildQuoteContext(quoteId: string) {
           country_name: countryName(customer.country, locale),
           tax_id: customer.tax_id,
         }
-      : {},
+      : fields("customer"),
     lines,
     items: lines,
     formatted_subtotal: formatCurrency(quote.subtotal, currency, numberFormat, localeOverride),

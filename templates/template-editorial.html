@@ -122,6 +122,18 @@
       gap: 48px;
       margin-bottom: 36px;
     }
+    .date-ribbon.fields {
+      flex-wrap: wrap;
+      gap: 14px 48px;
+      margin-top: -18px;
+    }
+    .date-ribbon.fields:empty { display: none; }
+    .field { overflow-wrap: anywhere; }
+    .items-table .field {
+      font-size: 11.5px;
+      font-weight: 300;
+      color: #6b6560;
+    }
     .date-group {}
     .date-group-label {
       font-size: 10px;
@@ -394,6 +406,7 @@
       </div>
       {{/service_period}}
     </div>
+    <div class="date-ribbon fields">{{#custom_fields}}<div class="date-group"><div class="date-group-label">{{label}}</div><div class="date-group-value field">{{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div></div>{{/custom_fields}}</div>
 
     <!-- PARTIES -->
     <div class="parties">
@@ -420,6 +433,7 @@
           {{#customer.city}}<div>{{customer.city}}{{#customer.state}}, {{customer.state}}{{/customer.state}} {{customer.postal_code}}</div>{{/customer.city}}
           {{#customer.country}}<div>{{customer.country}}</div>{{/customer.country}}
           {{#customer.tax_id}}<div class="tax-id">{{labels.customer_tax_id}}{{labels.colon}} {{customer.tax_id}}</div>{{/customer.tax_id}}
+          {{#customer.custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/customer.custom_fields}}
         </div>
       </div>
     </div>
@@ -458,7 +472,7 @@
         {{/is_subtotal}}
         {{#is_item}}
         <tr>
-          <td class="item-desc">{{{description_html}}}</td>
+          <td class="item-desc">{{{description_html}}}{{#custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}</td>
           <td class="r">{{quantity}} {{unit}}</td>
           <td class="r">{{formatted_unit_price}}</td>
           <td class="r">{{tax_label}}</td>

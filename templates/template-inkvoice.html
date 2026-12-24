@@ -163,6 +163,15 @@
         white-space: pre-line;
       }
 
+      .field {
+        overflow-wrap: anywhere;
+      }
+
+      .items-table .field {
+        font-size: 8pt;
+        color: #555;
+      }
+
       .items-table tbody tr.empty-row td {
         height: 100%;
         border-left: 1px solid #999;
@@ -366,6 +375,9 @@
             {{#service_period}}
             <div>{{labels.service_period}}{{labels.colon}} {{service_period.start}} {{service_period.until}}</div>
             {{/service_period}}
+            {{#custom_fields}}
+            <div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>
+            {{/custom_fields}}
             {{#customer.tax_id}}<div>{{labels.customer_tax_id_full}}{{labels.colon}} {{customer.tax_id}}</div>{{/customer.tax_id}}
           </div>
         </div>
@@ -397,6 +409,7 @@
             {{#customer.country_name}}<p>{{customer.country_name}}</p>{{/customer.country_name}}{{^customer.country_name}}{{#customer.country}}<p>{{customer.country}}</p>{{/customer.country}}{{/customer.country_name}}
             {{#customer.phone}}<p class="phone">{{labels.phone}}{{labels.colon}} {{customer.phone}}</p>{{/customer.phone}}
             {{#customer.email}}<p>{{customer.email}}</p>{{/customer.email}}
+            {{#customer.custom_fields}}<p class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</p>{{/customer.custom_fields}}
           </div>
         </div>
       </div>
@@ -434,7 +447,7 @@
           {{/is_subtotal}}
           {{#is_item}}
           <tr>
-            <td class="description">{{{description_html}}}</td>
+            <td class="description">{{{description_html}}}{{#custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}</td>
             <td class="center">{{tax_label}}</td>
             <td class="num">{{formatted_unit_price}}</td>
             <td class="num">{{quantity}}</td>
