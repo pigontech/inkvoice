@@ -797,14 +797,17 @@ publicRoutes.get(
 
 // --- Messages about an invoice ---
 
-/** The portal customer's own invoice, or the answer to send instead. */
+/** The portal customer's own invoice, as the portal lists it, or the answer to send instead. */
 function portalInvoice(c: Context) {
   const customer = portalCustomer(c.req.param("token") ?? "");
   if (!customer) {
     return c.json({ success: false, error: "Portal link not found or expired" }, 404);
   }
   const owns = getDb()
-    .query("SELECT id FROM invoices WHERE id = ? AND customer_id = ? AND deleted_at IS NULL")
+    .query(
+      `SELECT id FROM invoices
+       WHERE id = ? AND customer_id = ? AND deleted_at IS NULL AND status != 'draft'`,
+    )
     .get(c.req.param("invoiceId") ?? "", customer.id) as { id: string } | null;
   if (!owns) return c.json({ success: false, error: "Invoice not found" }, 404);
   return { customer, invoiceId: owns.id };

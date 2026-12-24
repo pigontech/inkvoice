@@ -197,6 +197,18 @@ describe("a customer writes in the portal", () => {
     expect(saved.json.data.notify_on_customer_message).toBe("false");
   });
 
+  test("not about a draft, which the portal doesn't show", async () => {
+    const { customerId } = sentInvoice();
+    const draft = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-12-01",
+      items: [{ description: "Work", quantity: 1, unit_price: 100 }],
+    });
+    const path = `/public/portal/${customerPortalToken(customerId)}/invoices/${draft.id}/comments`;
+    expect((await call("GET", path)).status).toBe(404);
+    expect((await call("POST", path, { body: "Hello" })).status).toBe(404);
+  });
+
   test("a portal link can only send a few messages in a row", async () => {
     process.env.RATE_LIMIT_ENABLED = "true";
     resetEnvCache();
