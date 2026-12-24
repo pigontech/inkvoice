@@ -498,7 +498,7 @@
           <th>{{labels.description}}</th>
           <th class="r">{{labels.quantity}}</th>
           <th class="r">{{labels.unit_price}}</th>
-          <th class="r">{{labels.tax}}</th>
+          {{#labels.tax}}<th class="r">{{labels.tax}}</th>{{/labels.tax}}
           <th class="r">{{labels.line_total}}</th>
         </tr>
       </thead>
@@ -506,12 +506,12 @@
         {{#lines}}
         {{#is_heading}}
         <tr class="group-header">
-          <td colspan="5">{{{description_html}}}</td>
+          <td colspan="{{#labels.tax}}5{{/labels.tax}}{{^labels.tax}}4{{/labels.tax}}">{{{description_html}}}</td>
         </tr>
         {{/is_heading}}
         {{#is_text}}
         <tr class="line-text">
-          <td colspan="5">{{{description_html}}}</td>
+          <td colspan="{{#labels.tax}}5{{/labels.tax}}{{^labels.tax}}4{{/labels.tax}}">{{{description_html}}}</td>
         </tr>
         {{/is_text}}
         {{#is_subtotal}}
@@ -519,7 +519,7 @@
           <td class="item-desc">{{{description_html}}}</td>
           <td class="r"></td>
           <td class="r"></td>
-          <td class="r"></td>
+          {{#labels.tax}}<td class="r"></td>{{/labels.tax}}
           <td class="r">{{formatted_line_total}}</td>
         </tr>
         {{/is_subtotal}}
@@ -528,7 +528,7 @@
           <td class="item-desc">{{{description_html}}}{{#option_label}}<div class="field">{{option_label}}</div>{{/option_label}}{{#custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}</td>
           <td class="r">{{formatted_quantity}} {{unit}}</td>
           <td class="r">{{formatted_unit_price}}</td>
-          <td class="r">{{tax_label}}</td>
+          {{#labels.tax}}<td class="r">{{tax_label}}</td>{{/labels.tax}}
           <td class="r">{{formatted_line_total}}</td>
         </tr>
         {{/is_item}}

@@ -429,7 +429,7 @@
         <thead>
           <tr>
             <th class="description">{{labels.description}}</th>
-            <th class="center">{{labels.tax}}</th>
+            {{#labels.tax}}<th class="center">{{labels.tax}}</th>{{/labels.tax}}
             <th class="num">{{labels.unit_price_net}}</th>
             <th class="num">{{labels.quantity}}</th>
             <th class="center">{{labels.unit}}</th>
@@ -440,24 +440,24 @@
           {{#lines}}
           {{#is_heading}}
           <tr class="group-header">
-            <td colspan="6">{{{description_html}}}</td>
+            <td colspan="{{#labels.tax}}6{{/labels.tax}}{{^labels.tax}}5{{/labels.tax}}">{{{description_html}}}</td>
           </tr>
           {{/is_heading}}
           {{#is_text}}
           <tr class="line-text">
-            <td colspan="6">{{{description_html}}}</td>
+            <td colspan="{{#labels.tax}}6{{/labels.tax}}{{^labels.tax}}5{{/labels.tax}}">{{{description_html}}}</td>
           </tr>
           {{/is_text}}
           {{#is_subtotal}}
           <tr class="group-subtotal">
-            <td colspan="5" class="description">{{{description_html}}}</td>
+            <td colspan="{{#labels.tax}}5{{/labels.tax}}{{^labels.tax}}4{{/labels.tax}}" class="description">{{{description_html}}}</td>
             <td class="num">{{formatted_line_total}}</td>
           </tr>
           {{/is_subtotal}}
           {{#is_item}}
           <tr{{#is_left_out}} class="left-out"{{/is_left_out}}>
             <td class="description">{{{description_html}}}{{#option_label}}<div class="field">{{option_label}}</div>{{/option_label}}{{#custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}</td>
-            <td class="center">{{tax_label}}</td>
+            {{#labels.tax}}<td class="center">{{tax_label}}</td>{{/labels.tax}}
             <td class="num">{{formatted_unit_price}}</td>
             <td class="num">{{formatted_quantity}}</td>
             <td class="center">{{unit}}</td>
@@ -472,7 +472,7 @@
             <td>&nbsp;</td>
             <td>&nbsp;</td>
             <td>&nbsp;</td>
-            <td>&nbsp;</td>
+            {{#labels.tax}}<td>&nbsp;</td>{{/labels.tax}}
           </tr>
           {{/merged_drafts}}
         </tbody>

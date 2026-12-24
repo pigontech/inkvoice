@@ -738,6 +738,40 @@ describe("the paper", () => {
     expect(text(renderQuoteHtml(quote.id)!)).toMatch(/17[.,]5\s?%/);
   });
 
+  test("the table of the lines has no empty column where the tax would be", () => {
+    const items: NewLine[] = [
+      { kind: "heading", description: "Design" },
+      line("Website", 400),
+      { kind: "text", description: "Two rounds" },
+      { kind: "subtotal", description: "Sum" },
+    ] as NewLine[];
+    /** How many columns each row of the lines fills. */
+    const columns = (html: string) =>
+      [
+        .../<table[^>]*>(?:(?!<table).)*?Website.*?<\/table>/s
+          .exec(html)![0]
+          .matchAll(/<tr.*?<\/tr>/gs),
+      ].map(([row]) =>
+        [...row.matchAll(/<t[dh][^>]*?(?:colspan="(\d+)"[^>]*)?>/g)].reduce(
+          (sum, [, span]) => sum + Number(span ?? 1),
+          0,
+        ),
+      );
+    for (const { template } of papers().filter(({ locale }) => locale === "en")) {
+      const { id } = newProforma({ template_id: template.id, items });
+      updateSettings({ company_country: "FR" });
+      const all = columns(renderQuoteHtml(id)!);
+      updateSettings({ company_country: "DE" });
+      const fewer = columns(renderQuoteHtml(id)!);
+      expect(all.length).toBeGreaterThan(4);
+      expect(new Set(all).size).toBe(1);
+      expect(new Set(fewer).size).toBe(1);
+      // Minimal prints the rate below the description, so it has no such column.
+      const { name } = template;
+      expect([name, all[0] - fewer[0]]).toEqual([name, name === "Minimal" ? 0 : 1]);
+    }
+  });
+
   test("without tax there is nothing to say about it", () => {
     updateSettings({ company_country: "DE" });
     const { id } = newProforma({ items: [line("Website", 1000, { tax_rate: 0 })] });
