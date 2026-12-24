@@ -170,15 +170,19 @@ one only for something the customer has ordered.
 
 ### When the money arrives
 
-Turn the pro forma into an invoice right away: **Convert to invoice** makes one draft invoice for the full
+Turn the pro forma into an invoice: **Convert to invoice** makes one draft invoice for the full
 total. The quote it was made from counts as converted too, so the same work is not billed twice.
-**Mark sent** gives the invoice its number. Record the payment with the day it came, and then send the
-invoice with **Send** under **More actions**. If you deliver later, enter the expected service date or
-period.
 
-In the EU, the UK and Switzerland tax is usually due as soon as you are paid, also when you deliver later,
-and a business customer in the EU or the UK needs an invoice for the payment, in some countries by the
-middle of the next month.
+Complete the draft before you choose **Mark sent**, because an invoice can't be edited after that. Your
+default notes are not in it, so add what has to be there, such as the sentence of a small business that
+charges no tax. If you deliver later, enter the expected service date or period. **Mark sent** gives the
+invoice its number. Record the payment with the day it came, and then send the invoice with **Send** under
+**More actions**, so that it shows the payment.
+
+In the EU, the UK and Switzerland do that right away. Tax is usually due there as soon as you are paid,
+also when you deliver later, and a business customer in the EU or the UK needs an invoice for the payment,
+in some countries by the middle of the next month. Elsewhere, ask your accountant when to make the
+invoice: in Türkiye, for example, an invoice before the delivery makes the VAT due.
 
 Paying online with Stripe or PayPal comes with the invoice: a pro forma invoice has only your bank details.
 Once the invoice has gone out, the page behind the link of the pro forma says so. If you delete the invoice
