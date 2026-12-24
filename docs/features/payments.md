@@ -24,7 +24,7 @@ From the Stripe Dashboard, go to **Developers > API Keys** and copy:
 Create a webhook endpoint in the Stripe Dashboard:
 
 - **URL**: `https://your-domain.com/api/v1/webhooks/stripe`
-- **Events**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.succeeded` and `payment_intent.payment_failed` (the last four are needed for SEPA Direct Debit, which settles days later)
+- **Events**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.succeeded` and `payment_intent.payment_failed` (the last four are needed for SEPA Direct Debit, which settles days later, and `payment_intent.succeeded` also for a [card fee](#card-fee))
 - Copy the **Signing secret** (`whsec_...`)
 
 ### 4. Set Environment Variables
@@ -62,7 +62,7 @@ PAYPAL_ENV=live   # or "sandbox" (default) for testing
 
 1. You publish an invoice and share the link with your customer
 2. The customer opens the link and clicks **Pay now** (choosing a gateway if more than one is enabled)
-3. They're redirected to Stripe Checkout or PayPal to complete payment
+3. They're redirected to Stripe Checkout or PayPal to complete payment. With a [card fee](#card-fee) they enter the card on the invoice page
 4. On successful payment, the gateway's webhook marks the invoice as paid automatically
 5. Both you and the customer see the updated status
 
@@ -75,7 +75,7 @@ Customer opens invoice link
   → Customer completes payment on the gateway
   → Gateway sends webhook to Inkvoice
   → Invoice marked as paid
-  → Customer redirected back to the invoice
+  → Customer sees a thank-you page with a link back to the invoice
 ```
 
 ## Partial Payments
@@ -87,6 +87,61 @@ Online payments through the public invoice link always pay everything that is st
 While an invoice offers an [early payment discount](./invoices.md#early-payment-discount-skonto), Stripe and PayPal take the reduced amount. The invoice link and the customer portal show both amounts and the last day.
 
 The amount is fixed when the customer starts to pay. A payment started on the last day settles the invoice also when the gateway confirms it later, such as a SEPA debit. If something else was paid in the meantime, the discount is never more than what is still open.
+
+## Card Fee
+
+Businesses in the United States, Canada and New Zealand can pass on what card payments cost them. The fee comes on top when a customer pays an invoice by card on its page. It is off until you switch it on under **Settings → Payments → Card fee**, and works with Stripe only.
+
+::: warning
+Inkvoice applies the limits we knew on 24 December 2026. Laws and card network rules change, and they can differ for your business. This is not legal or tax advice. Check the rules where you and your customers are before you switch the fee on. You are responsible for the fee you charge.
+
+In the United States and Canada, write to Stripe and to Mastercard at least 30 days before you charge the first fee. Never charge more than card payments cost you. If you or your customers are in Oklahoma, also show the fee on the home page of your website.
+:::
+
+### Where and how much
+
+Your place and the customer's place both count, and the stricter one wins.
+
+| Place | Highest fee | Cards |
+|---|---|---|
+| United States | 3% | Credit cards |
+| Colorado, Oklahoma | 2% | Credit cards |
+| California, Connecticut, Florida, Maine, Massachusetts, Texas, Puerto Rico and the other US territories | No fee | |
+| Canada | 2.4% | Credit cards |
+| Quebec | No fee | |
+| New Zealand | 4% | All cards, when you and the customer are both there |
+| Everywhere else | No fee | |
+
+A customer without a country, or without a state or province in the United States and Canada, pays no fee, so fill in their addresses. Stripe also knows limits for a single card and can lower the fee or say that there is none.
+
+### Setting it up
+
+1. Set `STRIPE_PUBLISHABLE_KEY` next to the other two [Stripe variables](/guide/configuration#stripe), and let your webhook send `payment_intent.succeeded`. The settings say when either is missing.
+2. Fill in the name, the country and the state of your business under **Settings → Business**. In New Zealand, customers also need a way to pay without the fee, such as your bank details.
+3. Switch on **Charge a card fee**, enter the percent, tick the box that you have checked the rules, and save. Inkvoice keeps who confirmed it and when. A higher percent or a move to another country has to be confirmed again. After such a move the fee stops until then.
+
+### What the customer sees
+
+The page of the invoice names the fee and the total by card above the **Pay by card** button. The customer enters the card there, in a form that comes from Stripe, so card numbers never reach your server. Then a summary shows the invoice amount, the fee and the total, or that this card has no fee. Only the next click pays.
+
+When the form can't open, for example because a browser blocks it, the customer goes to Stripe's own page and pays without a fee. No fee is charged either:
+
+- on invoices in euros that offer [SEPA Direct Debit](#sepa-direct-debit)
+- for saved cards that [Auto-bill](#saved-cards-and-auto-billing) charges
+- with PayPal
+
+While an invoice has a fee, its page doesn't offer to save the card.
+
+### In your books
+
+The fee is never part of the invoice, its total or its tax. The payment is recorded with the amount of the invoice, and the fee stands under it in the payment history. The thank-you page, the page of the paid invoice and the [payment confirmation](#payment-confirmations) show the customer both.
+
+- **Profit and loss** has the card fees in a column of their own and counts them in the net income, not in the revenue. What Stripe charges you is an expense that you enter yourself.
+- **Tax summary** does not include them. In New Zealand a note under it names their total: if what you sell has GST, the fee normally includes GST too, so add 3/23 of it to your GST return. In some US states, such as California and New York, the fee is taxed when the sale is taxed. The CRA says that a credit card fee has no GST/HST if it is shown and charged separately, as Inkvoice does. Ask your tax adviser, in Canada also about provincial sales tax.
+
+### Refunds
+
+When you give money back, give back the same share of the fee. A credit note for an invoice with a fee says how much that is, also in the **Mark as refunded** dialog. Inkvoice sends no money itself: refund both in Stripe.
 
 ## One Payment for Several Invoices
 

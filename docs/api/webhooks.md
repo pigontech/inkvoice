@@ -48,6 +48,7 @@ X-Inkvoice-Signature: sha256=5b0f8c7d...
     "method": "bank_transfer",
     "payment_date": "2026-12-05",
     "payment_group_id": null,
+    "surcharge_amount": 0,
     "customer_name": "Ada Ltd",
     "action": "payment.received"
   },
@@ -64,6 +65,9 @@ know.
 When [one payment covers several invoices](/api/invoices#record-one-payment-for-several-invoices),
 there is one `payment.received` per invoice, each with its share in `amount`, and all of them have
 the same `payment_group_id`. It is `null` for any other payment.
+
+`surcharge_amount` is the [card fee](/features/payments#card-fee) that the customer paid on top of
+`amount`, and `0` without one.
 
 **Send test** posts a `webhook.test` event, even while the webhook is off.
 

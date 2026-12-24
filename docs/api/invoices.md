@@ -1057,6 +1057,10 @@ error `interrupted` was being sent when the server stopped, so it may have arriv
 `cash_discount` is the early-payment discount that the payment took, in the invoice's currency, and
 `0` for most.
 
+`surcharge_amount` is the [card fee](../features/payments.md#card-fee) that the customer paid on top,
+in the invoice's currency, and `0` without one. It is not part of `amount`. `surcharge_cards` says which
+cards had it then, `credit` or `all`, and is `null` without a fee.
+
 ## Send Payment Confirmation
 
 ```

@@ -450,6 +450,8 @@ The same tokens, with `quote_number` for `invoice_number` and `valid_until` (pre
 | `amount_paid`          | This payment, as a pre-formatted currency string.                    |
 | `payment_date`         | Pre-formatted.                                                       |
 | `payment_method`       | In the email's language, such as "Bank transfer". Empty for "Other". |
+| `card_fee`             | The [card fee](./features/payments.md#card-fee) paid on top, pre-formatted. Empty without one. |
+| `card_total`           | `amount_paid` and `card_fee` together, pre-formatted. Empty without a fee. |
 | `amount_due`           | What is still open, as a pre-formatted currency string.              |
 | `total`                | The invoice total, as a pre-formatted currency string.               |
 | `currency`             |                                                                      |

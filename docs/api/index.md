@@ -88,6 +88,7 @@ These endpoints do not require authentication:
 | `GET` | `/api/v1/public/config` | Instance facts the login page needs (demo mode, demo credentials, color theme) |
 | `GET` | `/api/v1/public/invoices/:shareToken` | View shared invoice |
 | `POST` | `/api/v1/public/invoices/:shareToken/pay` | Initiate online payment (Stripe or PayPal). A refusal has `code` `NOTHING_DUE`, `PAYMENT_PROCESSING` or `PAYMENT_UNAVAILABLE` |
+| `POST` | `/api/v1/public/invoices/:shareToken/card/prepare`, `/card/confirm`, `/card/finish` | The steps of a card payment with a [card fee](/features/payments#card-fee), for the form on the invoice page |
 | `GET` | `/api/v1/public/invoices/:shareToken/preview` | Invoice PDF preview |
 | `GET` | `/api/v1/public/quotes/:shareToken` | View shared quote |
 | `GET` | `/api/v1/public/quotes/:shareToken/preview` | Quote PDF preview |

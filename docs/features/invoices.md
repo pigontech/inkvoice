@@ -250,7 +250,8 @@ it goes:
 
 - **Used on another invoice**: record a payment there with the method **Credit**.
 - **Paid back**: send the money, then open the credit note and click **Mark as refunded**. The dialog
-  names the amount and asks for the day and the method. Inkvoice sends no money itself.
+  names the amount and asks for the day and the method. Inkvoice sends no money itself. If the customer
+  paid a [card fee](/features/payments#refunds), it also says how much of the fee to give back.
 
 The amount is what the customer can still get for this credit note: its total, but not more than
 what the invoice was paid too much, nor than the credit the customer has left. An

@@ -121,7 +121,7 @@ payments are confirmed server-side via webhooks.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `STRIPE_SECRET_KEY` | — | Stripe secret key (`sk_...`) |
-| `STRIPE_PUBLISHABLE_KEY` | — | Stripe publishable key (`pk_...`) |
+| `STRIPE_PUBLISHABLE_KEY` | — | Stripe publishable key (`pk_...`), needed only for a [card fee](/features/payments#card-fee) |
 | `STRIPE_WEBHOOK_SECRET` | — | Stripe webhook signing secret (`whsec_...`) — required |
 
 ### PayPal

@@ -204,6 +204,46 @@ it creates.
 | `payment_confirmation_enabled` | `"true"` to email customers a [payment confirmation](../features/payments.md#payment-confirmations) when a payment arrives, or `"false"`. Off when never saved. Anything else is rejected with `400`. |
 | `payment_email_subject`, `payment_email_body` | Your own text for it, see [template variables](../TEMPLATE_VARIABLES.md#payment-confirmation-email-sent-when-a-payment-arrives). Empty for the built-in one. |
 
+### Card fee
+
+Passes on the cost of card payments, see [Card Fee](../features/payments.md#card-fee).
+
+| Setting | Value |
+|---------|-------|
+| `card_fee_enabled` | `"true"` or `"false"`. Off when never saved. |
+| `card_fee_percent` | The percent, such as `"2.9"`, up to the limit where your business is |
+| `card_fee_confirm` | `"true"` to confirm that the fee is allowed and costs no more than card payments cost you. Needed to switch the fee on, to raise it, and after a move to another country. It is not stored: `card_fee_confirmed_at`, `card_fee_confirmed_by` and `card_fee_confirmed_country` report who did it, when and where, and are ignored in a request. |
+
+A fee that can't be saved is refused with `400` and a `code`: `CARD_FEE_UNAVAILABLE` (not allowed where
+the business is, no company name, or no `STRIPE_PUBLISHABLE_KEY`), `CARD_FEE_PERCENT` (with the
+highest percent in `data.limit`) or `CARD_FEE_CONFIRM`.
+
+```
+GET /api/v1/settings/card-fee
+```
+
+Says what is possible for your business, or for the place in `country` and `state` of the query:
+
+```json
+{
+  "success": true,
+  "data": {
+    "has_key": true,
+    "limit": 3,
+    "problem": null,
+    "free_way": true,
+    "webhooks_checked": true,
+    "missing_events": []
+  }
+}
+```
+
+`limit` is the highest percent, or `null` when there is no fee, with the reason in `problem`:
+`country`, `state` or `state_missing`. `company_name` there means that the name of the business is missing.
+`has_key` says whether `STRIPE_PUBLISHABLE_KEY` is set, `free_way` whether customers can see another way
+to pay, and `missing_events` which events your Stripe webhook doesn't send, as far as it could be
+checked (`webhooks_checked`).
+
 ### Email templates
 
 `invoice_email_subject`, `invoice_email_body`, `quote_email_subject`, `quote_email_body`,
