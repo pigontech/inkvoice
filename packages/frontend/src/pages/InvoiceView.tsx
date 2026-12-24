@@ -291,7 +291,7 @@ export default function InvoiceView({ onBack }: Props) {
     confirmation.reset();
     setConfirmAction({
       type: "mark-paid",
-      title: t("invoices.mark_paid"),
+      title: words("mark_paid"),
       description: words("confirm_mark_paid"),
     });
   };
@@ -557,7 +557,7 @@ export default function InvoiceView({ onBack }: Props) {
                   </Button>
                 ) : (
                   <Button size="sm" onClick={handleMarkPaid}>
-                    <CheckCircle className="h-4 w-4 mr-1" /> {t("invoices.mark_paid")}
+                    <CheckCircle className="h-4 w-4 mr-1" /> {words("mark_paid")}
                   </Button>
                 ))}
               {invoice.status === "paid" && can("invoices", "update") && (

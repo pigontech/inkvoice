@@ -396,7 +396,8 @@
     "confirm_mark_complete": "¿Marcar esta factura como completada? Las facturas completadas son de solo lectura y se archivan.",
     "on_credit_note": {
       "confirm_mark_sent": "¿Marcar esta nota de crédito como enviada?",
-      "confirm_mark_paid": "¿Marcar esta nota de crédito como reembolsada?",
+      "mark_paid": "Marcar como pagada",
+      "confirm_mark_paid": "Por esta nota de crédito no se devuelve dinero al cliente. ¿Marcarla como pagada?",
       "void_invoice": "Anular nota de crédito",
       "confirm_void": "¿Seguro que desea anular esta nota de crédito? Esta acción no se puede deshacer.",
       "delete_invoice": "Eliminar nota de crédito",

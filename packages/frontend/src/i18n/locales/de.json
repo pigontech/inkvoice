@@ -396,7 +396,8 @@
     "confirm_mark_complete": "Diese Rechnung als abgeschlossen markieren? Abgeschlossene Rechnungen sind schreibgeschützt und werden archiviert.",
     "on_credit_note": {
       "confirm_mark_sent": "Diese Gutschrift als versendet markieren?",
-      "confirm_mark_paid": "Diese Gutschrift als erstattet markieren?",
+      "mark_paid": "Als bezahlt markieren",
+      "confirm_mark_paid": "Für diese Gutschrift geht kein Geld an den Kunden zurück. Als bezahlt markieren?",
       "void_invoice": "Gutschrift stornieren",
       "confirm_void": "Möchten Sie diese Gutschrift wirklich stornieren? Diese Aktion kann nicht rückgängig gemacht werden.",
       "delete_invoice": "Gutschrift löschen",

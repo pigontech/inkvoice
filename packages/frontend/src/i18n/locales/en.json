@@ -396,7 +396,8 @@
     "confirm_mark_complete": "Mark this invoice as complete? Complete invoices are read-only and archived.",
     "on_credit_note": {
       "confirm_mark_sent": "Mark this credit note as sent?",
-      "confirm_mark_paid": "Mark this credit note as refunded?",
+      "mark_paid": "Mark paid",
+      "confirm_mark_paid": "No money goes back to the customer for this credit note. Mark it as paid?",
       "void_invoice": "Void credit note",
       "confirm_void": "Are you sure you want to void this credit note? This action cannot be undone.",
       "delete_invoice": "Delete credit note",

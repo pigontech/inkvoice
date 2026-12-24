@@ -396,7 +396,8 @@
     "confirm_mark_complete": "Marquer cette facture comme terminée ? Les factures terminées sont en lecture seule et archivées.",
     "on_credit_note": {
       "confirm_mark_sent": "Marquer cet avoir comme envoyé ?",
-      "confirm_mark_paid": "Marquer cet avoir comme remboursé ?",
+      "mark_paid": "Marquer comme payé",
+      "confirm_mark_paid": "Aucun montant n'est rendu au client pour cet avoir. Le marquer comme payé ?",
       "void_invoice": "Annuler l'avoir",
       "confirm_void": "Voulez-vous vraiment annuler cet avoir ? Cette action est irréversible.",
       "delete_invoice": "Supprimer l'avoir",
