@@ -14,7 +14,11 @@ import { toast } from "sonner";
 import { ApiError, api, type InvoiceCounts, type InvoiceStatus } from "@/api/client";
 import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
 import { InvoiceNumber } from "@/components/invoices/InvoiceNumber";
-import { InvoiceAmount, InvoiceStatusCell } from "@/components/invoices/InvoiceStatus";
+import {
+  InvoiceAmount,
+  InvoiceOpenAmount,
+  InvoiceStatusCell,
+} from "@/components/invoices/InvoiceStatus";
 import { BatchActionToolbar } from "@/components/shared/BatchActionToolbar";
 import {
   ColumnVisibilityMenu,
@@ -853,6 +857,7 @@ export default function Invoices() {
                         currency={inv.currency}
                         baseCurrency={baseCurrency}
                       />
+                      <InvoiceOpenAmount invoice={inv} />
                       <div className="mt-1 flex justify-end sm:hidden">
                         <InvoiceStatusCell invoice={inv} daysClassName="hidden" />
                       </div>

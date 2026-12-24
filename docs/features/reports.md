@@ -66,7 +66,7 @@ The lines of a credit note come off when it counts on the dashboard, see below.
 
 Shows how much you invoiced in each currency and what that is in the reporting currency, see [Several currencies](#several-currencies).
 
-When invoices of the period have no rate, a line above the table says how many count 1:1. **Set a rate** gives all of them the same one. For rates that differ by month, choose a month as the period and repeat.
+When invoices of the period have no rate, a line above the table says how many count 1:1. **Set a rate** gives all of them the same one. For rates that differ by month, choose a month as the period and repeat. The dashboard has such a line too, about the invoices of all time, with a link to this report.
 
 ## Several Currencies
 

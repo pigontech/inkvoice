@@ -30,6 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { niceTicks } from "@/lib/chart-ticks";
 import { formatApiError } from "@/lib/format-api-error";
@@ -53,6 +54,8 @@ interface Trends {
 
 interface DashboardStats {
   base_currency: string;
+  /** Invoices in another currency that count 1:1, because they have no rate. */
+  unrated_invoices: { count: number; since: string | null };
   total_revenue: number;
   total_outstanding: number;
   total_overdue: number;
@@ -251,6 +254,7 @@ function SkeletonRows({ cols }: { cols: string[] }) {
 
 export default function Dashboard() {
   const { t } = useTranslation();
+  const plural = usePlural();
   const can = useCan();
   const canCreateInvoice = can("invoices", "create");
   // Net income needs expenses; knowing it up front keeps the strip's layout while it loads.
@@ -474,6 +478,18 @@ export default function Dashboard() {
           <PageLinkAction to="/invoices/new" icon={Plus} label={t("invoices.new_invoice")} />
         )}
       </PageHeader>
+
+      {!!stats?.unrated_invoices.count && (
+        <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+          {plural("dashboard.unrated", stats.unrated_invoices.count)}{" "}
+          <Link
+            to={`/reports/currency-breakdown?from=${stats.unrated_invoices.since ?? ""}`}
+            className="font-medium underline underline-offset-2"
+          >
+            {t("reports.set_rate")}
+          </Link>
+        </p>
+      )}
 
       {/* Stat strip */}
       <div className="@container">

@@ -533,6 +533,17 @@ export function issuedInvoices(period: DateRangeParams): { where: string; params
 /** An invoice in another currency counts 1:1 until someone gives it a rate. */
 export const UNRATED = "COALESCE(exchange_rate, 1) = 1";
 
+/** How many issued invoices count 1:1 for want of a rate, and the date of the first of them. */
+export function unratedInvoices(): { count: number; since: string | null } {
+  const { where } = issuedInvoices({});
+  return getDb()
+    .query(
+      `SELECT COUNT(*) as count, MIN(issue_date) as since FROM invoices
+       ${where} AND COALESCE(currency, 'USD') <> ? COLLATE NOCASE AND ${UNRATED}`,
+    )
+    .get(getBaseCurrency()) as { count: number; since: string | null };
+}
+
 /**
  * Exposure across currencies: issued (non-draft, non-voided) invoices grouped
  * by their own currency, with both the native total and its base-currency

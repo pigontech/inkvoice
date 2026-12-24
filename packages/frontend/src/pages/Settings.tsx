@@ -2167,6 +2167,7 @@ export default function Settings() {
                       </NativeSelect>
                     </FormField>
                   </div>
+                  <p className="text-xs text-muted-foreground">{t("settings.late_fees_hint")}</p>
                 </>
               )}
             </CardContent>

@@ -3,6 +3,7 @@ import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { getLatestPeppolStatuses } from "./invoice.service";
 import { KEPT_TOTAL, OPEN_AMOUNT, SETTLED } from "./open-amount";
+import { unratedInvoices } from "./report.service";
 
 /** YYYY-MM keys for the trailing 12 months ending at the current month. */
 function trailingMonthKeys(): string[] {
@@ -158,6 +159,7 @@ export function getStats() {
 
   return {
     base_currency: baseCurrency,
+    unrated_invoices: unratedInvoices(),
     total_revenue: revenue.total,
     total_outstanding: outstanding.total,
     total_overdue: overdue.total,

@@ -238,7 +238,9 @@
     "previous_year": "Año anterior",
     "no_previous_year": "Sin ingresos el año anterior",
     "this_year": "Este año",
-    "share_of_revenue": "Parte de los ingresos"
+    "share_of_revenue": "Parte de los ingresos",
+    "unrated_one": "{{count}} factura en otra moneda no tiene tipo de cambio y aquí cuenta 1:1.",
+    "unrated_other": "{{count}} facturas en otra moneda no tienen tipo de cambio y aquí cuentan 1:1."
   },
   "invoices": {
     "title": "Facturas",
@@ -1462,6 +1464,7 @@
     "fee_frequency": "Frecuencia",
     "fee_once": "Único",
     "fee_monthly": "Mensual",
+    "late_fees_hint": "El porcentaje se calcula sobre el total de la factura menos sus notas de crédito. Los pagos no lo reducen. El recargo se añade en la hora siguiente al período de gracia.",
     "suggested_colors": "Colores sugeridos del logotipo",
     "accent_color_set": "Color de acento actualizado",
     "date_format": "Formato de fecha",
@@ -2035,7 +2038,7 @@
     "audience_viewed": "Solo si el cliente ha abierto la factura",
     "audience_not_viewed_short": "no abierta",
     "audience_viewed_short": "abierta",
-    "description": "Correos que se envían solos: antes o después del vencimiento de una factura y sobre presupuestos sin responder.",
+    "description": "Correos que se envían solos: antes o después del vencimiento de una factura y sobre presupuestos sin responder. Inkvoice lo comprueba cada hora, así que un recordatorio sale una sola vez, temprano en su día (UTC).",
     "viewed_date_token": "primera apertura"
   },
   "notifications": {

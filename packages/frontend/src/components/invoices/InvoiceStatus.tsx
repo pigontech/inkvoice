@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useTranslation } from "@/i18n";
+import { portalBalance } from "@/lib/portal-payment";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 /** Whole days an overdue invoice is past its due date; 0 for any other invoice. */
@@ -58,6 +59,22 @@ export function InvoiceStatusCell({
         </span>
       )}
     </div>
+  );
+}
+
+/** What is open on an invoice, under its total, where that isn't all of it or nothing. */
+export function InvoiceOpenAmount({
+  invoice,
+}: {
+  invoice: { status: string; total: number; open_amount: number; currency: string };
+}) {
+  const { t } = useTranslation();
+  const open = portalBalance(invoice);
+  if (!open || open === invoice.total) return null;
+  return (
+    <span className="block text-xs font-normal text-muted-foreground">
+      {t("record_payment.balance_due", { amount: formatCurrency(open, invoice.currency) })}
+    </span>
   );
 }
 

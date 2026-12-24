@@ -83,6 +83,26 @@ function pay(invoiceId: string, amount: number): void {
 }
 
 describe("dashboard stat strip", () => {
+  test("unrated_invoices are the issued ones in another currency that count 1:1", () => {
+    const customer = createCustomer({ name: "Abroad Co" });
+    const before = getStats().unrated_invoices.count;
+    const foreign = (rate: number | undefined, issue: string) =>
+      createInvoice({
+        customer_id: customer.id,
+        currency: "CHF",
+        exchange_rate: rate,
+        issue_date: issue,
+        items: [{ description: "Work", quantity: 1, unit_price: 100 }],
+      }).id;
+    foreign(1, "2001-01-02"); // a draft is in no sum
+    markSent(foreign(1.1, "2001-02-03"));
+    sent(customer.id, 100, { issue: "2001-03-04" });
+    expect(getStats().unrated_invoices.count).toBe(before);
+
+    markSent(foreign(1, "2001-04-05"));
+    expect(getStats().unrated_invoices).toEqual({ count: before + 1, since: "2001-04-05" });
+  });
+
   test("total_overdue is what is still due on unpaid invoices past their due date", () => {
     const before = getStats().total_overdue;
     const customer = createCustomer({ name: "Overdue Co" });

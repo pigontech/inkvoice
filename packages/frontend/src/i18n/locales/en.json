@@ -238,7 +238,9 @@
     "previous_year": "Previous year",
     "no_previous_year": "No revenue in the previous year",
     "this_year": "This year",
-    "share_of_revenue": "Share of revenue"
+    "share_of_revenue": "Share of revenue",
+    "unrated_one": "{{count}} invoice in another currency has no exchange rate and counts 1:1 here.",
+    "unrated_other": "{{count}} invoices in another currency have no exchange rate and count 1:1 here."
   },
   "invoices": {
     "title": "Invoices",
@@ -1462,6 +1464,7 @@
     "fee_frequency": "Frequency",
     "fee_once": "One-time",
     "fee_monthly": "Monthly",
+    "late_fees_hint": "A percentage is taken from the invoice total less its credit notes. Payments do not lower it. The fee is added within an hour after the grace period.",
     "suggested_colors": "Suggested colors from logo",
     "accent_color_set": "Accent color updated",
     "date_format": "Date format",
@@ -2035,7 +2038,7 @@
     "audience_viewed": "Only if the client has opened the invoice",
     "audience_not_viewed_short": "not opened",
     "audience_viewed_short": "opened",
-    "description": "Emails that go out on their own: about invoices before or after they fall due, and about quotes nobody has answered yet.",
+    "description": "Emails that go out on their own: about invoices before or after they fall due, and about quotes nobody has answered yet. Inkvoice looks every hour, so a reminder goes out once, early on its day (UTC).",
     "viewed_date_token": "first opened"
   },
   "notifications": {

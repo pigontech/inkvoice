@@ -238,7 +238,9 @@
     "previous_year": "Önceki yıl",
     "no_previous_year": "Önceki yıl gelir yok",
     "this_year": "Bu yıl",
-    "share_of_revenue": "Gelir payı"
+    "share_of_revenue": "Gelir payı",
+    "unrated_one": "Başka para birimindeki {{count}} faturanın döviz kuru yok ve burada 1:1 sayılıyor.",
+    "unrated_other": "Başka para birimindeki {{count}} faturanın döviz kuru yok ve burada 1:1 sayılıyor."
   },
   "invoices": {
     "title": "Faturalar",
@@ -1462,6 +1464,7 @@
     "fee_frequency": "Sıklık",
     "fee_once": "Tek seferlik",
     "fee_monthly": "Aylık",
+    "late_fees_hint": "Yüzde, fatura toplamından alacak dekontları düşüldükten sonra hesaplanır. Ödemeler bu tutarı azaltmaz. Ücret, ödemesiz dönem bittikten sonraki bir saat içinde eklenir.",
     "suggested_colors": "Logodan önerilen renkler",
     "accent_color_set": "Vurgu rengi güncellendi",
     "date_format": "Tarih formatı",
@@ -2035,7 +2038,7 @@
     "audience_viewed": "Yalnızca müşteri faturayı açtıysa",
     "audience_not_viewed_short": "açılmadı",
     "audience_viewed_short": "açıldı",
-    "description": "Kendiliğinden gönderilen e-postalar: vadesinden önce veya sonra faturalar için ve yanıt bekleyen teklifler için.",
+    "description": "Kendiliğinden gönderilen e-postalar: vadesinden önce veya sonra faturalar için ve yanıt bekleyen teklifler için. Inkvoice her saat kontrol eder. Bu yüzden hatırlatma bir kez, gününün erken saatlerinde (UTC) gider.",
     "viewed_date_token": "ilk açılış"
   },
   "notifications": {

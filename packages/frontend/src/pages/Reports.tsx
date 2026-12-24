@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -189,7 +189,11 @@ export default function Reports() {
     (s) => s.settings.base_currency || s.settings.currency || "USD",
   );
   const now = new Date();
-  const [dateFrom, setDateFrom] = useState(() => fmtDate(startOfFiscalYear(now, fiscalStartMonth)));
+  // The dashboard links here with the day of the oldest invoice it is about.
+  const from = useSearchParams()[0].get("from");
+  const [dateFrom, setDateFrom] = useState(
+    () => from || fmtDate(startOfFiscalYear(now, fiscalStartMonth)),
+  );
   const [dateTo, setDateTo] = useState(() => fmtDate(now));
   const [monthsAhead, setMonthsAhead] = useState(6);
   const [aeFormat, setAeFormat] = usePersistentState<"xero" | "quickbooks" | "datev">(

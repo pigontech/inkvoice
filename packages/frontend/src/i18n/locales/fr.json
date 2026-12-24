@@ -238,7 +238,9 @@
     "previous_year": "Année précédente",
     "no_previous_year": "Aucun chiffre d'affaires l'année précédente",
     "this_year": "Cette année",
-    "share_of_revenue": "Part du chiffre d'affaires"
+    "share_of_revenue": "Part du chiffre d'affaires",
+    "unrated_one": "{{count}} facture dans une autre devise n'a pas de taux de change et compte ici à 1:1.",
+    "unrated_other": "{{count}} factures dans une autre devise n'ont pas de taux de change et comptent ici à 1:1."
   },
   "invoices": {
     "title": "Factures",
@@ -1462,6 +1464,7 @@
     "fee_frequency": "Fréquence",
     "fee_once": "Unique",
     "fee_monthly": "Mensuelle",
+    "late_fees_hint": "Un pourcentage se calcule sur le total de la facture moins ses avoirs. Les paiements ne le réduisent pas. La pénalité est ajoutée dans l'heure qui suit le délai de grâce.",
     "suggested_colors": "Couleurs suggérées d'après le logo",
     "accent_color_set": "Couleur d'accent mise à jour",
     "date_format": "Format de date",
@@ -2035,7 +2038,7 @@
     "audience_viewed": "Seulement si le client a ouvert la facture",
     "audience_not_viewed_short": "non ouverte",
     "audience_viewed_short": "ouverte",
-    "description": "E-mails envoyés automatiquement : avant ou après l'échéance d'une facture, et pour les devis restés sans réponse.",
+    "description": "E-mails envoyés automatiquement : avant ou après l'échéance d'une facture, et pour les devis restés sans réponse. Inkvoice vérifie toutes les heures : un rappel part donc une seule fois, tôt le jour prévu (UTC).",
     "viewed_date_token": "première ouverture"
   },
   "notifications": {

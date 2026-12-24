@@ -238,7 +238,9 @@
     "previous_year": "Vorjahr",
     "no_previous_year": "Kein Umsatz im Vorjahr",
     "this_year": "Dieses Jahr",
-    "share_of_revenue": "Umsatzanteil"
+    "share_of_revenue": "Umsatzanteil",
+    "unrated_one": "{{count}} Rechnung in einer anderen Währung hat keinen Wechselkurs und zählt hier 1:1.",
+    "unrated_other": "{{count}} Rechnungen in einer anderen Währung haben keinen Wechselkurs und zählen hier 1:1."
   },
   "invoices": {
     "title": "Rechnungen",
@@ -1462,6 +1464,7 @@
     "fee_frequency": "Häufigkeit",
     "fee_once": "Einmalig",
     "fee_monthly": "Monatlich",
+    "late_fees_hint": "Ein Prozentsatz bezieht sich auf den Rechnungsbetrag abzüglich der Gutschriften. Zahlungen verringern ihn nicht. Die Gebühr kommt innerhalb einer Stunde nach der Karenzzeit hinzu.",
     "suggested_colors": "Farbvorschläge aus dem Logo",
     "accent_color_set": "Akzentfarbe aktualisiert",
     "date_format": "Datumsformat",
@@ -2035,7 +2038,7 @@
     "audience_viewed": "Nur wenn der Kunde die Rechnung geöffnet hat",
     "audience_not_viewed_short": "nicht geöffnet",
     "audience_viewed_short": "geöffnet",
-    "description": "E-Mails, die automatisch verschickt werden: vor oder nach der Fälligkeit einer Rechnung und zu Angeboten, die noch nicht beantwortet sind.",
+    "description": "E-Mails, die automatisch verschickt werden: vor oder nach der Fälligkeit einer Rechnung und zu Angeboten, die noch nicht beantwortet sind. Inkvoice prüft das jede Stunde. Eine Erinnerung geht daher einmal raus, früh an ihrem Tag (UTC).",
     "viewed_date_token": "erstmals geöffnet"
   },
   "notifications": {
