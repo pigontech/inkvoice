@@ -106,7 +106,7 @@ Each schedule uses a draft invoice as its template. It shows in the invoice list
 ### Custom fields
 
 ::: info Which version you need
-Since version 0.8.0. Version 0.7 writes all custom fields into the notes.
+Since version 0.9.0. Version 0.7 writes all custom fields into the notes.
 :::
 
 The import makes a [custom field](/features/custom-fields) for each one that customers, invoices and estimates have in Crater, and the preview says how many. Invoices and estimates share their fields in Inkvoice, so "PO number" on both becomes one field. A field you already have with the same name and type is used instead of a new one.

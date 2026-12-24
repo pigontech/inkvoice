@@ -123,8 +123,8 @@ describe("VAT categories", () => {
       ]);
     });
 
-    test("an invoice from before 0.8.0 keeps the words it went out with", () => {
-      const doc = small("Z", { before_0_8: true, notes: "§ 19 UStG" });
+    test("an invoice from before 0.9.0 keeps the words it went out with", () => {
+      const doc = small("Z", { before_0_9: true, notes: "§ 19 UStG" });
       expect(doc.groups[0].exemptionReason).toBe("Kleinunternehmer gemäß § 19 UStG");
       expect(doc.notes).toEqual([
         "§ 19 UStG",
@@ -892,8 +892,8 @@ describe("hybrid PDF", () => {
     const from = runs.indexOf("8.000");
     expect(runs.slice(from, from + 3)).toEqual(["8.000", "0,0125 €", "100,00 €"]);
 
-    // One that went out before 0.8.0 keeps its cents.
-    const old = await buildEinvoicePdf({ data: { ...data, before_0_8: true }, facturXml });
+    // One that went out before 0.9.0 keeps its cents.
+    const old = await buildEinvoicePdf({ data: { ...data, before_0_9: true }, facturXml });
     const oldRuns = (await pdfTextRuns(old.pdfBytes)).map((run) => run.replace(/\s/g, " "));
     expect(oldRuns).toContain("0,01 €");
     expect(oldRuns).not.toContain("0,0125 €");

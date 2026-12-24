@@ -3,7 +3,7 @@
 Inkvoice reads the backup zip that Invoice Ninja 5 makes. It imports your customers, products, invoices, payments, credits, quotes, recurring invoices, expenses and custom fields from it. Before anything is saved it shows what it will add and checks the counts, the invoiced total and the open balance against the backup. If an invoice, quote, recurring invoice or expense would come out with a different total, it lists those rows and imports nothing.
 
 ::: info Which version you need
-Since version 0.8.0. Tested with backups of Invoice Ninja 5.10.55 and 5.14.1. Version 4 made another kind of file, which Inkvoice does not read: update Invoice Ninja to version 5 first, or use the [CSV import](/features/invoices#import-from-another-app).
+Since version 0.9.0. Tested with backups of Invoice Ninja 5.10.55 and 5.14.1. Version 4 made another kind of file, which Inkvoice does not read: update Invoice Ninja to version 5 first, or use the [CSV import](/features/invoices#import-from-another-app).
 :::
 
 ## Before you switch

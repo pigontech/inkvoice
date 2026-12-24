@@ -48,7 +48,7 @@ holds the **Default format** (ZUGFeRD or XRechnung) and the **Kleinunternehmer (
 switch: a Kleinunternehmer's 0 % lines are emitted as VAT category `E` with the exemption
 reason "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer)". The same sentence is
 sent as a note, unless your own notes name § 19 already or nothing on the invoice falls under it, such
-as a service with reverse charge. An invoice from before Inkvoice 0.8.0 keeps the words it went out with.
+as a service with reverse charge. An invoice from before Inkvoice 0.9.0 keeps the words it went out with.
 
 PDFs print the address and bank account from these fields. For an address or account the
 fields can't express (an account without an IBAN, say), type the text to print under **Type the

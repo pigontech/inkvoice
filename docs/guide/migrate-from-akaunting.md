@@ -5,7 +5,7 @@ Akaunting exports customers and invoices as Excel files. The customers come over
 Plan an afternoon, most of it for checking.
 
 ::: info Which versions
-Written for Akaunting 3.3.3, for the self-hosted app and for Akaunting's own cloud. In Inkvoice you need version 0.8.0 or later.
+Written for Akaunting 3.3.3, for the self-hosted app and for Akaunting's own cloud. In Inkvoice you need version 0.9.0 or later.
 :::
 
 ## Before you switch

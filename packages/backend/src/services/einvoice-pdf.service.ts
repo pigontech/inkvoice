@@ -224,10 +224,10 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   const items = (data.items || []).map((it, i) => ({
     no: String(i + 1),
     desc: it.description,
-    qty: data.before_0_8
+    qty: data.before_0_9
       ? fmtQty(it.quantity)
       : formatQuantity(it.quantity, numberFormat, localeOverride),
-    price: data.before_0_8
+    price: data.before_0_9
       ? money(it.unit_price)
       : formatUnitPrice(it, !!data.prices_include_tax, currency, numberFormat, localeOverride),
     total: money(it.line_total),
@@ -306,7 +306,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   }
 
   const smallBusiness =
-    data.kleinunternehmer && data.before_0_8
+    data.kleinunternehmer && data.before_0_9
       ? "Kleinunternehmer gemäß §19 Abs.1 UStG: keine Umsatzsteuer ausgewiesen."
       : smallBusinessNote(data);
   if (smallBusiness) {
@@ -706,7 +706,7 @@ function normalizeEinvoiceLocale(locale: string | null | undefined): string | un
   return tag;
 }
 
-/** A quantity on an invoice from before 0.8.0, which stays as it went out. */
+/** A quantity on an invoice from before 0.9.0, which stays as it went out. */
 function fmtQty(n: number): string {
   if (Number.isInteger(n)) return String(n);
   return n.toFixed(3).replace(/\.?0+$/, "");

@@ -78,7 +78,7 @@ comes from your Inkvoice and that nobody changed it on the way: it is the
 HMAC-SHA256 of the raw body, with the webhook's signing secret as the key, in
 hex. You see the secret once, when you add the webhook. The key button next to a
 webhook makes a new one, which counts from the next request on. A webhook from
-before version 0.8.0 has a secret too: make a new one to see it.
+before version 0.9.0 has a secret too: make a new one to see it.
 
 Take the body as it arrived, before you parse it, and compare in constant time.
 

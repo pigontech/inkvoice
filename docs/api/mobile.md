@@ -98,7 +98,7 @@ POST /api/v1/auth/device-sessions
 
 `device.name` (up to 100 characters) and `device.platform` (`ios`, `android`,
 `macos` or `browser`) are required. `macos` is for a Mac app and needs Inkvoice
-0.8.0 or later. Use `browser` for a browser extension or any other client.
+0.9.0 or later. Use `browser` for a browser extension or any other client.
 `model`, `os_version` and `app_version` are optional. Shares the login rate limit
 with `/auth/login` and never sets a cookie.
 

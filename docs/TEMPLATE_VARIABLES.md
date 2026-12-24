@@ -153,7 +153,7 @@ the page is in each customer's language. Words you type yourself stay as they ar
 | `{{labels.lang}}`                       | The language's code, such as `de`                             |
 
 A document keeps the language it went out in, also when the customer's changes later. One that went out
-before Inkvoice 0.8.0 keeps the words its built-in template had then.
+before Inkvoice 0.9.0 keeps the words its built-in template had then.
 
 ### Money totals
 
@@ -225,7 +225,7 @@ Pulled from the **Settings** page.
 | `{{company.address_inline}}` | The address on one line, comma separated.     |
 | `{{company.tax_id}}`        | VAT ID (or the business tax ID).               |
 | `{{company.tax_number}}`    | Tax number from the tax office (Steuernummer). |
-| `{{company.tax_number_without_vat_id}}` | The tax number of a business in Germany that has no VAT ID, as one of the two has to be on its invoices. Empty everywhere else, and on documents issued before version 0.8.0. |
+| `{{company.tax_number_without_vat_id}}` | The tax number of a business in Germany that has no VAT ID, as one of the two has to be on its invoices. Empty everywhere else, and on documents issued before version 0.9.0. |
 | `{{#tax_registrations}}`    | Section: your registration number for each tax the document charges, from **Settings → Tax**, such as the GST and QST numbers on a Quebec invoice. Only taxes with a number, in the order the document first charges them. Inside: `{{label}}` (such as `GST No.`), `{{name}}` (the tax's name), `{{number}}`. |
 | `{{company.logo}}`          | Data-URI; drop into `<img src="…">` directly. |
 | `{{company.bank_details}}`  | Newlines pre-converted to `<br>`. Built from the bank fields (holder, bank name, IBAN, BIC), or the typed bank text when there is one. |
@@ -245,7 +245,7 @@ Pulled from the **Settings** page.
 | `{{customer.postal_code}}`       |                                                                    |
 | `{{customer.country}}`           | ISO 3166-1 alpha-2 code (`US`, `TR`, …).                           |
 | `{{customer.country_name}}`      | Full country name in the active locale (`United States`, `Türkiye`).|
-| `{{#customer.place_lines}}`      | Section: the lines below the street, each as `{{.}}`. City, state and postal code in the order the customer's country writes them (`53115 Bonn`, `New York, NY 10014`), then the country's name. Empty on documents issued before version 0.8.0. |
+| `{{#customer.place_lines}}`      | Section: the lines below the street, each as `{{.}}`. City, state and postal code in the order the customer's country writes them (`53115 Bonn`, `New York, NY 10014`), then the country's name. Empty on documents issued before version 0.9.0. |
 | `{{customer.tax_id}}`            |                                                                    |
 
 ### Line items
@@ -286,7 +286,7 @@ tokens for quantity, unit, price, tax and total are empty, only a subtotal has i
 | `{{quantity}}`                 | Raw number, always with a decimal point.             |
 | `{{unit}}`                     | The unit in the document's language: `piece`, `hour`, `day` in English, `Stück`, `Stunde`, `Tag` in German. A unit you added prints as you typed it. |
 | `{{unit_price}}`               | Raw number.                                          |
-| `{{formatted_unit_price}}`     | Pre-formatted with currency, and with the decimals the price has, up to six (`$0.0125`). Net prices worked out from prices including tax have the usual two, and so has every price on a document sent before version 0.8.0. |
+| `{{formatted_unit_price}}`     | Pre-formatted with currency, and with the decimals the price has, up to six (`$0.0125`). Net prices worked out from prices including tax have the usual two, and so has every price on a document sent before version 0.9.0. |
 | `{{tax_label}}`                | The line's tax as the document should print it: `20%`, or for a combined tax each tax with its own rate, such as `GST 5% + QST 9.975%`. On a document with a combined tax, a line with one tax is named too (`GST 5%`). Revenu Québec doesn't allow the summed rate (14.975%) on an invoice, so print this rather than `{{tax_rate}}%`. |
 | `{{tax_text}}`                 | The same for a place without a heading: `VAT 20%`, in the document's language. |
 | `{{tax_rate}}`                 | Number (e.g. `20` for 20%). On a line with a combined tax, the label without its last `%` (`GST 5% + QST 9.975`), so an older template that prints `{{tax_rate}}%` still names each tax. |

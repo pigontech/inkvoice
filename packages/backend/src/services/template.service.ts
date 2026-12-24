@@ -71,7 +71,7 @@ export function templateFor(document: { template_id: string | null; customer_id:
  * The language a document prints in. One with only the workspace's takes its
  * template's, if that has one; amounts then keep the number format of Settings.
  * `hadNoLanguage` says that a document went out before documents had a language
- * (0.8.0), `before` is its template when that is a built-in one.
+ * (0.9.0), `before` is its template when that is a built-in one.
  */
 export function printedLanguage(
   document: IssuedLanguage & { template_id: string | null; customer_id: string },

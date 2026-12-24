@@ -105,7 +105,7 @@ expenses.
 invoice is in the customer's language, or in the workspace's when the customer has
 none. Invoices are returned with `issued_locale`, which can't be set: the language
 the invoice went out in, `null` on a draft. It stays when the customer's language
-changes later. An invoice that went out before Inkvoice 0.8.0 has `none` and keeps
+changes later. An invoice that went out before Inkvoice 0.9.0 has `none` and keeps
 the words its template had then.
 
 Set `"prices_include_tax": true` when the unit prices are gross (tax

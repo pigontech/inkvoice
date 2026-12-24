@@ -16,7 +16,7 @@ import { getSetting } from "./settings.service";
 // The early-payment discount an invoice offers its customer. What the invoice
 // says is what counts: the offer is stored when the invoice is issued, and the
 // paper, the link, the emails, the e-invoice and every payment go by it. An
-// invoice issued before 0.8.0 has none, as its customer was never told.
+// invoice issued before 0.9.0 has none, as its customer was never told.
 
 type OfferingInvoice = Pick<
   Invoice,

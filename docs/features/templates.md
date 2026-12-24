@@ -15,7 +15,7 @@ stay as you wrote them, or are formatted when you turned on
 [Markdown](./invoices.md#bold-links-and-lists).
 
 An issued invoice keeps the language it went out in, also when you change the customer's later. A quote
-keeps it until you edit it. What went out before Inkvoice 0.8.0 keeps its language: English,
+keeps it until you edit it. What went out before Inkvoice 0.9.0 keeps its language: English,
 or German with the DIN 5008 template.
 
 Some countries set the language of an invoice. In France an invoice to a consumer must be in French, in
@@ -70,7 +70,7 @@ Templates receive the full invoice data as Mustache variables:
 | `lines[].formatted_quantity` | Quantity, written like the amounts (`6,5` where they have a decimal comma) |
 | `lines[].quantity` | The same as a raw number, always with a decimal point |
 | `lines[].unit_price` | Unit price |
-| `lines[].formatted_unit_price` | The same with its currency and up to six decimals (cents on documents sent before 0.8.0) |
+| `lines[].formatted_unit_price` | The same with its currency and up to six decimals (cents on documents sent before 0.9.0) |
 | `lines[].line_total` | Line total |
 | `lines[].formatted_subtotal` | What a subtotal comes to |
 | `customer.name` | Customer name |

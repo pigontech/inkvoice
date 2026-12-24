@@ -258,8 +258,8 @@ describe("an e-invoice from France", () => {
     for (const line of [...data.items, ...data.tax_breakdown]) {
       Object.assign(line, { tax_category_code: "AE", category_code: "AE" });
     }
-    const words = (before_0_8: boolean) =>
-      new FacturxZugferdProfile().generateXml({ ...data, before_0_8 });
+    const words = (before_0_9: boolean) =>
+      new FacturxZugferdProfile().generateXml({ ...data, before_0_9 });
     expect(words(false)).toContain("<ram:Content>Autoliquidation.<");
     expect(words(false)).toContain("<ram:Reason>Remise<");
     expect(words(true)).toContain("Steuerschuldnerschaft");

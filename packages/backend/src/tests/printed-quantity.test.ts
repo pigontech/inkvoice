@@ -78,11 +78,11 @@ describe("a quantity on the paper", () => {
     const { id } = createInvoice(document("de"));
     markSent(id);
     expect(cells(renderInvoiceHtml(id)).some((cell) => cell.startsWith("6,5"))).toBe(true);
-    expect(buildXmlInvoiceData(id)?.before_0_8).toBe(false);
+    expect(buildXmlInvoiceData(id)?.before_0_9).toBe(false);
 
     getDb().run("UPDATE invoices SET issued_locale = 'none' WHERE id = ?", [id]);
     expect(cells(renderInvoiceHtml(id)).some((cell) => cell.startsWith("6.5"))).toBe(true);
-    expect(buildXmlInvoiceData(id)?.before_0_8).toBe(true);
+    expect(buildXmlInvoiceData(id)?.before_0_9).toBe(true);
   });
 
   test("is the raw number where a template of one's own prints {{quantity}}", () => {
@@ -113,7 +113,7 @@ describe("a unit price on the paper", () => {
   const prices = (html: string | null) =>
     cells(html).filter((cell) => /^(0,0|33,33333)/.test(cell) || cell === "33,33\u00a0€");
 
-  test("has its own decimals, and cents on what went out before 0.8.0", () => {
+  test("has its own decimals, and cents on what went out before 0.9.0", () => {
     // An own copy of a template prints the same prices as the built-in one.
     const [{ id }] = templates();
     const { html_content, css_content } = getTemplate(id)!;

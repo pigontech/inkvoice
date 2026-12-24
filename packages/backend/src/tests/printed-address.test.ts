@@ -84,7 +84,7 @@ test("the town is written as in the customer's country, on every built-in templa
   }
 });
 
-test("an invoice from before 0.8.0 keeps the order it went out with", () => {
+test("an invoice from before 0.9.0 keeps the order it went out with", () => {
   const customerId = customer("Bonn", "53115", undefined, "DE");
   const printed = Object.fromEntries(
     templates().map(({ id, name }) => {

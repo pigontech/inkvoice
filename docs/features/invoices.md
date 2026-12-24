@@ -98,7 +98,7 @@ Totals are calculated automatically: a line's amount is quantity × unit price, 
 worked out once per tax rate, on the total of the lines with that rate after the discount.
 
 A unit price shows the decimals it has, on the invoice page and on the PDF: 1,000 × 0.025 = 25.00.
-The PDF of an invoice you sent before version 0.8.0 keeps the cents it went out with (0.03).
+The PDF of an invoice you sent before version 0.9.0 keeps the cents it went out with (0.03).
 One that was worked out and has more than six, such as a third of 100, shows as few as still give
 the line's amount. With **Prices include tax**, the net unit prices on the PDF are rounded to cents.
 
@@ -408,7 +408,7 @@ setting.
 
 The server adds the fee within the hour in which it falls due, before the reminders and statements of
 that hour, so they name what is owed. Nobody has to open the app for it. Fees that were due before
-you updated to version 0.8.0 are added the next time somebody opens the invoice list. The last day to
+you updated to version 0.9.0 are added the next time somebody opens the invoice list. The last day to
 pay ends when it is over in your **Country** (**Settings > Company**).
 
 - While a [bank debit](./payments.md#sepa-direct-debit) is on its way, no fee is added. If the debit
@@ -425,7 +425,7 @@ fee too. Such a copied fee counts as an ordinary line, also in the template invo
 An invoice can have a discount for paying early:
 
 - Under **More options** in the invoice form, set a discount type (`%` or fixed amount), a value, and for how many days from the issue date the offer is valid. The last day counts.
-- From version 0.8.0 on, the invoice says it in a line under the total, for example `2% discount if you pay by 10 January 2027: 980.00 instead of 1,000.00`, and so does the [e-invoice](./e-invoicing.md). If you wrote the discount into the notes or payment terms yourself, take it out there, or the invoice has it twice.
+- From version 0.9.0 on, the invoice says it in a line under the total, for example `2% discount if you pay by 10 January 2027: 980.00 instead of 1,000.00`, and so does the [e-invoice](./e-invoicing.md). If you wrote the discount into the notes or payment terms yourself, take it out there, or the invoice has it twice.
 - Until the last day, the invoice link, the customer portal, invoice emails and reminders name the reduced amount too, and [online payments](./payments.md#early-payment-discount) take it. The line on the invoice stays after that day and after the payment.
 - When you record a payment dated up to the last day, tick **Apply early-payment discount**. The amount is prefilled to the discounted balance and the invoice settles as paid. If the invoice offers the discount, typing exactly the reduced amount ticks it for you.
 - If the last day has passed, the option is disabled. Deleting the payment that used the discount takes the discount back as well. Deleting another one leaves it.

@@ -106,13 +106,13 @@ const SMALL_BUSINESS_DE = "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung fü
 const SMALL_BUSINESS_FR = "TVA non applicable, article 293 B du CGI";
 
 /** A new invoice of a business in France, which has its fixed words in French. */
-export const inFrench = (data: Pick<XmlInvoiceData, "supplier" | "before_0_8">): boolean =>
-  !data.before_0_8 && (data.supplier.country || "").toUpperCase() === "FR";
+export const inFrench = (data: Pick<XmlInvoiceData, "supplier" | "before_0_9">): boolean =>
+  !data.before_0_9 && (data.supplier.country || "").toUpperCase() === "FR";
 
 /** The sentence a Kleinunternehmer's invoice needs, unless nothing on it is exempt or its notes have it. */
 export function smallBusinessNote(data: XmlInvoiceData): string | null {
   if (!data.kleinunternehmer) return null;
-  if (data.before_0_8) return "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
+  if (data.before_0_9) return "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
   const exempt = data.items.some(
     (item) => en16931Category(item.tax_category_code, item.tax_rate, data) === "E",
   );
@@ -125,7 +125,7 @@ function exemption(
   data: XmlInvoiceData,
 ): { reason: string | null; code: string | null } {
   if (category === "E") {
-    const old = data.before_0_8;
+    const old = data.before_0_9;
     if (data.franchise_fr) {
       return {
         reason: old ? "TVA non applicable, art. 293 B du CGI" : SMALL_BUSINESS_FR,

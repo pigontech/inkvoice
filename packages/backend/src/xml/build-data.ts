@@ -200,7 +200,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     discount_amount: Number(invoice.discount_amount) || 0,
     total: Number(invoice.total) || 0,
     prices_include_tax: !!invoice.prices_include_tax,
-    before_0_8: hadNoLanguage,
+    before_0_9: hadNoLanguage,
     prepaid_amount: prepaidAmount(invoice),
     kleinunternehmer,
     franchise_fr: franchiseFr,

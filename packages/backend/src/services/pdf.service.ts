@@ -234,7 +234,7 @@ function buildEpcQrContext(
 
 /**
  * The `company` fields after name, email and phone, as documents in `locale`
- * print them. `before` is set on a document from before 0.8.0, which stays as
+ * print them. `before` is set on a document from before 0.9.0, which stays as
  * it went out.
  */
 function companyContext(settings: Record<string, string>, locale: string, before?: string) {
@@ -352,7 +352,7 @@ const otherLine = (
 });
 
 /**
- * Writes quantities like the amounts, on a document from before 0.8.0 with a
+ * Writes quantities like the amounts, on a document from before 0.9.0 with a
  * built-in template (`before`) as it went out. No other template could ask for
  * them then.
  */
@@ -363,16 +363,16 @@ function quantityPrinter(before?: string, numberFormat?: string, localeOverride?
 
 /**
  * Writes unit prices with the decimals they have, on a document from before
- * 0.8.0 with the usual ones of its currency, whatever its template is.
+ * 0.9.0 with the usual ones of its currency, whatever its template is.
  */
 function unitPricePrinter(
   currency: string,
-  before_0_8: boolean,
+  before_0_9: boolean,
   numberFormat?: string,
   localeOverride?: string,
 ) {
   return (item: Parameters<typeof formatUnitPrice>[0], inclusive: boolean) =>
-    before_0_8
+    before_0_9
       ? formatCurrency(item.unit_price, currency, numberFormat, localeOverride)
       : formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride);
 }
@@ -666,7 +666,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
           postal_code: customer.postal_code,
           country: customer.country,
           country_name: countryName(customer.country, locale),
-          // Left out of a document from before 0.8.0, which keeps the order it had.
+          // Left out of a document from before 0.9.0, which keeps the order it had.
           place_lines: before ? null : customerPlaceLines(customer, settings, locale),
           tax_id: customer.tax_id,
         }
@@ -903,7 +903,7 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
           postal_code: customer.postal_code,
           country: customer.country,
           country_name: countryName(customer.country, locale),
-          // Left out of a document from before 0.8.0, which keeps the order it had.
+          // Left out of a document from before 0.9.0, which keeps the order it had.
           place_lines: before ? null : customerPlaceLines(customer, settings, locale),
           tax_id: customer.tax_id,
         }

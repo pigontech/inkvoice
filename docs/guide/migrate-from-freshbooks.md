@@ -3,7 +3,7 @@
 Inkvoice reads the CSV files FreshBooks exports: your clients, your invoices with their lines, and your time entries. Every import shows a preview first, sends nothing, and can be run again without adding anything twice.
 
 ::: info Which version you need
-The Harvest and FreshBooks choices in the import dialogs, and the import of time entries, are there since version 0.8.0.
+The Harvest and FreshBooks choices in the import dialogs, and the import of time entries, are there since version 0.9.0.
 :::
 
 ## Before you switch

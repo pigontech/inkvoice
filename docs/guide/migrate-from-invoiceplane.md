@@ -5,7 +5,7 @@ InvoicePlane has no export for its data. It keeps everything in a MySQL or Maria
 Plan an afternoon, most of it for checking.
 
 ::: info Which versions
-The queries were tried on InvoicePlane 1.7.2 with MariaDB 11.4, MySQL 8.4 and MySQL 5.7, and also fit the tables of version 1.5.0. In Inkvoice you need version 0.8.0 or later.
+The queries were tried on InvoicePlane 1.7.2 with MariaDB 11.4, MySQL 8.4 and MySQL 5.7, and also fit the tables of version 1.5.0. In Inkvoice you need version 0.9.0 or later.
 :::
 
 ## Before you switch

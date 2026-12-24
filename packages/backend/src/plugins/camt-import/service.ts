@@ -490,7 +490,7 @@ export function link(
 export const IS_LINKED = `EXISTS (SELECT 1 FROM bank_transactions l
   WHERE l.payment_id = p.id OR l.payment_group_id = p.payment_group_id)`;
 
-/** The payment that an import before 0.8.0, which kept no bookings, made of this one. */
+/** The payment that an import before 0.9.0, which kept no bookings, made of this one. */
 function recordedPayment(invoiceId: string, line: StatementLine): { payment_id: string } | null {
   for (const ref of line.refs) {
     const row = getDb()

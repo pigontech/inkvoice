@@ -101,7 +101,7 @@ test("English and languages without a translation print the English words", () =
   }
 });
 
-// Mileage has units of its own since 0.8.0. A "km" or "mile" that somebody added
+// Mileage has units of its own since 0.9.0. A "km" or "mile" that somebody added
 // is still theirs, also on what went out before.
 test("a km or mile someone typed prints as typed, without the code of ours", async () => {
   const codes = (id: string) =>
