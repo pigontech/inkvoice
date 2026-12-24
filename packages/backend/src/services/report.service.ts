@@ -2,6 +2,7 @@ import { getDb } from "../database/connection";
 import type { WriteOffKind } from "../types/invoice";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
+import { getDefaultMethod } from "./customer-payment-method.service";
 import { plainText } from "./document-text";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { copyTotal, getInvoice } from "./invoice.service";
@@ -14,7 +15,7 @@ import {
   SETTLED,
   WENT_BACK,
 } from "./open-amount";
-import { advanceDate } from "./recurring.service";
+import { advanceDate, dateDiffDays } from "./recurring.service";
 
 export interface DateRangeParams {
   date_from?: string;
@@ -586,6 +587,8 @@ export interface CashFlowForecastRow {
   expected_recurring: number;
   total: number;
   overdue_receivables: number;
+  /** Open on invoices without a due date; like the overdue ones on the first row only. */
+  undated_receivables: number;
 }
 
 export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
@@ -598,34 +601,38 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
     months.push(month.toISOString().slice(0, 7));
   }
 
-  // Past-due balances are collectible, but their collection month is unknown.
+  // Past-due balances, and those without a due date, are collectible, but their
+  // collection month is unknown.
   const outstandingRows = db
     .query(
-      `SELECT CASE WHEN i.due_date < ? THEN 'overdue' ELSE strftime('%Y-%m', i.due_date) END AS bucket,
+      `SELECT CASE WHEN i.due_date IS NULL THEN 'undated'
+                   WHEN i.due_date < ? THEN 'overdue'
+                   ELSE strftime('%Y-%m', i.due_date) END AS bucket,
               COALESCE(SUM(${OPEN_AMOUNT} * COALESCE(i.exchange_rate, 1)), 0) AS expected
        FROM invoices i
        WHERE i.status IN ('sent', 'overdue', 'partially_paid')
          AND i.deleted_at IS NULL
          AND (i.type = 'invoice' OR i.type IS NULL)
-         AND i.due_date IS NOT NULL
        GROUP BY bucket`,
     )
     .all(asOf) as { bucket: string; expected: number }[];
   const outstandingByBucket = new Map(outstandingRows.map((row) => [row.bucket, row.expected]));
 
-  // Active recurring invoices: project occurrences within the horizon and
-  // bucket what a copy of the template invoice comes to under the month each
-  // instance is due.
+  // Active recurring invoices: project the runs and count what a copy of the
+  // template invoice comes to in the month that copy is due.
   const recurringRows = db
     .query(
-      `SELECT frequency, interval_value, next_run_date, end_date, template_invoice_id
+      `SELECT customer_id, frequency, interval_value, next_run_date, end_date, auto_bill,
+              template_invoice_id
        FROM recurring_invoices WHERE status = 'active'`,
     )
     .all() as {
+    customer_id: string;
     frequency: string;
     interval_value: number;
     next_run_date: string;
     end_date: string | null;
+    auto_bill: number;
     template_invoice_id: string;
   }[];
 
@@ -637,14 +644,21 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
   for (const r of recurringRows) {
     const template = getInvoice(r.template_invoice_id);
     const amount = template ? copyTotal(template) * (template.exchange_rate ?? 1) : 0;
+    // A copy is due as long after its issue date as the template. Without a due
+    // date (or with one that is no date) it counts in the month it is made, and so
+    // does one that is charged to a saved card or bank account on that day.
+    const charged = r.auto_bill === 1 && getDefaultMethod(r.customer_id) !== null;
+    const daysToPay =
+      template?.due_date && !charged
+        ? dateDiffDays(template.issue_date, template.due_date) || 0
+        : 0;
     let cursor = r.next_run_date;
     let safety = 0;
-    while (
-      cursor.slice(0, 7) <= lastMonth &&
-      (!r.end_date || cursor <= r.end_date) &&
-      safety < 365
-    ) {
-      const key = cursor.slice(0, 7);
+    while ((!r.end_date || cursor <= r.end_date) && safety < 365) {
+      // A run that is late is made today.
+      const issueDate = cursor < asOf ? asOf : cursor;
+      const key = advanceDate(issueDate, "daily", daysToPay).slice(0, 7);
+      if (key > lastMonth) break;
       if (monthSet.has(key)) {
         recurringByMonth.set(key, (recurringByMonth.get(key) ?? 0) + amount);
       }
@@ -665,6 +679,7 @@ export function getCashFlowForecast(monthsAhead = 6): CashFlowForecastRow[] {
       expected_recurring,
       total: expected_invoiced + expected_recurring,
       overdue_receivables: index === 0 ? (outstandingByBucket.get("overdue") ?? 0) : 0,
+      undated_receivables: index === 0 ? (outstandingByBucket.get("undated") ?? 0) : 0,
     };
   });
 }

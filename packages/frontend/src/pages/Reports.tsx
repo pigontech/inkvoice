@@ -1240,6 +1240,21 @@ export default function Reports() {
               </CardContent>
             </Card>
           )}
+          {data[0]?.undated_receivables > 0 && (
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="font-medium">{t("reports.undated_receivables")}</span>
+                  <span className="font-medium tabular-nums">
+                    {formatCurrency(data[0].undated_receivables, baseCurrency)}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t("reports.undated_receivables_description")}
+                </p>
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardContent className="pt-6">
               <div className="h-[280px]">

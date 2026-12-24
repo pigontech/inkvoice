@@ -1178,6 +1178,8 @@
     "tab_cash_flow": "Cash flow",
     "overdue_receivables": "Overdue receivables",
     "overdue_receivables_description": "Open balances past their due date. Excluded from the monthly forecast because the collection date is unknown.",
+    "undated_receivables": "Open invoices without a due date",
+    "undated_receivables_description": "Excluded from the monthly forecast because it is unknown which month they will be paid in.",
     "expected_invoiced": "Outstanding invoices",
     "expected_recurring": "Recurring invoices",
     "expected_total": "Total expected",
