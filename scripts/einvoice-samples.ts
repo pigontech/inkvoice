@@ -528,7 +528,7 @@ await api("PUT", "/api/v1/settings", {
 await other("ubl-peppol", "58-hash", await invoice(peppolBuyer, hashLines, hashEverywhere));
 
 // Italy's SdI takes Latin-1 only, and every field has a length.
-const italian = { ...buyer, tax_id: "IT01234567890", city: "Roma", country: "IT" };
+const italian = { ...buyer, tax_id: "IT01234567897", city: "Roma", country: "IT" };
 await other(
   "fatturapa",
   "59-plain",
@@ -756,7 +756,7 @@ const domestic = {
   se: { rates: [25, 12], vat: ["SE123456789701", "SE556000016701"], scheme: "0007", ids: ["1234567897", "5560000167"], place: ["Storgatan 1", "111 22", "Stockholm"], iban: "SE4550000000058398257466", currency: "SEK" },
   dk: { rates: [25], vat: ["DK12345674", "DK87654321"], scheme: "0184", ids: ["12345674", "87654321"], place: ["Strøget 1", "1160", "København"], iban: "DK5000400440116243", currency: "DKK" },
   no: { rates: [25, 15], vat: ["NO123456785MVA", "NO974760673MVA"], scheme: "0192", ids: ["123456785", "974760673"], place: ["Karl Johans gate 1", "0154", "Oslo"], iban: "NO9386011117947", currency: "NOK" },
-  it: { rates: [22, 10], vat: ["IT01234567890", "IT09876543210"], scheme: "0211", ids: ["IT01234567890", "IT09876543210"], place: ["Via Roma 1", "00185", "Roma"], iban: "IT60X0542811101000000123456", currency: "EUR" },
+  it: { rates: [22, 10], vat: ["IT01234567897", "IT09876543217"], scheme: "0211", ids: ["IT01234567897", "IT09876543217"], place: ["Via Roma 1", "00185", "Roma"], iban: "IT60X0542811101000000123456", currency: "EUR" },
   fr: { rates: [20, 5.5], vat: ["FR40552100554", "FR83404833048"], scheme: "0002", ids: ["552100554", "404833048"], place: ["12 rue de la Paix", "75002", "Paris"], iban: "FR7630006000011234567890189", currency: "EUR" },
 };
 let next = 106;
