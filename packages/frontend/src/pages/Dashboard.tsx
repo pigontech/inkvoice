@@ -215,21 +215,22 @@ const linkRow =
 // Columns by panel width: the customer takes what is left, the others fit their content.
 // Under 760px the due date goes (the list is sorted by issue date, and the status
 // counts overdue days); under 640px a row is number (customer below) and total (status below).
+// Written for the narrow panel first: Safari 16.0 to 16.3 can't read @max-[...].
 const recentCols = {
-  number: "w-px @max-[40rem]:w-full @max-[40rem]:max-w-0",
-  customer: "w-full max-w-0 break-words whitespace-normal @max-[40rem]:hidden",
-  issued: "w-px @max-[40rem]:hidden",
-  due: "w-px @max-[47.5rem]:hidden",
+  number: "w-full max-w-0 @min-[40rem]:w-px @min-[40rem]:max-w-none",
+  customer: "hidden w-full max-w-0 break-words whitespace-normal @min-[40rem]:table-cell",
+  issued: "hidden w-px @min-[40rem]:table-cell",
+  due: "hidden w-px @min-[47.5rem]:table-cell",
   total: "w-px text-right",
-  status: "w-px @max-[40rem]:hidden",
+  status: "hidden w-px @min-[40rem]:table-cell",
 };
 
 // Under 440px a row is customer, share and revenue.
 const topCols = {
-  rank: "w-px @max-[27.5rem]:hidden",
-  customer: "w-full max-w-0 break-words whitespace-normal @max-[27.5rem]:pl-3.5",
-  count: "w-px text-right @max-[27.5rem]:hidden",
-  share: "w-32 @min-[40rem]:w-56 @max-[27.5rem]:w-px @max-[27.5rem]:text-right",
+  rank: "hidden w-px @min-[27.5rem]:table-cell",
+  customer: "w-full max-w-0 pl-3.5 break-words whitespace-normal @min-[27.5rem]:pl-2.5",
+  count: "hidden w-px text-right @min-[27.5rem]:table-cell",
+  share: "w-px text-right @min-[27.5rem]:w-32 @min-[27.5rem]:text-left @min-[40rem]:w-56",
   revenue: "w-px text-right",
 };
 
@@ -516,7 +517,7 @@ export default function Dashboard() {
                   {tile.label}
                 </span>
                 {!loading && (
-                  <span className="@max-[22rem]:hidden">
+                  <span className="hidden @min-[22rem]:block">
                     <Sparkline data={tile.trend} />
                   </span>
                 )}
@@ -826,7 +827,9 @@ export default function Dashboard() {
                 <TableHead className={topCols.customer}>{t("invoices.customer")}</TableHead>
                 <TableHead className={topCols.count}>{t("dashboard.invoices")}</TableHead>
                 <TableHead className={topCols.share}>
-                  <span className="@max-[27.5rem]:sr-only">{t("dashboard.share_of_revenue")}</span>
+                  <span className="sr-only @min-[27.5rem]:not-sr-only @min-[27.5rem]:whitespace-nowrap">
+                    {t("dashboard.share_of_revenue")}
+                  </span>
                   <span aria-hidden="true" className="@min-[27.5rem]:hidden">
                     %
                   </span>
@@ -859,7 +862,7 @@ export default function Dashboard() {
                       </TableCell>
                       <TableCell className={topCols.share}>
                         <div className="flex items-center gap-3">
-                          <div className="h-1 min-w-10 flex-1 overflow-hidden rounded-full bg-chart-track @max-[27.5rem]:hidden">
+                          <div className="hidden h-1 min-w-10 flex-1 overflow-hidden rounded-full bg-chart-track @min-[27.5rem]:block">
                             <div
                               className="h-full rounded-full bg-chart-bar"
                               style={{ width: `${Math.min(100, Math.max(0, share))}%` }}
