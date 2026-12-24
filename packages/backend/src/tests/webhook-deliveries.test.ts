@@ -337,6 +337,26 @@ test("the secret is shown when it is made and never again", async () => {
   expect((await call("POST", "/outgoing-webhooks/none/secret")).status).toBe(404);
 });
 
+test("an event says the custom fields of the invoice, or of the new customer", async () => {
+  getDb().run(`UPDATE outgoing_webhooks SET events = '["customer.created","invoice.created"]'`);
+  await call("POST", "/custom-fields", { place: "customer", label: "Region", type: "text" });
+  await call("POST", "/custom-fields", { place: "document", label: "Project", type: "text" });
+  const { id } = (
+    await call("POST", "/customers", { name: "Ada Ltd", custom_fields: { region: "North" } })
+  ).data;
+  await call("POST", "/invoices", {
+    customer_id: id,
+    issue_date: "2026-12-01",
+    custom_fields: { project: "Bridge" },
+    items: [{ description: "Work", quantity: 1, unit_price: 100 }],
+  });
+  await until(() => calls.length === 2);
+  expect(calls.map((c) => [c.event, c.data.custom_fields])).toEqual([
+    ["customer.created", { region: "North" }],
+    ["invoice.created", { project: "Bridge" }],
+  ]);
+});
+
 test("a new customer and each payment are events, a customer's used credit is not", async () => {
   getDb().run(`UPDATE outgoing_webhooks
     SET events = '["customer.created","payment.received","invoice.paid"]'`);

@@ -54,8 +54,9 @@ X-Inkvoice-Signature: sha256=5b0f8c7d...
 }
 ```
 
-`data` holds the ids and a few basics, and `action` in it repeats the event. Read
-the rest over the [REST API](/api/integrations), for example with
+`data` holds the ids and a few basics, and `action` in it repeats the event. If
+the invoice, quote or new customer has custom fields, they are in
+`custom_fields`. Read the rest over the [REST API](/api/integrations), for example with
 `GET /api/v1/invoices/:id`. New fields can be added, so ignore those you don't
 know.
 

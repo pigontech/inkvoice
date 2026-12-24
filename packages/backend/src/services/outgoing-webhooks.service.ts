@@ -263,9 +263,13 @@ function addDelivery(
   return id;
 }
 
-/** What an event says, with the custom fields of the invoice or quote it is about, if that has any. */
+/** What an event says, with the custom fields of what it is about, if that has any. */
 function withFieldsOf(data: Record<string, unknown>): Record<string, unknown> {
-  const [table, id] = data.quote_id ? ["quotes", data.quote_id] : ["invoices", data.invoice_id];
+  const [table, id] = data.quote_id
+    ? ["quotes", data.quote_id]
+    : data.invoice_id
+      ? ["invoices", data.invoice_id]
+      : ["customers", data.customer_id];
   if (typeof id !== "string") return data;
   const row = getDb().query(`SELECT custom_values FROM ${table} WHERE id = ?`).get(id);
   const { custom_fields } = withCustomFields(row ?? {});
