@@ -538,25 +538,29 @@ export default function Invoices() {
           {can("invoices", "update") && (
             <>
               {pickedInvoices.length > 0 && allPickedOpen && (
-                // A disabled button gets no pointer events, so the tooltip sits on the wrapper.
-                <span title={applyPaymentBlocked ?? undefined} className="inline-flex">
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={!!applyPaymentBlocked}
-                    aria-label={
-                      applyPaymentBlocked
-                        ? `${t("invoices.record_payment")}: ${applyPaymentBlocked}`
-                        : undefined
-                    }
-                    onClick={() => setApplyPaymentOpen(true)}
-                  >
-                    {applyPaymentBlocked && (
-                      <TriangleAlert className="size-3.5 text-warning" aria-hidden="true" />
-                    )}
-                    {t("invoices.record_payment")}
-                  </Button>
-                </span>
+                // Not `disabled`: a tap has to say why it is off, as a phone shows no tooltip.
+                <Button
+                  size="xs"
+                  variant="outline"
+                  aria-disabled={!!applyPaymentBlocked}
+                  className="aria-disabled:opacity-50 aria-disabled:hover:bg-card"
+                  title={applyPaymentBlocked ?? undefined}
+                  aria-label={
+                    applyPaymentBlocked
+                      ? `${t("invoices.record_payment")}: ${applyPaymentBlocked}`
+                      : undefined
+                  }
+                  onClick={() =>
+                    applyPaymentBlocked
+                      ? toast.info(applyPaymentBlocked)
+                      : setApplyPaymentOpen(true)
+                  }
+                >
+                  {applyPaymentBlocked && (
+                    <TriangleAlert className="size-3.5 text-warning" aria-hidden="true" />
+                  )}
+                  {t("invoices.record_payment")}
+                </Button>
               )}
               <Button
                 size="xs"
