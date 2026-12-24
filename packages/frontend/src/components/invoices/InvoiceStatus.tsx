@@ -25,12 +25,24 @@ export function DisputedBadge({ since }: { since?: string | null }) {
   );
 }
 
+/** The text key of an invoice's status. Credit notes have words of their own in some languages. */
+export function invoiceStatusKey({ status, type }: { status: string; type?: string | null }) {
+  return type === "credit_note"
+    ? `invoices.on_credit_note.status_${status}`
+    : `invoices.status_${status}`;
+}
+
 /** The status badge, whether it is disputed, and for an overdue invoice how long it is overdue. */
 export function InvoiceStatusCell({
   invoice,
   daysClassName,
 }: {
-  invoice: { status: string; due_date?: string | null; disputed_at?: string | null };
+  invoice: {
+    status: string;
+    type?: string | null;
+    due_date?: string | null;
+    disputed_at?: string | null;
+  };
   /** Classes for the days overdue, such as to leave them out where room is short. */
   daysClassName?: string;
 }) {
@@ -38,7 +50,7 @@ export function InvoiceStatusCell({
   const days = overdueDays(invoice);
   return (
     <div className="flex items-center gap-2">
-      <StatusBadge status={invoice.status}>{t(`invoices.status_${invoice.status}`)}</StatusBadge>
+      <StatusBadge status={invoice.status}>{t(invoiceStatusKey(invoice))}</StatusBadge>
       <DisputedBadge since={invoice.disputed_at} />
       {days > 0 && (
         <span className={cn("text-xs text-destructive tabular-nums", daysClassName)}>

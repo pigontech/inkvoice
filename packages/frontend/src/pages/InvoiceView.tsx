@@ -38,7 +38,7 @@ import { InvoiceFilesCard } from "@/components/invoices/InvoiceFilesCard";
 import { InvoiceMessagesCard } from "@/components/invoices/InvoiceMessagesCard";
 import { InvoiceNotices, Notice } from "@/components/invoices/InvoiceNotices";
 import { useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
-import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
+import { DisputedBadge, invoiceStatusKey } from "@/components/invoices/InvoiceStatus";
 import { LinesTable } from "@/components/invoices/LinesTable";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { RecordPaymentDialog } from "@/components/invoices/RecordPaymentDialog";
@@ -454,9 +454,7 @@ export default function InvoiceView({ onBack }: Props) {
                 invoice.invoice_number
               )}
             </h1>
-            <StatusBadge status={invoice.status}>
-              {t(`invoices.status_${invoice.status}`)}
-            </StatusBadge>
+            <StatusBadge status={invoice.status}>{t(invoiceStatusKey(invoice))}</StatusBadge>
             <DisputedBadge since={invoice.disputed_at} />
             {invoice.first_viewed_at && (
               <Badge
@@ -946,7 +944,7 @@ export default function InvoiceView({ onBack }: Props) {
       {/* Line Items */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">{t("invoices.line_items")}</CardTitle>
+          <CardTitle className="text-sm">{words("line_items")}</CardTitle>
         </CardHeader>
         <CardContent>
           <LinesTable
@@ -1141,7 +1139,7 @@ export default function InvoiceView({ onBack }: Props) {
                     <FileText className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium text-sm">{cn.invoice_number}</span>
                     <StatusBadge status={cn.status}>
-                      {t(`invoices.status_${cn.status}`)}
+                      {t(`invoices.on_credit_note.status_${cn.status}`)}
                     </StatusBadge>
                   </div>
                   <span className="text-sm font-medium tabular-nums text-destructive">

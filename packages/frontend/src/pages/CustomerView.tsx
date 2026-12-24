@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerStatementDialog } from "@/components/customers/CustomerStatementDialog";
 import { SentStatementsCard } from "@/components/customers/SentStatementsCard";
-import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
+import { DisputedBadge, invoiceStatusKey } from "@/components/invoices/InvoiceStatus";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -299,7 +299,7 @@ export default function CustomerView() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <StatusBadge status={inv.status}>
-                              {t(`invoices.status_${inv.status}`)}
+                              {t(invoiceStatusKey(inv))}
                             </StatusBadge>
                             <DisputedBadge since={inv.disputed_at} />
                           </div>

@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { CustomerFiles } from "@/components/invoices/CustomerFiles";
+import { invoiceStatusKey } from "@/components/invoices/InvoiceStatus";
 import { MessageList } from "@/components/invoices/MessageList";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -261,7 +262,7 @@ export default function ClientPortal() {
   );
 
   const status = (inv: PortalInvoice) => (
-    <StatusBadge status={inv.status}>{t(`invoices.status_${inv.status}`)}</StatusBadge>
+    <StatusBadge status={inv.status}>{t(invoiceStatusKey(inv))}</StatusBadge>
   );
 
   const amounts = (inv: PortalInvoice) => {

@@ -7,7 +7,7 @@ import {
   NextInvoiceNumberField,
   useNextInvoiceNumber,
 } from "@/components/customers/NextInvoiceNumberField";
-import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
+import { DisputedBadge, invoiceStatusKey } from "@/components/invoices/InvoiceStatus";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
@@ -900,7 +900,7 @@ export default function CustomerForm({ onSave }: Props) {
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <StatusBadge status={inv.status}>
-                                {t(`invoices.status_${inv.status}`)}
+                                {t(invoiceStatusKey(inv))}
                               </StatusBadge>
                               <DisputedBadge since={inv.disputed_at} />
                             </div>
