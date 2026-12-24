@@ -16,7 +16,10 @@ const BY_CURRENCY = new Map(
   ),
 );
 
-/** The decimals an amount in this currency is written with (JPY 0, USD 2, KWD 3). */
-export function currencyDecimals(currency: string): number {
-  return BY_CURRENCY.get(currency.toUpperCase()) ?? 2;
+/**
+ * The decimals an amount in this currency is written with (JPY 0, USD 2, KWD 3).
+ * Without a currency, as while a page still loads, two.
+ */
+export function currencyDecimals(currency: string | null | undefined): number {
+  return BY_CURRENCY.get(currency?.toUpperCase() ?? "") ?? 2;
 }

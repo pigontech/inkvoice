@@ -41,6 +41,15 @@ describe("currency decimals", () => {
     expect(currencyDecimals("EU")).toBe(2);
   });
 
+  test("no currency", () => {
+    expect(currencyDecimals(undefined)).toBe(2);
+    expect(currencyDecimals(null)).toBe(2);
+    expect(currencyDecimals("")).toBe(2);
+    expect(() =>
+      formatUnitPrice({ unit_price: 1.5 }, undefined as unknown as string),
+    ).not.toThrow();
+  });
+
   test("the browser's own rounding doesn't reach the screen", () => {
     likeNewChrome();
     expect(new Intl.NumberFormat("en", { style: "currency", currency: "HUF" }).format(1.5)).toBe(
