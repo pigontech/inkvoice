@@ -11,6 +11,8 @@ const HARVEST_REPORT: Record<string, InvoiceImportField> = {
   id: "invoice_number",
   client: "customer_name",
   "issue date": "issue_date",
+  // Not in the file: the guide says to add it, as an invoice keeps its due date once it is sent.
+  "due date": "due_date",
   "last payment date": "paid_date",
   subject: "notes",
   "invoice amount": "total",

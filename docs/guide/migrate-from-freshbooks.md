@@ -66,7 +66,7 @@ Imported invoices keep their FreshBooks numbers. Inkvoice numbers new ones from 
 |---|---|
 | Client | Customer, with contact person, email, phone and address. More contacts keep their email address, not their name. |
 | Invoice | Invoice, with its number, date, currency and lines. |
-| Draft, sent, viewed, overdue, paid | Draft, sent and paid. If your file has no column with the due date, an open invoice has none after the import: set it by hand, and it turns overdue by itself. |
+| Draft, sent, viewed, overdue, paid | Draft, sent and paid. If your file has no column with the due date, add one called `Due Date` before the import and fill it in for the open invoices. You can't add the date to a sent invoice later, and without it the invoice never turns overdue. |
 | Paid invoice | A payment for the whole amount, dated on the day it was paid. |
 | Partly paid invoice | Sent, without its payment. Record it by hand. |
 | Item name and description | The line's description. |

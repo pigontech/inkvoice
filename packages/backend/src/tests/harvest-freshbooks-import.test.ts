@@ -177,6 +177,17 @@ afterAll(() => {
 });
 
 describe("invoices from Harvest", () => {
+  test("Harvest's report takes a due date from a column that was added to it", async () => {
+    const report = file(`${REPORT},Due Date`, [
+      ...reportRow({ id: "90", total: "100.0", subtotal: "100.0" }),
+      "2026-04-01",
+    ]);
+    const lines = file(LINES, lineRow({ id: "90", text: "Work", qty: "1.0", price: "100.0" }));
+    const { done } = await importFiles("invoices", report, lines);
+    expect(done).toMatchObject({ created: 1, failed: 0 });
+    expect(invoice("90")).toMatchObject({ issue_date: "2026-03-02", due_date: "2026-04-01" });
+  });
+
   test("the report alone: one line for each invoice, with the money of the file", async () => {
     const report = file(
       REPORT,

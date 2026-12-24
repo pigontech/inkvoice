@@ -32,7 +32,7 @@ You need to be an administrator in Harvest for these exports, and an owner or ad
 Three things to know about the invoice report:
 
 - **Drafts are not marked** in the file. If the report has a status filter, leave drafts out. Otherwise they come in as sent.
-- **There is no due date** in the file. Set it on the open invoices after the import.
+- **There is no due date** in the file, and in Inkvoice you can't add one to an invoice that was already sent. So add a column `Due Date` to the file before the import, and fill it in for the open invoices, with the dates written as in `Issue Date`. An invoice without a due date never turns overdue and gets no reminder.
 - Run the report and export both files right after each other, so they hold the same invoices.
 
 For a large account, Harvest emails you the time export when it is ready. One file can be up to 8 MB in Inkvoice. If yours is larger, export shorter periods from **Reports → New report → Detailed time**, and import one file after the other.
@@ -92,9 +92,9 @@ Imported invoices keep their Harvest numbers. Inkvoice numbers new ones from the
 - [ ] The five files exported and kept safe
 - [ ] Company details, logo, payment terms and email set up in **Settings**
 - [ ] Your team added in **Users**
+- [ ] The column `Due Date` added to the invoice file, for the open invoices
 - [ ] Clients and contacts imported, then invoices, then time
 - [ ] A few invoices checked side by side with Harvest, including one with tax and a partly paid one
-- [ ] Due dates set on the open invoices
 - [ ] The hours of one month compared with a Harvest report
 - [ ] Number pattern in **Settings → Invoicing** matches your Harvest numbers
 - [ ] Recurring invoices set up again under **Recurring**
