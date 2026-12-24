@@ -12,7 +12,7 @@ Harvest does some things Inkvoice does not. Check these first:
 
 - **Budgets, capacity and cost rates.** Inkvoice's [Time Tracking](/features/plugins#time-tracking) has projects, a timer, hourly rates and billing. It has no budgets, no cost rates and no team schedule.
 - **Tasks.** Inkvoice has none of its own. A task's name is kept in front of the entry's note, such as "Design: Home page".
-- **Approvals and timesheets.** There is no weekly timesheet and no approval step.
+- **Approvals.** There is a [week view](/features/plugins#time-tracking) to fill in your hours, but no approval step.
 - **Hours without a clock time.** Harvest exports the day and the number of hours of an entry, not when it started. Those entries keep only their day in Inkvoice.
 
 The import changes nothing in Harvest. Keep your Harvest account until you have checked your data in Inkvoice, and keep the exported files after that.
