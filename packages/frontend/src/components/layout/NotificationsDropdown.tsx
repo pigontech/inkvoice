@@ -2,6 +2,7 @@ import { Bell, Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
+import { useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
 import { headerIconButton } from "@/components/layout/header-icon-button";
 import {
   DropdownMenu,
@@ -28,6 +29,7 @@ const POLL_INTERVAL = 60_000;
 export function NotificationsDropdown() {
   const { t } = useTranslation();
   const plural = usePlural();
+  const numberLabel = useInvoiceNumberLabel();
   const navigate = useNavigate();
   const [items, setItems] = useState<ActivityEntry[]>([]);
   // Persist per-user "last read" timestamp so the unread badge survives reloads.
@@ -124,7 +126,7 @@ export function NotificationsDropdown() {
                   <div className="text-[13px] leading-snug">
                     <span className="font-medium">{t(notificationLabel(item), { name })}</span>
                     {typeof number === "string" && (
-                      <span className="text-muted-foreground"> · {number}</span>
+                      <span className="text-muted-foreground"> · {numberLabel(number)}</span>
                     )}
                   </div>
                   {detail && (

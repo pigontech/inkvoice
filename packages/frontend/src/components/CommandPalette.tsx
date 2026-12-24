@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { create } from "zustand";
 import { api } from "@/api/client";
+import { useInvoiceNumberLabel } from "@/components/invoices/InvoiceNumber";
 import {
   Command,
   CommandDialog,
@@ -61,6 +62,7 @@ export function CommandPalette() {
   const open = useCommandPalette((s) => s.open);
   const setOpen = useCommandPalette((s) => s.setOpen);
   const { t } = useTranslation();
+  const numberLabel = useInvoiceNumberLabel();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const runsWorkspace = managesWorkspace(user);
@@ -226,7 +228,9 @@ export function CommandPalette() {
                   onSelect={() => go(`/invoices/${inv.id}`)}
                 >
                   <FileText />
-                  <span className="font-medium tabular-nums">{inv.invoice_number}</span>
+                  <span className="font-medium tabular-nums">
+                    {numberLabel(inv.invoice_number)}
+                  </span>
                   {inv.customer_name && (
                     <span className="text-muted-foreground text-xs ml-2 truncate">
                       {inv.customer_name}
@@ -285,7 +289,9 @@ export function CommandPalette() {
                       onSelect={() => go(recentToPath(entry))}
                     >
                       <Icon />
-                      <span>{entry.label}</span>
+                      <span>
+                        {entry.type === "invoice" ? numberLabel(entry.label) : entry.label}
+                      </span>
                       {entry.sublabel && (
                         <span className="text-muted-foreground text-xs ml-2 truncate">
                           {entry.sublabel}
