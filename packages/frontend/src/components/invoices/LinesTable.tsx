@@ -14,7 +14,7 @@ import { useTranslation } from "@/i18n";
 import type { CustomField, FieldValues } from "@/lib/custom-fields";
 import { isCounted, isItem, type LineKind, subtotalAmounts } from "@/lib/line-kinds";
 import { formatUnitPrice } from "@/lib/unit-price";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 
 interface DocumentLine {
   id: string;
@@ -114,7 +114,9 @@ export function LinesTable({
                   labels={line.custom_field_labels}
                 />
               </TableCell>
-              <TableCell className="text-right tabular-nums">{line.quantity}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatNumber(line.quantity, { maximumFractionDigits: 10 })}
+              </TableCell>
               <TableCell className="text-muted-foreground">
                 {line.unit ? unitLabel(line.unit) : ""}
               </TableCell>

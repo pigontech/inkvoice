@@ -51,8 +51,13 @@ export function formatCurrency(
 }
 
 /** A plain number, such as a percentage, written like the amounts next to it. */
-export function formatNumber(n: number, numberFormat?: string, localeOverride?: string): string {
-  const options = { maximumFractionDigits: 4 };
+export function formatNumber(
+  n: number,
+  numberFormat?: string,
+  localeOverride?: string,
+  maximumFractionDigits = 4,
+): string {
+  const options = { maximumFractionDigits };
   try {
     return new Intl.NumberFormat(
       localeOverride || getLocaleForNumberFormat(numberFormat),
@@ -61,6 +66,11 @@ export function formatNumber(n: number, numberFormat?: string, localeOverride?: 
   } catch {
     return new Intl.NumberFormat("en-US", options).format(n);
   }
+}
+
+/** A quantity, written like the amounts next to it, with all of its decimals. */
+export function formatQuantity(n: number, numberFormat?: string, localeOverride?: string): string {
+  return formatNumber(n, numberFormat, localeOverride, 10);
 }
 
 /**

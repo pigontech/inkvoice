@@ -865,8 +865,8 @@ describe("hybrid PDF", () => {
     expect(facturXml).toContain("<ram:ChargeAmount>0.0125</ram:ChargeAmount>");
     const { pdfBytes } = await buildEinvoicePdf({ data, facturXml });
     const runs = (await pdfTextRuns(pdfBytes)).map((run) => run.replace(/\s/g, " "));
-    const from = runs.indexOf("8000");
-    expect(runs.slice(from, from + 3)).toEqual(["8000", "0,0125 €", "100,00 €"]);
+    const from = runs.indexOf("8.000");
+    expect(runs.slice(from, from + 3)).toEqual(["8.000", "0,0125 €", "100,00 €"]);
 
     const inclusive = invoice({
       prices_include_tax: true,

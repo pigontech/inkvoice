@@ -11,7 +11,7 @@ import type {
 import type { QuoteWithItems } from "../types/quote";
 import { cashDiscountOn } from "../utils/cash-discount";
 import { companyAddressText, companyBankText, countryName } from "../utils/company-details";
-import { formatCurrency, round2 } from "../utils/currency";
+import { formatCurrency, formatQuantity, round2 } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
 import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
@@ -329,6 +329,7 @@ const otherLine = (
   description,
   description_html: textHtml(description, markdown),
   quantity: "",
+  formatted_quantity: "",
   unit: "",
   unit_price: "",
   formatted_unit_price: "",
@@ -340,6 +341,12 @@ const otherLine = (
   ...(kind === "subtotal" && { formatted_subtotal: amount }),
 });
 
+/** Writes quantities like the amounts, on a document from before 0.8.0 (`before`) as it went out. */
+function quantityPrinter(before?: string, numberFormat?: string, localeOverride?: string) {
+  return (quantity: number) =>
+    before ? String(quantity) : formatQuantity(quantity, numberFormat, localeOverride);
+}
+
 /** Prints lines that belong together: a subtotal adds up those above it. */
 function linePrinter(
   document: Pick<InvoiceWithItems | QuoteWithItems, "items" | "prices_include_tax" | "markdown">,
@@ -348,6 +355,7 @@ function linePrinter(
     texts,
     money,
     unitPrice,
+    quantity,
     fields,
     optionLabel = () => "",
   }: {
@@ -355,6 +363,7 @@ function linePrinter(
     texts: ReturnType<typeof documentTexts>;
     money: (amount: number) => string;
     unitPrice: (item: Parameters<typeof formatUnitPrice>[0], inclusive: boolean) => string;
+    quantity: (quantity: number) => string;
     fields: (line: { id: string }) => ReturnType<ReturnType<typeof fieldPrinter>>;
     /** What an option of a quote is called, "" for every other line. */
     optionLabel?: (line: { id: string }) => string;
@@ -385,6 +394,7 @@ function linePrinter(
         is_left_out: !isCounted(line),
         description_html: textHtml(line.description, markdown),
         quantity: line.quantity,
+        formatted_quantity: quantity(line.quantity),
         unit: localizeUnit(line.unit, locale),
         unit_price: line.unit_price,
         formatted_unit_price: unitPrice(line, !!document.prices_include_tax),
@@ -519,6 +529,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     money,
     unitPrice: (item, inclusive) =>
       formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride),
+    quantity: quantityPrinter(before, numberFormat, localeOverride),
   });
   const items = printLines(invoice.items);
   const noFields = fields("line_item");
@@ -782,6 +793,7 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
     money: (amount) => formatCurrency(amount, currency, numberFormat, localeOverride),
     unitPrice: (item, inclusive) =>
       formatUnitPrice(item, inclusive, currency, numberFormat, localeOverride),
+    quantity: quantityPrinter(before, numberFormat, localeOverride),
   })(quote.items);
 
   return {

@@ -476,7 +476,7 @@
         {{#is_item}}
         <tr{{#is_left_out}} class="left-out"{{/is_left_out}}>
           <td class="item-desc">{{{description_html}}}{{#option_label}}<div class="field">{{option_label}}</div>{{/option_label}}{{#custom_fields}}<div class="field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}</td>
-          <td class="r">{{quantity}} {{unit}}</td>
+          <td class="r">{{formatted_quantity}} {{unit}}</td>
           <td class="r">{{formatted_unit_price}}</td>
           <td class="r">{{tax_label}}</td>
           <td class="r">{{formatted_line_total}}</td>

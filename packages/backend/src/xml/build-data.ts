@@ -140,7 +140,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     invoice.customer_einvoice_receiver_id as string | null,
     invoice.country as string | null,
   );
-  const { locale, localeOverride } = documentLocale(
+  const { locale, localeOverride, hadNoLanguage } = documentLocale(
     invoice as unknown as Invoice,
     invoice.customer_language as string | null,
     settings,
@@ -195,6 +195,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     discount_amount: Number(invoice.discount_amount) || 0,
     total: Number(invoice.total) || 0,
     prices_include_tax: !!invoice.prices_include_tax,
+    raw_quantities: hadNoLanguage,
     prepaid_amount: prepaidAmount(invoice),
     kleinunternehmer,
     franchise_fr: franchiseFr,

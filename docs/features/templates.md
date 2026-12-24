@@ -66,7 +66,8 @@ Templates receive the full invoice data as Mustache variables:
 | `lines` | Every line of the table in order (use Mustache section syntax to loop) |
 | `lines[].is_item`, `is_heading`, `is_text`, `is_subtotal` | What the line is, see [Template Variables](../TEMPLATE_VARIABLES.md#line-items) |
 | `lines[].description`, `lines[].description_html` | Description of an item, or the text of any other line, the same two ways |
-| `lines[].quantity` | Quantity |
+| `lines[].formatted_quantity` | Quantity, written like the amounts (`6,5` where they have a decimal comma) |
+| `lines[].quantity` | The same as a raw number, always with a decimal point |
 | `lines[].unit_price` | Unit price |
 | `lines[].formatted_unit_price` | The same with its currency and up to six decimals |
 | `lines[].line_total` | Line total |

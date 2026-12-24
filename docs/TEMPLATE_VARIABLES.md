@@ -238,7 +238,7 @@ one of four flags says which:
   {{#is_item}}
     <tr>
       <td>{{description}}</td>
-      <td>{{quantity}} {{unit}}</td>
+      <td>{{formatted_quantity}} {{unit}}</td>
       <td>{{formatted_unit_price}}</td>
       <td>{{tax_label}}</td>
       <td>{{formatted_line_total}}</td>
@@ -257,7 +257,8 @@ tokens for quantity, unit, price, tax and total are empty, only a subtotal has i
 | `{{formatted_subtotal}}`       | On a subtotal: what the items above it add up to, since the last heading or subtotal. Anywhere else in the table this is the subtotal of the document. |
 | `{{description}}`              | Free text from the line item, the text of a heading or the name of a subtotal. May contain line breaks: give its cell `white-space: pre-line` to show them. |
 | `{{{description_html}}}`       | The same [with its Markdown](#text-with-markdown).   |
-| `{{quantity}}`                 | Number — format yourself if needed.                  |
+| `{{formatted_quantity}}`       | The quantity, written like the amounts: `6,5` where they have a decimal comma. |
+| `{{quantity}}`                 | Raw number, always with a decimal point.             |
 | `{{unit}}`                     | The unit in the document's language: `piece`, `hour`, `day` in English, `Stück`, `Stunde`, `Tag` in German. A unit you added prints as you typed it. |
 | `{{unit_price}}`               | Raw number.                                          |
 | `{{formatted_unit_price}}`     | Pre-formatted with currency, and with the decimals the price has, up to six (`$0.0125`). Net prices worked out from prices including tax have the usual two. |

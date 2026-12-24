@@ -399,7 +399,7 @@
                 {{#custom_fields}}<div class="meta-line field">{{label}}{{labels.colon}} {{#url}}<a href="{{url}}">{{value}}</a>{{/url}}{{^url}}{{value}}{{/url}}</div>{{/custom_fields}}
                 {{#unit}}<div class="meta-line">{{unit}}{{#tax_rate}} · {{tax_text}}{{/tax_rate}}</div>{{/unit}}
               </td>
-              <td class="num">{{quantity}}</td>
+              <td class="num">{{formatted_quantity}}</td>
               <td class="num">{{formatted_unit_price}}</td>
               <td class="num">{{formatted_line_total}}</td>
             </tr>

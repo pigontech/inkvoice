@@ -19,7 +19,7 @@ import {
   setTextRenderingMode,
   TextRenderingMode,
 } from "pdf-lib";
-import { formatCurrency } from "../utils/currency";
+import { formatCurrency, formatQuantity } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { formatUnitPrice } from "../utils/unit-price";
 import { percent } from "../xml/en16931";
@@ -223,7 +223,9 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   const items = (data.items || []).map((it, i) => ({
     no: String(i + 1),
     desc: it.description,
-    qty: fmtQty(it.quantity),
+    qty: data.raw_quantities
+      ? fmtQty(it.quantity)
+      : formatQuantity(it.quantity, numberFormat, localeOverride),
     price: formatUnitPrice(it, !!data.prices_include_tax, currency, numberFormat, localeOverride),
     total: money(it.line_total),
   }));
@@ -705,6 +707,7 @@ function normalizeEinvoiceLocale(locale: string | null | undefined): string | un
   return tag;
 }
 
+/** A quantity on an invoice from before 0.8.0, which stays as it went out. */
 function fmtQty(n: number): string {
   if (Number.isInteger(n)) return String(n);
   return n.toFixed(3).replace(/\.?0+$/, "");

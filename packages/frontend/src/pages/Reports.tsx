@@ -30,7 +30,7 @@ import {
   subFiscalYears,
 } from "@/lib/fiscal-year";
 import { formatApiError } from "@/lib/format-api-error";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 const REPORT_TABS = [
@@ -926,7 +926,7 @@ export default function Reports() {
                         <Folded
                           className="@2xl:hidden"
                           rows={[
-                            [t("reports.quantity_sold"), r.quantity_sold],
+                            [t("reports.quantity_sold"), formatNumber(r.quantity_sold)],
                             [
                               t("reports.average_price"),
                               formatCurrency(r.average_price, baseCurrency),
@@ -936,7 +936,7 @@ export default function Reports() {
                         />
                       </TableCell>
                       <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
-                        {r.quantity_sold}
+                        {formatNumber(r.quantity_sold)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatCurrency(r.total_revenue, baseCurrency)}
