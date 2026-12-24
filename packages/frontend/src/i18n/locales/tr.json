@@ -1835,6 +1835,7 @@
   "payment": {
     "success_title": "Ödeme başarılı",
     "success_message": "Ödemeniz için teşekkür ederiz!",
+    "not_paid": "Ödeme yapılmadı",
     "view_invoice": "Faturayı görüntüle",
     "cancel_title": "Ödeme iptal edildi",
     "cancel_message": "Ödemeniz işlenmedi. Fatura sayfasından tekrar deneyebilirsiniz."

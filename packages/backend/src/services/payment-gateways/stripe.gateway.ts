@@ -32,7 +32,9 @@ export const stripeGateway: PaymentGateway = {
       cashDiscount: ctx.cashDiscount,
       currency: ctx.currency,
       customerEmail: ctx.customerEmail,
-      successUrl: ctx.successUrl,
+      // Stripe puts the id in. With it finishCheckout() books the payment when
+      // the customer is back, whether or not a message from Stripe arrives.
+      successUrl: `${ctx.successUrl}&session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: ctx.cancelUrl,
       save_card: ctx.save_card,
       customerId: ctx.customerId,

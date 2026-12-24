@@ -197,6 +197,10 @@ test("no other route changes one either", async () => {
       (await call("POST", "/einvoices/transmissions/sent/retry")).code,
     "POST /public/invoices/:shareToken/pay": async () =>
       (await call("POST", `/public/invoices/${invoice.shareToken}/pay`, {})).status,
+    "POST /public/invoices/:shareToken/checkout/finish": async () => {
+      const path = `/public/invoices/${invoice.shareToken}/checkout/finish`;
+      return (await call("POST", path, { session_id: "cs_1" })).status;
+    },
     ...Object.fromEntries(
       ["prepare", "confirm", "finish"].map((step) => [
         `POST /public/invoices/:shareToken/card/${step}`,
@@ -268,6 +272,7 @@ test("no other route changes one either", async () => {
     "POST /einvoices/:invoiceId/transmit": "IN_TRASH",
     "POST /einvoices/transmissions/:id/retry": "IN_TRASH",
     "POST /public/invoices/:shareToken/pay": 404,
+    "POST /public/invoices/:shareToken/checkout/finish": 404,
     "POST /public/invoices/:shareToken/card/prepare": 404,
     "POST /public/invoices/:shareToken/card/confirm": 404,
     "POST /public/invoices/:shareToken/card/finish": 404,

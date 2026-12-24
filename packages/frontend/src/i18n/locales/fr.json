@@ -1835,6 +1835,7 @@
   "payment": {
     "success_title": "Paiement réussi",
     "success_message": "Merci pour votre paiement !",
+    "not_paid": "Aucun paiement n'a été effectué",
     "view_invoice": "Voir la facture",
     "cancel_title": "Paiement annulé",
     "cancel_message": "Votre paiement n'a pas été traité. Vous pouvez réessayer depuis la page de la facture."

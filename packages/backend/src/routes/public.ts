@@ -58,7 +58,11 @@ import {
   getSetting,
   type Palette,
 } from "../services/settings.service";
-import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stripe.service";
+import {
+  checkoutPaymentMethodTypes,
+  finishCheckout,
+  isStripeConfigured,
+} from "../services/stripe.service";
 import type { InvoiceStatus, InvoiceWithItems } from "../types/invoice";
 import type { QuoteWithItems } from "../types/quote";
 import { companyAddressText } from "../utils/company-details";
@@ -343,6 +347,27 @@ publicRoutes.post("/invoices/:shareToken/pay", async (c) => {
     return c.json({ success: false, error: "Could not start payment" }, 502);
   }
 });
+
+// The customer is back from Stripe's page. Only the id of the session counts of
+// what the browser sends, and an id of anything else says nothing about the invoice.
+publicRoutes.post(
+  "/invoices/:shareToken/checkout/finish",
+  bucketRateLimiter("public-checkout", 20, 60),
+  async (c) => {
+    const invoice = invoiceService.getInvoiceByShareToken(c.req.param("shareToken") ?? "");
+    const id = z
+      .object({ session_id: z.string().regex(/^cs_\w{1,200}$/) })
+      .safeParse(await c.req.json().catch(() => ({}))).data?.session_id;
+    try {
+      const state = invoice && id && isStripeConfigured() && (await finishCheckout(invoice.id, id));
+      if (state) return c.json({ success: true, data: { state } });
+    } catch (err) {
+      logger.error({ err, invoiceId: invoice?.id }, "Stripe did not answer about a payment");
+      return c.json({ success: false, error: "The payment could not be confirmed yet" }, 502);
+    }
+    return c.json({ success: false, error: "Payment not found" }, 404);
+  },
+);
 
 // The card form on our own page, for invoices with a card fee. Someone who tries
 // out stolen cards would need many requests, so an address gets a few a minute.

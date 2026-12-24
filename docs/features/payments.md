@@ -37,7 +37,7 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 
 ### 5. Check That Stripe's Messages Arrive
 
-Inkvoice learns of a payment only from the webhook. After the first one, open your endpoint in the Stripe Dashboard: under **Event deliveries**, each message should show `200`. If some failed, fix the cause and send them again there, which Stripe allows for 15 days. A payment that arrives late is booked on the day the customer paid.
+When a customer comes back from Stripe's page, Inkvoice asks Stripe about the payment and records it. Only the webhook tells it about a customer who closed the window before, and that a bank debit went through or failed days later. So don't go without it: after the first payment, open your endpoint in the Stripe Dashboard: under **Event deliveries**, each message should show `200`. If some failed, fix the cause and send them again there, which Stripe allows for 15 days. A payment that arrives late is booked on the day the customer paid.
 
 If you recorded such a payment by hand in the meantime, Inkvoice doesn't book it a second time when it is more than what is still open. **Activity** then has the entry "Online payment could not be recorded". Look at each of these: the customer may have paid twice, for example by bank transfer after a reminder, or paid an invoice that you voided since.
 
@@ -83,7 +83,7 @@ PAYPAL_ENV=live   # or "sandbox" (default) for testing
 1. You publish an invoice and share the link with your customer
 2. The customer opens the link and clicks **Pay now** (choosing a gateway if more than one is enabled)
 3. They're redirected to Stripe Checkout or PayPal to complete payment. With a [card fee](#card-fee) they enter the card on the invoice page
-4. On successful payment, the gateway's webhook marks the invoice as paid automatically
+4. The payment is recorded and the invoice marked as paid when the gateway's webhook arrives, or with Stripe when the customer comes back, whichever is first
 5. Both you and the customer see the updated status
 
 ## Payment Flow
@@ -93,7 +93,7 @@ Customer opens invoice link
   → Clicks "Pay now"
   → Stripe / PayPal checkout created
   → Customer completes payment on the gateway
-  → Gateway sends webhook to Inkvoice
+  → Gateway sends webhook to Inkvoice, or the customer comes back from Stripe
   → Invoice marked as paid
   → Customer sees a thank-you page with a link back to the invoice
 ```

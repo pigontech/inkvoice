@@ -1835,6 +1835,7 @@
   "payment": {
     "success_title": "Pago realizado",
     "success_message": "¡Gracias por su pago!",
+    "not_paid": "No se ha realizado ningún pago",
     "view_invoice": "Ver factura",
     "cancel_title": "Pago cancelado",
     "cancel_message": "Su pago no se procesó. Puede intentarlo de nuevo desde la página de la factura."

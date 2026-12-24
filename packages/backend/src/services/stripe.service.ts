@@ -720,11 +720,9 @@ export async function handlePaymentIntentEvent(
  * processing for good.
  */
 async function isStillProcessing(session: Stripe.Checkout.Session): Promise<boolean> {
-  const id =
-    typeof session.payment_intent === "string"
-      ? session.payment_intent
-      : session.payment_intent?.id;
+  const id = session.payment_intent;
   if (!id) return true;
+  if (typeof id === "object") return id.status === "processing";
   try {
     const intent = await (await getStripe()).paymentIntents.retrieve(id);
     return intent.status === "processing";
@@ -732,6 +730,67 @@ async function isStillProcessing(session: Stripe.Checkout.Session): Promise<bool
     logger.warn({ err, sessionId: session.id }, "Could not ask Stripe how a debit stands");
     return true;
   }
+}
+
+/** Takes what a finished Checkout session brought: the payment or the debit on its way, and the card to save. */
+async function takeCheckoutSession(
+  session: Stripe.Checkout.Session,
+  paidAt?: number,
+  begunAt?: number,
+): Promise<boolean> {
+  const recorded =
+    session.payment_status === "unpaid" && !(await isStillProcessing(session))
+      ? false
+      : handleCheckoutCompleted(session, paidAt, begunAt);
+  await saveMethodFromCheckoutSession(session);
+  return recorded;
+}
+
+const wasDeleted = (invoiceId: string, reference: string): boolean =>
+  !!getDb()
+    .query(
+      `SELECT 1 FROM activity_log WHERE action = 'payment_deleted' AND resource_id = ?
+       AND json_extract(metadata, '$.reference') = ? LIMIT 1`,
+    )
+    .get(invoiceId, reference);
+
+/** How a payment on Stripe's page stands when its customer is back. */
+export type CheckoutState = "paid" | "processing" | "open";
+
+/**
+ * A customer is back from Stripe's page. Asks Stripe about the session and
+ * takes what it brought, as its message does: that one can come before, at the
+ * same moment or, without an endpoint, never. Null for a session that is not
+ * one of this invoice. Throws when Stripe doesn't answer.
+ */
+export async function finishCheckout(
+  invoiceId: string,
+  sessionId: string,
+): Promise<CheckoutState | null> {
+  const stripe = await getStripe();
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(
+      sessionId,
+      { expand: ["payment_intent.latest_charge"] },
+      { timeout: 8000, maxNetworkRetries: 0 },
+    );
+  } catch (err) {
+    if ((err as { type?: string } | null)?.type === "StripeInvalidRequestError") return null;
+    throw err;
+  }
+  if (session.metadata?.invoice_id !== invoiceId) return null;
+
+  const intent = typeof session.payment_intent === "object" ? session.payment_intent : null;
+  const charge = typeof intent?.latest_charge === "object" ? intent.latest_charge : null;
+  // The address can be opened again long after the money went back or the
+  // business deleted the payment.
+  if (!charge?.amount_refunded && !(intent && wasDeleted(invoiceId, intent.id))) {
+    const begunAt = charge ? enteredFrom(charge.created) : undefined;
+    await takeCheckoutSession(session, charge?.created, begunAt);
+  }
+  if (session.payment_status === "paid") return "paid";
+  return intent?.status === "processing" ? "processing" : "open";
 }
 
 /**
@@ -748,12 +807,10 @@ export async function processStripeEvent(
       // A card is paid when its session completes, days after the page was opened at times.
       const begunAt =
         event.type === "checkout.session.completed" ? enteredFrom(event.created) : undefined;
-      const recorded =
-        session.payment_status === "unpaid" && !(await isStillProcessing(session))
-          ? false
-          : handleCheckoutCompleted(session, event.created, begunAt);
-      await saveMethodFromCheckoutSession(session);
-      return { handled: true, recorded };
+      return {
+        handled: true,
+        recorded: await takeCheckoutSession(session, event.created, begunAt),
+      };
     }
     case "checkout.session.async_payment_failed":
       // The PaymentIntent's own payment_failed event carries the reason.

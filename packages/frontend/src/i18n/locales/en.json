@@ -1835,6 +1835,7 @@
   "payment": {
     "success_title": "Payment successful",
     "success_message": "Thank you for your payment!",
+    "not_paid": "No payment was made",
     "view_invoice": "View invoice",
     "cancel_title": "Payment cancelled",
     "cancel_message": "Your payment was not processed. You can try again from the invoice page."

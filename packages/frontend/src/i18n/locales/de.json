@@ -1835,6 +1835,7 @@
   "payment": {
     "success_title": "Zahlung erfolgreich",
     "success_message": "Vielen Dank für Ihre Zahlung!",
+    "not_paid": "Es ist keine Zahlung erfolgt",
     "view_invoice": "Rechnung ansehen",
     "cancel_title": "Zahlung abgebrochen",
     "cancel_message": "Ihre Zahlung wurde nicht verarbeitet. Sie können es auf der Rechnungsseite erneut versuchen."

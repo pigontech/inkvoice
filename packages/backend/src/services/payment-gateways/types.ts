@@ -20,7 +20,7 @@ export interface CheckoutContext {
   /** ISO 4217 currency code (e.g. "USD"). */
   currency: string;
   customerEmail: string | null;
-  /** Where the provider sends the payer after a successful payment. */
+  /** Where the provider sends the payer after a successful payment. Has a query already. */
   successUrl: string;
   /** Where the provider sends the payer if they cancel. */
   cancelUrl: string;
