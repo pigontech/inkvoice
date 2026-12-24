@@ -831,7 +831,10 @@ describe("statements", () => {
       pay(id, 990);
       await writeOff(id, "small_difference", { date: daysAgo(3) });
       const now = buildStatementData(own, daysAgo(30), todayIso())!;
-      expect(now.lines.map((l) => [l.raw_date, l.description]).at(-1)).toEqual([daysAgo(3), label]);
+      const last = now.lines.at(-1);
+      expect(last?.raw_date).toBe(daysAgo(3));
+      // With its own amount, as the invoice is in another currency.
+      expect(last?.description).toStartWith(`${label} (`);
       expect([now.closing_balance_raw, now.aging_total_raw]).toEqual([0, 0]);
       expect(now.aging.map((b) => b.raw)).toEqual([0, 0, 0, 0, 0]);
       // The day before it was still open, and afterwards it is in the opening balance.

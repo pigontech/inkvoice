@@ -349,9 +349,9 @@ describe("an early-payment discount is no credit", () => {
     credit(id, "2026-03-02");
     expect([available(), closing()]).toEqual([49, -49]);
     expect(lines("2026-03-05")).toEqual([
-      "03-05 Payment -49",
-      "03-05 Early payment discount -1",
-      "03-05 Early payment discount 1",
+      "03-05 Payment ($98.00) -49",
+      "03-05 Early payment discount ($2.00) -1",
+      "03-05 Early payment discount ($2.00) 1",
     ]);
   });
 
