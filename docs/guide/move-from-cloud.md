@@ -30,7 +30,7 @@ After you import your invoices (step 4), check **Next number** in the invoice nu
 
 1. In Cloud, open **Invoices**, clear any filters and click **Export CSV**. The file has one row per invoice with its number, customer, status, dates and totals.
 2. On your server, open **Invoices → Import** and drop the file. Inkvoice recognises the columns.
-3. **Set the Subtotal column to "— skip —".** The importer then takes the net amount from Total minus Tax, so invoices that had a discount add up correctly.
+3. **Set the Subtotal column to "Skip".** The importer then takes the net amount from Total minus Tax, so invoices that had a discount add up correctly.
 4. Preview the import, check the list of rows it can't use, then import.
 
 What you get: every invoice keeps its number, customer, dates, currency and status, with one line for its amount. Paid invoices get a payment for the full amount. Nothing is emailed, sent as an e-invoice or charged. For the details, see [Import from another app](/features/invoices#import-from-another-app).
