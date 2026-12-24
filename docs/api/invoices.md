@@ -1123,18 +1123,18 @@ POST /api/v1/invoices/import
 
 The preview returns the headers, five sample rows and a `suggested_mapping` (column index to field). Harvest's invoice report and its line items can be sent as two `csv` fields: the preview then also returns them joined as `csv`, which is the text to import, and `lines_without_invoice`. The import takes `{ csv, mapping, dry_run }`; run it with `dry_run: true` first. Fields: `invoice_number`, `customer_name` and `issue_date` (required), `customer_email`, `due_date`, `status`, `currency`, `description`, `quantity`, `unit_price`, `tax_rate`, `subtotal`, `tax`, `total`, `amount_paid`, `balance`, `paid_date`, `notes`, and for exports that give amounts in place of rates `item_name`, `line_discount`, `line_discount_percent`, `line_tax`, `line_tax_2`, `line_total`, `discount`, `tax_2`. A row without a `currency` gets the customer's, or the workspace's when the customer has none. A dry run answers with `would_create`, `new_customers`, `skipped_existing`, `written_off` and `paid_amount_unknown` (invoice numbers) and `errors`. Needs permission to create invoices and customers. See [Import from another app](/features/invoices#import-from-another-app).
 
-## Import a Crater or InvoiceShelf backup
+## Import a Crater, InvoiceShelf or Invoice Ninja backup
 
 ```
 POST /api/v1/invoices/import/backup/preview   (multipart, field "backup", optional "company_id")
 POST /api/v1/invoices/import/backup
 ```
 
-Both take the backup zip (up to 100 MB) that Crater or InvoiceShelf makes under Settings → Backup. The preview runs the whole import in a transaction and rolls it back, then returns what it found: `source` (app, version, database), `companies`, and when the backup holds more than one company and no `company_id` was sent, `needs_company: true`. With a company it also returns `counts` (backup and Inkvoice), `totals` per currency, `differences`, `warnings`, `will_create` (`custom_fields` among them, the number of fields it makes), `existing`, `refusal` and `can_import`.
+Both take the backup zip (up to 100 MB) that Crater, InvoiceShelf or Invoice Ninja makes under Settings → Backup. The preview runs the whole import in a transaction and rolls it back, then returns what it found: `source` (`app`: `crater`, `invoiceshelf` or `invoiceninja`, `version`, and `dialect`: the database, or `json` for Invoice Ninja), `companies`, and when the backup holds more than one company and no `company_id` was sent, `needs_company: true`. With a company it also returns `counts` (backup and Inkvoice), `totals` per currency, `differences`, `warnings`, `will_create` (`custom_fields` among them, the number of fields it makes), `existing`, `refusal` and `can_import`.
 
-The import does the same and keeps the result. It answers `409 IMPORT_DIFFERS` when a company must be picked or a row would differ, `400 BACKUP_UNREADABLE` when the zip is not a backup it can read, `413 BACKUP_TOO_LARGE` when the zip is over the limit and `413 BACKUP_DATABASE_TOO_LARGE` when its database unpacks to more than 512 MB; nothing is saved then. An invoice that is past due is `overdue` from the start, without an `invoice.overdue` webhook.
+The import does the same and keeps the result. It answers `409 IMPORT_DIFFERS` when a company must be picked or a row would differ, `400 BACKUP_UNREADABLE` when the zip is not a backup it can read, `413 BACKUP_TOO_LARGE` when the zip is over the limit and `413 BACKUP_DATABASE_TOO_LARGE` when its database (`backup.json` for Invoice Ninja) unpacks to more than 512 MB; nothing is saved then. An invoice that is past due is `overdue` from the start, without an `invoice.overdue` webhook.
 
-A deployment can set its own limits: `limits` in the [public config](./mobile.md) names them, and where one stands in the way of an import, `refusal` in the preview holds the `code` and `error` the import would answer, with `can_import: false`. Otherwise `refusal` is `null`. Needs permission to create invoices, customers, products, expenses and tax rates. See [Migrate from Crater](/guide/migrate-from-crater).
+A deployment can set its own limits: `limits` in the [public config](./mobile.md) names them, and where one stands in the way of an import, `refusal` in the preview holds the `code` and `error` the import would answer, with `can_import: false`. Otherwise `refusal` is `null`. Needs permission to create invoices, customers, products, expenses and tax rates. See [Migrate from Crater](/guide/migrate-from-crater) and [Migrate from Invoice Ninja](/guide/migrate-from-invoice-ninja).
 
 ## Batch Operations
 

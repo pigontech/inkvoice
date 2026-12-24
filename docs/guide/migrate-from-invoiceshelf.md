@@ -31,7 +31,7 @@ The zip holds every company of the install with its users and their password has
 
 1. [Install Inkvoice](/guide/getting-started), sign in, and fill in your company details, logo, payment terms and email. These are not imported.
 2. In **Settings → General**, set the **Reporting currency** to the currency of your InvoiceShelf company.
-3. Open **Invoices → Import**, pick **Crater or InvoiceShelf backup** and drop the zip. If it holds several companies, pick one.
+3. Open **Invoices → Import**, pick **Crater, InvoiceShelf or Invoice Ninja backup** and drop the zip. If it holds several companies, pick one.
 4. Read the preview. It shows how many customers, products, invoices, payments, quotes, recurring invoices and expenses the backup holds and how many Inkvoice will have, with the invoiced total and the open balance per currency.
 5. If everything matches, click **Import**.
 

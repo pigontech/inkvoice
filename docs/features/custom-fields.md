@@ -61,6 +61,6 @@ A field that no customer or document uses can be deleted. One that is in use can
 
 The CSV exports of customers and invoices have a column for each of their fields at the end, with its label as its heading. The CSV imports offer your fields next to their own, so an export can go back in.
 
-## From Crater and InvoiceShelf
+## From Crater, InvoiceShelf and Invoice Ninja
 
-The [import of a backup](/guide/migrate-from-crater) brings their custom fields along.
+The import of a backup from [Crater](/guide/migrate-from-crater#custom-fields), [InvoiceShelf](/guide/migrate-from-invoiceshelf) or [Invoice Ninja](/guide/migrate-from-invoice-ninja) brings their custom fields along.

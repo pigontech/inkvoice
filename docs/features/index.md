@@ -46,6 +46,6 @@ Inkvoice covers the full invoicing workflow for freelancers and small businesses
 - **[Themes](/features/themes)**: Classic, Highlighter and Classic (Higher Contrast) color themes, set for the whole install and changeable per browser
 - **Dark mode**: System-aware theme with manual toggle
 - **Mobile responsive**: Full functionality on any screen size, and [apps for iPhone and Android](/guide/mobile-app)
-- **Import**: Bring your data over from [Crater](/guide/migrate-from-crater), [InvoiceShelf](/guide/migrate-from-invoiceshelf), [InvoicePlane](/guide/migrate-from-invoiceplane), [Akaunting](/guide/migrate-from-akaunting), [Harvest](/guide/migrate-from-harvest) and [FreshBooks](/guide/migrate-from-freshbooks)
+- **Import**: Bring your data over from [Crater](/guide/migrate-from-crater), [InvoiceShelf](/guide/migrate-from-invoiceshelf), [Invoice Ninja](/guide/migrate-from-invoice-ninja), [InvoicePlane](/guide/migrate-from-invoiceplane), [Akaunting](/guide/migrate-from-akaunting), [Harvest](/guide/migrate-from-harvest) and [FreshBooks](/guide/migrate-from-freshbooks)
 - **CSV Export**: Export invoices, customers and products
 - **Database Backup**: One-click database backup and download

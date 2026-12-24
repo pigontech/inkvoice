@@ -48,7 +48,7 @@ Import into a fresh install if you can. Records already in Inkvoice are kept, an
 ## 3. Import and preview
 
 1. Open **Invoices** and click **Import**.
-2. Under **Import from**, pick **Crater or InvoiceShelf backup** and drop the backup zip (up to 100 MB).
+2. Under **Import from**, pick **Crater, InvoiceShelf or Invoice Ninja backup** and drop the backup zip (up to 100 MB).
 3. If the backup holds more than one company, pick the one to import. Each company shows how many invoices and customers it has.
 4. Read the preview:
    - **Records:** how many customers, products, invoices, payments, quotes, recurring invoices and expenses the backup holds, next to how many Inkvoice will have after the import.

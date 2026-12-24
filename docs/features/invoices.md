@@ -508,7 +508,7 @@ Export your invoice list as a CSV file from the Invoices page. The export includ
 
 Coming from Harvest or FreshBooks? Pick the app in the dialog, and it says where to find the export. For Harvest, drop the invoice report and the line items together. Customers and [time entries](/features/plugins#time-tracking) have the same choice. See [Migrate from Harvest](/guide/migrate-from-harvest) and [Migrate from FreshBooks](/guide/migrate-from-freshbooks).
 
-Coming from Crater or InvoiceShelf? Pick **Crater or InvoiceShelf backup** in the same dialog and drop the app's backup zip. It brings line items, payments, quotes, recurring invoices and expenses too, and checks the totals before it saves anything. See [Migrate from Crater](/guide/migrate-from-crater).
+Coming from Crater, InvoiceShelf or Invoice Ninja? Pick **Crater, InvoiceShelf or Invoice Ninja backup** in the same dialog and drop the app's backup zip. It brings line items, payments, quotes, recurring invoices and expenses too, and checks the totals before it saves anything. See [Migrate from Crater](/guide/migrate-from-crater), [Migrate from InvoiceShelf](/guide/migrate-from-invoiceshelf) and [Migrate from Invoice Ninja](/guide/migrate-from-invoice-ninja).
 
 InvoicePlane has no export, and Akaunting spreads an invoice over several sheets. The guides have ready queries and formulas for both: [Migrate from InvoicePlane](/guide/migrate-from-invoiceplane) and [Migrate from Akaunting](/guide/migrate-from-akaunting).
 
