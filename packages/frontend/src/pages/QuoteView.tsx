@@ -55,6 +55,7 @@ import { Separator } from "@/components/ui/separator";
 import { useCan } from "@/hooks/use-can";
 import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
+import { useReloadOnReturn } from "@/hooks/use-reload-on-return";
 import { useTranslation } from "@/i18n";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { PRINT_STYLE } from "@/lib/document-frame";
@@ -129,10 +130,18 @@ export default function QuoteView() {
     }
   }, [id, quote?.converted_invoice_id]);
 
+  // An answer that a newer read or a change of the tags has overtaken is old.
+  const reads = useRef(0);
+  const tagChanges = useRef(0);
+
   const fetchQuote = useCallback(async () => {
+    reads.current += 1;
+    const read = reads.current;
+    const changes = tagChanges.current;
     await api.getQuote(id!).then((r) => {
+      if (read !== reads.current) return;
       setQuote(r.data);
-      setTags(r.data?.tags || []);
+      if (changes === tagChanges.current) setTags(r.data?.tags || []);
       if (r.data?.quote_number) {
         pushRecentlyViewed({
           type: "quote",
@@ -147,12 +156,14 @@ export default function QuoteView() {
   useEffect(() => {
     fetchQuote();
   }, [fetchQuote]);
+  useReloadOnReturn(fetchQuote, !!quote);
 
   useEffect(() => {
     api.listTags().then((r) => setTagSuggestions(r.data.map((tag) => tag.name)));
   }, []);
 
   const handleTagsChange = (next: string[]) => {
+    tagChanges.current += 1;
     setTags(next);
     api.updateQuoteTags(id!, next).catch((err) => {
       toast.error(formatApiError(err, t));
@@ -322,8 +333,8 @@ export default function QuoteView() {
 
   const handlePrint = async () => {
     try {
-      const html = previewHtml || (await api.previewQuote(id!));
-      if (!previewHtml) setPreviewHtml(html);
+      // One from before may be older than the customer's answer.
+      const html = (previewOpen && previewHtml) || (await api.previewQuote(id!));
       const iframe = printIframeRef.current;
       if (!iframe) return;
       const doc = iframe.contentDocument || iframe.contentWindow?.document;

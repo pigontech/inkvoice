@@ -71,6 +71,7 @@ import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
 import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { usePlural } from "@/hooks/use-plural";
+import { useReloadOnReturn } from "@/hooks/use-reload-on-return";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
@@ -132,31 +133,39 @@ export default function InvoiceView({ onBack }: Props) {
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const printIframeRef = useRef<HTMLIFrameElement>(null);
 
-  const fetchInvoice = useCallback(() => {
-    api.getInvoice(id!).then((r) => {
-      setInvoice(r.data);
-      setTags(r.data.tags || []);
-      if (r.data.invoice_number) {
-        pushRecentlyViewed({
-          type: "invoice",
-          id: id!,
-          label: r.data.invoice_number,
-          sublabel: r.data.customer?.name ?? undefined,
-        });
-      }
-      if (r.data.type === "credit_note") {
-        // Moving here from the invoice keeps the page mounted: drop its list.
-        setCreditNotes([]);
-      } else {
-        api.listCreditNotes(id!).then((cn) => setCreditNotes(cn.data));
-      }
-      api.listPayments(id!).then((p) => setPayments(p.data));
-    });
+  // An answer that a newer read or a change of the tags has overtaken is old.
+  const reads = useRef(0);
+  const tagChanges = useRef(0);
+
+  const fetchInvoice = useCallback(async () => {
+    reads.current += 1;
+    const read = reads.current;
+    const changes = tagChanges.current;
+    const r = await api.getInvoice(id!);
+    if (read !== reads.current) return;
+    setInvoice(r.data);
+    if (changes === tagChanges.current) setTags(r.data.tags || []);
+    if (r.data.invoice_number) {
+      pushRecentlyViewed({
+        type: "invoice",
+        id: id!,
+        label: r.data.invoice_number,
+        sublabel: r.data.customer?.name ?? undefined,
+      });
+    }
+    // Moving here from the invoice keeps the page mounted: drop its list.
+    if (r.data.type === "credit_note") setCreditNotes([]);
+    await Promise.all([
+      r.data.type !== "credit_note" &&
+        api.listCreditNotes(id!).then((cn) => setCreditNotes(cn.data)),
+      api.listPayments(id!).then((p) => setPayments(p.data)),
+    ]);
   }, [id]);
 
   useEffect(() => {
     fetchInvoice();
   }, [fetchInvoice]);
+  useReloadOnReturn(fetchInvoice, !!invoice);
 
   useEffect(() => {
     api.listTags().then((r) => setTagSuggestions(r.data.map((t) => t.name)));
@@ -185,6 +194,7 @@ export default function InvoiceView({ onBack }: Props) {
   const consolidateBlocked = customerDrafts !== null && customerDrafts < 2;
 
   const handleTagsChange = (next: string[]) => {
+    tagChanges.current += 1;
     setTags(next);
     api.updateInvoiceTags(id!, next).catch((err) => {
       toast.error(formatApiError(err, t));
@@ -411,8 +421,8 @@ export default function InvoiceView({ onBack }: Props) {
 
   const handlePrint = async () => {
     try {
-      const html = previewHtml || (await api.previewInvoice(id!));
-      if (!previewHtml) setPreviewHtml(html);
+      // One from before may be older than the last payment.
+      const html = (previewOpen && previewHtml) || (await api.previewInvoice(id!));
       const iframe = printIframeRef.current;
       if (!iframe) return;
       const doc = iframe.contentDocument || iframe.contentWindow?.document;
