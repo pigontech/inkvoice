@@ -27,6 +27,16 @@ function guardFor(to: LeaveTarget | null): Guard | null {
   return null;
 }
 
+/**
+ * Runs something that takes the page away without going to another address,
+ * such as signing out, once the form on it is saved or given up.
+ */
+export function whenSafe(run: () => void): void {
+  const guard = guardFor(null);
+  if (guard) guard.ask(run);
+  else run();
+}
+
 /** The browser history position React Router keeps in history.state. */
 function historyIndex(): number | null {
   const idx = (window.history.state as { idx?: unknown } | null)?.idx;
@@ -146,7 +156,7 @@ function install(nav: Navigator): () => void {
 }
 
 /** Puts a guard up until the function it returns is called. */
-function putUp(guard: Guard, navigator: Navigator): () => void {
+export function putUp(guard: Guard, navigator: Navigator): () => void {
   if (guards.length === 0) uninstall = install(navigator);
   guards.push(guard);
   return () => {

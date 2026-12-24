@@ -57,6 +57,7 @@ import { useChooseLanguage } from "@/hooks/use-account-language";
 import { useCan } from "@/hooks/use-can";
 import { PALETTES, parsePalette, usePalette } from "@/hooks/use-palette";
 import { type Theme, useTheme } from "@/hooks/use-theme";
+import { whenSafe } from "@/hooks/use-unsaved-changes";
 import { type Language, languages, useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { isOwner, managesWorkspace, roleName, userRole } from "@/lib/roles";
@@ -190,10 +191,11 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
     ...PALETTES.map((p) => ({ id: p.id as string, label: t(p.labelKey), swatch: p.swatch })),
   ];
 
-  const handleLogout = async () => {
-    await logout();
-    navigate("/login");
-  };
+  const handleLogout = () =>
+    whenSafe(async () => {
+      await logout();
+      navigate("/login");
+    });
 
   // Admins see whether a newer release exists. The server caches the lookup,
   // and any failure simply leaves the plain version on screen.
