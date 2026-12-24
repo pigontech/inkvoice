@@ -1472,7 +1472,7 @@
     "fee_frequency": "Frecuencia",
     "fee_once": "Único",
     "fee_monthly": "Mensual",
-    "late_fees_hint": "El porcentaje se calcula sobre el total de la factura menos sus notas de crédito. Los pagos no lo reducen. El recargo se añade en la hora siguiente al período de gracia.",
+    "late_fees_hint": "El porcentaje se calcula sobre el total de la factura menos sus notas de crédito. Los pagos no lo reducen. El recargo queda en la factura durante la hora siguiente al período de gracia.",
     "suggested_colors": "Colores sugeridos del logotipo",
     "accent_color_set": "Color de acento actualizado",
     "date_format": "Formato de fecha",
