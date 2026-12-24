@@ -1285,7 +1285,18 @@
     "datev_chart": "Hesap planı",
     "datev_hint": "Bu numaraları vergi danışmanınız verir. Bir dosya tek bir mali yılı kapsar ve raporlama para birimi EUR olmalıdır. Gelirler %19, %7, küçük işletme, AB tersine vergilendirme ve ihracat için otomatik hesaplara gider.",
     "datev_invoices_hint": "Faturalar ve alacak dekontları Buchungsstapel olarak, vergi oranı başına bir kayıt.",
-    "datev_payments_hint": "Ödemeler Buchungsstapel olarak, banka karşılığı borçlu."
+    "datev_payments_hint": "Ödemeler Buchungsstapel olarak, banka karşılığı borçlu.",
+    "datev_problem": {
+      "currency": "DATEV dosyası için raporlama para birimi EUR olmalıdır (Ayarlar → Genel).",
+      "range": "Başlangıcı ve bitişi olan bir dönem seçin.",
+      "range_order": "Dönem, başlangıcından önce bitiyor.",
+      "fiscal_year": "Bir DATEV dosyası tek bir mali yılı kapsar. Bir mali yılın içinde kalan bir dönem seçin.",
+      "consultant": "Danışman numarası (Beraternummer) 1001 ile 9999999 arasında bir sayıdır. Vergi danışmanınız verir.",
+      "client": "Müşteri numarası (Mandantennummer) 1 ile 99999 arasında bir sayıdır. Vergi danışmanınız verir.",
+      "length": "Hesap uzunluğu 4 ile 8 arasında bir sayıdır.",
+      "debtor": "Borçlu hesabı {{digits}} haneli olmalıdır, hesap uzunluğundan bir fazla.",
+      "bank": "Banka hesabı en fazla {{digits}} haneli olabilir, hesap uzunluğu kadar."
+    }
   },
   "settings": {
     "title": "Ayarlar",

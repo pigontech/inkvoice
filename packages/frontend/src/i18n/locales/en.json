@@ -1285,7 +1285,18 @@
     "datev_chart": "Chart of accounts",
     "datev_hint": "Your tax advisor gives you these numbers. One file covers one fiscal year and needs EUR as the reporting currency. Revenue goes to the automatic accounts for 19 %, 7 %, small business, EU reverse charge and exports.",
     "datev_invoices_hint": "Invoices and credit notes as a Buchungsstapel, one booking per tax rate.",
-    "datev_payments_hint": "Payments as a Buchungsstapel, bank against debtor."
+    "datev_payments_hint": "Payments as a Buchungsstapel, bank against debtor.",
+    "datev_problem": {
+      "currency": "A DATEV file needs EUR as the reporting currency (Settings → General).",
+      "range": "Choose a period with a start and an end.",
+      "range_order": "The period ends before it starts.",
+      "fiscal_year": "A DATEV file covers one fiscal year. Choose a period inside one.",
+      "consultant": "The Beraternummer is a number from 1001 to 9999999. Your tax advisor gives it to you.",
+      "client": "The Mandantennummer is a number from 1 to 99999. Your tax advisor gives it to you.",
+      "length": "The account length is a number from 4 to 8.",
+      "debtor": "The debtor account needs {{digits}} digits, one more than the account length.",
+      "bank": "The bank account can have up to {{digits}} digits, as many as the account length."
+    }
   },
   "settings": {
     "title": "Settings",

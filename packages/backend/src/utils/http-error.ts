@@ -63,6 +63,7 @@ export type ErrorCode =
   | "NO_CASH"
   | "NO_CASH_REFUND"
   | "CASH_NEEDS_COUNTRY"
+  | "DATEV_OPTIONS"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {

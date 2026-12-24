@@ -99,6 +99,10 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("refund.no_cash");
       case "CASH_NEEDS_COUNTRY":
         return t("record_payment.cash_needs_country");
+      case "DATEV_OPTIONS": {
+        const { problem, digits } = err.data as { problem: string; digits?: number };
+        return t(`reports.datev_problem.${problem}`, { digits: digits ?? "" });
+      }
       case "PAYLOAD_TOO_LARGE":
         return t("common.error_request_too_large");
       case "INTERNAL_ERROR":

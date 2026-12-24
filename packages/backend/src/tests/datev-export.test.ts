@@ -336,6 +336,36 @@ describe("DATEV validation and access", () => {
     }
   });
 
+  test("every refusal says which option it is about", async () => {
+    const problem = async (query: string) => {
+      const res = await datev(query);
+      expect(res.status).toBe(400);
+      const { code, data } = (await res.json()) as any;
+      expect(code).toBe("DATEV_OPTIONS");
+      return data;
+    };
+    const year = "date_from=2026-01-01&date_to=2026-12-31";
+    const numbers = "consultant_number=29098&client_number=55003";
+    expect(await problem(numbers)).toEqual({ problem: "range" });
+    expect(await problem(`${numbers}&date_from=2026-02-01&date_to=2026-01-01`)).toEqual({
+      problem: "range_order",
+    });
+    expect(await problem(`${numbers}&date_from=2025-12-01&date_to=2026-01-31`)).toEqual({
+      problem: "fiscal_year",
+    });
+    expect(await problem(`client_number=55003&${year}`)).toEqual({ problem: "consultant" });
+    expect(await problem(`consultant_number=29098&${year}`)).toEqual({ problem: "client" });
+    expect(await problem(`${BASE}&account_length=9`)).toEqual({ problem: "length" });
+    expect(await problem(`${BASE}&debtor_account=1000`)).toEqual({ problem: "debtor", digits: 5 });
+    expect(await problem(`${BASE}&bank_account=12000`)).toEqual({ problem: "bank", digits: 4 });
+    updateSettings({ base_currency: "USD" });
+    try {
+      expect(await problem(BASE)).toEqual({ problem: "currency" });
+    } finally {
+      updateSettings({ base_currency: "EUR" });
+    }
+  });
+
   test("a token without invoice export rights is refused", async () => {
     const res = await datev(BASE, scopedToken);
     expect(res.status).toBe(403);

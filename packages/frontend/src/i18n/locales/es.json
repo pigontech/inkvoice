@@ -1285,7 +1285,18 @@
     "datev_chart": "Plan de cuentas",
     "datev_hint": "Su asesor fiscal le facilita estos números. Un archivo abarca un ejercicio fiscal y requiere EUR como moneda de los informes. Los ingresos van a las cuentas automáticas de 19 %, 7 %, pequeña empresa, inversión del sujeto pasivo en la UE y exportaciones.",
     "datev_invoices_hint": "Facturas y notas de crédito como Buchungsstapel, un asiento por tipo impositivo.",
-    "datev_payments_hint": "Pagos como Buchungsstapel, banco contra deudor."
+    "datev_payments_hint": "Pagos como Buchungsstapel, banco contra deudor.",
+    "datev_problem": {
+      "currency": "Un archivo DATEV requiere EUR como moneda de los informes (Configuración → General).",
+      "range": "Elija un periodo con inicio y fin.",
+      "range_order": "El periodo termina antes de empezar.",
+      "fiscal_year": "Un archivo DATEV abarca un solo ejercicio fiscal. Elija un periodo dentro de un ejercicio.",
+      "consultant": "El número de asesor (Beraternummer) es un número de 1001 a 9999999. Se lo facilita su asesor fiscal.",
+      "client": "El número de cliente (Mandantennummer) es un número de 1 a 99999. Se lo facilita su asesor fiscal.",
+      "length": "La longitud de cuenta es un número de 4 a 8.",
+      "debtor": "La cuenta de deudor necesita {{digits}} dígitos, uno más que la longitud de cuenta.",
+      "bank": "La cuenta bancaria puede tener {{digits}} dígitos como máximo, tantos como la longitud de cuenta."
+    }
   },
   "settings": {
     "title": "Configuración",

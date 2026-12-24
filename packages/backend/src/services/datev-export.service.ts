@@ -380,33 +380,36 @@ function paymentBookings(opts: DatevOptions, kleinunternehmer: boolean): Booking
 // ---- File ----------------------------------------------------------------
 
 export function validateDatevOptions(opts: DatevOptions, fiscalStartMonth: number): void {
-  const bad = (msg: string) => {
-    throw new HttpError(400, msg);
+  // The app has a text of its own for each problem: reports.datev_problem.
+  const bad = (problem: string, msg: string, digits?: number) => {
+    throw new HttpError(400, msg, undefined, "DATEV_OPTIONS", { problem, digits });
   };
   if (getBaseCurrency().toUpperCase() !== "EUR") {
-    bad("DATEV export needs EUR as the reporting currency");
+    bad("currency", "DATEV export needs EUR as the reporting currency");
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.from) || !/^\d{4}-\d{2}-\d{2}$/.test(opts.to)) {
-    bad("Choose a date range");
+    bad("range", "Choose a date range");
   }
-  if (opts.to < opts.from) bad("The range ends before it starts");
+  if (opts.to < opts.from) bad("range_order", "The range ends before it starts");
   if (fiscalYearStart(opts.from, fiscalStartMonth) !== fiscalYearStart(opts.to, fiscalStartMonth)) {
-    bad("A DATEV file covers one fiscal year: choose a range inside one");
+    bad("fiscal_year", "A DATEV file covers one fiscal year: choose a range inside one");
   }
   if (!(opts.consultantNumber >= 1001 && opts.consultantNumber <= 9999999)) {
-    bad("Beraternummer must be between 1001 and 9999999");
+    bad("consultant", "Beraternummer must be between 1001 and 9999999");
   }
   if (!(opts.clientNumber >= 1 && opts.clientNumber <= 99999)) {
-    bad("Mandantennummer must be between 1 and 99999");
+    bad("client", "Mandantennummer must be between 1 and 99999");
   }
   if (!(opts.accountLength >= 4 && opts.accountLength <= 8)) {
-    bad("Sachkontenlänge must be between 4 and 8");
+    bad("length", "Sachkontenlänge must be between 4 and 8");
   }
   if (String(opts.debtorAccount).length !== opts.accountLength + 1) {
-    bad(`The debtor account needs ${opts.accountLength + 1} digits`);
+    const digits = opts.accountLength + 1;
+    bad("debtor", `The debtor account needs ${digits} digits`, digits);
   }
   if (String(opts.bankAccount).length > opts.accountLength) {
-    bad(`The bank account can have at most ${opts.accountLength} digits`);
+    const digits = opts.accountLength;
+    bad("bank", `The bank account can have at most ${digits} digits`, digits);
   }
 }
 

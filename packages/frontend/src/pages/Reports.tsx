@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -7,6 +7,7 @@ import { api } from "@/api/client";
 import { taxName } from "@/components/invoice-form/types";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
+import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -481,28 +482,20 @@ export default function Reports() {
 
             {aeFormat === "xero" && (
               <div className="flex flex-wrap items-end gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground" htmlFor="ae-sales-account">
-                    {t("reports.ae_sales_account")}
-                  </label>
+                <FormField label={t("reports.ae_sales_account")}>
                   <Input
-                    id="ae-sales-account"
                     value={aeSalesAccount}
                     onChange={(e) => setAeSalesAccount(e.target.value)}
                     className="w-32"
                   />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground" htmlFor="ae-expense-account">
-                    {t("reports.ae_expense_account")}
-                  </label>
+                </FormField>
+                <FormField label={t("reports.ae_expense_account")}>
                   <Input
-                    id="ae-expense-account"
                     value={aeExpenseAccount}
                     onChange={(e) => setAeExpenseAccount(e.target.value)}
                     className="w-32"
                   />
-                </div>
+                </FormField>
                 <p className="text-xs text-muted-foreground flex-1 min-w-[12rem]">
                   {t("reports.ae_account_hint")}
                 </p>
@@ -514,8 +507,8 @@ export default function Reports() {
                 <div className="flex flex-wrap items-end gap-3">
                   {(
                     [
-                      ["consultant", t("reports.datev_consultant"), "29098"],
-                      ["client", t("reports.datev_client"), "55003"],
+                      ["consultant", t("reports.datev_consultant"), ""],
+                      ["client", t("reports.datev_client"), ""],
                       ["length", t("reports.datev_length"), "4"],
                       [
                         "debtor",
@@ -525,24 +518,18 @@ export default function Reports() {
                       ["bank", t("reports.datev_bank"), datev.chart === "04" ? "1800" : "1200"],
                     ] as const
                   ).map(([k, label, placeholder]) => (
-                    <div key={k} className="space-y-1">
-                      <label className="text-xs text-muted-foreground" htmlFor={`datev-${k}`}>
-                        {label}
-                      </label>
+                    // The two without a default have to come from the tax advisor.
+                    <FormField key={k} label={label} required={!placeholder}>
                       <Input
-                        id={`datev-${k}`}
                         inputMode="numeric"
                         value={datev[k]}
                         placeholder={placeholder}
                         onChange={(e) => setDatevField(k, e.target.value.replace(/\D/g, ""))}
                         className="w-32"
                       />
-                    </div>
+                    </FormField>
                   ))}
-                  <div className="space-y-1">
-                    <span className="block text-xs text-muted-foreground">
-                      {t("reports.datev_chart")}
-                    </span>
+                  <FormField label={t("reports.datev_chart")} group>
                     <div className="flex gap-1">
                       {(["03", "04"] as const).map((c) => (
                         <Button
@@ -555,7 +542,7 @@ export default function Reports() {
                         </Button>
                       ))}
                     </div>
-                  </div>
+                  </FormField>
                 </div>
                 <p className="text-xs text-muted-foreground">{t("reports.datev_hint")}</p>
               </div>
@@ -615,7 +602,15 @@ export default function Reports() {
 
             <p className="text-xs text-muted-foreground">
               {aeFormat !== "datev" && `${t("reports.ae_credit_notes_once")} `}
-              {t("reports.ae_docs_hint")}
+              <a
+                href="https://docs.inkvoice.app/features/accounting-export"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              >
+                {t("reports.ae_docs_hint")}
+                <ExternalLink aria-hidden="true" className="size-3" />
+              </a>
             </p>
           </CardContent>
         </Card>

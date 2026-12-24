@@ -1285,7 +1285,18 @@
     "datev_chart": "Kontenrahmen",
     "datev_hint": "Diese Nummern bekommen Sie von Ihrer Steuerberatung. Eine Datei umfasst ein Wirtschaftsjahr und setzt EUR als Berichtswährung voraus. Erlöse werden auf die Automatikkonten für 19 %, 7 %, Kleinunternehmer, EU-Reverse-Charge und Ausfuhren gebucht.",
     "datev_invoices_hint": "Rechnungen und Gutschriften als Buchungsstapel, eine Buchung je Steuersatz.",
-    "datev_payments_hint": "Zahlungen als Buchungsstapel, Bank an Debitor."
+    "datev_payments_hint": "Zahlungen als Buchungsstapel, Bank an Debitor.",
+    "datev_problem": {
+      "currency": "Eine DATEV-Datei setzt EUR als Berichtswährung voraus (Einstellungen → Allgemein).",
+      "range": "Wählen Sie einen Zeitraum mit Anfang und Ende.",
+      "range_order": "Der Zeitraum endet vor seinem Anfang.",
+      "fiscal_year": "Eine DATEV-Datei umfasst ein Wirtschaftsjahr. Wählen Sie einen Zeitraum, der in einem Wirtschaftsjahr liegt.",
+      "consultant": "Die Beraternummer ist eine Zahl von 1001 bis 9999999. Sie bekommen sie von Ihrer Steuerberatung.",
+      "client": "Die Mandantennummer ist eine Zahl von 1 bis 99999. Sie bekommen sie von Ihrer Steuerberatung.",
+      "length": "Die Sachkontenlänge ist eine Zahl von 4 bis 8.",
+      "debtor": "Das Debitorenkonto braucht {{digits}} Stellen, eine mehr als die Sachkonten.",
+      "bank": "Das Bankkonto darf höchstens {{digits}} Stellen haben, so viele wie die Sachkonten."
+    }
   },
   "settings": {
     "title": "Einstellungen",

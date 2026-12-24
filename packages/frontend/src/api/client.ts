@@ -1355,8 +1355,18 @@ export const api = {
       headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
     });
     if (!res.ok) {
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(body?.error || `Export failed: ${res.status}`);
+      const body = (await res.json().catch(() => null)) as {
+        error?: string;
+        code?: string;
+        data?: unknown;
+      } | null;
+      throw new ApiError(
+        body?.error || "Request failed",
+        res.status,
+        undefined,
+        body?.code,
+        body?.data,
+      );
     }
     const name =
       /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ??

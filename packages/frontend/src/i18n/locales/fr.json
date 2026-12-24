@@ -1285,7 +1285,18 @@
     "datev_chart": "Plan comptable",
     "datev_hint": "Votre conseiller fiscal vous fournit ces numéros. Un fichier couvre un exercice et exige l'EUR comme devise des rapports. Le chiffre d'affaires va aux comptes automatiques 19 %, 7 %, petite entreprise, autoliquidation UE et exportations.",
     "datev_invoices_hint": "Factures et avoirs en Buchungsstapel, une écriture par taux de TVA.",
-    "datev_payments_hint": "Paiements en Buchungsstapel, banque contre débiteur."
+    "datev_payments_hint": "Paiements en Buchungsstapel, banque contre débiteur.",
+    "datev_problem": {
+      "currency": "Un fichier DATEV exige l'EUR comme devise des rapports (Paramètres → Général).",
+      "range": "Choisissez une période avec un début et une fin.",
+      "range_order": "La période se termine avant son début.",
+      "fiscal_year": "Un fichier DATEV couvre un seul exercice. Choisissez une période comprise dans un exercice.",
+      "consultant": "Le numéro de conseiller (Beraternummer) est un nombre de 1001 à 9999999. Votre conseiller fiscal vous le donne.",
+      "client": "Le numéro de mandant (Mandantennummer) est un nombre de 1 à 99999. Votre conseiller fiscal vous le donne.",
+      "length": "La longueur des comptes est un nombre de 4 à 8.",
+      "debtor": "Le compte débiteur doit avoir {{digits}} chiffres, un de plus que la longueur des comptes.",
+      "bank": "Le compte bancaire peut avoir {{digits}} chiffres au maximum, autant que la longueur des comptes."
+    }
   },
   "settings": {
     "title": "Paramètres",
