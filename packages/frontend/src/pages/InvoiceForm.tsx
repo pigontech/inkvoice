@@ -481,26 +481,39 @@ export default function InvoiceForm({ onSave }: Props) {
     [buildPayload, navigate, form.invoice_number],
   );
 
+  // Whether the autosave still has something to save.
+  const unsavedRef = useRef(false);
   // Autosave, new and edited invoices alike: 1.5 s after the last change, once
   // the invoice is valid. A new invoice becomes a draft at that point. A number that
   // is still being typed waits: leaving its field starts the time again.
+  const autosave = useCallback(async () => {
+    unsavedRef.current = false;
+    setSaveStatus("saving");
+    try {
+      await save(true);
+      setLastSavedAt(Date.now());
+      setSaveStatus("saved");
+      setPreviewKey((k) => k + 1);
+    } catch {
+      setSaveStatus("error");
+    }
+  }, [save]);
   useEffect(() => {
+    unsavedRef.current = false;
     if (initialLoadRef.current) return;
     if (Object.keys(validate(form, items)).length > 0) return;
-    const timer = setTimeout(async () => {
-      if (isTypingNumber()) return;
-      setSaveStatus("saving");
-      try {
-        await save(true);
-        setLastSavedAt(Date.now());
-        setSaveStatus("saved");
-        setPreviewKey((k) => k + 1);
-      } catch {
-        setSaveStatus("error");
-      }
+    unsavedRef.current = true;
+    const timer = setTimeout(() => {
+      if (unsavedRef.current && !isTypingNumber()) autosave();
     }, 1500);
     return () => clearTimeout(timer);
-  }, [form, items, validate, save]);
+  }, [form, items, validate, autosave]);
+
+  // The preview shows what is saved, so a change of a moment ago doesn't wait for its turn.
+  const openPreview = () => {
+    setPreviewOpen(true);
+    if (unsavedRef.current) autosave();
+  };
 
   const [previous, setPrevious] = usePreviousLines("invoice", form.customer_id, savedIdRef);
 
@@ -771,7 +784,7 @@ export default function InvoiceForm({ onSave }: Props) {
         saveStatus={saveStatus}
         lastSavedAt={lastSavedAt}
         total={money(totals.total)}
-        onPreview={() => setPreviewOpen(true)}
+        onPreview={openPreview}
         actions={actionButtons(false)}
       />
 
