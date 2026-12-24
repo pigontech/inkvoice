@@ -4,6 +4,7 @@ import { parseAddressList } from "../utils/email-address";
 import { generateInvoiceNumber, isDraftNumber } from "../utils/invoice-number";
 import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
+import { missingFields } from "./custom-fields.service";
 import { offerLine } from "./discount-offer";
 import { checkEinvoice, emitEinvoice } from "./einvoice.service";
 import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.service";
@@ -194,6 +195,8 @@ export interface InvoiceEmailDraft {
   files: { id: string; name: string; size: number }[];
   /** The global BCC setting the send will add; empty when none is set. */
   global_bcc: string[];
+  /** The labels of required custom fields that are still empty. */
+  missing_fields: string[];
 }
 
 /**
@@ -247,6 +250,7 @@ export function invoiceEmailDraft(
       size,
     })),
     global_bcc: globalBcc(),
+    missing_fields: missingFields("invoice", invoice.id),
   };
 }
 

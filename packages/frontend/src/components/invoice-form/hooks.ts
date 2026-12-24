@@ -12,6 +12,7 @@ import type { CatalogProduct } from "@/components/invoice-form/ItemField";
 import type { LineField } from "@/components/invoice-form/LineItemRow";
 import {
   blankItem,
+  type CustomerDetails,
   fromApiItem,
   genKey,
   isBlankItem,
@@ -21,6 +22,12 @@ import {
   type TaxDef,
   taxParts,
 } from "@/components/invoice-form/types";
+import {
+  type CustomField,
+  type FieldValues,
+  takeOver,
+  valuesFromCustomer,
+} from "@/lib/custom-fields";
 import type { LineKind } from "@/lib/line-kinds";
 
 /**
@@ -105,6 +112,11 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
     markTouched(`item_${index}_${field}`);
   };
 
+  const updateFields = (index: number, custom_fields: FieldValues, key: string) => {
+    setItems((prev) => prev.map((it, i) => (i === index ? { ...it, custom_fields } : it)));
+    markTouched(`item_${index}_field_${key}`);
+  };
+
   // Focus the item field of a line added by keyboard once it has rendered.
   const focusKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -172,6 +184,7 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
     handleDragEnd,
     pickProduct,
     updateItem,
+    updateFields,
     addItem,
     addOther,
     removeItem,
@@ -230,6 +243,31 @@ export function usePreviousLines(
   }, [kind, customerId, currentIdRef]);
 
   return [previous, setPrevious] as const;
+}
+
+/**
+ * A new document takes over the custom fields it shares with its customer, as
+ * the server does when nothing is said about them.
+ */
+export function useFieldsFromCustomer(
+  isNew: boolean,
+  fields: CustomField[],
+  customer: CustomerDetails | null,
+  setValues: (change: (values: FieldValues) => FieldValues) => void,
+) {
+  const taken = useRef<FieldValues>({});
+  const set = useRef(setValues);
+  set.current = setValues;
+
+  useEffect(() => {
+    if (!isNew || !customer || fields.length === 0) return;
+    const before = taken.current;
+    const from = valuesFromCustomer(fields, customer.custom_fields ?? {});
+    taken.current = from;
+    if (Object.keys({ ...before, ...from }).length > 0) {
+      set.current((values) => takeOver(values, before, from));
+    }
+  }, [isNew, fields, customer]);
 }
 
 /** Ctrl/Cmd+S saves the form, Ctrl/Cmd+Enter adds a line. */

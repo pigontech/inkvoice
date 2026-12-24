@@ -1517,7 +1517,8 @@
       "settings": "Einstellungen",
       "einvoice": "E-Rechnung",
       "einvoice_inbox": "E-Rechnung",
-      "peppol_participant": "PEPPOL"
+      "peppol_participant": "PEPPOL",
+      "custom_field": "Eigenes Feld"
     },
     "log": {
       "invoice_created": "Rechnung erstellt",
@@ -1585,7 +1586,10 @@
       "user_two_factor_recovery_codes": "Neue Wiederherstellungscodes erstellt",
       "user_two_factor_locked": "App-Codes nach zu vielen falschen gesperrt",
       "settings_changed": "Einstellungen geändert",
-      "settings_base_currency_changed": "Berichtswährung geändert"
+      "settings_base_currency_changed": "Berichtswährung geändert",
+      "custom_field_created": "Eigenes Feld hinzugefügt",
+      "custom_field_updated": "Eigenes Feld geändert",
+      "custom_field_deleted": "Eigenes Feld gelöscht"
     }
   },
   "templates": {
@@ -2567,5 +2571,50 @@
   "account": {
     "title": "Mein Konto",
     "managed": "Ein Inhaber oder Administrator ändert diese Angaben unter Benutzer."
+  },
+  "custom_fields": {
+    "title": "Eigene Felder",
+    "description": "Zusätzliche Felder für Ihre Kunden, Dokumente und Positionen, zum Beispiel eine Bestellnummer oder eine Kostenstelle. Die Suche findet ihren Inhalt, und Ihre Dokumente können sie zeigen.",
+    "customer": "Kunden",
+    "document": "Rechnungen, Angebote und Gutschriften",
+    "line_item": "Positionen",
+    "add": "Feld hinzufügen",
+    "empty": "Noch keine Felder.",
+    "archived": "Archiviert",
+    "archive": "Archivieren",
+    "restore": "Wiederherstellen",
+    "move_up": "Nach oben",
+    "move_down": "Nach unten",
+    "new_title": "Neues Feld",
+    "edit_title": "Feld bearbeiten",
+    "label": "Bezeichnung",
+    "label_hint": "Bereits gesendete Dokumente behalten die alte Bezeichnung.",
+    "key_hint": "In Vorlagen und in der API heißt es {{key}}.",
+    "type": "Art",
+    "type_hint": "Die Art lässt sich später nicht ändern.",
+    "type_text": "Text",
+    "type_number": "Zahl",
+    "type_date": "Datum",
+    "type_checkbox": "Kontrollkästchen",
+    "type_select": "Auswahlliste",
+    "type_url": "Link",
+    "choices": "Auswahl",
+    "choices_hint": "Ein Eintrag pro Zeile.",
+    "choice_required": "Geben Sie mindestens einen Eintrag an.",
+    "required": "Pflichtfeld",
+    "required_hint": "Die Formulare fragen vor dem Speichern danach. Importe und wiederkehrende Rechnungen funktionieren auch ohne.",
+    "on_documents": "Auf Dokumenten",
+    "show": "Auf Dokumenten zeigen",
+    "show_hint": "Erscheint auf Rechnungen, Angeboten und Gutschriften, wenn es ausgefüllt ist.",
+    "added_done": "Feld hinzugefügt",
+    "saved_done": "Feld gespeichert",
+    "deleted_done": "Feld gelöscht",
+    "archived_done": "Feld archiviert",
+    "restored_done": "Feld wiederhergestellt",
+    "delete_title": "„{{label}}“ löschen?",
+    "delete_body": "Das lässt sich nicht rückgängig machen. Ein Feld, das verwendet wird, kann nur archiviert werden.",
+    "in_use": "Dieses Feld wird verwendet und kann deshalb nicht gelöscht werden. Archivieren Sie es stattdessen.",
+    "too_many": "Hier sind höchstens {{limit}} Felder möglich. Archivieren Sie zuerst eines.",
+    "missing": "Diese Pflichtfelder sind noch leer: {{fields}}. Sie können auch ohne sie fortfahren."
   }
 }

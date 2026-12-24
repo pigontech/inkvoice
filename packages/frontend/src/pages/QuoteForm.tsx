@@ -5,9 +5,18 @@ import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { CustomerStep } from "@/components/invoice-form/CustomerStep";
-import { MoreOptionsSection, NoteSection } from "@/components/invoice-form/FormSections";
+import {
+  DocumentFieldsSection,
+  MoreOptionsSection,
+  NoteSection,
+} from "@/components/invoice-form/FormSections";
 import { FormToolbar, PhoneActionBar } from "@/components/invoice-form/FormToolbar";
-import { useFormShortcuts, useLineItems, usePreviousLines } from "@/components/invoice-form/hooks";
+import {
+  useFieldsFromCustomer,
+  useFormShortcuts,
+  useLineItems,
+  usePreviousLines,
+} from "@/components/invoice-form/hooks";
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
 import { CATALOG_PAGE, type CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LineItemsEditor } from "@/components/invoice-form/LineItemsEditor";
@@ -21,6 +30,7 @@ import { TotalsSummary } from "@/components/invoice-form/TotalsSummary";
 import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
 import {
   type CustomerDetails,
+  fieldErrors,
   genKey,
   type LineItem,
   lineErrors,
@@ -44,7 +54,9 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { isTypingNumber } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
+import { useCustomFields } from "@/hooks/use-custom-fields";
 import { useTranslation } from "@/i18n";
+import { type FieldValues, invalidFields, missingFields } from "@/lib/custom-fields";
 import { addDaysIso, serverTime, todayIso } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
@@ -143,6 +155,7 @@ export default function QuoteForm() {
     discount_value: 0,
     prices_include_tax: false,
     tags: [] as string[],
+    custom_fields: {} as FieldValues,
   });
 
   const baseCurrency = useSettingsStore(
@@ -154,6 +167,14 @@ export default function QuoteForm() {
   const markTouched = useCallback((field: string) => {
     setTouched((prev) => (prev.has(field) ? prev : new Set(prev).add(field)));
   }, []);
+
+  const customFields = useCustomFields();
+  // Read through a ref where the draft saves itself: that they have arrived is no change to save.
+  const fieldsRef = useRef(customFields);
+  fieldsRef.current = customFields;
+  useFieldsFromCustomer(startedNew, customFields, customer, (change) =>
+    setForm((f) => ({ ...f, custom_fields: change(f.custom_fields) })),
+  );
 
   const lines = useLineItems(taxDefs, markTouched);
   const { items, setItems, loadItems } = lines;
@@ -180,14 +201,26 @@ export default function QuoteForm() {
       if (serviceError) newErrors.service_date = serviceError;
       if (numberTaken && f.quote_number.trim() === numberTaken)
         newErrors.quote_number = t("quote_form.number_taken");
-      return { ...newErrors, ...lineErrors(itms, t) };
+      return {
+        ...newErrors,
+        ...lineErrors(itms, t),
+        ...fieldErrors(invalidFields, fieldsRef.current, f.custom_fields, itms, t),
+      };
     },
     [t, numberTaken],
   );
 
+  // Required custom fields that are empty: saving by hand and sending ask for
+  // them, while the draft keeps saving itself without them.
+  const missing = useCallback(
+    (f: typeof form, itms: LineItem[]) =>
+      fieldErrors(missingFields, customFields, f.custom_fields, itms, t),
+    [t, customFields],
+  );
+
   // Errors show for fields already touched, and for all of them after a save attempt.
   useEffect(() => {
-    const all = validate(form, items);
+    const all = { ...validate(form, items), ...missing(form, items) };
     if (hasSubmitted) {
       setErrors(all);
       return;
@@ -197,7 +230,7 @@ export default function QuoteForm() {
       if (touched.has(key)) filtered[key] = msg;
     }
     setErrors(filtered);
-  }, [form, items, hasSubmitted, touched, validate]);
+  }, [form, items, hasSubmitted, touched, validate, missing]);
 
   const fetchCustomers = useCallback(async () => {
     try {
@@ -308,6 +341,7 @@ export default function QuoteForm() {
           discount_value: q.discount_value || 0,
           prices_include_tax: !!q.prices_include_tax,
           tags: q.tags || [],
+          custom_fields: q.custom_fields ?? {},
         });
         setSavedNumber(q.quote_number);
         setServicePeriod(!!(q.service_period_start || q.service_period_end));
@@ -367,6 +401,7 @@ export default function QuoteForm() {
       discount_value: form.discount_value,
       prices_include_tax: form.prices_include_tax,
       tags: form.tags,
+      custom_fields: form.custom_fields,
       items: items.map(({ _key, ...item }, i) => ({
         ...item,
         sort_order: i,
@@ -549,7 +584,7 @@ export default function QuoteForm() {
   /** Validates everything and points at the first problem. */
   const checkValid = (): boolean => {
     setHasSubmitted(true);
-    const errs = validate(form, items);
+    const errs = { ...validate(form, items), ...missing(form, items) };
     setErrors(errs);
     if (Object.keys(errs).length === 0) return true;
     if (errs.issue_date) setIssueDateOpen(true);
@@ -637,7 +672,11 @@ export default function QuoteForm() {
   ].filter((chip): chip is string => !!chip);
 
   const previewId = isEdit ? (id ?? null) : createdId;
-  const itemsDone = Object.keys(lineErrors(items, t)).length === 0;
+  const itemsDone =
+    Object.keys({
+      ...lineErrors(items, t),
+      ...fieldErrors(missingFields, customFields, {}, items, t),
+    }).length === 0;
   const validityDone =
     !!form.issue_date && !errors.valid_until && !(validityChoice === CUSTOM && !form.valid_until);
 
@@ -755,6 +794,7 @@ export default function QuoteForm() {
               taxDefs={taxDefs}
               currency={form.currency}
               errors={errors}
+              customFields={customFields}
               previous={previous}
               onApplyPrevious={() => {
                 if (previous) {
@@ -857,6 +897,16 @@ export default function QuoteForm() {
               )}
             </div>
           </StepCard>
+
+          <DocumentFieldsSection
+            fields={customFields}
+            values={form.custom_fields}
+            onChange={(custom_fields, key) => {
+              markTouched(`field_${key}`);
+              setForm((f) => ({ ...f, custom_fields }));
+            }}
+            errors={errors}
+          />
 
           <NoteSection
             value={form.notes}

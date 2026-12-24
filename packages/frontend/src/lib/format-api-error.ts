@@ -36,6 +36,10 @@ export function formatApiError(err: unknown, t: TFunction): string {
         return t("common.error_demo_uploads");
       case "ATTACHMENT_NOT_FOUND":
         return t("invoice_files.gone");
+      case "CUSTOM_FIELD_IN_USE":
+        return t("custom_fields.in_use");
+      case "TOO_MANY_FIELDS":
+        return t("custom_fields.too_many", { limit: (err.data as { limit: number }).limit });
       case "CREDIT_NOTE":
         return t("invoices.credit_note_not_editable");
       case "CREDIT_LIMIT": {

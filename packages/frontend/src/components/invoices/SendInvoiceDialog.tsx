@@ -430,6 +430,14 @@ export function SendInvoiceDialog({
               </ul>
             )}
           </FormField>
+          {!!draft?.missing_fields?.length && (
+            <p
+              className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-warning wrap-anywhere"
+              data-testid="missing-fields"
+            >
+              {t("custom_fields.missing", { fields: draft.missing_fields.join(", ") })}
+            </p>
+          )}
           {einvoiceWarning && (
             <div
               className="rounded-md border border-destructive/40 p-3 text-sm"

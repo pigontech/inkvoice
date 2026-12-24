@@ -9,6 +9,7 @@ import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { useCustomFields } from "@/hooks/use-custom-fields";
 import { useTranslation } from "@/i18n";
 import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
@@ -36,6 +38,7 @@ import { useSettingsStore } from "@/stores/settings.store";
 export default function CustomerView() {
   const { t } = useTranslation();
   const canEdit = useCan()("customers", "update");
+  const customFields = useCustomFields();
   const { id } = useParams();
   const navigate = useNavigate();
   const [customer, setCustomer] = useState<any | null>(null);
@@ -162,9 +165,12 @@ export default function CustomerView() {
               <CardTitle className="text-sm">{t("customers.contact_info")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {contactRows.length === 0 && addressParts.length === 0 && !customer.notes && (
-                <p className="text-sm text-muted-foreground">-</p>
-              )}
+              {contactRows.length === 0 &&
+                addressParts.length === 0 &&
+                !customer.notes &&
+                Object.keys(customer.custom_fields ?? {}).length === 0 && (
+                  <p className="text-sm text-muted-foreground">-</p>
+                )}
               {contactRows.map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-4 text-sm">
                   <span className="text-muted-foreground">{label}</span>
@@ -177,6 +183,12 @@ export default function CustomerView() {
                   <span className="text-right">{addressParts.join(", ")}</span>
                 </div>
               )}
+              <CustomFieldRows
+                fields={customFields}
+                place="customer"
+                values={customer.custom_fields}
+                labels={customer.custom_field_labels}
+              />
               {customer.notes && (
                 <div className="text-sm">
                   <span className="text-muted-foreground">{t("invoices.notes")}</span>

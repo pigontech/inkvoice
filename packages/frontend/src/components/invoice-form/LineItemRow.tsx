@@ -7,10 +7,12 @@ import {
   type TaxDef,
   taxLabel,
 } from "@/components/invoice-form/types";
+import { CustomFieldInputs } from "@/components/shared/CustomFieldInputs";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { isBuiltinUnit, useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
+import { type CustomField, type FieldValues, formFields } from "@/lib/custom-fields";
 import { formatCurrency } from "@/lib/utils";
 
 /**
@@ -39,6 +41,9 @@ interface LineItemRowProps {
   onRemove: (index: number) => void;
   /** Enter in any field of the line: go to the next line, or start one. */
   onEnter: (index: number) => void;
+  /** All custom fields; the line asks for its own. */
+  customFields: CustomField[];
+  onFieldsChange: (index: number, values: FieldValues, key: string) => void;
 }
 
 export function LineItemRow({
@@ -54,6 +59,8 @@ export function LineItemRow({
   onUpdate,
   onRemove,
   onEnter,
+  customFields,
+  onFieldsChange,
 }: LineItemRowProps) {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
@@ -66,6 +73,7 @@ export function LineItemRow({
     errors[`item_${index}_quantity`] ||
     errors[`item_${index}_unit_price`];
   const errorId = `${itemInputId}-error`;
+  const ownFields = formFields(customFields, "line_item", item.custom_fields);
   const fieldId = (name: string) => `${itemInputId}-${name}`;
 
   return (
@@ -77,6 +85,20 @@ export function LineItemRow({
       onEnter={() => onEnter(index)}
       error={error}
       errorId={errorId}
+      below={
+        ownFields.length > 0 && (
+          <div className="mt-2 mb-1 grid grid-cols-2 gap-x-2 gap-y-2 pl-6 @min-[640px]/items:grid-cols-4 @min-[640px]/items:pr-9">
+            <CustomFieldInputs
+              fields={ownFields}
+              values={item.custom_fields}
+              onChange={(values, key) => onFieldsChange(index, values, key)}
+              errors={Object.fromEntries(
+                ownFields.map(({ key }) => [key, errors[`item_${index}_field_${key}`]]),
+              )}
+            />
+          </div>
+        )
+      }
     >
       <div className="min-w-0 [grid-area:item]">
         <ItemField

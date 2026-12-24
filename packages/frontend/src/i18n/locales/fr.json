@@ -1517,7 +1517,8 @@
       "settings": "Paramètres",
       "einvoice": "Facture électronique",
       "einvoice_inbox": "Facture électronique",
-      "peppol_participant": "PEPPOL"
+      "peppol_participant": "PEPPOL",
+      "custom_field": "Champ personnalisé"
     },
     "log": {
       "invoice_created": "Facture créée",
@@ -1585,7 +1586,10 @@
       "user_two_factor_recovery_codes": "Nouveaux codes de récupération créés",
       "user_two_factor_locked": "Codes de l'application bloqués après trop d'erreurs",
       "settings_changed": "Paramètres modifiés",
-      "settings_base_currency_changed": "Devise des rapports modifiée"
+      "settings_base_currency_changed": "Devise des rapports modifiée",
+      "custom_field_created": "Champ personnalisé ajouté",
+      "custom_field_updated": "Champ personnalisé modifié",
+      "custom_field_deleted": "Champ personnalisé supprimé"
     }
   },
   "templates": {
@@ -2567,5 +2571,50 @@
   "account": {
     "title": "Mon compte",
     "managed": "Un propriétaire ou un administrateur les modifie dans Utilisateurs."
+  },
+  "custom_fields": {
+    "title": "Champs personnalisés",
+    "description": "Des champs supplémentaires pour vos clients, vos documents et leurs lignes, par exemple un numéro de commande ou un centre de coûts. La recherche trouve leur contenu et vos documents peuvent les afficher.",
+    "customer": "Clients",
+    "document": "Factures, devis et avoirs",
+    "line_item": "Lignes",
+    "add": "Ajouter un champ",
+    "empty": "Aucun champ pour le moment.",
+    "archived": "Archivé",
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "move_up": "Monter",
+    "move_down": "Descendre",
+    "new_title": "Nouveau champ",
+    "edit_title": "Modifier le champ",
+    "label": "Libellé",
+    "label_hint": "Les documents déjà envoyés gardent l'ancien libellé.",
+    "key_hint": "Dans les modèles et dans l'API, il s'appelle {{key}}.",
+    "type": "Type",
+    "type_hint": "Le type ne peut plus être modifié ensuite.",
+    "type_text": "Texte",
+    "type_number": "Nombre",
+    "type_date": "Date",
+    "type_checkbox": "Case à cocher",
+    "type_select": "Liste de choix",
+    "type_url": "Lien",
+    "choices": "Choix",
+    "choices_hint": "Un par ligne.",
+    "choice_required": "Ajoutez au moins un choix.",
+    "required": "Obligatoire",
+    "required_hint": "Les formulaires le demandent avant l'enregistrement. Les importations et les factures récurrentes fonctionnent sans lui.",
+    "on_documents": "Sur les documents",
+    "show": "Afficher sur les documents",
+    "show_hint": "Il figure sur les factures, les devis et les avoirs lorsqu'il est rempli.",
+    "added_done": "Champ ajouté",
+    "saved_done": "Champ enregistré",
+    "deleted_done": "Champ supprimé",
+    "archived_done": "Champ archivé",
+    "restored_done": "Champ restauré",
+    "delete_title": "Supprimer « {{label}} » ?",
+    "delete_body": "Cette action est irréversible. Un champ utilisé peut seulement être archivé.",
+    "in_use": "Ce champ est utilisé et ne peut pas être supprimé. Archivez-le plutôt.",
+    "too_many": "Il peut y avoir jusqu'à {{limit}} champs ici. Archivez-en un d'abord.",
+    "missing": "Ces champs obligatoires sont encore vides : {{fields}}. Vous pouvez continuer sans les remplir."
   }
 }

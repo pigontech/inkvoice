@@ -105,12 +105,13 @@ function NumberInput({
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     isFocused.current = false
     setTyping(false)
-    if (onEmpty && displayValue.trim() === "") {
+    const parsed = readNumber(displayValue)
+    if (onEmpty && (displayValue.trim() === "" || Number.isNaN(parsed))) {
+      setDisplayValue("")
       onEmpty()
       onBlurProp?.(e)
       return
     }
-    const parsed = readNumber(displayValue)
     let final = Number.isNaN(parsed) ? min : parsed
     if (min !== undefined && final < min) final = min
     if (max !== undefined && final > max) final = max

@@ -6,6 +6,7 @@ import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
 import { taxLabel } from "@/components/invoice-form/types";
 import { hasSlot, Slot } from "@/components/layout/slot-registry";
+import { CustomFieldsCard } from "@/components/settings/CustomFieldsCard";
 import { EinvoiceProfileNote } from "@/components/settings/EinvoiceProfileNote";
 import { EmailTemplates } from "@/components/settings/EmailTemplates";
 import { NumberPatternField } from "@/components/settings/NumberPatternField";
@@ -1508,6 +1509,8 @@ export default function Settings() {
               <p className="mt-1 text-xs text-muted-foreground">{t("settings.markdown_hint")}</p>
             </CardContent>
           </Card>
+
+          <CustomFieldsCard />
         </TabsContent>
 
         <TabsContent value="tax" className="max-w-3xl">

@@ -1,9 +1,11 @@
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { MarkdownHint } from "@/components/invoices/DocumentText";
+import { CustomFieldInputs } from "@/components/shared/CustomFieldInputs";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
+import { type CustomField, type FieldValues, formFields } from "@/lib/custom-fields";
 import { cn } from "@/lib/utils";
 
 interface NoteSectionProps {
@@ -31,6 +33,43 @@ export function NoteSection({ value, onChange, hint }: NoteSectionProps) {
       />
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <MarkdownHint />
+    </section>
+  );
+}
+
+interface DocumentFieldsSectionProps {
+  /** All custom fields; the section shows those of documents, or nothing without any. */
+  fields: CustomField[];
+  values: FieldValues;
+  onChange: (values: FieldValues, key: string) => void;
+  /** The form's errors, which name a field `field_<key>`. */
+  errors: Record<string, string>;
+}
+
+/** The fields the business added to its documents. */
+export function DocumentFieldsSection({
+  fields,
+  values,
+  onChange,
+  errors,
+}: DocumentFieldsSectionProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  const own = formFields(fields, "document", values);
+  if (own.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <h2 id={id} className="text-[15px] leading-[22px] font-semibold">
+        {t("custom_fields.title")}
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CustomFieldInputs
+          fields={own}
+          values={values}
+          onChange={onChange}
+          errors={Object.fromEntries(own.map(({ key }) => [key, errors[`field_${key}`]]))}
+        />
+      </div>
     </section>
   );
 }

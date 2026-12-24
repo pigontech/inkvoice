@@ -515,6 +515,36 @@ export function withoutCustomFields<T extends CustomFieldValues>(
   return rest;
 }
 
+/**
+ * The labels of the required fields a document goes out without: its own, those
+ * of its items and those of its customer. Only the web forms insist on them, so
+ * what an import, a copy or an app left empty is named before it is sent.
+ */
+export function missingFields(kind: "invoice" | "quote", id: string): string[] {
+  const db = getDb();
+  const doc = db
+    .query(
+      `SELECT d.custom_values, c.custom_values AS customer_values
+       FROM ${kind}s d LEFT JOIN customers c ON c.id = d.customer_id WHERE d.id = ?`,
+    )
+    .get(id) as { custom_values: string | null; customer_values: string | null } | null;
+  const items = db
+    .query(`SELECT custom_values FROM ${kind}_items WHERE ${kind}_id = ? AND kind = 'item'`)
+    .all(id) as { custom_values: string | null }[];
+  const records: Record<FieldPlace, (string | null)[]> = {
+    document: doc ? [doc.custom_values] : [],
+    line_item: items.map((item) => item.custom_values),
+    customer: doc ? [doc.customer_values] : [],
+  };
+  const labels = (["document", "line_item", "customer"] as const).flatMap((place) =>
+    fieldRows(place)
+      .filter((row) => row.required && !row.archived_at)
+      .filter(({ key }) => records[place].some((json) => !(key in valuesOf(json).custom_fields)))
+      .map((row) => row.label),
+  );
+  return [...new Set(labels)];
+}
+
 /** What a document has to print: its own fields, those of each line and those of its customer. */
 export function documentFields(kind: "invoice" | "quote", id: string) {
   const db = getDb();

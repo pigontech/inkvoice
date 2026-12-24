@@ -25,6 +25,7 @@ import { LinesTable } from "@/components/invoices/LinesTable";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
 import { RecordTags } from "@/components/shared/RecordTags";
 import { SentRemindersCard } from "@/components/shared/SentRemindersCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -42,6 +43,7 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Separator } from "@/components/ui/separator";
 import { useCan } from "@/hooks/use-can";
+import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useTranslation } from "@/i18n";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
@@ -70,6 +72,7 @@ function newInstalmentRow(partial?: Partial<InstalmentRow>): InstalmentRow & { k
 }
 
 export default function QuoteView() {
+  const customFields = useCustomFields();
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -574,6 +577,12 @@ export default function QuoteView() {
                 </span>
               </div>
             )}
+            <CustomFieldRows
+              fields={customFields}
+              place="document"
+              values={quote.custom_fields}
+              labels={quote.custom_field_labels}
+            />
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("invoices.currency")}</span>
               <span>{quote.currency}</span>
@@ -605,6 +614,7 @@ export default function QuoteView() {
         </CardHeader>
         <CardContent>
           <LinesTable
+            fields={customFields}
             lines={quote.items ?? []}
             currency={quote.currency}
             pricesIncludeTax={!!quote.prices_include_tax}

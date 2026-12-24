@@ -47,6 +47,7 @@ import { TransmissionPanel } from "@/components/invoices/TransmissionPanel";
 import { WriteOffDialog } from "@/components/invoices/WriteOffDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
 import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
 import { paymentTermsLabel } from "@/components/shared/PaymentTermsPicker";
 import { RecordTags } from "@/components/shared/RecordTags";
@@ -66,6 +67,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useCan } from "@/hooks/use-can";
 import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
+import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
@@ -84,6 +86,7 @@ interface Props {
 }
 
 export default function InvoiceView({ onBack }: Props) {
+  const customFields = useCustomFields();
   const { t } = useTranslation();
   const plural = usePlural();
   const numberLabel = useInvoiceNumberLabel();
@@ -511,7 +514,15 @@ export default function InvoiceView({ onBack }: Props) {
                     setConfirmAction({
                       type: "mark-sent",
                       title: t("invoices.mark_sent"),
-                      description: words("confirm_mark_sent"),
+                      description: [
+                        words("confirm_mark_sent"),
+                        invoice.missing_fields?.length > 0 &&
+                          t("custom_fields.missing", {
+                            fields: invoice.missing_fields.join(", "),
+                          }),
+                      ]
+                        .filter(Boolean)
+                        .join(" "),
                     })
                   }
                 >
@@ -869,6 +880,12 @@ export default function InvoiceView({ onBack }: Props) {
                 </span>
               </div>
             )}
+            <CustomFieldRows
+              fields={customFields}
+              place="document"
+              values={invoice.custom_fields}
+              labels={invoice.custom_field_labels}
+            />
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("invoices.currency")}</span>
               <span>{invoice.currency}</span>
@@ -932,6 +949,7 @@ export default function InvoiceView({ onBack }: Props) {
         </CardHeader>
         <CardContent>
           <LinesTable
+            fields={customFields}
             lines={invoice.items ?? []}
             currency={invoice.currency}
             pricesIncludeTax={!!invoice.prices_include_tax}

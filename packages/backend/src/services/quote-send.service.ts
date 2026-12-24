@@ -1,3 +1,4 @@
+import { missingFields } from "./custom-fields.service";
 import { quoteDeliveryEmail } from "./email-templates";
 import { documentPdfFileName, htmlToPdf, isPdfRendererConfigured } from "./html-pdf.service";
 import { emailFormats, globalBcc, resolvePublicOrigin } from "./invoice-send.service";
@@ -47,6 +48,7 @@ export function quoteEmailDraft(
   body: string;
   pdf_file: { name: string } | null;
   global_bcc: string[];
+  missing_fields: string[];
 } | null {
   const quote = quoteService.getQuote(quoteId);
   if (!quote) return null;
@@ -60,6 +62,7 @@ export function quoteEmailDraft(
     body: email.text,
     pdf_file: isPdfRendererConfigured() ? { name: documentPdfFileName(quote.quote_number) } : null,
     global_bcc: globalBcc(),
+    missing_fields: missingFields("quote", quote.id),
   };
 }
 

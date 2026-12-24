@@ -17,6 +17,8 @@ interface LineShellProps {
   error?: string;
   errorId: string;
   children: ReactNode;
+  /** Under the columns, across the line. */
+  below?: ReactNode;
 }
 
 /** What every line of the editor has: the drag handle, the remove button, Enter and its error. */
@@ -29,6 +31,7 @@ export function LineShell({
   error,
   errorId,
   children,
+  below,
 }: LineShellProps) {
   const { t } = useTranslation();
   const {
@@ -94,6 +97,7 @@ export function LineShell({
           <X className="h-4 w-4" />
         </Button>
       </div>
+      {below}
       {error && (
         <p id={errorId} className="mt-1 pl-6 text-xs text-destructive animate-slide-down">
           {error}

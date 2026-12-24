@@ -1,4 +1,5 @@
 import type { TFunction } from "@/i18n";
+import type { CustomField, FieldValues, invalidFields, missingFields } from "@/lib/custom-fields";
 import { isItem, type LineKind } from "@/lib/line-kinds";
 
 export interface LineItem {
@@ -15,6 +16,7 @@ export interface LineItem {
   /** The taxes of a combined tax (such as GST + QST); empty for a line with one tax. */
   taxes: LineTaxPart[];
   sort_order: number;
+  custom_fields: FieldValues;
 }
 
 /** One tax of a line with a combined tax, at the rate the line is priced with. */
@@ -115,6 +117,7 @@ export interface CustomerDetails {
   available_credit?: number | string | null;
   einvoice_receiver_id?: string | null;
   peppol_reachable?: number | null;
+  custom_fields?: FieldValues;
 }
 
 export interface TemplateOption {
@@ -148,6 +151,7 @@ export function blankItem(sortOrder: number, tax: TaxDef | null): LineItem {
     tax_rate: tax?.rate ?? 0,
     taxes: taxParts(tax),
     sort_order: sortOrder,
+    custom_fields: {},
   };
 }
 
@@ -174,8 +178,37 @@ export function lineErrors(items: LineItem[], t: TFunction): Record<string, stri
   return errors;
 }
 
+/**
+ * What is wrong with the custom fields of a document and its items, by the
+ * names the form gives them: with `check` as `invalidFields` what the server
+ * would refuse, with `missingFields` what a required field still needs.
+ */
+export function fieldErrors(
+  check: typeof invalidFields | typeof missingFields,
+  fields: CustomField[],
+  values: FieldValues,
+  items: LineItem[],
+  t: TFunction,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const add = (prefix: string, found: Record<string, string>) => {
+    for (const [key, error] of Object.entries(found)) errors[`${prefix}field_${key}`] = error;
+  };
+  add("", check(fields, "document", values, t));
+  items.forEach((item, i) => {
+    if (isItem(item)) add(`item_${i}_`, check(fields, "line_item", item.custom_fields, t));
+  });
+  return errors;
+}
+
 export function isBlankItem(item: LineItem): boolean {
-  return isItem(item) && !item.product_id && !item.description.trim() && item.unit_price === 0;
+  return (
+    isItem(item) &&
+    !item.product_id &&
+    !item.description.trim() &&
+    item.unit_price === 0 &&
+    Object.keys(item.custom_fields).length === 0
+  );
 }
 
 /** A stored invoice or quote line, in the shape the form edits. */
@@ -195,5 +228,6 @@ export function fromApiItem(it: any, index: number): Omit<LineItem, "_key"> {
         ? it.taxes.map((tax: any) => ({ tax_id: tax.tax_id || "", tax_rate: tax.tax_rate ?? 0 }))
         : [],
     sort_order: it.sort_order ?? index,
+    custom_fields: it.custom_fields ?? {},
   };
 }

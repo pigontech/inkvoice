@@ -1517,7 +1517,8 @@
       "settings": "Ayarlar",
       "einvoice": "E-fatura",
       "einvoice_inbox": "E-fatura",
-      "peppol_participant": "PEPPOL"
+      "peppol_participant": "PEPPOL",
+      "custom_field": "Özel alan"
     },
     "log": {
       "invoice_created": "Fatura oluşturuldu",
@@ -1585,7 +1586,10 @@
       "user_two_factor_recovery_codes": "Yeni kurtarma kodları oluşturuldu",
       "user_two_factor_locked": "Çok fazla yanlış koddan sonra uygulama kodları kilitlendi",
       "settings_changed": "Ayarlar değiştirildi",
-      "settings_base_currency_changed": "Raporlama para birimi değiştirildi"
+      "settings_base_currency_changed": "Raporlama para birimi değiştirildi",
+      "custom_field_created": "Özel alan eklendi",
+      "custom_field_updated": "Özel alan değiştirildi",
+      "custom_field_deleted": "Özel alan silindi"
     }
   },
   "templates": {
@@ -2567,5 +2571,50 @@
   "account": {
     "title": "Hesabım",
     "managed": "Bunları Kullanıcılar sayfasında bir sahip veya yönetici değiştirir."
+  },
+  "custom_fields": {
+    "title": "Özel alanlar",
+    "description": "Müşterileriniz, belgeleriniz ve kalemleriniz için ek alanlar, örneğin sipariş numarası veya masraf merkezi. Arama içlerindekini bulur, belgeleriniz de bunları gösterebilir.",
+    "customer": "Müşteriler",
+    "document": "Faturalar, teklifler ve alacak dekontları",
+    "line_item": "Kalemler",
+    "add": "Alan ekle",
+    "empty": "Henüz alan yok.",
+    "archived": "Arşivde",
+    "archive": "Arşivle",
+    "restore": "Geri al",
+    "move_up": "Yukarı taşı",
+    "move_down": "Aşağı taşı",
+    "new_title": "Yeni alan",
+    "edit_title": "Alanı düzenle",
+    "label": "Etiket",
+    "label_hint": "Gönderdiğiniz belgelerde eski etiket kalır.",
+    "key_hint": "Şablonlardaki ve API'deki adı {{key}}.",
+    "type": "Tür",
+    "type_hint": "Tür sonradan değiştirilemez.",
+    "type_text": "Metin",
+    "type_number": "Sayı",
+    "type_date": "Tarih",
+    "type_checkbox": "Onay kutusu",
+    "type_select": "Seçenek listesi",
+    "type_url": "Bağlantı",
+    "choices": "Seçenekler",
+    "choices_hint": "Her satıra bir tane.",
+    "choice_required": "En az bir seçenek ekleyin.",
+    "required": "Zorunlu",
+    "required_hint": "Formlar kaydetmeden önce bunu ister. İçe aktarmalar ve tekrarlanan faturalar onsuz da çalışır.",
+    "on_documents": "Belgelerde",
+    "show": "Belgelerde göster",
+    "show_hint": "Değeri varsa faturalarda, tekliflerde ve alacak dekontlarında görünür.",
+    "added_done": "Alan eklendi",
+    "saved_done": "Alan kaydedildi",
+    "deleted_done": "Alan silindi",
+    "archived_done": "Alan arşivlendi",
+    "restored_done": "Alan geri alındı",
+    "delete_title": "\"{{label}}\" silinsin mi?",
+    "delete_body": "Bu işlem geri alınamaz. Kullanımda olan bir alan yalnızca arşivlenebilir.",
+    "in_use": "Bu alan kullanımda olduğu için silinemez. Bunun yerine arşivleyin.",
+    "too_many": "Burada en fazla {{limit}} alan olabilir. Önce birini arşivleyin.",
+    "missing": "Bu zorunlu alanlar hâlâ boş: {{fields}}. Bunlar olmadan da devam edebilirsiniz."
   }
 }

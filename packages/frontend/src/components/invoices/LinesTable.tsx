@@ -1,5 +1,6 @@
 import { lineTaxRates } from "@/components/invoice-form/types";
 import { DocumentText } from "@/components/invoices/DocumentText";
+import { LineFieldValues } from "@/components/shared/CustomFieldValues";
 import {
   Table,
   TableBody,
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
+import type { CustomField, FieldValues } from "@/lib/custom-fields";
 import { isItem, type LineKind, subtotalAmounts } from "@/lib/line-kinds";
 import { formatUnitPrice } from "@/lib/unit-price";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -24,6 +26,8 @@ interface DocumentLine {
   tax_rate: number;
   taxes?: { tax_rate: number }[] | null;
   line_total: number;
+  custom_fields?: FieldValues;
+  custom_field_labels?: Record<string, string>;
 }
 
 interface LinesTableProps {
@@ -32,10 +36,18 @@ interface LinesTableProps {
   pricesIncludeTax: boolean;
   /** Whether the descriptions are Markdown. */
   markdown: boolean;
+  /** All custom fields, for the ones of the lines. */
+  fields?: CustomField[];
 }
 
 /** The lines of a saved invoice or quote, on its page. */
-export function LinesTable({ lines, currency, pricesIncludeTax, markdown }: LinesTableProps) {
+export function LinesTable({
+  lines,
+  currency,
+  pricesIncludeTax,
+  markdown,
+  fields = [],
+}: LinesTableProps) {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
   const subtotals = subtotalAmounts(lines, (line) => line.line_total);
@@ -79,6 +91,11 @@ export function LinesTable({ lines, currency, pricesIncludeTax, markdown }: Line
             <TableRow key={line.id}>
               <TableCell className="whitespace-pre-line">
                 <DocumentText text={line.description} markdown={markdown} />
+                <LineFieldValues
+                  fields={fields}
+                  values={line.custom_fields}
+                  labels={line.custom_field_labels}
+                />
               </TableCell>
               <TableCell className="text-right tabular-nums">{line.quantity}</TableCell>
               <TableCell className="text-muted-foreground">

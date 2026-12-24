@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/i18n";
+import type { CustomField } from "@/lib/custom-fields";
 import { isItem, subtotalAmounts } from "@/lib/line-kinds";
 import { cn, round2 } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ interface LineItemsEditorProps {
   taxDefs: TaxDef[];
   currency: string;
   errors: Record<string, string>;
+  customFields: CustomField[];
   /** The customer's previous document, offered as "Same as last time". */
   previous: PreviousLines | null;
   onApplyPrevious: () => void;
@@ -44,6 +46,7 @@ export function LineItemsEditor({
   taxDefs,
   currency,
   errors,
+  customFields,
   previous,
   onApplyPrevious,
 }: LineItemsEditorProps) {
@@ -132,6 +135,8 @@ export function LineItemsEditor({
                     onUpdate={lines.updateItem}
                     onRemove={lines.removeItem}
                     onEnter={lines.handleLineEnter}
+                    customFields={customFields}
+                    onFieldsChange={lines.updateFields}
                   />
                 ),
               )}

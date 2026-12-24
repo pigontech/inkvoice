@@ -1,4 +1,5 @@
 import type { CsvImportResource } from "@/lib/csv-samples";
+import type { CustomField, CustomFieldInput, FieldPlace, FieldType } from "@/lib/custom-fields";
 import type { EinvoiceIssue } from "@/lib/einvoice-issues";
 import type { CustomerFile, InvoiceFile } from "@/lib/invoice-files";
 import type { InvoiceMessage, MessageEmail, MessageNotice } from "@/lib/invoice-messages";
@@ -231,6 +232,8 @@ export interface EmailDraft {
   files?: { id: string; name: string; size: number }[];
   /** The global BCC setting the send will add; empty when none is set. */
   global_bcc?: string[];
+  /** The labels of required custom fields that are still empty. */
+  missing_fields?: string[];
 }
 
 /** Who automatic statements would reach, when they go out next, and how the latest run went. */
@@ -1124,6 +1127,27 @@ export const api = {
   getResourceActivity: (type: string, id: string) =>
     request<{ success: boolean; data: any }>(`/activity/resource/${type}/${id}`),
 
+  // Custom fields
+  listCustomFields: () => request<{ success: boolean; data: CustomField[] }>("/custom-fields"),
+  createCustomField: (
+    data: CustomFieldInput & { place: FieldPlace; type: FieldType; label: string },
+  ) =>
+    request<{ success: boolean; data: CustomField }>("/custom-fields", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateCustomField: (id: string, data: CustomFieldInput) =>
+    request<{ success: boolean; data: CustomField }>(`/custom-fields/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  orderCustomFields: (place: FieldPlace, ids: string[]) =>
+    request<{ success: boolean; data: CustomField[] }>("/custom-fields/order", {
+      method: "PUT",
+      body: JSON.stringify({ place, ids }),
+    }),
+  deleteCustomField: (id: string) => request(`/custom-fields/${id}`, { method: "DELETE" }),
+
   // Reminder Rules
   listReminderRules: () => request<{ success: boolean; data: any }>("/reminder-rules"),
   createReminderRule: (data: any) =>
@@ -1664,6 +1688,8 @@ export interface CsvImportPreview {
   total_rows: number;
   suggested_mapping: Record<string, string>;
   available_fields: readonly string[];
+  /** Custom fields a column can go into: the name for the mapping, and the label. */
+  custom_fields?: { name: string; label: string }[];
   /** Two files joined to one, which the import goes on with. */
   csv?: string;
   lines_without_invoice?: number;

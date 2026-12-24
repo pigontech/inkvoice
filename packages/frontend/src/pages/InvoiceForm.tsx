@@ -5,9 +5,18 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerStep } from "@/components/invoice-form/CustomerStep";
 import { DuePicker } from "@/components/invoice-form/DuePicker";
-import { MoreOptionsSection, NoteSection } from "@/components/invoice-form/FormSections";
+import {
+  DocumentFieldsSection,
+  MoreOptionsSection,
+  NoteSection,
+} from "@/components/invoice-form/FormSections";
 import { FormToolbar, PhoneActionBar } from "@/components/invoice-form/FormToolbar";
-import { useFormShortcuts, useLineItems, usePreviousLines } from "@/components/invoice-form/hooks";
+import {
+  useFieldsFromCustomer,
+  useFormShortcuts,
+  useLineItems,
+  usePreviousLines,
+} from "@/components/invoice-form/hooks";
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
 import { CATALOG_PAGE, type CatalogProduct } from "@/components/invoice-form/ItemField";
 import { LineItemsEditor } from "@/components/invoice-form/LineItemsEditor";
@@ -21,6 +30,7 @@ import { TotalsSummary } from "@/components/invoice-form/TotalsSummary";
 import { computeTotals, editablePrices } from "@/components/invoice-form/totals";
 import {
   type CustomerDetails,
+  fieldErrors,
   genKey,
   type LineItem,
   lineErrors,
@@ -48,8 +58,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { isTypingNumber, NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
+import { useCustomFields } from "@/hooks/use-custom-fields";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
+import { type FieldValues, invalidFields, missingFields } from "@/lib/custom-fields";
 import { addDaysIso, serverTime, todayIso } from "@/lib/date";
 import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
@@ -143,6 +155,7 @@ export default function InvoiceForm({ onSave }: Props) {
     // The customer's addresses it goes to; none means the main one.
     email_to: [] as string[],
     tags: [] as string[],
+    custom_fields: {} as FieldValues,
   });
   // Whether the service date is entered as a period instead of one date.
   const [servicePeriod, setServicePeriod] = useState(false);
@@ -158,6 +171,14 @@ export default function InvoiceForm({ onSave }: Props) {
   const markTouched = useCallback((field: string) => {
     setTouched((prev) => (prev.has(field) ? prev : new Set(prev).add(field)));
   }, []);
+
+  const customFields = useCustomFields();
+  // Read through a ref where the draft saves itself: that they have arrived is no change to save.
+  const fieldsRef = useRef(customFields);
+  fieldsRef.current = customFields;
+  useFieldsFromCustomer(startedNew, customFields, customer, (change) =>
+    setForm((f) => ({ ...f, custom_fields: change(f.custom_fields) })),
+  );
 
   const lines = useLineItems(taxDefs, markTouched);
   const { items, setItems, loadItems } = lines;
@@ -182,15 +203,27 @@ export default function InvoiceForm({ onSave }: Props) {
         newErrors.due_date = t("validation.due_date_after_issue");
       const serviceError = serviceDatesError(f, t);
       if (serviceError) newErrors.service_date = serviceError;
-      return { ...newErrors, ...lineErrors(itms, t) };
+      return {
+        ...newErrors,
+        ...lineErrors(itms, t),
+        ...fieldErrors(invalidFields, fieldsRef.current, f.custom_fields, itms, t),
+      };
     },
     [t],
+  );
+
+  // Required custom fields that are empty: saving by hand and sending ask for
+  // them, while the draft keeps saving itself without them.
+  const missing = useCallback(
+    (f: typeof form, itms: LineItem[]) =>
+      fieldErrors(missingFields, customFields, f.custom_fields, itms, t),
+    [t, customFields],
   );
 
   // Eager live validation: surface errors immediately for fields the user has interacted with,
   // and surface every error after first submit attempt.
   useEffect(() => {
-    const all = validate(form, items);
+    const all = { ...validate(form, items), ...missing(form, items) };
     if (hasSubmitted) {
       setErrors(all);
       return;
@@ -200,7 +233,7 @@ export default function InvoiceForm({ onSave }: Props) {
       if (touched.has(key)) filtered[key] = msg;
     }
     setErrors(filtered);
-  }, [form, items, hasSubmitted, touched, validate]);
+  }, [form, items, hasSubmitted, touched, validate, missing]);
 
   const fetchCustomers = useCallback(async () => {
     try {
@@ -334,6 +367,7 @@ export default function InvoiceForm({ onSave }: Props) {
         prices_include_tax: !!inv.prices_include_tax,
         email_to: inv.email_to ? inv.recipients : [],
         tags: inv.tags || [],
+        custom_fields: inv.custom_fields ?? {},
       });
       setServicePeriod(!!(inv.service_period_start || inv.service_period_end));
       setDueCustom(
@@ -570,7 +604,7 @@ export default function InvoiceForm({ onSave }: Props) {
   /** Validates everything and points at the first problem. */
   const checkValid = (): boolean => {
     setHasSubmitted(true);
-    const errs = validate(form, items);
+    const errs = { ...validate(form, items), ...missing(form, items) };
     setErrors(errs);
     if (Object.keys(errs).length === 0) return true;
     if (errs.service_date) setMoreOpen(true);
@@ -660,7 +694,11 @@ export default function InvoiceForm({ onSave }: Props) {
   ].filter((chip): chip is string => !!chip);
 
   const previewId = isEdit ? (id ?? null) : createdId;
-  const itemsDone = Object.keys(lineErrors(items, t)).length === 0;
+  const itemsDone =
+    Object.keys({
+      ...lineErrors(items, t),
+      ...fieldErrors(missingFields, customFields, {}, items, t),
+    }).length === 0;
   const isDraftNumber = !form.invoice_number || form.invoice_number.startsWith("DRAFT-");
 
   const moreSummary = (() => {
@@ -803,6 +841,7 @@ export default function InvoiceForm({ onSave }: Props) {
               taxDefs={taxDefs}
               currency={form.currency}
               errors={errors}
+              customFields={customFields}
               previous={previous}
               onApplyPrevious={() => {
                 if (previous) {
@@ -914,6 +953,16 @@ export default function InvoiceForm({ onSave }: Props) {
               )}
             </div>
           </StepCard>
+
+          <DocumentFieldsSection
+            fields={customFields}
+            values={form.custom_fields}
+            onChange={(custom_fields, key) => {
+              markTouched(`field_${key}`);
+              setForm((f) => ({ ...f, custom_fields }));
+            }}
+            errors={errors}
+          />
 
           <NoteSection
             value={form.notes}

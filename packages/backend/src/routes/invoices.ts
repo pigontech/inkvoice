@@ -12,7 +12,7 @@ import {
   runBackupImport,
 } from "../services/backup-import.service";
 import { fieldColumn, importableFields, withFieldColumns } from "../services/custom-field-csv";
-import { customFieldValues } from "../services/custom-fields.service";
+import { customFieldValues, missingFields } from "../services/custom-fields.service";
 import { disputeInvoice, endDispute } from "../services/dispute.service";
 import {
   checkEinvoice,
@@ -702,7 +702,11 @@ invoices.get("/:id", requirePermission("invoices", "read"), (c) => {
   }
   return c.json({
     success: true,
-    data: { ...invoice, payment_processing: getProcessingPayment(invoice.id) },
+    data: {
+      ...invoice,
+      payment_processing: getProcessingPayment(invoice.id),
+      ...(invoice.status === "draft" && { missing_fields: missingFields("invoice", invoice.id) }),
+    },
   });
 });
 

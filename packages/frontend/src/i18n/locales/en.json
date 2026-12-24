@@ -1517,7 +1517,8 @@
       "settings": "Settings",
       "einvoice": "E-invoice",
       "einvoice_inbox": "E-invoice",
-      "peppol_participant": "PEPPOL"
+      "peppol_participant": "PEPPOL",
+      "custom_field": "Custom field"
     },
     "log": {
       "invoice_created": "Invoice created",
@@ -1585,7 +1586,10 @@
       "user_two_factor_recovery_codes": "New recovery codes created",
       "user_two_factor_locked": "App codes locked after too many wrong ones",
       "settings_changed": "Settings changed",
-      "settings_base_currency_changed": "Reporting currency changed"
+      "settings_base_currency_changed": "Reporting currency changed",
+      "custom_field_created": "Custom field added",
+      "custom_field_updated": "Custom field changed",
+      "custom_field_deleted": "Custom field deleted"
     }
   },
   "templates": {
@@ -2567,5 +2571,50 @@
   "account": {
     "title": "My account",
     "managed": "An owner or Admin changes these under Users."
+  },
+  "custom_fields": {
+    "title": "Custom fields",
+    "description": "Extra fields for your customers, documents and lines, such as a PO number or a cost center. Search finds what is in them, and your documents can show them.",
+    "customer": "Customers",
+    "document": "Invoices, quotes and credit notes",
+    "line_item": "Lines",
+    "add": "Add field",
+    "empty": "No fields yet.",
+    "archived": "Archived",
+    "archive": "Archive",
+    "restore": "Restore",
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "new_title": "New field",
+    "edit_title": "Edit field",
+    "label": "Label",
+    "label_hint": "Documents you have sent keep the old label.",
+    "key_hint": "Its name in templates and in the API is {{key}}.",
+    "type": "Type",
+    "type_hint": "The type can't be changed later.",
+    "type_text": "Text",
+    "type_number": "Number",
+    "type_date": "Date",
+    "type_checkbox": "Checkbox",
+    "type_select": "List of choices",
+    "type_url": "Link",
+    "choices": "Choices",
+    "choices_hint": "One per line.",
+    "choice_required": "Add at least one choice.",
+    "required": "Required",
+    "required_hint": "The forms ask for it before you save. Imports and recurring invoices work without it.",
+    "on_documents": "On documents",
+    "show": "Show on documents",
+    "show_hint": "Prints it on invoices, quotes and credit notes when it has a value.",
+    "added_done": "Field added",
+    "saved_done": "Field saved",
+    "deleted_done": "Field deleted",
+    "archived_done": "Field archived",
+    "restored_done": "Field restored",
+    "delete_title": "Delete \"{{label}}\"?",
+    "delete_body": "This can't be undone. A field that is in use can only be archived.",
+    "in_use": "This field is in use, so it can't be deleted. Archive it instead.",
+    "too_many": "There can be up to {{limit}} fields here. Archive one first.",
+    "missing": "These required fields are still empty: {{fields}}. You can go on without them."
   }
 }

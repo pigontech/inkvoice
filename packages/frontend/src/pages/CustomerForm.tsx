@@ -11,6 +11,7 @@ import { DisputedBadge } from "@/components/invoices/InvoiceStatus";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CountryCombobox } from "@/components/shared/CountryCombobox";
 import { CurrencyCombobox } from "@/components/shared/CurrencyCombobox";
+import { CustomFieldInputs } from "@/components/shared/CustomFieldInputs";
 import { FormField } from "@/components/shared/FormField";
 import { FormPage } from "@/components/shared/FormPage";
 import { RecipientsField } from "@/components/shared/RecipientsField";
@@ -32,9 +33,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useCustomFields } from "@/hooks/use-custom-fields";
 import { isEmail, maxLength, required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
+import { type FieldValues, formFields, invalidFields, missingFields } from "@/lib/custom-fields";
 import { MAX_EXTRA_EMAILS, parseAddressList, pickedAddresses } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
@@ -137,10 +140,20 @@ export default function CustomerForm({ onSave }: Props) {
     // The sequence typed for the next invoice; null leaves it as it is.
     invoice_number_next: null as string | null,
     tags: [] as string[],
+    custom_fields: {} as FieldValues,
   });
   const nextNumber = useNextInvoiceNumber(form.name, form.invoice_number_next);
 
   const { dirty, markSaved } = useDirty(form);
+
+  const customFields = useCustomFields();
+  const ownFields = formFields(customFields, "customer", form.custom_fields);
+  const fieldErrors = {
+    ...invalidFields(customFields, "customer", form.custom_fields, t),
+    ...missingFields(customFields, "customer", form.custom_fields, t),
+  };
+  // Shown from the first try to save on.
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
 
   // A country's own e-invoice fields show for customers in that country, or
   // the business's country while the customer has none. A field that holds a
@@ -222,6 +235,7 @@ export default function CustomerForm({ onSave }: Props) {
           statement_to: d.statement_to || "",
           invoice_number_next: null,
           tags: d.tags || [],
+          custom_fields: d.custom_fields ?? {},
         };
         setForm(loaded);
         markSaved(loaded);
@@ -252,7 +266,9 @@ export default function CustomerForm({ onSave }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateAll(form) || nextNumber.error) return;
+    const fieldsOk = Object.keys(fieldErrors).length === 0;
+    setShowFieldErrors(!fieldsOk);
+    if (!validateAll(form) || nextNumber.error || !fieldsOk) return;
     setLoading(true);
     const statementTo = statements.picked.join(", ");
     const data = {
@@ -550,6 +566,22 @@ export default function CustomerForm({ onSave }: Props) {
                 )}
               </div>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {ownFields.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">{t("custom_fields.title")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <CustomFieldInputs
+              fields={ownFields}
+              values={form.custom_fields}
+              onChange={(custom_fields) => setForm((f) => ({ ...f, custom_fields }))}
+              errors={showFieldErrors ? fieldErrors : undefined}
+            />
           </CardContent>
         </Card>
       )}

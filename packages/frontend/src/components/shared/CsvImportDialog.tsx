@@ -364,6 +364,15 @@ export function CsvImportDialog({
                               {f}
                             </option>
                           ))}
+                          {!!preview.custom_fields?.length && (
+                            <optgroup label={t("custom_fields.title")}>
+                              {preview.custom_fields.map(({ name, label }) => (
+                                <option key={name} value={name}>
+                                  {label}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                         </NativeSelect>
                       </td>
                     </tr>

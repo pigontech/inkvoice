@@ -24,6 +24,12 @@ import {
   markSent,
   updateInvoice,
 } from "../services/invoice.service";
+import {
+  createWebhook,
+  deleteWebhook,
+  dispatchEvent,
+  listDeliveries,
+} from "../services/outgoing-webhooks.service";
 import { renderInvoiceHtml, renderQuoteHtml } from "../services/pdf.service";
 import {
   convertQuoteToInvoices,
@@ -358,6 +364,32 @@ describe("values", () => {
     expect((await send({})).status).toBe(201);
     updateCustomField(fields.po.id, { required: false });
   });
+
+  test("what a document goes out without is named before it is sent", async () => {
+    const names = async (path: string, method = "POST") =>
+      (await api(method, path)).body.data.missing_fields;
+    const required = [fields.po, fields.serial, fields.segment];
+    for (const { id } of required) updateCustomField(id, { required: true });
+    const { id } = invoice({
+      custom_fields: {},
+      items: [
+        { ...line, kind: "heading", description: "Head" },
+        { ...line, custom_fields: { serial_number: "SN-7" } },
+        line,
+      ],
+    });
+    const missing = ["PO number", "Serial number", "Segment"];
+    expect(await names(`/invoices/${id}/email-draft`)).toEqual(missing);
+    expect(await names(`/invoices/${id}`, "GET")).toEqual(missing);
+    expect(await names(`/quotes/${quote().id}/email-draft`)).toEqual(["Serial number", "Segment"]);
+    // One that is not used any more is not asked for.
+    updateCustomField(fields.segment.id, { archived: true });
+    expect(await names(`/quotes/${quote().id}/email-draft`)).toEqual(["Serial number"]);
+    markSent(id);
+    expect(await names(`/invoices/${id}`, "GET")).toBeUndefined();
+    updateCustomField(fields.segment.id, { archived: false });
+    for (const field of required) updateCustomField(field.id, { required: false });
+  });
 });
 
 describe("copies", () => {
@@ -627,6 +659,54 @@ describe("around it", () => {
     expect(search("find-me")).toHaveLength(1);
     expect(search("Aerospace").map((hit) => hit.title)).toEqual(["Hidden"]);
   });
+});
+
+test("a webhook carries those of its document", async () => {
+  const hook = createWebhook({
+    name: "Fields",
+    url: "http://127.0.0.1:9/",
+    events: ["invoice.paid"],
+  });
+  await dispatchEvent("invoice.paid", { invoice_id: invoice().id });
+  await dispatchEvent("invoice.paid", { invoice_id: invoice({ custom_fields: {} }).id });
+  const sent = listDeliveries(hook.id).map((delivery) => JSON.parse(delivery.payload ?? ""));
+  expect(sent).toHaveLength(2);
+  expect(
+    JSON.stringify(sent.map((body) => body.data?.custom_fields ?? body.custom_fields)),
+  ).toContain('"po_number":"PO-1"');
+  expect(sent.filter((body) => JSON.stringify(body).includes("custom_fields"))).toHaveLength(1);
+  deleteWebhook(hook.id);
+});
+
+test("an invoice CSV takes them in and gives them out", async () => {
+  const csv = "Number,Client,Date,Amount,PO number,Hours\nOLD-1,CSV Buyer,2026-01-05,100,PO-55,7.5";
+  const form = new FormData();
+  form.set("csv", new File([csv], "invoices.csv", { type: "text/csv" }));
+  const preview = await app.request("/api/v1/invoices/import/preview", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const { data } = (await preview.json()) as any;
+  expect(data.custom_fields).toContainEqual({ name: "custom:po_number", label: "PO number" });
+  const mapping = {
+    0: "invoice_number",
+    1: "customer_name",
+    2: "issue_date",
+    3: "total",
+    4: "custom:po_number",
+    5: "custom:hours",
+  };
+  const done = await api("POST", "/invoices/import", { csv, mapping, dry_run: false });
+  expect(done.body.data).toMatchObject({ created: 1, errors: [] });
+  const list = await api("GET", "/invoices?search=PO-55");
+  expect(list.body.data.items[0].custom_fields).toEqual({ po_number: "PO-55", hours: 7.5 });
+  const res = await app.request("/api/v1/invoices/export/csv", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const [head, ...rows] = (await res.text()).split("\n");
+  expect(head).toContain("Site,PO number,Hours,Start,Urgent,Team");
+  expect(rows.find((row) => row.includes("OLD-1"))).toContain("PO-55,7.5");
 });
 
 test("a CSV export has a column for each field, and an import reads them again", async () => {

@@ -1517,7 +1517,8 @@
       "settings": "Configuración",
       "einvoice": "Factura electrónica",
       "einvoice_inbox": "Factura electrónica",
-      "peppol_participant": "PEPPOL"
+      "peppol_participant": "PEPPOL",
+      "custom_field": "Campo personalizado"
     },
     "log": {
       "invoice_created": "Factura creada",
@@ -1585,7 +1586,10 @@
       "user_two_factor_recovery_codes": "Códigos de recuperación nuevos creados",
       "user_two_factor_locked": "Códigos de la aplicación bloqueados tras demasiados errores",
       "settings_changed": "Configuración modificada",
-      "settings_base_currency_changed": "Moneda de los informes modificada"
+      "settings_base_currency_changed": "Moneda de los informes modificada",
+      "custom_field_created": "Campo personalizado añadido",
+      "custom_field_updated": "Campo personalizado modificado",
+      "custom_field_deleted": "Campo personalizado eliminado"
     }
   },
   "templates": {
@@ -2567,5 +2571,50 @@
   "account": {
     "title": "Mi cuenta",
     "managed": "Un propietario o administrador los cambia en Usuarios."
+  },
+  "custom_fields": {
+    "title": "Campos personalizados",
+    "description": "Campos adicionales para sus clientes, documentos y conceptos, como un número de pedido o un centro de coste. La búsqueda encuentra su contenido y sus documentos pueden mostrarlos.",
+    "customer": "Clientes",
+    "document": "Facturas, presupuestos y notas de crédito",
+    "line_item": "Conceptos",
+    "add": "Añadir campo",
+    "empty": "Todavía no hay campos.",
+    "archived": "Archivado",
+    "archive": "Archivar",
+    "restore": "Restaurar",
+    "move_up": "Subir",
+    "move_down": "Bajar",
+    "new_title": "Campo nuevo",
+    "edit_title": "Editar campo",
+    "label": "Etiqueta",
+    "label_hint": "Los documentos ya enviados conservan la etiqueta anterior.",
+    "key_hint": "En las plantillas y en la API se llama {{key}}.",
+    "type": "Tipo",
+    "type_hint": "El tipo no se puede cambiar después.",
+    "type_text": "Texto",
+    "type_number": "Número",
+    "type_date": "Fecha",
+    "type_checkbox": "Casilla",
+    "type_select": "Lista de opciones",
+    "type_url": "Enlace",
+    "choices": "Opciones",
+    "choices_hint": "Una por línea.",
+    "choice_required": "Añada al menos una opción.",
+    "required": "Obligatorio",
+    "required_hint": "Los formularios lo piden antes de guardar. Las importaciones y las facturas recurrentes funcionan sin él.",
+    "on_documents": "En los documentos",
+    "show": "Mostrar en los documentos",
+    "show_hint": "Aparece en facturas, presupuestos y notas de crédito cuando tiene un valor.",
+    "added_done": "Campo añadido",
+    "saved_done": "Campo guardado",
+    "deleted_done": "Campo eliminado",
+    "archived_done": "Campo archivado",
+    "restored_done": "Campo restaurado",
+    "delete_title": "¿Eliminar «{{label}}»?",
+    "delete_body": "Esta acción no se puede deshacer. Un campo en uso solo se puede archivar.",
+    "in_use": "Este campo está en uso y no se puede eliminar. Archívelo en su lugar.",
+    "too_many": "Aquí puede haber hasta {{limit}} campos. Archive uno primero.",
+    "missing": "Estos campos obligatorios siguen vacíos: {{fields}}. Puede continuar sin ellos."
   }
 }

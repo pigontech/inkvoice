@@ -75,6 +75,7 @@ function recordName(entry: ActivityEntry, meta: Metadata, t: TFunction): string 
     meta.target_username,
     meta.fileName,
     meta.identifier,
+    entry.resource_type === "custom_field" && meta.label,
   ];
   const name = names.find((n): n is string => typeof n === "string" && n !== "");
   if (name) return name;
