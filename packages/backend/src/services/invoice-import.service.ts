@@ -2,6 +2,7 @@ import { getDb } from "../database/connection";
 import type { FieldValue } from "../types/custom-field";
 import { suggestMapping } from "../utils/csv-mapping";
 import { cellAt } from "../utils/csv-parser";
+import { detectDateOrder, parseAmount, parseDate } from "../utils/csv-values";
 import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
@@ -13,6 +14,8 @@ import { BY_SYSTEM } from "./invoice-paid";
 import * as paymentService from "./payment.service";
 import { getAllSettings } from "./settings.service";
 import { writeOffInvoice } from "./write-off.service";
+
+export { detectDateOrder, parseAmount, parseDate };
 
 // Import invoice history from another invoicing app's CSV export. The caller
 // maps CSV columns to the fields below (the preview suggests a mapping: the
@@ -173,96 +176,6 @@ export function suggestInvoiceImportMapping(
 }
 
 // ---- Value parsing -------------------------------------------------------
-
-/** Money or a quantity as exported: "$1,234.50", "1.234,50 €", "(12.00)", "-5". */
-export function parseAmount(raw: string | undefined): number | null {
-  if (raw === undefined) return null;
-  let s = raw.trim();
-  if (!s) return null;
-  let negative = false;
-  if (/^\(.*\)$/.test(s)) {
-    negative = true;
-    s = s.slice(1, -1);
-  }
-  s = s.replace(/[^\d.,-]/g, "");
-  if (s.startsWith("-")) {
-    negative = !negative;
-    s = s.slice(1);
-  }
-  s = s.replace(/-/g, "");
-  if (!/\d/.test(s)) return null;
-  const lastDot = s.lastIndexOf(".");
-  const lastComma = s.lastIndexOf(",");
-  if (lastDot >= 0 && lastComma >= 0) {
-    // Both present: the later one is the decimal separator.
-    s = lastDot > lastComma ? s.replace(/,/g, "") : s.replace(/\./g, "").replace(",", ".");
-  } else if (lastComma >= 0) {
-    // "12,50" is a decimal comma; "1,250" and "1,250,000" are thousands.
-    const decimals = s.length - lastComma - 1;
-    s = decimals === 3 || s.split(",").length > 2 ? s.replace(/,/g, "") : s.replace(",", ".");
-  } else if (s.split(".").length > 2) {
-    s = s.replace(/\./g, "");
-  }
-  const n = Number(s);
-  if (!Number.isFinite(n)) return null;
-  return negative ? -n : n;
-}
-
-type DateOrder = "mdy" | "dmy";
-
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
-function iso(y: number, m: number, d: number): string | null {
-  if (y < 100) y += 2000;
-  const date = new Date(Date.UTC(y, m - 1, d));
-  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
-    return null;
-  }
-  return date.toISOString().slice(0, 10);
-}
-
-/** A date as exported, to YYYY-MM-DD. Numeric day/month order comes from
- *  `order`; "2026-03-04", "2026-03-04T10:00:00Z" and "Mar 4, 2026" need none. */
-export function parseDate(raw: string | undefined, order: DateOrder): string | null {
-  const s = (raw ?? "").trim();
-  if (!s) return null;
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/);
-  if (m) return iso(+m[1], +m[2], +m[3]);
-  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
-  if (m) {
-    const [a, b] = [+m[1], +m[2]];
-    return order === "mdy" ? iso(+m[3], a, b) : iso(+m[3], b, a);
-  }
-  // "Mar 4, 2026", "4 Mar 2026", "March 4 2026"
-  m = s.match(/^([A-Za-z]{3,})\.? (\d{1,2}),? (\d{4})$/);
-  if (m) {
-    const mon = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase());
-    return mon < 0 ? null : iso(+m[3], mon + 1, +m[2]);
-  }
-  m = s.match(/^(\d{1,2}) ([A-Za-z]{3,})\.?,? (\d{4})$/);
-  if (m) {
-    const mon = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
-    return mon < 0 ? null : iso(+m[3], mon + 1, +m[1]);
-  }
-  return null;
-}
-
-/** Day/month order for a file's numeric dates: a first part above 12 means
- *  day first, a second part above 12 month first. When no date settles it,
- *  the workspace's date format decides, and month first if it has none. */
-export function detectDateOrder(values: string[], workspaceFormat?: string): DateOrder {
-  let dayFirst = false;
-  let monthFirst = false;
-  for (const v of values) {
-    const m = v.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-]\d{2,4}$/);
-    if (!m) continue;
-    if (+m[1] > 12) dayFirst = true;
-    if (+m[2] > 12) monthFirst = true;
-  }
-  if (dayFirst !== monthFirst) return dayFirst ? "dmy" : "mdy";
-  const f = (workspaceFormat ?? "").toUpperCase();
-  return f.indexOf("D") >= 0 && f.indexOf("D") < f.indexOf("M") ? "dmy" : "mdy";
-}
 
 /** An exported status to the nearest Inkvoice status. Unknown values count as sent. */
 export function mapStatus(raw: string | undefined): PlannedInvoice["status"] | null {

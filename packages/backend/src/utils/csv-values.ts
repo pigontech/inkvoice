@@ -1,0 +1,126 @@
+// Reads the amounts and dates of a CSV file, whatever the country and the
+// spreadsheet that wrote it.
+
+export type DecimalSign = "." | ",";
+export type DateOrder = "mdy" | "dmy";
+
+/** The decimal sign that a number proves, or null when it can be read both ways, as 1.250. */
+export function provenDecimal(number: string): DecimalSign | null {
+  const digits = number.replace(/[^\d.,]/g, "");
+  const [dot, comma] = [digits.lastIndexOf("."), digits.lastIndexOf(",")];
+  if (dot >= 0 && comma >= 0) return dot > comma ? "." : ",";
+  if (dot < 0 && comma < 0) return null;
+  const sign = dot >= 0 ? "." : ",";
+  const other = sign === "." ? "," : ".";
+  const groups = digits.split(sign);
+  if (groups.length > 2) return other;
+  // 0,035 has no thousands.
+  return groups[1].length === 3 && /^[1-9]\d{0,2}$/.test(groups[0]) ? null : sign;
+}
+
+/** The decimal sign that a column of numbers proves, or null when none does or two say different things. */
+export function columnDecimal(numbers: string[]): DecimalSign | null {
+  const signs = new Set(numbers.map(provenDecimal).filter((sign) => sign !== null));
+  return signs.size === 1 ? [...signs][0] : null;
+}
+
+/** Without the currency, whose dot would count as one of the number: "Fr. 12.50", "12.50 Rs.". */
+const withoutWords = (text: string) => text.replace(/\p{L}+\.?/gu, "");
+
+/**
+ * Money or a quantity as exported: "$1,234.50", "1.234,50 €", "(12.00)", "-5".
+ * `decimal` reads what can be read both ways: "1.250" is 1250 with a comma.
+ */
+export function parseAmount(raw: string | undefined, decimal: DecimalSign = "."): number | null {
+  if (raw === undefined) return null;
+  let s = raw.trim();
+  if (!s) return null;
+  let negative = false;
+  if (/^\(.*\)$/.test(s)) {
+    negative = true;
+    s = s.slice(1, -1);
+  }
+  s = withoutWords(s)
+    .replace("−", "-")
+    .replace(/[^\d.,-]/g, "");
+  if (s.startsWith("-")) {
+    negative = !negative;
+    s = s.slice(1);
+  }
+  s = s.replace(/-/g, "");
+  if (!/\d/.test(s)) return null;
+  const sign = provenDecimal(s) ?? decimal;
+  const n = Number(s.replaceAll(sign === "." ? "," : ".", "").replace(sign, "."));
+  if (!Number.isFinite(n)) return null;
+  return negative ? -n : n;
+}
+
+/** One number and its currency. "12 per 100" is no amount, and neither is a whole sentence. */
+const isAmount = (cell: string) => cell.length <= 64 && !/\d\D*\p{L}\D*\d/u.test(cell);
+
+/**
+ * Reads the amounts of one column, null for a cell that is none. The decimal
+ * sign belongs to the column: with "12,50" in it, "1.250" is 1250.
+ */
+export function amountReader(column: string[]): (cell: string) => number | null {
+  const decimal = columnDecimal(column.filter(isAmount).map(withoutWords)) ?? ".";
+  return (cell) => (isAmount(cell) ? parseAmount(cell, decimal) : null);
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+function iso(y: number, m: number, d: number): string | null {
+  if (y < 100) y += 2000;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
+    return null;
+  }
+  return date.toISOString().slice(0, 10);
+}
+
+/** A date as exported, to YYYY-MM-DD. Numeric day/month order comes from
+ *  `order`; "2026-03-04", "2026-03-04T10:00:00Z" and "Mar 4, 2026" need none. */
+export function parseDate(raw: string | undefined, order: DateOrder): string | null {
+  const s = (raw ?? "").trim();
+  if (!s) return null;
+  let m = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T ].*)?$/);
+  if (m) return iso(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
+  if (m) {
+    const [a, b] = [+m[1], +m[2]];
+    return order === "mdy" ? iso(+m[3], a, b) : iso(+m[3], b, a);
+  }
+  // "Mar 4, 2026", "4 Mar 2026", "March 4 2026"
+  m = s.match(/^([A-Za-z]{3,})\.? (\d{1,2}),? (\d{4})$/);
+  if (m) {
+    const mon = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase());
+    return mon < 0 ? null : iso(+m[3], mon + 1, +m[2]);
+  }
+  m = s.match(/^(\d{1,2}) ([A-Za-z]{3,})\.?,? (\d{4})$/);
+  if (m) {
+    const mon = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
+    return mon < 0 ? null : iso(+m[3], mon + 1, +m[1]);
+  }
+  return null;
+}
+
+/** Day/month order for a file's numeric dates: a first part above 12 means
+ *  day first, a second part above 12 month first. When no date settles it,
+ *  dots mean day first, else the workspace's date format decides, and month
+ *  first if it has none. */
+export function detectDateOrder(values: string[], workspaceFormat?: string): DateOrder {
+  let dayFirst = false;
+  let monthFirst = false;
+  let dots = false;
+  for (const v of values) {
+    const m = v.trim().match(/^(\d{1,2})([/.-])(\d{1,2})[/.-]\d{2,4}$/);
+    if (!m) continue;
+    if (+m[1] > 12) dayFirst = true;
+    if (+m[3] > 12) monthFirst = true;
+    if (m[2] === ".") dots = true;
+  }
+  if (dayFirst !== monthFirst) return dayFirst ? "dmy" : "mdy";
+  if (dots) return "dmy";
+  const f = (workspaceFormat ?? "").toUpperCase();
+  return f.indexOf("D") >= 0 && f.indexOf("D") < f.indexOf("M") ? "dmy" : "mdy";
+}

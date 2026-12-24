@@ -124,6 +124,12 @@ export function cellAt(cells: string[], col: number): string {
   return (cells[col] ?? "").trim().replace(/^'(?=[=+@-])/, "");
 }
 
+/** All cells of the columns that are mapped to a field. */
+export function cellsOf<F>(rows: string[][], mapping: (F | null)[], field: F): string[] {
+  const columns = [...mapping.keys()].filter((col) => mapping[col] === field);
+  return rows.flatMap((row) => columns.map((col) => cellAt(row, col)));
+}
+
 const csvCell = (value: string) =>
   /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 

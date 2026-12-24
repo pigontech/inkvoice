@@ -6,7 +6,8 @@ import { requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
 import * as productService from "../services/product.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
-import { cellAt, parseCsv } from "../utils/csv-parser";
+import { cellAt, cellsOf, parseCsv } from "../utils/csv-parser";
+import { amountReader } from "../utils/csv-values";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { refuseUploadInDemo } from "../utils/uploaded-file";
@@ -128,17 +129,20 @@ products.post("/import", requirePermission("products", "create"), async (c) => {
   }
 
   const errors: { row: number; reason: string }[] = [];
-  const validRows: Record<string, string | number>[] = [];
+  const validRows: { row: number; data: Record<string, string | number> }[] = [];
+  const readAmount = amountReader(cellsOf(csv.rows, mappingByIndex, "unit_price"));
 
   csv.rows.forEach((row, idx) => {
     const product: Record<string, string | number> = {};
+    let unread: string | null = null;
     mappingByIndex.forEach((field, colIdx) => {
       if (!field) return;
       const value = cellAt(row, colIdx);
       if (!value) return;
       if (field === "unit_price") {
-        const n = parseFloat(value.replace(/[,]/g, ""));
-        if (Number.isFinite(n)) product[field] = n;
+        const amount = readAmount(value);
+        if (amount === null) unread = `Can't read the amount "${value}"`;
+        else product[field] = amount;
       } else {
         product[field] = value;
       }
@@ -148,11 +152,15 @@ products.post("/import", requirePermission("products", "create"), async (c) => {
       errors.push({ row: idx + 2, reason: "Missing required field 'name'" });
       return;
     }
+    if (unread) {
+      errors.push({ row: idx + 2, reason: unread });
+      return;
+    }
     if (product.unit_price !== undefined && (product.unit_price as number) < 0) {
       errors.push({ row: idx + 2, reason: "unit_price must be >= 0" });
       return;
     }
-    validRows.push(product);
+    validRows.push({ row: idx + 2, data: product });
   });
 
   if (parsed.dry_run) {
@@ -162,19 +170,19 @@ products.post("/import", requirePermission("products", "create"), async (c) => {
         dry_run: true,
         would_create: validRows.length,
         errors,
-        first_preview: validRows.slice(0, 3),
+        first_preview: validRows.slice(0, 3).map(({ data }) => data),
       },
     });
   }
 
   let created = 0;
-  for (const data of validRows) {
+  for (const { row, data } of validRows) {
     try {
       productService.createProduct(data);
       created++;
     } catch (err) {
       errors.push({
-        row: validRows.indexOf(data) + 2,
+        row,
         reason: err instanceof Error ? err.message : "Insert failed",
       });
     }

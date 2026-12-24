@@ -27,6 +27,6 @@ Define custom unit types beyond the built-in options (piece, hour, day, kg, mete
 
 Products used on existing invoices cannot be deleted. Instead, deactivate them to hide them from the catalog. Deactivated products can be reactivated at any time.
 
-## CSV Export
+## CSV Import and Export
 
-Export your product catalog as a CSV file.
+**Import CSV** and **Export CSV** are on the Products page. Prices such as 1,234.56 and 1.234,56 are read. The preview lists every row it can't read, with the reason.

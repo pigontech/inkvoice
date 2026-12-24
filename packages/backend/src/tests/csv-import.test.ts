@@ -5,7 +5,11 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { cellAt, parseCsv } from "../utils/csv-parser";
+import { createExpense } from "../services/expense.service";
+import { createProduct } from "../services/product.service";
+import { cellAt, csvText, parseCsv } from "../utils/csv-parser";
+import { amountReader, detectDateOrder, parseAmount, parseDate } from "../utils/csv-values";
+import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-csv-import.db";
@@ -225,6 +229,234 @@ describe("POST /products/import", () => {
       .get() as { name: string; unit_price: number; sku: string };
     expect(widget.unit_price).toBe(19.99);
     expect(widget.sku).toBe("W-1");
+  });
+});
+
+interface ImportReport {
+  would_create?: number;
+  created?: number;
+  failed?: number;
+  errors: { row: number; reason: string }[];
+  first_preview?: Record<string, string | number>[];
+}
+
+async function importCsv(
+  resource: "products" | "expenses",
+  csv: string,
+  mapping: string[],
+  dry_run = false,
+): Promise<ImportReport> {
+  const res = await app.request(`/api/v1/${resource}/import`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ csv, mapping: { ...mapping }, dry_run }),
+  });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { data: ImportReport }).data;
+}
+
+describe("amounts and dates of other countries", () => {
+  const EXPENSE = ["vendor", "expense_date", "amount"];
+  const expenses = (vendor: string) =>
+    getDb()
+      .query(
+        "SELECT vendor, expense_date, amount FROM expenses WHERE vendor LIKE ? ORDER BY vendor",
+      )
+      .values(`${vendor}%`);
+  const prices = (name: string) =>
+    getDb()
+      .query("SELECT name, unit_price FROM products WHERE name LIKE ? ORDER BY name")
+      .values(`${name}%`);
+
+  test("expenses with a decimal comma and the day first", async () => {
+    const csv = [
+      "Lieferant;Datum;Betrag",
+      "Komma 1;28.12.2026;12,50",
+      "Komma 2;05.03.2026;1.234,56",
+      "Komma 3;;1.250",
+      "Komma 4;2026-12-24;€ 12,00",
+    ].join("\r\n");
+    const dry = await importCsv("expenses", csv, EXPENSE, true);
+    expect(dry).toMatchObject({ would_create: 4, errors: [] });
+    expect(dry.first_preview).toEqual([
+      { vendor: "Komma 1", expense_date: "2026-12-28", amount: 12.5 },
+      { vendor: "Komma 2", expense_date: "2026-03-05", amount: 1234.56 },
+      { vendor: "Komma 3", amount: 1250 },
+    ]);
+    expect(expenses("Komma")).toEqual([]);
+
+    expect(await importCsv("expenses", csv, EXPENSE)).toMatchObject({ created: 4, failed: 0 });
+    expect(expenses("Komma")).toEqual([
+      ["Komma 1", "2026-12-28", 12.5],
+      ["Komma 2", "2026-03-05", 1234.56],
+      ["Komma 3", todayIso(), 1250],
+      ["Komma 4", "2026-12-24", 12],
+    ]);
+  });
+
+  test("expenses with a decimal point and the month first", async () => {
+    const csv =
+      'Vendor,Date,Amount\nPoint 1,12/03/2026,"1,234.56"\nPoint 2,12/28/2026,"1,250"\nPoint 3,2026-12-28,$7';
+    expect(await importCsv("expenses", csv, EXPENSE)).toMatchObject({ created: 3, failed: 0 });
+    expect(expenses("Point")).toEqual([
+      ["Point 1", "2026-12-03", 1234.56],
+      ["Point 2", "2026-12-28", 1250],
+      ["Point 3", "2026-12-28", 7],
+    ]);
+  });
+
+  test("the date format of the workspace decides a file that proves neither order", async () => {
+    const format = getDb().query("SELECT value FROM settings WHERE key = 'date_format'").values();
+    const setFormat = (value: unknown) =>
+      getDb()
+        .query("UPDATE settings SET value = ? WHERE key = 'date_format'")
+        .run(value as string);
+    const csv = "Vendor,Date,Amount\nOrder,12/03/2026,5";
+    const day = async () =>
+      (await importCsv("expenses", csv, EXPENSE, true)).first_preview?.[0].expense_date;
+    setFormat("DD/MM/YYYY");
+    expect(await day()).toBe("2026-03-12");
+    setFormat("MM/DD/YYYY");
+    expect(await day()).toBe("2026-12-03");
+    setFormat(format[0][0]);
+  });
+
+  test("an expense that can't be read is an error of its row, and saves nothing", async () => {
+    const csv = [
+      "Vendor;Date;Amount",
+      "Bad 1;28.12.2026;abc",
+      "Bad 2;31.02.2026;12,50",
+      "Bad 3;soon;12,50",
+      "Bad 4;28.12.2026;",
+      "Bad 5;28.12.2026;-3,00",
+      "Bad 6;28.12.2026;12 per 100",
+      "Bad 7;28.12.2026;3,00",
+    ].join("\n");
+    const errors = [
+      { row: 2, reason: `Can't read the amount "abc"` },
+      { row: 3, reason: `Can't read the date "31.02.2026"` },
+      { row: 4, reason: `Can't read the date "soon"` },
+      { row: 5, reason: "Missing 'amount'" },
+      { row: 6, reason: "amount must be above 0" },
+      { row: 7, reason: `Can't read the amount "12 per 100"` },
+    ];
+    expect(await importCsv("expenses", csv, EXPENSE, true)).toMatchObject({
+      would_create: 1,
+      errors,
+    });
+    expect(await importCsv("expenses", csv, EXPENSE)).toMatchObject({ created: 1, errors });
+    expect(expenses("Bad")).toEqual([["Bad 7", "2026-12-28", 3]]);
+  });
+
+  test("product prices", async () => {
+    const csv = [
+      "Name;Preis",
+      "Preis 1;0,035",
+      "Preis 2;1.250",
+      "Preis 3;€ 12,00",
+      "Preis 4;",
+      "Preis 5;abc",
+      "Preis 6;-1,00",
+    ].join("\n");
+    const errors = [
+      { row: 6, reason: `Can't read the amount "abc"` },
+      { row: 7, reason: "unit_price must be >= 0" },
+    ];
+    const dry = await importCsv("products", csv, ["name", "unit_price"], true);
+    expect(dry).toMatchObject({ would_create: 4, errors });
+    expect(dry.first_preview?.map((p) => p.unit_price)).toEqual([0.035, 1250, 12]);
+    expect(await importCsv("products", csv, ["name", "unit_price"])).toMatchObject({
+      created: 4,
+      failed: 2,
+      errors,
+    });
+    expect(prices("Preis")).toEqual([
+      ["Preis 1", 0.035],
+      ["Preis 2", 1250],
+      ["Preis 3", 12],
+      ["Preis 4", 0],
+    ]);
+  });
+
+  test("a row that fails while saving keeps its number", async () => {
+    getDb().run(
+      `CREATE TRIGGER refuse_product BEFORE INSERT ON products WHEN NEW.name = 'Refused'
+       BEGIN SELECT RAISE(ABORT, 'refused'); END`,
+    );
+    const csv = "Name,Price\n,1\nTaken,abc\nRefused,2";
+    const { errors } = await importCsv("products", csv, ["name", "unit_price"]);
+    getDb().run("DROP TRIGGER refuse_product");
+    expect(errors.map((e) => e.row)).toEqual([2, 3, 4]);
+    expect(errors[2].reason).toBe("refused");
+  });
+
+  test("what Inkvoice exports itself goes in unchanged", async () => {
+    const exported = async (resource: string, search: string) => {
+      const res = await app.request(`/api/v1/${resource}/export/csv?search=${search}`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      return parseCsv(await res.text());
+    };
+    for (const price of [0.0125, 1.125, 1250, 99.9]) {
+      createProduct({ name: `Own ${price}`, unit_price: price });
+      createExpense({ vendor: `Own ${price}`, amount: price, expense_date: "2026-12-03" });
+    }
+    const [products, spent] = [
+      await exported("products", "Own"),
+      await exported("expenses", "Own"),
+    ];
+    const [before, beforeSpent] = [prices("Own"), expenses("Own")];
+    getDb().run("DELETE FROM products WHERE name LIKE 'Own%'");
+    getDb().run("DELETE FROM expenses WHERE vendor LIKE 'Own%'");
+
+    const columns = (csv: typeof products, fields: Record<string, string>) =>
+      Object.fromEntries(
+        csv.headers.flatMap((h, i) => (fields[h] ? [[String(i), fields[h]]] : [])),
+      ) as unknown as string[];
+    await importCsv(
+      "products",
+      csvText(products),
+      columns(products, { Name: "name", "Unit Price": "unit_price" }),
+    );
+    await importCsv(
+      "expenses",
+      csvText(spent),
+      columns(spent, { Vendor: "vendor", Date: "expense_date", Amount: "amount" }),
+    );
+    expect(before).toHaveLength(4);
+    expect(prices("Own")).toEqual(before);
+    expect(expenses("Own")).toEqual(beforeSpent);
+  });
+});
+
+describe("reading the cells of a column", () => {
+  const read = (...cells: string[]) => cells.map(amountReader(cells));
+
+  test("the decimal sign belongs to the column", () => {
+    expect(read("12,50", "1.250", "3")).toEqual([12.5, 1250, 3]);
+    expect(read("12.50", "1,250", "1.250")).toEqual([12.5, 1250, 1.25]);
+    // Nothing proves it.
+    expect(read("1.250", "1,250")).toEqual([1.25, 1250]);
+    // Both are proven: each for itself.
+    expect(read("0,035", "12.50", "1.250")).toEqual([0.035, 12.5, 1.25]);
+    expect(read("1.250.000", "2.500")).toEqual([1250000, 2500]);
+  });
+
+  test("a currency, a minus and what is no amount", () => {
+    expect(read("Fr. 12.50", "12.50 Rs.", "kr. 125", "CHF 1'250.00", "12.-")).toEqual([
+      12.5, 12.5, 125, 1250, 12,
+    ]);
+    expect(read("-1,50", "−1,50", "(1,50)", "1,50 TL")).toEqual([-1.5, -1.5, -1.5, 1.5]);
+    expect(read("abc", "-", "12 m2", "1.5E+03", `${"1 ".repeat(40)}`)).toEqual(Array(5).fill(null));
+    expect(parseAmount("0,035")).toBe(0.035);
+  });
+
+  test("dates", () => {
+    expect(parseDate("2026/12/28", "mdy")).toBe("2026-12-28");
+    expect(parseDate("31.02.2026", "dmy")).toBeNull();
+    // Nobody writes the month first with dots.
+    expect(detectDateOrder(["05.03.2026"], "MM/DD/YYYY")).toBe("dmy");
+    expect(detectDateOrder(["12.28.2026"])).toBe("mdy");
   });
 });
 

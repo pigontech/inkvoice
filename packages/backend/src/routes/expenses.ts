@@ -4,9 +4,11 @@ import { requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
 import { logActivity } from "../services/activity.service";
 import * as expenseService from "../services/expense.service";
+import { getSetting } from "../services/settings.service";
 import { DISTANCE_UNITS } from "../types/expense";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
-import { cellAt, parseCsv } from "../utils/csv-parser";
+import { cellAt, cellsOf, parseCsv } from "../utils/csv-parser";
+import { amountReader, detectDateOrder, parseDate } from "../utils/csv-values";
 import { currencyFor } from "../utils/currency-code";
 import { todayIso } from "../utils/date";
 import {
@@ -161,31 +163,46 @@ expenses.post("/import", requirePermission("expenses", "create"), async (c) => {
   }
 
   const errors: { row: number; reason: string }[] = [];
-  const validRows: Record<string, string | number>[] = [];
+  const validRows: { row: number; data: Record<string, string | number> }[] = [];
+  const readAmount = amountReader(cellsOf(csv.rows, mappingByIndex, "amount"));
+  const dateOrder = detectDateOrder(
+    cellsOf(csv.rows, mappingByIndex, "expense_date"),
+    getSetting("date_format") ?? undefined,
+  );
 
   csv.rows.forEach((row, idx) => {
     const expense: Record<string, string | number> = {};
+    let unread: string | null = null;
     mappingByIndex.forEach((field, colIdx) => {
       if (!field) return;
       const value = cellAt(row, colIdx);
       if (!value) return;
       if (field === "amount") {
-        const n = parseFloat(value.replace(/[,]/g, ""));
-        if (Number.isFinite(n)) expense[field] = n;
+        const amount = readAmount(value);
+        if (amount === null) unread ??= `Can't read the amount "${value}"`;
+        else expense[field] = amount;
+      } else if (field === "expense_date") {
+        const day = parseDate(value, dateOrder);
+        if (day === null) unread ??= `Can't read the date "${value}"`;
+        else expense[field] = day;
       } else {
         expense[field] = value;
       }
     });
 
+    if (unread) {
+      errors.push({ row: idx + 2, reason: unread });
+      return;
+    }
     if (expense.amount === undefined) {
-      errors.push({ row: idx + 2, reason: "Missing or invalid 'amount'" });
+      errors.push({ row: idx + 2, reason: "Missing 'amount'" });
       return;
     }
     if ((expense.amount as number) <= 0) {
       errors.push({ row: idx + 2, reason: "amount must be above 0" });
       return;
     }
-    validRows.push(expense);
+    validRows.push({ row: idx + 2, data: expense });
   });
 
   if (parsed.dry_run) {
@@ -195,19 +212,19 @@ expenses.post("/import", requirePermission("expenses", "create"), async (c) => {
         dry_run: true,
         would_create: validRows.length,
         errors,
-        first_preview: validRows.slice(0, 3),
+        first_preview: validRows.slice(0, 3).map(({ data }) => data),
       },
     });
   }
 
   let created = 0;
-  for (const data of validRows) {
+  for (const { row, data } of validRows) {
     try {
       expenseService.createExpense(data);
       created++;
     } catch (err) {
       errors.push({
-        row: validRows.indexOf(data) + 2,
+        row,
         reason: err instanceof Error ? err.message : "Insert failed",
       });
     }

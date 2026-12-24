@@ -4,8 +4,8 @@
 // layout is proposed, and the user confirms or corrects it once. Files with
 // the same header row are then read the same way.
 
-import { parseDate } from "../../services/invoice-import.service";
 import { type CsvRow, csvRows } from "../../utils/csv-parser";
+import { columnDecimal, type DateOrder, parseDate } from "../../utils/csv-values";
 import { round2 } from "../../utils/currency";
 import { currencyCode } from "../../utils/currency-code";
 import type { TextEncoding } from "./bank-file";
@@ -32,7 +32,7 @@ export const COLUMN_ROLES = [
   "currency",
 ] as const;
 export type ColumnRole = (typeof COLUMN_ROLES)[number];
-export type DateOrder = "dmy" | "mdy";
+export type { DateOrder };
 
 /** How the rows of a file are read. */
 export interface CsvLayout {
@@ -106,19 +106,6 @@ function bareNumber(cell: string): string | null {
     .replace(/[\s'’]/g, "")
     .replace("−", "-");
   return /^[+-]?\(?[\d.,]*\d[\d.,]*\)?-?$/.test(plain) ? plain : null;
-}
-
-/** The decimal sign that a number proves, or null when it can be read both ways, as 1.250. */
-function provenDecimal(plain: string): "." | "," | null {
-  const digits = plain.replace(/[^\d.,]/g, "");
-  const [dot, comma] = [digits.lastIndexOf("."), digits.lastIndexOf(",")];
-  if (dot >= 0 && comma >= 0) return dot > comma ? "." : ",";
-  if (dot < 0 && comma < 0) return null;
-  const sign = dot >= 0 ? "." : ",";
-  const other = sign === "." ? "," : ".";
-  const groups = digits.split(sign);
-  if (groups.length > 2) return other;
-  return groups[1].length === 3 && groups[0].length > 0 && groups[0].length <= 3 ? null : sign;
 }
 
 /** The amount in a cell. The decimal sign belongs to the file: 1.250 is 1250 where it is a comma. */
@@ -469,15 +456,11 @@ export function lookAtCsv(
     indexes.flatMap((i) => booked.map((row) => row.cells[i]?.trim() ?? "")).filter(Boolean);
 
   const amounts = columnsOf(columns, "amount", "in", "out");
-  const signs = new Set(
-    cells(amounts)
-      .map((cell) => bareNumber(cell))
-      .map((plain) => (plain === null ? null : provenDecimal(plain)))
-      .filter((sign) => sign !== null),
-  );
+  const numbers = cells(amounts);
+  const proven = columnDecimal(numbers.map(bareNumber).filter((plain) => plain !== null));
   // Whole numbers only: either sign reads them the same.
-  const whole = cells(amounts).every((cell) => !/[.,]/.test(cell));
-  const decimal = signs.size === 1 ? [...signs][0] : whole ? "." : null;
+  const whole = numbers.every((cell) => !/[.,]/.test(cell));
+  const decimal = proven ?? (whole ? "." : null);
   const date_order = provenOrder(cells(columnsOf(columns, "date")).filter(isDate));
   const currency = columnsOf(columns, "currency").length
     ? null

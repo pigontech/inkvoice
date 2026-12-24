@@ -30,6 +30,8 @@ Rent, hosting, insurance: turn on **Repeat this expense**. See [Recurring Expens
 
 ## Import and export
 
-**Import CSV** and **Export CSV** are on the Expenses page. The [accounting export](/features/accounting-export) writes files for QuickBooks and Xero.
+**Import CSV** and **Export CSV** are on the Expenses page. Amounts such as 1,234.56 and 1.234,56 and dates such as 2026-12-28, 28.12.2026 and 12/28/2026 are read. The preview lists every row it can't read, with the reason.
+
+The [accounting export](/features/accounting-export) writes files for QuickBooks and Xero.
 
 The API is described under [Expenses API](/api/expenses).
