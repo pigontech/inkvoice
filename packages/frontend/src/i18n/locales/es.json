@@ -2265,11 +2265,10 @@
   },
   "portal": {
     "customer_portal": "Portal del cliente",
-    "view_invoices": "Ver facturas",
     "pay_now": "Pagar ahora",
     "no_invoices": "No hay facturas que mostrar.",
     "portal_expired": "Este enlace del portal ha expirado.",
-    "download_year": "Descargar año:",
+    "download_year": "Descargar facturas:",
     "ask_question": "Preguntar",
     "messages_count": "Mensajes ({{count}})",
     "messages_failed": "No se pudieron cargar los mensajes.",
@@ -2285,7 +2284,12 @@
     "remove_card_confirm": "¿Quitar esta tarjeta? Las próximas facturas no se cobrarán automáticamente.",
     "remove_card_failed": "No se pudo quitar la tarjeta. Inténtelo de nuevo.",
     "card_line": "{{brand}} terminada en {{last4}}, vence {{month}}/{{year}}",
-    "sepa_line": "Adeudo directo SEPA, cuenta terminada en {{last4}}"
+    "sepa_line": "Adeudo directo SEPA, cuenta terminada en {{last4}}",
+    "open_total": "Total pendiente",
+    "overdue_part": "de los cuales {{amount}} vencidos",
+    "nothing_open": "No hay nada pendiente.",
+    "quote_invoiced": "Facturado",
+    "quarter": "T{{quarter}} {{year}}"
   },
   "feedback": {
     "button": "Comentarios",

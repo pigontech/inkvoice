@@ -2265,11 +2265,10 @@
   },
   "portal": {
     "customer_portal": "Portail client",
-    "view_invoices": "Voir les factures",
     "pay_now": "Payer maintenant",
     "no_invoices": "Aucune facture à afficher.",
     "portal_expired": "Ce lien de portail a expiré.",
-    "download_year": "Télécharger l'année :",
+    "download_year": "Télécharger les factures :",
     "ask_question": "Poser une question",
     "messages_count": "Messages ({{count}})",
     "messages_failed": "Les messages n'ont pas pu être chargés.",
@@ -2285,7 +2284,12 @@
     "remove_card_confirm": "Supprimer cette carte ? Les prochaines factures ne seront plus prélevées automatiquement.",
     "remove_card_failed": "Impossible de supprimer la carte. Veuillez réessayer.",
     "card_line": "{{brand}} se terminant par {{last4}}, expire {{month}}/{{year}}",
-    "sepa_line": "Prélèvement SEPA, compte se terminant par {{last4}}"
+    "sepa_line": "Prélèvement SEPA, compte se terminant par {{last4}}",
+    "open_total": "Total restant à payer",
+    "overdue_part": "dont {{amount}} en retard",
+    "nothing_open": "Il ne reste rien à payer.",
+    "quote_invoiced": "Facturé",
+    "quarter": "T{{quarter}} {{year}}"
   },
   "feedback": {
     "button": "Commentaires",

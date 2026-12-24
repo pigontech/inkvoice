@@ -1,3 +1,5 @@
+import { round2 } from "@/lib/utils";
+
 // Extension point: an overlay can provide an online-payment flow for the
 // client portal ("Pay now" on an invoice). The portal page shows the pay
 // button only when both the server reports payments as available and a
@@ -29,6 +31,36 @@ export function portalBalance(invoice: {
 }): number | null {
   const open = ["sent", "overdue", "partially_paid"].includes(invoice.status);
   return open && invoice.total > 0 ? invoice.open_amount : null;
+}
+
+/** Invoices the portal offers as one file: those of a year, or of a quarter where a year has too many. */
+export interface PortalDownload {
+  year: number;
+  quarter: number | null;
+}
+
+export interface OpenTotal {
+  currency: string;
+  open: number;
+  /** The part of it whose due date has passed. */
+  overdue: number;
+}
+
+/** What is open on the invoices of the portal's list together, for each currency they are in. */
+export function openTotals(
+  invoices: (Parameters<typeof portalBalance>[0] & { currency: string })[],
+): OpenTotal[] {
+  const totals = new Map<string, OpenTotal>();
+  for (const invoice of invoices) {
+    const balance = portalBalance(invoice);
+    if (!balance) continue;
+    const { currency } = invoice;
+    const total = totals.get(currency) ?? { currency, open: 0, overdue: 0 };
+    total.open = round2(total.open + balance);
+    if (invoice.status === "overdue") total.overdue = round2(total.overdue + balance);
+    totals.set(currency, total);
+  }
+  return [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
 /** Returns the checkout redirect URL, or null when no session could be created. */

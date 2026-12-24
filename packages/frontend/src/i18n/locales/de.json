@@ -2265,11 +2265,10 @@
   },
   "portal": {
     "customer_portal": "Kundenportal",
-    "view_invoices": "Rechnungen ansehen",
     "pay_now": "Jetzt bezahlen",
     "no_invoices": "Keine Rechnungen vorhanden.",
     "portal_expired": "Dieser Portal-Link ist abgelaufen.",
-    "download_year": "Jahr herunterladen:",
+    "download_year": "Rechnungen herunterladen:",
     "ask_question": "Frage stellen",
     "messages_count": "Nachrichten ({{count}})",
     "messages_failed": "Die Nachrichten konnten nicht geladen werden.",
@@ -2285,7 +2284,12 @@
     "remove_card_confirm": "Diese Karte entfernen? Zukünftige Rechnungen werden nicht mehr automatisch belastet.",
     "remove_card_failed": "Die Karte konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
     "card_line": "{{brand}}, endet auf {{last4}}, gültig bis {{month}}/{{year}}",
-    "sepa_line": "SEPA-Lastschrift, Konto endet auf {{last4}}"
+    "sepa_line": "SEPA-Lastschrift, Konto endet auf {{last4}}",
+    "open_total": "Insgesamt offen",
+    "overdue_part": "davon überfällig: {{amount}}",
+    "nothing_open": "Es ist nichts offen.",
+    "quote_invoiced": "Abgerechnet",
+    "quarter": "{{quarter}}. Quartal {{year}}"
   },
   "feedback": {
     "button": "Feedback",

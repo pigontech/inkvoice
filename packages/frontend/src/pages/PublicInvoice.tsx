@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "@/i18n";
 import type { CustomerFile } from "@/lib/invoice-files";
 import { type DiscountOffer, payProblem } from "@/lib/portal-payment";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
 
 export default function PublicInvoice() {
   const { t } = useTranslation();
@@ -46,6 +46,7 @@ export default function PublicInvoice() {
         if (!cancelled) {
           setHtml(previewText);
           if (jsonData?.data) {
+            setAmountLocale(jsonData.data.amount_locale);
             setInvoiceData(jsonData.data.invoice);
             setCompanyName(jsonData.data.settings?.company_name || "");
             setSepaOffered(jsonData.data.sepa_debit_offered === true);
@@ -69,6 +70,7 @@ export default function PublicInvoice() {
     })();
     return () => {
       cancelled = true;
+      setAmountLocale(null);
     };
   }, [shareToken, t]);
 

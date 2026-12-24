@@ -6,7 +6,7 @@ import { AcceptQuoteDialog } from "@/components/quotes/AcceptQuoteDialog";
 import { OptionList, type QuoteOption } from "@/components/quotes/OptionList";
 import { useTranslation } from "@/i18n";
 import { isItem } from "@/lib/line-kinds";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
 
 interface QuotePage {
   /** The document itself. */
@@ -18,6 +18,8 @@ interface QuotePage {
   total: number;
   taxTotal: number;
   currency: string;
+  /** What the amounts of the document are written in. */
+  amountLocale?: string;
   markdown: boolean;
   /** What is in the quote whatever is ticked. */
   lines: Omit<QuoteOption, "adds">[];
@@ -47,6 +49,7 @@ async function loadQuote(url: string, query = ""): Promise<Loaded> {
       total: quote?.total ?? 0,
       taxTotal: quote?.tax_total ?? 0,
       currency: quote?.currency ?? "",
+      amountLocale: json?.data?.amount_locale,
       markdown: !!quote?.markdown,
       lines: (quote?.items ?? []).filter(
         (item: Parameters<typeof isItem>[0] & { is_optional?: number }) =>
@@ -80,6 +83,7 @@ export default function PublicQuote() {
       const loaded = await loadQuote(url);
       if (request !== requestRef.current) return;
       if ("page" in loaded) {
+        setAmountLocale(loaded.page.amountLocale);
         setPage(loaded.page);
         setChosen([]);
         setChanged(false);
@@ -98,6 +102,7 @@ export default function PublicQuote() {
     load();
     return () => {
       requestRef.current++;
+      setAmountLocale(null);
     };
   }, [load]);
 

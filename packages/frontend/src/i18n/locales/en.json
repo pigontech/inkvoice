@@ -2265,11 +2265,10 @@
   },
   "portal": {
     "customer_portal": "Customer portal",
-    "view_invoices": "View invoices",
     "pay_now": "Pay now",
     "no_invoices": "No invoices to display.",
     "portal_expired": "This portal link has expired.",
-    "download_year": "Download year:",
+    "download_year": "Download invoices:",
     "ask_question": "Ask",
     "messages_count": "Messages ({{count}})",
     "messages_failed": "The messages could not be loaded.",
@@ -2285,7 +2284,12 @@
     "remove_card_confirm": "Remove this card? Future invoices will not be charged automatically.",
     "remove_card_failed": "Could not remove the card. Please try again.",
     "card_line": "{{brand}} ending {{last4}}, expires {{month}}/{{year}}",
-    "sepa_line": "SEPA Direct Debit, account ending {{last4}}"
+    "sepa_line": "SEPA Direct Debit, account ending {{last4}}",
+    "open_total": "Open in total",
+    "overdue_part": "{{amount}} of it is overdue",
+    "nothing_open": "Nothing is open.",
+    "quote_invoiced": "Invoiced",
+    "quarter": "Q{{quarter}} {{year}}"
   },
   "feedback": {
     "button": "Feedback",

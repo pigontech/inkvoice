@@ -1,9 +1,11 @@
+import type { PortalQuote } from "@/components/portal/PortalQuotes";
 import type { CsvImportResource } from "@/lib/csv-samples";
 import type { CustomField, CustomFieldInput, FieldPlace, FieldType } from "@/lib/custom-fields";
 import type { EinvoiceIssue } from "@/lib/einvoice-issues";
 import type { CustomerFile, InvoiceFile } from "@/lib/invoice-files";
 import type { InvoiceMessage, MessageEmail, MessageNotice } from "@/lib/invoice-messages";
 import type { PaymentConfirmation } from "@/lib/payment-confirmation";
+import type { PortalDownload } from "@/lib/portal-payment";
 import type { ReleaseNotes } from "@/lib/release-notes";
 import type { SentStatement } from "@/lib/statement-log";
 import type { UpdateCheck } from "@/lib/update-check";
@@ -1446,14 +1448,17 @@ export const api = {
           message_count: number;
           files: CustomerFile[];
         }>;
+        amount_locale: string;
+        quotes: PortalQuote[];
+        downloads: PortalDownload[];
         stripe_enabled: boolean;
         save_card_offered: boolean;
       };
     }>(`/public/portal/${token}`),
   portalFileUrl: (token: string, invoiceId: string, fileId: string) =>
     `${API_BASE}/public/portal/${token}/invoices/${invoiceId}/attachments/${fileId}`,
-  portalYearZipUrl: (token: string, year: number) =>
-    `${API_BASE}/public/portal/${token}/invoices.zip?year=${year}`,
+  portalZipUrl: (token: string, { year, quarter }: PortalDownload) =>
+    `${API_BASE}/public/portal/${token}/invoices.zip?year=${year}${quarter ? `&quarter=${quarter}` : ""}`,
   getPortalInvoiceComments: (token: string, invoiceId: string) =>
     request<{
       success: boolean;

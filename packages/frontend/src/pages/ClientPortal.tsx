@@ -1,5 +1,5 @@
 import { Download, FileText, MessageSquare } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
@@ -7,6 +7,8 @@ import { CustomerFiles } from "@/components/invoices/CustomerFiles";
 import { invoiceStatusKey } from "@/components/invoices/InvoiceStatus";
 import { MessageList } from "@/components/invoices/MessageList";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
+import { OpenTotals } from "@/components/portal/OpenTotals";
+import { type PortalQuote, PortalQuotes } from "@/components/portal/PortalQuotes";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -15,8 +17,13 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTranslation } from "@/i18n";
 import type { CustomerFile } from "@/lib/invoice-files";
 import type { InvoiceMessage } from "@/lib/invoice-messages";
-import { getPortalPayHandler, payProblem, portalBalance } from "@/lib/portal-payment";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import {
+  getPortalPayHandler,
+  type PortalDownload,
+  payProblem,
+  portalBalance,
+} from "@/lib/portal-payment";
+import { cn, formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
 
 interface PortalCustomer {
   name: string;
@@ -35,7 +42,7 @@ interface PortalInvoice {
   currency: string;
   issue_date: string;
   due_date: string | null;
-  /** Null while the invoice has no public link. */
+  /** What opens its page; null when it can't be opened. */
   share_token: string | null;
   message_count: number;
   files: CustomerFile[];
@@ -53,6 +60,8 @@ export default function ClientPortal() {
   const [customer, setCustomer] = useState<PortalCustomer | null>(null);
   const [business, setBusiness] = useState({ name: "", logo: "" });
   const [invoices, setInvoices] = useState<PortalInvoice[]>([]);
+  const [quotes, setQuotes] = useState<PortalQuote[]>([]);
+  const [downloads, setDownloads] = useState<PortalDownload[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodListItem[]>([]);
   const [stripeEnabled, setStripeEnabled] = useState(false);
   const [saveCardOffered, setSaveCardOffered] = useState(false);
@@ -85,7 +94,10 @@ export default function ClientPortal() {
             name: res.data.settings?.company_name?.trim() || "",
             logo: res.data.settings?.company_logo || "",
           });
+          setAmountLocale(res.data.amount_locale);
           setInvoices(res.data.invoices);
+          setQuotes(res.data.quotes);
+          setDownloads(res.data.downloads);
           setStripeEnabled(!!res.data.stripe_enabled);
           setSaveCardOffered(!!res.data.save_card_offered);
           setPaymentMethods(pmRes.data);
@@ -101,6 +113,7 @@ export default function ClientPortal() {
 
     return () => {
       cancelled = true;
+      setAmountLocale(null);
     };
   }, [token, t]);
 
@@ -126,16 +139,6 @@ export default function ClientPortal() {
       setRemovingMethod(false);
     }
   };
-
-  // Group invoices by year for the "Download all year X" buttons.
-  const years = useMemo(() => {
-    const yearSet = new Set<number>();
-    for (const inv of invoices) {
-      const y = parseInt(inv.issue_date.slice(0, 4), 10);
-      if (Number.isFinite(y)) yearSet.add(y);
-    }
-    return Array.from(yearSet).sort((a, b) => b - a);
-  }, [invoices]);
 
   const loadComments = async (invoiceId: string) => {
     if (!token) return;
@@ -412,19 +415,26 @@ export default function ClientPortal() {
           </div>
         )}
 
+        <OpenTotals invoices={invoices} />
+
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{t("portal.view_invoices")}</h2>
-          {years.length > 0 && token && (
+          <h2 className="text-lg font-semibold">{t("invoices.title")}</h2>
+          {downloads.length > 0 && token && (
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs text-muted-foreground">{t("portal.download_year")}</span>
-              {years.map((y) => (
+              {downloads.map((period) => (
                 <a
-                  key={y}
-                  href={api.portalYearZipUrl(token, y)}
+                  key={`${period.year}-${period.quarter}`}
+                  href={api.portalZipUrl(token, period)}
                   className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-mono hover:bg-accent transition-colors max-sm:py-2.5"
                 >
                   <Download className="h-3 w-3" />
-                  {y}
+                  {period.quarter
+                    ? t("portal.quarter", {
+                        quarter: String(period.quarter),
+                        year: String(period.year),
+                      })
+                    : period.year}
                 </a>
               ))}
             </div>
@@ -498,7 +508,7 @@ export default function ClientPortal() {
           </div>
         ) : (
           <ul
-            aria-label={t("portal.view_invoices")}
+            aria-label={t("invoices.title")}
             className="divide-y divide-border rounded-lg border bg-card"
           >
             {invoices.map((inv) => (
@@ -528,6 +538,8 @@ export default function ClientPortal() {
             ))}
           </ul>
         )}
+
+        <PortalQuotes quotes={quotes} wide={wide} />
 
         {/* Without a saved card, only where the customer can save one. */}
         {(paymentMethods.length > 0 || saveCardOffered) && (

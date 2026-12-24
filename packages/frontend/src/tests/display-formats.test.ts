@@ -7,10 +7,14 @@ import {
   formatDate,
   formatNumber,
   formatPercent,
+  setAmountLocale,
   setDisplayFormats,
 } from "@/lib/utils";
 
-afterEach(() => setDisplayFormats(null));
+afterEach(() => {
+  setDisplayFormats(null);
+  setAmountLocale(null);
+});
 
 describe("display formats", () => {
   test("without formats from Settings the interface language decides", () => {
@@ -41,6 +45,16 @@ describe("display formats", () => {
   test("a number format passed in writes the amount as a document does", () => {
     setDisplayFormats({ number_format: "1.000,00" });
     expect(formatCurrency(1234.5, "EUR", "1,000.00")).toBe("€1,234.50");
+  });
+
+  test("on a customer's page numbers are as on the document, dates as before", () => {
+    setDisplayFormats({ number_format: "1,000.00", date_format: "DD.MM.YYYY" });
+    setAmountLocale("fr");
+    expect(formatCurrency(1234.5, "EUR")).toBe("1\u202f234,50\u00a0€");
+    expect(formatNumber(1.5)).toBe("1,5");
+    expect(formatDate("2026-12-31")).toBe("31.12.2026");
+    setAmountLocale(undefined);
+    expect(formatCurrency(1234.5, "EUR")).toBe("€1,234.50");
   });
 
   test("dates follow the date format, including the older lower-case pattern", () => {

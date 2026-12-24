@@ -2265,11 +2265,10 @@
   },
   "portal": {
     "customer_portal": "Müşteri portalı",
-    "view_invoices": "Faturaları görüntüle",
     "pay_now": "Şimdi öde",
     "no_invoices": "Görüntülenecek fatura yok.",
     "portal_expired": "Bu portal bağlantısının süresi dolmuş.",
-    "download_year": "Yılı indir:",
+    "download_year": "Faturaları indir:",
     "ask_question": "Soru sor",
     "messages_count": "Mesajlar ({{count}})",
     "messages_failed": "Mesajlar yüklenemedi.",
@@ -2285,7 +2284,12 @@
     "remove_card_confirm": "Bu kart kaldırılsın mı? Gelecekteki faturalar otomatik olarak tahsil edilmeyecek.",
     "remove_card_failed": "Kart kaldırılamadı. Lütfen tekrar deneyin.",
     "card_line": "{{brand}}, sonu {{last4}}, son kullanma {{month}}/{{year}}",
-    "sepa_line": "SEPA otomatik ödeme, hesap sonu {{last4}}"
+    "sepa_line": "SEPA otomatik ödeme, hesap sonu {{last4}}",
+    "open_total": "Toplam açık tutar",
+    "overdue_part": "Bunun {{amount}} kadarı gecikmiş",
+    "nothing_open": "Açık tutar yok.",
+    "quote_invoiced": "Faturalandı",
+    "quarter": "{{year}}, {{quarter}}. çeyrek"
   },
   "feedback": {
     "button": "Geri bildirim",

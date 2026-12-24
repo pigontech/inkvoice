@@ -48,6 +48,20 @@ export function setDisplayFormats(
   };
 }
 
+/**
+ * A page for a customer writes amounts and quantities as the document beside
+ * them does: in the `amount_locale` the server sends with it. The page sets it
+ * with what it loaded and takes it back when it is left.
+ */
+let amountLocale: string | undefined;
+
+export function setAmountLocale(locale: string | null | undefined): void {
+  amountLocale = locale || undefined;
+}
+
+/** The locale numbers on screen are written in, before the number format from Settings. */
+const numberLocale = () => amountLocale ?? getCurrentLocale();
+
 /** The group and decimal marks of each number format Settings offers. */
 const NUMBER_MARKS: Record<string, { group: string; decimal: string }> = {
   "1,000.00": { group: ",", decimal: "." },
@@ -56,12 +70,13 @@ const NUMBER_MARKS: Record<string, { group: string; decimal: string }> = {
 };
 
 function activeMarks() {
-  return displayFormats.numberFormat ? NUMBER_MARKS[displayFormats.numberFormat] : undefined;
+  if (amountLocale || !displayFormats.numberFormat) return undefined;
+  return NUMBER_MARKS[displayFormats.numberFormat];
 }
 
 /** The decimal mark amounts are shown with: that of the number format, else of the interface language. */
 export function decimalMark(): string {
-  const parts = new Intl.NumberFormat(getCurrentLocale()).formatToParts(0.5);
+  const parts = new Intl.NumberFormat(numberLocale()).formatToParts(0.5);
   return activeMarks()?.decimal ?? parts.find((p) => p.type === "decimal")?.value ?? ".";
 }
 
@@ -117,7 +132,7 @@ export function formatCurrency(
   numberFormat?: string,
   options: AmountOptions = {},
 ): string {
-  const locale = numberFormat ? getLocaleForNumberFormat(numberFormat) : getCurrentLocale();
+  const locale = numberFormat ? getLocaleForNumberFormat(numberFormat) : numberLocale();
   try {
     const currencyOptions: Intl.NumberFormatOptions = { style: "currency", currency, ...options };
     if (numberFormat) return new Intl.NumberFormat(locale, currencyOptions).format(amount);
@@ -140,13 +155,13 @@ export function formatCurrency(
 
 /** A plain number, such as a count, in the interface language and the number format from Settings. */
 export function formatNumber(value: number, options: AmountOptions = {}): string {
-  return formatWithMarks(screenFormatter(getCurrentLocale(), options), value);
+  return formatWithMarks(screenFormatter(numberLocale(), options), value);
 }
 
 /** A percentage given as 0 to 100, such as 33.5 written "33.5%" or "%33,5". */
 export function formatPercent(value: number, fractionDigits = 1): string {
   return formatWithMarks(
-    screenFormatter(getCurrentLocale(), {
+    screenFormatter(numberLocale(), {
       style: "percent",
       minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
