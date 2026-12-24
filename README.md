@@ -41,7 +41,7 @@ Inkvoice is open-source invoicing software under the MIT license that you host y
 - Customizable PDF templates (Mustache HTML) and an invoice language per customer
 - Multi-currency with live exchange rates, tax rates, and more than one tax on a line (for example GST and QST)
 - Service date or period, early payment discount (Skonto), consolidated invoices and batch actions
-- CSV import of invoices, customers, products and expenses from other apps such as Invoice Ninja, Harvest and FreshBooks
+- Import from other apps: a backup of Crater, InvoiceShelf or [Invoice Ninja](https://docs.inkvoice.app/guide/migrate-from-invoice-ninja), and CSV files of invoices, customers, products and expenses, for example from Harvest or FreshBooks
 - [E-Rechnung](#e-invoicing-e-rechnung-xrechnung-zugferd-factur-x): XRechnung 3.0 and ZUGFeRD / Factur-X (EN 16931), checked in CI with the official KoSIT validator and Mustang
 - [PEPPOL](https://docs.inkvoice.app/features/peppol-transport) sending through your own peppol.sh account (opt-in, send only)
 
