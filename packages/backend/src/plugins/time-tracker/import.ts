@@ -273,15 +273,19 @@ export function runTimeImport(
     const projectKey = (name: string, customer: string | null) =>
       JSON.stringify([key(name), customer]);
     for (const p of db
-      .query("SELECT id, name, customer_id, default_rate FROM tt_projects ORDER BY rowid")
+      .query(
+        `SELECT p.id, p.name, p.customer_id, COALESCE(p.default_rate, r.rate) as rate
+           FROM tt_projects p LEFT JOIN tt_customer_rates r ON r.customer_id = p.customer_id
+          ORDER BY p.rowid`,
+      )
       .all() as {
       id: string;
       name: string;
       customer_id: string | null;
-      default_rate: number | null;
+      rate: number | null;
     }[]) {
       const k = projectKey(p.name, p.customer_id);
-      if (!projects.has(k)) projects.set(k, { id: p.id, rate: p.default_rate });
+      if (!projects.has(k)) projects.set(k, { id: p.id, rate: p.rate });
     }
 
     // Everything about one project at a time.
@@ -321,16 +325,13 @@ export function runTimeImport(
       const k = projectKey(name, customerId);
       let project = projects.get(k);
       if (!project) {
-        const rate = usualRate(entries);
-        project = {
-          id: createProject({
-            name,
-            customer_id: customerId,
-            default_rate: rate,
-            billable: entries.some((e) => e.billable),
-          }).id,
-          rate,
-        };
+        const created = createProject({
+          name,
+          customer_id: customerId,
+          default_rate: usualRate(entries),
+          billable: entries.some((e) => e.billable),
+        });
+        project = { id: created.id, rate: created.default_rate ?? created.customer_rate };
         projects.set(k, project);
         out.new_projects++;
       }
@@ -360,8 +361,8 @@ export function runTimeImport(
         present.set(id, (present.get(id) ?? 0) + 1);
       }
 
-      // An entry without a rate follows its project's, now and when that
-      // changes. Billable time the file gives no rate, next to time that has
+      // An entry without a rate follows its project's or customer's, now and when
+      // that changes. Billable time the file gives no rate, next to time that has
       // one, was worth nothing there and stays that way.
       const hasRates = entries.some((e) => e.rate);
       const rateOf = (e: PlannedEntry, projectRate: number | null) => {

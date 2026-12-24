@@ -16,9 +16,12 @@ import {
   createProject,
   deleteEntry,
   deleteProject,
+  getCustomerRate,
+  getEntry,
   getSummary,
   listEntries,
   listProjects,
+  setCustomerRate,
   setTimeEntryEditGuard,
   startTimer,
   stopTimer,
@@ -410,6 +413,217 @@ describe("time-tracker invoice lines", () => {
   });
 });
 
+const newCustomer = (name = "Rate Co") => {
+  const id = crypto.randomBytes(16).toString("hex");
+  getDb().run("INSERT INTO customers (id, name) VALUES (?, ?)", [id, name]);
+  return id;
+};
+
+describe("time-tracker rates", () => {
+  // The same hour at each level: the entry's rate, the project's, the customer's, none.
+  const LEVELS = [
+    { entry: 120, project: 100, customer: 80, rate: 120 },
+    { project: 100, customer: 80, rate: 100 },
+    { customer: 80, rate: 80 },
+    { rate: 0 },
+    // A rate of 0 is a rate.
+    { entry: 0, project: 100, customer: 80, rate: 0 },
+    { project: 0, customer: 80, rate: 0 },
+  ];
+
+  test("list, summary and invoice take the entry's, the project's, the customer's or none", () => {
+    for (const level of LEVELS) {
+      const customer_id = newCustomer();
+      setCustomerRate(customer_id, level.customer ?? null);
+      const project = createProject({
+        name: "Level",
+        customer_id,
+        default_rate: level.project ?? null,
+      });
+      expect(project.customer_rate).toBe(level.customer ?? null);
+      createEntry(admin.userId, {
+        project_id: project.id,
+        entry_day: "2026-03-02",
+        duration_seconds: 5400,
+        rate: level.entry,
+      });
+      const [entry] = listEntries(admin, { project_id: project.id });
+      const [summary] = getSummary(admin, { project_id: project.id });
+      expect([entry.effective_rate, summary.unbilled_amount]).toEqual([
+        level.rate,
+        1.5 * level.rate,
+      ]);
+      for (const lines of ["project", "entry"] as const) {
+        const { invoice } = createInvoiceFromUnbilled({ customer_id, lines }, admin)!;
+        expect(invoice.items.map((i) => [i.quantity, i.unit_price])).toEqual([[1.5, level.rate]]);
+        expect(invoice.subtotal).toBe(summary.unbilled_amount);
+        deleteInvoice(invoice.id);
+      }
+    }
+  });
+
+  test("a new customer's rate counts for open time and leaves what is billed", () => {
+    const customer_id = newCustomer();
+    setCustomerRate(customer_id, 50);
+    const project = createProject({ name: "Raise", customer_id });
+    const hour = { project_id: project.id, entry_day: "2026-03-02", duration_seconds: 3600 };
+    createEntry(admin.userId, hour);
+    const { invoice } = createInvoiceFromUnbilled({ customer_id }, admin)!;
+    createEntry(admin.userId, hour);
+    setCustomerRate(customer_id, 75);
+    const [row] = getSummary(admin, { project_id: project.id });
+    expect(row.unbilled_amount).toBe(75);
+    const price = getDb()
+      .query("SELECT unit_price FROM invoice_items WHERE invoice_id = ?")
+      .get(invoice.id);
+    expect(price).toEqual({ unit_price: 50 });
+    expect(setCustomerRate(customer_id, null)?.rate).toBeNull();
+    expect(getSummary(admin, { project_id: project.id })[0].unbilled_amount).toBe(0);
+    // The rate goes with its customer.
+    const gone = newCustomer();
+    setCustomerRate(gone, 60);
+    getDb().run("DELETE FROM customers WHERE id = ?", [gone]);
+    expect(getCustomerRate(gone)).toBeNull();
+    expect(getDb().query("SELECT COUNT(*) n FROM tt_customer_rates WHERE rate = 60").get()).toEqual(
+      { n: 0 },
+    );
+  });
+});
+
+describe("time-tracker entries with only a day", () => {
+  // Noon UTC is another day than the entry's in the last two.
+  const ZONES = [
+    "UTC",
+    "Europe/Istanbul",
+    "America/Los_Angeles",
+    "Pacific/Kiritimati",
+    "Pacific/Apia",
+  ];
+  /** The first or the last moment of a day in a time zone, as the web sends them. */
+  const edge = (day: string, zone: string, last: boolean) => {
+    const days = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
+    let time = Date.parse(`${day}T12:00:00.000Z`);
+    const hour = 3_600_000;
+    while (days.format(time) < day) time += hour;
+    while (days.format(time) > day) time -= hour;
+    if (last) {
+      while (days.format(time + hour) === day) time += hour;
+      return new Date(time + hour - 1).toISOString();
+    }
+    while (days.format(time - hour) === day) time -= hour;
+    return new Date(time).toISOString();
+  };
+
+  test("ten hours are billed on their one day in every time zone", () => {
+    for (const time_zone of ZONES) {
+      const customer_id = newCustomer("Ten Hours");
+      const project = createProject({ name: "Long day", customer_id, default_rate: 10 });
+      createEntry(admin.userId, {
+        project_id: project.id,
+        entry_day: "2026-03-29",
+        duration_seconds: 36_000,
+      });
+      const { invoice } = createInvoiceFromUnbilled(
+        { customer_id, time_zone, lines: "entry" },
+        admin,
+      )!;
+      expect([invoice.service_date, invoice.service_period_start]).toEqual(["2026-03-29", null]);
+      expect(invoice.items[0].description).toContain("29");
+    }
+  });
+
+  test("the list, the summary and the invoice of a day have them in every time zone", () => {
+    const customer_id = newCustomer("One Day");
+    const project = createProject({ name: "Days", customer_id, default_rate: 10 });
+    // Sunday the 29th, when Europe's clocks changed, and the days next to it.
+    for (const [day, hours] of [
+      ["2026-03-28", 1],
+      ["2026-03-29", 2],
+      ["2026-03-30", 4],
+    ] as const) {
+      createEntry(admin.userId, {
+        project_id: project.id,
+        entry_day: day,
+        duration_seconds: hours * 3600,
+      });
+    }
+    for (const time_zone of [...ZONES, "Europe/Berlin"]) {
+      const period = {
+        from: edge("2026-03-29", time_zone, false),
+        to: edge("2026-03-29", time_zone, true),
+        time_zone,
+      };
+      const filters = { project_id: project.id, ...period };
+      expect(listEntries(admin, filters).map((e) => e.entry_day)).toEqual(["2026-03-29"]);
+      expect(getSummary(admin, filters)[0].total_seconds).toBe(7200);
+      const { invoice } = createInvoiceFromUnbilled({ customer_id, ...period }, admin)!;
+      expect(invoice.items.map((i) => i.quantity)).toEqual([2]);
+      deleteInvoice(invoice.id);
+    }
+    const days = { project_id: project.id, from: "2026-03-29", to: "2026-03-30" };
+    expect(listEntries(admin, days).map((e) => e.entry_day)).toEqual(["2026-03-30", "2026-03-29"]);
+  });
+
+  test("time around midnight stays on its day, next to entries with only a day", () => {
+    const project = createProject({ name: "Midnight", customer_id: newCustomer() });
+    const timed = (started_at: string) =>
+      createEntry(admin.userId, { project_id: project.id, started_at, duration_seconds: 60 }).id;
+    const day = (entry_day: string) =>
+      createEntry(admin.userId, { project_id: project.id, entry_day, duration_seconds: 60 }).id;
+    // 00:30 and 23:30 on 2 March on Kiritimati (UTC+14).
+    const [early, late] = [timed("2026-03-01T10:30:00.000Z"), timed("2026-03-02T09:30:00.000Z")];
+    const [first, second, third] = [day("2026-03-01"), day("2026-03-02"), day("2026-03-03")];
+    const ids = listEntries(admin, {
+      project_id: project.id,
+      time_zone: "Pacific/Kiritimati",
+    }).map((e) => e.id);
+    expect(ids).toEqual([third, late, early, second, first]);
+  });
+
+  test("two people can fill in the same project and day", () => {
+    const project = createProject({ name: "Shared", customer_id: newCustomer() });
+    const day = { project_id: project.id, entry_day: "2026-03-02" };
+    const hers = createEntry(alice.userId, { ...day, duration_seconds: 3600 });
+    const his = createEntry(bob.userId, { ...day, duration_seconds: 7200 });
+    updateEntry(alice, hers.id, { duration_seconds: 1800 });
+    const seconds = (actor: Actor) =>
+      listEntries(actor, { project_id: project.id }).map((e) => e.duration_seconds);
+    expect(seconds(alice)).toEqual([1800]);
+    expect(seconds(bob)).toEqual([7200]);
+    expect(updateEntry(alice, his.id, { duration_seconds: 60 })).toBeNull();
+    expect(getSummary(admin, { project_id: project.id })[0].total_seconds).toBe(9000);
+  });
+});
+
+test("billed time keeps its hours, its text can change", () => {
+  const customer_id = newCustomer("Billed Hours");
+  const project = createProject({ name: "Billed", customer_id, default_rate: 10 });
+  const { id, started_at } = createEntry(admin.userId, {
+    project_id: project.id,
+    entry_day: "2026-03-02",
+    duration_seconds: 3600,
+  });
+  const { invoice } = createInvoiceFromUnbilled({ customer_id }, admin)!;
+  for (const change of [
+    { duration_seconds: 7200 },
+    { rate: 20 },
+    { billable: false },
+    { entry_day: "2026-03-03" },
+    { started_at: "2026-03-02T09:00:00.000Z" },
+  ]) {
+    expect(() => updateEntry(admin, id, change)).toThrow("on an invoice");
+  }
+  expect(() => deleteEntry(admin, id)).toThrow("on an invoice");
+  // As an app sends the whole entry back.
+  const text = { description: "Read", started_at, duration_seconds: 3600, rate: null };
+  expect(updateEntry(admin, id, text)?.description).toBe("Read");
+  expect(getEntry(id)?.duration_seconds).toBe(3600);
+  // Free again without its invoice.
+  deleteInvoice(invoice.id);
+  expect(updateEntry(admin, id, { duration_seconds: 7200 })?.duration_seconds).toBe(7200);
+  expect(deleteEntry(admin, id)).toBe(true);
+});
+
 describe("time-tracker billing follows the invoice", () => {
   test("trashing the invoice frees its time, restoring re-bills it, purging frees it", () => {
     const db = getDb();
@@ -510,6 +724,25 @@ describe("time-tracker api", () => {
       body: JSON.stringify({ name: "Admin Project" }),
     });
     expect(asAdmin.status).toBe(201);
+  });
+
+  test("a customer's rate is readable by everybody and set by admins", async () => {
+    const id = newCustomer("Api Rate");
+    const path = `/api/v1/plugins/time-tracker/customers/${id}/rate`;
+    const put = (token: string, body: unknown, to = path) =>
+      authed(token, to, { method: "PUT", body: JSON.stringify(body) });
+    expect((await put(userToken, { rate: 90 })).status).toBe(403);
+    expect((await put(adminToken, { rate: -1 })).status).toBe(400);
+    expect((await put(adminToken, { rate: 90 }, path.replace(id, "nobody"))).status).toBe(404);
+    expect((await put(adminToken, { rate: 90.5 })).status).toBe(200);
+    const read = (await (await authed(userToken, path)).json()) as any;
+    expect(read.data).toMatchObject({ customer_id: id, rate: 90.5, currency: "USD" });
+    const backup = (await (await authed(adminToken, "/api/v1/export/backup")).json()) as any;
+    expect(backup.data.tt_customer_rates).toContainEqual(
+      expect.objectContaining({ customer_id: id, rate: 90.5 }),
+    );
+    await put(adminToken, { rate: null });
+    expect(((await (await authed(userToken, path)).json()) as any).data.rate).toBeNull();
   });
 
   test("project list is readable by non-admins", async () => {

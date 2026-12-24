@@ -170,4 +170,18 @@ export const timeTrackerMigrations: PluginMigration[] = [
       db.exec("ALTER TABLE tt_time_entries ADD COLUMN entry_day TEXT");
     },
   },
+  {
+    // What an hour costs a customer, for their projects without a rate.
+    version: 5,
+    name: "customer_rates",
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS tt_customer_rates (
+          customer_id TEXT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+          rate REAL NOT NULL,
+          updated_at TEXT DEFAULT (datetime('now'))
+        );
+      `);
+    },
+  },
 ];

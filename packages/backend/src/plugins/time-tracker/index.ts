@@ -76,6 +76,26 @@ routes.delete("/projects/:id", (c) => {
   return c.json(ok({ id: c.req.param("id") }));
 });
 
+// --- Customer rates ---------------------------------------------------------
+
+const customerRateSchema = z.object({ rate: z.number().nonnegative().nullable() });
+
+// For everybody, as the rates of the projects are.
+routes.get("/customers/:id/rate", (c) => {
+  const found = svc.getCustomerRate(c.req.param("id"));
+  if (!found) return c.json({ success: false, error: "Customer not found" }, 404);
+  return c.json(ok(found));
+});
+
+routes.put("/customers/:id/rate", async (c) => {
+  if (!isAdmin(c)) return c.json({ success: false, error: "Forbidden" }, 403);
+  const parsed = customerRateSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, error: "Invalid rate" }, 400);
+  const saved = svc.setCustomerRate(c.req.param("id"), parsed.data.rate);
+  if (!saved) return c.json({ success: false, error: "Customer not found" }, 404);
+  return c.json(ok(saved));
+});
+
 // --- Entries ----------------------------------------------------------------
 
 const entrySchema = z.object({
@@ -102,6 +122,7 @@ routes.get("/entries", (c) => {
         billed: billedParam === undefined ? undefined : billedParam === "true",
         from: c.req.query("from") || undefined,
         to: c.req.query("to") || undefined,
+        time_zone: c.req.query("time_zone") || undefined,
       }),
     ),
   );
@@ -178,6 +199,7 @@ routes.get("/summary", (c) =>
         project_id: c.req.query("project_id") || undefined,
         from: c.req.query("from") || undefined,
         to: c.req.query("to") || undefined,
+        time_zone: c.req.query("time_zone") || undefined,
       }),
     ),
   ),

@@ -91,6 +91,14 @@ exportRoutes.get("/backup", (c) => {
     }
   })();
 
+  const ttCustomerRates = (() => {
+    try {
+      return db.query("SELECT * FROM tt_customer_rates").all();
+    } catch {
+      return [];
+    }
+  })();
+
   const backup = {
     version: "1.0",
     exported_at: new Date().toISOString(),
@@ -109,6 +117,7 @@ exportRoutes.get("/backup", (c) => {
       user_permissions: userPermissions,
       tt_projects: ttProjects,
       tt_time_entries: ttTimeEntries,
+      tt_customer_rates: ttCustomerRates,
     },
   };
 
