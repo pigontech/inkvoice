@@ -383,6 +383,7 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
                         recurring: formatNumber(created!.recurring),
                         expenses: formatNumber(created!.expenses),
                         taxes: formatNumber(created!.taxes),
+                        fields: formatNumber(created!.custom_fields),
                       })}
                     </p>
                   )}

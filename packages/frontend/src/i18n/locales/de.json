@@ -2016,7 +2016,7 @@
     "backup_col_open_inkvoice": "Offen, Inkvoice",
     "backup_all_match": "Alle Anzahlen und Summen stimmen mit dem Backup überein.",
     "backup_nothing_new": "Alles aus diesem Backup ist schon in Inkvoice. Es gibt nichts Neues zu importieren.",
-    "backup_will_create": "Neu in Inkvoice: Rechnungen {{invoices}}, Kunden {{customers}}, Produkte {{products}}, Angebote {{quotes}}, wiederkehrende Rechnungen {{recurring}}, Ausgaben {{expenses}}, Steuern {{taxes}}.",
+    "backup_will_create": "Neu in Inkvoice: Rechnungen {{invoices}}, Kunden {{customers}}, Produkte {{products}}, Angebote {{quotes}}, wiederkehrende Rechnungen {{recurring}}, Ausgaben {{expenses}}, Steuern {{taxes}}, eigene Felder {{fields}}.",
     "backup_existing": "Schon in Inkvoice und unverändert gelassen: Rechnungen {{invoices}}, Angebote {{quotes}}, wiederkehrende Rechnungen {{recurring}}, Ausgaben {{expenses}}.",
     "backup_rounding": "Belege, die die Summe aus dem Backup behalten, einen Cent neben der Rundung von Inkvoice: {{count}}.",
     "backup_differences": "Zeilen, die vom Backup abweichen würden: {{count}}. Solange eine Zeile abweicht, wird nichts importiert.",

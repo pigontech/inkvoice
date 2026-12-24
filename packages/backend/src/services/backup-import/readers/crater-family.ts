@@ -3,6 +3,8 @@
 // payments, estimates, recurring invoices and expenses. This module reads it
 // into the common model; crater.ts and invoiceshelf.ts set what differs.
 
+import type { FieldPlace, FieldType } from "../../../types/custom-field";
+import type { ForeignField, ForeignValue } from "../../custom-fields.service";
 import type {
   SourceAddress,
   SourceCompany,
@@ -140,25 +142,82 @@ export function readCompanies(data: CraterFamilyData): SourceCompany[] {
 
 // ---- Custom fields ----------------------------------------------------------
 
-function customFieldLines(data: CraterFamilyData, companyId: string) {
+/** Inkvoice's types for theirs. A time of day has none, and neither has a date with one. */
+const FIELD_TYPES: Record<string, FieldType | null> = {
+  switch: "checkbox",
+  number: "number",
+  date: "date",
+  time: null,
+  datetime: null,
+  dropdown: "select",
+  url: "url",
+};
+
+const FIELD_PLACES: Record<string, FieldPlace | undefined> = {
+  customer: "customer",
+  invoice: "document",
+  estimate: "document",
+  recurring_invoice: "document",
+  invoice_item: "line_item",
+  estimate_item: "line_item",
+};
+
+const fieldType = (type: string | null) => (type ?? "").toLowerCase();
+
+/** The choices of a dropdown: JSON with a list of texts, or of objects with a name. */
+function fieldOptions(value: Row[string]): string[] {
+  try {
+    const options = JSON.parse(str(value) ?? "[]") as unknown;
+    if (!Array.isArray(options)) return [];
+    return options
+      .map((option) => (option && typeof option === "object" ? option.name : option))
+      .filter((option) => option !== null && option !== undefined)
+      .map((option) => String(option).trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function readField(row: Row): ForeignField {
+  const theirs = fieldType(str(row.type));
+  const type = theirs in FIELD_TYPES ? FIELD_TYPES[theirs] : "text";
+  return {
+    label: str(row.label) ?? str(row.name) ?? "Field",
+    type,
+    options: type === "select" ? fieldOptions(row.options) : undefined,
+  };
+}
+
+function readFields(data: CraterFamilyData, companyId: string): SourceCompanyData["customFields"] {
+  return [...data.forCompany("custom_fields", companyId)]
+    .sort((a, b) => num(a.order) - num(b.order) || num(a.id) - num(b.id))
+    .flatMap((row) => {
+      const place = FIELD_PLACES[morphName(row.model_type)];
+      return place ? [{ ...readField(row), place }] : [];
+    });
+}
+
+function fieldValues(data: CraterFamilyData, companyId: string) {
   const fields = indexBy(data.forCompany("custom_fields", companyId));
-  const byOwner = new Map<string, string[]>();
+  const byOwner = new Map<string, ForeignValue[]>();
   for (const v of data.forCompany("custom_field_values", companyId)) {
     const field = fields.get(id(v.custom_field_id) ?? "");
     if (!field) continue;
-    const type = (str(v.type) ?? str(field.type) ?? "").toLowerCase();
-    let value: string | null;
-    if (type === "switch") value = bool(v.boolean_answer) ? "Yes" : "No";
-    else if (type === "number") value = str(v.number_answer);
-    else if (type === "date") value = isoDate(v.date_answer);
-    else if (type === "time") value = str(v.time_answer);
-    else if (type === "datetime") value = str(v.date_time_answer);
-    else value = str(v.string_answer);
-    if (value === null) continue;
-    const label = str(field.label) ?? str(field.name) ?? "Field";
+    const type = fieldType(str(v.type) ?? str(field.type));
+    let text: string | null;
+    if (type === "switch") text = bool(v.boolean_answer) ? "Yes" : "No";
+    else if (type === "number") text = str(v.number_answer);
+    else if (type === "date") text = isoDate(v.date_answer);
+    else if (type === "time") text = str(v.time_answer);
+    else if (type === "datetime") text = str(v.date_time_answer);
+    else text = str(v.string_answer);
+    if (text === null) continue;
+    const value =
+      type === "switch" ? bool(v.boolean_answer) : type === "number" ? num(v.number_answer) : text;
     const key = `${morphName(v.custom_field_valuable_type)}:${id(v.custom_field_valuable_id)}`;
     const list = byOwner.get(key) ?? [];
-    list.push(`${label}: ${value}`);
+    list.push({ ...readField(field), value, text });
     byOwner.set(key, list);
   }
   return (kind: string, ownerId: string) => byOwner.get(`${kind}:${ownerId}`) ?? [];
@@ -191,6 +250,7 @@ function readLines(
   taxesByItem: Map<string, Row[]>,
   unitNames: Map<string, Row>,
   products: Map<string, Row>,
+  customFields: (lineId: string) => ForeignValue[],
 ): SourceLine[] {
   return [...itemRows]
     .sort((a, b) => num(a.id) - num(b.id))
@@ -208,6 +268,7 @@ function readLines(
         discount: cents(row.discount_val),
         taxes: (taxesByItem.get(id(row.id)!) ?? []).map(readTax),
         total: cents(row.total),
+        customFields: customFields(id(row.id)!),
       };
     });
 }
@@ -295,7 +356,9 @@ export function readCompanyData(
   const units = indexBy(data.rows("units"));
   const productRows = indexBy(rows("items"));
   const methods = indexBy(data.rows("payment_methods"));
-  const customFields = customFieldLines(data, companyId);
+  const customFields = fieldValues(data, companyId);
+  const invoiceLineFields = (lineId: string) => customFields("invoice_item", lineId);
+  const estimateLineFields = (lineId: string) => customFields("estimate_item", lineId);
   const currency = (currencyId: Row[string]) =>
     data.currencyCode(id(currencyId)) ?? company.currency;
 
@@ -453,7 +516,13 @@ export function readCompanyData(
     // comes over as issued.
     const isCreditNote = (str(row.type) ?? "INVOICE").toUpperCase() === "CREDIT_NOTE";
     const status = invoiceStatus(row);
-    const lines = readLines(linesByInvoice.get(invoiceId) ?? [], taxesByLine, units, productRows);
+    const lines = readLines(
+      linesByInvoice.get(invoiceId) ?? [],
+      taxesByLine,
+      units,
+      productRows,
+      invoiceLineFields,
+    );
     invoices.push({
       ...documentBase(row, "invoice", lines, invoiceTaxes.get(invoiceId) ?? []),
       number: str(row.invoice_number) ?? `INV-${invoiceId}`,
@@ -478,6 +547,7 @@ export function readCompanyData(
       taxesByEstimateLine,
       units,
       productRows,
+      estimateLineFields,
     );
     return {
       ...documentBase(row, "estimate", lines, estimateTaxes.get(estimateId) ?? []),
@@ -497,6 +567,7 @@ export function readCompanyData(
       taxesByLine,
       units,
       productRows,
+      invoiceLineFields,
     );
     const status = (str(row.status) ?? "ACTIVE").toUpperCase();
     const limitBy = (str(row.limit_by) ?? "NONE").toUpperCase();
@@ -554,5 +625,15 @@ export function readCompanyData(
 
   if (missingReceipts > 0) warnings.push({ code: "missing_receipt", count: missingReceipts });
 
-  return { company, customers, products, invoices, quotes, recurring, expenses, warnings };
+  return {
+    company,
+    customFields: readFields(data, companyId),
+    customers,
+    products,
+    invoices,
+    quotes,
+    recurring,
+    expenses,
+    warnings,
+  };
 }

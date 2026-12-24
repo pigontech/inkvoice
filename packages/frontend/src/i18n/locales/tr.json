@@ -2016,7 +2016,7 @@
     "backup_col_open_inkvoice": "Açık, Inkvoice",
     "backup_all_match": "Tüm sayılar ve toplamlar yedekle aynı.",
     "backup_nothing_new": "Bu yedekteki her şey zaten Inkvoice'ta. İçe aktarılacak yeni bir şey yok.",
-    "backup_will_create": "Inkvoice'a eklenecekler: fatura {{invoices}}, müşteri {{customers}}, ürün {{products}}, teklif {{quotes}}, tekrarlanan fatura {{recurring}}, gider {{expenses}}, vergi {{taxes}}.",
+    "backup_will_create": "Inkvoice'a eklenecekler: fatura {{invoices}}, müşteri {{customers}}, ürün {{products}}, teklif {{quotes}}, tekrarlanan fatura {{recurring}}, gider {{expenses}}, vergi {{taxes}}, özel alan {{fields}}.",
     "backup_existing": "Zaten Inkvoice'ta olan ve olduğu gibi bırakılanlar: fatura {{invoices}}, teklif {{quotes}}, tekrarlanan fatura {{recurring}}, gider {{expenses}}.",
     "backup_rounding": "Yedekteki toplamı koruyan, Inkvoice'un yuvarlamasından bir kuruş farklı belgeler: {{count}}.",
     "backup_differences": "Yedekten farklı olacak satırlar: {{count}}. Farklı bir satır kaldıkça hiçbir şey içe aktarılmaz.",

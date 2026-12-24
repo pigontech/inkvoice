@@ -1746,7 +1746,7 @@ export interface BackupImportPreview {
     inkvoice_open: number;
   }[];
   differences: BackupImportDifference[];
-  will_create: BackupImportCounts & { taxes: number };
+  will_create: BackupImportCounts & { taxes: number; custom_fields: number };
   existing: { invoices: number; quotes: number; recurring: number; expenses: number };
   rounding_adjusted: number;
   warnings: { code: string; count: number; detail?: string }[];

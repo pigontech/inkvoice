@@ -2016,7 +2016,7 @@
     "backup_col_open_inkvoice": "Pendiente, Inkvoice",
     "backup_all_match": "Todos los recuentos y totales coinciden con la copia.",
     "backup_nothing_new": "Todo lo de esta copia ya está en Inkvoice. No hay nada nuevo que importar.",
-    "backup_will_create": "Nuevo en Inkvoice: facturas {{invoices}}, clientes {{customers}}, productos {{products}}, presupuestos {{quotes}}, facturas recurrentes {{recurring}}, gastos {{expenses}}, impuestos {{taxes}}.",
+    "backup_will_create": "Nuevo en Inkvoice: facturas {{invoices}}, clientes {{customers}}, productos {{products}}, presupuestos {{quotes}}, facturas recurrentes {{recurring}}, gastos {{expenses}}, impuestos {{taxes}}, campos personalizados {{fields}}.",
     "backup_existing": "Ya en Inkvoice y sin cambios: facturas {{invoices}}, presupuestos {{quotes}}, facturas recurrentes {{recurring}}, gastos {{expenses}}.",
     "backup_rounding": "Documentos que conservan el total de la copia, a un céntimo del redondeo de Inkvoice: {{count}}.",
     "backup_differences": "Filas que diferirían de la copia: {{count}}. No se importa nada mientras alguna fila difiera.",

@@ -366,6 +366,78 @@ export const customFieldValues = (place: FieldPlace) =>
     })
     .optional();
 
+// ---- Fields from another app
+
+/** A field of another app. Its type is null when no type here holds its values. */
+export interface ForeignField {
+  label: string;
+  type: FieldType | null;
+  options?: string[];
+}
+
+export interface ForeignValue extends ForeignField {
+  value: FieldValue;
+  /** The value as a text, for a place without a field. */
+  text: string;
+}
+
+/**
+ * The field that holds the values of another app's field: the one with its name
+ * and type, or a new one, which documents don't show until somebody says so.
+ * Null when there can't be one.
+ */
+function fieldFor(place: FieldPlace, { label, type, options }: ForeignField): FieldRow | null {
+  if (!type) return null;
+  const key = keyBase(label);
+  const known = fieldRows(place).filter((row) => row.type === type);
+  const row =
+    known.find((row) => row.key === key) ?? known.find((row) => keyBase(row.label) === key);
+  if (row) return row;
+  try {
+    return getRow(createCustomField({ place, label, type, options, show_on_documents: false }).id);
+  } catch (err) {
+    if (err instanceof HttpError) return null;
+    throw err;
+  }
+}
+
+/** Makes a field of another app, unless it is there. */
+export function importField(place: FieldPlace, field: ForeignField): void {
+  fieldFor(place, field);
+}
+
+/** The `custom_fields` of a record from another app, and as "Label: value" what no field holds. */
+export function importValues(
+  place: FieldPlace,
+  values: ForeignValue[],
+): { custom_fields: Record<string, FieldValue>; rest: string[] } {
+  const custom_fields: Record<string, FieldValue> = {};
+  const rest: string[] = [];
+  for (const foreign of values) {
+    const { value, text, options = [] } = foreign;
+    const choices = options.length > 0 ? options : [text];
+    const row = fieldFor(place, { ...foreign, options: choices });
+    if (row?.type === "select" && text.length <= MAX_TEXT) {
+      // A choice that is not offered any more, there or here, stays on the record.
+      const old = list(row.old_options);
+      if (![...list(row.options), ...old].includes(text)) {
+        row.old_options = JSON.stringify([...old, text]);
+        getDb().run("UPDATE custom_fields SET old_options = ? WHERE id = ?", [
+          row.old_options,
+          row.id,
+        ]);
+      }
+    }
+    // The form of a text field has a single line.
+    const checked =
+      row && !(row.type === "text" && text.includes("\n")) ? checkValue(row, value) : null;
+    if (!row || !checked || "error" in checked || row.key in custom_fields) {
+      rest.push(`${foreign.label}: ${text}`);
+    } else if (checked.value !== null) custom_fields[row.key] = checked.value;
+  }
+  return { custom_fields, rest };
+}
+
 const parseStored = (json: string | null | undefined): StoredField[] =>
   json ? (JSON.parse(json) as StoredField[]) : [];
 

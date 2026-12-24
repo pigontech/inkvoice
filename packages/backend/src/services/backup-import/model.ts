@@ -2,6 +2,9 @@
 // from. Amounts are in major units (the source apps store cents), dates are
 // ISO (YYYY-MM-DD) and ids are the source's own, as strings.
 
+import type { FieldPlace } from "../../types/custom-field";
+import type { ForeignField, ForeignValue } from "../custom-fields.service";
+
 export type SourceApp = "crater" | "invoiceshelf";
 
 export interface SourceInfo {
@@ -49,6 +52,7 @@ export interface SourceLine {
   taxes: SourceTax[];
   /** quantity × price − discount, as the source stored it. */
   total: number;
+  customFields: ForeignValue[];
 }
 
 export interface SourceDiscount {
@@ -64,7 +68,7 @@ export interface SourcePayment {
   amount: number;
   method: string | null;
   notes: string | null;
-  customFields: string[];
+  customFields: ForeignValue[];
 }
 
 interface SourceDocument {
@@ -85,8 +89,7 @@ interface SourceDocument {
   subtotal: number;
   tax: number;
   total: number;
-  /** "Label: value" lines from custom fields, appended to the notes. */
-  customFields: string[];
+  customFields: ForeignValue[];
 }
 
 export interface SourceInvoice extends SourceDocument {
@@ -140,7 +143,7 @@ export interface SourceCustomer {
   currency: string | null;
   billing: SourceAddress | null;
   shipping: SourceAddress | null;
-  customFields: string[];
+  customFields: ForeignValue[];
 }
 
 export interface SourceProduct {
@@ -162,7 +165,7 @@ export interface SourceExpense {
   category: string | null;
   customerId: string | null;
   notes: string | null;
-  customFields: string[];
+  customFields: ForeignValue[];
   /** The receipt file's path inside the backup zip, when the backup holds it. */
   receiptPath: string | null;
   receiptName: string | null;
@@ -170,6 +173,8 @@ export interface SourceExpense {
 
 export interface SourceCompanyData {
   company: SourceCompany;
+  /** The custom fields as they are set up, for the records that Inkvoice has fields for. */
+  customFields: (ForeignField & { place: FieldPlace })[];
   customers: SourceCustomer[];
   products: SourceProduct[];
   invoices: SourceInvoice[];

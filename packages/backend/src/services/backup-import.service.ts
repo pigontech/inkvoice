@@ -18,6 +18,12 @@ import type {
 } from "./backup-import/model";
 import { BackupError, type OpenedBackup, openBackup } from "./backup-import/source";
 import { ZIP_LIMITS, ZipError } from "./backup-import/zip-reader";
+import {
+  type ForeignValue,
+  importField,
+  importValues,
+  listCustomFields,
+} from "./custom-fields.service";
 import * as customerService from "./customer.service";
 import { getBaseCurrency } from "./exchange-rate.service";
 import * as expenseService from "./expense.service";
@@ -176,7 +182,7 @@ export interface BackupPreview {
   totals: CurrencyTotals[];
   differences: Difference[];
   /** What the import adds; the rest already exists in Inkvoice. */
-  will_create: Counts & { taxes: number };
+  will_create: Counts & { taxes: number; custom_fields: number };
   existing: { invoices: number; quotes: number; recurring: number; expenses: number };
   /** Invoices whose total kept the source's rounding (a cent or so). */
   rounding_adjusted: number;
@@ -286,12 +292,12 @@ function addressLines(a: NonNullable<SourceCustomer["shipping"]>): string[] {
 }
 
 /** Everything about a customer Inkvoice has no field for, kept in its notes. */
-export function customerNotes(c: SourceCustomer): string | null {
+export function customerNotes(c: SourceCustomer, fields: string[]): string | null {
   const blocks: string[] = [];
   if (c.companyName && c.companyName !== c.name) blocks.push(`Company: ${c.companyName}`);
   if (c.website) blocks.push(`Website: ${c.website}`);
   if (c.shipping) blocks.push(["Shipping address:", ...addressLines(c.shipping)].join("\n"));
-  if (c.customFields.length > 0) blocks.push(c.customFields.join("\n"));
+  if (fields.length > 0) blocks.push(fields.join("\n"));
   return blocks.length > 0 ? blocks.join("\n\n") : null;
 }
 
@@ -304,13 +310,16 @@ function lineDescription(line: SourceLine): string {
   return line.description ? `${line.name}\n${line.description}` : line.name;
 }
 
+/** Records Inkvoice has no custom fields for keep theirs in the notes. */
+const fieldLines = (fields: ForeignValue[]) => fields.map((f) => `${f.label}: ${f.text}`);
+
 const sameRate = (a: number, b: number) => Math.abs(a - b) < 0.0005;
 
 // ---- The import --------------------------------------------------------------
 
 interface Outcome {
   inkvoice: Counts;
-  will_create: Counts & { taxes: number };
+  will_create: BackupPreview["will_create"];
   existing: BackupPreview["existing"];
   totals: Map<string, CurrencyTotals>;
   differences: Difference[];
@@ -322,7 +331,7 @@ class ImportRun {
   private readonly db = getDb();
   readonly out: Outcome = {
     inkvoice: zeroCounts(),
-    will_create: { ...zeroCounts(), taxes: 0 },
+    will_create: { ...zeroCounts(), taxes: 0, custom_fields: 0 },
     existing: { invoices: 0, quotes: 0, recurring: 0, expenses: 0 },
     totals: new Map(),
     differences: [],
@@ -385,6 +394,8 @@ class ImportRun {
       this.warn("base_currency", `${sourceCurrency}>${this.baseCurrency}`);
     }
 
+    const fieldsBefore = listCustomFields().length;
+    for (const field of this.data.customFields) importField(field.place, field);
     this.importCustomers();
     this.importProducts();
     for (const note of this.data.invoices) {
@@ -402,6 +413,7 @@ class ImportRun {
     for (const quote of this.data.quotes) this.importQuote(quote);
     for (const schedule of this.data.recurring) this.importRecurring(schedule);
     this.importExpenses();
+    this.out.will_create.custom_fields = listCustomFields().length - fieldsBefore;
 
     for (const t of this.out.totals.values()) {
       for (const key of [
@@ -509,6 +521,7 @@ class ImportRun {
       let customerId = existing.get(key);
       if (!customerId) {
         const b = c.billing;
+        const { custom_fields, rest } = importValues("customer", c.customFields);
         customerId = customerService.createCustomer({
           name: c.name,
           contact_person: c.contactName,
@@ -522,7 +535,8 @@ class ImportRun {
           country: b?.country ?? null,
           tax_id: c.taxId,
           currency: c.currency,
-          notes: customerNotes(c),
+          notes: customerNotes(c, rest),
+          custom_fields,
         }).id;
         this.out.will_create.customers++;
       }
@@ -572,7 +586,7 @@ class ImportRun {
 
   // ---- Documents
 
-  /** Lines as createInvoice and createQuote take them, and the discount to send. */
+  /** What createInvoice and createQuote take: the lines, the discount, the notes and the fields. */
   private documentInput(doc: SourceInvoice | SourceQuote | SourceRecurring) {
     let problem: DifferenceReason | null = null;
     // Inkvoice has no fixed amount taxes (an InvoiceShelf "Eco fee"): each one
@@ -596,9 +610,11 @@ class ImportRun {
         line.discount !== 0 && line.quantity !== 0
           ? (line.quantity * line.unitPrice - line.discount) / line.quantity
           : line.unitPrice;
+      const { custom_fields, rest } = importValues("line_item", line.customFields);
       return {
         product_id: line.productId ? (this.productIds.get(line.productId) ?? null) : null,
-        description: lineDescription(line),
+        description: [lineDescription(line), ...rest].join("\n"),
+        custom_fields,
         quantity: line.quantity,
         unit_price: unitPrice,
         unit: this.ensureUnit(line.unit),
@@ -621,6 +637,7 @@ class ImportRun {
           unit_price: -doc.discount.amount,
           unit: undefined,
           tax_id: null,
+          custom_fields: {},
           sort_order: items.length,
         });
       } else {
@@ -637,11 +654,15 @@ class ImportRun {
         unit_price: round2(amount),
         unit: undefined,
         tax_id: null,
+        custom_fields: {},
         sort_order: items.length,
       });
       this.warn("fixed_tax_line", name);
     }
-    return { items, discount_type, discount_value, problem };
+    // Always given, so that no document takes over what its customer has.
+    const { custom_fields, rest } = importValues("document", doc.customFields);
+    const notes = withFields(doc.notes, rest);
+    return { items, discount_type, discount_value, custom_fields, notes, problem };
   }
 
   /**
@@ -762,7 +783,8 @@ class ImportRun {
       return;
     }
 
-    const { items, discount_type, discount_value, problem } = this.documentInput(inv);
+    const { items, discount_type, discount_value, custom_fields, notes, problem } =
+      this.documentInput(inv);
     const currency = this.currencyOf(inv.currency);
     const created = invoiceService.createInvoice({
       customer_id: customerId,
@@ -773,7 +795,8 @@ class ImportRun {
       due_date: inv.dueDate,
       currency,
       exchange_rate: inv.exchangeRate,
-      notes: withFields(inv.notes, inv.customFields),
+      notes,
+      custom_fields,
       discount_type,
       discount_value,
       prices_include_tax: inv.taxIncluded,
@@ -831,7 +854,7 @@ class ImportRun {
         payment_date: p.date,
         method: mapPaymentMethod(p.method),
         reference: p.number ?? undefined,
-        notes: withFields(p.notes, p.customFields) ?? "Imported",
+        notes: withFields(p.notes, fieldLines(p.customFields)) ?? "Imported",
       });
       if (!paid.success) {
         // The message is logged, the invoice's number only answered.
@@ -892,14 +915,16 @@ class ImportRun {
       });
       return;
     }
-    const { items, discount_type, discount_value, problem } = this.documentInput(q);
+    const { items, discount_type, discount_value, custom_fields, notes, problem } =
+      this.documentInput(q);
     const created = quoteService.createQuote({
       customer_id: customerId,
       quote_number: q.number,
       issue_date: q.date,
       valid_until: q.validUntil,
       currency: this.currencyOf(q.currency),
-      notes: withFields(q.notes, q.customFields),
+      notes,
+      custom_fields,
       discount_type,
       discount_value,
       prices_include_tax: q.taxIncluded,
@@ -965,14 +990,16 @@ class ImportRun {
     }
     if (freq.subdaily) this.warn("subdaily_frequency", label);
 
-    const { items, discount_type, discount_value, problem } = this.documentInput(s);
+    const { items, discount_type, discount_value, custom_fields, notes, problem } =
+      this.documentInput(s);
     const template = invoiceService.createInvoice({
       customer_id: customerId,
       invoice_number: marker,
       issue_date: s.date,
       currency: this.currencyOf(s.currency),
       exchange_rate: s.exchangeRate,
-      notes: withFields(s.notes, s.customFields),
+      notes,
+      custom_fields,
       discount_type,
       discount_value,
       prices_include_tax: s.taxIncluded,
@@ -1091,9 +1118,10 @@ class ImportRun {
         this.out.inkvoice.expenses++;
         continue;
       }
-      const extra = [e.number ? `Expense number: ${e.number}` : null, ...e.customFields].filter(
-        (v): v is string => !!v,
-      );
+      const extra = [
+        e.number ? `Expense number: ${e.number}` : null,
+        ...fieldLines(e.customFields),
+      ].filter((v): v is string => !!v);
       const created = expenseService.createExpense({
         category: e.category,
         description: e.notes,
@@ -1206,7 +1234,7 @@ function emptyPreview(backup: OpenedBackup): BackupPreview {
     counts: null,
     totals: [],
     differences: [],
-    will_create: { ...zeroCounts(), taxes: 0 },
+    will_create: { ...zeroCounts(), taxes: 0, custom_fields: 0 },
     existing: { invoices: 0, quotes: 0, recurring: 0, expenses: 0 },
     rounding_adjusted: 0,
     warnings: [],

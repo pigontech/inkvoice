@@ -2016,7 +2016,7 @@
     "backup_col_open_inkvoice": "Restant dû, Inkvoice",
     "backup_all_match": "Tous les nombres et totaux correspondent à la sauvegarde.",
     "backup_nothing_new": "Tout le contenu de cette sauvegarde est déjà dans Inkvoice. Il n'y a rien de nouveau à importer.",
-    "backup_will_create": "Nouveau dans Inkvoice : factures {{invoices}}, clients {{customers}}, produits {{products}}, devis {{quotes}}, factures récurrentes {{recurring}}, dépenses {{expenses}}, taxes {{taxes}}.",
+    "backup_will_create": "Nouveau dans Inkvoice : factures {{invoices}}, clients {{customers}}, produits {{products}}, devis {{quotes}}, factures récurrentes {{recurring}}, dépenses {{expenses}}, taxes {{taxes}}, champs personnalisés {{fields}}.",
     "backup_existing": "Déjà dans Inkvoice et laissés tels quels : factures {{invoices}}, devis {{quotes}}, factures récurrentes {{recurring}}, dépenses {{expenses}}.",
     "backup_rounding": "Documents qui gardent le total de la sauvegarde, à un centime de l'arrondi d'Inkvoice : {{count}}.",
     "backup_differences": "Lignes qui différeraient de la sauvegarde : {{count}}. Rien n'est importé tant qu'une ligne diffère.",

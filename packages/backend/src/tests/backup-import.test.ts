@@ -23,6 +23,7 @@ import {
   setBackupImportCheck,
   setBackupImportLimits,
 } from "../services/backup-import.service";
+import { listCustomFields, updateCustomField } from "../services/custom-fields.service";
 import { createWebhook } from "../services/outgoing-webhooks.service";
 import * as paymentService from "../services/payment.service";
 import { generateInvoice, resumeRecurring } from "../services/recurring.service";
@@ -61,6 +62,15 @@ const count = (sql: string, ...params: (string | number)[]) =>
       .query(sql)
       .get(...params) as { n: number }
   ).n;
+
+/** The custom fields a record has, by key. */
+const fieldsOf = (row: { custom_values?: string | null }) =>
+  Object.fromEntries(
+    (JSON.parse(row.custom_values ?? "[]") as { key: string; value: unknown }[]).map((f) => [
+      f.key,
+      f.value,
+    ]),
+  );
 
 const invoiceRow = (number: string) =>
   getDb().query("SELECT * FROM invoices WHERE invoice_number = ?").get(number) as Record<
@@ -241,7 +251,7 @@ describe("real backups: import", () => {
     const { status, body } = await post("", fixture("crater-6.0.6-mysql-full"), "1");
     expect(status).toBe(200);
     expect(body.data.imported).toBe(true);
-    expect(body.data.will_create).toMatchObject({ ...SAME_DATA, taxes: 2 });
+    expect(body.data.will_create).toMatchObject({ ...SAME_DATA, taxes: 2, custom_fields: 2 });
   });
 
   test("amounts, statuses and payments carry over", () => {
@@ -293,12 +303,22 @@ describe("real backups: import", () => {
       .get() as Record<string, any>;
     expect(acme.email).toBe("billing@acme-robotics.example.com");
     expect(acme.address_line1).toBeTruthy();
-    expect(acme.notes).toContain("Customer code: NW-001");
+    expect(acme.notes).not.toContain("Customer code");
+    expect(fieldsOf(acme)).toEqual({ customer_code: "NW-001" });
     expect(acme.notes).toMatch(/Shipping address/i);
     expect(count("SELECT COUNT(*) AS n FROM customers WHERE name = ?", "Ömer's Café & Bar")).toBe(
       1,
     );
-    expect(invoiceRow("INV-000005")!.notes).toContain("PO number: PO-7781");
+    const invoice = invoiceRow("INV-000005")!;
+    expect(invoice.notes ?? "").not.toContain("PO number");
+    expect(fieldsOf(invoice)).toEqual({ po_number: "PO-7781" });
+    // The source's own documents don't show them, unless a template says so.
+    expect(
+      listCustomFields().map((f) => [f.place, f.label, f.type, f.required, f.show_on_documents]),
+    ).toEqual([
+      ["customer", "Customer code", "text", false, false],
+      ["document", "PO number", "text", false, false],
+    ]);
   });
 
   test("the estimate becomes a quote and the schedule is paused", () => {
@@ -350,6 +370,7 @@ describe("real backups: import", () => {
       recurring: 0,
       expenses: 0,
       taxes: 0,
+      custom_fields: 0,
     });
     expect(p.existing).toEqual({ invoices: 5, quotes: 1, recurring: 1, expenses: 2 });
     expect(p.counts.inkvoice).toEqual(SAME_DATA);
@@ -653,6 +674,157 @@ describe("synthetic backups", () => {
     expect(p.counts).toMatchObject({ source: { payments: 1 }, inkvoice: { payments: 0 } });
     expect((await post("", zip)).status).toBe(200);
     expect(invoiceRow("SYN3-CN7")).toMatchObject({ status: "sent", amount_paid: 0 });
+  });
+
+  describe("custom fields", () => {
+    const field = (id: number, on: string, label: string, type: string, extra: Row = {}): Row => ({
+      id,
+      label,
+      name: label,
+      model_type: on,
+      type,
+      options: "[]",
+      order: id,
+      company_id: 1,
+      ...extra,
+    });
+    const answer = (fieldId: number, on: string, ownerId: number, type: string, own: Row): Row => ({
+      id: fieldId * 100 + ownerId,
+      custom_field_id: fieldId,
+      type,
+      custom_field_valuable_type: `Crater\\Models\\${on}`,
+      custom_field_valuable_id: ownerId,
+      company_id: 1,
+      ...own,
+    });
+    const long = "x".repeat(501);
+    const tables = {
+      invoices: [inv(1, "SYN10-1", { sub: 4000, total: 4000, due: 4000 }, { notes: "Thanks" })],
+      invoice_items: [line(1, 1, 1, 4000)],
+      estimates: [
+        {
+          ...inv(1, "", { sub: 4000, total: 4000, due: 0 }),
+          estimate_number: "SYN10-E1",
+          estimate_date: "2026-11-01",
+        },
+      ],
+      estimate_items: [{ ...line(2, 0, 1, 4000), estimate_id: 1 }],
+      custom_fields: [
+        field(11, "Invoice", "Region", "Dropdown", { options: '["North","South"]', order: 2 }),
+        field(12, "Invoice", "Order no.", "Input", { order: 1 }),
+        field(13, "Invoice", "Express", "Switch"),
+        field(14, "Invoice", "Hours", "Number"),
+        field(15, "Invoice", "Delivery", "Date"),
+        field(16, "Invoice", "Project page", "Url"),
+        field(17, "Invoice", "Pickup", "Time"),
+        field(18, "Invoice", "Remarks", "TextArea"),
+        // The same field on estimates is the same one here.
+        field(19, "Estimate", "Order no.", "Input"),
+        field(20, "Estimate", "Site", "Url"),
+        field(21, "Expense", "Trip", "Input"),
+        // In use by nothing, and there all the same.
+        field(22, "Invoice", "Unused", "Input"),
+      ],
+      custom_field_values: [
+        answer(11, "Invoice", 1, "Dropdown", { string_answer: "West" }),
+        answer(12, "Invoice", 1, "Input", { string_answer: "PO-1" }),
+        answer(13, "Invoice", 1, "Switch", { boolean_answer: 1 }),
+        answer(14, "Invoice", 1, "Number", { number_answer: 12 }),
+        answer(15, "Invoice", 1, "Date", { date_answer: "2026-12-01" }),
+        answer(16, "Invoice", 1, "Url", { string_answer: "https://example.com/p" }),
+        answer(17, "Invoice", 1, "Time", { time_answer: "09:30:00" }),
+        answer(18, "Invoice", 1, "TextArea", { string_answer: long }),
+        answer(12, "InvoiceItem", 1, "Input", { string_answer: "Line 7" }),
+        answer(19, "Estimate", 1, "Input", { string_answer: "PO-2" }),
+        answer(20, "Estimate", 1, "Url", { string_answer: "www.example.com" }),
+      ],
+    };
+
+    test("become fields of ours, and what fits none stays in the notes", async () => {
+      const zip = backup(CRATER_MIGRATIONS, tables);
+      const p = (await post("/preview", zip)).body.data;
+      expect(p.differences).toEqual([]);
+      const before = listCustomFields("document").length;
+      const { status, body } = await post("", zip);
+      expect(status).toBe(200);
+      // Region, Express, Hours, Delivery, Project page, Remarks, Order no., Site,
+      // Unused, and one for the line.
+      expect(p.will_create.custom_fields).toBe(10);
+      expect(body.data.will_create.custom_fields).toBe(10);
+
+      const invoice = invoiceRow("SYN10-1")!;
+      expect(fieldsOf(invoice)).toEqual({
+        region: "West",
+        order_no: "PO-1",
+        express: true,
+        hours: 12,
+        delivery: "2026-12-01",
+        project_page: "https://example.com/p",
+      });
+      expect(invoice.notes).toBe(`Thanks\n\nPickup: 09:30:00\nRemarks: ${long}`);
+      const quote = getDb()
+        .query("SELECT * FROM quotes WHERE quote_number = 'SYN10-E1'")
+        .get() as Row;
+      expect(fieldsOf(quote as { custom_values: string })).toEqual({ order_no: "PO-2" });
+      expect(quote.notes).toBe("Site: www.example.com");
+      const item = getDb()
+        .query("SELECT * FROM invoice_items WHERE invoice_id = ?")
+        .get(invoice.id) as { custom_values: string; description: string };
+      expect(fieldsOf(item)).toEqual({ order_no: "Line 7" });
+      expect(item.description).toBe("Work");
+
+      const made = listCustomFields("document").slice(before);
+      expect(made.map((f) => f.label)).toEqual([
+        "Order no.",
+        "Region",
+        "Express",
+        "Hours",
+        "Delivery",
+        "Project page",
+        "Remarks",
+        "Site",
+        "Unused",
+      ]);
+      // A choice that is gone there is not offered here either.
+      expect(made[1].options).toEqual(["North", "South"]);
+    });
+
+    test("are found again by a second backup, under a new label too", async () => {
+      const orderNo = listCustomFields("document").find((f) => f.key === "order_no")!;
+      updateCustomField(orderNo.id, { label: "Purchase order", show_on_documents: true });
+      const zip = backup(CRATER_MIGRATIONS, {
+        ...tables,
+        invoices: [inv(1, "SYN11-1", { sub: 4000, total: 4000, due: 4000 })],
+        estimates: [],
+        estimate_items: [],
+      });
+      const { status, body } = await post("", zip);
+      expect(status).toBe(200);
+      expect(body.data.will_create.custom_fields).toBe(0);
+      const stored = JSON.parse(invoiceRow("SYN11-1")!.custom_values) as Row[];
+      expect(stored.find((f) => f.key === "order_no")).toMatchObject({
+        label: "Purchase order",
+        value: "PO-1",
+        show: true,
+      });
+    });
+
+    test("over the limit go into the notes", async () => {
+      const free = 20 - listCustomFields("document").filter((f) => !f.archived_at).length;
+      const labels = Array.from({ length: free + 1 }, (_, i) => `Extra ${i + 1}`);
+      const zip = backup(CRATER_MIGRATIONS, {
+        invoices: [inv(1, "SYN12-1", { sub: 4000, total: 4000, due: 4000 })],
+        invoice_items: [line(1, 1, 1, 4000)],
+        custom_fields: labels.map((label, i) => field(i + 30, "Invoice", label, "Input")),
+        custom_field_values: labels.map((_, i) =>
+          answer(i + 30, "Invoice", 1, "Input", { string_answer: `v${i + 1}` }),
+        ),
+      });
+      expect((await post("", zip)).status).toBe(200);
+      const invoice = invoiceRow("SYN12-1")!;
+      expect(Object.keys(fieldsOf(invoice))).toHaveLength(free);
+      expect(invoice.notes).toBe(`Extra ${free + 1}: v${free + 1}`);
+    });
   });
 
   test("custom fields on a payment go into its notes", async () => {
