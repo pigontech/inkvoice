@@ -261,7 +261,7 @@ password.
 Visitors can't upload files, because all of them share one account and
 everybody would see what one of them uploads until the next reset. That covers
 files on invoices, receipts, the logo and the watermark, incoming e-invoices,
-the import of a Crater, InvoiceShelf or Invoice Ninja backup, and restoring a
-backup; the API
-answers `403` with the code `DEMO_UPLOADS_OFF`. The sample data has an invoice
+every import (CSV files, bank statements, the backup of another app), and
+restoring a backup; the API answers `403` with the code `DEMO_UPLOADS_OFF`. The
+preview of an import works, and so does its `dry_run`, as they save nothing. The sample data has an invoice
 with a file, so they still see how it looks.

@@ -74,8 +74,8 @@ export function cleanFileName(name: string | undefined): string {
 }
 
 /**
- * Every visitor of a demo has the same account, so what one of them uploads
- * would be on the pages of all the others until the next reset.
+ * Every visitor of a demo has the same account, so what one of them uploads or
+ * imports would be on the pages of all the others until the next reset.
  */
 export function refuseUploadInDemo(): void {
   if (getEnv().DEMO_MODE) {

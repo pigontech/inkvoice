@@ -26,6 +26,7 @@ import { isAddressList, MAX_EXTRA_EMAILS } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { customersHaveOwnSequence, numberSequence } from "../utils/invoice-number";
 import { publicOrigin } from "../utils/public-origin";
+import { refuseUploadInDemo } from "../utils/uploaded-file";
 
 const customers = new Hono();
 
@@ -342,6 +343,8 @@ customers.post("/import/preview", requirePermission("customers", "create"), asyn
 
 customers.post("/import", requirePermission("customers", "create"), async (c) => {
   const body = await c.req.json().catch(() => null);
+  // A dry run saves nothing.
+  if (body?.dry_run !== true) refuseUploadInDemo();
   const parsed = importMappingSchema.parse(body);
   const csv = parseCsv(parsed.csv);
   if (csv.headers.length === 0) {

@@ -144,6 +144,8 @@ expenses.post("/import/preview", requirePermission("expenses", "create"), async 
 
 expenses.post("/import", requirePermission("expenses", "create"), async (c) => {
   const body = await c.req.json().catch(() => null);
+  // A dry run saves nothing.
+  if (body?.dry_run !== true) refuseUploadInDemo();
   const parsed = expenseImportSchema.parse(body);
   const csv = parseCsv(parsed.csv);
   if (csv.headers.length === 0) {

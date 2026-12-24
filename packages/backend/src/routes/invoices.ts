@@ -459,7 +459,10 @@ invoices.post("/import/preview", requirePermission("invoices", "create"), async 
 });
 
 invoices.post("/import", requirePermission("invoices", "create"), async (c) => {
-  const parsed = invoiceImportSchema.parse(await c.req.json().catch(() => null));
+  const body = await c.req.json().catch(() => null);
+  // A dry run saves nothing.
+  if (body?.dry_run !== true) refuseUploadInDemo();
+  const parsed = invoiceImportSchema.parse(body);
   // Customers that don't exist yet are created on the way.
   if (!hasPermission(c.get("user"), "customers", "create")) {
     return c.json(

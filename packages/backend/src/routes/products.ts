@@ -9,6 +9,7 @@ import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { cellAt, parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
+import { refuseUploadInDemo } from "../utils/uploaded-file";
 
 const products = new Hono();
 
@@ -110,6 +111,8 @@ products.post("/import/preview", requirePermission("products", "create"), async 
 
 products.post("/import", requirePermission("products", "create"), async (c) => {
   const body = await c.req.json().catch(() => null);
+  // A dry run saves nothing.
+  if (body?.dry_run !== true) refuseUploadInDemo();
   const parsed = productImportSchema.parse(body);
   const csv = parseCsv(parsed.csv);
   if (csv.headers.length === 0) {

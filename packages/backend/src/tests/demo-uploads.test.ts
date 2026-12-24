@@ -5,6 +5,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { setPluginEnabled } from "../plugins/settings";
 import { getSetting } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -91,6 +92,46 @@ test("the demo takes no picture, document or database from a visitor", async () 
     const res = await upload(path, field, name);
     expect([path, res.status]).toEqual([path, 403]);
     expect((await res.json()) as object).toMatchObject({ code: "DEMO_UPLOADS_OFF" });
+  }
+});
+
+test("nor anything else to import, on any route there is", async () => {
+  const imports = app.routes.flatMap(({ method, path }) =>
+    method === "POST" && /\/import(\/backup)?$/.test(path) ? [path] : [],
+  );
+  const paths = [...new Set(imports)].sort();
+  expect(paths).toEqual([
+    "/api/v1/customers/import",
+    "/api/v1/einvoices/inbox/import",
+    "/api/v1/expenses/import",
+    "/api/v1/invoices/import",
+    "/api/v1/invoices/import/backup",
+    "/api/v1/plugins/camt-import/import",
+    "/api/v1/plugins/time-tracker/import",
+    "/api/v1/products/import",
+  ]);
+  setPluginEnabled("camt-import", true);
+  setPluginEnabled("time-tracker", true);
+  const rows = { csv: "name,email\nAnn,ann@example.com", mapping: { "0": "name", "1": "email" } };
+  const post = (path: string, more = {}) =>
+    app.request(path, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...rows, ...more }),
+    });
+  for (const path of paths) {
+    const res = await post(path);
+    expect([path, res.status]).toEqual([path, 403]);
+    expect((await res.json()) as object).toMatchObject({ code: "DEMO_UPLOADS_OFF" });
+  }
+  // A dry run is what the import window shows before it saves anything.
+  expect((await post("/api/v1/customers/import", { dry_run: true })).status).toBe(200);
+  expect(getDb().query("SELECT 1 FROM customers WHERE email = 'ann@example.com'").get()).toBeNull();
+  setDemoMode(false);
+  try {
+    expect((await post("/api/v1/customers/import")).status).toBe(200);
+  } finally {
+    setDemoMode(true);
   }
 });
 

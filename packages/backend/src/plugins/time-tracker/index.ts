@@ -10,6 +10,7 @@ import { z } from "zod";
 import { requireApiScope } from "../../middleware/api-token-scope";
 import { requirePermission } from "../../middleware/auth";
 import { parseCsv } from "../../utils/csv-parser";
+import { refuseUploadInDemo } from "../../utils/uploaded-file";
 import { registerBackendPlugin } from "../registry";
 import {
   planTimeImport,
@@ -280,7 +281,10 @@ routes.post("/import/preview", async (c) => {
 
 routes.post("/import", requireApiScope("customers", "write"), async (c) => {
   if (!isAdmin(c)) return c.json({ success: false, error: "Forbidden" }, 403);
-  const parsed = importSchema.safeParse(await c.req.json().catch(() => null));
+  const body = await c.req.json().catch(() => null);
+  // A dry run saves nothing.
+  if (body?.dry_run !== true) refuseUploadInDemo();
+  const parsed = importSchema.safeParse(body);
   if (!parsed.success) return c.json({ success: false, error: "Invalid import" }, 400);
   const mapped = new Set(Object.values(parsed.data.mapping));
   const missing = REQUIRED_TIME_IMPORT_FIELDS.filter((f) => !mapped.has(f));

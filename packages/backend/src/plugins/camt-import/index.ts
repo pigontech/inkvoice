@@ -13,6 +13,7 @@ import type { FollowUpOptions, PaidBy } from "../../services/payment-follow-up.s
 import { currencyCode } from "../../utils/currency-code";
 import { HttpError } from "../../utils/http-error";
 import { publicOrigin } from "../../utils/public-origin";
+import { refuseUploadInDemo } from "../../utils/uploaded-file";
 import { registerBackendPlugin } from "../registry";
 import { TEXT_ENCODINGS } from "./bank-file";
 import { COLUMN_ROLES } from "./csv-statement";
@@ -116,6 +117,7 @@ routes.post("/preview", (c) =>
 
 routes.post("/import", (c) =>
   reading(c, async () => {
+    refuseUploadInDemo();
     const { file, bytes, layout, outgoing, send_confirmation } = await uploadOf(c);
     const followUp = followUpOf(c, send_confirmation);
     return importFile(bytes, { name: file.name, layout, outgoing, by: signedIn(c), followUp });
