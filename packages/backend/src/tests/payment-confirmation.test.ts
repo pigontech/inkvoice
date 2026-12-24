@@ -11,6 +11,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed, seedDemoData } from "../database/seed";
+import { runPluginMigrations } from "../plugins/runner";
 import { setPluginEnabled } from "../plugins/settings";
 import { createCustomer } from "../services/customer.service";
 import { DOCUMENT_WORDS } from "../services/document-words";
@@ -77,6 +78,7 @@ beforeAll(async () => {
   await seed();
   app = createApp();
   setStripeConfiguredChecker(() => true);
+  runPluginMigrations();
   setPluginEnabled("camt-import", true);
   const login = await call("POST", "/auth/login", {
     username: "admin",

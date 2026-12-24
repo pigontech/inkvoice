@@ -249,6 +249,14 @@ test("no other route changes one either", async () => {
       });
       return ((await res.json()) as any).data.rows.map((row: any) => row.status);
     },
+    "POST /plugins/camt-import/transactions/:id/book": async () => {
+      const { data } = await call("GET", "/plugins/camt-import/transactions");
+      return (
+        await call("POST", `/plugins/camt-import/transactions/${data.items[0].id}/book`, {
+          allocations: [{ invoice_id: invoice.id, amount: 60 }],
+        })
+      ).code;
+    },
   };
   const answers: Record<string, unknown> = {};
   for (const [route, ask] of Object.entries(refused)) answers[route] = await ask();
@@ -268,6 +276,7 @@ test("no other route changes one either", async () => {
     "POST /public/portal/:token/invoices/:invoiceId/comments": 404,
     "POST /recurring-invoices": 400,
     "POST /plugins/camt-import/import": ["no_invoice"],
+    "POST /plugins/camt-import/transactions/:id/book": "IN_TRASH",
   });
   expect([getInvoice(invoice.id), getQuote(quote.id)]).toEqual(before);
 
@@ -301,6 +310,12 @@ test("no other route changes one either", async () => {
     // New drafts from an expense and from tracked time.
     "POST /expenses/:id/rebill",
     "POST /plugins/time-tracker/invoice",
+    // Lines of a bank file, which are no invoices.
+    "POST /plugins/camt-import/preview",
+    "POST /plugins/camt-import/transactions/:id/link",
+    "POST /plugins/camt-import/transactions/:id/ignore",
+    "POST /plugins/camt-import/transactions/:id/reopen",
+    "DELETE /plugins/camt-import/files/:id",
   ];
   const about = changing().filter((r) => /invoice|quote|rebill|camt/.test(r) && !UNDER_ID.test(r));
   expect(about.sort()).toEqual([...Object.keys(refused), ...others].sort());

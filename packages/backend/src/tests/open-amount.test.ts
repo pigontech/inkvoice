@@ -10,6 +10,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { runPluginMigrations } from "../plugins/runner";
 import { setPluginEnabled } from "../plugins/settings";
 import { attemptAutoBill } from "../services/auto-bill.service";
 import { createCustomer, getCustomer } from "../services/customer.service";
@@ -64,6 +65,7 @@ beforeAll(async () => {
   setAddressResolver(async () => ["93.184.216.34"]);
   setStripeConfiguredChecker(() => true);
   updateSettings({ stripe_enabled: "true", currency: "EUR", public_url: "https://bill.example" });
+  runPluginMigrations();
   setPluginEnabled("camt-import", true);
   createWebhook({
     name: "Books",

@@ -10,6 +10,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { runPluginMigrations } from "../plugins/runner";
 import { setPluginEnabled } from "../plugins/settings";
 import { attemptAutoBill, processAutoBillRetries } from "../services/auto-bill.service";
 import { createCustomer, getCustomer } from "../services/customer.service";
@@ -78,6 +79,7 @@ beforeAll(async () => {
     company_name: "Pigon",
     payment_confirmation_enabled: "true",
   });
+  runPluginMigrations();
   setPluginEnabled("camt-import", true);
   createWebhook({
     name: "Books",
