@@ -40,6 +40,27 @@ currency, language, template and tags.
 
 Converting a quote to an invoice carries its tax-inclusive pricing, service date and tags over.
 
+## Optional Lines
+
+Tick **Optional** under an item to let the customer decide whether to take it, such as hosting on top
+of a website. Headings, texts and subtotals can't be optional.
+
+- **The total** of the quote leaves the options out. Next to it the form, the quote and the document
+  say what it comes to with all of them. Emails and the list of quotes have the total without options.
+- **On the quote's page** the customer sees the options under the document, each with what it adds to
+  the total, tax included. Nothing is ticked beforehand. With every tick the total and the document
+  change, and **Accept quote** takes what is ticked. If you change the quote while the page is open,
+  the customer is asked to look at the new version first.
+- **When you accept a quote in Inkvoice** for the customer, the dialog asks which options they take.
+  **Convert to invoice** asks the same when nobody has accepted the quote yet.
+- **After that** the choice stays. The quote still lists every option and says which ones were
+  chosen. The invoice and the instalments have the chosen ones only, and a section of which nothing
+  was taken leaves out its heading and subtotal too.
+
+A quote can consist of options only. The customer then has to take at least one. A discount applies to
+what the customer takes, so what an option adds can be less than its price on the document. A
+duplicate keeps the options and starts without a choice.
+
 ## Expiry
 
 A draft or sent quote expires when its **Valid until** day is over. That day counts until it has
@@ -75,7 +96,8 @@ addresses, and those that failed with the reason. Deleting a rule removes its en
 
 When a customer accepts or rejects a quote on its page, the bell in the header shows it and opens the
 quote, and an email goes to your company address. Turn that email off under
-**Settings > Email > Notifications**. Answers that you or your team enter in Inkvoice show in the bell
+**Settings > Email > Notifications**. For a quote with [options](#optional-lines) the bell, the email and
+the activity log name the ones that were taken. Answers that you or your team enter in Inkvoice show in the bell
 too, but send no email. For other tools there are the `quote.accepted` and `quote.rejected`
 [webhooks](/api/webhooks).
 

@@ -143,7 +143,8 @@ All `formatted_*` values are pre-formatted with the active locale, currency, and
 | `{{has_subtotal_after_discount}}` | boolean | True when a document discount is present.                        |
 | `{{formatted_subtotal_after_discount}}` | string | Net after discount (the taxable base).                   |
 | `{{#tax_summary}}`          | section | One entry per tax rate (two taxes at the same rate get one each), after the discount. A combined tax such as GST + QST gives one entry per tax. Inside: `{{label}}` (the tax's name, or `{{labels.tax}}` for one without), `{{rate}}`, `{{formatted_amount}}`, and `{{name}}` (the name, or `Tax 20%` for one without). |
-| `{{formatted_total}}`       | string  | Grand total.                                                           |
+| `{{formatted_total}}`       | string  | Grand total. On a quote with [optional lines](./features/quotes.md#optional-lines) it has the chosen ones only. |
+| `{{with_all_options}}`      | string \| null | `With all options: €1,500.00`, on a quote with optional lines that nobody has accepted yet. Empty otherwise. |
 
 ### Cash discount (early-payment / Skonto)
 
@@ -265,6 +266,13 @@ tokens for quantity, unit, price, tax and total are empty, only a subtotal has i
 | `{{tax_rate}}`                 | Number (e.g. `20` for 20%). On a line with a combined tax, the label without its last `%` (`GST 5% + QST 9.975`), so an older template that prints `{{tax_rate}}%` still names each tax. |
 | `{{line_total}}`               | Raw number.                                          |
 | `{{formatted_line_total}}`     | Pre-formatted with currency.                         |
+| `{{option_label}}`             | On an [optional line of a quote](./features/quotes.md#optional-lines): `Optional`, and once the customer has chosen `Optional, chosen` or `Optional, not chosen`, in the document's language. Empty on every other line. |
+| `{{#is_optional}}`, `{{#is_selected}}` | True for an optional line, and for one that is chosen. |
+| `{{#is_left_out}}`             | True for an optional line that is not chosen, so not in the totals and subtotals. |
+
+On an optional line `{{description}}` also ends with the label in brackets, as in `Hosting (Optional)`, so a
+template from before there were options says it too. `{{{description_html}}}` doesn't: print
+`{{option_label}}` next to it.
 
 ### Custom fields
 

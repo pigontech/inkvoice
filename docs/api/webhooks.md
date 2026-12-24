@@ -15,7 +15,7 @@ a public `https://` one. Each webhook picks the events it wants:
 | `invoice.voided` | An invoice is voided |
 | `invoice.auto_bill_failed` | An automatic card or SEPA charge fails |
 | `payment.received` | A payment is recorded, by hand, online, automatically or from a bank statement, also a partial one. Not when a customer's credit is used up |
-| `quote.accepted` | A quote is accepted, by the customer or in Inkvoice |
+| `quote.accepted` | A quote is accepted, by the customer or in Inkvoice. For a quote with [optional lines](./quotes.md#optional-lines), `chosen_options` lists the ones that were taken |
 | `quote.rejected` | A quote is rejected, by the customer or in Inkvoice |
 | `customer.created` | A customer is added, in Inkvoice or over the API. Not for an import |
 | `einvoice.transmitted` | An e-invoice is handed to the e-invoicing network |

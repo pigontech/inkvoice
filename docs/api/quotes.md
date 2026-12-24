@@ -106,6 +106,17 @@ are stored net either way, as on invoices.
 An entry of `items` can be a heading, a text or a subtotal, with the same `kind`
 [as on invoices](./invoices.md#headings-texts-and-subtotals).
 
+### Optional lines
+
+An item with `is_optional: true` is one the customer can take or leave. The quote's `subtotal`,
+`tax_total`, `total` and `tax_summary` leave it out until it is chosen, while its own `line_total` and
+`tax_amount` say what it costs. Lines are returned with `is_optional` and `is_selected` (`0` or `1`), and
+the quote with `total_with_options`: what it comes to with every option, or `null` when it has none or
+nobody can choose any more. `is_selected` can't be set. It comes from [accepting](#accept) the quote.
+
+An update that leaves `is_optional` out of a line keeps it for the line with the same description, so
+clients that don't know options don't lose them. `false` turns it off.
+
 The service date (date of supply) is `service_date`, or a period from
 `service_period_start` to `service_period_end`, with the same rules as on
 invoices.
@@ -202,6 +213,17 @@ email will have.
 POST /api/v1/quotes/:id/accept
 ```
 
+For a quote with [optional lines](#optional-lines) the body says which ones the customer takes, by the
+`id` of the line. Without a body none is taken.
+
+```json
+{ "option_ids": ["3f2a..."] }
+```
+
+The totals then have what was chosen, and stay that way. An id that isn't an optional line of this
+quote is refused with `400` and `code: "QUOTE_OPTION_UNKNOWN"`. A quote of nothing but options needs one
+of them, else `400` and `code: "QUOTE_OPTION_REQUIRED"`.
+
 ## Reject
 
 ```
@@ -223,6 +245,19 @@ the company address, unless `notify_on_quote_answer` is off (see
 [Settings](./settings.md#notifications-about-quotes)). After the quote's last valid day they are refused
 with `400` and `code: "QUOTE_EXPIRED"`, and once the quote can't be answered any more with
 `code: "QUOTE_CLOSED"`.
+
+For a quote with [optional lines](#optional-lines), `GET /api/v1/public/quotes/:shareToken` returns
+`options` (each with its `id`, `description`, `quantity`, `unit` and `adds`, what it adds to the total,
+tax included) and `version`, which stands for the lines of the quote. With `?options=<id>,<id>` it
+returns the quote as it would be with these options, and so does `/preview`. Nothing is stored. The
+answer has both:
+
+```json
+{ "option_ids": ["3f2a..."], "version": "9c41d0e2b7f3a586" }
+```
+
+If the quote was edited in the meantime, a request with the old `version` is refused with `409` and
+`code: "QUOTE_CHANGED"`.
 
 ## Reminders Sent
 
@@ -269,7 +304,8 @@ POST /api/v1/quotes/:id/duplicate
 POST /api/v1/quotes/:id/convert
 ```
 
-Creates a new draft invoice from the accepted quote. The invoice keeps the
+Creates a new draft invoice from the accepted quote, with the chosen ones of its
+[optional lines](#optional-lines): none if nobody accepted the quote. The invoice keeps the
 quote's tax-inclusive pricing, service date and tags. It gets the default
 payment terms from Settings and, for **Net** terms and **Due on receipt**, the
 due date they give.
