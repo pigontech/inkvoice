@@ -1,6 +1,6 @@
 // Opens a backup zip: finds the database dump, or the JSON file of Invoice
-// Ninja, parses only the tables the importer needs, tells which app and version made it, and reads the chosen
-// company into the common model.
+// Ninja, parses only the tables the importer needs, tells which app and version
+// made it, and reads the chosen company into the common model.
 
 import { gunzipSync } from "node:zlib";
 import { JsonError } from "./json-members";

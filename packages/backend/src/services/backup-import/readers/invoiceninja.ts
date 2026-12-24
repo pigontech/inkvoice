@@ -77,7 +77,7 @@ const isDeleted = (row: Row) => bool(row.is_deleted);
 /** Its texts are plain, Markdown or HTML. Only HTML is turned into plain text. */
 function text(v: Row[string] | undefined): string | null {
   const raw = str(v);
-  return raw && /<\/?[a-z][^>]*>|&(#\d+|[a-z]+);/i.test(raw) ? htmlToText(raw) : raw;
+  return raw && /<\/?[a-z][^<>]*>|&(#\d+|[a-z]+);/i.test(raw) ? htmlToText(raw) : raw;
 }
 
 const joined = (...parts: (string | null | undefined)[]) =>

@@ -58,24 +58,28 @@ const ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
-/** Rich-text notes (the source apps keep HTML) as plain text. */
+/**
+ * Rich-text notes (the source apps keep HTML) as plain text. A tag ends before
+ * the next `<`, so that a long text full of open ones takes no longer than any
+ * other.
+ */
 export function htmlToText(html: string | null): string | null {
   if (!html) return null;
   const text = html
     .replace(/\r\n/g, "\n")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "- ")
-    .replace(/<[^>]*>/g, "")
+    .replace(/<li[^<>]*>/gi, "- ")
+    .replace(/<[^<>]*>/g, "")
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code: string) => {
       if (code[0] === "#") {
         const n =
           code[1] === "x" || code[1] === "X" ? Number.parseInt(code.slice(2), 16) : +code.slice(1);
-        return Number.isFinite(n) && n > 0 ? String.fromCodePoint(n) : m;
+        return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
       }
       return ENTITIES[code.toLowerCase()] ?? m;
     })
-    .replace(/[ \t]+\n/g, "\n")
+    .replace(/(?<![ \t])[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return text || null;

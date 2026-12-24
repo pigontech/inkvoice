@@ -492,6 +492,16 @@ describe("mapping helpers", () => {
     expect(htmlToText("<p>Thanks &amp; regards</p><p>Line<br>two</p>")).toBe(
       "Thanks & regards\nLine\ntwo",
     );
+    expect(htmlToText('<ul><li class="a">One  </li><li>Two&#33;</li></ul>')).toBe("- One\n- Two!");
+    // Not a character.
+    expect(htmlToText("<p>&#99999999;</p>")).toBe("&#99999999;");
+  });
+
+  test("a long text of a broken file is read as fast as any other", () => {
+    for (const part of ["<a", "<li", "<", "&a", "\t"]) {
+      const long = part.repeat(1_000_000);
+      expect(htmlToText(`<p>${long}|</p>`)?.length).toBe(part === "\t" ? 1 : long.length + 1);
+    }
   });
 
   test("payment modes", () => {
