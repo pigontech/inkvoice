@@ -45,7 +45,16 @@ token below the patterns to put it where the cursor is: `{YYYY}`, `{YY}`, `{MM}`
 the date, `{SEQ4}` for a sequence padded to four digits (`{SEQ}` unpadded), `{RAND4}` for four
 random digits and `{CUSTOMER}` for the customer's initials. The sequence continues from the
 highest number in use that starts the same way, so it starts over when the text before it
-changes, such as in a new year.
+changes.
+
+### Restart invoice numbers every year
+
+Put the year before the sequence, as in `INV-{YYYY}-{SEQ4}`. After `INV-2026-0458`, the first invoice
+you send in January is `INV-2027-0001`, with nothing to switch over. With `{YYYY}{MM}` before the
+sequence it starts over every month. For numbers that never start over, leave the date out or put it
+after the sequence: `INV-{SEQ5}`. What counts is the day you send the invoice, not its invoice date.
+
+### Initials of the customer
 
 `{CUSTOMER}` is the first letter of up to four words of the customer's name, without accents, or
 `X` for a name without letters. `{CUSTOMER}-{SEQ4}` numbers an invoice for Acme Widgets Company
@@ -53,6 +62,8 @@ changes, such as in a new year.
 share. Put it after the sequence, as in `{SEQ4}-{CUSTOMER}`, for one sequence across all
 customers. A quote gets its number when it is first saved and keeps it when you change its
 customer.
+
+### Start at a number of your choice
 
 **Next number** beside each pattern sets where the sequence goes on, for continuing from the tool
 you used before: enter `457` and the next invoice is `INV-2026-0457`. It can't go below a number
@@ -139,6 +150,12 @@ search have the text as typed.
 The built-in templates and the online page print the formatting. A template you edited or made yourself
 prints the signs until you give it the [variables for it](../TEMPLATE_VARIABLES.md#text-with-markdown).
 
+### Enter prices with the tax included
+
+With **Prices include tax** on, above the items, you type gross prices: 119.00 with 19 % VAT is 100.00
+net and 19.00 of tax. The same switch under **Settings → Tax** sets how new invoices and quotes start,
+and you can change it on each one. The PDF shows the net unit prices, the tax and the total.
+
 ### More than one tax on a line
 
 Where a sale carries two taxes, such as GST and QST in Quebec, add each one under
@@ -211,6 +228,14 @@ a partially paid invoice, and it then becomes **Paid**. An invoice credited in f
 payment keeps its status, with nothing left to pay. When you delete a payment of a completed
 invoice, or void or delete its credit note, and something is open after it, the invoice is open again
 too.
+
+## Bank Details and Payment QR Code
+
+Fill in **Bank account** under **Settings → Business** and your bank details stand on every invoice.
+With **Add a scannable payment QR code to invoices** ticked below your IBAN, unpaid invoices in euros
+also get a SEPA QR code (EPC, known as GiroCode in Germany): the customer's banking app fills in your
+IBAN, the open amount and the invoice number. A template of your own needs
+[a few lines](/TEMPLATE_VARIABLES#payment-qr-code) for it.
 
 ## Credit Notes and Refunds
 
@@ -308,12 +333,6 @@ for any other language. The empty fields in Settings show it in the language you
 template of your own goes out as you wrote it, in one language for everybody, so leave it blank when
 your customers speak different ones.
 
-The email goes to the customer's address. When the customer has **More email addresses**, such as
-one per department, the invoice form lists them all under the customer and you tick the ones this
-invoice goes to. **Send** then fills in the first as **To** and the others as **Cc**, and payment
-reminders and recurring invoices made from this one go to the same addresses. If a ticked address
-is later removed from the customer, the main one takes its place.
-
 A credit note has a **Send** too. It always starts from the built-in text, in the customer's language,
 because a template of your own is written for invoices. The email names the invoice it corrects and
 has no due date.
@@ -332,6 +351,21 @@ has no due date.
   invoice is not attached: the email links to it online. Below them are the
   [files](#files) for the customer, each with a tick box: untick one to leave it out of this
   email. Reminders don't carry files.
+
+### Send an invoice to several recipients
+
+The email goes to the customer's address. When the customer has **More email addresses**, such as
+one per department, the invoice form lists them all under the customer and you tick the ones this
+invoice goes to. **Send** then fills in the first as **To** and the others as **Cc**, and payment
+reminders and recurring invoices made from this one go to the same addresses. If a ticked address
+is later removed from the customer, the main one takes its place.
+
+### Your own subject and reply address
+
+Write the subject and text of all invoice emails once under **Settings > Email > Email templates**, with
+fields such as the invoice number: <code v-pre>Invoice {{invoice_number}} from {{company_name}}</code>.
+**Reply-To email** in the email settings is the address your customers' answers go to, when it is not the
+one you send from.
 
 ## Payment Reminders
 

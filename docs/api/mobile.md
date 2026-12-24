@@ -4,6 +4,9 @@ The Inkvoice mobile app signs in with a **device session**: an opaque bearer tok
 created by a password sign-in. It works against any server that reports
 `auth.device_sessions: true` in its public config.
 
+This page is about the requests. To connect the app to your server, see
+[Mobile App for iPhone and Android](/guide/mobile-app).
+
 ## Server info
 
 ```

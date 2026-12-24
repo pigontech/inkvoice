@@ -2,7 +2,7 @@
 
 Inkvoice reads the backup zip that Crater makes under **Settings → Backup** and imports your customers, products, invoices, payments, estimates, recurring invoices and expenses from it. Before anything is saved it shows what it will add and checks the counts, the invoiced total and the open balance against the backup. If an invoice, quote, recurring invoice or expense would come out with a different amount, it lists those rows and imports nothing. What comes across in another form, such as two customers with the same name becoming one, is listed as a warning.
 
-The same import reads InvoiceShelf backups, version 2.x and 3.x. See [Coming from InvoiceShelf](#coming-from-invoiceshelf).
+The same import reads InvoiceShelf backups, version 2.x and 3.x. See [Migrate from InvoiceShelf](/guide/migrate-from-invoiceshelf).
 
 ::: info Which version you need
 Available since version 0.7.0 of self-hosted Inkvoice. Inkvoice Cloud does not have it yet.
@@ -144,10 +144,4 @@ Your data is not locked in. **Settings → Data → Backup** downloads everythin
 
 ## Coming from InvoiceShelf
 
-InvoiceShelf is built on Crater's code (its 2.x database still carries Crater's migrations), and the same import reads its backups, from version 2.x and 3.x, on MySQL or MariaDB, PostgreSQL and SQLite. InvoiceShelf is actively developed and also keeps several companies in one install, so the points under [Before you switch](#before-you-switch) apply.
-
-- **Where the backup is:** **Settings → Backup** in 2.x, **Administration → Settings → Backup** in 3.x.
-- **Fixed amount taxes** (such as a flat eco fee) don't exist in Inkvoice. Each becomes an untaxed line of the same amount, named after the tax, so the totals stay the same. The preview lists them.
-- **Credit notes (3.x)** become Inkvoice credit notes linked to their invoice. As in InvoiceShelf, they lower what the invoice still owes. A payment on a credit note is not imported, and the preview lists the credit note: mark it as paid if the money went back to the customer.
-- **A payment split over several invoices (3.x)** becomes one payment on each invoice, for the share that went to it, all with the same reference.
-- **MariaDB in the official Docker image:** if the backup fails with a TLS or SSL error, the image's dump tool is refusing a server without TLS. Make the dump yourself with `mariadb-dump` in your database container, and zip the `.sql` file with InvoiceShelf's `storage/app/public` folder (`storage/app` in 3.x) if you want the receipts.
+InvoiceShelf is built on Crater's code, and the same import reads its backups, from version 2.x and 3.x, on MySQL or MariaDB, PostgreSQL and SQLite. Where its backup is, what comes across in another form and how to go on with your numbers is in [Migrate from InvoiceShelf](/guide/migrate-from-invoiceshelf).

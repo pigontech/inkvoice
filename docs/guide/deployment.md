@@ -57,7 +57,7 @@ Inkvoice has a community app store for umbrelOS.
 3. Open the **Inkvoice App Store** and install **Inkvoice**.
 4. Sign in as `admin` with the password Umbrel shows for the app.
 
-Data lives in the app's data folder and is part of Umbrel backups. Umbrel serves apps over plain http on your network. To let clients open invoice links or to use the mobile apps from outside, put Inkvoice behind your own https reverse proxy or tunnel.
+Data lives in the app's data folder and is part of Umbrel backups. Umbrel serves apps over plain http on your network. The [mobile app](/guide/mobile-app) needs https even at home. For it, and to let clients open invoice links, put Inkvoice behind your own https reverse proxy or tunnel.
 
 ## Plain Docker
 
