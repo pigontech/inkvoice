@@ -19,6 +19,7 @@ import {
   PageHeader,
   SearchField,
 } from "@/components/shared/ListPage";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import {
   SortableColumnHeader,
   type SortState,
@@ -326,7 +327,7 @@ export default function Customers() {
           </FilterChipsBar>
         )}
 
-        <Table stickyFirstColumn>
+        <Table>
           <TableHeader>
             <TableRow>
               {canDelete && (
@@ -345,6 +346,7 @@ export default function Customers() {
                   sortKey="name"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={MAIN_COLUMN}
                 />
               )}
               {isColVisible("email") && (
@@ -353,6 +355,7 @@ export default function Customers() {
                   sortKey="email"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("phone") && (
@@ -361,6 +364,7 @@ export default function Customers() {
                   sortKey="phone"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("invoice_count") && (
@@ -373,7 +377,9 @@ export default function Customers() {
                 />
               )}
               {(canEdit || canDelete) && (
-                <TableCell className="w-[100px] font-medium text-sm text-muted-foreground">
+                <TableCell
+                  className={cn(WIDE_ONLY, "w-[100px] font-medium text-sm text-muted-foreground")}
+                >
                   {t("common.actions")}
                 </TableCell>
               )}
@@ -423,20 +429,26 @@ export default function Customers() {
                   </TableCell>
                 )}
                 {isColVisible("name") && (
-                  <TableCell className="font-medium">
+                  <TableCell className={cn(MAIN_COLUMN, WRAPPED, "font-medium")}>
                     {c.name}
                     {c.contact_person && (
                       <div className="text-xs font-normal text-muted-foreground">
                         {c.contact_person}
                       </div>
                     )}
+                    {c.email && <PhoneLine>{c.email}</PhoneLine>}
+                    {c.phone && <PhoneLine>{c.phone}</PhoneLine>}
                   </TableCell>
                 )}
                 {isColVisible("email") && (
-                  <TableCell className="text-muted-foreground">{c.email || "-"}</TableCell>
+                  <TableCell className={cn(WIDE_ONLY, WRAPPED, "text-muted-foreground")}>
+                    {c.email || "-"}
+                  </TableCell>
                 )}
                 {isColVisible("phone") && (
-                  <TableCell className="text-muted-foreground">{c.phone || "-"}</TableCell>
+                  <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
+                    {c.phone || "-"}
+                  </TableCell>
                 )}
                 {isColVisible("invoice_count") && (
                   <TableCell
@@ -465,7 +477,7 @@ export default function Customers() {
                   </TableCell>
                 )}
                 {(canEdit || canDelete) && (
-                  <TableCell onClick={(e) => e.stopPropagation()}>
+                  <TableCell className={WIDE_ONLY} onClick={(e) => e.stopPropagation()}>
                     <div className="flex gap-1">
                       {canEdit && (
                         <Button

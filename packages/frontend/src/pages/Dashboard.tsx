@@ -211,20 +211,20 @@ const linkRow =
 
 // Columns by panel width: the customer takes what is left, the others fit their content.
 // Under 760px the due date goes (the list is sorted by issue date, and the status
-// counts overdue days); under 640px a row is number (customer below), total, status.
+// counts overdue days); under 640px a row is number (customer below) and total (status below).
 const recentCols = {
   number: "w-px @max-[40rem]:w-full @max-[40rem]:max-w-0",
-  customer: "w-full max-w-0 truncate @max-[40rem]:hidden",
+  customer: "w-full max-w-0 break-words whitespace-normal @max-[40rem]:hidden",
   issued: "w-px @max-[40rem]:hidden",
   due: "w-px @max-[47.5rem]:hidden",
   total: "w-px text-right",
-  status: "w-px",
+  status: "w-px @max-[40rem]:hidden",
 };
 
 // Under 440px a row is customer, share and revenue.
 const topCols = {
   rank: "w-px @max-[27.5rem]:hidden",
-  customer: "w-full max-w-0 truncate @max-[27.5rem]:pl-3.5",
+  customer: "w-full max-w-0 break-words whitespace-normal @max-[27.5rem]:pl-3.5",
   count: "w-px text-right @max-[27.5rem]:hidden",
   share: "w-32 @min-[40rem]:w-56 @max-[27.5rem]:w-px @max-[27.5rem]:text-right",
   revenue: "w-px text-right",
@@ -577,7 +577,7 @@ export default function Dashboard() {
                         <Link to={`/invoices/${inv.id}`} className="block outline-none">
                           <InvoiceNumber invoice={inv} />
                         </Link>
-                        <span className="block truncate text-xs font-normal text-muted-foreground @min-[40rem]:hidden">
+                        <span className="block text-xs font-normal break-words whitespace-normal text-muted-foreground @min-[40rem]:hidden">
                           {inv.customer_name}
                         </span>
                       </TableCell>
@@ -599,9 +599,12 @@ export default function Dashboard() {
                           currency={inv.currency}
                           baseCurrency={stats?.base_currency}
                         />
+                        <div className="mt-1 flex justify-end @min-[40rem]:hidden">
+                          <InvoiceStatusCell invoice={inv} daysClassName="hidden" />
+                        </div>
                       </TableCell>
                       <TableCell className={recentCols.status}>
-                        <InvoiceStatusCell invoice={inv} daysClassName="@max-[40rem]:hidden" />
+                        <InvoiceStatusCell invoice={inv} />
                       </TableCell>
                     </TableRow>
                   ))

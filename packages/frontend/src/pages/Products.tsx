@@ -20,6 +20,7 @@ import {
   SearchField,
 } from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import {
   SortableColumnHeader,
   type SortState,
@@ -378,7 +379,7 @@ export default function Products() {
           </FilterChipsBar>
         )}
 
-        <Table stickyFirstColumn>
+        <Table>
           <TableHeader>
             <TableRow>
               {canDelete && (
@@ -397,6 +398,7 @@ export default function Products() {
                   sortKey="name"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={MAIN_COLUMN}
                 />
               )}
               {isColVisible("sku") && (
@@ -405,6 +407,7 @@ export default function Products() {
                   sortKey="sku"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("unit_price") && (
@@ -422,6 +425,7 @@ export default function Products() {
                   sortKey="unit"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("category") && (
@@ -430,6 +434,7 @@ export default function Products() {
                   sortKey="category"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("status") && (
@@ -438,10 +443,13 @@ export default function Products() {
                   sortKey="is_active"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {(canEdit || canDelete) && (
-                <TableCell className="w-[100px] font-medium text-sm text-muted-foreground">
+                <TableCell
+                  className={cn(WIDE_ONLY, "w-[100px] font-medium text-sm text-muted-foreground")}
+                >
                   {t("common.actions")}
                 </TableCell>
               )}
@@ -496,9 +504,25 @@ export default function Products() {
                     />
                   </TableCell>
                 )}
-                {isColVisible("name") && <TableCell className="font-medium">{p.name}</TableCell>}
+                {isColVisible("name") && (
+                  <TableCell className={cn(MAIN_COLUMN, WRAPPED, "font-medium")}>
+                    {p.name}
+                    <PhoneLine>
+                      {[
+                        p.sku,
+                        p.unit && unitLabel(p.unit),
+                        categoryLabel(p.category),
+                        !p.is_active && t("common.inactive"),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </PhoneLine>
+                  </TableCell>
+                )}
                 {isColVisible("sku") && (
-                  <TableCell className="text-muted-foreground">{p.sku || "-"}</TableCell>
+                  <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
+                    {p.sku || "-"}
+                  </TableCell>
                 )}
                 {isColVisible("unit_price") && (
                   <TableCell className="text-right tabular-nums font-medium">
@@ -506,17 +530,17 @@ export default function Products() {
                   </TableCell>
                 )}
                 {isColVisible("unit") && (
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
                     {p.unit ? unitLabel(p.unit) : "-"}
                   </TableCell>
                 )}
                 {isColVisible("category") && (
-                  <TableCell>
+                  <TableCell className={WIDE_ONLY}>
                     <Badge variant="secondary">{categoryLabel(p.category)}</Badge>
                   </TableCell>
                 )}
                 {isColVisible("status") && (
-                  <TableCell>
+                  <TableCell className={WIDE_ONLY}>
                     <Badge
                       variant={p.is_active ? "default" : "secondary"}
                       className={
@@ -528,7 +552,7 @@ export default function Products() {
                   </TableCell>
                 )}
                 {(canEdit || canDelete) && (
-                  <TableCell onClick={(e) => e.stopPropagation()}>
+                  <TableCell className={WIDE_ONLY} onClick={(e) => e.stopPropagation()}>
                     <div className="flex gap-1">
                       {!p.is_active && canEdit && (
                         <Button

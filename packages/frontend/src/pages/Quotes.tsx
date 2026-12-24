@@ -14,6 +14,7 @@ import {
   SearchField,
 } from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import { TagsFilter } from "@/components/shared/TagsFilter";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -257,25 +258,25 @@ export default function Quotes() {
           </FilterChipsBar>
         )}
 
-        <Table stickyFirstColumn>
+        <Table>
           <TableHeader>
             <TableRow>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(MAIN_COLUMN, "font-medium text-sm text-muted-foreground")}>
                 {t("quotes.quote_number")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground")}>
                 {t("quotes.customer")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground")}>
                 {t("quotes.issue_date")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground")}>
                 {t("quotes.valid_until")}
               </TableCell>
               <TableCell className="font-medium text-sm text-muted-foreground text-right">
                 {t("common.total")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground")}>
                 {t("quotes.status")}
               </TableCell>
             </TableRow>
@@ -319,16 +320,24 @@ export default function Quotes() {
                 )}
                 onClick={() => navigate(`/quotes/${q.id}`)}
               >
-                <TableCell className="font-medium">{q.quote_number}</TableCell>
-                <TableCell>{q.customer_name}</TableCell>
-                <TableCell className="text-muted-foreground">{formatDate(q.issue_date)}</TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className={cn(MAIN_COLUMN, "font-medium")}>
+                  {q.quote_number}
+                  <PhoneLine>{q.customer_name}</PhoneLine>
+                </TableCell>
+                <TableCell className={cn(WIDE_ONLY, WRAPPED)}>{q.customer_name}</TableCell>
+                <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
+                  {formatDate(q.issue_date)}
+                </TableCell>
+                <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
                   {q.valid_until ? formatDate(q.valid_until) : "-"}
                 </TableCell>
                 <TableCell className="text-right tabular-nums font-medium">
                   {formatCurrency(q.total, q.currency)}
+                  <div className="mt-1 flex justify-end sm:hidden">
+                    <QuoteStatusBadge quote={q} />
+                  </div>
                 </TableCell>
-                <TableCell>
+                <TableCell className={WIDE_ONLY}>
                   <QuoteStatusBadge quote={q} />
                 </TableCell>
               </TableRow>

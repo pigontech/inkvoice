@@ -14,6 +14,7 @@ import {
   SearchField,
 } from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -22,7 +23,7 @@ import { useCan } from "@/hooks/use-can";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 const STATUS_TABS = [
   { value: "all", labelKey: "recurring.tab_all" },
@@ -204,22 +205,24 @@ export default function RecurringInvoices() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(MAIN_COLUMN, "font-medium text-sm text-muted-foreground")}>
                 {t("recurring.customer")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground")}>
                 {t("recurring.frequency")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground")}>
                 {t("recurring.next_run")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground")}>
                 {t("recurring.last_generated")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground text-right">
+              <TableCell
+                className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground text-right")}
+              >
                 {t("recurring.generated")}
               </TableCell>
-              <TableCell className="font-medium text-sm text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "font-medium text-sm text-muted-foreground")}>
                 {t("recurring.status")}
               </TableCell>
               {hasActions && (
@@ -261,13 +264,25 @@ export default function RecurringInvoices() {
             )}
             {shown.map((item: any) => (
               <TableRow key={item.id}>
-                <TableCell>
+                <TableCell className={cn(MAIN_COLUMN, WRAPPED)}>
                   <span className="font-medium">{item.customer_name}</span>
+                  <PhoneLine>
+                    {frequencyLabel(item)}
+                    {item.status !== "completed" &&
+                      ` · ${t("recurring.next_run")}: ${formatDate(item.next_run_date)}`}
+                  </PhoneLine>
+                  <PhoneLine>
+                    <StatusBadge status={item.status}>
+                      {RECURRING_TAB_SEGMENTS.has(item.status)
+                        ? t(`recurring.status_${item.status}`)
+                        : item.status}
+                    </StatusBadge>
+                  </PhoneLine>
                   {item.status !== "completed" && item.files?.length > 0 && (
                     <Link
                       to={`/invoices/${item.template_invoice_id}`}
                       title={item.files.join(", ")}
-                      className="mt-0.5 line-clamp-3 max-w-72 min-w-56 text-xs [overflow-wrap:anywhere] whitespace-normal text-muted-foreground underline-offset-4 hover:underline"
+                      className="mt-0.5 line-clamp-3 max-w-72 text-xs sm:min-w-56 [overflow-wrap:anywhere] whitespace-normal text-muted-foreground underline-offset-4 hover:underline"
                     >
                       {plural("recurring.files", item.files.length, {
                         files: item.files.join(", "),
@@ -275,15 +290,17 @@ export default function RecurringInvoices() {
                     </Link>
                   )}
                 </TableCell>
-                <TableCell>{frequencyLabel(item)}</TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className={WIDE_ONLY}>{frequencyLabel(item)}</TableCell>
+                <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
                   {item.status === "completed" ? "-" : formatDate(item.next_run_date)}
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
                   {item.last_generated_at ? formatDate(item.last_generated_at) : "-"}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{item.total_generated}</TableCell>
-                <TableCell>
+                <TableCell className={cn(WIDE_ONLY, "text-right tabular-nums")}>
+                  {item.total_generated}
+                </TableCell>
+                <TableCell className={WIDE_ONLY}>
                   <StatusBadge status={item.status}>
                     {RECURRING_TAB_SEGMENTS.has(item.status)
                       ? t(`recurring.status_${item.status}`)

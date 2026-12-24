@@ -33,6 +33,7 @@ import {
   SearchField,
 } from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import { type CurrentFilters, SavedFiltersMenu } from "@/components/shared/SavedFiltersMenu";
 import {
   SortableColumnHeader,
@@ -693,7 +694,7 @@ export default function Invoices() {
           </FilterChipsBar>
         )}
 
-        <Table stickyFirstColumn>
+        <Table>
           <TableHeader>
             <TableRow>
               {canBatch && (
@@ -712,6 +713,7 @@ export default function Invoices() {
                   sortKey="invoice_number"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={MAIN_COLUMN}
                 />
               )}
               {isColVisible("customer_name") && (
@@ -720,6 +722,7 @@ export default function Invoices() {
                   sortKey="customer_name"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("issue_date") && (
@@ -728,6 +731,7 @@ export default function Invoices() {
                   sortKey="issue_date"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("due_date") && (
@@ -736,6 +740,7 @@ export default function Invoices() {
                   sortKey="due_date"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("total") && (
@@ -753,6 +758,7 @@ export default function Invoices() {
                   sortKey="status"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
             </TableRow>
@@ -822,18 +828,21 @@ export default function Invoices() {
                     </TableCell>
                   )}
                   {isColVisible("invoice_number") && (
-                    <TableCell className="font-medium">
+                    <TableCell className={cn(MAIN_COLUMN, "font-medium")}>
                       <InvoiceNumber invoice={inv} />
+                      <PhoneLine>{inv.customer_name}</PhoneLine>
                     </TableCell>
                   )}
-                  {isColVisible("customer_name") && <TableCell>{inv.customer_name}</TableCell>}
+                  {isColVisible("customer_name") && (
+                    <TableCell className={cn(WIDE_ONLY, WRAPPED)}>{inv.customer_name}</TableCell>
+                  )}
                   {isColVisible("issue_date") && (
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
                       {formatDate(inv.issue_date)}
                     </TableCell>
                   )}
                   {isColVisible("due_date") && (
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
                       {inv.due_date ? formatDate(inv.due_date) : "-"}
                     </TableCell>
                   )}
@@ -844,10 +853,13 @@ export default function Invoices() {
                         currency={inv.currency}
                         baseCurrency={baseCurrency}
                       />
+                      <div className="mt-1 flex justify-end sm:hidden">
+                        <InvoiceStatusCell invoice={inv} daysClassName="hidden" />
+                      </div>
                     </TableCell>
                   )}
                   {isColVisible("status") && (
-                    <TableCell>
+                    <TableCell className={WIDE_ONLY}>
                       <InvoiceStatusCell invoice={inv} />
                     </TableCell>
                   )}

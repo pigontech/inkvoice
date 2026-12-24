@@ -5,22 +5,13 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { CustomerStatementDialog } from "@/components/customers/CustomerStatementDialog";
 import { SentStatementsCard } from "@/components/customers/SentStatementsCard";
-import { DisputedBadge, invoiceStatusKey } from "@/components/invoices/InvoiceStatus";
+import { CustomerInvoices } from "@/components/invoices/CustomerInvoices";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { PaymentMethodList, type PaymentMethodListItem } from "@/components/PaymentMethodList";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
-import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
 import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePlural } from "@/hooks/use-plural";
@@ -29,7 +20,7 @@ import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import type { SentStatement } from "@/lib/statement-log";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 /**
@@ -273,41 +264,7 @@ export default function CustomerView() {
                   {t("customers.no_invoices")}
                 </p>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("customers.invoice_number")}</TableHead>
-                      <TableHead>{t("customers.date")}</TableHead>
-                      <TableHead className="text-right">{t("common.total")}</TableHead>
-                      <TableHead>{t("invoices.status")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {invoices.map((inv: any) => (
-                      <TableRow
-                        key={inv.id}
-                        className="cursor-pointer hover:bg-accent/50 transition-colors"
-                        onClick={() => navigate(`/invoices/${inv.id}`)}
-                      >
-                        <TableCell className="font-medium">{inv.invoice_number}</TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {formatDate(inv.issue_date)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrency(inv.total, inv.currency)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <StatusBadge status={inv.status}>
-                              {t(invoiceStatusKey(inv))}
-                            </StatusBadge>
-                            <DisputedBadge since={inv.disputed_at} />
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <CustomerInvoices invoices={invoices} />
               )}
             </CardContent>
           </Card>

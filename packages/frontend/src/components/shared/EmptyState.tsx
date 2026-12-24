@@ -21,7 +21,10 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      className={cn("flex flex-col items-center justify-center text-center py-12 px-4", className)}
+      className={cn(
+        "flex flex-col items-center justify-center text-center py-12 px-4 whitespace-normal",
+        className,
+      )}
     >
       {Icon && (
         <div className="flex items-center justify-center h-11 w-11 rounded-lg bg-muted mb-3">

@@ -448,23 +448,6 @@
   }
 }
 
-/* Sticky first column on opt-in tables.
-   Below sm, the first <th> and first cell of each row stay pinned to the
-   left edge while the rest of the table scrolls horizontally. Disabled at
-   sm and up so wide screens render flat. */
-@media (max-width: 639px) {
-  [data-slot="table-container"][data-sticky-first="true"] [data-slot="table-head"]:first-child,
-  [data-slot="table-container"][data-sticky-first="true"] [data-slot="table-row"] > [data-slot="table-cell"]:first-child {
-    position: sticky;
-    left: 0;
-    z-index: 2;
-    background: var(--card);
-  }
-  [data-slot="table-container"][data-sticky-first="true"] [data-slot="table-head"]:first-child {
-    background: var(--card);
-  }
-}
-
 /* CodeMirror overrides */
 .cm-editor {
   height: 100%;

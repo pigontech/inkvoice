@@ -21,6 +21,7 @@ import {
   SearchField,
 } from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import {
   SortableColumnHeader,
   type SortState,
@@ -378,7 +379,7 @@ export default function Expenses() {
           </FilterChipsBar>
         )}
 
-        <Table stickyFirstColumn>
+        <Table>
           <TableHeader>
             <TableRow>
               {canDelete && (
@@ -397,6 +398,7 @@ export default function Expenses() {
                   sortKey="expense_date"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("vendor") && (
@@ -405,6 +407,7 @@ export default function Expenses() {
                   sortKey="vendor"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={MAIN_COLUMN}
                 />
               )}
               {isColVisible("category") && (
@@ -413,6 +416,7 @@ export default function Expenses() {
                   sortKey="category"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("customer") && (
@@ -421,6 +425,7 @@ export default function Expenses() {
                   sortKey="customer_name"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {isColVisible("total") && (
@@ -438,10 +443,13 @@ export default function Expenses() {
                   sortKey="is_billable"
                   currentSort={sort}
                   onSort={handleSort}
+                  className={WIDE_ONLY}
                 />
               )}
               {(canEdit || canDelete) && (
-                <TableCell className="w-[100px] font-medium text-sm text-muted-foreground">
+                <TableCell
+                  className={cn(WIDE_ONLY, "w-[100px] font-medium text-sm text-muted-foreground")}
+                >
                   {t("common.actions")}
                 </TableCell>
               )}
@@ -505,12 +513,12 @@ export default function Expenses() {
                   </TableCell>
                 )}
                 {isColVisible("expense_date") && (
-                  <TableCell className="text-muted-foreground tabular-nums">
+                  <TableCell className={cn(WIDE_ONLY, "text-muted-foreground tabular-nums")}>
                     {formatDate(e.expense_date)}
                   </TableCell>
                 )}
                 {isColVisible("vendor") && (
-                  <TableCell className="font-medium">
+                  <TableCell className={cn(MAIN_COLUMN, WRAPPED, "font-medium")}>
                     {e.vendor || "-"}
                     {!!e.has_receipt && (
                       <Paperclip
@@ -519,10 +527,21 @@ export default function Expenses() {
                         aria-label={t("expenses.has_receipt")}
                       />
                     )}
+                    <PhoneLine>
+                      {[
+                        formatDate(e.expense_date),
+                        e.category,
+                        e.customer_name,
+                        e.is_billable &&
+                          t(e.billed_invoice_id ? "expenses.billed" : "expenses.billable"),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </PhoneLine>
                   </TableCell>
                 )}
                 {isColVisible("category") && (
-                  <TableCell>
+                  <TableCell className={WIDE_ONLY}>
                     {e.category ? (
                       <Badge variant="secondary">{e.category}</Badge>
                     ) : (
@@ -531,7 +550,9 @@ export default function Expenses() {
                   </TableCell>
                 )}
                 {isColVisible("customer") && (
-                  <TableCell className="text-muted-foreground">{e.customer_name || "-"}</TableCell>
+                  <TableCell className={cn(WIDE_ONLY, WRAPPED, "text-muted-foreground")}>
+                    {e.customer_name || "-"}
+                  </TableCell>
                 )}
                 {isColVisible("total") && (
                   <TableCell className="text-right tabular-nums font-medium">
@@ -539,7 +560,7 @@ export default function Expenses() {
                   </TableCell>
                 )}
                 {isColVisible("billable") && (
-                  <TableCell>
+                  <TableCell className={WIDE_ONLY}>
                     {e.is_billable ? (
                       <Badge
                         variant="default"
@@ -557,7 +578,7 @@ export default function Expenses() {
                   </TableCell>
                 )}
                 {(canEdit || canDelete) && (
-                  <TableCell onClick={(ev) => ev.stopPropagation()}>
+                  <TableCell className={WIDE_ONLY} onClick={(ev) => ev.stopPropagation()}>
                     <div className="flex gap-1">
                       {canEdit && (
                         <Button

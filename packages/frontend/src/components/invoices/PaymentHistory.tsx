@@ -3,6 +3,7 @@ import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY } from "@/components/shared/PhoneRow";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -146,9 +147,9 @@ export function PaymentHistory({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("payment_history.date")}</TableHead>
-              <TableHead>{t("payment_history.method")}</TableHead>
-              <TableHead>{t("payment_history.reference")}</TableHead>
+              <TableHead className={MAIN_COLUMN}>{t("payment_history.date")}</TableHead>
+              <TableHead className={WIDE_ONLY}>{t("payment_history.method")}</TableHead>
+              <TableHead className={WIDE_ONLY}>{t("payment_history.reference")}</TableHead>
               <TableHead className="text-right">{t("payment_history.amount")}</TableHead>
               <TableHead className="w-10" />
             </TableRow>
@@ -157,11 +158,18 @@ export function PaymentHistory({
             {payments.map((p) => (
               <Fragment key={p.id}>
                 <TableRow className={cn(p.confirmation && "border-b-0")}>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className={cn(MAIN_COLUMN, "text-muted-foreground")}>
                     {formatDate(p.payment_date)}
+                    <PhoneLine>
+                      {[METHOD_LABELS[p.method] || p.method, p.reference]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </PhoneLine>
                   </TableCell>
-                  <TableCell>{METHOD_LABELS[p.method] || p.method}</TableCell>
-                  <TableCell className="text-muted-foreground">{p.reference || "-"}</TableCell>
+                  <TableCell className={WIDE_ONLY}>{METHOD_LABELS[p.method] || p.method}</TableCell>
+                  <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
+                    {p.reference || "-"}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums font-medium">
                     {formatCurrency(p.amount, currency)}
                   </TableCell>

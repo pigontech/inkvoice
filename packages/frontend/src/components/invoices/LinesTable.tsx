@@ -1,6 +1,7 @@
 import { lineTaxRates } from "@/components/invoice-form/types";
 import { DocumentText } from "@/components/invoices/DocumentText";
 import { LineFieldValues } from "@/components/shared/CustomFieldValues";
+import { MAIN_COLUMN, PhoneLine, WIDE_ONLY } from "@/components/shared/PhoneRow";
 import {
   Table,
   TableBody,
@@ -9,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import type { CustomField, FieldValues } from "@/lib/custom-fields";
@@ -56,17 +58,21 @@ export function LinesTable({
 }: LinesTableProps) {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
+  // On a phone a line is its description, with the rest below it, and its total.
+  const columns = useMediaQuery("(max-width: 639px)") ? 2 : 6;
+  const quantity = (line: DocumentLine) =>
+    formatNumber(line.quantity, { maximumFractionDigits: 10 });
   const subtotals = subtotalAmounts(lines, (line) => line.line_total);
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>{t("invoices.description")}</TableHead>
-          <TableHead className="text-right">{t("invoices.qty")}</TableHead>
-          <TableHead>{t("invoices.unit")}</TableHead>
-          <TableHead className="text-right">{t("invoices.unit_price")}</TableHead>
-          <TableHead className="text-right">{t("invoices.tax")}</TableHead>
+          <TableHead className={MAIN_COLUMN}>{t("invoices.description")}</TableHead>
+          <TableHead className={cn(WIDE_ONLY, "text-right")}>{t("invoices.qty")}</TableHead>
+          <TableHead className={WIDE_ONLY}>{t("invoices.unit")}</TableHead>
+          <TableHead className={cn(WIDE_ONLY, "text-right")}>{t("invoices.unit_price")}</TableHead>
+          <TableHead className={cn(WIDE_ONLY, "text-right")}>{t("invoices.tax")}</TableHead>
           <TableHead className="text-right">{t("common.total")}</TableHead>
         </TableRow>
       </TableHeader>
@@ -77,9 +83,9 @@ export function LinesTable({
             return (
               <TableRow key={line.id}>
                 <TableCell
-                  colSpan={subtotal === null ? 6 : 5}
+                  colSpan={subtotal === null ? columns : columns - 1}
                   className={cn(
-                    "whitespace-pre-line",
+                    "whitespace-pre-line max-sm:[overflow-wrap:anywhere]",
                     line.kind === "text" ? "text-muted-foreground" : "font-semibold",
                   )}
                 >
@@ -95,8 +101,14 @@ export function LinesTable({
           }
           return (
             <TableRow key={line.id} className={cn(!isCounted(line) && "text-muted-foreground")}>
-              <TableCell className="whitespace-pre-line">
+              <TableCell
+                className={cn(MAIN_COLUMN, "whitespace-pre-line max-sm:whitespace-pre-line")}
+              >
                 <DocumentText text={line.description} markdown={markdown} />
+                <PhoneLine>
+                  {quantity(line)} {line.unit ? unitLabel(line.unit) : ""} ×{" "}
+                  {formatUnitPrice(line, currency, pricesIncludeTax)} · {lineTaxRates(line)}
+                </PhoneLine>
                 {!!line.is_optional && (
                   <div className="text-xs text-muted-foreground">
                     {t(
@@ -114,16 +126,18 @@ export function LinesTable({
                   labels={line.custom_field_labels}
                 />
               </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatNumber(line.quantity, { maximumFractionDigits: 10 })}
+              <TableCell className={cn(WIDE_ONLY, "text-right tabular-nums")}>
+                {quantity(line)}
               </TableCell>
-              <TableCell className="text-muted-foreground">
+              <TableCell className={cn(WIDE_ONLY, "text-muted-foreground")}>
                 {line.unit ? unitLabel(line.unit) : ""}
               </TableCell>
-              <TableCell className="text-right tabular-nums">
+              <TableCell className={cn(WIDE_ONLY, "text-right tabular-nums")}>
                 {formatUnitPrice(line, currency, pricesIncludeTax)}
               </TableCell>
-              <TableCell className="text-right tabular-nums">{lineTaxRates(line)}</TableCell>
+              <TableCell className={cn(WIDE_ONLY, "text-right tabular-nums")}>
+                {lineTaxRates(line)}
+              </TableCell>
               <TableCell className="text-right tabular-nums font-medium">
                 {formatCurrency(line.line_total, currency)}
               </TableCell>

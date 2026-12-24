@@ -24,8 +24,8 @@ interface PageHeaderProps {
 export function PageHeader({ title, count, description, children }: PageHeaderProps) {
   return (
     <div className="flex min-h-8 items-center justify-between gap-3">
-      <div className="flex min-w-0 items-baseline gap-2.5">
-        <h1 className="truncate text-title font-semibold">{title}</h1>
+      <div className="flex min-w-0 items-baseline gap-x-2.5 max-sm:flex-wrap">
+        <h1 className="text-title font-semibold sm:truncate">{title}</h1>
         {count && (
           <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
         )}
