@@ -48,6 +48,15 @@ describe("computeTotals", () => {
     expect(computeTotals([line(-1, 50, 0)], false, "amount", 20).discount).toBe(-20);
   });
 
+  test("a tax whose rate was changed since gets a row for each rate", () => {
+    const totals = computeTotals([line(1, 100, 16, "vat"), line(1, 200, 19, "vat")], false, "", 0);
+    expect(totals.taxLines).toEqual([
+      { taxId: "vat", rate: 16, amount: 16 },
+      { taxId: "vat", rate: 19, amount: 38 },
+    ]);
+    expect(totals.total).toBe(354);
+  });
+
   test("zero-rate lines add no tax line", () => {
     const totals = computeTotals([line(2, 25, 0)], false, "", 0);
     expect(totals.taxLines).toHaveLength(0);

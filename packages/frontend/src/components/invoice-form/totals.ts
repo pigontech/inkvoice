@@ -258,13 +258,13 @@ export function computeTotals(
   for (const t of discountTax.values()) tax -= t;
   tax = round2(tax);
 
-  // One row per tax, after the discount. A rate's tax after the discount is
+  // One row per tax and rate, after the discount. A rate's tax after the discount is
   // shared by its rows (two taxes at one rate) in proportion, as the saved
   // document's tax summary does it.
   const rows = new Map<string, TaxRow>();
   for (const line of lines) {
     line.parts.forEach((part, i) => {
-      const key = part.tax_id || `rate:${part.tax_rate}`;
+      const key = `${part.tax_id}:${part.tax_rate}`;
       const row = rows.get(key) ?? {
         taxId: part.tax_id,
         rate: part.tax_rate,
