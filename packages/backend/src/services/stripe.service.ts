@@ -356,7 +356,8 @@ export async function constructWebhookEvent(
 ): Promise<Stripe.Event> {
   const env = getEnv();
   const stripe = await getStripe();
-  return stripe.webhooks.constructEvent(payload, signature, env.STRIPE_WEBHOOK_SECRET);
+  // Bun gets the build of the package that can only check a signature asynchronously.
+  return stripe.webhooks.constructEventAsync(payload, signature, env.STRIPE_WEBHOOK_SECRET);
 }
 
 function invoiceCurrency(invoiceId: string): string {

@@ -115,7 +115,9 @@ function stripeWebhook(
       },
     },
   };
-  setStripeClientResolver(async () => ({ webhooks: { constructEvent: () => event } }) as any);
+  setStripeClientResolver(
+    async () => ({ webhooks: { constructEventAsync: async () => event } }) as any,
+  );
   return stripeGateway.handleWebhook({
     rawBody: JSON.stringify(event),
     headers: { "stripe-signature": "t=1,v1=test" },
