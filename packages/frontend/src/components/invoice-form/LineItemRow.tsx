@@ -87,7 +87,8 @@ export function LineItemRow({
       errorId={errorId}
       below={
         ownFields.length > 0 && (
-          <div className="mt-2 mb-1 grid grid-cols-2 gap-x-2 gap-y-2 pl-6 @min-[640px]/items:grid-cols-4 @min-[640px]/items:pr-9">
+          // The labels look like those of the other fields of a line.
+          <div className="mt-2 mb-1 grid grid-cols-2 gap-2 pr-9 pl-6 @min-[640px]/items:grid-cols-4 [&_label]:font-normal [&_label:not(.text-destructive)]:text-muted-foreground">
             <CustomFieldInputs
               fields={ownFields}
               values={item.custom_fields}
