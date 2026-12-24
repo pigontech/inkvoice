@@ -1,3 +1,5 @@
+// Stays the first import, so that no other module comes before it.
+import "./lib/browser-guards";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/globals.css";
