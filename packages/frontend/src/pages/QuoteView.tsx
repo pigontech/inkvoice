@@ -969,7 +969,7 @@ export default function QuoteView() {
               {t("common.cancel")}
             </Button>
             <Button
-              disabled={convertMode === "split" && !splitValid}
+              disabled={converting || (convertMode === "split" && !splitValid)}
               onClick={convertMode === "single" ? handleConvertSingle : handleConvertSplit}
             >
               {converting && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}

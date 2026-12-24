@@ -51,6 +51,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { canUser } from "@/hooks/use-can";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
+import { useOneAtATime } from "@/hooks/use-one-at-a-time";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
@@ -252,9 +253,9 @@ export default function TimeTrackingPage() {
         active={active}
         elapsed={active ? (now - serverTime(active.started_at)) / 1000 : 0}
         onChanged={() => {
-          loadActive();
           loadEntries();
           loadSummary();
+          return loadActive();
         }}
       />
 
@@ -295,9 +296,9 @@ export default function TimeTrackingPage() {
         onUserFilter={setUserIdFilter}
         onRange={setRange}
         onResume={() => {
-          loadActive();
           loadEntries();
           loadSummary();
+          return loadActive();
         }}
         onChanged={() => {
           loadEntries();
@@ -350,7 +351,8 @@ function TimerWidget({
   projects: TtProject[];
   active: TtTimeEntry | null;
   elapsed: number;
-  onChanged: () => void;
+  /** Done once the page shows whether a timer runs. */
+  onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [projectId, setProjectId] = useState(() => readLastUsed()?.project_id ?? "");
@@ -370,13 +372,17 @@ function TimerWidget({
       .catch(() => setTodaySeconds(0));
   }, [active]);
 
+  // One click starts or stops it. The button is back once the page shows that.
+  const { running, run } = useOneAtATime();
+  const busy = running.has("timer");
+
   const start = async () => {
     if (!projectId) return;
     try {
       await ttApi.startTimer({ project_id: projectId, description: description || null });
       saveLastUsed({ project_id: projectId, description });
       setDescription("");
-      onChanged();
+      await onChanged();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -391,7 +397,7 @@ function TimerWidget({
         setDescription(stopped.description ?? "");
         saveLastUsed({ project_id: stopped.project_id, description: stopped.description ?? "" });
       }
-      onChanged();
+      await onChanged();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -420,7 +426,7 @@ function TimerWidget({
               </div>
             </div>
             <div className="font-mono text-2xl tabular-nums">{formatClock(elapsed)}</div>
-            <Button onClick={stop} variant="destructive">
+            <Button onClick={() => run("timer", stop)} disabled={busy} variant="destructive">
               <Square className="h-4 w-4 mr-2" />
               {t("time_tracker.stop")}
             </Button>
@@ -459,7 +465,11 @@ function TimerWidget({
                 className="min-h-8 max-h-40 py-1.25 leading-5"
               />
             </FormField>
-            <Button onClick={start} disabled={!projectId} className="self-end">
+            <Button
+              onClick={() => run("timer", start)}
+              disabled={busy || !projectId}
+              className="self-end"
+            >
               <Play className="h-4 w-4 mr-2" />
               {t("time_tracker.start")}
             </Button>
@@ -814,7 +824,8 @@ function EntriesTable({
   onFilterProject: (v: string) => void;
   onUserFilter: (v: string) => void;
   onRange: (range: DateRange) => void;
-  onResume: () => void;
+  /** Done once the page shows the timer that runs. */
+  onResume: () => Promise<void>;
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
@@ -822,6 +833,7 @@ function EntriesTable({
   const [editTarget, setEditTarget] = useState<TtTimeEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TtTimeEntry | null>(null);
   const [busy, setBusy] = useState(false);
+  const { running, run } = useOneAtATime();
   // An import can bring thousands of entries, and a running timer redraws them every second.
   const [limit, setLimit] = useState(PAGE_ROWS);
   const visible = entries.slice(0, limit);
@@ -853,8 +865,8 @@ function EntriesTable({
         <>
           <IconAction
             label={t("time_tracker.resume")}
-            onClick={() => resume(e)}
-            disabled={hasActive}
+            onClick={() => run("resume", () => resume(e))}
+            disabled={hasActive || running.has("resume")}
           >
             <Play className="h-3.5 w-3.5" />
           </IconAction>
@@ -878,7 +890,7 @@ function EntriesTable({
   const resume = async (e: TtTimeEntry) => {
     try {
       await ttApi.startTimer({ project_id: e.project_id, description: e.description });
-      onResume();
+      await onResume();
     } catch (err) {
       toast.error((err as Error).message);
     }

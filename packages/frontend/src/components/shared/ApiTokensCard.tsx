@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
+import { useOneAtATime } from "@/hooks/use-one-at-a-time";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
@@ -214,6 +215,7 @@ function CreateTokenDialog({
   const [name, setName] = useState("");
   const [fullAccess, setFullAccess] = useState(true);
   const [scopes, setScopes] = useState<Set<string>>(new Set());
+  const { running, run } = useOneAtATime();
   type Fields = { name: string; scopes: number };
   const check = useFormValidation<Fields>({
     name: [required(t("validation.required", { field: t("api_tokens.name") }))],
@@ -238,10 +240,12 @@ function CreateTokenDialog({
 
   const submit = () => {
     if (!check.validateAll(fields())) return;
-    void onCreate({
-      name: name.trim(),
-      scopes: fullAccess ? [] : [...scopes],
-    });
+    run("create", async () =>
+      onCreate({
+        name: name.trim(),
+        scopes: fullAccess ? [] : [...scopes],
+      }),
+    );
   };
 
   // Core resources, then one row per enabled plugin. A plugin's routes are the
@@ -317,7 +321,9 @@ function CreateTokenDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={submit}>{t("api_tokens.generate")}</Button>
+          <Button onClick={submit} disabled={running.has("create")}>
+            {t("api_tokens.generate")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

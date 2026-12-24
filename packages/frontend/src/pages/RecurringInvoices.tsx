@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { useFrequencyLabel } from "@/hooks/use-frequency-label";
+import { useOneAtATime } from "@/hooks/use-one-at-a-time";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
@@ -90,15 +91,19 @@ export default function RecurringInvoices() {
     }
   };
 
-  const handleGenerateNow = async (id: string) => {
-    try {
-      const res = await api.generateRecurringNow(id);
-      toast.success(t("recurring.invoice_generated"));
-      navigate(`/invoices/${res.data.invoice_id}`);
-    } catch (err: unknown) {
-      toast.error(formatApiError(err, t));
-    }
-  };
+  // Each run makes an invoice and can send it or charge the customer.
+  const { running: generating, run } = useOneAtATime();
+  const handleGenerateNow = (id: string) =>
+    run(id, async () => {
+      try {
+        const res = await api.generateRecurringNow(id);
+        toast.success(t("recurring.invoice_generated"));
+        navigate(`/invoices/${res.data.invoice_id}`);
+        return "leaving";
+      } catch (err: unknown) {
+        toast.error(formatApiError(err, t));
+      }
+    });
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -321,10 +326,13 @@ export default function RecurringInvoices() {
                           size="icon"
                           className="h-7 w-7"
                           onClick={() => handleGenerateNow(item.id)}
+                          disabled={generating.has(item.id)}
                           title={t("recurring.generate_now")}
                           aria-label={t("recurring.generate_now")}
                         >
-                          <RefreshCw className="h-3.5 w-3.5" />
+                          <RefreshCw
+                            className={cn("h-3.5 w-3.5", generating.has(item.id) && "animate-spin")}
+                          />
                         </Button>
                       )}
                       {item.status === "paused" && canEdit && (
