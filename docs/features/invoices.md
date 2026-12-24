@@ -180,8 +180,8 @@ phone you can take a photo. The first file on a new invoice saves it as a draft.
   that its email still arrives; the card says how much is left. The type is read from the content, so
   another file with a changed ending is refused.
 - **Customer can see this file** is on for a new file. The customer then gets it with the invoice
-  email and can download it from the invoice link and the customer portal, for as long as the
-  invoice can be opened there. Switch it off for a file that only your team should see.
+  email and can download it from the invoice link, and from the customer portal unless you stopped
+  sharing the invoice or voided it. Switch it off for a file that only your team should see.
 - A click on the name opens the file. The menu beside it downloads, renames or deletes it.
 
 You can add and change files at any time, also after the invoice was sent. The customer sees a file

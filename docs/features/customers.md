@@ -102,9 +102,24 @@ it, so it goes to the customer's main email address only. **Disable portal** end
 and a new one is made when you turn the portal on again. On Inkvoice Cloud, turning the portal on is
 part of Pro.
 
-The portal has the name and logo of your business at the top. The customer sees the status of each
-invoice and what is still open. They open the invoice, download its files and a year of invoices at
-once, pay online if you take online payments, and remove a saved card.
+The portal has the name and logo of your business at the top, and below it what the customer has to
+pay in total, for each currency, with the overdue part apart. That is the sum of the open amounts in
+the list, so payments, credit notes and late fees are already in it.
+
+- **Invoices and credit notes** with their status and what is still open. The customer opens one,
+  downloads its files, writes to you about it, and pays online if you take online payments. An
+  invoice you never shared opens too: the portal makes a link that works only for as long as the
+  portal does, and you see nothing but the mark that it was viewed. An invoice whose sharing you
+  stopped, or that you voided, is in the list but does not open.
+- **Quotes** with their status and how long they are valid. A click opens the quote's page, where the
+  customer picks options and accepts or declines it. Drafts never show, and without a quote there is
+  no such list.
+- **A year of invoices** as one download. With a [PDF renderer](/guide/configuration#pdf-attachments) on the server
+  these are PDFs, else pages to print. An invoice that has a ZUGFeRD PDF comes as the one you sent, not
+  as a new one. With more than 200 documents in a year, the portal offers its quarters.
+
+The customer can also remove a saved card. Amounts are written in the customer's language, as on the
+documents.
 
 ### Messages About an Invoice
 

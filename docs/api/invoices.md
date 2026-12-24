@@ -693,8 +693,8 @@ GET /api/v1/public/portal/:token
 ```
 
 Without sign-in, for as long as the portal link works: the customer's `name` and `email`, the name and
-logo of your business, and every invoice and credit note that is not a draft and not in the trash,
-newest first.
+logo of your business, and every invoice, credit note and quote that is not a draft and not in the
+trash, newest first.
 
 ```json
 {
@@ -719,6 +719,20 @@ newest first.
         "files": []
       }
     ],
+    "amount_locale": "en",
+    "quotes": [
+      {
+        "id": "a83e...",
+        "quote_number": "QT-0012",
+        "status": "sent",
+        "total": 4200,
+        "currency": "EUR",
+        "issue_date": "2026-12-01",
+        "valid_until": "2026-12-31",
+        "share_token": "77d0..."
+      }
+    ],
+    "downloads": [{ "year": 2026, "quarter": null }],
     "stripe_enabled": false,
     "save_card_offered": true
   }
@@ -730,10 +744,31 @@ newest first.
 | `settings` | `company_name` and `company_logo`, a `data:` address or empty, as for a shared invoice |
 | `type` | `invoice` or `credit_note` |
 | `early_payment` | What settles the invoice with its early-payment discount and the last day for it, or `null` when it offers none or the day is over |
-| `share_token` | For the page of the invoice, `/public/invoice/:shareToken`, and the routes under `/api/v1/public/invoices/:shareToken`. `null` while the invoice has no working link: it was never shared, sharing was stopped, or it is voided |
+| `share_token` | For the page of the invoice, `/public/invoice/:shareToken`, and the routes under `/api/v1/public/invoices/:shareToken`. For an invoice you never shared, it is a token that works only while this portal does. `null` when sharing was stopped or the invoice is voided |
 | `message_count` | How many messages the customer and you have written about this invoice |
-| `files` | The files for the customer, also only while the link works. `GET /api/v1/public/portal/:token/invoices/:invoiceId/attachments/:attachmentId` downloads one |
+| `files` | The files for the customer, empty when `share_token` is `null`. `GET /api/v1/public/portal/:token/invoices/:invoiceId/attachments/:attachmentId` downloads one |
+| `amount_locale` | The locale the customer's documents write amounts in, such as `de`. A shared invoice and a shared quote have it too, beside `invoice` or `quote` |
+| `quotes` | The customer's quotes. `share_token` is for `/public/quote/:shareToken` and the routes under `/api/v1/public/quotes/:shareToken` |
+| `downloads` | What can be downloaded at once: years, or quarters (`1` to `4`) of a year with more than 200 documents |
 | `save_card_offered` | Whether the customer can save a card while paying |
+
+### Download a Year
+
+```
+GET /api/v1/public/portal/:token/invoices.zip?year=2026
+GET /api/v1/public/portal/:token/invoices.zip?year=2026&quarter=1   (both 10 in ten minutes per address)
+```
+
+A zip with the invoices and credit notes issued in that time, as PDFs when the server has a
+[PDF renderer](/guide/configuration#pdf-attachments), else as HTML pages. An invoice with a ZUGFeRD PDF comes as the
+one that was sent, named `<number>-zugferd.pdf`. The zip is sent while it is made, so its size is not
+known before. A document that can't be printed is in it as a page.
+
+| Status | `code` | When |
+|--------|--------|------|
+| `400` | | The year or the quarter is not one |
+| `404` | | The portal link does not work, or nothing was issued in that time |
+| `422` | `TOO_MANY_DOCUMENTS` | More than 200 documents in the year, ask for its quarters |
 
 ## Messages
 
