@@ -257,7 +257,7 @@ describe("what the email says", () => {
       "Amount received: €60.00",
       "Date: Dec 5, 2026",
       "Invoice total: €100.00",
-      "Received so far: -€100.00",
+      "Received so far, this payment included: -€100.00",
       "Still open: €0.00",
     ]);
     expect(sent[0].text).toContain("The invoice is paid in full.");
@@ -277,7 +277,7 @@ describe("what the email says", () => {
     expect(rowsOf(sent[0]).slice(-4)).toEqual([
       "Invoice total: €100.00",
       "Early payment discount: -€2.00",
-      "Received so far: -€98.00",
+      "Received so far, this payment included: -€98.00",
       "Still open: €0.00",
     ]);
     expect(sent[0].text).toContain("The invoice is paid in full.");
@@ -290,7 +290,7 @@ describe("what the email says", () => {
     const rows = (paid: string, open: string) => [
       "Invoice total: €100.00",
       "Credit notes: -€30.00",
-      `Received so far: -€${paid}`,
+      `Received so far, this payment included: -€${paid}`,
       `Still open: €${open}`,
     ];
     expect(rowsOf(sent[1]).slice(-4)).toEqual(rows("50.00", "20.00"));
