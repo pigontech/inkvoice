@@ -76,28 +76,14 @@ exportRoutes.get("/backup", (c) => {
     .all();
   const userPermissions = db.query("SELECT * FROM user_permissions").all();
 
-  const ttProjects = (() => {
+  /** A plugin's table, or nothing where its migrations haven't run. */
+  const pluginTable = (name: string) => {
     try {
-      return db.query("SELECT * FROM tt_projects").all();
+      return db.query(`SELECT * FROM ${name}`).all();
     } catch {
       return [];
     }
-  })();
-  const ttTimeEntries = (() => {
-    try {
-      return db.query("SELECT * FROM tt_time_entries").all();
-    } catch {
-      return [];
-    }
-  })();
-
-  const ttCustomerRates = (() => {
-    try {
-      return db.query("SELECT * FROM tt_customer_rates").all();
-    } catch {
-      return [];
-    }
-  })();
+  };
 
   const backup = {
     version: "1.0",
@@ -115,9 +101,11 @@ exportRoutes.get("/backup", (c) => {
       templates,
       users,
       user_permissions: userPermissions,
-      tt_projects: ttProjects,
-      tt_time_entries: ttTimeEntries,
-      tt_customer_rates: ttCustomerRates,
+      tt_projects: pluginTable("tt_projects"),
+      tt_time_entries: pluginTable("tt_time_entries"),
+      tt_customer_rates: pluginTable("tt_customer_rates"),
+      bank_files: pluginTable("bank_files"),
+      bank_transactions: pluginTable("bank_transactions"),
     },
   };
 

@@ -1,0 +1,8 @@
+﻿"Girokonto";"DE02120300000000202051"
+"Zeitraum:";"01.12.2026 - 20.12.2026"
+"Kontostand vom 20.12.2026:";"8.120,44 €"
+""
+"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"
+"18.12.26";"18.12.26";"Gebucht";"Müller & Söhne GmbH";"Beispiel Studio";"RE-2026-0042";"Eingang";"DE89370400440532013000";"1.250";"";"";""
+"17.12.26";"17.12.26";"Gebucht";"Beispiel Studio";"Webhoster AG";"Hosting Dezember";"Ausgang";"DE44500105175407324931";"-29,5";"DE98ZZZ09999999999";"M-1001";"KD-77"
+"16.12.26";"16.12.26";"Gebucht";"Tischlerei Yıldız";"Beispiel Studio";"RE-2026-0039";"Eingang";"DE75512108001245126199";"1.034,25";"";"";""

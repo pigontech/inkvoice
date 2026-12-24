@@ -2,6 +2,7 @@ import { unlinkSync } from "node:fs";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed, seedDemoData } from "../database/seed";
+import { cleanUpPlugins } from "../plugins/clean-up";
 import { runPluginMigrations } from "../plugins/runner";
 import { getEnv } from "../utils/env";
 import { logger } from "../utils/logger";
@@ -201,4 +202,6 @@ export async function runScheduledTasks(): Promise<void> {
   } catch (err) {
     logger.error({ err }, "Scheduler webhook delivery error");
   }
+
+  cleanUpPlugins();
 }

@@ -1,0 +1,2 @@
+# Files as banks write them: their line ends and character sets are what is tested.
+packages/backend/src/tests/fixtures/bank-files/* -text

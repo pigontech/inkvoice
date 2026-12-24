@@ -1,104 +1,170 @@
-// Small extractor for CAMT.053 (pain.002) bank statements: the incoming
-// bookings with their reference candidates, amount, currency and date. The
-// repo has no XML parser (the e-invoice XML is built by hand), and CAMT's
-// structure is flat enough that targeted matching stays honest: tag names
-// match with or without a namespace prefix. No pattern reads past the next
-// "<", so a file of unclosed tags takes no longer than any other.
+// Small extractor for CAMT.053 bank statements. The repo has no XML parser
+// (the e-invoice XML is built by hand), and CAMT's structure is flat enough
+// that targeted matching stays honest: tag names match with or without a
+// namespace prefix. No pattern reads past the next "<", so a file of unclosed
+// tags takes no longer than any other.
 //
-// A statement organises bookings as Statement > Ntry (entry) > NtryDtls;
-// each entry carries its direction (CdtDbtInd CRDT/DBIT) and amount,
-// <Amt Ccy="EUR">123.45</Amt>, currency as an attribute.
+// A file organises bookings as Stmt > Ntry (entry) > NtryDtls > TxDtls. An
+// entry carries its direction (CdtDbtInd CRDT/DBIT) and amount,
+// <Amt Ccy="EUR">123.45</Amt>, currency as an attribute. A collective booking
+// is one entry with a TxDtls for each payment in it.
 
-/** A statement this size and larger is refused rather than parsed. */
-export const MAX_CAMT_BYTES = 5 * 1024 * 1024;
-/** Statements carry far fewer bookings; the cap bounds the parse. */
-const MAX_ENTRIES = 5000;
+import {
+  dropSharedIds,
+  MAX_LINES,
+  type Statement,
+  type StatementLine,
+  StatementRefused,
+  textOf,
+  textsOf,
+  tooManyLines,
+} from "./statement";
+
 const PENDING = /<(?:[\w.-]+:)?Sts>\s*(?:<(?:[\w.-]+:)?Cd>\s*)?PDNG/;
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+/** What banks write when there is nothing to say. */
+const NOTHING = /^(NOTPROVIDED|NONREF|NOTAVAILABLE)$/i;
 
-export interface CamtTransaction {
-  /**
-   * Where the invoice number may be, best first: EndToEndId (what German banks
-   * fill), PmtInfId, then the remittance texts (others bury it in prose).
-   */
-  refs: string[];
-  amount: number;
-  currency: string;
-  /** The booking or value date as YYYY-MM-DD, or "" when the file has none. */
-  date: string;
-  /** True when amount, currency or date could not be read from the file. */
-  incomplete: boolean;
-}
+export const isCamt = (text: string): boolean => /<(?:[\w.-]+:)?Document[\s>]/.test(text);
 
-export function parseCamt053(xml: string): { transactions: CamtTransaction[] } | { error: string } {
-  if (Buffer.byteLength(xml, "utf8") > MAX_CAMT_BYTES) {
-    return { error: "The file is too large to be a bank statement" };
-  }
-  if (!/<(?:[\w.-]+:)?Document[\s>]/.test(xml)) {
-    return { error: "This does not look like a CAMT.053 file" };
-  }
-
-  const transactions: CamtTransaction[] = [];
-  for (const part of xml.split(/<(?:[\w.-]+:)?Ntry(?=[\s>])/).slice(1)) {
-    const end = part.search(/<\/(?:[\w.-]+:)?Ntry>/);
-    if (end < 0) continue;
-    const entry = part.slice(0, end);
-    // Only money that came in settles invoices: no debits, no payment of ours
-    // coming back, nothing the bank has yet to book.
-    if (firstTag(entry, "CdtDbtInd") !== "CRDT") continue;
-    if (/^(true|1)$/.test(firstTag(entry, "RvslInd") ?? "") || PENDING.test(entry)) continue;
-    if (transactions.length >= MAX_ENTRIES) {
-      return { error: "The statement carries too many bookings to import" };
+export function parseCamt(xml: string): Statement {
+  const lines: StatementLine[] = [];
+  let pending = 0;
+  let position = 0;
+  // Several accounts can be in one file. What is before the first one has no bookings.
+  for (const statement of split(xml, "Stmt|Rpt|Ntfctn")) {
+    const [head, ...entries] = split(statement, "Ntry", true);
+    const own = accountIn(inside(head, "Acct"));
+    for (const part of entries) {
+      const entry = upToEnd(part, "Ntry");
+      if (entry === null) continue;
+      position++;
+      // A payment that was returned is no payment.
+      if (/^(true|1)$/.test(firstTag(entry, "RvslInd") ?? "")) continue;
+      if (PENDING.test(entry)) {
+        pending++;
+        continue;
+      }
+      for (const line of linesOf(entry)) {
+        const marks = textsOf([...line.refs, line.name, line.account]);
+        lines.push({ ...line, position, own, marks });
+      }
+      if (lines.length > MAX_LINES) throw tooManyLines();
     }
-    transactions.push(toTransaction(entry));
   }
-
-  if (!transactions.length) {
-    return { error: "No incoming (CRDT) bookings found in this file" };
-  }
-  return { transactions };
+  if (!lines.length) throw new StatementRefused("NO_LINES", "No bookings found in this file");
+  return { format: "camt", lines: dropSharedIds(lines), pending };
 }
 
-function firstTag(block: string, name: string): string | null {
-  // The content must be text, so wrapper elements around the value are
-  // stepped over to the value itself.
-  const m = block.match(new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^<>]*)?>([^<]+)<`));
-  return m ? textOf(m[1]) : null;
+/** The parts of a text that start with one of these tags, and with `head` what is before the first. */
+function split(xml: string, names: string, head = false): string[] {
+  const parts = xml.split(new RegExp(`<(?:[\\w.-]+:)?(?:${names})(?=[\\s>])`));
+  return head || parts.length === 1 ? parts : parts.slice(1);
 }
 
-const textOf = (xml: string) =>
-  xml.replace(/&(amp|lt|gt|quot|apos);/g, (_, name) => ENTITIES[name]).trim();
+function upToEnd(part: string, name: string): string | null {
+  const end = part.search(new RegExp(`</(?:[\\w.-]+:)?${name}>`));
+  return end < 0 ? null : part.slice(0, end);
+}
 
-function toTransaction(entry: string): CamtTransaction {
-  const refs: string[] = [];
-  for (const name of ["EndToEndId", "PmtInfId"]) {
-    const value = firstTag(entry, name);
-    // Banks write NOTPROVIDED when the payer gave no reference.
-    if (value && value !== "NOTPROVIDED") refs.push(value);
-  }
-  for (const m of entry.matchAll(/<(?:[\w.-]+:)?Ustrd(?:\s[^<>]*)?>([^<]+)</g)) {
-    const text = textOf(m[1]);
-    if (text) refs.push(text);
-  }
+type Booking = Omit<StatementLine, "position" | "own" | "marks">;
 
-  // The booking amount: <Amt Ccy="EUR">123.45</Amt>, with a <Ccy> child as
-  // fallback for files that spell the currency out instead.
-  const amt = entry.match(/<(?:[\w.-]+:)?Amt(\s[^<>]*)?>([^<]+)</);
-  const amountRaw = amt ? amt[2].trim() : null;
-  const currency = amt?.[1]?.match(/\bCcy="([^"]+)"/)?.[1] ?? firstTag(entry, "Ccy") ?? "";
-  const amount = amountRaw !== null ? Number(amountRaw) : Number.NaN;
+/** One line for an entry, or one for each payment of a collective booking whose parts add up. */
+function linesOf(entry: string): Booking[] {
+  const total = amountIn(entry);
+  const sign = firstTag(entry, "CdtDbtInd") === "DBIT" ? -1 : 1;
+  const amount = total.value === null ? 0 : sign * total.value;
   const date = isoDate(
     dateInside(entry, "ValDt") ?? dateInside(entry, "BookgDt") ?? firstTag(entry, "Dt"),
   );
-
-  return {
-    refs: [...new Set(refs)],
-    amount: Number.isFinite(amount) ? amount : 0,
-    currency,
+  const [head, ...rest] = split(entry, "TxDtls", true);
+  const parts = rest.map((part) => upToEnd(part, "TxDtls") ?? "");
+  const base = {
     date,
-    incomplete: amountRaw === null || !currency || !date,
+    currency: total.currency,
+    problem: total.value === null ? "amount" : !total.currency ? "currency" : !date ? "date" : null,
+  } as const;
+
+  if (parts.length > 1 && !base.problem) {
+    const payments = parts.map((part) => {
+      const { value, currency } = amountIn(inside(part, "TxAmt") || part);
+      const direction = firstTag(part, "CdtDbtInd");
+      const signed = direction ? (direction === "DBIT" ? -1 : 1) : sign;
+      return currency === total.currency && value !== null ? signed * value : null;
+    });
+    const sum = payments.reduce<number>((all, payment) => all + (payment ?? Number.NaN), 0);
+    if (Math.abs(sum - amount) < 0.005) {
+      return parts.map((part, i) => ({
+        ...base,
+        ...details(part, payments[i]!),
+        amount: payments[i]!,
+        // The entry's own id would be the same on every payment in it.
+        bankId: given(firstTag(part, "AcctSvcrRef")),
+      }));
+    }
+  }
+  return [
+    {
+      ...base,
+      ...details(entry, amount),
+      amount,
+      bankId: given(firstTag(head, "AcctSvcrRef")) ?? given(firstTag(entry, "AcctSvcrRef")),
+    },
+  ];
+}
+
+const given = (value: string | null): string | null =>
+  value && !NOTHING.test(value) ? value : null;
+
+/** The texts of a booking, and who is on the other side of it. */
+function details(block: string, amount: number): Pick<StatementLine, "refs" | "name" | "account"> {
+  // Best first: EndToEndId (what German banks fill), PmtInfId, a reference with
+  // a field of its own, then the remittance texts (others bury it in prose).
+  const refs = textsOf([
+    given(firstTag(block, "EndToEndId")),
+    given(firstTag(block, "PmtInfId")),
+    given(firstTag(inside(block, "RfrdDocInf"), "Nb")),
+    given(firstTag(inside(block, "CdtrRefInf"), "Ref")),
+    ...allTags(block, "Ustrd"),
+  ]);
+  const side = amount < 0 ? "Cdtr" : "Dbtr";
+  return {
+    refs: refs.length ? refs : textsOf([firstTag(block, "AddtlNtryInf")]),
+    name:
+      firstTag(inside(block, side), "Nm") ?? firstTag(inside(block, `Ultmt${side}`), "Nm") ?? null,
+    account: accountIn(inside(block, `${side}Acct`)),
   };
 }
+
+const accountIn = (block: string): string | null =>
+  firstTag(block, "IBAN") ?? firstTag(inside(block, "Othr"), "Id");
+
+/** <Amt Ccy="EUR">123.45</Amt>, or a <Ccy> beside it in files that spell the currency out. */
+function amountIn(block: string): { value: number | null; currency: string } {
+  const amt = block.match(/<(?:[\w.-]+:)?Amt(\s[^<>]*)?>([^<]+)</);
+  const value = amt ? Number(amt[2].trim()) : Number.NaN;
+  const currency = amt?.[1]?.match(/\bCcy="([^"]+)"/)?.[1] ?? firstTag(block, "Ccy") ?? "";
+  return { value: Number.isFinite(value) ? value : null, currency: currency.toUpperCase() };
+}
+
+/** What stands in the first element of this name, or "" without one. */
+function inside(block: string, name: string): string {
+  const start = block.match(new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^<>]*)?>`));
+  if (!start) return "";
+  return upToEnd(block.slice(start.index! + start[0].length), name) ?? "";
+}
+
+const tagPattern = (name: string, flags = "") =>
+  // The content must be text, so wrapper elements around the value are
+  // stepped over to the value itself.
+  new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^<>]*)?>([^<]+)<`, flags);
+
+function firstTag(block: string, name: string): string | null {
+  const m = block.match(tagPattern(name));
+  return (m && textOf(m[1])) || null;
+}
+
+const allTags = (block: string, name: string): string[] =>
+  [...block.matchAll(tagPattern(name, "g"))].map((m) => textOf(m[1]));
 
 /** The first <Dt> or <DtTm> inside a <ValDt>/<BookgDt> wrapper, as written. */
 function dateInside(entry: string, wrapper: string): string | null {

@@ -10,7 +10,8 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { importCamt } from "../plugins/camt-import/service";
+import { importFile } from "../plugins/camt-import/service";
+import { runPluginMigrations } from "../plugins/runner";
 import { attemptAutoBill } from "../services/auto-bill.service";
 import { createCustomer, enableCustomerPortal } from "../services/customer.service";
 import { saveMethod } from "../services/customer-payment-method.service";
@@ -48,6 +49,7 @@ beforeAll(async () => {
   resetEnvCache();
   initDatabase();
   runMigrations();
+  runPluginMigrations();
   await seed();
   app = createApp();
   updateSettings({
@@ -389,11 +391,8 @@ describe("a bank file", () => {
 <BookgDt><Dt>${day}</Dt></BookgDt><ValDt><Dt>${day}</Dt></ValDt>
 <NtryDtls><TxDtls><RmtInf><Ustrd>${number}</Ustrd></RmtInf></TxDtls></NtryDtls>
 </Ntry></Stmt></BkToCstmrStmt></Document>`;
-  const importOne = (number: string, amount: number, day: string) => {
-    const result = importCamt(file(number, amount, day));
-    if ("error" in result) throw new Error(result.error);
-    return result.rows[0].status;
-  };
+  const importOne = (number: string, amount: number, day: string) =>
+    importFile(new TextEncoder().encode(file(number, amount, day))).rows[0].status;
 
   test("settles an invoice with the reduced amount until the last day", () => {
     const { id, invoice_number: number } = invoice();

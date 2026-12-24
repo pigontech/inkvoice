@@ -1,0 +1,11 @@
+Datum von:;="01.12.2026"
+Datum bis:;="20.12.2026"
+Konto:;="CH9300762011623852957"
+Währung:;="CHF"
+
+Datum;Bewegungstyp;Avisierungstext;Gutschrift in CHF;Lastschrift in CHF
+18.12.2026;Buchungen;"GIRO AUS KONTO CH5604835012345678009 MÜLLER AG RECHNUNG 1042";1'250.00;
+17.12.2026;Buchungen;"KAUF/DIENSTLEISTUNG VOM 16.12.2026 HOSTER";;-29.00
+
+Disclaimer:
+Der Dokumentinhalt wurde durch Filtereinstellungen der Kundin oder des Kunden generiert.

@@ -37,12 +37,26 @@ export function parseCsv(input: string): ParsedCsv {
   // Strip BOM if present (Excel exports often include one)
   const text = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
 
-  const separator = detectSeparator(text);
-  const rows: string[][] = [];
+  const [head, ...rows] = csvRows(text, detectSeparator(text));
+  if (!head) return { headers: [], rows: [] };
+  return { headers: head.cells.map((h) => h.trim()), rows: rows.map((row) => row.cells) };
+}
+
+export interface CsvRow {
+  cells: string[];
+  /** The line of the file it starts on, from 1. */
+  line: number;
+}
+
+/** Every row of the text that isn't blank. */
+export function csvRows(text: string, separator: string): CsvRow[] {
+  const rows: CsvRow[] = [];
   let row: string[] = [];
   let field = "";
   let inQuotes = false;
   let i = 0;
+  let line = 1;
+  let start = 1;
 
   while (i < text.length) {
     const ch = text[i];
@@ -59,6 +73,7 @@ export function parseCsv(input: string): ParsedCsv {
         i++;
         continue;
       }
+      if (ch === "\n" || (ch === "\r" && text[i + 1] !== "\n")) line++;
       field += ch;
       i++;
       continue;
@@ -84,9 +99,10 @@ export function parseCsv(input: string): ParsedCsv {
       if (ch === "\r" && text[i + 1] === "\n") i++;
       // Skip empty lines
       if (row.length > 1 || row[0] !== "") {
-        rows.push(row);
+        rows.push({ cells: row, line: start });
       }
       row = [];
+      start = ++line;
       i++;
       continue;
     }
@@ -98,15 +114,9 @@ export function parseCsv(input: string): ParsedCsv {
   // Last field / row (no trailing newline)
   if (field.length > 0 || row.length > 0) {
     row.push(field);
-    if (row.length > 1 || row[0] !== "") rows.push(row);
+    if (row.length > 1 || row[0] !== "") rows.push({ cells: row, line: start });
   }
-
-  if (rows.length === 0) {
-    return { headers: [], rows: [] };
-  }
-
-  const headers = rows[0].map((h) => h.trim());
-  return { headers, rows: rows.slice(1) };
+  return rows;
 }
 
 const csvCell = (value: string) =>

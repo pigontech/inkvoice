@@ -11,8 +11,10 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { MAX_CAMT_BYTES, parseCamt053 } from "../plugins/camt-import/camt-parser";
-import { importCamt } from "../plugins/camt-import/service";
+import { parseCamt } from "../plugins/camt-import/camt-parser";
+import { importFile } from "../plugins/camt-import/service";
+import { MAX_FILE_BYTES } from "../plugins/camt-import/statement";
+import { runPluginMigrations } from "../plugins/runner";
 import { setPluginEnabled } from "../plugins/settings";
 import { createInvoice, finaliseForSending, getInvoice } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
@@ -41,6 +43,7 @@ beforeAll(async () => {
   resetEnvCache();
   initDatabase();
   runMigrations();
+  runPluginMigrations();
   await seed();
   app = createApp();
   const res = await app.request("/api/v1/auth/login", {
@@ -120,9 +123,11 @@ function document(...txns: string[]) {
 </Document>`;
 }
 
+const importCamt = (xml: string) => importFile(new TextEncoder().encode(xml));
+
 describe("the CAMT.053 parser", () => {
   test("reads references, amount and the value date, prefixed or not", () => {
-    const parsed = parseCamt053(
+    const { lines } = parseCamt(
       document(
         txn({ e2e: "RE-1", amt: "100.00", ccy: "EUR", val: "20261215" }),
         txn({
@@ -134,40 +139,36 @@ describe("the CAMT.053 parser", () => {
         }),
       ),
     );
-    expect("transactions" in parsed).toBe(true);
-    if (!("transactions" in parsed)) return;
-    expect(parsed.transactions).toEqual([
-      { refs: ["RE-1"], amount: 100, currency: "EUR", date: "2026-12-15", incomplete: false },
+    expect(lines).toMatchObject([
+      { refs: ["RE-1"], amount: 100, currency: "EUR", date: "2026-12-15", problem: null },
       {
         refs: ["Rechnung RE-2 bitte"],
         amount: 50,
         currency: "CHF",
         date: "2026-12-16",
-        incomplete: false,
+        problem: null,
       },
     ]);
   });
 
   test("refuses files that are not statements", () => {
-    expect(parseCamt053("<html></html>")).toEqual({
-      error: "This does not look like a CAMT.053 file",
-    });
-    expect(parseCamt053(document())).toEqual({
-      error: "No incoming (CRDT) bookings found in this file",
-    });
-    expect(MAX_CAMT_BYTES).toBe(5 * 1024 * 1024);
+    expect(() => importCamt("<html></html>")).toThrow("This is a web page and not a statement");
+    expect(() => importCamt("<note></note>")).toThrow("does not look like a bank statement");
+    expect(() => importCamt(document())).toThrow("No bookings found in this file");
+    expect(MAX_FILE_BYTES).toBe(5 * 1024 * 1024);
   });
 
-  test("only incoming bookings count", () => {
-    const parsed = parseCamt053(
+  test("money that went out is below zero", () => {
+    const { lines } = parseCamt(
       document(
         txn({ e2e: "OUT-1", amt: "100", ccy: "USD", val: "20261215", dir: "DBIT" }),
         txn({ e2e: "IN-1", amt: "50", ccy: "USD", val: "20261216" }),
       ),
     );
-    expect("transactions" in parsed).toBe(true);
-    if (!("transactions" in parsed)) return;
-    expect(parsed.transactions.map((t) => t.refs[0])).toEqual(["IN-1"]);
+    expect(lines.map((line) => [line.refs[0], line.amount])).toEqual([
+      ["OUT-1", -100],
+      ["IN-1", 50],
+    ]);
   });
 
   test("reads a booking as banks write it: no reference given, a timestamp for the date", () => {
@@ -179,27 +180,27 @@ describe("the CAMT.053 parser", () => {
         <RmtInf><Ustrd>RE-3 Muster &amp; Co</Ustrd></RmtInf>
       </TxDtls></NtryDtls>
     </Ntry>`;
-    expect(parseCamt053(document(entry()))).toEqual({
-      transactions: [
-        {
-          refs: ["RE-3 Muster & Co"],
-          amount: 1190,
-          currency: "EUR",
-          date: "2026-12-15",
-          incomplete: false,
-        },
-      ],
-    });
+    expect(parseCamt(document(entry())).lines).toMatchObject([
+      {
+        refs: ["RE-3 Muster & Co"],
+        amount: 1190,
+        currency: "EUR",
+        date: "2026-12-15",
+        problem: null,
+      },
+    ]);
     // A payment of ours coming back, and one the bank has yet to book.
-    expect(parseCamt053(document(entry("<RvslInd>true</RvslInd>")))).toHaveProperty("error");
-    const pending = document(entry()).replace("BOOK", "PDNG");
-    expect(parseCamt053(pending)).toHaveProperty("error");
+    const [normal, returned] = [entry(), entry("<RvslInd>true</RvslInd>")];
+    const pending = normal.replace("BOOK", "PDNG");
+    const statement = parseCamt(document(normal, returned, pending));
+    expect(statement.lines).toHaveLength(1);
+    expect(statement.pending).toBe(1);
   });
 
   test("a file of unclosed tags takes no time", () => {
     const start = performance.now();
-    parseCamt053(`<Document>${"<Ntry>".repeat(300_000)}`);
-    parseCamt053(
+    expect(() => parseCamt(`<Document>${"<Ntry>".repeat(300_000)}`)).toThrow("No bookings");
+    parseCamt(
       `<Document><Ntry><CdtDbtInd>CRDT</CdtDbtInd>${'<Amt Ccy="a" '.repeat(100_000)}</Ntry>`,
     );
     expect(performance.now() - start).toBeLessThan(2000);
@@ -212,8 +213,6 @@ describe("the import", () => {
     const result = importCamt(
       document(txn({ e2e: inv.invoice_number, amt: "100.00", ccy: "USD", val: "20261215" })),
     );
-    expect("rows" in result).toBe(true);
-    if (!("rows" in result)) return;
     expect(result.paid).toBe(1);
     expect(result.rows[0]).toMatchObject({ status: "paid", invoice_number: inv.invoice_number });
     expect(getInvoice(inv.id)!.status).toBe("paid");
@@ -239,8 +238,6 @@ describe("the import", () => {
         }),
       ),
     );
-    expect("paid" in result).toBe(true);
-    if (!("paid" in result)) return;
     expect(result.paid).toBe(1);
     expect(getInvoice(inv.id)!.status).toBe("paid");
   });
@@ -287,8 +284,6 @@ describe("the import", () => {
     const result = importCamt(
       document(txn({ e2e: inv.invoice_number, amt: "60.00", ccy: "USD", val: "20261215" })),
     );
-    expect("paid" in result).toBe(true);
-    if (!("paid" in result)) return;
     expect(result.paid).toBe(1);
     expect(getInvoice(inv.id)!.status).toBe("paid");
   });
@@ -302,8 +297,6 @@ describe("the import", () => {
         txn({ e2e: "NO-SUCH-INVOICE", amt: "100", ccy: "USD", val: "20261215" }),
       ),
     );
-    expect("rows" in result).toBe(true);
-    if (!("rows" in result)) return;
     expect(result.rows.map((r) => r.status)).toEqual([
       "currency_mismatch",
       "amount_mismatch",
@@ -334,10 +327,7 @@ describe("the import", () => {
     const xml = document(txn({ e2e: inv.invoice_number, amt: "100", ccy: "USD", val: "20261215" }));
     expect(importCamt(xml)).toMatchObject({ paid: 1 });
     expect(importCamt(xml)).toMatchObject({ paid: 0 });
-    const second = importCamt(xml);
-    if ("rows" in second) {
-      expect(second.rows[0].status).toBe("duplicate");
-    }
+    expect(importCamt(xml).rows[0].status).toBe("duplicate");
     expect(paymentsFor(inv.id).length).toBe(1);
   });
 
@@ -376,8 +366,6 @@ describe("the import", () => {
         txn({ e2e: "ORPHAN", val: "20261215" }),
       ),
     );
-    expect("rows" in result).toBe(true);
-    if (!("rows" in result)) return;
     expect(result.rows.map((r) => r.status)).toEqual(["no_invoice", "invalid"]);
     expect(result.paid).toBe(0);
   });

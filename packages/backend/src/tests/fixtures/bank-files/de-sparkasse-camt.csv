@@ -1,0 +1,5 @@
+"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Glaeubiger ID";"Mandatsreferenz";"Kundenreferenz (End-to-End)";"Sammlerreferenz";"Lastschrift Ursprungsbetrag";"Auslagenersatz Ruecklastschrift";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"BIC (SWIFT-Code)";"Betrag";"Waehrung";"Info"
+"DE02100500000024290661";"18.12.26";"18.12.26";"GUTSCHR. UEBERWEISUNG";"Rechnung RE-2026-0042 vom 01.12.2026";"";"";"NOTPROVIDED";"";"";"";"Müller & Söhne GmbH";"DE89370400440532013000";"COBADEFFXXX";"1.250,00";"EUR";"Umsatz gebucht"
+"DE02100500000024290661";"18.12.26";"18.12.26";"GUTSCHR. UEBERWEISUNG";"RE-2026-0043; Danke!";"";"";"";"";"";"";"Café ""Zur Post""";"DE75512108001245126199";"SSKMDEMMXXX";"89,9";"EUR";"Umsatz gebucht"
+"DE02100500000024290661";"17.12.26";"17.12.26";"FOLGELASTSCHRIFT";"Hosting Dezember";"DE98ZZZ09999999999";"M-1001";"KD-77";"";"";"";"Webhoster AG";"DE44500105175407324931";"INGDDEFFXXX";"-29,00";"EUR";"Umsatz gebucht"
+"DE02100500000024290661";"21.12.26";"21.12.26";"GUTSCHR. UEBERWEISUNG";"RE-2026-0044";"";"";"";"";"";"";"Schulze KG";"DE89370400440532013000";"COBADEFFXXX";"300,00";"EUR";"Umsatz vorgemerkt"

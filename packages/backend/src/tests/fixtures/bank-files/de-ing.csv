@@ -1,0 +1,17 @@
+Umsatzanzeige;Datei erstellt am: 20.12.2026 14:02
+
+IBAN;DE12 5001 0517 0648 4898 90
+Kontoname;Girokonto
+Bank;ING
+Kunde;Beispiel Studio
+Zeitraum;01.12.2026 - 20.12.2026
+Saldo;8.120,44;EUR
+
+Sortierung;Datum absteigend
+
+In der CSV-Datei finden Sie alle bereits gebuchten Umsätze. Die vorgemerkten Umsätze werden nicht aufgenommen, auch wenn sie in Ihrem Internetbanking angezeigt werden.
+
+Buchung;Wertstellungsdatum;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währung;Betrag;Währung
+18.12.2026;18.12.2026;Müller & Söhne GmbH;Gutschrift;RE-2026-0042;8.120,44;EUR;1.250,00;EUR
+18.12.2026;18.12.2026;Straßenbau Weiß;Gutschrift;Abschlag 1 zu RE-2026-0045;6.870,44;EUR;500,00;EUR
+15.12.2026;15.12.2026;Webhoster AG;Lastschrift;Hosting Dezember;6.370,44;EUR;-29,00;EUR

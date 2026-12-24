@@ -1,15 +1,10 @@
-// CAMT.053 import: match a statement's bookings against invoices and
-// record the payments. A booking settles an invoice when its reference
-// names the invoice, the currency agrees, and the amount equals what is
-// left open, also after an earlier payment, or the reduced amount the
-// invoice offers until its last day for paying early. Re-importing the same
-// statement is a no-op: a booking already recorded for the invoice with
-// the same reference, amount and date is a duplicate. Nothing that does
-// not match is recorded; it is only reported.
+// Bank statements: reads the bookings of a file, records those that settle an
+// invoice without a doubt, and keeps the others until somebody says what they
+// are for. A booking that was read before, from the same file or from one that
+// overlaps, is not taken again.
 
+import crypto from "node:crypto";
 import { getDb } from "../../database/connection";
-import { toPay } from "../../services/discount-offer";
-import { OPEN_AMOUNT } from "../../services/open-amount";
 import { recordPayment } from "../../services/payment.service";
 import {
   BY_SYSTEM,
@@ -18,8 +13,122 @@ import {
   type PaymentMade,
   paymentMade,
 } from "../../services/payment-follow-up.service";
+import { getAllSettings } from "../../services/settings.service";
 import { round2 } from "../../utils/currency";
-import { type CamtTransaction, parseCamt053 } from "./camt-parser";
+import { lookAt, type OpenedFile, openFile, readFile } from "./bank-file";
+import type { CsvLayout, CsvLook } from "./csv-statement";
+import {
+  type InvoicesByNumber,
+  namedInvoices,
+  type PayableInvoice,
+  payableInvoices,
+  settles,
+  takesDiscount,
+} from "./matching";
+import { type StatementFormat, type StatementLine, StatementRefused } from "./statement";
+
+// ---- The file ------------------------------------------------------------
+
+export interface FileLook {
+  format: StatementFormat;
+  /** Only for a CSV: how it would be read, and what it leaves open. */
+  csv: (CsvLook & { remembered: boolean; sample: Sample }) | null;
+}
+
+/** What comes out of a CSV with the layout as it is. */
+interface Sample {
+  lines: Pick<StatementLine, "date" | "amount" | "currency" | "name" | "refs">[];
+  total: number;
+  /** The first lines of the file with something that can't be read. */
+  unreadable: { position: number; problem: string }[];
+}
+
+const SAMPLE_LINES = 5;
+
+/** Looks at a file without taking anything in. */
+export function lookAtFile(bytes: Uint8Array, chosen?: Partial<CsvLayout>): FileLook {
+  const { file, look, remembered } = open(bytes, chosen);
+  if (!look) {
+    readFile(file);
+    return { format: file.format, csv: null };
+  }
+  const { layout, questions } = look;
+  // Until everything is said, either order and no currency show how it reads.
+  const { date_order, currency } = layout;
+  const lines = questions.some((question) => question === "columns" || question === "decimal")
+    ? []
+    : readFile(file, {
+        ...layout,
+        date_order: date_order ?? "dmy",
+        currency: currency ?? "",
+      } as CsvLayout).lines;
+  const unreadable = lines.filter(({ problem }) => problem && (currency || problem !== "currency"));
+  return {
+    format: "csv",
+    csv: {
+      ...look,
+      remembered,
+      sample: {
+        lines: lines.slice(0, SAMPLE_LINES).map(({ date, amount, currency, name, refs }) => ({
+          date,
+          amount,
+          currency,
+          name,
+          refs,
+        })),
+        total: lines.length,
+        unreadable: unreadable
+          .slice(0, SAMPLE_LINES)
+          .map(({ position, problem }) => ({ position, problem: problem! })),
+      },
+    },
+  };
+}
+
+/**
+ * Opens a file, and for a CSV says how it is read: as somebody chose, or else
+ * as the last file with the same header row was, or else as it looks.
+ */
+function open(
+  bytes: Uint8Array,
+  chosen?: Partial<CsvLayout>,
+): { file: OpenedFile; look: CsvLook | null; signature: string | null; remembered: boolean } {
+  const { company_country, default_language } = getAllSettings();
+  const turkish = company_country?.toUpperCase() === "TR" || default_language === "tr";
+  const file = openFile(bytes, { turkish });
+  const plain = lookAt(file);
+  if (!plain) return { file, look: null, signature: null, remembered: false };
+  const { signature } = plain;
+
+  const again = (encoding = file.encoding) =>
+    encoding === file.encoding ? file : openFile(bytes, { encoding });
+  if (chosen) {
+    const read = again(chosen.encoding);
+    return { file: read, look: lookAt(read, chosen), signature, remembered: false };
+  }
+  const known = rememberedLayout(signature);
+  if (!known) return { file, look: plain, signature, remembered: false };
+  // What the file itself proves counts more than what was right for the last one.
+  const { encoding, date_order, decimal, ...rest } = known;
+  const read = file.encoding.startsWith("windows") ? again(encoding) : file;
+  const look = lookAt(read, rest)!;
+  look.layout.date_order ??= date_order;
+  look.layout.decimal ??= decimal;
+  look.questions = [];
+  return { file: read, look, signature, remembered: true };
+}
+
+function rememberedLayout(signature: string): CsvLayout | null {
+  const row = getDb()
+    .query(
+      `SELECT layout FROM bank_files WHERE signature = ? AND layout IS NOT NULL
+       ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+    )
+    .get(signature) as { layout: string } | null;
+  return row && JSON.parse(row.layout);
+}
+
+// ---- The import ----------------------------------------------------------
 
 export type ImportRowStatus =
   | "paid"
@@ -32,6 +141,10 @@ export type ImportRowStatus =
 
 export interface ImportRow {
   status: ImportRowStatus;
+  /** The booking in the list, or null for one that can't be read. */
+  transaction_id: string | null;
+  /** The line of a CSV file, or which booking of the file it is. */
+  position: number;
   reference: string | null;
   amount: number | null;
   currency: string | null;
@@ -43,219 +156,333 @@ export interface ImportRow {
 }
 
 export interface ImportResult {
+  format: StatementFormat;
+  /** The money that came in, one row for each booking. */
   rows: ImportRow[];
   paid: number;
+  /** Bookings that no file had before, with those that went out if they were asked for. */
+  added: number;
+  /** Bookings the bank has only noted so far. They stay out until they are booked. */
+  pending: number;
+  /** Bookings of money that went out, taken in or not. */
+  outgoing: number;
 }
 
-interface OpenInvoice {
-  id: string;
-  invoice_number: string;
-  currency: string;
-  balance: number;
-  discount_offer_until: string | null;
+export interface ImportOptions {
+  /** The name of the file, to tell it apart in the list. */
+  name?: string;
+  /** How a CSV is read. Left out, as the last one with the same header row was. */
+  layout?: Partial<CsvLayout>;
+  /** Whether to keep the bookings of money that went out as well. */
+  outgoing?: boolean;
+  by?: PaidBy;
+  followUp?: FollowUpOptions;
 }
 
-const NOTE = "Imported from a CAMT.053 statement";
-/** For a booking whose reference the invoice already has on another payment. */
-const noteWith = (reference: string) => `${NOTE} (reference ${reference})`;
+export const newId = () => crypto.randomBytes(16).toString("hex");
 
-/** The most parts an invoice number has, as RE-2026-0001 has three. */
-const MAX_NUMBER_PARTS = 8;
+export function importFile(
+  bytes: Uint8Array,
+  { name = "", layout: chosen, outgoing = false, by = BY_SYSTEM, followUp }: ImportOptions = {},
+): ImportResult {
+  const { file, look, signature, remembered } = open(bytes, chosen);
+  if (look && ((!chosen && !remembered) || look.questions.length)) {
+    throw new StatementRefused(
+      "BAD_COLUMNS",
+      "Say how this CSV file is read: its columns, date order, decimal sign and currency",
+    );
+  }
+  const layout = (look?.layout ?? null) as CsvLayout | null;
+  const { format, lines, pending } = readFile(file, layout ?? undefined);
 
-export function importCamt(
-  xmlText: string,
-  by: PaidBy = BY_SYSTEM,
-  followUp: FollowUpOptions = {},
-): ImportResult | { error: string } {
-  const parsed = parseCamt053(xmlText);
-  if ("error" in parsed) return parsed;
-
-  const rows: ImportRow[] = [];
-  const invoices = payableInvoices();
+  const db = getDb();
+  const result: ImportResult = { format, rows: [], paid: 0, added: 0, pending, outgoing: 0 };
   const made: PaymentMade[] = [];
-  for (const txn of parsed.transactions) rows.push(importTransaction(txn, invoices, made));
+  db.transaction(() => {
+    const fileId = newId();
+    const accounts = new Set(lines.map((line) => line.own));
+    db.run(
+      "INSERT INTO bank_files (id, name, format, account, signature, layout) VALUES (?, ?, ?, ?, ?, ?)",
+      [
+        fileId,
+        name.slice(0, 200),
+        format,
+        accounts.size === 1 ? shortAccount(lines[0].own) : null,
+        signature,
+        layout && JSON.stringify(layout),
+      ],
+    );
+    const importing = { fileId, format, invoices: payableInvoices(), made };
+    const keyOf = lineKeys();
+    for (const line of lines) {
+      const out = line.amount < 0;
+      if (out) result.outgoing++;
+      if (out && (!outgoing || line.problem)) continue;
+      if (line.problem) {
+        result.rows.push(unreadable(line));
+        continue;
+      }
+      const { transaction, isNew } = keep(line, keyOf(line), fileId);
+      if (isNew) result.added++;
+      if (!out) result.rows.push(match(line, transaction, importing));
+    }
+    forgetEmptyFile(fileId, signature, layout);
+  })();
+  result.paid = made.length;
   paymentMade(made, by, followUp);
-  return { rows, paid: made.length };
+  return result;
 }
 
-function importTransaction(
-  txn: CamtTransaction,
-  invoices: Map<string, OpenInvoice>,
-  made: PaymentMade[],
-): ImportRow {
-  const base = {
-    reference: txn.refs[0] ?? null,
-    amount: txn.incomplete ? null : txn.amount,
-    currency: txn.currency || null,
-    date: txn.date || null,
-    open_amount: null,
+/** A file that only had known bookings leaves nothing but how it was read. */
+function forgetEmptyFile(fileId: string, signature: string | null, layout: CsvLayout | null) {
+  const db = getDb();
+  if (db.query("SELECT 1 FROM bank_transactions WHERE file_id = ? LIMIT 1").get(fileId)) return;
+  if (layout) {
+    const earlier = db
+      .query(
+        `SELECT id FROM bank_files WHERE signature = ? AND id != ?
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(signature, fileId) as { id: string } | null;
+    // The only one that remembers it.
+    if (!earlier) return;
+    db.run("UPDATE bank_files SET layout = ? WHERE id = ?", [JSON.stringify(layout), earlier.id]);
+  }
+  db.run("DELETE FROM bank_files WHERE id = ?", [fileId]);
+}
+
+/**
+ * What recognises a booking in another file: the bank's own id, or else the
+ * day, the amount and the texts, with a number for equal ones within a file,
+ * so that two equal payments on one day stay two.
+ */
+function lineKeys(): (line: StatementLine) => string {
+  const seen = new Map<string, number>();
+  return ({ own, bankId, date, amount, currency, marks }) => {
+    const parts = [own, date, amount, currency, bankId ?? marks];
+    const key = crypto.createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+    const nth = (seen.get(key) ?? 0) + 1;
+    seen.set(key, nth);
+    return nth === 1 ? key : `${key}-${nth}`;
   };
-  if (txn.incomplete || !txn.refs.length) {
-    return {
-      ...base,
-      status: "invalid",
-      invoice_number: null,
-      reason: "The transaction lacks a usable amount, currency, date or reference",
-    };
+}
+
+/** An account number as it is kept: enough to recognise it, too little to use it. */
+export function shortAccount(account: string | null): string | null {
+  const plain = account?.replace(/\s+/g, "");
+  if (!plain) return null;
+  const country = plain.length > 12 && /^[A-Z]{2}\d{2}/.test(plain) ? plain.slice(0, 4) : "";
+  return `${country}…${plain.slice(-4)}`;
+}
+
+/** A booking as it is kept. */
+export interface BankTransaction {
+  id: string;
+  file_id: string | null;
+  booked_on: string;
+  amount: number;
+  currency: string;
+  name: string | null;
+  account: string | null;
+  /** A JSON list, or null once they are cleared. */
+  texts: string | null;
+  payment_id: string | null;
+  payment_group_id: string | null;
+  ignored: number;
+}
+
+export type TransactionState = "open" | "booked" | "ignored";
+
+/** SQL for the state of a booking `b`: a payment that was deleted opens it again. */
+export const STATE = `CASE
+  WHEN EXISTS (SELECT 1 FROM payments p WHERE p.id = b.payment_id
+    OR p.payment_group_id = b.payment_group_id) THEN 'booked'
+  WHEN b.ignored = 1 THEN 'ignored' ELSE 'open' END`;
+
+type KnownTransaction = BankTransaction & { state: TransactionState };
+
+/** Keeps a booking, unless another file brought it before. */
+function keep(
+  line: StatementLine,
+  key: string,
+  fileId: string,
+): { transaction: KnownTransaction; isNew: boolean } {
+  const db = getDb();
+  const find = () =>
+    db
+      .query(`SELECT b.*, ${STATE} AS state FROM bank_transactions b WHERE b.line_key = ?`)
+      .get(key) as KnownTransaction | null;
+  const texts = [line.name, shortAccount(line.account), JSON.stringify(line.refs)];
+  const known = find();
+  if (!known) {
+    db.run(
+      `INSERT INTO bank_transactions
+         (id, file_id, line_key, booked_on, amount, currency, name, account, texts)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [newId(), fileId, key, line.date, line.amount, line.currency, ...texts],
+    );
+    return { transaction: find()!, isNew: true };
+  }
+  // It lost its file and its texts, and then its payment.
+  if (known.state === "open" && !known.file_id) {
+    db.run(
+      `UPDATE bank_transactions
+       SET file_id = ?, name = ?, account = ?, texts = ?, created_at = datetime('now') WHERE id = ?`,
+      [fileId, ...texts, known.id],
+    );
+  }
+  return { transaction: known, isNew: false };
+}
+
+const unreadable = (line: StatementLine): ImportRow => ({
+  status: "invalid",
+  transaction_id: null,
+  position: line.position,
+  reference: line.refs[0] ?? null,
+  amount: line.problem === "amount" ? null : line.amount,
+  currency: line.currency || null,
+  date: line.date || null,
+  invoice_number: null,
+  open_amount: null,
+  reason: `The ${line.problem} of this booking can't be read`,
+});
+
+// ---- The strict match ----------------------------------------------------
+
+interface Importing {
+  format: StatementFormat;
+  invoices: InvoicesByNumber;
+  made: PaymentMade[];
+}
+
+/** Records a booking that settles the invoice it names, or says why it waits. */
+function match(
+  line: StatementLine,
+  transaction: KnownTransaction,
+  { format, invoices, made }: Importing,
+): ImportRow {
+  const { refs, amount, currency, date } = line;
+  const row = (
+    status: ImportRowStatus,
+    reason: string | null,
+    invoice?: PayableInvoice,
+    open_amount: number | null = null,
+  ): ImportRow => ({
+    status,
+    transaction_id: transaction.id,
+    position: line.position,
+    reference: refs[0] ?? null,
+    amount,
+    currency,
+    date,
+    invoice_number: invoice?.invoice_number ?? null,
+    open_amount,
+    reason,
+  });
+
+  const named = namedInvoices(refs, invoices);
+  if (transaction.state !== "open") {
+    return row(
+      "duplicate",
+      transaction.state === "ignored"
+        ? "This booking was read before, and is ignored"
+        : "This booking is already recorded for the invoice",
+      transaction.state === "booked" ? named[0] : undefined,
+    );
+  }
+  // Somebody deleted its payment, so it isn't recorded by itself once more.
+  if (transaction.payment_id || transaction.payment_group_id) {
+    return row("duplicate", "This booking was recorded before, and its payment was deleted");
   }
 
-  const named = namedInvoices(txn.refs, invoices);
-  // Before anything else: the same file again must not settle the next invoice
-  // a reference names.
-  const recorded = named.find((i) => paymentRecorded(i.id, txn));
-  if (recorded) {
-    return {
-      ...base,
-      status: "duplicate",
-      invoice_number: recorded.invoice_number,
-      reason: "This booking is already recorded for the invoice",
-    };
+  const payment = { texts: refs, name: line.name, amount, currency, date };
+  // Before anything else: a booking that an older version recorded must not
+  // settle the next invoice a reference names.
+  for (const invoice of named) {
+    const recorded = recordedPayment(invoice.id, line);
+    if (!recorded) continue;
+    link(transaction.id, recorded);
+    return row("duplicate", "This booking is already recorded for the invoice", invoice);
   }
-  const settles = (i: OpenInvoice) =>
-    Math.abs(round2(txn.amount) - i.balance) < 0.005 || takesDiscount(i, txn);
-  const fitting = named.filter((i) => i.currency === txn.currency && settles(i));
+  const fitting = named.filter((i) => i.currency === currency && settles(i, payment));
   if (fitting.length > 1) {
-    return {
-      ...base,
-      status: "ambiguous",
-      invoice_number: null,
-      reason: "More than one open invoice with this amount is named",
-    };
+    return row("ambiguous", "More than one open invoice with this amount is named");
   }
   const invoice = fitting[0] ?? named[0];
-  if (!invoice) {
-    return {
-      ...base,
-      status: "no_invoice",
-      invoice_number: null,
-      reason: "No open invoice carries this reference",
-    };
+  if (!invoice) return row("no_invoice", "No open invoice carries this reference");
+  if (currency !== invoice.currency) {
+    const reason = `The invoice is in ${invoice.currency}, the payment in ${currency}`;
+    return row("currency_mismatch", reason, invoice);
   }
-  if (txn.currency !== invoice.currency) {
-    return {
-      ...base,
-      status: "currency_mismatch",
-      invoice_number: invoice.invoice_number,
-      reason: `The invoice is in ${invoice.currency}, the payment in ${txn.currency}`,
-    };
-  }
-  if (!settles(invoice)) {
-    return {
-      ...base,
-      status: "amount_mismatch",
-      invoice_number: invoice.invoice_number,
-      open_amount: invoice.balance,
-      reason: `The invoice has ${invoice.balance.toFixed(2)} ${invoice.currency} left open`,
-    };
+  if (!fitting.length) {
+    const reason = `The invoice has ${invoice.balance.toFixed(2)} ${invoice.currency} left open`;
+    return row("amount_mismatch", reason, invoice, invoice.balance);
   }
 
-  // The schema allows one payment per (invoice, reference); a second
-  // booking carrying the same reference goes in without one, keeping the
-  // reference in its notes so nothing is lost.
-  const refTaken = referenceTaken(invoice.id, txn.refs[0]);
-  const discounted = takesDiscount(invoice, txn);
+  const discounted = takesDiscount(invoice, payment);
   const result = recordPayment(invoice.id, {
-    amount: discounted ? round2(txn.amount) : invoice.balance,
+    amount: discounted ? round2(amount) : invoice.balance,
     apply_cash_discount: discounted,
-    payment_date: txn.date,
+    payment_date: date,
     method: "bank_transfer",
-    reference: refTaken ? undefined : txn.refs[0],
-    notes: refTaken ? noteWith(txn.refs[0]) : NOTE,
+    ...referenceFor([invoice.id], refs[0], format),
   });
-  if (!result.success) {
-    return {
-      ...base,
-      status: "invalid",
-      invoice_number: invoice.invoice_number,
-      reason: result.error,
-    };
-  }
+  if (!result.success) return row("invalid", result.error, invoice);
+  link(transaction.id, { payment_id: result.data.id });
   made.push({ invoiceId: invoice.id, payment: result.data, settled: result.settled });
   invoice.balance = 0;
-  return { ...base, status: "paid", invoice_number: invoice.invoice_number, reason: null };
+  return row("paid", null, invoice);
 }
+
+const noteFor = (format: StatementFormat) =>
+  format === "camt" ? "Imported from a CAMT.053 statement" : "Imported from a bank statement";
+const noteWith = (format: StatementFormat, reference: string) =>
+  `${noteFor(format)} (reference ${reference})`;
 
 /**
- * Whether the booking is the reduced amount an invoice offered its customer
- * for paying early, booked by the bank on the last day at the latest.
+ * The reference and the note of a payment. An invoice has each reference only
+ * once, so a second booking with the same one keeps it in its note.
  */
-function takesDiscount(invoice: OpenInvoice, txn: CamtTransaction): boolean {
-  if (!invoice.discount_offer_until || invoice.balance <= 0) return false;
-  const { reduced } = toPay(invoice.id, txn.date);
-  return reduced !== null && Math.abs(round2(txn.amount) - reduced) < 0.005;
+export function referenceFor(
+  invoiceIds: string[],
+  text: string | undefined,
+  format: StatementFormat,
+): { reference?: string; notes: string } {
+  const reference = text?.slice(0, 255);
+  if (!reference) return { notes: noteFor(format) };
+  const taken = getDb().query("SELECT 1 FROM payments WHERE invoice_id = ? AND reference = ?");
+  return invoiceIds.some((id) => taken.get(id, reference))
+    ? { notes: noteWith(format, reference) }
+    : { reference, notes: noteFor(format) };
 }
 
-/** The letters and digits of a text, part by part: "RE-2026-0001," has RE, 2026 and 0001. */
-const partsOf = (text: string) => [...text.matchAll(/[\p{L}\p{N}]+/gu)];
-
-/** Part `from` to part `to` of a text with what is between them, as a lookup key. */
-function keyOf(text: string, parts: RegExpExecArray[], from = 0, to = parts.length - 1): string {
-  return text.slice(parts[from].index, parts[to].index + parts[to][0].length).toUpperCase();
+/** Says which payment a booking is, so that it is done. */
+export function link(
+  transactionId: string,
+  { payment_id, payment_group_id }: { payment_id?: string; payment_group_id?: string | null },
+): void {
+  getDb().run(
+    `UPDATE bank_transactions
+     SET payment_id = ?, payment_group_id = ?, ignored = 0, done_at = datetime('now') WHERE id = ?`,
+    [payment_group_id ? null : (payment_id ?? null), payment_group_id ?? null, transactionId],
+  );
 }
 
-/** The invoices a booking could pay (neither draft, voided nor complete), by number. */
-function payableInvoices(): Map<string, OpenInvoice> {
-  const rows = getDb()
-    .query(
-      `SELECT i.id, i.invoice_number, i.currency, ${OPEN_AMOUNT} AS balance,
-              i.discount_offer_until
-       FROM invoices i
-       WHERE i.deleted_at IS NULL AND i.status NOT IN ('draft', 'voided', 'complete')
-         AND (i.type = 'invoice' OR i.type IS NULL)`,
-    )
-    .all() as OpenInvoice[];
-  const byNumber = new Map<string, OpenInvoice>();
-  for (const invoice of rows) {
-    const parts = partsOf(invoice.invoice_number);
-    if (parts.length) byNumber.set(keyOf(invoice.invoice_number, parts), invoice);
-  }
-  return byNumber;
-}
+/** SQL for whether a payment `p` belongs to a booking that is kept. */
+export const IS_LINKED = `EXISTS (SELECT 1 FROM bank_transactions l
+  WHERE l.payment_id = p.id OR l.payment_group_id = p.payment_group_id)`;
 
-/** The invoices whose number stands anywhere in the references, as "Rechnung:RE-2026-0001, danke". */
-function namedInvoices(refs: string[], invoices: Map<string, OpenInvoice>): OpenInvoice[] {
-  const named = new Set<OpenInvoice>();
-  for (const ref of refs) {
-    const parts = partsOf(ref);
-    for (let from = 0; from < parts.length; from++) {
-      // The longest number first, so RE-2026-1 isn't read as 2026-1.
-      for (let to = Math.min(from + MAX_NUMBER_PARTS, parts.length) - 1; to >= from; to--) {
-        const invoice = invoices.get(keyOf(ref, parts, from, to));
-        if (!invoice) continue;
-        named.add(invoice);
-        from = to;
-        break;
-      }
-    }
-  }
-  return [...named];
-}
-
-/**
- * Whether this exact booking was already recorded for the invoice: same
- * reference, amount and date. A second, different payment for the same
- * invoice passes; only re-importing the statement is caught.
- */
-function paymentRecorded(invoiceId: string, txn: CamtTransaction): boolean {
-  const db = getDb();
-  for (const ref of txn.refs) {
-    const row = db
+/** The payment that an import before 0.8.0, which kept no bookings, made of this one. */
+function recordedPayment(invoiceId: string, line: StatementLine): { payment_id: string } | null {
+  for (const ref of line.refs) {
+    const row = getDb()
       .query(
-        `SELECT 1 FROM payments
-         WHERE invoice_id = ? AND (reference = ? OR notes = ?) AND amount = ? AND payment_date = ?
-         LIMIT 1`,
+        `SELECT p.id AS payment_id FROM payments p
+         WHERE p.invoice_id = ? AND (p.reference = ? OR p.notes = ?) AND p.amount = ?
+           AND p.payment_date = ? AND NOT ${IS_LINKED} LIMIT 1`,
       )
-      .get(invoiceId, ref, noteWith(ref), round2(txn.amount), txn.date);
-    if (row) return true;
+      .get(invoiceId, ref, noteWith("camt", ref), round2(line.amount), line.date);
+    if (row) return row as { payment_id: string };
   }
-  return false;
-}
-
-/** Whether the reference column is already taken on the invoice (schema: one payment per reference). */
-function referenceTaken(invoiceId: string, reference: string): boolean {
-  const db = getDb();
-  const row = db
-    .query("SELECT 1 FROM payments WHERE invoice_id = ? AND reference = ? LIMIT 1")
-    .get(invoiceId, reference);
-  return !!row;
+  return null;
 }

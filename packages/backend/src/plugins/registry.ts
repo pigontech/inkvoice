@@ -26,6 +26,9 @@ export interface BackendPlugin {
   routes: Hono;
   /** Tables/columns created for every install regardless of enablement. */
   migrations: PluginMigration[];
+  /** Runs with the scheduler, also while the plugin is off: clears what it may
+   *  not keep any longer. */
+  cleanUp?: () => void;
   /** Inert in OSS. An overlay may install a policy gate for it (see gate.ts). */
   feature?: string;
   /** On for installs that never explicitly toggled their plugin set. */

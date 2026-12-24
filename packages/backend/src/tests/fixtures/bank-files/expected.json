@@ -1,0 +1,533 @@
+{
+  "us-checking-ofx1.ofx": {
+    "note": "Tags without an end, an entity, a plus sign, a time zone. 23:00 EST on the 17th stays the 17th: the day is the one the bank wrote, not the one in UTC.",
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "USD",
+        "name": "ORIG CO NAME:BRIGHT & SONS LLC",
+        "account": null,
+        "text_contains": ["INV-1042"],
+        "bank_id": "202612180001"
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "480.50",
+        "currency": "USD",
+        "name": "REMOTE ONLINE DEPOSIT",
+        "account": null,
+        "text_contains": ["3071"],
+        "bank_id": "202612170004"
+      },
+      {
+        "date": "2026-12-15",
+        "amount": "-29.00",
+        "currency": "USD",
+        "name": "ACME HOSTING ÉTÉ",
+        "account": null,
+        "text_contains": ["RECURRING"],
+        "bank_id": "202612150002"
+      }
+    ]
+  },
+  "uk-current-ofx2.ofx": {
+    "note": "The bank writes the same FITID on every line, which some do. None may get lost: an id that repeats within a file with another amount or text is no id.",
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "360.00",
+        "currency": "GBP",
+        "name": "HARBOUR & CO",
+        "account": null,
+        "text_contains": ["INV-2087"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-18",
+        "amount": "75.00",
+        "currency": "GBP",
+        "name": "J ŁUKASZ",
+        "account": null,
+        "text_contains": ["coaching"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-16",
+        "amount": "-12.99",
+        "currency": "GBP",
+        "name": "PHONE LTD",
+        "account": null,
+        "text_contains": [],
+        "bank_id": null
+      }
+    ]
+  },
+  "us-card.qfx": {
+    "note": "Quicken's kind of OFX: no line breaks, a tag with a dot in its name, a card instead of an account.",
+    "lines": [
+      {
+        "date": "2026-11-12",
+        "amount": "-84.17",
+        "currency": "USD",
+        "name": "OFFICE STORE #42",
+        "account": null,
+        "text_contains": [],
+        "bank_id": "2026111224011336"
+      },
+      {
+        "date": "2026-11-20",
+        "amount": "84.17",
+        "currency": "USD",
+        "name": "OFFICE STORE #42",
+        "account": null,
+        "text_contains": ["REFUND"],
+        "bank_id": "2026112024011337"
+      }
+    ]
+  },
+  "de-sparkasse-camt.csv": {
+    "note": "Windows-1252, years with two digits, a semicolon and quotes inside a text, one decimal. The last line is only noted (vorgemerkt), not booked: it comes again with another day or text when it is booked, so it must not count as a payment.",
+    "mapping": {
+      "date": "Buchungstag",
+      "amount": "Betrag",
+      "currency": "Waehrung",
+      "name": "Beguenstigter/Zahlungspflichtiger",
+      "account": "Kontonummer/IBAN",
+      "text": "Verwendungszweck"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "EUR",
+        "name": "Müller & Söhne GmbH",
+        "account": "DE89370400440532013000",
+        "text_contains": ["RE-2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-18",
+        "amount": "89.90",
+        "currency": "EUR",
+        "name": "Café \"Zur Post\"",
+        "account": "DE75512108001245126199",
+        "text_contains": ["RE-2026-0043; Danke!"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-29.00",
+        "currency": "EUR",
+        "name": "Webhoster AG",
+        "account": "DE44500105175407324931",
+        "text_contains": ["Hosting"],
+        "bank_id": null
+      }
+    ],
+    "pending": [
+      {
+        "date": "2026-12-21",
+        "amount": "300.00",
+        "currency": "EUR",
+        "name": "Schulze KG",
+        "account": "DE89370400440532013000",
+        "text_contains": ["RE-2026-0044"],
+        "bank_id": null
+      }
+    ]
+  },
+  "de-ing.csv": {
+    "note": "13 rows above the header, one of them with semicolons and an amount. The column Währung exists twice, and Saldo stands before Betrag: the balance must not be taken for the amount.",
+    "mapping": {
+      "date": "Buchung",
+      "amount": "Betrag",
+      "currency": "Währung (the second)",
+      "name": "Auftraggeber/Empfänger",
+      "text": "Verwendungszweck"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "EUR",
+        "name": "Müller & Söhne GmbH",
+        "account": null,
+        "text_contains": ["RE-2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-18",
+        "amount": "500.00",
+        "currency": "EUR",
+        "name": "Straßenbau Weiß",
+        "account": null,
+        "text_contains": ["RE-2026-0045"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-15",
+        "amount": "-29.00",
+        "currency": "EUR",
+        "name": "Webhoster AG",
+        "account": null,
+        "text_contains": ["Hosting"],
+        "bank_id": null
+      }
+    ]
+  },
+  "de-dkb.csv": {
+    "note": "UTF-8 with a BOM, no currency column (the sign stands in the header), and whole amounts without decimals: 1.250 is 1250.00 here, because the file writes decimals with a comma. The decimal sign belongs to the file, not to the single cell. The name stands in one of two columns, depending on the direction: with one column chosen, incoming money has to have the payer's name.",
+    "mapping": {
+      "date": "Buchungsdatum",
+      "amount": "Betrag (€)",
+      "name": "Zahlungspflichtige*r",
+      "account": "IBAN",
+      "text": "Verwendungszweck"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "EUR",
+        "name": "Müller & Söhne GmbH",
+        "account": "DE89370400440532013000",
+        "text_contains": ["RE-2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-29.50",
+        "currency": "EUR",
+        "name": null,
+        "account": "DE44500105175407324931",
+        "text_contains": ["Hosting"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-16",
+        "amount": "1034.25",
+        "currency": "EUR",
+        "name": "Tischlerei Yıldız",
+        "account": "DE75512108001245126199",
+        "text_contains": ["RE-2026-0039"],
+        "bank_id": null
+      }
+    ]
+  },
+  "uk-lloyds.csv": {
+    "note": "One column for money out and one for money in, both without a sign. Day before month: only the last row (18) proves it. No currency anywhere, so the business currency is offered. The account number is the own one, not the customer's.",
+    "mapping": {
+      "date": "Transaction Date",
+      "out": "Debit Amount",
+      "in": "Credit Amount",
+      "text": "Transaction Description"
+    },
+    "currency_from": "asked",
+    "lines": [
+      {
+        "date": "2026-12-03",
+        "amount": "360.00",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["HARBOUR & CO INV-2087"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-02",
+        "amount": "-12.99",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["PHONE LTD"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-11-18",
+        "amount": "1040.00",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["SMITH, J"],
+        "bank_id": null
+      }
+    ]
+  },
+  "us-chase.csv": {
+    "note": "Month before day. Every row has one field more than the header (a comma at its end). The balance can be a blank.",
+    "mapping": {
+      "date": "Posting Date",
+      "amount": "Amount",
+      "text": "Description"
+    },
+    "currency_from": "asked",
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "USD",
+        "name": null,
+        "account": null,
+        "text_contains": ["INV-1042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-11",
+        "amount": "480.50",
+        "currency": "USD",
+        "name": null,
+        "account": null,
+        "text_contains": ["REMOTE ONLINE DEPOSIT"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-04",
+        "amount": "-29.00",
+        "currency": "USD",
+        "name": null,
+        "account": null,
+        "text_contains": ["ACME HOSTING"],
+        "bank_id": null
+      }
+    ]
+  },
+  "eu-n26.csv": {
+    "note": "Dates as in ISO 8601, a point as the decimal sign, one decimal for whole amounts. The currency is in the header of the amount. Original Amount and Original Currency are the card payment abroad, not the amount on the account.",
+    "mapping": {
+      "date": "Booking Date",
+      "amount": "Amount (EUR)",
+      "name": "Partner Name",
+      "account": "Partner Iban",
+      "text": "Payment Reference"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "EUR",
+        "name": "Müller & Söhne GmbH",
+        "account": "DE89370400440532013000",
+        "text_contains": ["RE-2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-46.31",
+        "currency": "EUR",
+        "name": "US Software Inc.",
+        "account": null,
+        "text_contains": [],
+        "bank_id": null
+      }
+    ]
+  },
+  "fr-debit-credit.csv": {
+    "note": "Windows-1252 with a no-break space as thousands separator, a line break inside a quoted text, and rows above the header. The header cell for money in has the currency in words.",
+    "mapping": {
+      "date": "Date",
+      "out": "Débit euros",
+      "in": "Crédit euros",
+      "text": "Libellé"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["VIREMENT EN VOTRE FAVEUR", "F-2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-29.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["HEBERGEUR SAS"],
+        "bank_id": null
+      }
+    ]
+  },
+  "ch-postfinance.csv": {
+    "note": "An apostrophe as thousands separator, money out has a minus although it has a column of its own (so it must not become positive), and words below the last line, which are no lines of the statement.",
+    "mapping": {
+      "date": "Datum",
+      "in": "Gutschrift in CHF",
+      "out": "Lastschrift in CHF",
+      "text": "Avisierungstext"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "CHF",
+        "name": null,
+        "account": null,
+        "text_contains": ["RECHNUNG 1042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-29.00",
+        "currency": "CHF",
+        "name": null,
+        "account": null,
+        "text_contains": ["HOSTER"],
+        "bank_id": null
+      }
+    ]
+  },
+  "tr-1254.csv": {
+    "note": "Windows-1254. Read as 1252 it has no error, only wrong letters (ÞAHÝN instead of ŞAHİN), so nothing notices it by itself: let the user choose the character set, and propose 1254 when the language of the app or the country of the business is Turkish. The slip number (Dekont No) is unique.",
+    "mapping": {
+      "date": "Tarih",
+      "amount": "Tutar",
+      "text": "Açıklama"
+    },
+    "currency_from": "asked",
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "15000.00",
+        "currency": "TRY",
+        "name": null,
+        "account": null,
+        "text_contains": ["ŞAHİN İNŞAAT", "2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "2400.50",
+        "currency": "TRY",
+        "name": null,
+        "account": null,
+        "text_contains": ["Ayşe Yıldız"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-16",
+        "amount": "-49.90",
+        "currency": "TRY",
+        "name": null,
+        "account": null,
+        "text_contains": ["ÜCRETİ"],
+        "bank_id": null
+      }
+    ]
+  },
+  "ambiguous-dates.csv": {
+    "note": "Every date can be day or month first. The screen has to ask, or to show its choice clearly before anything is read. 1,250.00 proves the decimal point.",
+    "mapping": {
+      "date": "Date",
+      "amount": "Amount",
+      "text": "Description"
+    },
+    "ask": "date order",
+    "currency_from": "asked",
+    "lines": []
+  },
+  "uk-no-header.csv": {
+    "note": "HSBC UK writes no header row. Good: the columns are chosen by their first values. Also good: a clear message that the header is missing. Bad: the first payment is taken for the header and disappears without a word.",
+    "mapping": {
+      "date": 1,
+      "text": 2,
+      "amount": 3
+    },
+    "currency_from": "asked",
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1360.00",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["INV-2087"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-12.99",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["PHONE"],
+        "bank_id": null
+      }
+    ]
+  },
+  "twins-monday.csv": {
+    "note": "Two equal payments on one day are two.",
+    "lines": [
+      {
+        "date": "2026-12-14",
+        "amount": "50.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["Kursgebühr"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-14",
+        "amount": "50.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["Kursgebühr"],
+        "bank_id": null
+      }
+    ]
+  },
+  "twins-week.csv": {
+    "note": "After twins-monday.csv: this file adds two lines (the 16th, and a third one on the 14th). The two known ones are not added again.",
+    "adds_after": {
+      "twins-monday.csv": 2
+    },
+    "lines": [
+      {
+        "date": "2026-12-16",
+        "amount": "50.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["Kursgebühr"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-14",
+        "amount": "50.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["Kursgebühr"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-14",
+        "amount": "50.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["Kursgebühr"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-14",
+        "amount": "50.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["Kursgebühr"],
+        "bank_id": null
+      }
+    ]
+  },
+  "not-a-statement.csv": {
+    "note": "What a browser saves when the bank has logged somebody out. A clear message, no empty mapping.",
+    "error": true,
+    "lines": []
+  }
+}
