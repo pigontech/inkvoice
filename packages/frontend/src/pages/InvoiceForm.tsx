@@ -17,6 +17,7 @@ import {
   useFormShortcuts,
   useLeaveForm,
   useLineItems,
+  useOwnForm,
   usePreviousLines,
 } from "@/components/invoice-form/hooks";
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
@@ -83,7 +84,13 @@ interface Props {
   onSave: (id: string) => void;
 }
 
-export default function InvoiceForm({ onSave }: Props) {
+export default function InvoiceFormPage(props: Props) {
+  const { id } = useParams();
+  const { key, onCreated } = useOwnForm(id);
+  return <InvoiceForm key={key} onCreated={onCreated} {...props} />;
+}
+
+function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) => void }) {
   const { id } = useParams();
   const isEdit = !!id && id !== "new";
   const navigate = useNavigate();
@@ -486,6 +493,7 @@ export default function InvoiceForm({ onSave }: Props) {
         savedRef.current = sent;
         createdIdRef.current = created.id;
         setCreatedId(created.id);
+        onCreated(created.id);
         markRowHighlight("invoice", created.id);
         if (switchUrl) navigate(`/invoices/${created.id}/edit`, { replace: true });
         return created;
@@ -497,7 +505,7 @@ export default function InvoiceForm({ onSave }: Props) {
         createRef.current = null;
       }
     },
-    [buildPayload, navigate, form, items],
+    [buildPayload, navigate, onCreated, form, items],
   );
 
   // Whether the autosave still has something to save.

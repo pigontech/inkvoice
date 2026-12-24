@@ -282,6 +282,26 @@ export function useFieldsFromCustomer(
   }, [isNew, fields, customer]);
 }
 
+/**
+ * Which form an address shows. Another invoice or quote gets a form of its own:
+ * in the one before, it would be saved over what that one holds. Only the draft
+ * a new form made stays in it. `key` belongs on the form, and the form tells
+ * `onCreated` which draft it made.
+ */
+export function useOwnForm(id: string | undefined) {
+  const [shown, setShown] = useState({ id, key: 0 });
+  const madeRef = useRef<string | null>(null);
+  if (shown.id !== id) {
+    const same = !!id && id === madeRef.current;
+    if (!same) madeRef.current = null;
+    setShown({ id, key: same ? shown.key : shown.key + 1 });
+  }
+  const onCreated = useCallback((made: string) => {
+    madeRef.current = made;
+  }, []);
+  return { key: shown.key, onCreated };
+}
+
 interface FormState<F> {
   form: F;
   items: LineItem[];

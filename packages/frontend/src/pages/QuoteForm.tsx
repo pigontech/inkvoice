@@ -16,6 +16,7 @@ import {
   useFormShortcuts,
   useLeaveForm,
   useLineItems,
+  useOwnForm,
   usePreviousLines,
 } from "@/components/invoice-form/hooks";
 import { InvoicePreviewPanel } from "@/components/invoice-form/InvoicePreviewPanel";
@@ -94,10 +95,16 @@ export default function QuoteFormPage() {
   const asked: QuoteKind = params.get("kind") === "proforma" ? "proforma" : "quote";
   const [started, setStarted] = useState(asked);
   if (!id && started !== asked) setStarted(asked);
-  return <QuoteForm key={started} startKind={started} />;
+  const { key, onCreated } = useOwnForm(id);
+  return <QuoteForm key={`${started} ${key}`} startKind={started} onCreated={onCreated} />;
 }
 
-function QuoteForm({ startKind }: { startKind: QuoteKind }) {
+interface Props {
+  startKind: QuoteKind;
+  onCreated: (id: string) => void;
+}
+
+function QuoteForm({ startKind, onCreated }: Props) {
   const [kind, setKind] = useState(startKind);
   const { id } = useParams();
   const isEdit = !!id;
@@ -492,6 +499,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
         savedRef.current = sent;
         createdIdRef.current = created.id;
         setCreatedId(created.id);
+        onCreated(created.id);
         markRowHighlight("quote", created.id);
         if (switchUrl) navigate(quoteFormPath(kind, created.id), { replace: true });
         return created;
@@ -503,7 +511,7 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
         createRef.current = null;
       }
     },
-    [buildPayload, navigate, kind, form, items],
+    [buildPayload, navigate, onCreated, kind, form, items],
   );
 
   // Whether the autosave still has something to save.
