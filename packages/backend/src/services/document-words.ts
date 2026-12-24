@@ -42,6 +42,8 @@ interface DocumentWords {
   tax_number: string;
   /** The tax a new installation comes with, which is called "No Tax". */
   no_tax: string;
+  /** In front of the temporary number of a draft. */
+  draft: string;
   /** A custom field with a tick. */
   yes: string;
   /** Under an item of a quote that the customer can take or leave, and what they did. */
@@ -124,6 +126,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Phone",
     tax_number: "Tax number",
     no_tax: "No Tax",
+    draft: "DRAFT",
     yes: "Yes",
     option: "Optional",
     option_chosen: "Optional, chosen",
@@ -205,6 +208,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Telefon",
     tax_number: "Vergi numarası",
     no_tax: "Vergi yok",
+    draft: "TASLAK",
     yes: "Evet",
     option: "İsteğe bağlı",
     option_chosen: "İsteğe bağlı, seçildi",
@@ -284,6 +288,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Telefon",
     tax_number: "Steuernr.",
     no_tax: "Ohne Steuer",
+    draft: "ENTWURF",
     yes: "Ja",
     option: "Optional",
     option_chosen: "Optional, gewählt",
@@ -367,6 +372,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Teléfono",
     tax_number: "Número fiscal",
     no_tax: "Sin impuestos",
+    draft: "BORRADOR",
     yes: "Sí",
     option: "Opcional",
     option_chosen: "Opcional, elegido",
@@ -451,6 +457,7 @@ export const DOCUMENT_WORDS: Record<DocumentLanguage, DocumentWords> = {
     phone: "Téléphone",
     tax_number: "Numéro fiscal",
     no_tax: "Sans taxe",
+    draft: "BROUILLON",
     yes: "Oui",
     option: "En option",
     option_chosen: "En option, retenu",
@@ -639,6 +646,7 @@ export function documentTexts(document: {
     dated,
     until,
     no_tax,
+    draft,
     yes,
     option,
     option_chosen,
@@ -680,6 +688,7 @@ export function documentTexts(document: {
           ? NOT_AN_E_DOCUMENT
           : "",
     },
+    draft,
     yes,
     option,
     option_chosen,

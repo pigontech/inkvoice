@@ -582,7 +582,10 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     : items;
 
   return {
-    invoice_number: invoice.invoice_number,
+    // A draft's number is one of the app, so it is in the language of the document.
+    invoice_number: isDraftNumber(invoice.invoice_number)
+      ? invoice.invoice_number.replace("DRAFT", texts.draft)
+      : invoice.invoice_number,
     issue_date: formatDateStr(invoice.issue_date, dateFormat, localeOverride),
     due_date: invoice.due_date ? formatDateStr(invoice.due_date, dateFormat, localeOverride) : null,
     // Date of supply (Leistungsdatum): a single date and/or a period.

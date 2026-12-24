@@ -236,6 +236,14 @@ describe("the language of a document", () => {
     expect(language(invoice(customer().id, "Swiss"))).toBe("en");
   });
 
+  test("is also that of a draft's number", () => {
+    const { id } = customer("fr-FR");
+    const draft = createInvoice({ customer_id: id, issue_date: "2026-12-01", items: [] });
+    const { invoice_number } = buildInvoiceContext(draft.id)!;
+    expect(invoice_number).toBe(draft.invoice_number.replace("DRAFT-", "BROUILLON-"));
+    expect(invoice_number).toStartWith("BROUILLON-");
+  });
+
   test("stays the one it went out in", () => {
     const { id } = customer("de-DE");
     const draft = invoice(id, "Swiss");
