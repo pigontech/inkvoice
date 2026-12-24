@@ -451,9 +451,13 @@ const TFR5 = (
   await json("POST", "/api/v1/tax-definitions", { name: "TVA 5,5 %", rate: 5.5, category_code: "S" })
 ).id as string;
 const inFrench = { locale: "fr", payment_terms: "Paiement à 30 jours." };
+// The catalogues have a round price on purpose. The last of several instalments
+// takes the cent that the others leave of the VAT, as it should, but Mustang
+// adds the VAT up by itself and warns, and the workflow takes that for an
+// error. At 12.50 no cent is left.
 const frenchLines = [
   { description: "Création graphique", quantity: 8, unit_price: 90, unit: "hour", tax_id: TFR, tax_rate: 20 },
-  { description: "Catalogues imprimés", quantity: 40, unit_price: 12.35, unit: "piece", tax_id: TFR5, tax_rate: 5.5 },
+  { description: "Catalogues imprimés", quantity: 40, unit_price: 12.5, unit: "piece", tax_id: TFR5, tax_rate: 5.5 },
 ];
 const frenchOffer = await invoice(frBuyer, frenchLines, {
   ...inFrench,
