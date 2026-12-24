@@ -20,6 +20,7 @@ import type { CustomFieldValues } from "../types/custom-field";
 import type { Customer } from "../types/customer";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
+import { currencyFor } from "../utils/currency-code";
 import { todayIso } from "../utils/date";
 import { isAddressList, MAX_EXTRA_EMAILS } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
@@ -219,6 +220,7 @@ const tagListSchema = z.object({
 customers.post("/", requirePermission("customers", "create"), async (c) => {
   const body = await c.req.json();
   const parsed = customerSchema.parse(body);
+  parsed.currency = currencyFor("customers", parsed.currency);
   const customer = customerService.createCustomer(parsed);
   logActivity({
     user_id: c.get("userId"),
@@ -238,6 +240,7 @@ customers.post("/", requirePermission("customers", "create"), async (c) => {
 customers.put("/:id", requirePermission("customers", "update"), async (c) => {
   const body = await c.req.json();
   const parsed = customerSchema.parse(body);
+  parsed.currency = currencyFor("customers", parsed.currency, c.req.param("id"));
   const customer = customerService.updateCustomer(c.req.param("id"), parsed);
   if (!customer) {
     return c.json({ success: false, error: "Customer not found" }, 404);

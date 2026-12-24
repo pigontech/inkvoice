@@ -22,6 +22,7 @@ import {
   quotePublicUrl,
 } from "../services/quote-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
+import { currencyFor } from "../utils/currency-code";
 import { readBcc, readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { lineSchema } from "../utils/line-schema";
@@ -127,6 +128,7 @@ const tagListSchema = z.object({
 quotes.post("/", requirePermission("invoices", "create"), async (c) => {
   const body = await c.req.json();
   const parsed = quoteSchema.parse(body);
+  parsed.currency = currencyFor("quotes", parsed.currency);
   const quote = quoteService.createQuote(parsed);
   logQuoteActivity(c, "created", quote);
   return c.json({ success: true, data: quote }, 201);
@@ -143,6 +145,7 @@ quotes.get("/:id", requirePermission("invoices", "read"), (c) => {
 quotes.put("/:id", requirePermission("invoices", "update"), async (c) => {
   const body = await c.req.json();
   const parsed = quoteSchema.parse(body);
+  parsed.currency = currencyFor("quotes", parsed.currency, c.req.param("id"));
   const quote = quoteService.updateQuote(c.req.param("id"), parsed);
   if (!quote) {
     return c.json({ success: false, error: "Quote not found or not editable" }, 404);

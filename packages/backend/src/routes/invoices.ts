@@ -70,6 +70,7 @@ import type { Invoice, InvoiceWithItems } from "../types/invoice";
 import { inBackground } from "../utils/background";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { csvText, parseCsv } from "../utils/csv-parser";
+import { currencyFor } from "../utils/currency-code";
 import { todayIso } from "../utils/date";
 import { isAddressList, MAX_EXTRA_EMAILS, readBcc, readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
@@ -691,6 +692,7 @@ const tagListSchema = z.object({
 invoices.post("/", requirePermission("invoices", "create"), async (c) => {
   const body = await c.req.json();
   const parsed = invoiceSchema.parse(body);
+  parsed.currency = currencyFor("invoices", parsed.currency);
   const invoice = invoiceService.createInvoice(parsed);
   logInvoiceActivity(c, "created", invoice);
   tellWebhooks("invoice.created", [invoice]);
@@ -720,6 +722,7 @@ invoices.put("/:id", requirePermission("invoices", "update"), async (c) => {
   );
   const body = await c.req.json();
   const parsed = invoiceSchema.parse(body);
+  parsed.currency = currencyFor("invoices", parsed.currency, id);
   const invoice = invoiceService.updateInvoice(id, parsed);
   if (!invoice) {
     return c.json({ success: false, error: "Invoice not found or not editable" }, 404);

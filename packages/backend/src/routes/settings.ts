@@ -33,6 +33,7 @@ import {
   setDefaultTaxDefinition,
 } from "../services/tax.service";
 import { getUpdateCheck } from "../services/update-check.service";
+import { checkedCurrency } from "../utils/currency-code";
 import { readBcc } from "../utils/email-address";
 import { getEnv } from "../utils/env";
 import { isSepaIban, isValidBic, normalizeBic, normalizeIban } from "../utils/epc-qr";
@@ -440,6 +441,10 @@ settings.put("/", async (c) => {
     const error = nextSequenceError(kind, Number(value), pattern);
     if (error) return c.json({ success: false, error: `Setting "${key}" ${error}` }, 400);
     nextSequences.push({ kind, next: Number(value), pattern });
+  }
+
+  for (const key of ["currency", "base_currency"]) {
+    if (filtered[key]) filtered[key] = checkedCurrency(filtered[key], current[key]);
   }
 
   // Every invoice and expense keeps its rate to the reporting currency, so a

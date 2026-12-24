@@ -6,6 +6,7 @@ import { logActivity } from "../services/activity.service";
 import * as expenseService from "../services/expense.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { parseCsv } from "../utils/csv-parser";
+import { currencyFor } from "../utils/currency-code";
 import { todayIso } from "../utils/date";
 import {
   MAX_UPLOAD_BYTES,
@@ -244,6 +245,7 @@ const expenseSchema = z
 expenses.post("/", requirePermission("expenses", "create"), async (c) => {
   const body = await c.req.json();
   const parsed = expenseSchema.parse(body);
+  parsed.currency = currencyFor("expenses", parsed.currency);
   const expense = expenseService.createExpense(parsed);
   logActivity({
     user_id: c.get("userId"),
@@ -259,6 +261,7 @@ expenses.post("/", requirePermission("expenses", "create"), async (c) => {
 expenses.put("/:id", requirePermission("expenses", "update"), async (c) => {
   const body = await c.req.json();
   const parsed = expenseSchema.parse(body);
+  parsed.currency = currencyFor("expenses", parsed.currency, c.req.param("id"));
   const expense = expenseService.updateExpense(c.req.param("id"), parsed);
   if (!expense) {
     return c.json({ success: false, error: "Expense not found" }, 404);

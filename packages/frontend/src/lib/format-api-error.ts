@@ -54,6 +54,8 @@ export function formatApiError(err: unknown, t: TFunction): string {
       case "QUOTE_OPTION_UNKNOWN":
       case "QUOTE_CHANGED":
         return t("quotes.option_changed");
+      case "UNKNOWN_CURRENCY":
+        return t("common.error_unknown_currency", err.data as { currency: string });
       case "IN_TRASH":
         return t("common.error_in_trash");
       case "PAYLOAD_TOO_LARGE":

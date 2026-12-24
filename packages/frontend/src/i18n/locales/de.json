@@ -52,6 +52,7 @@
     "error_demo_account_locked": "Dies ist das gemeinsame Demo-Konto. Benutzername, Passwort und Status sind gesperrt, damit sich auch die nächsten Besucher anmelden können, und das Konto kann nicht gelöscht werden.",
     "error_demo_uploads": "In der Demo können Sie keine Dateien hochladen, weil alle anderen Besucher sie sehen würden.",
     "error_in_trash": "Dieses Dokument liegt im Papierkorb und kann nicht geändert werden.",
+    "error_unknown_currency": "Die Währung „{{currency}}“ gibt es nicht. Wählen Sie eine aus der Liste.",
     "page_not_found": "Seite nicht gefunden",
     "go_to_dashboard": "Zum Dashboard",
     "error_request_too_large": "Die Anfrage ist zu groß. Versuchen Sie eine kleinere Datei oder weniger Einträge.",

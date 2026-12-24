@@ -222,3 +222,39 @@ describe("saving without a currency keeps the stored one", () => {
     expect((await call("PUT", `/expenses/${id}`, expense())).exchange_rate).toBe(1.1);
   });
 });
+
+describe("a currency that doesn't exist", () => {
+  const settings = () => call("GET", "/settings");
+  const records: [string, () => Promise<{ id: string }>, () => object][] = [
+    ["invoices", () => call("POST", "/invoices", document(plain)), () => document(plain)],
+    ["quotes", () => call("POST", "/quotes", document(plain)), () => document(plain)],
+    ["expenses", () => call("POST", "/expenses", expense()), () => expense()],
+    ["customers", () => call("POST", "/customers", { name: "New" }), () => ({ name: "New" })],
+  ];
+
+  test.each(
+    records,
+  )("is refused for %s, but one that has it can be saved", async (table, create, body) => {
+    const refused = `"code":"UNKNOWN_CURRENCY"`;
+    await expect(call("POST", `/${table}`, { ...body(), currency: "EU" })).rejects.toThrow(refused);
+    const { id } = await create();
+    const save = (currency?: string) => call("PUT", `/${table}/${id}`, { ...body(), currency });
+    await expect(save("QQQ")).rejects.toThrow(refused);
+    expect((await save("chf")).currency).toBe("CHF");
+
+    getDb().run(`UPDATE ${table} SET currency = 'EU' WHERE id = ?`, [id]);
+    expect((await save("EU")).currency).toBe("EU");
+    await expect(save("QQQ")).rejects.toThrow(refused);
+    expect((await save("GBP")).currency).toBe("GBP");
+  });
+
+  test("is refused in Settings, unless it was there", async () => {
+    const before = (await settings()).currency;
+    await expect(call("PUT", "/settings", { currency: "EU" })).rejects.toThrow("Unknown currency");
+    expect((await settings()).currency).toBe(before);
+    getDb().run("UPDATE settings SET value = 'EU' WHERE key = 'currency'");
+    await call("PUT", "/settings", { currency: "EU", company_name: "Old one" });
+    expect((await settings()).company_name).toBe("Old one");
+    getDb().run("UPDATE settings SET value = ? WHERE key = 'currency'", [before]);
+  });
+});
