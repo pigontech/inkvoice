@@ -974,6 +974,7 @@
     "failed_preview": "No se pudo cargar la vista previa",
     "failed_print": "No se pudo cargar el presupuesto para imprimir",
     "status_draft": "Borrador",
+    "status_published": "Publicado",
     "status_sent": "Enviado",
     "status_accepted": "Aceptado",
     "status_rejected": "Rechazado",

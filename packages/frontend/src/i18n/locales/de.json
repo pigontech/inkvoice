@@ -974,6 +974,7 @@
     "failed_preview": "Vorschau konnte nicht geladen werden",
     "failed_print": "Angebot konnte nicht zum Drucken geladen werden",
     "status_draft": "Entwurf",
+    "status_published": "Veröffentlicht",
     "status_sent": "Versendet",
     "status_accepted": "Angenommen",
     "status_rejected": "Abgelehnt",

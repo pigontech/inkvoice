@@ -974,6 +974,7 @@
     "failed_preview": "Önizleme yüklenemedi",
     "failed_print": "Yazdırma için teklif yüklenemedi",
     "status_draft": "Taslak",
+    "status_published": "Yayında",
     "status_sent": "Gönderildi",
     "status_accepted": "Kabul edildi",
     "status_rejected": "Reddedildi",

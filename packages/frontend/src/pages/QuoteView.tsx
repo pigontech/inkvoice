@@ -32,6 +32,7 @@ import { LinesTable } from "@/components/invoices/LinesTable";
 import { SendInvoiceDialog } from "@/components/invoices/SendInvoiceDialog";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { OptionList, type QuoteOption } from "@/components/quotes/OptionList";
+import { QuoteStatusBadge } from "@/components/quotes/QuoteStatus";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CustomFieldRows } from "@/components/shared/CustomFieldValues";
 import { RecordTags } from "@/components/shared/RecordTags";
@@ -395,9 +396,7 @@ export default function QuoteView() {
             <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
               {quote.quote_number}
             </h1>
-            <StatusBadge status={quote.status}>
-              {t(`quotes.status_${quote.status}` as any)}
-            </StatusBadge>
+            <QuoteStatusBadge quote={quote} />
             <span className="text-sm text-muted-foreground truncate">{quote.customer?.name}</span>
           </div>
 

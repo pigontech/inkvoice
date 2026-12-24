@@ -2,6 +2,7 @@ import { FileText, Plus, SearchX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, type QuoteCounts, type QuoteStatus } from "@/api/client";
+import { QuoteStatusBadge } from "@/components/quotes/QuoteStatus";
 import { DateRangeFilter, useDateRangeLabel } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FilterChip } from "@/components/shared/FilterChip";
@@ -13,7 +14,6 @@ import {
   SearchField,
 } from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
-import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TagsFilter } from "@/components/shared/TagsFilter";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -329,9 +329,7 @@ export default function Quotes() {
                   {formatCurrency(q.total, q.currency)}
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={q.status}>
-                    {t(`quotes.status_${q.status}` as any)}
-                  </StatusBadge>
+                  <QuoteStatusBadge quote={q} />
                 </TableCell>
               </TableRow>
             ))}

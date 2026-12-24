@@ -974,6 +974,7 @@
     "failed_preview": "Échec du chargement de l'aperçu",
     "failed_print": "Échec du chargement du devis pour impression",
     "status_draft": "Brouillon",
+    "status_published": "Publié",
     "status_sent": "Envoyé",
     "status_accepted": "Accepté",
     "status_rejected": "Refusé",

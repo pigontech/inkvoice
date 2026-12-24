@@ -974,6 +974,7 @@
     "failed_preview": "Failed to load preview",
     "failed_print": "Failed to load quote for printing",
     "status_draft": "Draft",
+    "status_published": "Published",
     "status_sent": "Sent",
     "status_accepted": "Accepted",
     "status_rejected": "Rejected",

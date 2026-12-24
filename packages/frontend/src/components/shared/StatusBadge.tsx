@@ -6,6 +6,7 @@ import {
   CircleAlert,
   CircleMinus,
   Contrast,
+  Globe,
   type LucideIcon,
   MessageCircleWarning,
   Pause,
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 const STATUS_ICONS: Record<string, LucideIcon> = {
   draft: Pencil,
   sent: Send,
+  published: Globe,
   paid: Check,
   partially_paid: Contrast,
   overdue: CircleAlert,

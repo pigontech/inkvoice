@@ -6,6 +6,7 @@ export function isInvoiceFormEditable(invoice: { status: string; type?: string |
 export const STATUS_COLORS: Record<string, string> = {
   draft: "border-dashed border-border-strong bg-transparent text-secondary-foreground",
   sent: "bg-info-soft text-info",
+  published: "bg-info-soft text-info",
   paid: "bg-success-soft text-success",
   partially_paid: "bg-warning-soft text-warning",
   overdue: "bg-destructive-soft text-destructive",
