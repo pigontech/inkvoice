@@ -12,6 +12,11 @@ function getLocaleForNumberFormat(numberFormat?: string): string {
   }
 }
 
+/** The locale `formatCurrency` writes a document's amounts in, for a page beside the document. */
+export function amountLocale(settings: Record<string, string>, localeOverride?: string): string {
+  return localeOverride || getLocaleForNumberFormat(settings.number_format);
+}
+
 // Documents predating the currency dropdown can carry a half-typed code like
 // "EU", which Intl rejects. Render the amount with the code appended rather
 // than throwing, and log it so the bad data is discoverable.

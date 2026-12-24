@@ -26,19 +26,14 @@ function writeU32(view: DataView, offset: number, value: number): void {
   view.setUint32(offset, value, true);
 }
 
-/**
- * Build a ZIP archive from the given entries. Stored mode only — fine for
- * mostly-text payloads where compression savings are marginal.
- */
-export function buildZip(entries: ZipEntry[]): Uint8Array {
-  const now = new Date();
-  const { date: dosDate, time: dosTime } = dosDateTime(now);
+/** The parts of a ZIP archive in their order, for one that is written entry by entry. */
+export class ZipParts {
+  private readonly directory: Uint8Array[] = [];
+  private offset = 0;
+  private readonly made = dosDateTime(new Date());
 
-  const localChunks: Uint8Array[] = [];
-  const centralChunks: Uint8Array[] = [];
-  let offset = 0;
-
-  for (const entry of entries) {
+  /** The bytes of the next entry. */
+  add(entry: ZipEntry): Uint8Array[] {
     const data = typeof entry.data === "string" ? enc.encode(entry.data) : entry.data;
     const nameBytes = enc.encode(entry.name);
     const crc = crc32(data) >>> 0;
@@ -50,16 +45,14 @@ export function buildZip(entries: ZipEntry[]): Uint8Array {
     writeU16(lfhView, 4, 20); // version needed
     writeU16(lfhView, 6, 0); // flags
     writeU16(lfhView, 8, 0); // compression: stored
-    writeU16(lfhView, 10, dosTime);
-    writeU16(lfhView, 12, dosDate);
+    writeU16(lfhView, 10, this.made.time);
+    writeU16(lfhView, 12, this.made.date);
     writeU32(lfhView, 14, crc);
     writeU32(lfhView, 18, data.length); // compressed size = uncompressed (stored)
     writeU32(lfhView, 22, data.length);
     writeU16(lfhView, 26, nameBytes.length);
     writeU16(lfhView, 28, 0); // extra field length
     lfh.set(nameBytes, 30);
-
-    localChunks.push(lfh, data);
 
     // Central directory header
     const cdh = new Uint8Array(46 + nameBytes.length);
@@ -69,8 +62,8 @@ export function buildZip(entries: ZipEntry[]): Uint8Array {
     writeU16(cdhView, 6, 20); // version needed
     writeU16(cdhView, 8, 0); // flags
     writeU16(cdhView, 10, 0); // compression
-    writeU16(cdhView, 12, dosTime);
-    writeU16(cdhView, 14, dosDate);
+    writeU16(cdhView, 12, this.made.time);
+    writeU16(cdhView, 14, this.made.date);
     writeU32(cdhView, 16, crc);
     writeU32(cdhView, 20, data.length);
     writeU32(cdhView, 24, data.length);
@@ -80,41 +73,47 @@ export function buildZip(entries: ZipEntry[]): Uint8Array {
     writeU16(cdhView, 34, 0); // disk number
     writeU16(cdhView, 36, 0); // internal attrs
     writeU32(cdhView, 38, 0); // external attrs
-    writeU32(cdhView, 42, offset); // local header offset
+    writeU32(cdhView, 42, this.offset); // local header offset
     cdh.set(nameBytes, 46);
 
-    centralChunks.push(cdh);
-
-    offset += lfh.length + data.length;
+    this.directory.push(cdh);
+    this.offset += lfh.length + data.length;
+    return [lfh, data];
   }
 
-  const centralStart = offset;
-  let centralSize = 0;
-  for (const c of centralChunks) centralSize += c.length;
+  /** What comes after the last entry: the directory and its end. */
+  end(): Uint8Array {
+    const size = this.directory.reduce((sum, header) => sum + header.length, 0);
+    const eocd = new Uint8Array(22);
+    const eocdView = new DataView(eocd.buffer);
+    writeU32(eocdView, 0, 0x06054b50);
+    writeU16(eocdView, 4, 0); // disk number
+    writeU16(eocdView, 6, 0); // disk where CD starts
+    writeU16(eocdView, 8, this.directory.length);
+    writeU16(eocdView, 10, this.directory.length);
+    writeU32(eocdView, 12, size);
+    writeU32(eocdView, 16, this.offset);
+    writeU16(eocdView, 20, 0); // comment length
+    return concat([...this.directory, eocd]);
+  }
+}
 
-  // End of central directory
-  const eocd = new Uint8Array(22);
-  const eocdView = new DataView(eocd.buffer);
-  writeU32(eocdView, 0, 0x06054b50);
-  writeU16(eocdView, 4, 0); // disk number
-  writeU16(eocdView, 6, 0); // disk where CD starts
-  writeU16(eocdView, 8, entries.length);
-  writeU16(eocdView, 10, entries.length);
-  writeU32(eocdView, 12, centralSize);
-  writeU32(eocdView, 16, centralStart);
-  writeU16(eocdView, 20, 0); // comment length
-
-  const totalSize = centralStart + centralSize + eocd.length;
-  const out = new Uint8Array(totalSize);
+function concat(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let pos = 0;
-  for (const chunk of localChunks) {
-    out.set(chunk, pos);
-    pos += chunk.length;
+  for (const part of parts) {
+    out.set(part, pos);
+    pos += part.length;
   }
-  for (const chunk of centralChunks) {
-    out.set(chunk, pos);
-    pos += chunk.length;
-  }
-  out.set(eocd, pos);
   return out;
+}
+
+/**
+ * Build a ZIP archive from the given entries. Stored mode only, fine for
+ * mostly-text payloads where compression savings are marginal.
+ */
+export function buildZip(entries: ZipEntry[]): Uint8Array {
+  const zip = new ZipParts();
+  const parts = entries.flatMap((entry) => zip.add(entry));
+  return concat([...parts, zip.end()]);
 }

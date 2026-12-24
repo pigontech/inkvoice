@@ -34,6 +34,7 @@ import {
 } from "./invoice.service";
 import { documentTaxSummary, withLineTaxes } from "./line-taxes";
 import { currentInvoices, onCurrentInvoice } from "./merged-drafts";
+import { openedByPortalLink } from "./portal.service";
 import {
   chooseOptions,
   isOpenQuote,
@@ -1100,16 +1101,13 @@ function customerName(customerId: string): string | null {
 
 /** The published quote behind a share link. One that is over is marked as expired first. */
 export function getQuoteByShareToken(shareToken: string): QuoteWithItems | null {
-  const db = getDb();
   autoExpireQuotes();
-  const quote = db
+  const inPortal = openedByPortalLink("quote", shareToken);
+  const quote = getDb()
     .query(
-      "SELECT id, status, is_published FROM quotes WHERE share_token = ? AND deleted_at IS NULL",
+      `SELECT id FROM quotes WHERE deleted_at IS NULL
+         AND ((id = $id AND status != 'draft') OR (share_token = $token AND is_published = 1))`,
     )
-    .get(shareToken) as { id: string; status: string; is_published: number } | null;
-
-  if (!quote) return null;
-  if (!quote.is_published) return null;
-
-  return getQuote(quote.id);
+    .get({ $id: inPortal, $token: shareToken }) as { id: string } | null;
+  return quote && getQuote(quote.id);
 }

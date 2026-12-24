@@ -305,8 +305,25 @@ describe("schema migration runner", () => {
     ).toThrow();
   });
 
+  test("version 69 finds the invoices whose public link was taken back", () => {
+    const old = schemaAtVersion(68);
+    old.exec(`
+      INSERT INTO customers (id, name) VALUES ('c', 'C');
+      INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date, share_token, is_published)
+      VALUES ('open', '1', 'c', 'sent', '2026-01-01', 'a', 1), ('back', '2', 'c', 'paid', '2026-01-01', 'b', 0),
+             ('never', '3', 'c', 'sent', '2026-01-01', NULL, 0), ('draft', '4', 'c', 'draft', '2026-01-01', 'd', 0);
+      CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+        applied_at TEXT NOT NULL DEFAULT (datetime('now')));
+      INSERT INTO schema_migrations (version, name) VALUES (68, 'x');
+    `);
+    runWith(old, () => runMigrations());
+    expect(old.query("SELECT id FROM invoices WHERE unpublished_at IS NOT NULL").all()).toEqual([
+      { id: "back" },
+    ]);
+  });
+
   test("migrations reach the latest version", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(68);
+    expect(LATEST_MIGRATION_VERSION).toBe(69);
   });
 
   test("webhooks from before version 65 get a secret, and their deliveries are over", () => {

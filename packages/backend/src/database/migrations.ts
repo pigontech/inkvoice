@@ -2009,6 +2009,22 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "invoices", "refund_method", "TEXT");
     },
   },
+  {
+    version: 69,
+    name: "invoice_link_taken_back",
+    up: (db) => {
+      // When the business took the public link back. The customer portal opens
+      // an invoice that never had one, but not one that was taken back. An
+      // issued one that has a token and no link counts as such: that it only
+      // got the token in the send dialog is the rarer case.
+      addColumnIfMissing(db, "invoices", "unpublished_at", "TEXT");
+      db.run(
+        `UPDATE invoices SET unpublished_at = COALESCE(updated_at, datetime('now'))
+         WHERE unpublished_at IS NULL AND share_token IS NOT NULL AND is_published = 0
+           AND status NOT IN ('draft', 'voided')`,
+      );
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

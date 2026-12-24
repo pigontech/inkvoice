@@ -172,9 +172,10 @@ describe("what the portal shows of an invoice", () => {
     expect(invoices.map((i: any) => i.type)).toEqual(["credit_note", "invoice", "invoice"]);
   });
 
-  test("the public link, only while it works", async () => {
+  test("its public link while that works, else a link for this portal alone", async () => {
     // Marked as sent by hand: nobody has shared it yet.
-    expect((await listed(invoiceId)).share_token).toBeNull();
+    const own = (await listed(invoiceId)).share_token;
+    expect(own).toStartWith(`${invoiceId}.`);
 
     await authed(`/api/v1/invoices/${invoiceId}/publish`, { method: "POST" });
     const { share_token } = await listed(invoiceId);
@@ -183,7 +184,9 @@ describe("what the portal shows of an invoice", () => {
 
     await authed(`/api/v1/invoices/${invoiceId}/unpublish`, { method: "POST" });
     expect((await app.request(link)).status).toBe(404);
+    // Taken back, it doesn't open here either.
     expect((await listed(invoiceId)).share_token).toBeNull();
+    expect((await app.request(`/api/v1/public/invoices/${own}`)).status).toBe(404);
 
     // A voided invoice stays in the list, without the link it had.
     await authed(`/api/v1/invoices/${invoiceId}/publish`, { method: "POST" });

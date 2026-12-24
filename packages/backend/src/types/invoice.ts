@@ -94,6 +94,8 @@ export interface Invoice {
   first_viewed_at: string | null;
   last_viewed_at: string | null;
   is_published: number;
+  /** When its public link was taken back; null while it has one or never had. */
+  unpublished_at: string | null;
   locale: string | null;
   /** The language it went out in, 'none' when that was before documents had one; null until then. */
   issued_locale: string | null;

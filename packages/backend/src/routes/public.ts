@@ -6,6 +6,7 @@ import { backupImportLimits } from "../services/backup-import.service";
 import { withoutCustomFields } from "../services/custom-fields.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
 import { toPay } from "../services/discount-offer";
+import { documentLocale } from "../services/document-words";
 import { refusalIssue } from "../services/einvoice-validator.service";
 import {
   documentPdfFileName,
@@ -28,6 +29,8 @@ import {
   listEnabledGatewayMeta,
 } from "../services/payment-gateways/registry";
 import { getProcessingPayment } from "../services/payment-processing.service";
+import { portalCustomer, portalLink, portalQuotes } from "../services/portal.service";
+import { documentsOf, downloadPeriods, YEAR_MAX, zipOf } from "../services/portal-download.service";
 import * as quoteService from "../services/quote.service";
 import { quoteAnswered } from "../services/quote-answer.service";
 import {
@@ -46,13 +49,14 @@ import {
   type Palette,
 } from "../services/settings.service";
 import { checkoutPaymentMethodTypes, isStripeConfigured } from "../services/stripe.service";
-import type { InvoiceStatus } from "../types/invoice";
+import type { InvoiceStatus, InvoiceWithItems } from "../types/invoice";
 import type { QuoteWithItems } from "../types/quote";
 import { companyAddressText } from "../utils/company-details";
-import { round2 } from "../utils/currency";
+import { amountLocale, round2 } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { statusForCustomer } from "../utils/invoice-status";
+import { keepOpen } from "../utils/keep-open";
 import { logger } from "../utils/logger";
 import { publicOrigin } from "../utils/public-origin";
 import { uploadResponse } from "../utils/uploaded-file";
@@ -189,6 +193,16 @@ export function setPortalOnlinePaymentChecker(fn: (() => boolean) | null): void 
   portalOnlinePaymentChecker = fn;
 }
 
+/** What the amounts beside a document are written in, so that they look like those on it. */
+const documentAmounts = (
+  document: InvoiceWithItems | QuoteWithItems,
+  settings: Record<string, string>,
+) =>
+  amountLocale(
+    settings,
+    documentLocale(document, document.customer?.language, settings).localeOverride,
+  );
+
 publicRoutes.get("/invoices/:shareToken", (c) => {
   const shareToken = c.req.param("shareToken");
   const invoice = invoiceService.getInvoiceByShareToken(shareToken);
@@ -227,6 +241,7 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
     custom_field_labels: _customFieldLabels,
     consolidation: _consolidation,
     merged_into: _mergedInto,
+    unpublished_at: _unpublishedAt,
     ...publicInvoice
   } = invoice;
 
@@ -241,6 +256,7 @@ publicRoutes.get("/invoices/:shareToken", (c) => {
         credited_amount: creditedAmount(invoice.id),
         credit_notes: publicCreditNotes(invoice.id),
       },
+      amount_locale: documentAmounts(invoice, settings),
       settings: {
         company_name: settings.company_name,
         company_email: settings.company_email,
@@ -375,6 +391,7 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
     success: true,
     data: {
       quote: { ...publicQuote, items: quote.items.map(withoutCustomFields) },
+      amount_locale: documentAmounts(quote, settings),
       options: quoteOptions(quote),
       version: quoteVersion(quote),
       settings: {
@@ -527,50 +544,21 @@ publicRoutes.get("/invoices/:shareToken/xml/:profileId", (c) => {
 const NO_OFFER = { reduced: null, until: null };
 
 publicRoutes.get("/portal/:token", (c) => {
-  const token = c.req.param("token");
-  const db = getDb();
-
-  // Look up portal token (table may be absent on older databases)
-  let portalToken: { customer_id: string } | null = null;
-  try {
-    portalToken = db
-      .query(
-        `SELECT customer_id FROM portal_tokens
-         WHERE token = ? AND (expires_at IS NULL OR expires_at > datetime('now'))`,
-      )
-      .get(token) as {
-      customer_id: string;
-    } | null;
-  } catch {
-    // Table doesn't exist in self-hosted mode
-    return c.json({ success: false, error: "Portal not available" }, 404);
-  }
-
-  if (!portalToken) {
-    return c.json({ success: false, error: "Portal link not found or expired" }, 404);
-  }
-
-  // Get customer record
-  const customer = db
-    .query("SELECT id, name, email FROM customers WHERE id = ?")
-    .get(portalToken.customer_id) as { id: string; name: string; email: string | null } | null;
-
-  if (!customer) {
-    return c.json({ success: false, error: "Customer not found" }, 404);
-  }
+  const customer = portalCustomer(c.req.param("token"));
+  if (!customer) return c.json({ success: false, error: "Portal link not found or expired" }, 404);
 
   // Get all non-draft, non-deleted invoices for this customer
-  const rows = db
+  const rows = getDb()
     .query(
       `SELECT i.id, i.type, i.invoice_number, i.status, i.total, i.amount_paid,
               ${OPEN_AMOUNT} AS open_amount, i.currency, i.issue_date, i.due_date,
-              i.is_published, i.share_token, i.discount_offer_until,
+              i.is_published, i.share_token, i.unpublished_at, i.discount_offer_until,
               (SELECT COUNT(*) FROM invoice_comments m WHERE m.invoice_id = i.id) AS message_count
        FROM invoices i
        WHERE i.customer_id = ? AND i.deleted_at IS NULL AND i.status != 'draft'
        ORDER BY i.issue_date DESC`,
     )
-    .all(portalToken.customer_id) as Array<{
+    .all(customer.id) as Array<{
     id: string;
     type: string;
     invoice_number: string;
@@ -583,20 +571,31 @@ publicRoutes.get("/portal/:token", (c) => {
     due_date: string | null;
     is_published: number;
     share_token: string | null;
+    unpublished_at: string | null;
     discount_offer_until: string | null;
     message_count: number;
   }>;
   const invoices = rows.map((row) => {
-    const { amount_paid, is_published, share_token, discount_offer_until, ...invoice } = row;
-    const linked = hasPublicLink({ status: invoice.status, is_published });
+    const {
+      amount_paid,
+      is_published,
+      share_token,
+      unpublished_at,
+      discount_offer_until,
+      ...invoice
+    } = row;
+    const opens = opensInPortal({ status: invoice.status, unpublished_at });
     const { reduced, until } = discount_offer_until ? toPay(invoice.id) : NO_OFFER;
     return {
       ...invoice,
       // What settles it until a day, while its early-payment discount runs.
       early_payment: until && { amount: reduced, until },
       status: statusForCustomer({ ...invoice, amount_paid }),
-      share_token: linked ? share_token : null,
-      files: linked ? listCustomerFiles(invoice.id) : [],
+      // Without a public link of its own it opens for this portal alone.
+      share_token: opens
+        ? (is_published && share_token) || portalLink(customer, "invoice", invoice.id)
+        : null,
+      files: opens ? listCustomerFiles(invoice.id) : [],
     };
   });
 
@@ -608,6 +607,8 @@ publicRoutes.get("/portal/:token", (c) => {
     stripeEnabled = false;
   }
 
+  quoteService.autoExpireQuotes();
+  const quotes = portalQuotes(customer);
   const settings = getAllSettings();
   return c.json({
     success: true,
@@ -615,7 +616,11 @@ publicRoutes.get("/portal/:token", (c) => {
       customer: { name: customer.name, email: customer.email },
       // Whose portal it is, as on the page of an invoice.
       settings: { company_name: settings.company_name, company_logo: settings.company_logo },
+      // Amounts are written as on the customer's documents.
+      amount_locale: amountLocale(settings, customer.language ?? undefined),
       invoices,
+      quotes,
+      downloads: downloadPeriods(customer.id),
       stripe_enabled: stripeEnabled,
       // A card is saved while paying, here or on the page of an invoice.
       save_card_offered:
@@ -624,31 +629,8 @@ publicRoutes.get("/portal/:token", (c) => {
   });
 });
 
-// Helper: resolve portal token → customer_id, or null.
-function resolvePortalCustomer(token: string): { id: string; name: string } | null {
-  const db = getDb();
-  let row: { customer_id: string } | null = null;
-  try {
-    row = db
-      .query(
-        `SELECT customer_id FROM portal_tokens
-         WHERE token = ? AND (expires_at IS NULL OR expires_at > datetime('now'))`,
-      )
-      .get(token) as {
-      customer_id: string;
-    } | null;
-  } catch {
-    return null;
-  }
-  if (!row) return null;
-  const customer = db
-    .query("SELECT id, name FROM customers WHERE id = ? AND portal_enabled = 1")
-    .get(row.customer_id) as { id: string; name: string } | null;
-  return customer ?? null;
-}
-
 publicRoutes.get("/portal/:token/payment-methods", (c) => {
-  const customer = resolvePortalCustomer(c.req.param("token"));
+  const customer = portalCustomer(c.req.param("token"));
   if (!customer) return c.json({ success: false, error: "Portal link not found or expired" }, 404);
 
   // Display metadata only. Gateway identifiers stay server-side, they are
@@ -668,7 +650,7 @@ publicRoutes.get("/portal/:token/payment-methods", (c) => {
 });
 
 publicRoutes.delete("/portal/:token/payment-methods/:id", async (c) => {
-  const customer = resolvePortalCustomer(c.req.param("token"));
+  const customer = portalCustomer(c.req.param("token"));
   if (!customer) return c.json({ success: false, error: "Portal link not found or expired" }, 404);
 
   const result = await deleteMethod(c.req.param("id"), customer.id);
@@ -680,53 +662,55 @@ publicRoutes.delete("/portal/:token/payment-methods/:id", async (c) => {
   return c.json({ success: true, data: { message: "Payment method removed" } });
 });
 
-publicRoutes.get("/portal/:token/invoices.zip", async (c) => {
-  const token = c.req.param("token");
-  const yearParam = c.req.query("year");
-  const year = yearParam ? parseInt(yearParam, 10) : new Date().getFullYear();
-  if (!Number.isFinite(year) || year < 2000 || year > 2200) {
+// A download can print up to a few hundred pages, so a customer gets a few of them.
+const portalZipLimit = bucketRateLimiter("portal-zip", 10, 600);
+
+publicRoutes.get("/portal/:token/invoices.zip", portalZipLimit, (c) => {
+  const year = Number(c.req.query("year") || new Date().getFullYear());
+  if (!Number.isInteger(year) || year < 2000 || year > 2200) {
     return c.json({ success: false, error: "Invalid year" }, 400);
   }
-
-  const customer = resolvePortalCustomer(token);
-  if (!customer) return c.json({ success: false, error: "Portal link not found or expired" }, 404);
-
-  const db = getDb();
-  const invoices = db
-    .query(
-      `SELECT id, invoice_number FROM invoices
-       WHERE customer_id = ? AND deleted_at IS NULL AND status != 'draft'
-         AND substr(issue_date, 1, 4) = ?
-       ORDER BY issue_date ASC`,
-    )
-    .all(customer.id, String(year)) as { id: string; invoice_number: string }[];
-
-  if (invoices.length === 0) {
-    return c.json({ success: false, error: "No invoices for this year" }, 404);
+  const quarter = c.req.query("quarter") ? Number(c.req.query("quarter")) : null;
+  if (quarter !== null && ![1, 2, 3, 4].includes(quarter)) {
+    return c.json({ success: false, error: "Invalid quarter" }, 400);
   }
 
-  const { renderInvoiceHtml } = await import("../services/pdf.service");
-  const { buildZip } = await import("../utils/zip");
-  const entries = invoices
-    .map((inv) => {
-      const html = renderInvoiceHtml(inv.id);
-      if (!html) return null;
-      const safe = inv.invoice_number.replace(/[^A-Za-z0-9._-]/g, "_");
-      return { name: `${safe}.html`, data: html };
-    })
-    .filter((e): e is { name: string; data: string } => e !== null);
+  const customer = portalCustomer(c.req.param("token") ?? "");
+  if (!customer) return c.json({ success: false, error: "Portal link not found or expired" }, 404);
 
-  const zip = buildZip(entries);
+  const documents = documentsOf(customer.id, { year, quarter });
+  if (documents.length === 0) {
+    return c.json({ success: false, error: "No invoices for this period" }, 404);
+  }
+  if (!quarter && documents.length > YEAR_MAX) {
+    return c.json(
+      {
+        success: false,
+        error: `More than ${YEAR_MAX} documents, download them by the quarter`,
+        code: "TOO_MANY_DOCUMENTS",
+      },
+      422,
+    );
+  }
+
+  keepOpen(c);
   const safeCustomer = customer.name.replace(/[^A-Za-z0-9._-]/g, "_");
-  return new Response(zip.buffer as ArrayBuffer, {
+  const period = quarter ? `${year}-Q${quarter}` : year;
+  return new Response(zipOf(documents, customer), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="invoices-${safeCustomer}-${year}.zip"`,
+      "Content-Disposition": `attachment; filename="invoices-${safeCustomer}-${period}.zip"`,
+      "Cache-Control": "private, no-store",
     },
   });
 });
 
-/** Whether an invoice's public link works: published, and not voided. Its files go with it. */
+/** Whether the customer can open an invoice in the portal: not voided, and its link not taken back. */
+function opensInPortal(invoice: { status: string; unpublished_at: string | null }): boolean {
+  return !invoice.unpublished_at && invoiceService.SHAREABLE_STATUSES.includes(invoice.status);
+}
+
+/** Whether an invoice's public link works: published, and not voided. */
 function hasPublicLink(invoice: { status: string; is_published: number }): boolean {
   return invoice.is_published === 1 && invoiceService.SHAREABLE_STATUSES.includes(invoice.status);
 }
@@ -759,13 +743,13 @@ publicRoutes.get(
   publicFileLimit,
   (c) => {
     const { token, invoiceId, attachmentId } = c.req.param() as Record<string, string>;
-    const customer = resolvePortalCustomer(token);
+    const customer = portalCustomer(token);
     if (!customer) {
       return c.json({ success: false, error: "Portal link not found or expired" }, 404);
     }
     const invoice = invoiceService.getInvoice(invoiceId);
     const file =
-      invoice?.customer_id === customer.id && !invoice.deleted_at && hasPublicLink(invoice)
+      invoice?.customer_id === customer.id && !invoice.deleted_at && opensInPortal(invoice)
         ? getAttachmentContent(invoiceId, attachmentId, { forCustomer: true })
         : null;
     if (!file) return c.json({ success: false, error: "File not found" }, 404);
@@ -777,7 +761,7 @@ publicRoutes.get(
 
 /** The portal customer's own invoice, or the answer to send instead. */
 function portalInvoice(c: Context) {
-  const customer = resolvePortalCustomer(c.req.param("token") ?? "");
+  const customer = portalCustomer(c.req.param("token") ?? "");
   if (!customer) {
     return c.json({ success: false, error: "Portal link not found or expired" }, 404);
   }

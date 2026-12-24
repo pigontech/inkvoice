@@ -59,6 +59,7 @@ import {
   recalculateInvoicePayments,
   recordPayment as recordPaymentService,
 } from "./payment.service";
+import { openedByPortalLink } from "./portal.service";
 import { isRepeated } from "./recurring.service";
 import { getSetting } from "./settings.service";
 import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
@@ -1177,7 +1178,8 @@ export function publishInvoice(id: string): InvoiceWithItems | null {
 
   const shareToken = existing.share_token || crypto.randomBytes(16).toString("hex");
   db.run(
-    "UPDATE invoices SET is_published = 1, share_token = ?, updated_at = datetime('now') WHERE id = ?",
+    `UPDATE invoices SET is_published = 1, share_token = ?, unpublished_at = NULL,
+       updated_at = datetime('now') WHERE id = ?`,
     [shareToken, id],
   );
   return getInvoice(id);
@@ -1211,7 +1213,11 @@ export function unpublishInvoice(id: string): InvoiceWithItems | null {
     .get(id) as { status: string; is_published: number } | null;
   if (!existing?.is_published) return null;
 
-  db.run("UPDATE invoices SET is_published = 0, updated_at = datetime('now') WHERE id = ?", [id]);
+  db.run(
+    `UPDATE invoices SET is_published = 0, unpublished_at = datetime('now'),
+       updated_at = datetime('now') WHERE id = ?`,
+    [id],
+  );
   return getInvoice(id);
 }
 
@@ -1926,15 +1932,16 @@ export function recordInvoiceView(invoiceId: string): { isFirstView: boolean } {
 }
 
 export function getInvoiceByShareToken(shareToken: string): InvoiceWithItems | null {
-  const db = getDb();
-  const invoice = db
+  const inPortal = openedByPortalLink("invoice", shareToken);
+  const invoice = getDb()
     .query(
-      "SELECT id, status, is_published FROM invoices WHERE share_token = ? AND deleted_at IS NULL",
+      `SELECT id, status FROM invoices
+       WHERE deleted_at IS NULL
+         AND ((id = $id AND unpublished_at IS NULL) OR (share_token = $token AND is_published = 1))`,
     )
-    .get(shareToken) as { id: string; status: string; is_published: number } | null;
+    .get({ $id: inPortal, $token: shareToken }) as { id: string; status: string } | null;
 
   if (!invoice) return null;
-  if (!invoice.is_published) return null;
   if (!SHAREABLE_STATUSES.includes(invoice.status)) return null;
 
   return getInvoice(invoice.id);
