@@ -510,7 +510,11 @@ function QuoteForm({ startKind }: { startKind: QuoteKind }) {
   useEffect(() => {
     unsavedRef.current = false;
     if (initialLoadRef.current) return;
-    if (Object.keys(validate(form, items)).length > 0) return;
+    if (Object.keys(validate(form, items)).length > 0) {
+      // Nothing is saved while a field is refused, so it doesn't say "Saved".
+      setSaveStatus((status) => (status === "saved" ? "idle" : status));
+      return;
+    }
     unsavedRef.current = true;
     const timer = setTimeout(() => {
       if (unsavedRef.current && !isTypingNumber()) autosave();
