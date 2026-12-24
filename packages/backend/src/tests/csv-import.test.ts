@@ -5,7 +5,7 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
-import { parseCsv } from "../utils/csv-parser";
+import { cellAt, parseCsv } from "../utils/csv-parser";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-csv-import.db";
@@ -225,5 +225,20 @@ describe("POST /products/import", () => {
       .get() as { name: string; unit_price: number; sku: string };
     expect(widget.unit_price).toBe(19.99);
     expect(widget.sku).toBe("W-1");
+  });
+});
+
+describe("cellAt", () => {
+  test("takes off the apostrophe that exports put before a formula, and no other", () => {
+    const cells = ["'=1+1 Trading", " '+49 item ", "'@home", "'-5", "'t Hooft BV", "O'-Neil"];
+    expect(cells.map((_, i) => cellAt(cells, i))).toEqual([
+      "=1+1 Trading",
+      "+49 item",
+      "@home",
+      "-5",
+      "'t Hooft BV",
+      "O'-Neil",
+    ]);
+    expect(cellAt(cells, 9)).toBe("");
   });
 });

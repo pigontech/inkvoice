@@ -11,6 +11,7 @@ import { newDocumentCurrency } from "../../services/exchange-rate.service";
 import { detectDateOrder, parseAmount, parseDate } from "../../services/invoice-import.service";
 import { getAllSettings } from "../../services/settings.service";
 import { suggestMapping } from "../../utils/csv-mapping";
+import { cellAt } from "../../utils/csv-parser";
 import { currencyCode } from "../../utils/currency-code";
 import { createProject, startOfDayEntry } from "./service";
 
@@ -132,7 +133,7 @@ export function planTimeImport(
     const data: Row = {};
     headers.forEach((_, col) => {
       const field = mapping[String(col)];
-      const value = (cells[col] ?? "").trim();
+      const value = cellAt(cells, col);
       if (field && value && data[field] === undefined) data[field] = value;
     });
     return data;

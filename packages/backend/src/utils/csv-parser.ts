@@ -119,6 +119,11 @@ export function csvRows(text: string, separator: string): CsvRow[] {
   return rows;
 }
 
+/** The text of one cell. Exports put an apostrophe before what a spreadsheet would run: "'+49 40 1". */
+export function cellAt(cells: string[], col: number): string {
+  return (cells[col] ?? "").trim().replace(/^'(?=[=+@-])/, "");
+}
+
 const csvCell = (value: string) =>
   /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 

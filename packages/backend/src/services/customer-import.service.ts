@@ -3,6 +3,7 @@ import type { CustomFieldValues, FieldValue } from "../types/custom-field";
 import type { Customer } from "../types/customer";
 import { countryCode } from "../utils/country";
 import { suggestMapping } from "../utils/csv-mapping";
+import { cellAt } from "../utils/csv-parser";
 import {
   isAddressList,
   isEmailAddress,
@@ -156,8 +157,7 @@ export function planCustomerImport(
     const data: Partial<Record<CustomerImportField, string>> = {};
     headers.forEach((_, col) => {
       const field = mapping[String(col)];
-      // Exports put an apostrophe before what a spreadsheet would run: "'+49 40 1".
-      const value = (cells[col] ?? "").trim().replace(/^'(?=[=+@-])/, "");
+      const value = cellAt(cells, col);
       if (!field || !isTextField(field)) return;
       if (value && data[field] === undefined) data[field] = value;
     });

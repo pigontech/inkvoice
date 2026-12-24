@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { CustomFieldValues, FieldPlace, FieldValue } from "../types/custom-field";
 import type { CsvColumn } from "../utils/csv";
 import { normHeader } from "../utils/csv-mapping";
+import { cellAt } from "../utils/csv-parser";
 import { checkValue, fieldRows } from "./custom-fields.service";
 import { detectDateOrder, parseAmount, parseDate } from "./invoice-import.service";
 import { getAllSettings } from "./settings.service";
@@ -88,9 +89,6 @@ export function fieldReader(
   rows: string[][],
   mapping: Record<string, string>,
 ): (cells: string[]) => { values: Record<string, FieldValue> } | { error: string } {
-  const cellAt = (cells: string[], col: number) =>
-    // Exports put an apostrophe before what a spreadsheet would run.
-    (cells[col] ?? "").trim().replace(/^'(?=[=+@-])/, "");
   const columns = fieldRows(place).flatMap((field) => {
     const col = Object.keys(mapping).find((i) => mapping[i] === columnOf(field.key));
     if (col === undefined) return [];

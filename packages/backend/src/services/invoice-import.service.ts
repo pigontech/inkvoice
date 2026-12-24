@@ -1,6 +1,7 @@
 import { getDb } from "../database/connection";
 import type { FieldValue } from "../types/custom-field";
 import { suggestMapping } from "../utils/csv-mapping";
+import { cellAt } from "../utils/csv-parser";
 import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
@@ -397,7 +398,7 @@ export function planInvoiceImport(
   const records: { row: number; data: Row }[] = rows.map((r, idx) => {
     const data: Row = {};
     fieldByIndex.forEach((field, col) => {
-      const v = (r[col] ?? "").trim();
+      const v = cellAt(r, col);
       if (field && v && data[field] === undefined) data[field] = v;
     });
     return { row: idx + 2, data };

@@ -6,7 +6,7 @@ import { requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
 import * as productService from "../services/product.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
-import { parseCsv } from "../utils/csv-parser";
+import { cellAt, parseCsv } from "../utils/csv-parser";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 
@@ -131,7 +131,7 @@ products.post("/import", requirePermission("products", "create"), async (c) => {
     const product: Record<string, string | number> = {};
     mappingByIndex.forEach((field, colIdx) => {
       if (!field) return;
-      const value = (row[colIdx] ?? "").trim();
+      const value = cellAt(row, colIdx);
       if (!value) return;
       if (field === "unit_price") {
         const n = parseFloat(value.replace(/[,]/g, ""));

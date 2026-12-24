@@ -6,7 +6,7 @@ import { logActivity } from "../services/activity.service";
 import * as expenseService from "../services/expense.service";
 import { DISTANCE_UNITS } from "../types/expense";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
-import { parseCsv } from "../utils/csv-parser";
+import { cellAt, parseCsv } from "../utils/csv-parser";
 import { currencyFor } from "../utils/currency-code";
 import { todayIso } from "../utils/date";
 import {
@@ -165,7 +165,7 @@ expenses.post("/import", requirePermission("expenses", "create"), async (c) => {
     const expense: Record<string, string | number> = {};
     mappingByIndex.forEach((field, colIdx) => {
       if (!field) return;
-      const value = (row[colIdx] ?? "").trim();
+      const value = cellAt(row, colIdx);
       if (!value) return;
       if (field === "amount") {
         const n = parseFloat(value.replace(/[,]/g, ""));

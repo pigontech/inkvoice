@@ -431,6 +431,28 @@ describe("import with line items", () => {
     ]);
   });
 
+  test("the apostrophe that exports put before a formula is not part of the text", async () => {
+    const before = createCustomer({ name: "=1+1 Trading" });
+    const csv = [
+      "Invoice Number,Client,Issue Date,Description,Quantity,Unit Price,Total,Notes",
+      "A-1,'=1+1 Trading,2026-04-01,'+49 item,1,100,100,'@home",
+      "A-2,'t Hooft BV,2026-04-01,Work,1,100,100,",
+    ].join("\n");
+    const { body } = await importCsv(csv, false);
+    expect(body.data).toMatchObject({ created: 2, failed: 0 });
+    const inv = invoiceByNumber("A-1")!;
+    expect(inv).toMatchObject({ customer_id: before.id, notes: "@home" });
+    expect(
+      getDb().query("SELECT description FROM invoice_items WHERE invoice_id = ?").get(inv.id),
+    ).toEqual({ description: "+49 item" });
+    // An apostrophe that belongs to a name stays.
+    expect(
+      getDb()
+        .query("SELECT name FROM customers WHERE id = ?")
+        .get(invoiceByNumber("A-2")!.customer_id as string),
+    ).toEqual({ name: "'t Hooft BV" });
+  });
+
   test("an invoice whose lines don't add up to its total is reported, not imported", async () => {
     const csv = [
       "Invoice Number,Client,Issue Date,Description,Quantity,Unit Price,Total",
