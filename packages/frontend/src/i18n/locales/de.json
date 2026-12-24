@@ -2613,7 +2613,7 @@
     "choices_hint": "Ein Eintrag pro Zeile.",
     "choice_required": "Geben Sie mindestens einen Eintrag an.",
     "required": "Pflichtfeld",
-    "required_hint": "Die Formulare fragen vor dem Speichern danach. Importe und wiederkehrende Rechnungen funktionieren auch ohne.",
+    "required_hint": "Die Formulare fragen danach, bevor Sie eine Rechnung oder ein Angebot senden und bevor Sie einen Kunden speichern. Importe und wiederkehrende Rechnungen funktionieren ohne.",
     "on_documents": "Auf Dokumenten",
     "show": "Auf Dokumenten zeigen",
     "show_hint": "Erscheint auf Rechnungen, Angeboten und Gutschriften, wenn es ausgefüllt ist.",
@@ -2626,6 +2626,7 @@
     "delete_body": "Das lässt sich nicht rückgängig machen. Ein Feld, das verwendet wird, kann nur archiviert werden.",
     "in_use": "Dieses Feld wird verwendet und kann deshalb nicht gelöscht werden. Archivieren Sie es stattdessen.",
     "too_many": "Hier sind höchstens {{limit}} Felder möglich. Archivieren Sie zuerst eines.",
-    "missing": "Diese Pflichtfelder sind noch leer: {{fields}}. Sie können auch ohne sie fortfahren."
+    "missing": "Diese Pflichtfelder sind noch leer: {{fields}}. Sie können auch ohne sie fortfahren.",
+    "needed_to_send": "Vor dem Senden nötig"
   }
 }

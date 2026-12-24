@@ -100,6 +100,7 @@ export function LineItemRow({
           </div>
         )
       }
+              emptyHint={t("custom_fields.needed_to_send")}
     >
       <div className="min-w-0 [grid-area:item]">
         <ItemField

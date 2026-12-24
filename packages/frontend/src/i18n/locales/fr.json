@@ -2613,7 +2613,7 @@
     "choices_hint": "Un par ligne.",
     "choice_required": "Ajoutez au moins un choix.",
     "required": "Obligatoire",
-    "required_hint": "Les formulaires le demandent avant l'enregistrement. Les importations et les factures récurrentes fonctionnent sans lui.",
+    "required_hint": "Les formulaires le demandent avant d'envoyer une facture ou un devis et avant d'enregistrer un client. Les importations et les factures récurrentes fonctionnent sans.",
     "on_documents": "Sur les documents",
     "show": "Afficher sur les documents",
     "show_hint": "Il figure sur les factures, les devis et les avoirs lorsqu'il est rempli.",
@@ -2626,6 +2626,7 @@
     "delete_body": "Cette action est irréversible. Un champ utilisé peut seulement être archivé.",
     "in_use": "Ce champ est utilisé et ne peut pas être supprimé. Archivez-le plutôt.",
     "too_many": "Il peut y avoir jusqu'à {{limit}} champs ici. Archivez-en un d'abord.",
-    "missing": "Ces champs obligatoires sont encore vides : {{fields}}. Vous pouvez continuer sans les remplir."
+    "missing": "Ces champs obligatoires sont encore vides : {{fields}}. Vous pouvez continuer sans les remplir.",
+    "needed_to_send": "Nécessaire avant l'envoi"
   }
 }

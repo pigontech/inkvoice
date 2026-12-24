@@ -2613,7 +2613,7 @@
     "choices_hint": "One per line.",
     "choice_required": "Add at least one choice.",
     "required": "Required",
-    "required_hint": "The forms ask for it before you save. Imports and recurring invoices work without it.",
+    "required_hint": "The forms ask for it before you send an invoice or quote and before you save a customer. Imports and recurring invoices work without it.",
     "on_documents": "On documents",
     "show": "Show on documents",
     "show_hint": "Prints it on invoices, quotes and credit notes when it has a value.",
@@ -2626,6 +2626,7 @@
     "delete_body": "This can't be undone. A field that is in use can only be archived.",
     "in_use": "This field is in use, so it can't be deleted. Archive it instead.",
     "too_many": "There can be up to {{limit}} fields here. Archive one first.",
-    "missing": "These required fields are still empty: {{fields}}. You can go on without them."
+    "missing": "These required fields are still empty: {{fields}}. You can go on without them.",
+    "needed_to_send": "Needed before you send"
   }
 }

@@ -73,7 +73,7 @@ export function withValue(
   return empty ? rest : { ...rest, [key]: value };
 }
 
-const isEmptyValue = (value: FieldValue | undefined) =>
+export const isEmptyValue = (value: FieldValue | undefined) =>
   value === undefined || (typeof value === "string" && !value.trim());
 
 /** What the server would refuse, by key. */

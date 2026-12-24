@@ -2613,7 +2613,7 @@
     "choices_hint": "Her satıra bir tane.",
     "choice_required": "En az bir seçenek ekleyin.",
     "required": "Zorunlu",
-    "required_hint": "Formlar kaydetmeden önce bunu ister. İçe aktarmalar ve tekrarlanan faturalar onsuz da çalışır.",
+    "required_hint": "Formlar, fatura veya teklif göndermeden ve müşteriyi kaydetmeden önce bu alanı ister. İçe aktarma ve tekrarlanan faturalar bu alan olmadan da çalışır.",
     "on_documents": "Belgelerde",
     "show": "Belgelerde göster",
     "show_hint": "Değeri varsa faturalarda, tekliflerde ve alacak dekontlarında görünür.",
@@ -2626,6 +2626,7 @@
     "delete_body": "Bu işlem geri alınamaz. Kullanımda olan bir alan yalnızca arşivlenebilir.",
     "in_use": "Bu alan kullanımda olduğu için silinemez. Bunun yerine arşivleyin.",
     "too_many": "Burada en fazla {{limit}} alan olabilir. Önce birini arşivleyin.",
-    "missing": "Bu zorunlu alanlar hâlâ boş: {{fields}}. Bunlar olmadan da devam edebilirsiniz."
+    "missing": "Bu zorunlu alanlar hâlâ boş: {{fields}}. Bunlar olmadan da devam edebilirsiniz.",
+    "needed_to_send": "Göndermeden önce gerekli"
   }
 }

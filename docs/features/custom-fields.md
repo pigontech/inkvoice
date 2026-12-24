@@ -23,7 +23,7 @@ A field has one of these types:
 
 The type can't be changed later. Everything else can: the label, the choices, the order.
 
-**Required** makes the web forms ask for the field before you save. Imports, recurring invoices, copies and the phone app work without it, and before you send an invoice or a quote Inkvoice names the required fields that are still empty. You can go on without them.
+**Required** makes the web forms ask for the field: on an invoice or a quote before you send it, on a customer before you save. A draft can always be saved, and the form says which fields it still needs. Imports, recurring invoices, copies and the phone app work without them, and when you send from there Inkvoice names the required fields that are still empty. You can go on without them.
 
 Only people who may change the settings can change the fields. Whoever may edit a customer or a document can fill them in.
 

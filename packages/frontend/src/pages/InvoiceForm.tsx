@@ -116,6 +116,7 @@ export default function InvoiceForm({ onSave }: Props) {
   const [defaultNotes, setDefaultNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [hasTriedToSend, setHasTriedToSend] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [issueDateOpen, setIssueDateOpen] = useState(false);
   // The due date is picked by hand rather than from a payment-terms preset.
@@ -212,8 +213,8 @@ export default function InvoiceForm({ onSave }: Props) {
     [t],
   );
 
-  // Required custom fields that are empty: saving by hand and sending ask for
-  // them, while the draft keeps saving itself without them.
+  // Required custom fields that are empty: sending asks for them, while a draft
+  // can always be saved without.
   const missing = useCallback(
     (f: typeof form, itms: LineItem[]) =>
       fieldErrors(missingFields, customFields, f.custom_fields, itms, t),
@@ -223,7 +224,7 @@ export default function InvoiceForm({ onSave }: Props) {
   // Eager live validation: surface errors immediately for fields the user has interacted with,
   // and surface every error after first submit attempt.
   useEffect(() => {
-    const all = { ...validate(form, items), ...missing(form, items) };
+    const all = { ...validate(form, items), ...(hasTriedToSend ? missing(form, items) : {}) };
     if (hasSubmitted) {
       setErrors(all);
       return;
@@ -233,7 +234,7 @@ export default function InvoiceForm({ onSave }: Props) {
       if (touched.has(key)) filtered[key] = msg;
     }
     setErrors(filtered);
-  }, [form, items, hasSubmitted, touched, validate, missing]);
+  }, [form, items, hasSubmitted, hasTriedToSend, touched, validate, missing]);
 
   const fetchCustomers = useCallback(async () => {
     try {
@@ -601,10 +602,11 @@ export default function InvoiceForm({ onSave }: Props) {
     });
   };
 
-  /** Validates everything and points at the first problem. */
-  const checkValid = (): boolean => {
+  /** Validates everything, for sending also the required fields, and points at the first problem. */
+  const checkValid = (toSend = false): boolean => {
     setHasSubmitted(true);
-    const errs = { ...validate(form, items), ...missing(form, items) };
+    if (toSend) setHasTriedToSend(true);
+    const errs = { ...validate(form, items), ...(toSend ? missing(form, items) : {}) };
     setErrors(errs);
     if (Object.keys(errs).length === 0) return true;
     if (errs.service_date) setMoreOpen(true);
@@ -631,7 +633,7 @@ export default function InvoiceForm({ onSave }: Props) {
   };
 
   const handleSend = async () => {
-    if (!checkValid()) return;
+    if (!checkValid(true)) return;
     setLoading(true);
     try {
       const saved = await save(true);

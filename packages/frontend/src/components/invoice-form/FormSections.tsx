@@ -68,6 +68,7 @@ export function DocumentFieldsSection({
           values={values}
           onChange={onChange}
           errors={Object.fromEntries(own.map(({ key }) => [key, errors[`field_${key}`]]))}
+          emptyHint={t("custom_fields.needed_to_send")}
         />
       </div>
     </section>

@@ -2613,7 +2613,7 @@
     "choices_hint": "Una por línea.",
     "choice_required": "Añada al menos una opción.",
     "required": "Obligatorio",
-    "required_hint": "Los formularios lo piden antes de guardar. Las importaciones y las facturas recurrentes funcionan sin él.",
+    "required_hint": "Los formularios lo piden antes de enviar una factura o un presupuesto y antes de guardar un cliente. Las importaciones y las facturas recurrentes funcionan sin él.",
     "on_documents": "En los documentos",
     "show": "Mostrar en los documentos",
     "show_hint": "Aparece en facturas, presupuestos y notas de crédito cuando tiene un valor.",
@@ -2626,6 +2626,7 @@
     "delete_body": "Esta acción no se puede deshacer. Un campo en uso solo se puede archivar.",
     "in_use": "Este campo está en uso y no se puede eliminar. Archívelo en su lugar.",
     "too_many": "Aquí puede haber hasta {{limit}} campos. Archive uno primero.",
-    "missing": "Estos campos obligatorios siguen vacíos: {{fields}}. Puede continuar sin ellos."
+    "missing": "Estos campos obligatorios siguen vacíos: {{fields}}. Puede continuar sin ellos.",
+    "needed_to_send": "Necesario antes de enviar"
   }
 }

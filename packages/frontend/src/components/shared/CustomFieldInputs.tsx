@@ -6,7 +6,13 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NumberInput } from "@/components/ui/number-input";
 import { useTranslation } from "@/i18n";
-import { type CustomField, type FieldValues, MAX_FIELD_TEXT, withValue } from "@/lib/custom-fields";
+import {
+  type CustomField,
+  type FieldValues,
+  isEmptyValue,
+  MAX_FIELD_TEXT,
+  withValue,
+} from "@/lib/custom-fields";
 import { cn } from "@/lib/utils";
 
 interface CustomFieldInputsProps {
@@ -16,6 +22,8 @@ interface CustomFieldInputsProps {
   onChange: (values: FieldValues, key: string) => void;
   /** What is wrong, by key. */
   errors?: Record<string, string | undefined>;
+  /** Said under a required field while it is empty, where saving doesn't ask for it. */
+  emptyHint?: string;
 }
 
 /** An input for each custom field, for the grid it is put in. */
@@ -24,6 +32,7 @@ export function CustomFieldInputs({
   values,
   onChange,
   errors = {},
+  emptyHint,
 }: CustomFieldInputsProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -33,6 +42,11 @@ export function CustomFieldInputs({
     const value = values[key];
     const text = value === undefined ? "" : String(value);
     const error = errors[key];
+    const hint = field.archived_at
+      ? t("custom_fields.archived")
+      : required && isEmptyValue(value)
+        ? emptyHint
+        : undefined;
     const set = (next: string | number | boolean | null) =>
       onChange(withValue(values, key, next), key);
 
@@ -46,7 +60,7 @@ export function CustomFieldInputs({
               checked={value === true}
               onCheckedChange={set}
               aria-invalid={!!error}
-              aria-describedby={error ? `${boxId}-error` : undefined}
+              aria-describedby={error || hint ? `${boxId}-note` : undefined}
             />
             <label
               htmlFor={boxId}
@@ -60,9 +74,15 @@ export function CustomFieldInputs({
               )}
             </label>
           </div>
-          {error && (
-            <p id={`${boxId}-error`} className="text-xs text-destructive animate-slide-down">
-              {error}
+          {(error || hint) && (
+            <p
+              id={`${boxId}-note`}
+              className={cn(
+                "text-xs",
+                error ? "text-destructive animate-slide-down" : "text-muted-foreground",
+              )}
+            >
+              {error || hint}
             </p>
           )}
         </div>
@@ -75,7 +95,7 @@ export function CustomFieldInputs({
         label={label}
         error={error}
         required={required && !field.archived_at}
-        hint={field.archived_at ? t("custom_fields.archived") : undefined}
+        hint={hint}
         className="min-w-0"
       >
         {type === "number" ? (

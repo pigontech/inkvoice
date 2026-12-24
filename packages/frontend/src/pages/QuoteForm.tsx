@@ -121,6 +121,7 @@ export default function QuoteForm() {
   const [servicePeriod, setServicePeriod] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [hasTriedToSend, setHasTriedToSend] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [issueDateOpen, setIssueDateOpen] = useState(false);
   // "Pick a date" was chosen: the date field stays open, even for a preset date.
@@ -210,8 +211,8 @@ export default function QuoteForm() {
     [t, numberTaken],
   );
 
-  // Required custom fields that are empty: saving by hand and sending ask for
-  // them, while the draft keeps saving itself without them.
+  // Required custom fields that are empty: sending asks for them, while a draft
+  // can always be saved without.
   const missing = useCallback(
     (f: typeof form, itms: LineItem[]) =>
       fieldErrors(missingFields, customFields, f.custom_fields, itms, t),
@@ -220,7 +221,7 @@ export default function QuoteForm() {
 
   // Errors show for fields already touched, and for all of them after a save attempt.
   useEffect(() => {
-    const all = { ...validate(form, items), ...missing(form, items) };
+    const all = { ...validate(form, items), ...(hasTriedToSend ? missing(form, items) : {}) };
     if (hasSubmitted) {
       setErrors(all);
       return;
@@ -230,7 +231,7 @@ export default function QuoteForm() {
       if (touched.has(key)) filtered[key] = msg;
     }
     setErrors(filtered);
-  }, [form, items, hasSubmitted, touched, validate, missing]);
+  }, [form, items, hasSubmitted, hasTriedToSend, touched, validate, missing]);
 
   const fetchCustomers = useCallback(async () => {
     try {
@@ -581,10 +582,11 @@ export default function QuoteForm() {
     );
   };
 
-  /** Validates everything and points at the first problem. */
-  const checkValid = (): boolean => {
+  /** Validates everything, for sending also the required fields, and points at the first problem. */
+  const checkValid = (toSend = false): boolean => {
     setHasSubmitted(true);
-    const errs = { ...validate(form, items), ...missing(form, items) };
+    if (toSend) setHasTriedToSend(true);
+    const errs = { ...validate(form, items), ...(toSend ? missing(form, items) : {}) };
     setErrors(errs);
     if (Object.keys(errs).length === 0) return true;
     if (errs.issue_date) setIssueDateOpen(true);
@@ -618,7 +620,7 @@ export default function QuoteForm() {
   };
 
   const handleSend = async () => {
-    if (!checkValid()) return;
+    if (!checkValid(true)) return;
     setLoading(true);
     try {
       const saved = await save(true);
