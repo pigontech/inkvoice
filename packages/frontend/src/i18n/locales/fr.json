@@ -1275,7 +1275,7 @@
     "einvoice_format_zugferd": "ZUGFeRD (PDF avec XML intégré)",
     "einvoice_format_xrechnung": "XRechnung (XML)",
     "einvoice_kleinunternehmer_label": "Petite entreprise (§ 19 UStG)",
-    "einvoice_kleinunternehmer_checkbox": "Je suis Kleinunternehmer et ne facture pas de TVA",
+    "einvoice_kleinunternehmer_checkbox": "Je suis une petite entreprise qui ne facture pas de TVA (Kleinunternehmer)",
     "tax_category": "Catégorie de TVA (facture électronique)",
     "tax_category_hint": "Obligatoire dans les factures électroniques. Utilisez S pour 19 % et 7 %.",
     "tax_category_s": "Taux normal ou réduit (S)",

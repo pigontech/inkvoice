@@ -1275,7 +1275,7 @@
     "einvoice_format_zugferd": "ZUGFeRD (PDF with embedded XML)",
     "einvoice_format_xrechnung": "XRechnung (XML)",
     "einvoice_kleinunternehmer_label": "Small business (§ 19 UStG)",
-    "einvoice_kleinunternehmer_checkbox": "I am a Kleinunternehmer and charge no VAT",
+    "einvoice_kleinunternehmer_checkbox": "I am a small business that charges no VAT (Kleinunternehmer)",
     "tax_category": "VAT category (e-invoice)",
     "tax_category_hint": "Required in e-invoices. Use S for 19 % and 7 %.",
     "tax_category_s": "Standard or reduced rate (S)",
