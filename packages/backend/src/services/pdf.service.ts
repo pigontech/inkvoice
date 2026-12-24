@@ -879,6 +879,8 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
     qr: buildQrContext(settings, quote.share_token, "quote"),
     // Once there is an invoice, that one asks for the money.
     ...(isProforma && {
+      // For proformaInOwnTemplate().
+      bank_text: companyBankText(settings, locale),
       epc_qr: buildEpcQrContext(settings, {
         invoice_number: quote.quote_number,
         currency,
@@ -956,14 +958,19 @@ export function renderQuoteHtml(quoteId: string, optionIds?: string[]): string |
 
 /**
  * A pro forma invoice in a template that doesn't know them: what it has to say
- * goes in front of the notes, or to the end where the template prints none.
+ * goes in front of the notes, or to the end where the template prints none. So
+ * does where to pay, when the template prints no bank details.
  */
 function proformaInOwnTemplate(
   html: string,
   context: NonNullable<ReturnType<typeof buildQuoteContext>>,
 ): Parameters<typeof renderDocument> {
-  const { not_an_invoice, tax_on_invoice } = context.labels;
-  const said = [not_an_invoice, tax_on_invoice].filter(Boolean).join("\n");
+  const { not_an_invoice, tax_on_invoice, bank_details, colon } = context.labels;
+  const bank =
+    context.bank_text &&
+    !html.includes("bank_details") &&
+    `\n${bank_details}${colon}\n${context.bank_text}`;
+  const said = [not_an_invoice, tax_on_invoice, bank].filter(Boolean).join("\n");
   // Such a template may write the % sign itself, behind a rate that isn't there.
   let template = context.labels.tax ? html : html.replace(/\{\{\s*tax_rate\s*\}\}\s*%/g, "");
   if (!/\{\{[{&]?\s*notes(_html)?\s*\}?\}\}/.test(template)) {

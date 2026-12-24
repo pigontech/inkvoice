@@ -705,6 +705,9 @@ describe("the paper", () => {
       expect(paper).toContain(words.kinds.proforma);
       expect(count(paper, words.not_an_invoice)).toBe(1);
       expect(paper).toContain(words.valid_until);
+      // Where to pay, also in the templates that leave it out of an invoice.
+      expect(paper).toContain(words.pay_by_transfer);
+      expect(count(paper, "IBAN: DE89 3704 0044 0532 0130 00")).toBe(1);
       expect(paper).not.toContain(words.tax_on_invoice);
       expect(paper).toMatch(/17[.,]5\s?%/);
     }
@@ -828,6 +831,7 @@ describe("the paper", () => {
       );
       const paper = renderQuoteHtml(newProforma({ template_id }).id)!;
       expect(text(paper)).toContain(`Website [] ${not_an_invoice} ${tax_on_invoice}`);
+      expect(text(paper)).toContain("IBAN: DE89 3704 0044 0532 0130 00");
       expect(paper).toEndWith("</body></html>");
       // A quote in it stays as it was.
       expect(text(renderQuoteHtml(newQuote({ template_id }).id)!).trim()).toBe("Website [20%]");

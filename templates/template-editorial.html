@@ -643,6 +643,14 @@
     </div>
     {{/has_payments}}
 
+    {{#is_proforma}}
+    {{#company.bank_details}}
+    <div style="margin-top: 24px; break-inside: avoid">
+      <div class="fn-title">{{labels.bank_details}}</div>
+      <div class="fn-text">{{{company.bank_details}}}</div>
+    </div>
+    {{/company.bank_details}}
+    {{/is_proforma}}
     {{#epc_qr}}
     <div class="epc-qr" style="display:flex;align-items:center;gap:10px;margin-top:12px">
       <img src="{{epc_qr.image}}" alt="{{labels.payment_code}}" style="width:24mm;height:24mm;flex:none">
