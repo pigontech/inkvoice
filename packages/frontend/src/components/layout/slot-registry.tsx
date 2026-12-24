@@ -17,8 +17,8 @@
 //   - settings-email    (top of the Settings → Email tab; when filled, it owns
 //                        the SMTP status and test email, replacing the
 //                        environment-variable hint)
-//   - backup-import-upgrade (preview of a Crater or InvoiceShelf import that a
-//                        plan limit refuses, instead of the plain text; read
+//   - backup-import-upgrade (preview of a backup import that a plan limit
+//                        refuses, instead of the plain text; read
 //                        useBackupImport() for the preview)
 //   - customer-page     (cards below the contact details on a customer's page;
 //                        read useSlotCustomer() for the customer's id)

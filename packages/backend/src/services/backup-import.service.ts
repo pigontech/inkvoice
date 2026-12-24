@@ -1,13 +1,14 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { Invoice } from "../types/invoice";
-import { round2 } from "../utils/currency";
+import { currencyDecimals, round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import type {
   SourceCompany,
   SourceCompanyData,
   SourceCustomer,
+  SourceFrequency,
   SourceInfo,
   SourceInvoice,
   SourceLine,
@@ -25,7 +26,8 @@ import {
   listCustomFields,
 } from "./custom-fields.service";
 import * as customerService from "./customer.service";
-import { getBaseCurrency } from "./exchange-rate.service";
+import { freeCredit } from "./customer-account";
+import { getBaseCurrency, knownRate } from "./exchange-rate.service";
 import * as expenseService from "./expense.service";
 import * as invoiceService from "./invoice.service";
 import { openAmount } from "./open-amount";
@@ -33,10 +35,15 @@ import * as paymentService from "./payment.service";
 import * as productService from "./product.service";
 import * as quoteService from "./quote.service";
 import * as recurringService from "./recurring.service";
+import {
+  createRecurringExpense,
+  listRecurringExpenses,
+  type RecurringExpenseData,
+} from "./recurring-expense.service";
 import * as taxService from "./tax.service";
 
-// Import a Crater or InvoiceShelf backup zip (Settings > Backup in either app).
-// The zip is read in memory and its SQL dump is parsed, never run. The chosen
+// Import a backup zip of Crater, InvoiceShelf or Invoice Ninja. The zip is read
+// in memory and its SQL dump, or its JSON file, is parsed, never run. The chosen
 // company's customers, products, taxes, invoices with payments, estimates,
 // recurring invoices and expenses with receipts are written in one database
 // transaction, so a failed import leaves nothing behind.
@@ -123,6 +130,7 @@ export interface Counts {
   quotes: number;
   recurring: number;
   expenses: number;
+  recurring_expenses: number;
 }
 
 export interface CurrencyTotals {
@@ -134,7 +142,7 @@ export interface CurrencyTotals {
 }
 
 export interface Difference {
-  kind: "invoice" | "quote" | "recurring" | "expense";
+  kind: "invoice" | "quote" | "recurring" | "expense" | "recurring_expense";
   number: string;
   currency: string;
   field: "total" | "open" | "amount" | "missing";
@@ -162,7 +170,12 @@ export interface ImportWarning {
     | "subdaily_frequency"
     | "recurring_count_limit"
     | "receipt_skipped"
-    | "fixed_tax_line";
+    | "fixed_tax_line"
+    | "tax_differs"
+    | "on_account"
+    | "credit_differs"
+    | "rate_today"
+    | "rate_unknown";
   count: number;
   detail?: string;
 }
@@ -183,7 +196,7 @@ export interface BackupPreview {
   differences: Difference[];
   /** What the import adds; the rest already exists in Inkvoice. */
   will_create: Counts & { taxes: number; custom_fields: number };
-  existing: { invoices: number; quotes: number; recurring: number; expenses: number };
+  existing: Pick<Counts, "invoices" | "quotes" | "recurring" | "expenses" | "recurring_expenses">;
   /** Invoices whose total kept the source's rounding (a cent or so). */
   rounding_adjusted: number;
   warnings: ImportWarning[];
@@ -206,6 +219,15 @@ const zeroCounts = (): Counts => ({
   quotes: 0,
   recurring: 0,
   expenses: 0,
+  recurring_expenses: 0,
+});
+
+const zeroExisting = (): BackupPreview["existing"] => ({
+  invoices: 0,
+  quotes: 0,
+  recurring: 0,
+  expenses: 0,
+  recurring_expenses: 0,
 });
 
 /** Thrown inside the transaction to roll the preview back. */
@@ -275,13 +297,43 @@ export function mapCronFrequency(expr: string): {
  */
 export function lastRunDate(
   from: string,
-  { frequency, interval }: NonNullable<ReturnType<typeof mapCronFrequency>>,
+  { frequency, interval }: SourceFrequency,
   runs: number,
 ): string | null {
   const perYear = { daily: 365, weekly: 52, monthly: 12, yearly: 1 }[frequency];
   const steps = interval * (runs - 1);
   if (steps > perYear * 1000) return null;
   return recurringService.advanceDate(from, frequency, steps);
+}
+
+/**
+ * How far rounding alone can take two totals apart: a cent for each line, or
+ * half a unit in a currency without decimals.
+ */
+function mostRounding(currency: string, lineCount: number): number {
+  const halfUnit = 0.5 * 10 ** -currencyDecimals(currency);
+  return Math.max(0.01 * Math.max(1, lineCount), halfUnit) + 1e-9;
+}
+
+/**
+ * When a schedule goes on and when it ends. Inkvoice ends one on a date, not
+ * after a number of runs, so a number becomes the date of the last run. A
+ * schedule with none left is done, as the source app would mark it on its next run.
+ */
+function scheduleDates(
+  s: {
+    nextRun: string | null;
+    endDate: string | null;
+    runsLeft: number | null;
+    completed: boolean;
+  },
+  every: SourceFrequency,
+): { endDate: string | null; completed: boolean; nextRun: string } {
+  const today = todayIso();
+  const from = s.nextRun && s.nextRun > today ? s.nextRun : today;
+  const endDate = s.runsLeft ? lastRunDate(from, every, s.runsLeft) : s.endDate;
+  const completed = s.completed || s.runsLeft === 0 || (endDate !== null && endDate < from);
+  return { endDate, completed, nextRun: s.nextRun && !completed ? s.nextRun : today };
 }
 
 function addressLines(a: NonNullable<SourceCustomer["shipping"]>): string[] {
@@ -298,6 +350,7 @@ export function customerNotes(c: SourceCustomer, fields: string[]): string | nul
   if (c.website) blocks.push(`Website: ${c.website}`);
   if (c.shipping) blocks.push(["Shipping address:", ...addressLines(c.shipping)].join("\n"));
   if (fields.length > 0) blocks.push(fields.join("\n"));
+  blocks.push(...(c.notes ?? []));
   return blocks.length > 0 ? blocks.join("\n\n") : null;
 }
 
@@ -332,7 +385,7 @@ class ImportRun {
   readonly out: Outcome = {
     inkvoice: zeroCounts(),
     will_create: { ...zeroCounts(), taxes: 0, custom_fields: 0 },
-    existing: { invoices: 0, quotes: 0, recurring: 0, expenses: 0 },
+    existing: zeroExisting(),
     totals: new Map(),
     differences: [],
     warnings: [],
@@ -350,6 +403,8 @@ class ImportRun {
   private readonly issuedIds: string[] = [];
   private readonly taxIds = new Map<string, string>();
   private readonly units = new Set<string>();
+  /** Money on account, by source customer, as "75.00 USD (0006, 2026-10-12)". */
+  private readonly onAccount = new Map<string, string[]>();
   private readonly baseCurrency: string;
 
   constructor(
@@ -360,7 +415,7 @@ class ImportRun {
   }
 
   /** One warning per code; its detail names the first few rows it is about. */
-  private warn(code: ImportWarning["code"], detail?: string): void {
+  private warn(code: ImportWarning["code"], detail?: string, atMost = 5): void {
     let found = this.out.warnings.find((w) => w.code === code);
     if (!found) {
       found = { code, count: 0 };
@@ -370,7 +425,7 @@ class ImportRun {
     if (!detail) return;
     const items = found.detail ? found.detail.split(", ") : [];
     if (items.includes(detail)) return;
-    if (items.length < 5) found.detail = [...items, detail].join(", ");
+    if (items.length < atMost) found.detail = [...items, detail].join(", ");
     else if (!found.detail?.endsWith("…")) found.detail = `${found.detail}, …`;
   }
 
@@ -387,8 +442,23 @@ class ImportRun {
     return t;
   }
 
+  /** The exchange rate of a document as far as the source is sure of it. */
+  private rateOf(doc: SourceInvoice | SourceRecurring): number | undefined {
+    if (!doc.rateUnsure) return doc.exchangeRate || undefined;
+    const currency = this.currencyOf(doc.currency);
+    if (currency === this.baseCurrency) return 1;
+    const known = knownRate(currency);
+    const given = doc.exchangeRate;
+    if (known && given > 0 && given !== 1) {
+      const near = [given, 1 / given].find((rate) => Math.abs(rate / known - 1) < 0.3);
+      if (near) return near;
+    }
+    this.warn(known ? "rate_today" : "rate_unknown", currency);
+    return known ?? undefined;
+  }
+
   run(): Outcome {
-    for (const w of this.data.warnings) this.out.warnings.push({ code: w.code, count: w.count });
+    this.out.warnings.push(...this.data.warnings);
     const sourceCurrency = this.data.company.currency?.toUpperCase();
     if (sourceCurrency && sourceCurrency !== this.baseCurrency) {
       this.warn("base_currency", `${sourceCurrency}>${this.baseCurrency}`);
@@ -396,6 +466,7 @@ class ImportRun {
 
     const fieldsBefore = listCustomFields().length;
     for (const field of this.data.customFields) importField(field.place, field);
+    this.listDeposits();
     this.importCustomers();
     this.importProducts();
     for (const note of this.data.invoices) {
@@ -410,9 +481,11 @@ class ImportRun {
     // Only now, as a credit note can take all that was open on an invoice.
     for (const id of this.issuedIds) invoiceService.markImportedOverdue(id);
     for (const compare of this.compareLater) compare();
+    this.compareCredit();
     for (const quote of this.data.quotes) this.importQuote(quote);
     for (const schedule of this.data.recurring) this.importRecurring(schedule);
     this.importExpenses();
+    this.importRecurringExpenses();
     this.out.will_create.custom_fields = listCustomFields().length - fieldsBefore;
 
     for (const t of this.out.totals.values()) {
@@ -430,7 +503,7 @@ class ImportRun {
 
   // ---- Taxes
 
-  private findOrCreateTax(name: string, rate: number): string {
+  private findOrCreateTax({ name, percent: rate, category }: SourceTax): string {
     const key = `${name.toLowerCase()}|${rate}`;
     const known = this.taxIds.get(key);
     if (known) return known;
@@ -452,7 +525,7 @@ class ImportRun {
         taxService.createTaxDefinition({
           name: label,
           rate,
-          category_code: rate === 0 ? "Z" : "S",
+          category_code: rate === 0 ? (category ?? "Z") : "S",
         }).id;
       if (!again) this.out.will_create.taxes++;
     }
@@ -472,7 +545,7 @@ class ImportRun {
     if (taxes.length === 0) return { tax_id: null, problem: null };
     const problem: DifferenceReason | null =
       taxes.some((t) => t.compound) && taxes.length > 1 ? "compound_tax" : null;
-    const ids = taxes.map((t) => this.findOrCreateTax(t.name, t.percent));
+    const ids = taxes.map((t) => this.findOrCreateTax(t));
     if (ids.length === 1) return { tax_id: ids[0], problem };
 
     const name = taxes.map((t) => t.name).join(" + ");
@@ -522,10 +595,12 @@ class ImportRun {
       if (!customerId) {
         const b = c.billing;
         const { custom_fields, rest } = importValues("customer", c.customFields);
+        const deposits = this.onAccount.get(c.id)?.join("; ");
         customerId = customerService.createCustomer({
           name: c.name,
           contact_person: c.contactName,
           email: c.email,
+          extra_emails: c.extraEmails?.join(", ") || null,
           phone: c.phone ?? b?.phone ?? null,
           address_line1: b?.line1 ?? null,
           address_line2: b?.line2 ?? null,
@@ -535,7 +610,10 @@ class ImportRun {
           country: b?.country ?? null,
           tax_id: c.taxId,
           currency: c.currency,
-          notes: customerNotes(c, rest),
+          notes: customerNotes(
+            deposits ? { ...c, notes: [...(c.notes ?? []), `Paid on account: ${deposits}`] } : c,
+            rest,
+          ),
           custom_fields,
         }).id;
         this.out.will_create.customers++;
@@ -544,6 +622,20 @@ class ImportRun {
       this.customerIds.set(c.id, customerId);
     }
     this.out.inkvoice.customers = new Set(this.customerIds.values()).size;
+  }
+
+  /**
+   * Money that is on no invoice has no place here, so the preview names it, and
+   * a new customer has it in their notes.
+   */
+  private listDeposits(): void {
+    const names = new Map(this.data.customers.map((c) => [c.id, c.name]));
+    for (const { customerId, amount, currency, payment } of this.data.onAccount ?? []) {
+      const money = `${amount.toFixed(2)} ${this.currencyOf(currency)}`;
+      const list = this.onAccount.get(customerId) ?? [];
+      this.onAccount.set(customerId, [...list, `${money} (${payment})`]);
+      this.warn("on_account", `${names.get(customerId) ?? customerId} ${money}`, 100);
+    }
   }
 
   private ensureUnit(unit: string | null): string | undefined {
@@ -575,6 +667,7 @@ class ImportRun {
           unit_price: p.price,
           unit: this.ensureUnit(p.unit) ?? "piece",
           tax_id: this.taxFor(p.taxes.filter((t) => t.fixedAmount === null)).tax_id,
+          is_active: p.archived ? 0 : 1,
         }).id;
         byName.set(p.name.toLowerCase(), productId);
         this.out.will_create.products++;
@@ -612,6 +705,8 @@ class ImportRun {
           : line.unitPrice;
       const { custom_fields, rest } = importValues("line_item", line.customFields);
       return {
+        ...(line.textOnly && { kind: "text" as const }),
+        ...(line.optional && { is_optional: true }),
         product_id: line.productId ? (this.productIds.get(line.productId) ?? null) : null,
         description: [lineDescription(line), ...rest].join("\n"),
         custom_fields,
@@ -627,7 +722,7 @@ class ImportRun {
     let discount_value = 0;
     if (doc.discount) {
       const taxedLines = items.some((i) => i.tax_id);
-      if (doc.taxPerItem && taxedLines) {
+      if (doc.taxPerItem && taxedLines && !doc.discountBeforeTax) {
         // With taxes per item the source takes the document discount off
         // after tax, so it lowers no tax. An untaxed discount line does the same.
         items.push({
@@ -662,23 +757,26 @@ class ImportRun {
     // Always given, so that no document takes over what its customer has.
     const { custom_fields, rest } = importValues("document", doc.customFields);
     const notes = withFields(doc.notes, rest);
+    // An item is what makes it a document, also when all it has is a text.
+    if (items.every((item) => item.kind === "text")) for (const item of items) delete item.kind;
     return { items, discount_type, discount_value, custom_fields, notes, problem };
   }
 
   /**
    * Keep the source's total when Inkvoice's differs only by rounding, such as
-   * tax the source worked out for the whole document at a time. More than a
-   * cent per line is a real difference and is left for the preview to show.
+   * tax the source worked out for the whole document at a time. More than that
+   * is a real difference and is left for the preview to show.
    */
   private keepSourceRounding(
     table: "invoices" | "quotes",
-    id: string,
-    computed: number,
-    source: number,
+    { id, total, currency }: { id: string; total: number; currency: string },
+    sourceTotal: number,
     lineCount: number,
   ): number {
-    const diff = round2(source - computed);
-    if (diff === 0 || Math.abs(diff) > 0.01 * Math.max(1, lineCount)) return computed;
+    // Some apps keep the thousandths of a dinar. Here an amount has two decimals.
+    const source = round2(sourceTotal);
+    const diff = round2(source - total);
+    if (diff === 0 || Math.abs(diff) > mostRounding(currency, lineCount)) return total;
     this.db.run(
       `UPDATE ${table} SET tax_total = round(tax_total + ?, 2), total = ?, updated_at = datetime('now') WHERE id = ?`,
       [diff, source, id],
@@ -694,7 +792,7 @@ class ImportRun {
   private compareInvoice(inv: SourceInvoice, id: string, problem: DifferenceReason | null): void {
     const row = this.db
       .query(
-        `SELECT id, total, amount_paid, cash_discount_applied, write_off_kind, written_off_amount,
+        `SELECT id, total, tax_total, amount_paid, cash_discount_applied, write_off_kind, written_off_amount,
                 status, currency, deleted_at
          FROM invoices WHERE id = ?`,
       )
@@ -702,6 +800,7 @@ class ImportRun {
       Invoice,
       | "id"
       | "total"
+      | "tax_total"
       | "amount_paid"
       | "cash_discount_applied"
       | "write_off_kind"
@@ -743,6 +842,13 @@ class ImportRun {
         reason,
       });
     }
+    if (
+      this.backup.info.app === "invoiceninja" &&
+      total === round2(inv.total) &&
+      Math.abs(row.tax_total - inv.tax) > mostRounding(row.currency, inv.lines.length)
+    ) {
+      this.warn("tax_differs", inv.number);
+    }
     if (inv.status === "draft") return;
     const t = this.totalsFor(this.currencyOf(inv.currency));
     if (inv.status !== "void") {
@@ -752,6 +858,28 @@ class ImportRun {
     if (row.status !== "draft" && row.status !== "voided") {
       t.inkvoice_revenue += row.total;
       t.inkvoice_open += open;
+    }
+  }
+
+  /** What each customer can still use of their credit notes, there and here. */
+  private compareCredit(): void {
+    const left = new Map<string, { name: string; amount: number; notes: number }>();
+    for (const note of this.data.invoices) {
+      const customerId = note.customerId && this.customerIds.get(note.customerId);
+      const id = this.invoiceIds.get(note.id);
+      if (note.creditLeft === undefined || !customerId || !id) continue;
+      const { exchange_rate: rate } = this.db
+        .query("SELECT exchange_rate FROM invoices WHERE id = ?")
+        .get(id) as { exchange_rate: number | null };
+      const name = this.data.customers.find((c) => c.id === note.customerId)!.name;
+      const entry = left.get(customerId) ?? { name, amount: 0, notes: 0 };
+      entry.amount += note.creditLeft * (rate ?? 1);
+      entry.notes++;
+      left.set(customerId, entry);
+    }
+    for (const [customerId, { name, amount, notes }] of left) {
+      const here = freeCredit(customerId, "9999-12-31");
+      if (Math.abs(here - amount) > 0.01 * notes + 1e-9) this.warn("credit_differs", name);
     }
   }
 
@@ -794,8 +922,9 @@ class ImportRun {
       issue_date: inv.date,
       due_date: inv.dueDate,
       currency,
-      exchange_rate: inv.exchangeRate,
+      exchange_rate: this.rateOf(inv),
       notes,
+      payment_terms: inv.paymentTerms,
       custom_fields,
       discount_type,
       discount_value,
@@ -804,7 +933,7 @@ class ImportRun {
       items,
     });
     this.invoiceIds.set(inv.id, created.id);
-    this.keepSourceRounding("invoices", created.id, created.total, inv.total, items.length);
+    this.keepSourceRounding("invoices", created, inv.total, items.length);
     // A fee for lateness in the other app is not ours to add.
     this.db.run("UPDATE invoices SET late_fee_blocked = 1 WHERE id = ?", [created.id]);
     this.markIssued(inv, created.id);
@@ -930,18 +1059,19 @@ class ImportRun {
       prices_include_tax: q.taxIncluded,
       items,
     });
-    const total = this.keepSourceRounding(
-      "quotes",
-      created.id,
-      created.total,
-      q.total,
-      items.length,
-    );
+    const total = this.keepSourceRounding("quotes", created, q.total, items.length);
     if (q.status !== "draft") {
-      this.db.run("UPDATE quotes SET status = ?, updated_at = datetime('now') WHERE id = ?", [
-        q.status,
-        created.id,
-      ]);
+      const invoiceId = q.status === "converted" ? this.invoiceIds.get(q.invoiceId ?? "") : null;
+      this.db.run(
+        `UPDATE quotes SET status = ?, converted_invoice_id = ?, updated_at = datetime('now')
+         WHERE id = ?`,
+        // The invoice can be one that was left out.
+        [
+          q.status === "converted" && !invoiceId ? "accepted" : q.status,
+          invoiceId ?? null,
+          created.id,
+        ],
+      );
     }
     this.out.will_create.quotes++;
     this.out.inkvoice.quotes++;
@@ -965,7 +1095,7 @@ class ImportRun {
 
   private importRecurring(s: SourceRecurring): void {
     const marker = this.scheduleMarker(s);
-    const label = `#${s.id}`;
+    const label = typeof s.frequency === "string" ? `#${s.id}` : `#${s.number}`;
     const existing = this.db
       .query("SELECT id FROM invoices WHERE invoice_number = ?")
       .get(marker) as { id: string } | null;
@@ -975,7 +1105,10 @@ class ImportRun {
       return;
     }
     const customerId = s.customerId ? this.customerIds.get(s.customerId) : undefined;
-    const freq = mapCronFrequency(s.frequency);
+    const freq =
+      typeof s.frequency === "string"
+        ? mapCronFrequency(s.frequency)
+        : s.frequency && { ...s.frequency, subdaily: false };
     if (!customerId || !freq) {
       this.difference({
         kind: "recurring",
@@ -997,30 +1130,20 @@ class ImportRun {
       invoice_number: marker,
       issue_date: s.date,
       currency: this.currencyOf(s.currency),
-      exchange_rate: s.exchangeRate,
+      exchange_rate: this.rateOf(s),
       notes,
+      payment_terms: s.paymentTerms,
       custom_fields,
       discount_type,
       discount_value,
       prices_include_tax: s.taxIncluded,
       items,
     });
-    const total = this.keepSourceRounding(
-      "invoices",
-      template.id,
-      template.total,
-      s.total,
-      items.length,
+    const total = this.keepSourceRounding("invoices", template, s.total, items.length);
+    const { endDate, completed, nextRun } = scheduleDates(
+      { ...s, completed: s.status === "completed" },
+      freq,
     );
-    // Inkvoice ends a schedule on a date, not after a number of invoices, so a
-    // number becomes the date of the last invoice. A schedule with none left to
-    // make is done, as the source app would mark it on its next run.
-    const today = todayIso();
-    const from = s.nextRun && s.nextRun > today ? s.nextRun : today;
-    const endDate = s.runsLeft ? lastRunDate(from, freq, s.runsLeft) : s.endDate;
-    const completed =
-      s.status === "completed" || s.runsLeft === 0 || (endDate !== null && endDate < from);
-    const nextRun = s.nextRun && !completed ? s.nextRun : today;
     if (s.runsLeft && endDate && !completed)
       this.warn("recurring_count_limit", `${label} (${endDate})`);
     const schedule = recurringService.createRecurring({
@@ -1118,20 +1241,33 @@ class ImportRun {
         this.out.inkvoice.expenses++;
         continue;
       }
+      const { tax_id } = this.taxFor(e.taxes ?? []);
       const extra = [
+        ...(e.details ?? []),
         e.number ? `Expense number: ${e.number}` : null,
         ...fieldLines(e.customFields),
       ].filter((v): v is string => !!v);
       const created = expenseService.createExpense({
+        vendor: e.vendor,
         category: e.category,
         description: e.notes,
         expense_date: e.date,
         amount: e.amount,
+        tax_id,
+        total: e.total,
         currency,
-        exchange_rate: e.exchangeRate,
+        exchange_rate: e.exchangeRate || undefined,
         customer_id: customerId,
+        is_billable: e.billable && customerId ? 1 : 0,
         notes: extra.length > 0 ? extra.join("\n") : null,
       });
+      const billedOn = e.invoiceId && this.invoiceIds.get(e.invoiceId);
+      if (billedOn) {
+        this.db.run("UPDATE expenses SET billed_invoice_id = ? WHERE id = ?", [
+          billedOn,
+          created.id,
+        ]);
+      }
       if (e.receiptPath) {
         const entry = this.backup.zip.file(e.receiptPath);
         let saved = false;
@@ -1150,17 +1286,81 @@ class ImportRun {
       }
       this.out.will_create.expenses++;
       this.out.inkvoice.expenses++;
-      if (round2(created.amount) !== round2(e.amount)) {
+      const total = e.total ?? e.amount;
+      if (round2(created.total) !== round2(total)) {
         this.difference({
           kind: "expense",
           currency: this.currencyOf(e.currency),
           number: e.number ?? `#${e.id}`,
           field: "amount",
-          source: e.amount,
-          inkvoice: round2(created.amount),
+          source: total,
+          inkvoice: round2(created.total),
           reason: null,
         });
       }
+    }
+  }
+
+  private importRecurringExpenses(): void {
+    // They have no number either, and what a schedule says of itself may have
+    // changed here since. So one that costs the same for the same is the same.
+    const signature = (e: Partial<RecurringExpenseData>) =>
+      JSON.stringify([
+        e.vendor || null,
+        e.category || null,
+        e.description || null,
+        e.currency,
+        round2(e.amount ?? 0),
+      ]);
+    const existing = listRecurringExpenses().map(signature);
+    for (const e of this.data.recurringExpenses ?? []) {
+      const currency = this.currencyOf(e.currency);
+      const customerId = e.customerId ? (this.customerIds.get(e.customerId) ?? null) : null;
+      const data = {
+        vendor: e.vendor,
+        category: e.category,
+        description: e.notes,
+        amount: e.amount,
+        currency,
+      };
+      const at = existing.indexOf(signature(data));
+      if (at >= 0) {
+        existing.splice(at, 1);
+        this.out.existing.recurring_expenses++;
+        this.out.inkvoice.recurring_expenses++;
+        continue;
+      }
+      const label = e.vendor ?? e.category ?? e.notes ?? `#${e.id}`;
+      if (!e.frequency) {
+        this.difference({
+          kind: "recurring_expense",
+          currency,
+          number: label,
+          field: "missing",
+          source: e.amount,
+          inkvoice: null,
+          reason: "unsupported_frequency",
+        });
+        continue;
+      }
+      const { endDate, completed, nextRun } = scheduleDates({ ...e, endDate: null }, e.frequency);
+      const schedule = createRecurringExpense({
+        ...data,
+        tax_id: this.taxFor(e.taxes).tax_id,
+        customer_id: customerId,
+        is_billable: e.billable && customerId ? 1 : 0,
+        notes: e.details.join("\n") || null,
+        frequency: e.frequency.frequency,
+        interval_value: e.frequency.interval,
+        next_run_date: nextRun,
+        end_date: endDate && endDate >= nextRun ? endDate : null,
+      });
+      this.db.run("UPDATE recurring_expenses SET status = ? WHERE id = ?", [
+        completed ? "completed" : "paused",
+        schedule.id,
+      ]);
+      this.out.will_create.recurring_expenses++;
+      this.out.inkvoice.recurring_expenses++;
     }
   }
 }
@@ -1174,6 +1374,7 @@ function sourceCounts(data: SourceCompanyData): Counts {
     quotes: data.quotes.length,
     recurring: data.recurring.length,
     expenses: data.expenses.length,
+    recurring_expenses: data.recurringExpenses?.length ?? 0,
   };
 }
 
@@ -1195,6 +1396,7 @@ function tooMany(data: SourceCompanyData): ImportRefusal | null {
     data.customers.length +
     data.products.length +
     data.expenses.length +
+    (data.recurringExpenses?.length ?? 0) +
     documents.reduce((n, d) => n + 1 + d.lines.length, 0) +
     data.invoices.reduce((n, i) => n + i.payments.length, 0);
   if (limits.records !== null && records > limits.records) {
@@ -1235,7 +1437,7 @@ function emptyPreview(backup: OpenedBackup): BackupPreview {
     totals: [],
     differences: [],
     will_create: { ...zeroCounts(), taxes: 0, custom_fields: 0 },
-    existing: { invoices: 0, quotes: 0, recurring: 0, expenses: 0 },
+    existing: zeroExisting(),
     rounding_adjusted: 0,
     warnings: [],
     refusal: null,

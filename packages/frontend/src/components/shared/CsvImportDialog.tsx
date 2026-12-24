@@ -74,7 +74,7 @@ export function CsvImportDialog({
   const [people, setPeople] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
-  // Invoices can also come from a Crater or InvoiceShelf backup.
+  // Invoices can also come from a Crater, InvoiceShelf or Invoice Ninja backup.
   const backupImport = useServerFeature("backup_import");
   const [source, setSource] = useState<Source>("csv");
 

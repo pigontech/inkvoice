@@ -1054,7 +1054,7 @@ export const api = {
         auth?: { password_reset?: boolean };
         /**
          * Optional server features; pdf_download means GET .../pdf routes print PDFs,
-         * backup_import that Crater and InvoiceShelf backups can be imported.
+         * backup_import that backups of other apps can be imported.
          */
         features?: { pdf_download?: boolean; backup_import?: boolean };
         /** The largest files the server takes, in bytes. Absent on older servers. */
@@ -1416,7 +1416,7 @@ export const api = {
       body: JSON.stringify({ tags }),
     }),
 
-  // Crater / InvoiceShelf backup import: the zip goes with each step.
+  // Crater, InvoiceShelf and Invoice Ninja backup import: the zip goes with each step.
   previewBackupImport: (file: File, companyId?: string) => {
     const formData = new FormData();
     formData.append("backup", file);
@@ -1761,7 +1761,7 @@ export const api = {
     }),
 };
 
-// ---- Backup import (Crater, InvoiceShelf) ----------------------------------
+// ---- Backup import (Crater, InvoiceShelf, Invoice Ninja) --------------------
 
 export interface BackupImportCounts {
   customers: number;
@@ -1771,6 +1771,7 @@ export interface BackupImportCounts {
   quotes: number;
   recurring: number;
   expenses: number;
+  recurring_expenses: number;
 }
 
 export interface BackupImportCompany {
@@ -1781,7 +1782,7 @@ export interface BackupImportCompany {
 }
 
 export interface BackupImportDifference {
-  kind: "invoice" | "quote" | "recurring" | "expense";
+  kind: "invoice" | "quote" | "recurring" | "expense" | "recurring_expense";
   number: string;
   currency: string;
   field: "total" | "open" | "amount" | "missing";
@@ -1852,9 +1853,10 @@ const CSV_IMPORT_PATHS: Record<CsvImportResource, string> = {
 
 export interface BackupImportPreview {
   source: {
-    app: "crater" | "invoiceshelf";
+    app: "crater" | "invoiceshelf" | "invoiceninja";
     version: string | null;
-    dialect: "mysql" | "postgres" | "sqlite";
+    /** The database in the backup; "json" when it holds a JSON file instead. */
+    dialect: "mysql" | "postgres" | "sqlite" | "json";
     payment_shape: "invoice_column" | "allocations";
   };
   companies: BackupImportCompany[];

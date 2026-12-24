@@ -1,8 +1,9 @@
-// Opens a backup zip: finds the database dump, parses only the tables the
-// importer needs, tells which app and version made it, and reads the chosen
+// Opens a backup zip: finds the database dump, or the JSON file of Invoice
+// Ninja, parses only the tables the importer needs, tells which app and version made it, and reads the chosen
 // company into the common model.
 
 import { gunzipSync } from "node:zlib";
+import { JsonError } from "./json-members";
 import type { SourceCompany, SourceCompanyData, SourceInfo } from "./model";
 import { craterInfo, isCraterBackup } from "./readers/crater";
 import {
@@ -11,6 +12,7 @@ import {
   readCompanies,
   readCompanyData,
 } from "./readers/crater-family";
+import { NINJA_ENTRY, NinjaBackupError, parseNinjaBackup } from "./readers/invoiceninja";
 import { invoiceShelfInfo, isInvoiceShelfBackup } from "./readers/invoiceshelf";
 import { str } from "./readers/values";
 import { type ParsedDump, parseSqlDump, rowsOf, SqlDumpError } from "./sql-dump";
@@ -104,6 +106,39 @@ function detect(dump: ParsedDump): SourceInfo {
   );
 }
 
+function tooLarge(): BackupError {
+  const mb = Math.round(ZIP_LIMITS.maxEntryUncompressed / 1024 / 1024);
+  return new BackupError(`The database in the backup is larger than ${mb} MB`, "TOO_LARGE");
+}
+
+/** Reads something of an Invoice Ninja backup, and says why when that can't be done. */
+function reading<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (err) {
+    if (err instanceof DumpTooLargeError) throw tooLarge();
+    if (err instanceof ZipError) throw new BackupError(err.message, "BAD_ZIP");
+    if (err instanceof JsonError)
+      throw new BackupError(`The backup.json could not be read: ${err.message}`, "BAD_DUMP");
+    if (err instanceof NinjaBackupError) throw new BackupError(err.message, "UNKNOWN_CURRENCY");
+    throw err;
+  }
+}
+
+/** Invoice Ninja's backup holds one JSON file instead of a database dump. */
+function openNinjaBackup(zip: ZipReader, entry: ZipEntryInfo): OpenedBackup {
+  const backup = reading(() => parseNinjaBackup(readDatabase(zip, entry)));
+  if (!backup) {
+    throw new BackupError(
+      "This backup.json is not from Invoice Ninja 5 (no company or clients)",
+      "UNKNOWN_SOURCE",
+    );
+  }
+  const { info, company } = backup;
+  const readCompany = () => reading(() => backup.read(zip.entries));
+  return { info, companies: [company], zip, readCompany };
+}
+
 export function openBackup(bytes: Uint8Array): OpenedBackup {
   let zip: ZipReader;
   try {
@@ -112,6 +147,8 @@ export function openBackup(bytes: Uint8Array): OpenedBackup {
     if (err instanceof ZipError) throw new BackupError(err.message, "BAD_ZIP");
     throw err;
   }
+  const ninjaEntry = zip.file(NINJA_ENTRY);
+  if (ninjaEntry) return openNinjaBackup(zip, ninjaEntry);
   const dumpEntry = findDump(zip.entries);
   const sqliteEntry = dumpEntry ? undefined : findSqliteFile(zip.entries);
   if (!dumpEntry && !sqliteEntry) {
@@ -128,10 +165,7 @@ export function openBackup(bytes: Uint8Array): OpenedBackup {
       ? parseSqlDump(readDumpText(zip, dumpEntry), wanted)
       : readSqliteFile(readDatabase(zip, sqliteEntry!), wanted);
   } catch (err) {
-    if (err instanceof DumpTooLargeError) {
-      const mb = Math.round(ZIP_LIMITS.maxEntryUncompressed / 1024 / 1024);
-      throw new BackupError(`The database in the backup is larger than ${mb} MB`, "TOO_LARGE");
-    }
+    if (err instanceof DumpTooLargeError) throw tooLarge();
     if (err instanceof ZipError) throw new BackupError(err.message, "BAD_ZIP");
     if (err instanceof SqlDumpError) {
       throw new BackupError(`The database dump could not be read: ${err.message}`, "BAD_DUMP");

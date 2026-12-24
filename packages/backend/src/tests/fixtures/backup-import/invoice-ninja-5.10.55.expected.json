@@ -1,0 +1,534 @@
+{
+  "invoices": [
+    {
+      "number": "RE-2026-0041",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 1,
+      "total": "178.500000",
+      "tax": "28.500000",
+      "paid": "0.000000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0040",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 1,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "0.000000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0039",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 3,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "20.000000",
+      "open": "884.400000"
+    },
+    {
+      "number": "RE-2026-0038",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 3,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "226.100000",
+      "open": "678.300000"
+    },
+    {
+      "number": "RE-2026-0037",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "113.050000",
+      "tax": "18.050000",
+      "paid": "0.000000",
+      "open": "113.050000"
+    },
+    {
+      "number": "RE-2026-0036",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "0.000000",
+      "open": "904.400000"
+    },
+    {
+      "number": "RE-2026-0035",
+      "customer": "Blue Ocean Inc.",
+      "currency": "USD",
+      "status_id": 2,
+      "total": "475.000000",
+      "tax": "0.000000",
+      "paid": "0.000000",
+      "open": "475.000000"
+    },
+    {
+      "number": "RE-2026-0034",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "909.400000",
+      "tax": "144.400000",
+      "paid": "0.000000",
+      "open": "909.400000"
+    },
+    {
+      "number": "RE-2026-0033",
+      "customer": "Çağrı Yılmaz",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "60.000000",
+      "tax": "0.000000",
+      "paid": "0.000000",
+      "open": "60.000000"
+    },
+    {
+      "number": "RE-2026-0032",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "511.700000",
+      "tax": "81.700000",
+      "paid": "0.000000",
+      "open": "511.700000"
+    },
+    {
+      "number": "RE-2026-0031",
+      "customer": "Kuwait Supply Co.",
+      "currency": "KWD",
+      "status_id": 2,
+      "total": "38.885000",
+      "tax": "1.850000",
+      "paid": "0.000000",
+      "open": "38.885000"
+    },
+    {
+      "number": "RE-2026-0030",
+      "customer": "京都 Trading 株式会社",
+      "currency": "JPY",
+      "status_id": 2,
+      "total": "40739.000000",
+      "tax": "3703.500000",
+      "paid": "0.000000",
+      "open": "40739.000000"
+    },
+    {
+      "number": "RE-2026-0029",
+      "customer": "Blue Ocean Inc.",
+      "currency": "USD",
+      "status_id": 2,
+      "total": "1505.500000",
+      "tax": "0.000000",
+      "paid": "0.000000",
+      "open": "1505.500000"
+    },
+    {
+      "number": "RE-2026-0028",
+      "customer": "Archivierter Kunde KG",
+      "currency": "EUR",
+      "status_id": 4,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "904.400000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0025",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "2261.000000",
+      "tax": "361.000000",
+      "paid": "0.000000",
+      "open": "2261.000000"
+    },
+    {
+      "number": "RE-2026-0024",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 1,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "0.000000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0023",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 4,
+      "total": "226.100000",
+      "tax": "36.100000",
+      "paid": "226.100000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0022",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 5,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "50.000000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0021",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 5,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "0.000000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0020",
+      "customer": "Blue Ocean Inc.",
+      "currency": "USD",
+      "status_id": 4,
+      "total": "80.000000",
+      "tax": "0.000000",
+      "paid": "80.000000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0019",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "107.000000",
+      "tax": "7.000000",
+      "paid": "0.000000",
+      "open": "107.000000"
+    },
+    {
+      "number": "RE-2026-0018",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 3,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "704.400000",
+      "open": "200.000000"
+    },
+    {
+      "number": "RE-2026-0017",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 3,
+      "total": "321.000000",
+      "tax": "21.000000",
+      "paid": "95.600000",
+      "open": "225.400000"
+    },
+    {
+      "number": "RE-2026-0016",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 4,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "904.400000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0015",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 3,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "100.000000",
+      "open": "804.400000"
+    },
+    {
+      "number": "RE-2026-0014",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "141.350000",
+      "tax": "21.850000",
+      "paid": "0.000000",
+      "open": "141.350000"
+    },
+    {
+      "number": "RE-2026-0013",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "927.610000",
+      "tax": "148.110000",
+      "paid": "0.000000",
+      "open": "927.610000"
+    },
+    {
+      "number": "RE-2026-0012",
+      "customer": "Blue Ocean Inc.",
+      "currency": "USD",
+      "status_id": 2,
+      "total": "240.000000",
+      "tax": "40.000000",
+      "paid": "0.000000",
+      "open": "240.000000"
+    },
+    {
+      "number": "RE-2026-0011",
+      "customer": "Blue Ocean Inc.",
+      "currency": "USD",
+      "status_id": 2,
+      "total": "250.000000",
+      "tax": "50.000000",
+      "paid": "0.000000",
+      "open": "250.000000"
+    },
+    {
+      "number": "RE-2026-0010",
+      "customer": "Québec Ltée",
+      "currency": "CAD",
+      "status_id": 2,
+      "total": "1034.780000",
+      "tax": "134.780000",
+      "paid": "0.000000",
+      "open": "1034.780000"
+    },
+    {
+      "number": "RE-2026-0009",
+      "customer": "Blue Ocean Inc.",
+      "currency": "USD",
+      "status_id": 2,
+      "total": "1260.000000",
+      "tax": "210.000000",
+      "paid": "0.000000",
+      "open": "1260.000000"
+    },
+    {
+      "number": "RE-2026-0008",
+      "customer": "Québec Ltée",
+      "currency": "CAD",
+      "status_id": 2,
+      "total": "114.980000",
+      "tax": "15.910000",
+      "paid": "0.000000",
+      "open": "114.980000"
+    },
+    {
+      "number": "RE-2026-0007",
+      "customer": "Québec Ltée",
+      "currency": "CAD",
+      "status_id": 2,
+      "total": "1463.700000",
+      "tax": "183.700000",
+      "paid": "0.000000",
+      "open": "1463.700000"
+    },
+    {
+      "number": "RE-2026-0006",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "339.150000",
+      "tax": "54.150000",
+      "paid": "0.000000",
+      "open": "339.150000"
+    },
+    {
+      "number": "RE-2026-0005",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "381.100000",
+      "tax": "55.210000",
+      "paid": "0.000000",
+      "open": "381.100000"
+    },
+    {
+      "number": "RE-2026-0004",
+      "customer": "Café Größe",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "628.620000",
+      "tax": "100.370000",
+      "paid": "0.000000",
+      "open": "628.620000"
+    },
+    {
+      "number": "RE-2026-0003",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "1137.760000",
+      "tax": "173.060000",
+      "paid": "0.000000",
+      "open": "1137.760000"
+    },
+    {
+      "number": "RE-2026-0002",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 4,
+      "total": "738.720000",
+      "tax": "90.720000",
+      "paid": "738.720000",
+      "open": "0.000000"
+    },
+    {
+      "number": "RE-2026-0001",
+      "customer": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "status_id": 2,
+      "total": "904.400000",
+      "tax": "144.400000",
+      "paid": "0.000000",
+      "open": "904.400000"
+    }
+  ],
+  "customers": [
+    {
+      "name": "Archivierter Kunde KG",
+      "currency": "EUR",
+      "issued": 1,
+      "total": "904.400000",
+      "open": "0.000000"
+    },
+    {
+      "name": "Blue Ocean Inc.",
+      "currency": "USD",
+      "issued": 6,
+      "total": "3810.500000",
+      "open": "3730.500000"
+    },
+    {
+      "name": "Café Größe",
+      "currency": "EUR",
+      "issued": 8,
+      "total": "4680.770000",
+      "open": "3956.370000"
+    },
+    {
+      "name": "Kuwait Supply Co.",
+      "currency": "KWD",
+      "issued": 1,
+      "total": "38.885000",
+      "open": "38.885000"
+    },
+    {
+      "name": "Müller & Söhne GmbH",
+      "currency": "EUR",
+      "issued": 15,
+      "total": "12202.390000",
+      "open": "8102.670000"
+    },
+    {
+      "name": "Québec Ltée",
+      "currency": "CAD",
+      "issued": 3,
+      "total": "2613.460000",
+      "open": "2613.460000"
+    },
+    {
+      "name": "Çağrı Yılmaz",
+      "currency": "EUR",
+      "issued": 1,
+      "total": "60.000000",
+      "open": "60.000000"
+    },
+    {
+      "name": "京都 Trading 株式会社",
+      "currency": "JPY",
+      "issued": 1,
+      "total": "40739.000000",
+      "open": "40739.000000"
+    }
+  ],
+  "credits": [
+    {
+      "number": "GS-2026-0004",
+      "status_id": 2,
+      "total": "226.100000",
+      "left": "226.100000"
+    },
+    {
+      "number": "GS-2026-0003",
+      "status_id": 3,
+      "total": "63.990000",
+      "left": "43.990000"
+    },
+    {
+      "number": "GS-2026-0002",
+      "status_id": 4,
+      "total": "226.100000",
+      "left": "0.000000"
+    },
+    {
+      "number": "GS-2026-0001",
+      "status_id": 2,
+      "total": "113.050000",
+      "left": "113.050000"
+    }
+  ],
+  "quotes": [
+    {
+      "number": "AN-2026-0009",
+      "status_id": -1,
+      "total": "904.400000",
+      "due": "2026-11-15"
+    },
+    {
+      "number": "AN-2026-0007",
+      "status_id": 2,
+      "total": "109.000000",
+      "due": "2026-12-31"
+    },
+    {
+      "number": "AN-2026-0006",
+      "status_id": -1,
+      "total": "904.400000",
+      "due": "2026-11-15"
+    },
+    {
+      "number": "AN-2026-0005",
+      "status_id": 5,
+      "total": "904.400000",
+      "due": "2026-12-31"
+    },
+    {
+      "number": "AN-2026-0004",
+      "status_id": 4,
+      "total": "904.400000",
+      "due": "2026-12-31"
+    },
+    {
+      "number": "AN-2026-0003",
+      "status_id": 3,
+      "total": "904.400000",
+      "due": "2026-12-31"
+    },
+    {
+      "number": "AN-2026-0002",
+      "status_id": 2,
+      "total": "1261.400000",
+      "due": "2026-12-31"
+    },
+    {
+      "number": "AN-2026-0001",
+      "status_id": 1,
+      "total": "904.400000",
+      "due": "2026-12-31"
+    }
+  ],
+  "skipped": [
+    ["RE-2026-0042", "subscription cart"],
+    ["RE-2026-0027_Gelöscht", "deleted"],
+    ["RE-2026-0026_Gelöscht", "deleted"]
+  ],
+  "deleted_clients": ["Gelöschter Kunde AG"]
+}

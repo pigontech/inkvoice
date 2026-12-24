@@ -21,9 +21,14 @@ const COUNT_ROWS = [
   "quotes",
   "recurring",
   "expenses",
+  "recurring_expenses",
 ] as const;
 
-const APP_NAMES = { crater: "Crater", invoiceshelf: "InvoiceShelf" } as const;
+const APP_NAMES = {
+  crater: "Crater",
+  invoiceshelf: "InvoiceShelf",
+  invoiceninja: "Invoice Ninja",
+} as const;
 const DIALECT_NAMES = { mysql: "MySQL", postgres: "PostgreSQL", sqlite: "SQLite" } as const;
 
 interface Props {
@@ -130,8 +135,29 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
   const created = preview?.will_create;
   const nothingNew =
     !!created &&
-    created.invoices + created.customers + created.quotes + created.recurring + created.expenses ===
+    created.invoices +
+      created.customers +
+      created.quotes +
+      created.recurring +
+      created.expenses +
+      created.recurring_expenses ===
       0;
+  const newSchedules = created ? created.recurring + created.recurring_expenses : 0;
+  const newRecurringExpenses = created?.recurring_expenses
+    ? ` ${t("import.backup_recurring_expenses_new", {
+        count: formatNumber(created.recurring_expenses),
+      })}`
+    : "";
+
+  const detected = ({ app, version, dialect }: BackupImportPreview["source"]) => {
+    const names = {
+      app: [APP_NAMES[app], version].filter(Boolean).join(" "),
+      file: file?.name ?? "",
+    };
+    return dialect === "json"
+      ? t("import.backup_detected_json", names)
+      : t("import.backup_detected", { ...names, dialect: DIALECT_NAMES[dialect] });
+  };
 
   return (
     <>
@@ -202,15 +228,7 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
 
       {step === "preview" && preview && (
         <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
-          <p className="text-sm text-muted-foreground">
-            {t("import.backup_detected", {
-              app: [APP_NAMES[preview.source.app], preview.source.version]
-                .filter(Boolean)
-                .join(" "),
-              dialect: DIALECT_NAMES[preview.source.dialect],
-              file: file?.name ?? "",
-            })}
-          </p>
+          <p className="text-sm text-muted-foreground">{detected(preview.source)}</p>
 
           {preview.companies.length > 1 && (
             <div className="space-y-1.5">
@@ -290,6 +308,8 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
                     {COUNT_ROWS.map((key) => {
                       const source = preview.counts!.source[key];
                       const inkvoice = preview.counts!.inkvoice[key];
+                      // Only Invoice Ninja has these.
+                      if (key === "recurring_expenses" && !source) return null;
                       return (
                         <tr key={key} className="border-t border-border">
                           <td className="p-2">{t(`import.backup_row_${key}`)}</td>
@@ -385,6 +405,7 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
                         taxes: formatNumber(created!.taxes),
                         fields: formatNumber(created!.custom_fields),
                       })}
+                      {newRecurringExpenses}
                     </p>
                   )}
                   {preview.existing.invoices +
@@ -471,7 +492,7 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
                 </ul>
               )}
 
-              {(created?.recurring ?? 0) > 0 && (
+              {newSchedules > 0 && (
                 <p className="text-sm text-muted-foreground">
                   {t("import.backup_recurring_paused")}
                 </p>
@@ -492,8 +513,9 @@ export function BackupImportPanel({ sourceSwitch, onCancel, onClose, onImported 
               recurring: formatNumber(preview.will_create.recurring),
               expenses: formatNumber(preview.will_create.expenses),
             })}
+            {newRecurringExpenses}
           </p>
-          {preview.will_create.recurring > 0 && (
+          {newSchedules > 0 && (
             <p className="text-muted-foreground">{t("import.backup_recurring_paused")}</p>
           )}
           <p className="text-muted-foreground">{t("import.backup_next_number")}</p>

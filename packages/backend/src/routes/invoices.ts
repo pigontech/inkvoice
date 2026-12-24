@@ -525,8 +525,8 @@ invoices.post("/import", requirePermission("invoices", "create"), async (c) => {
   });
 });
 
-// Import a Crater or InvoiceShelf backup (the zip their Settings > Backup
-// makes). The zip is sent with each step, as the CSV is: the preview runs the
+// Import a backup of Crater, InvoiceShelf or Invoice Ninja (the zip their
+// Settings > Backup makes). The zip is sent with each step, as the CSV is: the preview runs the
 // import and rolls it back, then the import runs it for real. It adds
 // customers, products, taxes, quotes, recurring invoices and expenses too,
 // so it needs permission to create each of those.

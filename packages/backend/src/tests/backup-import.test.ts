@@ -157,6 +157,7 @@ const SAME_DATA = {
   quotes: 1,
   recurring: 1,
   expenses: 2,
+  recurring_expenses: 0,
 };
 
 describe("real backups: preview", () => {
@@ -369,10 +370,17 @@ describe("real backups: import", () => {
       quotes: 0,
       recurring: 0,
       expenses: 0,
+      recurring_expenses: 0,
       taxes: 0,
       custom_fields: 0,
     });
-    expect(p.existing).toEqual({ invoices: 5, quotes: 1, recurring: 1, expenses: 2 });
+    expect(p.existing).toEqual({
+      invoices: 5,
+      quotes: 1,
+      recurring: 1,
+      expenses: 2,
+      recurring_expenses: 0,
+    });
     expect(p.counts.inkvoice).toEqual(SAME_DATA);
 
     const run = await post("", fixture("crater-6.0.6-mysql-full"), "1");
