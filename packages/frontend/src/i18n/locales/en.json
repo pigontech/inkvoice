@@ -162,6 +162,8 @@
   "auth": {
     "welcome_back": "Welcome back",
     "sign_in_to": "Sign in to Inkvoice",
+    "session_ended": "Your session expired. Sign in to go on where you left off.",
+    "sign_in_other_way": "Sign in another way in a new tab",
     "username": "Username",
     "password": "Password",
     "sign_in": "Sign in",

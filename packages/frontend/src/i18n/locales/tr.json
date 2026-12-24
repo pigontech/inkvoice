@@ -162,6 +162,8 @@
   "auth": {
     "welcome_back": "Tekrar hoş geldiniz",
     "sign_in_to": "Inkvoice'a giriş yapın",
+    "session_ended": "Oturumunuz sona erdi. Kaldığınız yerden devam etmek için giriş yapın.",
+    "sign_in_other_way": "Yeni sekmede başka bir yolla giriş yapın",
     "username": "Kullanıcı adı",
     "password": "Şifre",
     "sign_in": "Giriş yap",

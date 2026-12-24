@@ -43,7 +43,7 @@ runs.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SESSION_TTL` | `3600` | JWT token lifetime in seconds |
+| `SESSION_TTL` | `3600` | How long a browser stays signed in, in seconds. When that ends in the middle of a form, the sign-in page opens over it, and what was typed stays. |
 | `DEVICE_SESSION_IDLE_DAYS` | `90` | Days a mobile app sign-in stays valid without use. Each use extends it. |
 | `COOKIE_SECURE` | `true` | Use secure cookies. Set to `false` only when you open Inkvoice over plain http (a LAN address without a reverse proxy) |
 | `ENABLE_HSTS` | `false` | Enable HSTS header |

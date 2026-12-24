@@ -18,6 +18,8 @@ interface Guard {
 // The forms that have unsaved changes, newest last. The newest one that a
 // navigation would lose asks, and its answer covers the others.
 const guards: Guard[] = [];
+// The dialogs that have some. They are modal, so no navigation has to wait for them.
+const dialogs: Guard["ask"][] = [];
 let uninstall: (() => void) | null = null;
 
 function guardFor(to: LeaveTarget | null): Guard | null {
@@ -27,14 +29,21 @@ function guardFor(to: LeaveTarget | null): Guard | null {
   return null;
 }
 
+/** Whether a form or a dialog on the screen has something that is not saved. */
+export function hasUnsavedChanges(): boolean {
+  return dialogs.length > 0 || guardFor(null) !== null;
+}
+
 /**
  * Runs something that takes the page away without going to another address,
  * such as signing out, once the form on it is saved or given up.
  */
 export function whenSafe(run: () => void): void {
   const guard = guardFor(null);
-  if (guard) guard.ask(run);
-  else run();
+  const leavePage = guard ? () => guard.ask(run) : run;
+  const askDialog = dialogs[dialogs.length - 1];
+  if (askDialog) askDialog(leavePage);
+  else leavePage();
 }
 
 /** The browser history position React Router keeps in history.state. */
@@ -168,6 +177,14 @@ export function putUp(guard: Guard, navigator: Navigator): () => void {
   };
 }
 
+/** The same for a dialog. `ask` is as in a guard. */
+export function putUpDialog(ask: Guard["ask"]): () => void {
+  dialogs.push(ask);
+  return () => {
+    dialogs.splice(dialogs.indexOf(ask), 1);
+  };
+}
+
 /** The user's answer to a navigation that waits. */
 function useQuestion() {
   const [pending, setPending] = useState<(() => void) | null>(null);
@@ -217,6 +234,16 @@ export function useUnsavedChanges(dirty: boolean, allow?: (to: LeaveTarget) => b
     );
   }, [dirty, navigator, ask]);
 
+  return question;
+}
+
+/** The same question for a dialog with a form, which asks it itself before it closes. */
+export function useUnsavedDialog(dirty: boolean) {
+  const question = useQuestion();
+  const { ask } = question;
+  useEffect(() => {
+    if (dirty) return putUpDialog(ask);
+  }, [dirty, ask]);
   return question;
 }
 

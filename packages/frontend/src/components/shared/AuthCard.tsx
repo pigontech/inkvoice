@@ -6,13 +6,15 @@ interface AuthCardProps {
   title: string;
   description?: string;
   children: React.ReactNode;
+  /** Something quiet under the card, next to the language. */
+  below?: React.ReactNode;
 }
 
 /**
  * The card every signed-out page uses, with the language under it: sign in,
  * the code step, forgot and reset password.
  */
-export function AuthCard({ title, description, children }: AuthCardProps) {
+export function AuthCard({ title, description, children, below }: AuthCardProps) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">
       <Card className="w-full max-w-sm">
@@ -25,7 +27,10 @@ export function AuthCard({ title, description, children }: AuthCardProps) {
         </CardHeader>
         <CardContent>{children}</CardContent>
       </Card>
-      <LanguageMenu />
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {below}
+        <LanguageMenu />
+      </div>
     </div>
   );
 }

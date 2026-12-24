@@ -18,7 +18,9 @@ const API_BASE = "/api/v1";
 const SIGN_IN_PATHS = new Set(["/auth/login", "/auth/login/verify"]);
 
 let authToken: string | null = null;
-let onUnauthorized: (() => void) | null = null;
+let onUnauthorized: ((changing: boolean) => void) | null = null;
+// Requests that change something and have no answer yet.
+let changesRunning = 0;
 let onUpgradeRequired: ((message: string) => void) | null = null;
 
 export function setAuthToken(token: string | null) {
@@ -29,7 +31,8 @@ export function getAuthToken(): string | null {
   return authToken;
 }
 
-export function setOnUnauthorized(callback: () => void) {
+/** Called when the session has ended. `changing`: something was just being saved or done. */
+export function setOnUnauthorized(callback: (changing: boolean) => void) {
   onUnauthorized = callback;
 }
 
@@ -38,28 +41,47 @@ export function setOnUpgradeRequired(callback: (message: string) => void) {
 }
 
 /**
- * Low-level request helper (auth header, 401/402 handling, error shaping).
- * Exported so a downstream overlay can build additional API methods on the
- * same machinery.
+ * A fetch with the session. An answer of 401 means that it has ended, except
+ * to a sign-in, and the app hears of it (stores/auth.store.ts).
  */
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function sessionFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
 
-  if (authToken) {
-    headers.Authorization = `Bearer ${authToken}`;
+  const sent = authToken;
+  if (sent) {
+    headers.Authorization = `Bearer ${sent}`;
   }
 
   if (!(options.body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-  });
+  const changing = (options.method ?? "GET").toUpperCase() !== "GET";
+  if (changing) changesRunning++;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: "include" });
+  } finally {
+    if (changing) changesRunning--;
+  }
+
+  // A late answer to a request of the session before says nothing about this one.
+  if (res.status === 401 && !SIGN_IN_PATHS.has(path) && sent === authToken) {
+    authToken = null;
+    onUnauthorized?.(changing || changesRunning > 0);
+  }
+  return res;
+}
+
+/**
+ * Low-level request helper (auth header, 401/402 handling, error shaping).
+ * Exported so a downstream overlay can build additional API methods on the
+ * same machinery.
+ */
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await sessionFetch(path, options);
 
   const ct = res.headers.get("content-type") || "";
   let data: {
@@ -82,10 +104,6 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (res.status === 401) {
     const msg =
       typeof data.error === "string" && data.error.length > 0 ? data.error : "Unauthorized";
-    if (!SIGN_IN_PATHS.has(path)) {
-      authToken = null;
-      if (onUnauthorized) onUnauthorized();
-    }
     throw new ApiError(msg, 401, data.errors, data.code);
   }
 
@@ -1201,12 +1219,7 @@ export const api = {
       body: JSON.stringify(data || {}),
     }),
   previewQuote: async (id: string): Promise<string> => {
-    const headers: Record<string, string> = {};
-    if (authToken) headers.Authorization = `Bearer ${authToken}`;
-    const res = await fetch(`${API_BASE}/quotes/${id}/preview`, {
-      headers,
-      credentials: "include",
-    });
+    const res = await sessionFetch(`/quotes/${id}/preview`);
     if (!res.ok) throw new Error("Failed to load preview");
     return res.text();
   },
@@ -1350,10 +1363,7 @@ export const api = {
     const query = new URLSearchParams(
       Object.fromEntries(Object.entries(params).filter(([, v]) => v)),
     ).toString();
-    const res = await fetch(`${API_BASE}/reports/accounting-export/datev?${query}`, {
-      credentials: "include",
-      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
-    });
+    const res = await sessionFetch(`/reports/accounting-export/datev?${query}`);
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as {
         error?: string;
@@ -1483,10 +1493,7 @@ export const api = {
    * Throws ApiError: code PDF_RENDERER_NOT_CONFIGURED (501) means print the preview instead.
    */
   downloadPdf: async (path: string): Promise<void> => {
-    const res = await fetch(`${API_BASE}${path}`, {
-      credentials: "include",
-      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
-    });
+    const res = await sessionFetch(path);
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
       throw new ApiError(
@@ -1511,26 +1518,14 @@ export const api = {
 
   // Invoice preview & PDF
   previewInvoice: async (id: string): Promise<string> => {
-    const headers: Record<string, string> = {};
-    if (authToken) {
-      headers.Authorization = `Bearer ${authToken}`;
-    }
-    const res = await fetch(`${API_BASE}/invoices/${id}/preview`, {
-      headers,
-      credentials: "include",
-    });
+    const res = await sessionFetch(`/invoices/${id}/preview`);
     if (!res.ok) throw new Error("Failed to load preview");
     return res.text();
   },
 
   // Customer account statement (print-ready HTML + email)
   previewStatement: async (customerId: string, from: string, to: string): Promise<string> => {
-    const headers: Record<string, string> = {};
-    if (authToken) headers.Authorization = `Bearer ${authToken}`;
-    const res = await fetch(`${API_BASE}/customers/${customerId}/statement?from=${from}&to=${to}`, {
-      headers,
-      credentials: "include",
-    });
+    const res = await sessionFetch(`/customers/${customerId}/statement?from=${from}&to=${to}`);
     if (!res.ok) throw new Error("Failed to load statement");
     return res.text();
   },

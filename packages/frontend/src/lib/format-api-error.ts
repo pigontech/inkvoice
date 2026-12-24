@@ -119,12 +119,8 @@ export function formatApiError(err: unknown, t: TFunction): string {
     }
 
     // Status-based fallback for legacy responses without a code
-    if (err.status === 401) {
-      if (err.message && err.message !== "Unauthorized" && err.message !== "Request failed") {
-        return err.message;
-      }
-      return t("common.error_session_expired");
-    }
+    // A refused sign-in has a code. The server's words for an ended session are for API clients.
+    if (err.status === 401) return t("common.error_session_expired");
     if (err.status === 403) {
       return err.message && err.message !== "Request failed"
         ? err.message

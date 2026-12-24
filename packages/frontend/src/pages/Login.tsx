@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
-import { Slot } from "@/components/layout/slot-registry";
+import { hasSlot, Slot } from "@/components/layout/slot-registry";
 import { AuthCard } from "@/components/shared/AuthCard";
 import { FormField } from "@/components/shared/FormField";
 import { PasswordInput } from "@/components/shared/PasswordInput";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { usePlural } from "@/hooks/use-plural";
+import { useSignOut } from "@/hooks/use-sign-out";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { FEW_RECOVERY_CODES, twoFactorChallenge } from "@/lib/two-factor";
@@ -33,8 +34,17 @@ export function returnPath(state: unknown): string {
   return from.startsWith("/login") ? "/" : from;
 }
 
-export default function Login() {
-  const [form, setForm] = useState({ username: "", password: "" });
+interface LoginProps {
+  /** Over the page of a user whose session has ended (SignInAgain): it stays, so nothing here leaves it. */
+  again?: boolean;
+}
+
+export default function Login({ again = false }: LoginProps) {
+  const user = useAuthStore((s) => s.user);
+  const [form, setForm] = useState({
+    username: (again && user?.username) || "",
+    password: "",
+  });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   // Set once the password was right and a code has to follow.
@@ -66,7 +76,7 @@ export default function Login() {
     : null;
   const login = useAuthStore((s) => s.login);
   const verifyLogin = useAuthStore((s) => s.verifyLogin);
-  const user = useAuthStore((s) => s.user);
+  const signOut = useSignOut();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = returnPath(location.state);
@@ -117,7 +127,7 @@ export default function Login() {
     setLoading(true);
     try {
       await login(form.username, form.password);
-      navigate(returnTo);
+      if (!again) navigate(returnTo);
     } catch (err: unknown) {
       const needsCode = twoFactorChallenge(err);
       if (needsCode) setChallenge(needsCode);
@@ -137,7 +147,7 @@ export default function Login() {
         duration: 15_000,
       });
     }
-    navigate(returnTo);
+    if (!again) navigate(returnTo);
   };
 
   const backToPassword = (reason = "") => {
@@ -148,7 +158,7 @@ export default function Login() {
 
   // Already signed in (active session, OAuth return, or a manual visit to
   // /login): skip the form and go straight to the dashboard home page.
-  if (user) {
+  if (user && !again) {
     return <Navigate to={returnTo} replace />;
   }
 
@@ -157,7 +167,23 @@ export default function Login() {
   }
 
   return (
-    <AuthCard title={t("auth.welcome_back")} description={t("auth.sign_in_to")}>
+    <AuthCard
+      title={t("auth.welcome_back")}
+      description={t(again ? "auth.session_ended" : "auth.sign_in_to")}
+      below={
+        again && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={signOut}
+          >
+            {t("header.logout")}
+          </Button>
+        )
+      }
+    >
       {resetDone && (
         <p
           role="status"
@@ -166,7 +192,7 @@ export default function Login() {
           {resetDone === "welcome" ? t("auth.invite_done") : t("auth.reset_success")}
         </p>
       )}
-      {sso?.enabled && (
+      {sso?.enabled && !again && (
         <>
           <Button
             type="button"
@@ -193,7 +219,7 @@ export default function Login() {
         </div>
       )}
       {/* Overlay-provided sign-in alternatives (e.g. OAuth buttons). */}
-      <Slot name="login-oauth" />
+      {!again && <Slot name="login-oauth" />}
       {demo && (
         <div
           role="status"
@@ -220,6 +246,7 @@ export default function Login() {
           <Input
             value={form.username}
             onChange={update("username")}
+            readOnly={again}
             aria-invalid={!!getError("username")}
             autoComplete="username"
             // Back from the code step the name is still there.
@@ -237,7 +264,11 @@ export default function Login() {
         </FormField>
         {passwordReset && (
           <p className="-mt-2 text-right text-xs">
-            <Link to="/forgot-password" className="text-primary hover:underline">
+            <Link
+              to="/forgot-password"
+              target={again ? "_blank" : undefined}
+              className="text-primary hover:underline"
+            >
               {t("auth.forgot_password")}
             </Link>
           </p>
@@ -246,8 +277,16 @@ export default function Login() {
           {loading ? t("auth.signing_in") : t("auth.sign_in")}
         </Button>
       </form>
+      {/* Signing in elsewhere leaves the page, so here it gets a tab of its own. */}
+      {again && (sso?.enabled || hasSlot("login-oauth")) && (
+        <p className="mt-4 text-center text-sm">
+          <Link to="/login" target="_blank" className="text-primary hover:underline">
+            {t("auth.sign_in_other_way")}
+          </Link>
+        </p>
+      )}
       {/* Overlay-provided footer (e.g. a sign-up link). */}
-      <Slot name="login-footer" />
+      {!again && <Slot name="login-footer" />}
     </AuthCard>
   );
 }

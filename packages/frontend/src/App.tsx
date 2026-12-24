@@ -4,6 +4,7 @@ import { api, setOnUpgradeRequired } from "@/api/client";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
+import { SignInAgain } from "@/components/shared/SignInAgain";
 import { Toaster } from "@/components/ui/sonner";
 import { useAccountLanguage } from "@/hooks/use-account-language";
 import { type Action, type Resource, useCan } from "@/hooks/use-can";
@@ -166,6 +167,7 @@ function App() {
   const { t } = useTranslation();
   const checkAuth = useAuthStore((s) => s.checkAuth);
   const user = useAuthStore((s) => s.user);
+  const pagesKey = useAuthStore((s) => s.pagesKey);
   const fetchSettings = useSettingsStore((s) => s.fetchSettings);
   const applyDisplayFormats = useDisplayFormatsStore((s) => s.apply);
 
@@ -207,7 +209,7 @@ function App() {
             </div>
           }
         >
-          <Routes>
+          <Routes key={pagesKey}>
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
@@ -430,6 +432,7 @@ function App() {
             ))}
           </Routes>
         </Suspense>
+        <SignInAgain />
         <Toaster />
       </ErrorBoundary>
     </BrowserRouter>

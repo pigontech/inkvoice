@@ -162,6 +162,8 @@
   "auth": {
     "welcome_back": "Bienvenido de nuevo",
     "sign_in_to": "Inicie sesión en Inkvoice",
+    "session_ended": "Su sesión ha expirado. Inicie sesión para continuar donde lo dejó.",
+    "sign_in_other_way": "Iniciar sesión de otra forma en una pestaña nueva",
     "username": "Nombre de usuario",
     "password": "Contraseña",
     "sign_in": "Iniciar sesión",

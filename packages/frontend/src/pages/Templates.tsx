@@ -14,7 +14,7 @@ import {
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { api, getAuthToken } from "@/api/client";
+import { ApiError, api, sessionFetch } from "@/api/client";
 import { usePageTrail } from "@/components/layout/page-trail";
 import { CodeEditor, type CodeEditorHandle } from "@/components/shared/CodeEditor";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -47,6 +47,7 @@ import { createT, type TFunction, useTranslation } from "@/i18n";
 import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth.store";
 
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1122;
@@ -95,13 +96,8 @@ function TemplateThumbnail({ templateId }: { templateId: string }) {
     let cancelled = false;
     (async () => {
       try {
-        const token = getAuthToken();
-        const res = await fetch(`/api/v1/templates/${templateId}/preview`, {
+        const res = await sessionFetch(`/templates/${templateId}/preview`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
           body: "{}",
         });
         if (!res.ok) throw new Error("preview failed");
@@ -865,26 +861,19 @@ function TemplateEditor({
   const [testPdfLoading, setTestPdfLoading] = useState(false);
 
   const isBuiltin = template?.type === "builtin";
+  const previewPath = template?.id ? `/templates/${template.id}/preview` : "/templates/preview";
 
   const handleTestPdf = async () => {
     setTestPdfLoading(true);
     try {
-      const token = getAuthToken();
-      const url = template?.id
-        ? `/api/v1/templates/${template.id}/preview`
-        : "/api/v1/templates/preview";
-      const res = await fetch(url, {
+      const res = await sessionFetch(previewPath, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
         body: JSON.stringify({
           html_content: htmlContent,
           css_content: cssContent,
         }),
       });
-      if (!res.ok) throw new Error(`Preview failed: ${res.status}`);
+      if (!res.ok) throw new ApiError(`Preview failed: ${res.status}`, res.status);
       const html = await res.text();
       // Open in a new tab via Blob URL so the user can use the browser's
       // print dialog (Cmd/Ctrl+P) to save as PDF without saving the template.
@@ -956,8 +945,10 @@ function TemplateEditor({
     }, 0);
   };
 
-  // Live preview with debounce
+  // Live preview with debounce. After signing in again it is made once more.
+  const signedOut = useAuthStore((s) => s.signInAgain);
   useEffect(() => {
+    if (signedOut) return;
     if (previewTimerRef.current) {
       clearTimeout(previewTimerRef.current);
     }
@@ -970,22 +961,15 @@ function TemplateEditor({
 
       setPreviewLoading(true);
       try {
-        const token = getAuthToken();
-        const url = template?.id
-          ? `/api/v1/templates/${template.id}/preview`
-          : "/api/v1/templates/preview";
-
-        const res = await fetch(url, {
+        const res = await sessionFetch(previewPath, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
           body: JSON.stringify({
             html_content: htmlContent,
             css_content: cssContent,
           }),
         });
+        if (res.status === 401) return;
+        if (!res.ok) throw new Error("preview failed");
         const html = await res.text();
         setPreviewHtml(html);
       } catch {
@@ -1002,7 +986,7 @@ function TemplateEditor({
         clearTimeout(previewTimerRef.current);
       }
     };
-  }, [htmlContent, cssContent, template?.id]);
+  }, [htmlContent, cssContent, previewPath, signedOut]);
 
   return (
     <div className="space-y-4 h-[calc(100vh-7rem)] flex flex-col">

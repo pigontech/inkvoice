@@ -162,6 +162,8 @@
   "auth": {
     "welcome_back": "Willkommen zurück",
     "sign_in_to": "Bei Inkvoice anmelden",
+    "session_ended": "Ihre Sitzung ist abgelaufen. Melden Sie sich an, um dort weiterzumachen, wo Sie aufgehört haben.",
+    "sign_in_other_way": "In einem neuen Tab auf andere Weise anmelden",
     "username": "Benutzername",
     "password": "Passwort",
     "sign_in": "Anmelden",

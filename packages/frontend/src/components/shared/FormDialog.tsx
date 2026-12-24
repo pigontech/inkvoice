@@ -1,10 +1,10 @@
-import { type ComponentProps, useState } from "react";
+import type { ComponentProps } from "react";
 import { DiscardChangesDialog } from "@/components/shared/UnsavedChangesPrompt";
 import { Dialog } from "@/components/ui/dialog";
+import { useUnsavedDialog } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 
 type DialogProps = ComponentProps<typeof Dialog>;
-type CloseDetails = Parameters<NonNullable<DialogProps["onOpenChange"]>>[1];
 
 interface FormDialogProps extends DialogProps {
   /** The fields hold changes that closing would lose. */
@@ -23,7 +23,7 @@ export function FormDialog({
   ...props
 }: FormDialogProps) {
   const { t } = useTranslation();
-  const [closing, setClosing] = useState<CloseDetails | null>(null);
+  const question = useUnsavedDialog(!!props.open && dirty);
 
   return (
     <>
@@ -32,20 +32,16 @@ export function FormDialog({
         disablePointerDismissal={dirty || disablePointerDismissal}
         onOpenChange={(open, details) => {
           if (!open && dirty) {
-            setClosing(details);
+            question.ask(() => onOpenChange?.(open, details));
             return;
           }
           onOpenChange?.(open, details);
         }}
       />
       <DiscardChangesDialog
-        open={closing !== null}
-        onStay={() => setClosing(null)}
-        onDiscard={() => {
-          const details = closing;
-          setClosing(null);
-          if (details) onOpenChange?.(false, details);
-        }}
+        open={question.asking}
+        onStay={question.stay}
+        onDiscard={question.leave}
         description={t("common.discard_changes_dialog_description")}
       />
     </>

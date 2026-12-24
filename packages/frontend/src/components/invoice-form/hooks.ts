@@ -33,6 +33,7 @@ import {
 } from "@/lib/custom-fields";
 import type { LineKind } from "@/lib/line-kinds";
 import type { QuoteKind } from "@/lib/quote-kind";
+import { useAuthStore } from "@/stores/auth.store";
 
 /**
  * The lines of an invoice or quote: editing, catalog picks, reordering, and
@@ -343,6 +344,15 @@ export function useLeaveForm<F>(current: AutosavedForm<F>) {
     }
   };
 
+  const save = async () => {
+    leaveField();
+    // Once more for what was typed while it was saved.
+    while (differs()) {
+      if (!latest.current.isValid() || !(await latest.current.save())) return false;
+    }
+    return true;
+  };
+
   const question = useSaveBeforeLeaving({
     unsaved: () => {
       if (goneRef.current) return false;
@@ -350,16 +360,18 @@ export function useLeaveForm<F>(current: AutosavedForm<F>) {
       leaveField();
       return differs();
     },
-    save: async () => {
-      leaveField();
-      // Once more for what was typed while it was saved.
-      while (differs()) {
-        if (!latest.current.isValid() || !(await latest.current.save())) return false;
-      }
-      return true;
-    },
+    save,
     isOwn: current.isOwn,
   });
+
+  // What the end of the session kept from being saved is saved after signing in again.
+  const signedOut = useAuthStore((s) => s.signInAgain);
+  const wasSignedOut = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `save` reads the latest form
+  useEffect(() => {
+    if (wasSignedOut.current && !signedOut) save();
+    wasSignedOut.current = signedOut;
+  }, [signedOut]);
 
   return {
     question,

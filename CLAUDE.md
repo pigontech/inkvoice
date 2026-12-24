@@ -441,7 +441,7 @@ PORT=3000                            # Server port
 HOST=0.0.0.0                         # Server host
 
 # Security
-SESSION_TTL=3600                     # JWT token lifetime in seconds (default: 1 hour)
+SESSION_TTL=3600                     # How long a browser stays signed in, in seconds (default: 1 hour)
 COOKIE_SECURE=true                   # Use secure cookies (false for HTTP dev)
 ENABLE_HSTS=false                    # Enable HSTS header
 RATE_LIMIT_ENABLED=true              # Enable login rate limiting
