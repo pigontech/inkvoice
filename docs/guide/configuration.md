@@ -105,8 +105,9 @@ the invite can be sent again from there.
 | `SMTP_SECURE` | `false` | Use TLS (set to `true` for port 465) |
 
 The sender name and the address replies go to are in the app, under **Settings →
-Email**: **From name** and **Reply-To email**. While they are empty, emails show
-the plain `SMTP_FROM` address.
+Email**: **From name** and **Reply-To email**. While **From name** is empty, emails
+carry the name of your company. An `SMTP_FROM` with a name in it, such as
+`Acme Billing <billing@example.com>`, keeps that name.
 
 ## Online Payments (Stripe & PayPal)
 

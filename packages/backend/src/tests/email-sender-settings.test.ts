@@ -1,5 +1,6 @@
 // Settings > Email has a From name and a Reply-To address. Both go on every
-// email a mail server sends, unless the send itself says otherwise.
+// email a mail server sends, unless the send itself says otherwise. Without a
+// From name, the company's stands in for it.
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
@@ -46,7 +47,7 @@ beforeAll(async () => {
   smtp = { host: "127.0.0.1", port, secure: false, fromAddress: "billing@example.com" };
 });
 
-afterEach(() => updateSettings({ email_from_name: "", email_reply_to: "" }));
+afterEach(() => updateSettings({ email_from_name: "", email_reply_to: "", company_name: "" }));
 
 afterAll(() => {
   setTenantSmtpResolver(null);
@@ -79,6 +80,18 @@ async function headersOf(
 
 test("without the settings an email carries the bare address and no Reply-To", async () => {
   expect(await headersOf()).toEqual({ from: "billing@example.com", replyTo: null });
+});
+
+test("while the From name is empty, the email comes from the company", async () => {
+  updateSettings({ company_name: "Acme GmbH" });
+  expect((await headersOf()).from).toBe("Acme GmbH <billing@example.com>");
+  const full = { fromAddress: "Billing <billing@example.com>" };
+  expect((await headersOf({}, full)).from).toBe("Billing <billing@example.com>");
+  updateSettings({ email_from_name: "Acme Billing" });
+  expect((await headersOf()).from).toBe("Acme Billing <billing@example.com>");
+  // The name of an install nobody has set up yet.
+  updateSettings({ email_from_name: "", company_name: "My Company" });
+  expect((await headersOf()).from).toBe("billing@example.com");
 });
 
 test("the From name and Reply-To settings go on the email", async () => {

@@ -195,7 +195,12 @@ export async function sendEmail(opts: OutgoingEmail): Promise<SendEmailResult> {
   // The name only joins a bare address: SMTP_FROM and a per-send From can be a
   // full sender ("Ada <ada@example.com>") already.
   const address = opts.from || cfg.fromAddress || cfg.user;
-  const name = cfg.fromName || getSetting("email_from_name")?.trim();
+  const company = getSetting("company_name")?.trim();
+  const name =
+    cfg.fromName ||
+    getSetting("email_from_name")?.trim() ||
+    // What a new install is called until somebody fills in the company.
+    (company === "My Company" ? undefined : company);
   const from = name && address && isEmailAddress(address) ? { name, address } : address;
   const replyTo = getSetting("email_reply_to")?.trim();
 
