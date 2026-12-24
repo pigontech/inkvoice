@@ -348,9 +348,9 @@ POST /api/v1/quotes/:id/convert
 
 Creates a new draft invoice from the accepted quote, with the chosen ones of its
 [optional lines](#optional-lines): none if nobody accepted the quote. The invoice keeps the
-quote's tax-inclusive pricing, service date and tags. It gets the default
-payment terms from Settings and, for **Net** terms and **Due on receipt**, the
-due date they give.
+quote's tax-inclusive pricing, service date, tags and notes. A quote without notes
+gives it the default notes from Settings. It gets the default payment terms from
+Settings and, for **Net** terms and **Due on receipt**, the due date they give.
 
 ## Next Quote Number
 
