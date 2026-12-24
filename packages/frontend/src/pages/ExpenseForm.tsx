@@ -623,6 +623,7 @@ export default function ExpenseForm({ onSave, schedule = false }: Props) {
                     currency={form.currency}
                     value={form.amount}
                     min={0}
+                    live
                     onValueChange={(v) => {
                       const newForm = { ...form, amount: v };
                       setForm(newForm);

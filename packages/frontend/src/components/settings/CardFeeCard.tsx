@@ -99,13 +99,17 @@ export function CardFeeCard({ settings, saved, onChange }: Props) {
             <FormField
               label={t("card_fee.percent")}
               hint={t("card_fee.percent_hint", { limit: formatFeePercent(limit) })}
+              error={
+                percent > limit
+                  ? t("card_fee.error_percent", { limit: formatFeePercent(limit) })
+                  : undefined
+              }
               className="max-w-sm"
               required
             >
               <NumberInput
                 value={settings.card_fee_percent || ""}
                 min={0}
-                max={limit}
                 maxDecimals={2}
                 onEmpty={() => onChange({ card_fee_percent: "" })}
                 onValueChange={(v) => onChange({ card_fee_percent: String(v) })}
