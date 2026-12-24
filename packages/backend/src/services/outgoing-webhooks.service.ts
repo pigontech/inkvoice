@@ -399,8 +399,13 @@ function recordAttempt(id: string, { status_code, response_body, error }: Attemp
   if (!delivery) return;
   const attempts = delivery.attempt_count + 1;
   const delivered = status_code !== null && status_code >= 200 && status_code < 300;
+  // The next attempt would be redirected as well, and some receivers do their
+  // work first and redirect then, as a Google Apps Script does.
+  const redirected = status_code !== null && status_code >= 300 && status_code < 400;
   const wait =
-    delivered || delivery.status !== "pending" ? undefined : RETRY_AFTER_SECONDS[attempts - 1];
+    delivered || redirected || delivery.status !== "pending"
+      ? undefined
+      : RETRY_AFTER_SECONDS[attempts - 1];
   const status = delivered ? "delivered" : wait ? "pending" : "failed";
   getDb().run(
     `UPDATE webhook_deliveries

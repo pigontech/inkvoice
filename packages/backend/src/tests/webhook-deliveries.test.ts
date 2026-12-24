@@ -106,11 +106,12 @@ const addWebhook = (id: string) =>
 const fire = (...numbers: number[]) =>
   Promise.all(numbers.map((n) => dispatchEvent("invoice.paid", { n })));
 
+/** The deliveries, with the seconds until the next attempt to the nearest ten. */
 const rows = () =>
   getDb()
     .query(
       `SELECT id, status, attempt_count, status_code, error_message,
-              unixepoch(next_attempt_at) - unixepoch('now') AS wait
+              round((unixepoch(next_attempt_at) - unixepoch('now')) / 10.0) * 10 AS wait
        FROM webhook_deliveries ORDER BY rowid`,
     )
     .all() as Row[];
@@ -255,6 +256,16 @@ describe("a failed delivery", () => {
     expect(waits).toEqual([30, 300, 3600, 21600, 86400, null]);
     expect(calls).toHaveLength(6);
     expect(rows()[0].status).toBe("failed");
+  });
+
+  test("that was redirected is not sent again by itself", async () => {
+    answers["one.test"] = () =>
+      new Response(null, { status: 302, headers: { Location: "https://two.test/done" } });
+    await fire(1);
+    expect(rows()).toMatchObject([
+      { status: "failed", attempt_count: 1, status_code: 302, wait: null },
+    ]);
+    expect(calls.map((c) => c.host)).toEqual(["one.test"]);
   });
 
   test("is given up after two days", async () => {

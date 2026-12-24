@@ -108,9 +108,14 @@ function isFromInkvoice(string $rawBody, ?string $header, string $secret): bool
 ## Answers and retries
 
 Answer with any `2xx` status within 10 seconds, and do longer work afterwards.
-Everything else counts as failed, a redirect too, as Inkvoice doesn't follow it.
+Everything else counts as failed.
 
-A failed delivery is sent again after 30 seconds, 5 minutes, 1 hour, 6 hours and
+A redirect counts as failed too. Inkvoice doesn't follow it and doesn't send the
+delivery again by itself, as the answer would be the same: enter the address it
+leads to. A Google Apps Script always answers with a redirect after it has run, so
+its deliveries show as failed although they arrived.
+
+Any other failed delivery is sent again after 30 seconds, 5 minutes, 1 hour, 6 hours and
 24 hours. After the sixth attempt it is given up. You can send it again yourself
 from the webhook's recent deliveries, where each one is kept for 30 days with the
 last answer.
