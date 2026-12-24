@@ -9,6 +9,7 @@ import {
   activityDetail,
   activityKind,
   activityLabel,
+  activitySubject,
   activityTime,
 } from "../lib/activity";
 import { NOTIFICATION_ACTIONS } from "../lib/notifications";
@@ -160,13 +161,28 @@ describe("the activity log", () => {
     expect(activityDetail(settings(["added_later"]), t, plural)).toBe("added_later");
   });
 
+  test("a pro forma invoice is not called a quote", () => {
+    const t = createT("en");
+    const made = entry({
+      action: "created",
+      resource_type: "quote",
+      meta: { quote_number: "PRO-2026-0001", kind: "proforma" },
+    });
+    expect(activityLabel(made, t)).toBe("Pro forma invoice created");
+    expect(activityKind(activitySubject(made), t)).toBe("Pro forma invoice");
+    expect(activityDetail(made, t, plural)).toBe("PRO-2026-0001");
+    const quote = entry({ ...made, metadata: null, meta: { quote_number: "QT-2026-0001" } });
+    expect(activityLabel(quote, t)).toBe("Quote created");
+    expect(activitySubject(quote)).toBe("quote");
+  });
+
   test("has a name in every language for each setting that can be saved", () => {
     const route = join(import.meta.dir, "../../../backend/src/routes/settings.ts");
     const list = /ALLOWED_SETTINGS = new Set\(\[([^\]]+)\]/.exec(readFileSync(route, "utf8"))?.[1];
     const keys = [...(list ?? "").matchAll(/"(\w+)"/g)]
       .map(([, key]) => key)
       .filter((key) => key !== "onboarding_completed" && key !== "ask_company_country")
-      .concat("default_tax_id", "invoice_number_next", "quote_number_next");
+      .concat("default_tax_id", "invoice_number_next", "quote_number_next", "proforma_number_next");
     expect(keys.length).toBeGreaterThan(70);
     for (const language of LANGUAGES) {
       const t = createT(language);

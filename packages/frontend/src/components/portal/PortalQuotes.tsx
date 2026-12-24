@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useTranslation } from "@/i18n";
+import type { QuoteKind } from "@/lib/quote-kind";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 export interface PortalQuote {
   id: string;
+  kind: QuoteKind;
   quote_number: string;
   status: string;
   total: number;
@@ -15,22 +17,35 @@ export interface PortalQuote {
   share_token: string;
 }
 
-/** The customer's quotes in the portal: a table, or a list where there is no room for one. */
+/** The customer's quotes and pro forma invoices in the portal: a table, or a list where there is no room for one. */
 export function PortalQuotes({ quotes, wide }: { quotes: PortalQuote[]; wide: boolean }) {
   const { t } = useTranslation();
   if (quotes.length === 0) return null;
 
   const link = (quote: PortalQuote, className = "") => (
-    <Link
-      to={`/public/quote/${quote.share_token}`}
-      className={`font-medium text-primary underline underline-offset-4 hover:no-underline ${className}`}
-    >
-      {quote.quote_number}
-    </Link>
+    <>
+      <Link
+        to={`/public/quote/${quote.share_token}`}
+        className={`font-medium text-primary underline underline-offset-4 hover:no-underline ${className}`}
+      >
+        {quote.quote_number}
+      </Link>
+      {quote.kind === "proforma" && (
+        <span className="mt-0.5 block font-sans text-xs text-muted-foreground">
+          {t("public.proforma")}
+        </span>
+      )}
+    </>
   );
-  const status = ({ status }: PortalQuote) => (
+  const status = ({ kind, status }: PortalQuote) => (
     <StatusBadge status={status}>
-      {t(status === "converted" ? "portal.quote_invoiced" : `quotes.status_${status}`)}
+      {t(
+        status === "converted"
+          ? "portal.quote_invoiced"
+          : kind === "proforma"
+            ? "portal.quote_open"
+            : `quotes.status_${status}`,
+      )}
     </StatusBadge>
   );
 

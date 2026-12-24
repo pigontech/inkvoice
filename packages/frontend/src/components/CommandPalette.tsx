@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/command";
 import { useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
+import { quoteFormPath } from "@/lib/quote-kind";
 import {
   getRecentlyViewed,
   type RecentEntity,
@@ -166,6 +167,12 @@ export function CommandPalette() {
       [
         { icon: FileText, label: t("invoices.new_invoice"), to: "/invoices/new", can: "invoices" },
         { icon: ClipboardList, label: t("quotes.new_quote"), to: "/quotes/new", can: "invoices" },
+        {
+          icon: ClipboardList,
+          label: t("proforma.new_quote"),
+          to: quoteFormPath("proforma"),
+          can: "invoices",
+        },
         { icon: Users, label: t("customers.add_customer"), to: "/customers/new", can: "customers" },
         { icon: Package, label: t("products.add_product"), to: "/products/new", can: "products" },
       ].filter((item) => can(item.can as "invoices" | "customers" | "products", "create")),

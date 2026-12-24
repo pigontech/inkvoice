@@ -29,6 +29,7 @@ import {
   valuesFromCustomer,
 } from "@/lib/custom-fields";
 import type { LineKind } from "@/lib/line-kinds";
+import type { QuoteKind } from "@/lib/quote-kind";
 
 /**
  * The lines of an invoice or quote: editing, catalog picks, reordering, and
@@ -202,11 +203,11 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
 export type LineItemsState = ReturnType<typeof useLineItems>;
 
 /**
- * The customer's last sent invoice or quote, so its lines can be reused in one
- * click. Drafts don't count: an abandoned draft is not "last time".
+ * The customer's last sent document of the same kind, so its lines can be reused
+ * in one click. Drafts don't count: an abandoned draft is not "last time".
  */
 export function usePreviousLines(
-  kind: "invoice" | "quote",
+  kind: "invoice" | QuoteKind,
   customerId: string,
   currentIdRef: RefObject<string | null>,
 ) {
@@ -216,8 +217,9 @@ export function usePreviousLines(
     setPrevious(null);
     if (!customerId) return;
     let cancelled = false;
-    const list = kind === "quote" ? api.listQuotes : api.listInvoices;
-    list({ customer_id: customerId, limit: "10" })
+    const params = { customer_id: customerId, limit: "10" };
+    const isInvoice = kind === "invoice";
+    (isInvoice ? api.listInvoices(params) : api.listQuotes({ ...params, kind }))
       .then(async (r) => {
         const rows: { id: string; type?: string; status?: string }[] = r.data?.items ?? [];
         const last = rows.find(
@@ -228,11 +230,11 @@ export function usePreviousLines(
             row.status !== "void",
         );
         if (!last || cancelled) return;
-        const full = kind === "quote" ? await api.getQuote(last.id) : await api.getInvoice(last.id);
+        const full = await (isInvoice ? api.getInvoice(last.id) : api.getQuote(last.id));
         if (cancelled || !full.data.items?.length) return;
         setPrevious({
           id: last.id,
-          number: kind === "quote" ? full.data.quote_number : full.data.invoice_number,
+          number: isInvoice ? full.data.invoice_number : full.data.quote_number,
           items: full.data.items.map((it: any, i: number) => ({
             ...fromApiItem(it, i),
             sort_order: i,

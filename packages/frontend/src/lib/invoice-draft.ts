@@ -1,4 +1,4 @@
-// Short-lived snapshot of an in-progress *new* invoice or quote, used to
+// Short-lived snapshot of an in-progress *new* invoice, quote or pro forma, used to
 // survive a detour to the customer-create page ("Add customer" from the form)
 // without losing the line items the user already typed. Saved drafts
 // autosave, so only unsaved ones need this. Mirrors lib/highlight-row.ts:
@@ -6,6 +6,7 @@
 const STORAGE_KEYS = {
   invoice: "inkvoice-invoice-draft",
   quote: "inkvoice-quote-draft",
+  proforma: "inkvoice-proforma-draft",
 } as const;
 
 export type DraftKind = keyof typeof STORAGE_KEYS;

@@ -463,6 +463,8 @@ publicRoutes.get("/quotes/:shareToken", (c) => {
     data: {
       quote: { ...publicQuote, items: quote.items.map(withoutCustomFields) },
       amount_locale: documentAmounts(quote, settings),
+      // The invoice that a pro forma has become went out.
+      invoice_issued: quote.kind === "proforma" && quoteService.isInvoiceIssued(quote),
       options: quoteOptions(quote),
       version: quoteVersion(quote),
       settings: {

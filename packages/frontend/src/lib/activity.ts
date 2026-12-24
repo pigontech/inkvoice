@@ -32,21 +32,31 @@ function words(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+type Subject = Pick<ActivityEntry, "resource_type"> & Partial<Pick<ActivityEntry, "metadata">>;
+
+/** What an entry is about. A pro forma invoice is kept with the quotes, and its entries say so. */
+export function activitySubject({ resource_type, metadata = null }: Subject): string {
+  return resource_type === "quote" && activityMetadata({ metadata }).kind === "proforma"
+    ? "proforma"
+    : resource_type;
+}
+
 /** The kind of record an entry is about, such as "Invoice". */
-export function activityKind(resourceType: string, t: TFunction): string {
-  const key = `activity.kind.${resourceType}`;
+export function activityKind(subject: string, t: TFunction): string {
+  const key = `activity.kind.${subject}`;
   const text = t(key);
-  return text === key ? words(resourceType) : text;
+  return text === key ? words(subject) : text;
 }
 
 /** What happened, such as "Invoice sent". An action without a text is named from its code. */
 export function activityLabel(
-  { action, resource_type }: Pick<ActivityEntry, "action" | "resource_type">,
+  entry: Subject & Pick<ActivityEntry, "action">,
   t: TFunction,
 ): string {
-  const key = `activity.log.${resource_type}_${action}`;
+  const subject = activitySubject(entry);
+  const key = `activity.log.${subject}_${entry.action}`;
   const text = t(key);
-  return text === key ? `${activityKind(resource_type, t)}: ${words(action)}` : text;
+  return text === key ? `${activityKind(subject, t)}: ${words(entry.action)}` : text;
 }
 
 /**

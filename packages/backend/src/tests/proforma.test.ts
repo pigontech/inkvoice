@@ -586,6 +586,20 @@ describe("the API", () => {
     }
   });
 
+  test("the customer's page says when the invoice went out", async () => {
+    const quote = newProforma();
+    const { share_token } = publishQuote(quote.id)!;
+    const issued = async () =>
+      (await call("GET", `/public/quotes/${share_token}`, undefined, false)).json.data
+        .invoice_issued;
+    expect(await issued()).toBe(false);
+    const invoice = invoiced(quote);
+    // Only a draft so far.
+    expect(await issued()).toBe(false);
+    markSent(invoice.id);
+    expect(await issued()).toBe(true);
+  });
+
   test("the activity log knows the kind", async () => {
     const made = await call("POST", "/quotes", { ...newQuoteBody(), kind: "proforma" });
     const { id, quote_number } = made.json.data;

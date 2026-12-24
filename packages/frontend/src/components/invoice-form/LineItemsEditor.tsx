@@ -17,6 +17,7 @@ import {
 import { useTranslation } from "@/i18n";
 import type { CustomField } from "@/lib/custom-fields";
 import { isItem, subtotalAmounts } from "@/lib/line-kinds";
+import { type QuoteKind, quoteWords } from "@/lib/quote-kind";
 import { cn, round2 } from "@/lib/utils";
 
 const OTHER_KINDS = [
@@ -26,7 +27,7 @@ const OTHER_KINDS = [
 ] as const;
 
 interface LineItemsEditorProps {
-  kind: "invoice" | "quote";
+  kind: "invoice" | QuoteKind;
   lines: LineItemsState;
   products: CatalogProduct[];
   taxDefs: TaxDef[];
@@ -58,10 +59,11 @@ export function LineItemsEditor({
     if (!previous) return "";
     const vars = { count: previous.items.length, number: previous.number };
     const one = previous.items.length === 1;
-    if (kind === "quote") {
+    if (kind !== "invoice") {
+      const words = quoteWords(kind, t);
       return one
-        ? t("quote_form.same_as_last_time_one", vars)
-        : t("quote_form.same_as_last_time_other", vars);
+        ? words("quote_form.same_as_last_time_one", vars)
+        : words("quote_form.same_as_last_time_other", vars);
     }
     return one
       ? t("invoice_form.same_as_last_time_one", vars)

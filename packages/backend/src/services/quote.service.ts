@@ -812,6 +812,16 @@ export function createProformaFromQuote(
   return { success: true, data: proforma };
 }
 
+/** Whether the invoice a quote was converted to went out: a draft is still the business's own affair. */
+export function isInvoiceIssued({ converted_invoice_id }: Pick<Quote, "converted_invoice_id">) {
+  return !!getDb()
+    .query(
+      `SELECT 1 FROM invoices
+       WHERE id = ? AND deleted_at IS NULL AND status NOT IN ('draft', 'void')`,
+    )
+    .get(converted_invoice_id);
+}
+
 class ConversionConflict extends Error {}
 
 const alreadyConverted = ({ kind }: Pick<Quote, "kind">) =>

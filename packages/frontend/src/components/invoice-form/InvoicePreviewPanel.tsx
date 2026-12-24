@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { useTranslation } from "@/i18n";
 import { DOCUMENT_SANDBOX } from "@/lib/document-frame";
+import { type QuoteKind, quoteWords } from "@/lib/quote-kind";
 import { cn } from "@/lib/utils";
 
 /** A4 width in CSS pixels; the template is laid out at this width and scaled to fit. */
@@ -17,7 +18,7 @@ interface Frame {
 }
 
 interface InvoicePreviewPanelProps {
-  kind?: "invoice" | "quote";
+  kind?: "invoice" | QuoteKind;
   /** The saved invoice or quote to render; null until the draft exists. */
   documentId: string | null;
   /** Bump after each save to load the new version. */
@@ -52,7 +53,7 @@ export function InvoicePreviewPanel({
     }
     let cancelled = false;
     setLoading(true);
-    (kind === "quote" ? api.previewQuote(documentId) : api.previewInvoice(documentId))
+    (kind === "invoice" ? api.previewInvoice(documentId) : api.previewQuote(documentId))
       .then((html) => {
         if (cancelled) return;
         setFailed(false);
@@ -109,9 +110,9 @@ export function InvoicePreviewPanel({
             <FileText className="h-8 w-8 opacity-40" aria-hidden="true" />
             {failed
               ? t("invoice_form.preview_failed")
-              : kind === "quote"
-                ? t("quote_form.preview_empty")
-                : t("invoice_form.preview_empty")}
+              : kind === "invoice"
+                ? t("invoice_form.preview_empty")
+                : quoteWords(kind, t)("quote_form.preview_empty")}
           </div>
         ) : (
           frames.map((frame) => (

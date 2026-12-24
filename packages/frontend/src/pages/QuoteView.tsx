@@ -10,12 +10,13 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  ReceiptText,
   Send,
   Share2,
   Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { DocumentFrame } from "@/components/DocumentFrame";
@@ -58,6 +59,7 @@ import { useTranslation } from "@/i18n";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { formatApiError } from "@/lib/format-api-error";
 import { invoiceNumberLabel } from "@/lib/invoice-number";
+import { type QuoteKind, quoteFormPath, quoteWords } from "@/lib/quote-kind";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 
@@ -88,6 +90,9 @@ export default function QuoteView() {
   // Quotes are covered by the invoices permission.
   const mayDo = useCan();
   const [quote, setQuote] = useState<any>(null);
+  const kind: QuoteKind = quote?.kind ?? "quote";
+  const isProforma = kind === "proforma";
+  const words = quoteWords(kind, t);
   const inTrash = !!quote?.deleted_at;
   // In the trash it can only be read.
   const can: typeof mayDo = (resource, action) => !inTrash && mayDo(resource, action);
@@ -95,8 +100,8 @@ export default function QuoteView() {
     type: string;
     title: string;
     description: string;
-    /** Accepting comes before converting: the invoice has what the customer took. */
-    convert?: boolean;
+    /** Accepting comes before what is made of the quote: it has what the customer took. */
+    next?: "convert" | "proforma";
   } | null>(null);
   // The optional lines ticked while accepting.
   const [chosen, setChosen] = useState<string[]>([]);
@@ -183,15 +188,18 @@ export default function QuoteView() {
         await api.acceptQuote(id!, chosen);
         toast.success(t("quotes.accepted"));
         await fetchQuote();
-        if (confirmAction.convert) setConvertOpen(true);
+        if (confirmAction.next === "convert") setConvertOpen(true);
+        if (confirmAction.next === "proforma") await createProforma();
       } else if (confirmAction.type === "reject") {
         await api.rejectQuote(id!);
         toast.success(t("quotes.rejected"));
         fetchQuote();
       } else if (confirmAction.type === "delete") {
         await api.deleteQuote(id!);
-        toast.success(t("quotes.deleted"));
+        toast.success(words("quotes.deleted"));
         navigate("/quotes/all");
+      } else if (confirmAction.type === "convert") {
+        await convertSingle();
       }
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -201,13 +209,17 @@ export default function QuoteView() {
     }
   };
 
+  const convertSingle = async () => {
+    const res = await api.convertQuoteToInvoice(id!);
+    toast.success(words("quotes.converted"));
+    setConvertOpen(false);
+    navigate(`/invoices/${res.data.invoice_id}`);
+  };
+
   const handleConvertSingle = async () => {
     setConverting(true);
     try {
-      const res = await api.convertQuoteToInvoice(id!);
-      toast.success(t("quotes.converted"));
-      setConvertOpen(false);
-      navigate(`/invoices/${res.data.invoice_id}`);
+      await convertSingle();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
     } finally {
@@ -263,8 +275,22 @@ export default function QuoteView() {
   const handleDuplicate = async () => {
     try {
       const res = await api.duplicateQuote(id!);
-      toast.success(t("quotes.duplicated"));
+      toast.success(words("quotes.duplicated"));
       navigate(`/quotes/${res.data.id}`);
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    }
+  };
+
+  const createProforma = async () => {
+    const res = await api.duplicateQuote(id!, "proforma");
+    toast.success(t("proforma.quote_created"));
+    navigate(`/quotes/${res.data.id}`);
+  };
+
+  const handleCreateProforma = async () => {
+    try {
+      await createProforma();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
     }
@@ -273,7 +299,7 @@ export default function QuoteView() {
   const handlePublish = async () => {
     try {
       await api.publishQuote(id!);
-      toast.success(t("quotes.published"));
+      toast.success(words("quotes.published"));
       fetchQuote();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -314,7 +340,7 @@ export default function QuoteView() {
         iframe.contentWindow?.print();
       }, 300);
     } catch {
-      toast.error(t("quotes.failed_print"));
+      toast.error(words("quotes.failed_print"));
     }
   };
   // With a PDF renderer the server prints the PDF; without one, print the preview.
@@ -362,25 +388,58 @@ export default function QuoteView() {
         }))
     : [];
 
-  /** With options, accepting asks which ones; `convert` goes on to the invoice. */
-  const askToAccept = (convert = false) => {
+  /** With options, accepting asks which ones; `next` is what is made of the quote then. */
+  const askToAccept = (next?: "convert" | "proforma") => {
     setChosen([]);
     setConfirmAction({
       type: "accept",
       title: t("quotes.accept_title"),
       description: t(
-        convert
+        next === "convert"
           ? "quotes.convert_options"
-          : options.length > 0
-            ? "quotes.accept_options"
-            : "quotes.confirm_accept",
+          : next === "proforma"
+            ? "proforma.choose_options"
+            : options.length > 0
+              ? "quotes.accept_options"
+              : "quotes.confirm_accept",
       ),
-      convert,
+      next,
     });
   };
 
+  const askToConvert = () => {
+    if (isProforma) {
+      setConfirmAction({
+        type: "convert",
+        title: t("quotes.convert_to_invoice"),
+        description: t("proforma.convert_hint"),
+      });
+    } else if (options.length > 0) {
+      askToAccept("convert");
+    } else {
+      setConvertOpen(true);
+    }
+  };
+
+  const isShared = !!quote.is_published && quote.status === "draft";
+  // The money for a pro forma can come before it is marked as sent.
+  const canConvert =
+    (["sent", "accepted"].includes(quote.status) ||
+      isShared ||
+      (isProforma && quote.status === "draft")) &&
+    can("invoices", "create");
+  const canAnswer =
+    !isProforma && (quote.status === "sent" || isShared) && can("invoices", "update");
+  const canCreateProforma =
+    !isProforma &&
+    ["draft", "sent", "accepted"].includes(quote.status) &&
+    can("invoices", "create");
   const canPublishMenu =
     can("invoices", "publish") && !quote.is_published && ["draft", "sent"].includes(quote.status);
+  // The quote a pro forma was made from, or the pro formas made from a quote.
+  const related: { id: string; quote_number: string }[] = isProforma
+    ? [quote.from_quote].filter(Boolean)
+    : (quote.proformas ?? []);
   const hasMenu =
     can("invoices", "create") ||
     canPublishMenu ||
@@ -394,7 +453,7 @@ export default function QuoteView() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
             <h1 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] truncate">
-              {quote.quote_number}
+              {isProforma ? `${t("public.proforma")} ${quote.quote_number}` : quote.quote_number}
             </h1>
             <QuoteStatusBadge quote={quote} />
             <span className="text-sm text-muted-foreground truncate">{quote.customer?.name}</span>
@@ -402,7 +461,7 @@ export default function QuoteView() {
 
           <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
             {quote.status === "draft" && can("invoices", "update") && (
-              <Button variant="outline" size="sm" onClick={() => navigate(`/quotes/${id}/edit`)}>
+              <Button variant="outline" size="sm" onClick={() => navigate(quoteFormPath(kind, id))}>
                 <Pencil className="h-4 w-4 mr-1" /> {t("common.edit")}
               </Button>
             )}
@@ -425,37 +484,31 @@ export default function QuoteView() {
               </Button>
             )}
 
-            {(["sent", "accepted"].includes(quote.status) ||
-              (!!quote.is_published && quote.status === "draft")) &&
-              can("invoices", "create") && (
+            {canConvert && (
+              <Button size="sm" onClick={askToConvert}>
+                <FileText className="h-4 w-4 mr-1" /> {t("quotes.convert_to_invoice")}
+              </Button>
+            )}
+            {canAnswer && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => askToAccept()}>
+                  <CheckCircle className="h-4 w-4 mr-1" /> {t("quotes.accept")}
+                </Button>
                 <Button
                   size="sm"
-                  onClick={() => (options.length > 0 ? askToAccept(true) : setConvertOpen(true))}
+                  variant="outline"
+                  onClick={() =>
+                    setConfirmAction({
+                      type: "reject",
+                      title: t("quotes.reject_title"),
+                      description: t("quotes.confirm_reject"),
+                    })
+                  }
                 >
-                  <FileText className="h-4 w-4 mr-1" /> {t("quotes.convert_to_invoice")}
+                  <Ban className="h-4 w-4 mr-1" /> {t("quotes.reject")}
                 </Button>
-              )}
-            {(quote.status === "sent" || (!!quote.is_published && quote.status === "draft")) &&
-              can("invoices", "update") && (
-                <>
-                  <Button size="sm" variant="outline" onClick={() => askToAccept()}>
-                    <CheckCircle className="h-4 w-4 mr-1" /> {t("quotes.accept")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setConfirmAction({
-                        type: "reject",
-                        title: t("quotes.reject_title"),
-                        description: t("quotes.confirm_reject"),
-                      })
-                    }
-                  >
-                    <Ban className="h-4 w-4 mr-1" /> {t("quotes.reject")}
-                  </Button>
-                </>
-              )}
+              </>
+            )}
 
             {hasMenu && (
               <DropdownMenu>
@@ -470,6 +523,15 @@ export default function QuoteView() {
                   {can("invoices", "create") && (
                     <DropdownMenuItem onClick={handleDuplicate}>
                       <Copy className="h-4 w-4 mr-2" /> {t("invoices.duplicate")}
+                    </DropdownMenuItem>
+                  )}
+                  {canCreateProforma && (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        options.length > 0 ? askToAccept("proforma") : handleCreateProforma()
+                      }
+                    >
+                      <ReceiptText className="h-4 w-4 mr-2" /> {t("proforma.create_from_quote")}
                     </DropdownMenuItem>
                   )}
                   {canPublishMenu && (
@@ -490,8 +552,8 @@ export default function QuoteView() {
                         onClick={() =>
                           setConfirmAction({
                             type: "delete",
-                            title: t("quotes.delete_title"),
-                            description: t("quotes.confirm_delete"),
+                            title: words("quotes.delete_title"),
+                            description: words("quotes.confirm_delete"),
                           })
                         }
                       >
@@ -593,7 +655,7 @@ export default function QuoteView() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">{t("quotes.quote_details")}</CardTitle>
+            <CardTitle className="text-sm">{words("quotes.quote_details")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5 text-sm">
             <div className="flex justify-between">
@@ -637,6 +699,24 @@ export default function QuoteView() {
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("invoices.prices_include_tax")}</span>
                 <span>{t("common.yes")}</span>
+              </div>
+            )}
+            {related.length > 0 && (
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">
+                  {t(isProforma ? "proforma.from_quote" : "proforma.title")}
+                </span>
+                <span className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+                  {related.map((other) => (
+                    <Link
+                      key={other.id}
+                      to={`/quotes/${other.id}`}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {other.quote_number}
+                    </Link>
+                  ))}
+                </span>
               </div>
             )}
           </CardContent>
@@ -732,7 +812,7 @@ export default function QuoteView() {
         </CardContent>
       </Card>
 
-      <SentRemindersCard about="quote" id={id!} />
+      {!isProforma && <SentRemindersCard about="quote" id={id!} />}
 
       {quote.notes && (
         <Card>
@@ -900,7 +980,7 @@ export default function QuoteView() {
         customerEmail={quote.customer?.email || null}
         invoiceNumber={quote.quote_number}
         onSuccess={fetchQuote}
-        type="quote"
+        type={kind}
       />
 
       <ConfirmDialog
@@ -911,9 +991,12 @@ export default function QuoteView() {
         title={confirmAction?.title || ""}
         description={confirmAction?.description || ""}
         confirmLabel={
-          { delete: t("common.delete"), reject: t("quotes.reject"), accept: t("quotes.accept") }[
-            confirmAction?.type ?? ""
-          ] ?? t("common.confirm")
+          {
+            delete: t("common.delete"),
+            reject: t("quotes.reject"),
+            accept: t("quotes.accept"),
+            convert: t("quotes.convert_to_invoice"),
+          }[confirmAction?.type ?? ""] ?? t("common.confirm")
         }
         variant={
           confirmAction?.type === "delete" || confirmAction?.type === "reject"

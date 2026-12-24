@@ -1,6 +1,6 @@
 import { Send } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { ChoiceChips } from "@/components/invoice-form/ChoiceChips";
@@ -62,6 +62,7 @@ import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { consumeInvoiceDraft, saveInvoiceDraft } from "@/lib/invoice-draft";
 import { INVOICE_LOCALES, localeName } from "@/lib/locale-names";
+import { type QuoteKind, quoteFormPath, quoteWords } from "@/lib/quote-kind";
 import { defaultQuoteValidityDays, QUOTE_VALIDITY_DAYS } from "@/lib/quote-validity";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -80,12 +81,28 @@ function validityPreset(issueDate: string, validUntil: string): number | undefin
   return QUOTE_VALIDITY_DAYS.find((days) => addDaysIso(issueDate, days) === validUntil);
 }
 
-export default function QuoteForm() {
+/**
+ * The form for quotes and pro forma invoices. The address says which of them a
+ * new one is, so going from one to the other starts over; what is saved knows
+ * its kind.
+ */
+export default function QuoteFormPage() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const asked: QuoteKind = params.get("kind") === "proforma" ? "proforma" : "quote";
+  const [started, setStarted] = useState(asked);
+  if (!id && started !== asked) setStarted(asked);
+  return <QuoteForm key={started} startKind={started} />;
+}
+
+function QuoteForm({ startKind }: { startKind: QuoteKind }) {
+  const [kind, setKind] = useState(startKind);
   const { id } = useParams();
   const isEdit = !!id;
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
+  const words = useMemo(() => quoteWords(kind, t), [kind, t]);
   const can = useCan();
   const canAddCustomer = can("customers", "create");
   const canSend = can("invoices", "publish");
@@ -188,7 +205,7 @@ export default function QuoteForm() {
 
   usePageTrail([
     { label: t("nav.quotes"), href: "/quotes/all" },
-    { label: startedNew ? t("quotes.new_quote") : t("quotes.edit_quote") },
+    { label: startedNew ? words("quotes.new_quote") : words("quotes.edit_quote") },
   ]);
 
   const validate = useCallback(
@@ -197,18 +214,18 @@ export default function QuoteForm() {
       if (!f.customer_id) newErrors.customer_id = t("validation.customer_required");
       if (!f.issue_date) newErrors.issue_date = t("validation.issue_date_required");
       if (f.valid_until && f.issue_date && f.valid_until < f.issue_date)
-        newErrors.valid_until = t("quote_form.valid_until_before_issue");
+        newErrors.valid_until = words("quote_form.valid_until_before_issue");
       const serviceError = serviceDatesError(f, t);
       if (serviceError) newErrors.service_date = serviceError;
       if (numberTaken && f.quote_number.trim() === numberTaken)
-        newErrors.quote_number = t("quote_form.number_taken");
+        newErrors.quote_number = words("quote_form.number_taken");
       return {
         ...newErrors,
         ...lineErrors(itms, t),
         ...fieldErrors(invalidFields, fieldsRef.current, f.custom_fields, itms, t),
       };
     },
-    [t, numberTaken],
+    [t, words, numberTaken],
   );
 
   // Required custom fields that are empty: sending asks for them, while a draft
@@ -264,7 +281,7 @@ export default function QuoteForm() {
     if (isEdit) return;
     let stale = false;
     api
-      .getNextQuoteNumber(form.customer_id)
+      .getNextQuoteNumber(form.customer_id, kind)
       .then((r) => !stale && setNextNumber(r.data.number))
       .catch(() => {
         // The field just has no example number.
@@ -272,14 +289,14 @@ export default function QuoteForm() {
     return () => {
       stale = true;
     };
-  }, [isEdit, form.customer_id]);
+  }, [isEdit, form.customer_id, kind]);
 
   // The quote itself: account defaults for a new one, the stored one when editing.
   useEffect(() => {
     if (!isEdit) {
       // Coming back from "Add customer" restores what was typed; otherwise the
       // new quote starts in the account currency.
-      const draft = consumeInvoiceDraft("quote");
+      const draft = consumeInvoiceDraft(startKind);
       if (draft) {
         // Defaults first: a draft saved by an older version lacks newer fields.
         const draftForm = draft.form as typeof form;
@@ -289,8 +306,12 @@ export default function QuoteForm() {
       } else {
         api.getWorkspaceDefaults().then((r) => {
           const pricesIncludeTax = r.data.prices_include_tax === "true";
-          const notes = r.data.default_quote_notes || "";
-          const days = defaultQuoteValidityDays(r.data.default_quote_validity_days);
+          // The defaults of quotes speak of an offer, which a pro forma is not.
+          const isQuote = startKind === "quote";
+          const notes = (isQuote && r.data.default_quote_notes) || "";
+          const days = isQuote
+            ? defaultQuoteValidityDays(r.data.default_quote_validity_days)
+            : null;
           setDefaultNotes(notes);
           // A customer picked meanwhile has set the currency already, and
           // anything typed meanwhile stays.
@@ -322,10 +343,15 @@ export default function QuoteForm() {
       .then((r) => {
         const q = r.data;
         if (q.deleted_at || q.status !== "draft") {
-          toast.error(t(q.deleted_at ? "common.error_in_trash" : "quote_form.not_editable"));
+          toast.error(
+            q.deleted_at
+              ? t("common.error_in_trash")
+              : quoteWords(q.kind, t)("quote_form.not_editable"),
+          );
           navigate(`/quotes/${id}`, { replace: true });
           return;
         }
+        setKind(q.kind);
         setForm({
           customer_id: q.customer_id,
           issue_date: q.issue_date,
@@ -362,7 +388,7 @@ export default function QuoteForm() {
         toast.error(formatApiError(err, t));
         navigate("/quotes/all", { replace: true });
       });
-  }, [id, isEdit, navigate, t, setItems, loadItems]);
+  }, [id, isEdit, startKind, navigate, t, setItems, loadItems]);
 
   // Details of the chosen customer: what the quote inherits from it.
   useEffect(() => {
@@ -387,6 +413,7 @@ export default function QuoteForm() {
 
   const buildPayload = useCallback(
     () => ({
+      kind,
       customer_id: form.customer_id,
       issue_date: form.issue_date,
       valid_until: form.valid_until || null,
@@ -410,7 +437,7 @@ export default function QuoteForm() {
         tax_id: item.tax_id || null,
       })),
     }),
-    [form, items],
+    [kind, form, items],
   );
 
   // The quote's id once it exists on the server.
@@ -450,7 +477,7 @@ export default function QuoteForm() {
         createdIdRef.current = created.id;
         setCreatedId(created.id);
         markRowHighlight("quote", created.id);
-        if (switchUrl) navigate(`/quotes/${created.id}/edit`, { replace: true });
+        if (switchUrl) navigate(quoteFormPath(kind, created.id), { replace: true });
         return created;
       });
       createRef.current = pending;
@@ -460,7 +487,7 @@ export default function QuoteForm() {
         createRef.current = null;
       }
     },
-    [buildPayload, navigate],
+    [buildPayload, navigate, kind],
   );
 
   // Autosave, new and edited quotes alike: 1.5 s after the last change, once
@@ -484,7 +511,7 @@ export default function QuoteForm() {
     return () => clearTimeout(timer);
   }, [form, items, validate, save]);
 
-  const [previous, setPrevious] = usePreviousLines("quote", form.customer_id, savedIdRef);
+  const [previous, setPrevious] = usePreviousLines(kind, form.customer_id, savedIdRef);
 
   const handleCustomerChange = (customerId: string, picked?: CustomerOption | null) => {
     markTouched("customer_id");
@@ -499,9 +526,9 @@ export default function QuoteForm() {
   const handleAddCustomer = async (prefillName?: string) => {
     let returnTo = location.pathname + location.search;
     if (!savedIdRef.current) {
-      saveInvoiceDraft(form, items, undefined, "quote");
+      saveInvoiceDraft(form, items, undefined, kind);
     } else {
-      returnTo = `/quotes/${savedIdRef.current}/edit`;
+      returnTo = quoteFormPath(kind, savedIdRef.current);
       if (Object.keys(validate(form, items)).length === 0) {
         setSaveStatus("saving");
         try {
@@ -610,7 +637,7 @@ export default function QuoteForm() {
     setLoading(true);
     try {
       const saved = await save(false);
-      toast.success(startedNew ? t("quotes.quote_created") : t("quotes.quote_updated"));
+      toast.success(startedNew ? words("quotes.quote_created") : words("quotes.quote_updated"));
       navigate(`/quotes/${saved.id}`);
     } catch (err: unknown) {
       saveFailed(err);
@@ -700,7 +727,7 @@ export default function QuoteForm() {
     const template = templates.find((tp) => tp.id === form.template_id);
     if (template) parts.push(template.name);
     if (form.tags.length > 0) parts.push(form.tags.join(", "));
-    return parts.length > 0 ? parts.join(" · ") : t("quote_form.more_options_hint");
+    return parts.length > 0 ? parts.join(" · ") : words("quote_form.more_options_hint");
   })();
 
   // Empty, the field shows the number the quote has or will get.
@@ -713,8 +740,8 @@ export default function QuoteForm() {
 
   const issueLabel =
     form.issue_date === todayIso()
-      ? t("quote_form.issued_today")
-      : t("quote_form.issued_on", { date: formatDate(form.issue_date) });
+      ? words("quote_form.issued_today")
+      : words("quote_form.issued_on", { date: formatDate(form.issue_date) });
 
   const actionButtons = (compact: boolean) => (
     <>
@@ -740,7 +767,7 @@ export default function QuoteForm() {
           disabled={loading}
         >
           <Send className="h-4 w-4" />
-          {compact ? t("invoices.send") : t("quote_form.send_quote")}
+          {compact ? t("invoices.send") : words("quote_form.send_quote")}
         </Button>
       )}
     </>
@@ -749,7 +776,7 @@ export default function QuoteForm() {
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="@container/page" noValidate>
       <FormToolbar
-        title={startedNew ? t("quotes.new_quote") : t("quotes.edit_quote")}
+        title={startedNew ? words("quotes.new_quote") : words("quotes.edit_quote")}
         statusLabel={t("quotes.status_draft")}
         saveStatus={saveStatus}
         lastSavedAt={lastSavedAt}
@@ -798,7 +825,7 @@ export default function QuoteForm() {
             }
           >
             <LineItemsEditor
-              kind="quote"
+              kind={kind}
               lines={lines}
               products={products}
               taxDefs={taxDefs}
@@ -870,7 +897,7 @@ export default function QuoteForm() {
                     </strong>
                   </>
                 ) : (
-                  t("quote_form.open_ended")
+                  words("quote_form.open_ended")
                 )}
                 {" · "}
                 {issueLabel}
@@ -882,7 +909,7 @@ export default function QuoteForm() {
                       className="font-medium text-primary hover:underline"
                       onClick={() => setIssueDateOpen(true)}
                     >
-                      {t("quote_form.change_issue_date")}
+                      {words("quote_form.change_issue_date")}
                     </button>
                   </>
                 )}
@@ -931,7 +958,7 @@ export default function QuoteForm() {
 
           <MoreOptionsSection open={moreOpen} onOpenChange={setMoreOpen} summary={moreSummary}>
             <FormField
-              label={t("quotes.quote_number")}
+              label={words("quotes.quote_number")}
               error={errors.quote_number}
               hint={numberHint}
             >
@@ -961,7 +988,7 @@ export default function QuoteForm() {
                 onChange={(currency) => setForm((f) => ({ ...f, currency }))}
               />
             </FormField>
-            <FormField label={t("quote_form.language")}>
+            <FormField label={words("quote_form.language")}>
               <NativeSelect
                 value={form.locale}
                 onChange={(e) => setForm((f) => ({ ...f, locale: e.target.value }))}
@@ -1015,7 +1042,7 @@ export default function QuoteForm() {
           className="sticky top-[52px] hidden max-h-[calc(100vh-170px)] overflow-y-auto @min-[1080px]/page:block"
         >
           <h2 className="mb-2 text-sm font-semibold">{t("invoice_form.preview")}</h2>
-          <InvoicePreviewPanel kind="quote" documentId={previewId} refreshKey={previewKey} />
+          <InvoicePreviewPanel kind={kind} documentId={previewId} refreshKey={previewKey} />
         </aside>
       </div>
 
@@ -1026,7 +1053,7 @@ export default function QuoteForm() {
           <DialogHeader>
             <DialogTitle>{t("invoice_form.preview")}</DialogTitle>
           </DialogHeader>
-          <InvoicePreviewPanel kind="quote" documentId={previewId} refreshKey={previewKey} />
+          <InvoicePreviewPanel kind={kind} documentId={previewId} refreshKey={previewKey} />
         </DialogContent>
       </Dialog>
 
@@ -1040,7 +1067,7 @@ export default function QuoteForm() {
           customerEmail={customer?.email ?? null}
           invoiceNumber={sendTarget.quote_number}
           onSuccess={() => navigate(`/quotes/${sendTarget.id}`)}
-          type="quote"
+          type={kind}
         />
       )}
 
@@ -1048,7 +1075,7 @@ export default function QuoteForm() {
         open={confirmDiscard}
         onOpenChange={setConfirmDiscard}
         title={t("quote_form.discard_title")}
-        description={t("quote_form.discard_description")}
+        description={words("quote_form.discard_description")}
         confirmLabel={t("invoice_form.discard")}
         variant="destructive"
         onConfirm={discardDraft}

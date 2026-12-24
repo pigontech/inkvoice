@@ -1,7 +1,8 @@
-import { FileText, Plus, SearchX } from "lucide-react";
+import { FileText, Plus, ReceiptText, SearchX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, type QuoteCounts, type QuoteStatus } from "@/api/client";
+import { QUOTE_KIND_TITLES, QuoteKindFilter } from "@/components/quotes/QuoteKindFilter";
 import { QuoteStatusBadge } from "@/components/quotes/QuoteStatus";
 import { DateRangeFilter, useDateRangeLabel } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -11,11 +12,13 @@ import {
   ListToolbar,
   PageAction,
   PageHeader,
+  PageLinkAction,
   SearchField,
 } from "@/components/shared/ListPage";
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import { TagsFilter } from "@/components/shared/TagsFilter";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
@@ -24,6 +27,7 @@ import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { type QuoteKind, quoteFormPath, quoteWords } from "@/lib/quote-kind";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 // The status tabs. When the row runs short, Sent (the quotes waiting on an
@@ -40,8 +44,14 @@ const STATUS_TABS: { value: QuoteStatus | "all"; labelKey: string; priority: num
 const QUOTE_TAB_SEGMENTS = new Set<string>(STATUS_TABS.map((tab) => tab.value));
 
 /** The list filters other than status, as query parameters. */
-function filterParams(search: string, dateRange: { from?: string; to?: string }, tags: string[]) {
+function filterParams(
+  search: string,
+  kind: QuoteKind | null,
+  dateRange: { from?: string; to?: string },
+  tags: string[],
+) {
   const params: Record<string, string> = {};
+  if (kind) params.kind = kind;
   if (search) params.search = search;
   if (dateRange.from) params.from = dateRange.from;
   if (dateRange.to) params.to = dateRange.to;
@@ -60,6 +70,7 @@ export default function Quotes() {
   const [counts, setCounts] = useState<QuoteCounts | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<QuoteKind | null>(null);
   const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
   const [tags, setTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
@@ -74,7 +85,7 @@ export default function Quotes() {
     const params: Record<string, string> = {
       page: String(page),
       limit: "20",
-      ...filterParams(search, dateRange, tags),
+      ...filterParams(search, kind, dateRange, tags),
     };
     if (statusFilter !== "all") params.status = statusFilter;
     const res = await api.listQuotes(params);
@@ -82,7 +93,7 @@ export default function Quotes() {
     setQuotes(res.data.items);
     setTotal(res.data.total);
     setLoadedView(statusFilter);
-  }, [page, search, statusFilter, dateRange, tags]);
+  }, [page, search, kind, statusFilter, dateRange, tags]);
 
   useEffect(() => {
     fetchQuotes();
@@ -92,7 +103,7 @@ export default function Quotes() {
   useEffect(() => {
     let cancelled = false;
     api
-      .getQuoteCounts(filterParams(search, dateRange, tags))
+      .getQuoteCounts(filterParams(search, kind, dateRange, tags))
       .then((res) => {
         if (!cancelled) setCounts(res.data);
       })
@@ -102,7 +113,7 @@ export default function Quotes() {
     return () => {
       cancelled = true;
     };
-  }, [search, dateRange, tags]);
+  }, [search, kind, dateRange, tags]);
 
   useEffect(() => {
     api.listTags().then((r) => setTagSuggestions(r.data.map((tag) => tag.name)));
@@ -138,14 +149,25 @@ export default function Quotes() {
   const canCreate = useCan()("invoices", "create");
   useNewEntityShortcut(() => navigate("/quotes/new"), canCreate);
 
-  const hasFilters = dateActive || tags.length > 0 || !!search;
+  const hasFilters = dateActive || tags.length > 0 || !!search || kind !== null;
   // Until this tab's rows arrive, the total on screen is the last tab's.
   const loaded = loadedView === statusFilter;
   const clearFilters = () => {
     setSearch("");
+    setKind(null);
     setDateRange({});
     setTags([]);
     setPage(1);
+  };
+  const words = quoteWords(kind ?? "quote", t);
+  // Who has no pro forma invoice sees nothing of them but the button that makes one.
+  const hasProformas = kind !== null || !!counts?.by_kind.proforma;
+  const quoteCount = (n: number) => plural("quotes.quote_count", n);
+  const proformaCount = (n: number) => plural("proforma.quote_count", n);
+  const titleCount = ({ by_kind }: QuoteCounts) => {
+    if (kind === "proforma") return proformaCount(by_kind.proforma);
+    if (kind === "quote" || by_kind.proforma === 0) return quoteCount(by_kind.quote);
+    return `${quoteCount(by_kind.quote)}, ${proformaCount(by_kind.proforma)}`;
   };
   const statusTabs = STATUS_TABS.map((tab) => ({
     value: tab.value,
@@ -159,10 +181,15 @@ export default function Quotes() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={t("quotes.title")}
-        count={counts ? plural("quotes.quote_count", counts.total) : null}
-      >
+      <PageHeader title={t("quotes.title")} count={counts ? titleCount(counts) : null}>
+        {canCreate && (
+          <PageLinkAction
+            to={quoteFormPath("proforma")}
+            icon={ReceiptText}
+            label={t("proforma.new_quote")}
+            variant="outline"
+          />
+        )}
         {canCreate && (
           <PageAction
             icon={Plus}
@@ -192,6 +219,15 @@ export default function Quotes() {
               setPage(1);
             }}
           />
+          {hasProformas && (
+            <QuoteKindFilter
+              value={kind}
+              onChange={(next) => {
+                setKind(next);
+                setPage(1);
+              }}
+            />
+          )}
           <DateRangeFilter
             value={dateRange}
             onChange={(r) => {
@@ -217,11 +253,25 @@ export default function Quotes() {
               counts && loaded
                 ? t("common.shown_of", {
                     shown: formatCount(total),
-                    total: plural("quotes.quote_count", counts.total),
+                    total:
+                      kind === null && hasProformas
+                        ? formatCount(counts.total)
+                        : titleCount(counts),
                   })
                 : null
             }
           >
+            {kind && (
+              <FilterChip
+                label={t("quotes.type")}
+                value={t(QUOTE_KIND_TITLES[kind])}
+                removeLabel={t("common.remove_filter", { filter: t("quotes.type") })}
+                onRemove={() => {
+                  setKind(null);
+                  setPage(1);
+                }}
+              />
+            )}
             {dateActive && (
               <FilterChip
                 label={t("quotes.issue_date")}
@@ -288,7 +338,7 @@ export default function Quotes() {
                   {hasFilters ? (
                     <EmptyState
                       icon={SearchX}
-                      title={t("quotes.no_matches_title")}
+                      title={words("quotes.no_matches_title")}
                       description={t("quotes.no_matches_filters")}
                       actionLabel={t("common.clear_all")}
                       onAction={clearFilters}
@@ -322,6 +372,11 @@ export default function Quotes() {
               >
                 <TableCell className={cn(MAIN_COLUMN, "font-medium")}>
                   {q.quote_number}
+                  {q.kind === "proforma" && (
+                    <Badge variant="secondary" className="ml-2 align-middle">
+                      {t("proforma.label")}
+                    </Badge>
+                  )}
                   <PhoneLine>{q.customer_name}</PhoneLine>
                 </TableCell>
                 <TableCell className={cn(WIDE_ONLY, WRAPPED)}>{q.customer_name}</TableCell>

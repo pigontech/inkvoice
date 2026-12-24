@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useOutletContext, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { DocumentFrame } from "@/components/DocumentFrame";
 import { AcceptQuoteDialog } from "@/components/quotes/AcceptQuoteDialog";
@@ -11,6 +11,10 @@ import { cn, formatCurrency, formatDate, setAmountLocale } from "@/lib/utils";
 interface QuotePage {
   /** The document itself. */
   html: string;
+  /** It asks for a payment, so there is nothing to accept or decline. */
+  isProforma: boolean;
+  /** The invoice that a pro forma has become went out. */
+  invoiceIssued: boolean;
   status: string | null;
   number: string;
   validUntil: string | null;
@@ -42,6 +46,8 @@ async function loadQuote(url: string, query = ""): Promise<Loaded> {
   return {
     page: {
       html: await previewRes.text(),
+      isProforma: quote?.kind === "proforma",
+      invoiceIssued: !!json?.data?.invoice_issued,
       status: quote?.status ?? null,
       number: quote?.quote_number ?? "",
       validUntil: quote?.valid_until ?? null,
@@ -76,6 +82,10 @@ export default function PublicQuote() {
   const [submitting, setSubmitting] = useState(false);
   // Only the answer to the last request counts.
   const requestRef = useRef(0);
+  // The header above the page names the document too.
+  const setIsProforma = useOutletContext<((yes: boolean) => void) | undefined>();
+  const isProforma = !!page?.isProforma;
+  useEffect(() => setIsProforma?.(isProforma), [setIsProforma, isProforma]);
 
   const load = useCallback(async () => {
     const request = ++requestRef.current;
@@ -192,7 +202,7 @@ export default function PublicQuote() {
     }
   };
 
-  const canDecide = (status === "draft" || status === "sent") && !changed;
+  const canDecide = !isProforma && (status === "draft" || status === "sent") && !changed;
 
   return (
     <div>
@@ -200,7 +210,7 @@ export default function PublicQuote() {
         grow
         html={page.html}
         className="min-h-[900px] w-full border-0"
-        title={t("public.quote")}
+        title={t(isProforma ? "public.proforma" : "public.quote")}
       />
       {canDecide && options.length > 0 && (
         <section className="mx-auto max-w-xl pt-6">
@@ -282,6 +292,13 @@ export default function PublicQuote() {
           >
             {t("public.show_new_version")}
           </button>
+        </div>
+      )}
+      {page.invoiceIssued && (
+        <div className="flex justify-center px-4 py-6">
+          <p className="text-center text-muted-foreground font-semibold text-lg text-balance">
+            {t("public.proforma_invoiced")}
+          </p>
         </div>
       )}
       {status === "accepted" && (

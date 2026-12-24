@@ -291,7 +291,12 @@ export default function Settings() {
       // "Next number" goes along only when changed here: sent back as loaded,
       // it could hold a sequence another document has taken since.
       const payload = { ...settings };
-      for (const key of ["invoice_number_next", "quote_number_next", "credit_note_number_next"]) {
+      for (const key of [
+        "invoice_number_next",
+        "quote_number_next",
+        "proforma_number_next",
+        "credit_note_number_next",
+      ]) {
         if ((payload[key] ?? "") === (saved[key] ?? "")) delete payload[key];
       }
       if (reportingRate) payload.base_currency_rate = String(reportingRate);
@@ -372,6 +377,7 @@ export default function Settings() {
   // Fields that take tokens from a chip row: the number patterns.
   const invoicePatternRef = useRef<HTMLInputElement>(null);
   const quotePatternRef = useRef<HTMLInputElement>(null);
+  const proformaPatternRef = useRef<HTMLInputElement>(null);
   const creditPatternRef = useRef<HTMLInputElement>(null);
   const tokenTarget = (key: string, ref: TokenTarget["ref"]): TokenTarget => ({
     ref,
@@ -1450,6 +1456,12 @@ export default function Settings() {
                   ],
                   ["quote", "settings.quote_number_pattern", "QT-{YYYY}-{SEQ4}", quotePatternRef],
                   [
+                    "proforma",
+                    "settings.proforma_number_pattern",
+                    "PRO-{YYYY}-{SEQ4}",
+                    proformaPatternRef,
+                  ],
+                  [
                     "credit_note",
                     "settings.credit_note_number_pattern",
                     "CN-{YYYY}-{SEQ4}",
@@ -1480,6 +1492,7 @@ export default function Settings() {
                   targets={[
                     tokenTarget("invoice_number_pattern", invoicePatternRef),
                     tokenTarget("quote_number_pattern", quotePatternRef),
+                    tokenTarget("proforma_number_pattern", proformaPatternRef),
                     tokenTarget("credit_note_number_pattern", creditPatternRef),
                   ]}
                 />

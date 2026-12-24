@@ -5,6 +5,7 @@ import QuoteView from "@/pages/QuoteView";
 
 export default function QuoteRoute() {
   const { id } = useParams<{ id: string }>();
-  if (isRecordId(id)) return <QuoteView />;
+  // Its own page each: a quote and its pro forma invoice link to each other.
+  if (isRecordId(id)) return <QuoteView key={id} />;
   return <Quotes />;
 }

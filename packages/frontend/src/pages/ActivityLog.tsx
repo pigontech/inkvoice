@@ -16,6 +16,7 @@ import {
   activityDetail,
   activityKind,
   activityLabel,
+  activitySubject,
   activityTime,
 } from "@/lib/activity";
 import { formatApiError } from "@/lib/format-api-error";
@@ -150,7 +151,7 @@ export default function ActivityLog() {
                     variant="secondary"
                     className={`text-[10px] min-w-[70px] shrink-0 justify-center ${RESOURCE_COLORS[entry.resource_type] || ""}`}
                   >
-                    {activityKind(entry.resource_type, t)}
+                    {activityKind(activitySubject(entry), t)}
                   </Badge>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
                     <span className="text-sm sm:flex-1 min-w-0 wrap-anywhere">

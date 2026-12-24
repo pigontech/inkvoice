@@ -6,6 +6,7 @@ import type { CustomerFile, InvoiceFile } from "@/lib/invoice-files";
 import type { InvoiceMessage, MessageEmail, MessageNotice } from "@/lib/invoice-messages";
 import type { PaymentConfirmation } from "@/lib/payment-confirmation";
 import type { PortalDownload } from "@/lib/portal-payment";
+import type { QuoteKind } from "@/lib/quote-kind";
 import type { ReleaseNotes } from "@/lib/release-notes";
 import type { SentStatement } from "@/lib/statement-log";
 import type { UpdateCheck } from "@/lib/update-check";
@@ -184,8 +185,10 @@ export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected" | "expired"
 export interface QuoteCounts {
   /** Quotes that match the filters, per status. A status filter is not applied. */
   by_status: Record<QuoteStatus, number>;
-  /** Every quote outside the trash, with no filter applied. */
+  /** Every quote and pro forma invoice outside the trash, with no filter applied. */
   total: number;
+  /** The same per kind. */
+  by_kind: Record<QuoteKind, number>;
 }
 
 export interface ExpenseCounts {
@@ -231,7 +234,7 @@ export interface ProductCounts {
 
 /** The email a send starts from, as it would go out now. */
 /** The documents that number themselves from a pattern. */
-export type NumberKind = "invoice" | "quote" | "credit_note";
+export type NumberKind = "invoice" | "quote" | "proforma" | "credit_note";
 
 /** The subject and body of each email that can be rewritten. */
 export type BuiltInEmails = Record<
@@ -1165,11 +1168,15 @@ export const api = {
     }),
   getQuoteInstalments: (id: string) =>
     request<{ success: boolean; data: any[] }>(`/quotes/${id}/instalments`),
-  duplicateQuote: (id: string) =>
-    request<{ success: boolean; data: any }>(`/quotes/${id}/duplicate`, { method: "POST" }),
-  getNextQuoteNumber: (customerId?: string) =>
+  /** A copy of the same kind, or with `kind` a pro forma invoice made from a quote. */
+  duplicateQuote: (id: string, kind?: "proforma") =>
+    request<{ success: boolean; data: any }>(`/quotes/${id}/duplicate`, {
+      method: "POST",
+      ...(kind && { body: JSON.stringify({ kind }) }),
+    }),
+  getNextQuoteNumber: (customerId: string, kind: QuoteKind) =>
     request<{ success: boolean; data: { number: string } }>(
-      `/quotes/next-number${customerId ? `?customer_id=${customerId}` : ""}`,
+      `/quotes/next-number?${new URLSearchParams({ kind, ...(customerId && { customer_id: customerId }) })}`,
     ),
   getQuoteEmailDraft: (id: string) =>
     request<{ success: boolean; data: EmailDraft }>(`/quotes/${id}/email-draft`, {

@@ -15,6 +15,7 @@ import { useTranslation } from "@/i18n";
 import { type EinvoiceIssue, einvoiceIssueText, isEinvoiceRefusal } from "@/lib/einvoice-issues";
 import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
+import { isQuoteKind, type QuoteKind } from "@/lib/quote-kind";
 import { formatFileSize } from "@/lib/receipt-file";
 import { getCurrentLocale } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -30,7 +31,7 @@ interface Props {
   customerCc?: string;
   invoiceNumber: string;
   onSuccess: () => void;
-  type?: "invoice" | "credit_note" | "quote";
+  type?: "invoice" | "credit_note" | QuoteKind;
 }
 
 // The dialog's words for each kind of document.
@@ -38,6 +39,7 @@ const WORDS = {
   invoice: { title: "send_dialog.send_invoice", sent: "send_dialog.invoice_sent" },
   credit_note: { title: "send_dialog.send_credit_note", sent: "send_dialog.credit_note_sent" },
   quote: { title: "send_dialog.send_quote", sent: "send_dialog.quote_sent" },
+  proforma: { title: "send_dialog.send_proforma", sent: "send_dialog.proforma_sent" },
 };
 
 // `send_dialog.einvoice_file.*` key per "<format>:<file>" the backend plans to attach.
@@ -115,6 +117,7 @@ export function SendInvoiceDialog({
   const [einvoiceFile, setEinvoiceFile] = useState<string | null>(null);
   // The email as it would go out unchanged; null until it loads, or if it can't.
   const [draft, setDraft] = useState<EmailDraft | null>(null);
+  const isQuote = isQuoteKind(type);
   const [draftLoading, setDraftLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toError, setToError] = useState("");
@@ -158,7 +161,7 @@ export function SendInvoiceDialog({
 
     let cancelled = false;
     setDraftLoading(true);
-    const load = type === "quote" ? api.getQuoteEmailDraft : api.getInvoiceEmailDraft;
+    const load = isQuote ? api.getQuoteEmailDraft : api.getInvoiceEmailDraft;
     load(invoiceId)
       .then((r) => {
         if (cancelled) return;
@@ -182,7 +185,7 @@ export function SendInvoiceDialog({
 
   // Warn before an e-invoice with errors goes out with the email.
   useEffect(() => {
-    if (!open || type === "quote" || !einvoiceEnabled) {
+    if (!open || isQuote || !einvoiceEnabled) {
       setEinvoiceErrors([]);
       setEinvoiceFile(null);
       setEinvoiceRefusal(null);
@@ -211,7 +214,7 @@ export function SendInvoiceDialog({
       cancelled = true;
     };
   }, [open, type, einvoiceEnabled, invoiceId]);
-  const showEinvoice = type !== "quote" && einvoiceEnabled && einvoiceFile !== null;
+  const showEinvoice = !isQuote && einvoiceEnabled && einvoiceFile !== null;
   const einvoiceWarning = showEinvoice && einvoiceErrors.length > 0;
   const formatName = t(`send_dialog.einvoice_file.${einvoiceFile}`);
   const attachLabel = t("send_dialog.attach_einvoice", { format: formatName });
@@ -263,7 +266,7 @@ export function SendInvoiceDialog({
         reply_to: replyTo || undefined,
         attach_pdf: attachPdf,
       };
-      if (type === "quote") {
+      if (isQuote) {
         await api.sendQuote(invoiceId, common);
       } else {
         await api.sendInvoice(invoiceId, {
