@@ -4,7 +4,11 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dbStorage } from "../database/connection";
-import { runMigrations, setMigrationBackupsEnabled } from "../database/migrations";
+import {
+  LATEST_MIGRATION_VERSION,
+  runMigrations,
+  setMigrationBackupsEnabled,
+} from "../database/migrations";
 import { resetEnvCache } from "../utils/env";
 
 let dir: string;
@@ -23,11 +27,17 @@ function customers(path: string): string[] {
   }
 }
 
+const start = () => dbStorage.run({ db }, () => runMigrations());
+const copiesInFolder = () => readdirSync(dir).filter((f) => f.includes(".backup-"));
+
+/** Makes the database one that the last versions have not updated yet. */
+const takeBack = (count: number) =>
+  db.run("DELETE FROM schema_migrations WHERE version > ?", [LATEST_MIGRATION_VERSION - count]);
+
 /** Starts the app's migrations and returns what the copy they made holds. */
 function customersInCopy(): string[] {
-  const existing = new Set(readdirSync(dir));
-  dbStorage.run({ db }, () => runMigrations());
-  const copies = readdirSync(dir).filter((f) => f.includes(".backup-") && !existing.has(f));
+  start();
+  const copies = copiesInFolder();
   expect(copies).toHaveLength(1);
   return customers(join(dir, copies[0]));
 }
@@ -43,8 +53,9 @@ beforeEach(() => {
   db = new Database(dbPath);
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA wal_autocheckpoint = 0");
-  dbStorage.run({ db }, () => runMigrations());
-  for (const f of readdirSync(dir)) if (f.includes(".backup-")) rmSync(join(dir, f));
+  start();
+  expect(copiesInFolder()).toEqual([]);
+  takeBack(1);
   db.exec("INSERT INTO customers (name) VALUES ('Early')");
   db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
 });
@@ -79,4 +90,39 @@ test("it does so while something else reads the database", () => {
   } finally {
     reader.close();
   }
+});
+
+test("a start without an update makes no copy", () => {
+  start();
+  const copies = copiesInFolder();
+  start();
+  start();
+  expect(copiesInFolder()).toEqual(copies);
+});
+
+test("an update that fails again and again keeps the copy from before it", () => {
+  takeBack(2);
+  db.exec(`CREATE TRIGGER no_update BEFORE INSERT ON schema_migrations
+    WHEN NEW.version = ${LATEST_MIGRATION_VERSION} BEGIN SELECT RAISE(ABORT, 'no'); END`);
+  const schemas = () => copiesInFolder().map((f) => f.replace(/^.*-schema-/, ""));
+  const wanted = [LATEST_MIGRATION_VERSION - 2, LATEST_MIGRATION_VERSION - 1].map(String);
+
+  for (let i = 0; i < 7; i++) expect(start).toThrow("no");
+  expect(schemas().sort()).toEqual(wanted);
+
+  // A copy of the same half updated database from the days before goes away too.
+  const halfUpdated = copiesInFolder().find((f) => f.endsWith(wanted[1])) as string;
+  for (const day of ["01", "02", "03", "04", "05"]) {
+    const name = halfUpdated.replace(/backup-.{10}/, `backup-2026-01-${day}`);
+    copyFileSync(join(dir, halfUpdated), join(dir, name));
+  }
+  expect(start).toThrow("no");
+  expect(schemas().sort()).toEqual(wanted);
+});
+
+test("five copies are kept, whatever they are called", () => {
+  for (let i = 0; i < 7; i++) copyFileSync(dbPath, `${dbPath}.backup-2026-01-0${i + 1}T10-00-00`);
+  start();
+  expect(copiesInFolder()).toHaveLength(5);
+  expect(copiesInFolder().filter((f) => f.includes("-schema-"))).toHaveLength(1);
 });

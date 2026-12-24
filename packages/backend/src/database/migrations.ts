@@ -2201,23 +2201,21 @@ function backfillExistingDb(db: Database): void {
   }
 }
 
-function backupDatabase(): void {
+/**
+ * Copies the database before an update changes it. The name has the day and the
+ * version the copy holds, and one copy is kept per version: a container that
+ * starts over and over after a failed update can't push out the copy from before
+ * it, however many days that takes.
+ */
+function backupDatabase(version: number): void {
   const dbPath = getEnv().DATABASE_PATH;
 
   if (!existsSync(dbPath)) {
     return;
   }
 
-  const stats = statSync(dbPath);
-  if (stats.size === 0) {
-    return;
-  }
-
-  const timestamp = new Date()
-    .toISOString()
-    .replace(/:/g, "-")
-    .replace(/\.\d{3}Z$/, "");
-  const backupPath = `${dbPath}.backup-${timestamp}`;
+  const suffix = `-schema-${version}`;
+  const backupPath = `${dbPath}.backup-${new Date().toISOString().slice(0, 10)}${suffix}`;
   // After a crash the newest changes are still in the -wal file, so they move
   // into the main one before it is copied. That takes no time after a normal
   // stop. Something else reading the database keeps them where they are.
@@ -2234,17 +2232,14 @@ function backupDatabase(): void {
   const dbName = basename(dbPath);
   const backupPrefix = `${dbName}.backup-`;
 
-  const backups = readdirSync(dir)
+  const older = readdirSync(dir)
     .filter((f) => f.startsWith(backupPrefix))
-    .sort()
-    .map((f) => join(dir, f));
-
-  if (backups.length > 5) {
-    const toDelete = backups.slice(0, backups.length - 5);
-    for (const old of toDelete) {
-      unlinkSync(old);
-    }
-  }
+    .map((f) => join(dir, f))
+    .filter((f) => f !== join(dir, basename(backupPath)))
+    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  const sameVersion = older.filter((f) => f.endsWith(suffix));
+  const others = older.filter((f) => !f.endsWith(suffix));
+  for (const old of [...sameVersion, ...others.slice(4)]) unlinkSync(old);
 }
 
 // Extension point: a deployment that migrates many databases (and manages its
@@ -2257,10 +2252,6 @@ export function setMigrationBackupsEnabled(enabled: boolean): void {
 }
 
 export function runMigrations(): void {
-  if (migrationBackupsEnabled) {
-    backupDatabase();
-  }
-
   const db = getDb();
 
   db.exec(`
@@ -2292,6 +2283,11 @@ export function runMigrations(): void {
   if (pending.length === 0) {
     logger.info({ version: currentVersion }, "Schema migrations up to date");
     return;
+  }
+
+  // A new database has nothing to copy.
+  if (migrationBackupsEnabled && currentVersion > 0) {
+    backupDatabase(currentVersion);
   }
 
   for (const migration of pending) {
