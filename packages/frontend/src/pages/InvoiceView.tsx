@@ -232,8 +232,9 @@ export default function InvoiceView({ onBack }: Props) {
     setActionLoading(true);
     try {
       if (confirmAction.type === "mark-sent") {
-        await api.markSent(id!);
-        toast.success(t("invoices.toast_marked_sent", { number: invoice.invoice_number }));
+        // It has its real number from here on.
+        const { data: sent } = await api.markSent(id!);
+        toast.success(t("invoices.toast_marked_sent", { number: sent.invoice_number }));
         fetchInvoice();
       } else if (confirmAction.type === "publish") {
         await api.publishInvoice(id!);
@@ -273,7 +274,9 @@ export default function InvoiceView({ onBack }: Props) {
         fetchInvoice();
       } else if (confirmAction.type === "delete") {
         await api.deleteInvoice(id!);
-        toast.success(t("invoices.toast_moved_to_trash", { number: invoice.invoice_number }));
+        toast.success(
+          t("invoices.toast_moved_to_trash", { number: numberLabel(invoice.invoice_number) }),
+        );
         onBack();
       }
     } catch (err: unknown) {
@@ -332,7 +335,9 @@ export default function InvoiceView({ onBack }: Props) {
   const handleDuplicate = async () => {
     try {
       const res = await api.duplicateInvoice(id!);
-      toast.success(t("invoices.toast_duplicated", { number: invoice.invoice_number }));
+      toast.success(
+        t("invoices.toast_duplicated", { number: numberLabel(invoice.invoice_number) }),
+      );
       navigate(`/invoices/${res.data.id}`);
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -351,7 +356,9 @@ export default function InvoiceView({ onBack }: Props) {
 
   const handleCreditNoteCreated = (creditNote: { id: string; invoice_number: string }) => {
     setCreditNoteOpen(false);
-    toast.success(t("invoices.credit_note_created", { number: creditNote.invoice_number }));
+    toast.success(
+      t("invoices.credit_note_created", { number: numberLabel(creditNote.invoice_number) }),
+    );
     navigate(`/invoices/${creditNote.id}`);
   };
 

@@ -1,4 +1,4 @@
-import type { TFunction } from "@/i18n";
+import { createT, getLanguage, type TFunction } from "@/i18n";
 import type { CustomField, FieldValues, invalidFields, missingFields } from "@/lib/custom-fields";
 import { isItem, type LineKind } from "@/lib/line-kinds";
 
@@ -44,16 +44,22 @@ export interface TaxDef {
   components?: TaxComponent[];
 }
 
+/** A tax's name. The one a new installation comes with is in the language of the app. */
+export function taxName(name: string): string {
+  return name === "No Tax" ? createT(getLanguage())("invoices.no_tax") : name;
+}
+
 /**
  * "VAT (19%)": a tax rate's name with its rate, unless the name already says
  * it. A combined tax shows its taxes' rates: "GST + QST (5% + 9.975%)".
  */
 export function taxLabel(td: { name: string; rate: number; components?: TaxComponent[] }): string {
+  const name = taxName(td.name);
   if (td.components && td.components.length > 1) {
-    return `${td.name} (${td.components.map((c) => `${c.rate}%`).join(" + ")})`;
+    return `${name} (${td.components.map((c) => `${c.rate}%`).join(" + ")})`;
   }
   const rate = `${td.rate}%`;
-  return td.name.replace(/\s/g, "").includes(rate) ? td.name : `${td.name} (${rate})`;
+  return td.name.replace(/\s/g, "").includes(rate) ? name : `${name} (${rate})`;
 }
 
 /** A tax row of a saved document's totals (`tax_summary`): one per tax, after the discount. */

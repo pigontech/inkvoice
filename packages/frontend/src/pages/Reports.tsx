@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { taxName } from "@/components/invoice-form/types";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { ExchangeRateDialog } from "@/components/shared/ExchangeRateDialog";
 import { Button } from "@/components/ui/button";
@@ -601,7 +602,7 @@ export default function Reports() {
                 {data.rows?.map((r: any, i: number) => (
                   <TableRow key={i}>
                     <TableCell className={NAME_CELL}>
-                      {r.tax_name}
+                      {taxName(r.tax_name)}
                       <Folded
                         rows={[
                           [t("reports.rate"), `${r.tax_rate}%`],
