@@ -101,14 +101,36 @@ const REASONS_EN: Record<string, [string, string]> = {
   O: ["VATEX-EU-O", "Not subject to VAT"],
 };
 
+// § 34a UStDV and art. 293 E, II CGI ask for these on the invoice.
+const SMALL_BUSINESS_DE = "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer)";
+const SMALL_BUSINESS_FR = "TVA non applicable, article 293 B du CGI";
+
+/** The sentence a Kleinunternehmer's invoice needs, unless nothing on it is exempt or its notes have it. */
+export function smallBusinessNote(data: XmlInvoiceData): string | null {
+  if (!data.kleinunternehmer) return null;
+  if (data.before_0_8) return "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
+  const exempt = data.items.some(
+    (item) => en16931Category(item.tax_category_code, item.tax_rate, data) === "E",
+  );
+  return exempt && !/§\s*19(?!\d)/.test(data.notes ?? "") ? `${SMALL_BUSINESS_DE}.` : null;
+}
+
 function exemption(
   category: string,
   taxName: string | null | undefined,
   data: XmlInvoiceData,
 ): { reason: string | null; code: string | null } {
   if (category === "E") {
-    if (data.franchise_fr) return { reason: "TVA non applicable, art. 293 B du CGI", code: null };
-    if (data.kleinunternehmer) return { reason: "Kleinunternehmer gemäß § 19 UStG", code: null };
+    const old = data.before_0_8;
+    if (data.franchise_fr) {
+      return {
+        reason: old ? "TVA non applicable, art. 293 B du CGI" : SMALL_BUSINESS_FR,
+        code: null,
+      };
+    }
+    if (data.kleinunternehmer) {
+      return { reason: old ? "Kleinunternehmer gemäß § 19 UStG" : SMALL_BUSINESS_DE, code: null };
+    }
     return { reason: taxName?.trim() || "Steuerbefreit", code: null };
   }
   const table = (data.supplier.country || "").toUpperCase() === "DE" ? REASONS_DE : REASONS_EN;
@@ -264,7 +286,8 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
 
   const notes: string[] = [...texts.document];
   if (data.notes) notes.push(data.notes);
-  if (data.kleinunternehmer) notes.push("Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.");
+  const smallBusiness = smallBusinessNote(data);
+  if (smallBusiness) notes.push(smallBusiness);
   if (groups.some((g) => g.category === "AE")) {
     notes.push("Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).");
   }

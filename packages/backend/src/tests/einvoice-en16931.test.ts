@@ -96,17 +96,41 @@ describe("VAT categories", () => {
   test("a 0 % standard-rated line becomes zero rated", () => {
     expect(en16931Category("S", 0, {})).toBe("Z");
   });
-  test("Kleinunternehmer lines are exempt with the § 19 reason", () => {
-    const doc = prepareEn16931(
-      invoice({
-        kleinunternehmer: true,
-        tax_total: 0,
-        total: 100,
-        items: [line({ tax_rate: 0, tax_amount: 0, tax_category_code: "Z" })],
-      }),
-    );
-    expect(doc.groups[0].category).toBe("E");
-    expect(doc.groups[0].exemptionReason).toBe("Kleinunternehmer gemäß § 19 UStG");
+  describe("Kleinunternehmer", () => {
+    const sentence = "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer)";
+    const small = (category: string, extra: Partial<XmlInvoiceData> = {}) =>
+      prepareEn16931(
+        invoice({
+          kleinunternehmer: true,
+          tax_total: 0,
+          total: 100,
+          items: [line({ tax_rate: 0, tax_amount: 0, tax_category_code: category })],
+          ...extra,
+        }),
+      );
+
+    test("lines are exempt with the § 19 reason, and a note says it once", () => {
+      const doc = small("Z");
+      expect(doc.groups[0].category).toBe("E");
+      expect(doc.groups[0].exemptionReason).toBe(sentence);
+      expect(doc.notes).toEqual([`${sentence}.`]);
+      expect(small("Z", { notes: "Danke. §19 UStG." }).notes).toEqual(["Danke. §19 UStG."]);
+    });
+
+    test("a service under reverse charge doesn't fall under § 19", () => {
+      expect(small("AE").notes).toEqual([
+        "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).",
+      ]);
+    });
+
+    test("an invoice from before 0.8.0 keeps the words it went out with", () => {
+      const doc = small("Z", { before_0_8: true, notes: "§ 19 UStG" });
+      expect(doc.groups[0].exemptionReason).toBe("Kleinunternehmer gemäß § 19 UStG");
+      expect(doc.notes).toEqual([
+        "§ 19 UStG",
+        "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
+      ]);
+    });
   });
   test("reverse charge carries the VATEX code and the note", () => {
     const doc = prepareEn16931(

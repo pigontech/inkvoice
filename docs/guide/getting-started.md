@@ -75,9 +75,12 @@ optional and can be changed later in **Settings**.
    United States, Canada or India, you type the name and the rate of your tax.
 
    If you charge no tax, say so, and check the sentence that goes into the notes of your new
-   invoices. In Germany this also turns on the Kleinunternehmer setting for e-invoices. In the rest
-   of the EU it creates a tax of 0% with the sentence as its name, so an e-invoice says that you are
-   exempt, and why.
+   invoices. The one that is proposed is for small businesses: if you are exempt for another reason,
+   write that reason instead. In Germany a sentence that names § 19 UStG also turns on the
+   Kleinunternehmer setting for e-invoices. Any other reason, and any in the rest of the EU, creates a
+   tax of 0% with the sentence as its name, so an e-invoice says that you are exempt, and why. Take the
+   sentence out of an invoice for a service to a business in another country: there the customer
+   usually owes the VAT (reverse charge).
 3. **Logo.**
 4. **Your first customer.**
 

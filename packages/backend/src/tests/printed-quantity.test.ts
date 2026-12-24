@@ -77,11 +77,11 @@ describe("a quantity on the paper", () => {
     const { id } = createInvoice(document("de"));
     markSent(id);
     expect(cells(renderInvoiceHtml(id)).some((cell) => cell.startsWith("6,5"))).toBe(true);
-    expect(buildXmlInvoiceData(id)?.raw_quantities).toBe(false);
+    expect(buildXmlInvoiceData(id)?.before_0_8).toBe(false);
 
     getDb().run("UPDATE invoices SET issued_locale = 'none' WHERE id = ?", [id]);
     expect(cells(renderInvoiceHtml(id)).some((cell) => cell.startsWith("6.5"))).toBe(true);
-    expect(buildXmlInvoiceData(id)?.raw_quantities).toBe(true);
+    expect(buildXmlInvoiceData(id)?.before_0_8).toBe(true);
   });
 
   test("is the raw number where a template of one's own prints {{quantity}}", () => {

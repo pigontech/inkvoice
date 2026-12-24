@@ -206,7 +206,7 @@ describe("Factur-X French buyer ID", () => {
       const onData = (await on.json()) as any;
       expect(onData.data.xml).toContain(`<ram:CategoryCode>E</ram:CategoryCode>`);
       expect(onData.data.xml).toContain(
-        `<ram:ExemptionReason>TVA non applicable, art. 293 B du CGI</ram:ExemptionReason>`,
+        `<ram:ExemptionReason>TVA non applicable, article 293 B du CGI</ram:ExemptionReason>`,
       );
 
       await authed("/api/v1/settings", {

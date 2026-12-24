@@ -4,7 +4,8 @@ German e-invoicing support: emit XRechnung and ZUGFeRD e-invoices, deliver them 
 receive incoming e-invoices from suppliers. The output is checked in CI with the official KoSIT
 validator and Mustang (see [Conformance](#conformance)). In Germany, receiving e-invoices has been mandatory
 for all businesses since **1 January 2025**; sending becomes mandatory in **2027** (businesses
-above €800k) and **2028** (all businesses).
+above €800k) and **2028** (all businesses). The duty to send leaves out Kleinunternehmer, invoices of
+up to €250, and sales that are exempt under § 4 Nr. 8 to 29 UStG.
 
 ## Opt-in module
 
@@ -42,7 +43,9 @@ print:
 With the module on, **Settings → E-invoicing** names anything still missing there and
 holds the **Default format** (ZUGFeRD or XRechnung) and the **Kleinunternehmer (§ 19 UStG)**
 switch: a Kleinunternehmer's 0 % lines are emitted as VAT category `E` with the exemption
-reason "Kleinunternehmer gemäß § 19 UStG" and the § 19 note.
+reason "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer)". The same sentence is
+sent as a note, unless your own notes name § 19 already or nothing on the invoice falls under it, such
+as a service with reverse charge. An invoice from before Inkvoice 0.8.0 keeps the words it went out with.
 
 PDFs print the address and bank account from these fields. For an address or account the
 fields can't express (an account without an IBAN, say), type the text to print under **Type the
@@ -111,7 +114,8 @@ What the output contains:
   decimals, and a price has as many as that takes, up to ten (eight in FatturaPA, six for a
   seller in France).
 - **Buyer reference** (BT-10, mandatory in XRechnung): the customer's Leitweg-ID, otherwise the
-  invoice number.
+  invoice number, with a warning in XRechnung. Between businesses that is enough. Public buyers in
+  Germany need their own Leitweg-ID there, so ask them for it.
 - **Electronic addresses** (BT-34/BT-49): your PEPPOL ID (**Settings → PEPPOL**, while PEPPOL is on)
   or email, the customer's Leitweg-ID, receiver ID or email. A receiver ID needs its scheme: without one, only a GLN (recognised by
   its check digit) is used, and for any other number the customer's email takes its place, with a
@@ -158,11 +162,14 @@ file, with these differences:
 - **National rules.** The check knows what these countries ask of their sellers: Germany, the
   Netherlands, Italy and Iceland (addresses, contact, IBAN), Denmark (CVR number), Sweden (25, 12 and
   6 %), and the Netherlands again for a credit note, which has to be made from its invoice.
-- **Norway**: a company in the register of business enterprises enters `Foretaksregisteret` as its tax
-  number (**Settings → Business**).
+- **Norway**: the invoices of an AS, an ASA or a branch of a foreign company must have the word
+  `Foretaksregisteret` on them. For the e-invoice, enter it as your tax number (**Settings →
+  Business**). For the paper, add it to your default notes.
 - **Greece**: a Greek seller's file needs a number from myDATA, which Inkvoice doesn't have, so it
-  can't make a valid one. The number of a Greek customer keeps its prefix `EL`, which the rules take
-  until 22 February 2027.
+  can't make a valid one. The number of a Greek customer keeps its prefix `EL`, which is the right one
+  on an invoice. The PEPPOL rules that apply from 22 February 2027 refuse it, a known fault of the
+  rule files that is
+  [corrected but not yet released](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532).
 
 The [PEPPOL transport](./peppol-transport.md) sends the invoice's data to your provider, and the
 provider writes the file that goes out. The file you download here is the one described above.

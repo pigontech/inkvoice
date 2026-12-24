@@ -71,7 +71,12 @@ describe("a business that charges no tax", () => {
   test("Germany's small business has a setting, another reason is a tax of 0%", () => {
     const setting = { setting: "einvoice_kleinunternehmer" };
     expect(exemptionOf("DE", exemptionNote("DE", "de-DE"))).toEqual(setting);
-    expect(exemptionOf("DE", "")).toEqual(setting);
+    for (const note of ["§19", "Kleinunternehmer, §\u00a019 Abs. 1 UStG"]) {
+      expect(exemptionOf("DE", note)).toEqual(setting);
+    }
+    // Nobody is a small business for having emptied the field.
+    expect(exemptionOf("DE", " ")).toEqual({});
+    expect(exemptionOf("DE", "§ 190 AO").setting).toBeUndefined();
     expect(exemptionOf("DE", "Steuerfrei nach § 4 Nr. 14 UStG")).toEqual({
       tax: { name: "Steuerfrei nach § 4 Nr. 14 UStG", rate: 0, category_code: "E" },
     });

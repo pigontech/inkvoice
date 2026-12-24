@@ -20,9 +20,9 @@ or German with the DIN 5008 template.
 
 Some countries set the language of an invoice. In France an invoice to a consumer must be in French, in
 Quebec your customer must get a French version, in Belgium a business invoice must be in the language of
-your region, and a business in Türkiye uses Turkish with customers in Türkiye. Set the language on the
-customer or the invoice before you send it. For a language Inkvoice does not have, such as Dutch, make a
-template of your own. In Türkiye the legal document is the e-Fatura, e-Arşiv Fatura or e-Serbest Meslek
+your region, a business in Türkiye uses Turkish with customers in Türkiye, and one in Norway writes in
+Norwegian, Swedish, Danish or English. Set the language on the customer or the invoice before you send
+it. For a language Inkvoice does not have, such as Dutch, make a template of your own. In Türkiye the legal document is the e-Fatura, e-Arşiv Fatura or e-Serbest Meslek
 Makbuzu. Inkvoice does not make them, and a credit note does not correct them. The built-in templates say
 so on Turkish invoices of a business there.
 

@@ -215,6 +215,7 @@ export default function OnboardingWizard() {
                 <TaxStep
                   taxes={taxes}
                   choice={tax}
+                  proposed={exemptionNote(country, region.locale) !== ""}
                   complete={chosenTaxes().length > 0}
                   onChange={(change) => setTax((c) => ({ ...c, ...change }))}
                 />

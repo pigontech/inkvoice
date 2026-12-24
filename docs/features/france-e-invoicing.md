@@ -52,9 +52,10 @@ Emission reports a validation warning when a French buyer has no SIREN.
 
 ## Franchise en base de TVA
 
-Businesses under the franchise en base de TVA regime are exempt from VAT (art. 293 B du
+Businesses under the franchise en base de TVA regime are exempt from VAT (article 293 B du
 CGI). The **Franchise en base** toggle in Settings (`einvoice_franchise_fr`) marks your
 zero-VAT invoices as exempt in the Factur-X XML:
 
 - Zero-VAT lines are emitted with tax category **E** instead of **Z**.
-- Each exempt line carries the exemption reason `TVA non applicable, art. 293 B du CGI`.
+- The VAT breakdown carries the exemption reason `TVA non applicable, article 293 B du CGI`, the words
+  that the CGI prescribes. An invoice from before Inkvoice 0.8.0 keeps `art.` in it.

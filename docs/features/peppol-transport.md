@@ -119,7 +119,7 @@ too. Through the API or an import, the names of the Peppol list work as well:
 - **VAT ID**: peppol.sh has no field for a tax number (Steuernummer), so an
   invoice with VAT or an exempt one needs your VAT ID.
 - **Buyer reference**: the customer's Leitweg-ID, or the invoice number when
-  there is none.
+  there is none. Public buyers in Germany need their own Leitweg-ID there.
 - **Reverse charge and exempt invoices** carry their VAT category and the
   reason. peppol.sh takes one category per document and has no delivery
   address, so an invoice that mixes such lines with others, and an

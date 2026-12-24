@@ -22,7 +22,7 @@ import {
 import { formatCurrency, formatQuantity } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { formatUnitPrice } from "../utils/unit-price";
-import { percent } from "../xml/en16931";
+import { percent, smallBusinessNote } from "../xml/en16931";
 import type { XmlInvoiceData, XmlOtherLine } from "../xml/types";
 import { isSubtotalText } from "./document-words";
 
@@ -223,7 +223,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   const items = (data.items || []).map((it, i) => ({
     no: String(i + 1),
     desc: it.description,
-    qty: data.raw_quantities
+    qty: data.before_0_8
       ? fmtQty(it.quantity)
       : formatQuantity(it.quantity, numberFormat, localeOverride),
     price: formatUnitPrice(it, !!data.prices_include_tax, currency, numberFormat, localeOverride),
@@ -272,7 +272,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   }
 
   // ---------- Totals ----------
-  // A Kleinunternehmer charges no VAT; the § 19 note below says so instead.
+  // A Kleinunternehmer charges no VAT; the sentence on § 19 UStG says so instead.
   const taxRows: Array<[string, string]> = data.kleinunternehmer
     ? []
     : data.tax_breakdown.map((tax) => [taxLabel(tax), money(tax.tax_amount)]);
@@ -302,18 +302,13 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
     tableY = drawTotal(page, font, tableY, "Offener Betrag", money(data.total - prepaid), 10);
   }
 
-  if (data.kleinunternehmer) {
+  const smallBusiness =
+    data.kleinunternehmer && data.before_0_8
+      ? "Kleinunternehmer gemäß §19 Abs.1 UStG: keine Umsatzsteuer ausgewiesen."
+      : smallBusinessNote(data);
+  if (smallBusiness) {
     tableY = fit(tableY - 6);
-    tableY = lines(
-      page,
-      "Kleinunternehmer gemäß §19 Abs.1 UStG: keine Umsatzsteuer ausgewiesen.",
-      8,
-      MARGIN,
-      tableY,
-      font,
-      MUTED,
-      11,
-    );
+    tableY = lines(page, smallBusiness, 8, MARGIN, tableY, font, MUTED, 11);
   }
 
   // ---------- Notes / payment terms ----------

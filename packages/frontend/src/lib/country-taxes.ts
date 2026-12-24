@@ -164,17 +164,18 @@ export function taxIdOf(country: string): { name: string; example: string; vat: 
 }
 
 /**
- * What an invoice says for a small business that charges no VAT. Only a
- * proposal: who is exempt for another reason writes that instead.
+ * What an invoice says for a small business that charges no VAT. Belgium and
+ * France prescribe the words, the others only that the exemption is named. Only
+ * a proposal: who is exempt for another reason writes that instead.
  */
 const EXEMPT: Record<string, string | Record<string, string>> = {
   AT: "Steuerfrei gemäß § 6 Abs. 1 Z 27 UStG (Kleinunternehmer)",
   BE: {
-    nl: "Bijzondere vrijstellingsregeling kleine ondernemingen",
-    fr: "Régime particulier de franchise des petites entreprises",
+    nl: "Bijzondere vrijstellingsregeling van belasting",
+    fr: "Régime particulier de la franchise de taxe",
   },
-  DE: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
-  FR: "TVA non applicable, art. 293 B du CGI",
+  DE: "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer).",
+  FR: "TVA non applicable, article 293 B du CGI",
   IT: "Regime forfettario ai sensi dell'articolo 1, commi da 54 a 89, della Legge n. 190/2014",
   NL: "Vrijgesteld van btw (kleineondernemersregeling)",
 };
@@ -199,7 +200,7 @@ export function exemptionOf(
   note: string,
 ): { setting?: string; tax?: { name: string; rate: number; category_code: string } } {
   const reason = note.trim();
-  if (country === "DE" && (!reason || reason.includes("§ 19"))) {
+  if (country === "DE" && /§\s*19(?!\d)/.test(reason)) {
     return { setting: "einvoice_kleinunternehmer" };
   }
   if (!reason || !EU.includes(country)) return {};

@@ -26,8 +26,11 @@ export interface XmlInvoiceData {
   total: number;
   /** The unit prices were worked out from prices including tax (how the PDF writes them). */
   prices_include_tax?: boolean;
-  /** The invoice is from before 0.8.0: its PDF writes 6.5 in every language, as it went out. */
-  raw_quantities?: boolean;
+  /**
+   * The invoice went out before 0.8.0 and stays as it was: its PDF writes 6.5
+   * in every language, and its sentence for a small business is the old one.
+   */
+  before_0_8?: boolean;
   /** Paid up to the invoice date (BT-113): taken off what the document asks for. */
   prepaid_amount?: number;
 

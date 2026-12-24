@@ -1267,7 +1267,7 @@ describe("peppol.sh driver (stubbed fetch)", () => {
     const small = await sentBody(() => ({ ...untaxed("Z"), kleinunternehmer: true }));
     expect(small).toMatchObject({
       tax_code: "E",
-      vatex_note: "Kleinunternehmer gemäß § 19 UStG",
+      vatex_note: "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer)",
     });
     expect(small).not.toHaveProperty("vatex");
     expect(await sentBody(() => untaxed("Z"))).not.toHaveProperty("tax_code");

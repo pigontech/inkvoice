@@ -24,6 +24,8 @@ interface TaxStepProps {
   /** What the country charges, the standard rate first; null or without rates where there is no list. */
   taxes: CountryTaxes | null;
   choice: TaxChoice;
+  /** Whether the country has a sentence for small businesses, which `choice.note` starts with. */
+  proposed: boolean;
   /** Whether the answer names a tax to create. */
   complete: boolean;
   onChange: (change: Partial<TaxChoice>) => void;
@@ -37,7 +39,7 @@ const radioClass = "mt-0.5 size-4 shrink-0 accent-primary";
  * The first setup's question about tax. Both answers weigh the same and none
  * is picked for anybody: a wrong rate on an invoice is owed to the tax office.
  */
-export function TaxStep({ taxes, choice, complete, onChange }: TaxStepProps) {
+export function TaxStep({ taxes, choice, proposed, complete, onChange }: TaxStepProps) {
   const { t } = useTranslation();
   const name = useId();
   // Nothing is ticked before "I charge": a tick says that the rate is created.
@@ -134,7 +136,11 @@ export function TaxStep({ taxes, choice, complete, onChange }: TaxStepProps) {
           <div className="mt-3 pl-7">
             <FormField
               label={t("settings.onboarding_tax_note")}
-              hint={t("settings.onboarding_tax_note_hint")}
+              hint={t(
+                proposed
+                  ? "settings.onboarding_tax_note_small"
+                  : "settings.onboarding_tax_note_hint",
+              )}
             >
               <Textarea
                 rows={2}

@@ -74,6 +74,7 @@ const PLACES: Record<Place, string[]> = {
     "buyer_receiver_id",
     "xr_buyer_city_postcode",
     "xr_buyer_address",
+    "xr_buyer_reference",
     "peppol_buyer_address",
     "peppol_buyer_scheme",
     "peppol_buyer_id_format",

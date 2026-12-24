@@ -472,5 +472,13 @@ function xrechnungChecks(data: XmlInvoiceData): EinvoiceIssue[] {
       ),
     );
   }
+  if (!c.leitweg_id) {
+    issues.push(
+      warning(
+        "xr_buyer_reference",
+        "The field for the buyer's reference (BT-10) holds your invoice number, because no Leitweg-ID is stored for this customer. Public buyers in Germany need theirs there: ask the customer for it.",
+      ),
+    );
+  }
   return issues;
 }
