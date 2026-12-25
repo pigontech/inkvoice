@@ -529,6 +529,29 @@ describe("customers", () => {
     expect(countryCode("Atlantis")).toBeNull();
   });
 
+  test("country names in capitals, without accents, with dots and in the country's own language", () => {
+    const names = {
+      TR: ["TÜRKİYE", "TURKIYE", "Turkiye"],
+      BE: ["BELÇİKA", "Belcika", "België"],
+      AT: ["Osterreich", "OESTERREICH"],
+      CI: ["Côte d'Ivoire", "COTE D’IVOIRE", "Ivory Coast"],
+      GB: ["U.K.", "Großbritannien", "İngiltere"],
+      US: ["U.S.A.", "EE. UU."],
+      TT: ["Trinidad and Tobago", "Trinidad & Tobago"],
+      LC: ["Saint Lucia", "St. Lucia"],
+      GM: ["The Gambia"],
+      PL: ["Polska"],
+      CZ: ["Česko", "Ceska republika"],
+      GR: ["Ελλάδα", "ΕΛΛΆΔΑ"],
+    };
+    for (const [code, all] of Object.entries(names)) {
+      for (const name of all) expect([name, countryCode(name)]).toEqual([name, code]);
+    }
+    for (const name of ["", ".", "D", "D.E.", "Bavaria", "Europe", "n/a"]) {
+      expect([name, countryCode(name)]).toEqual([name, null]);
+    }
+  });
+
   test("Harvest's clients and then their contacts complete one customer each", async () => {
     const clients = file(
       "Client Name,Address",
