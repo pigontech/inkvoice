@@ -26,7 +26,6 @@ import {
   listEinvoiceRecords,
 } from "../services/einvoice.service";
 import { refusalIssue } from "../services/einvoice-validator.service";
-import { attachmentDisposition } from "../services/html-pdf.service";
 import * as invoiceService from "../services/invoice.service";
 import {
   addAttachment,
@@ -70,6 +69,7 @@ import { undoWriteOff, writeOffInvoice } from "../services/write-off.service";
 import type { CustomFieldValues } from "../types/custom-field";
 import type { Invoice, InvoiceWithItems } from "../types/invoice";
 import { inBackground } from "../utils/background";
+import { contentDisposition } from "../utils/content-disposition";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { csvText, parseCsv } from "../utils/csv-parser";
 import { currencyFor } from "../utils/currency-code";
@@ -1292,7 +1292,7 @@ invoices.get("/:id/xml/:profileId", requirePermission("invoices", "read"), (c) =
     c.header("Content-Type", profile.getMimeType());
     c.header(
       "Content-Disposition",
-      attachmentDisposition(`${data.invoice_number}-${profileId}.xml`),
+      contentDisposition("attachment", `${data.invoice_number}-${profileId}.xml`),
     );
     return c.body(xml);
   } catch (err: any) {

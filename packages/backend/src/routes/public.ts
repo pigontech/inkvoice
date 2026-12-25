@@ -16,7 +16,6 @@ import { toPay } from "../services/discount-offer";
 import { documentLocale } from "../services/document-words";
 import { refusalIssue } from "../services/einvoice-validator.service";
 import {
-  attachmentDisposition,
   documentPdfFileName,
   documentPdfResponse,
   isPdfRendererConfigured,
@@ -66,6 +65,7 @@ import {
 import type { InvoiceStatus, InvoiceWithItems } from "../types/invoice";
 import type { QuoteWithItems } from "../types/quote";
 import { companyAddressText } from "../utils/company-details";
+import { contentDisposition } from "../utils/content-disposition";
 import { amountLocale } from "../utils/currency";
 import { DEMO_ADMIN_PASS, DEMO_ADMIN_USER, getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
@@ -772,7 +772,10 @@ publicRoutes.get("/portal/:token/invoices.zip", portalZipLimit, (c) => {
   return new Response(zipOf(documents, customer), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": attachmentDisposition(`invoices-${safeCustomer}-${period}.zip`),
+      "Content-Disposition": contentDisposition(
+        "attachment",
+        `invoices-${safeCustomer}-${period}.zip`,
+      ),
       "Cache-Control": "private, no-store",
     },
   });

@@ -3,6 +3,7 @@
 // as Gotenberg or Browserless, and the rendered document is printed there.
 // The URL comes from the environment only, so a plain fetch is right here.
 
+import { contentDisposition } from "../utils/content-disposition";
 import { getEnv } from "../utils/env";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { HttpError } from "../utils/http-error";
@@ -133,12 +134,6 @@ export async function htmlToPdf(html: string): Promise<Uint8Array> {
   return pdf;
 }
 
-/** A Content-Disposition value that keeps a non-ASCII file name for browsers that read it. */
-export function attachmentDisposition(fileName: string): string {
-  const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
-}
-
 /**
  * A rendered document as a PDF download, for the /pdf routes. 501 when no
  * renderer is set (clients then print the HTML view themselves), 502 when the
@@ -163,7 +158,7 @@ export async function documentPdfResponse(html: string, fileName: string): Promi
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": attachmentDisposition(fileName),
+      "Content-Disposition": contentDisposition("attachment", fileName),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

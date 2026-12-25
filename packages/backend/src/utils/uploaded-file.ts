@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { contentDisposition } from "./content-disposition";
 import { getEnv } from "./env";
 import { HttpError } from "./http-error";
 
@@ -110,15 +111,13 @@ export function uploadResponse(
   file: { file_name: string; content_type: string; size: number; content: Uint8Array<ArrayBuffer> },
   download: boolean,
 ) {
-  const disposition = download ? "attachment" : "inline";
-  const asciiName = file.file_name.replace(/[^\x20-\x7e]/g, "_");
   // c.header (not c.body's header argument) so these replace the app-wide
   // CSP the security middleware already set.
   c.header("Content-Type", file.content_type);
   c.header("Content-Length", String(file.size));
   c.header(
     "Content-Disposition",
-    `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.file_name)}`,
+    contentDisposition(download ? "attachment" : "inline", file.file_name),
   );
   // Browsers' PDF viewers do not run in a sandboxed document, so a PDF shown
   // inline goes without `sandbox`. It still cannot run as a page: the type is

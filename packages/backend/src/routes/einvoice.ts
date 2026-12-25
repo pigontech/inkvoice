@@ -30,6 +30,7 @@ import {
   transmittedInvoice,
 } from "../services/einvoice-transport.service";
 import { getFranceTransport, listTransports } from "../services/einvoice-transports/registry";
+import { contentDisposition } from "../utils/content-disposition";
 import { refuseUploadInDemo } from "../utils/uploaded-file";
 
 // E-invoice inbox: receive, list, inspect and archive incoming
@@ -94,12 +95,8 @@ einvoices.get("/inbox/:id/raw", requirePermission("invoices", "read"), (c) => {
   // it run if a browser opens it.
   const isPdf = String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-";
   const fileName = raw.fileName || (isPdf ? "einvoice.pdf" : "einvoice.xml");
-  const asciiName = fileName.replace(/[^\x20-\x7e]|["\\]/g, "_");
   c.header("Content-Type", isPdf ? "application/pdf" : "application/xml; charset=utf-8");
-  c.header(
-    "Content-Disposition",
-    `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-  );
+  c.header("Content-Disposition", contentDisposition("attachment", fileName));
   c.header("Content-Security-Policy", "default-src 'none'; sandbox");
   return c.body(bytes);
 });
