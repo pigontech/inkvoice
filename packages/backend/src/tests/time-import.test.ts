@@ -167,6 +167,34 @@ describe("reading the values", () => {
     expect(parseHours("a lot")).toBeNull();
   });
 
+  test("hours, minutes and seconds with their words", () => {
+    const cells: [string, number | null][] = [
+      ["90 minutes", 1.5],
+      ["45 Minuten", 0.75],
+      ["45 dk.", 0.75],
+      ["45 DAKİKA", 0.75],
+      ["36s", 0.01],
+      ["1h30", 1.5],
+      ["1 hr 30 min", 1.5],
+      ["1 Std. 30 Min.", 1.5],
+      ["1,5 Std.", 1.5],
+      ["1:30 Std.", 1.5],
+      ["2 heures", 2],
+      ["1 hora 30 minutos", 1.5],
+      ["1 saat 15 dakika", 1.25],
+      ["1h 30m 36s", 1.51],
+      ["PT1H30M", 1.5],
+      ["3 days", null],
+      ["1d 2h", null],
+      ["30 min 1 h", null],
+      ["1h 2h", null],
+      ["1,5 h 30 min", null],
+      ["8:00 AM", null],
+      ["1'30\"", null],
+    ];
+    for (const [cell, hours] of cells) expect([cell, parseHours(cell)]).toEqual([cell, hours]);
+  });
+
   test("the code in a currency cell", () => {
     expect(currencyCode("Euro - EUR")).toBe("EUR");
     expect(currencyCode("US Dollar - USD")).toBe("USD");

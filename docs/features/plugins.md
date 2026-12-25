@@ -77,7 +77,8 @@ Track time against projects and turn unbilled hours into draft invoices.
 - **Import**: admins can bring in time from a CSV, with **Harvest** and
   **FreshBooks** as ready choices. The preview shows how many entries, hours,
   customers and projects it adds, and you pick the account each person's
-  entries belong to. When every date in the file can be read both ways, such as
+  entries belong to. Hours such as `1.5`, `1:30`, `1h 30m` and `90 minutes` are
+  read, also with the words in German, French, Spanish and Turkish. When every date in the file can be read both ways, such as
   `05/12/2026`, your date format decides, or your region if the format starts with
   the year, and the preview says how such a date is read. Importing the same file
   again adds nothing. See

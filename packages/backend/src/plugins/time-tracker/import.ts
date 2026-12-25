@@ -14,6 +14,7 @@ import { suggestMapping } from "../../utils/csv-mapping";
 import { cellAt } from "../../utils/csv-parser";
 import type { DateRead } from "../../utils/csv-values";
 import { currencyCode } from "../../utils/currency-code";
+import { plainLetters } from "../../utils/plain-letters";
 import { createProject, startOfDayEntry } from "./service";
 
 export const TIME_IMPORT_FIELDS = [
@@ -67,19 +68,48 @@ const INTERNAL_CLIENT = /^internal(\s*\(.*\))?$/i;
 
 const MAX_HOURS = 1000;
 
+/** Hours, minutes and seconds in the app's languages, folded. */
+const DURATION_WORDS = [
+  "h hr hrs hour hours std stunde stunden heure heures hora horas sa saat",
+  "m min mins minute minutes minuten minuto minutos dk dakika",
+  "s sec secs second seconds sek sekunde sekunden seconde secondes segundo segundos sn saniye",
+].map((words) => words.split(" "));
+
+/** "1h 30m", "90 minutes", "1,5 Std.", "1h30": each unit once and in this order, decimals in the last. */
+function spelledHours(text: string): number | null {
+  const parts = [...text.matchAll(/(\d+(?:[.,]\d+)?|[.,]\d+)\s*(\p{L}*)\.?\s*/gu)];
+  if (parts.map(([part]) => part).join("") !== text) return null;
+  let hours = 0;
+  let last = -1;
+  for (const [i, [, number, word]] of parts.entries()) {
+    // The number behind the hours needs no word.
+    const unit = word ? DURATION_WORDS.findIndex((words) => words.includes(word)) : last ? -1 : 1;
+    if (unit <= last || (i < parts.length - 1 && !/^\d+$/.test(number))) return null;
+    hours += Number(number.replace(",", ".")) / 60 ** unit;
+    last = unit;
+  }
+  return hours;
+}
+
 /**
- * Hours as exported: "1.5", "1,5", "1:30", "1h 30m", "45m", "1.234,5". A single
- * comma or dot is always the decimal sign: no entry has 1250 hours.
+ * Hours as exported: "1.5", "1,5", "1:30", "1h 30m", "45 min", "PT1H30M",
+ * "1.234,5". A single comma or dot is always the decimal sign: no entry has
+ * 1250 hours. A word that is no unit makes the cell unreadable.
  */
 export function parseHours(raw: string | undefined): number | null {
-  const s = (raw ?? "").trim().toLowerCase();
+  const s = plainLetters(raw ?? "")
+    .replace(/\p{Cf}/gu, "")
+    .trim()
+    .replace(/^pt(?=\d)/, "");
   if (!s) return null;
-  let m = s.match(/^(\d+):([0-5]\d)(?::([0-5]\d))?$/);
-  if (m) return +m[1] + +m[2] / 60 + +(m[3] ?? 0) / 3600;
-  m = s.match(/^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?$/);
-  if (m && (m[1] || m[2])) return +(m[1] ?? 0) + +(m[2] ?? 0) / 60;
+  const m = s.match(/^(\d+):([0-5]\d)(?::([0-5]\d))?\s*(\p{L}*)\.?$/u);
+  if (m && (!m[4] || DURATION_WORDS[0].includes(m[4]))) {
+    return +m[1] + +m[2] / 60 + +(m[3] ?? 0) / 3600;
+  }
+  if (/\p{L}/u.test(s)) return spelledHours(s);
   if (/^-?\d*[.,]\d+$/.test(s)) return Number(s.replace(",", "."));
-  return parseAmount(s);
+  // 90' is minutes.
+  return /\d\s*['’′″]/.test(s) ? null : parseAmount(s);
 }
 
 /** Yes or no as exported; null when the cell says neither. */
