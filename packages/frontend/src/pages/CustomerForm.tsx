@@ -30,6 +30,7 @@ import { isEmail, maxLength, required, useFormValidation } from "@/hooks/use-for
 import { usePlural } from "@/hooks/use-plural";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
+import { copyText } from "@/lib/copy-text";
 import { type FieldValues, formFields, invalidFields, missingFields } from "@/lib/custom-fields";
 import { MAX_EXTRA_EMAILS, parseAddressList, pickedAddresses } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
@@ -669,10 +670,13 @@ export default function CustomerForm({ onSave }: Props) {
                   size="sm"
                   variant="outline"
                   aria-label={t("invoices.copy_link")}
-                  onClick={() => {
-                    const url = `${window.location.origin}/portal/${portal.token}`;
-                    navigator.clipboard.writeText(url);
-                    toast.success(t("invoices.link_copied"));
+                  onClick={async () => {
+                    try {
+                      await copyText(`${window.location.origin}/portal/${portal.token}`);
+                      toast.success(t("invoices.link_copied"));
+                    } catch {
+                      toast.error(t("common.copy_failed"));
+                    }
                   }}
                 >
                   <Copy className="h-3.5 w-3.5" />

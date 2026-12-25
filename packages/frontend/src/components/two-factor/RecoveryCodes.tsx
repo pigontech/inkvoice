@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTranslation } from "@/i18n";
+import { copyText } from "@/lib/copy-text";
 import { downloadRecoveryCodes, recoveryCodesText } from "@/lib/two-factor";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -19,7 +20,7 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(codes.join("\n"));
+      await copyText(codes.join("\n"));
       toast.success(t("two_factor.codes_copied"));
     } catch {
       toast.error(t("common.copy_failed"));

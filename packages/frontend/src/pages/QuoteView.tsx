@@ -58,6 +58,7 @@ import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { useReloadOnReturn } from "@/hooks/use-reload-on-return";
 import { useTranslation } from "@/i18n";
+import { copyText } from "@/lib/copy-text";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { PRINT_STYLE } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
@@ -361,10 +362,13 @@ export default function QuoteView() {
     }
   };
 
-  const copyShareLink = () => {
-    if (quote.share_token) {
-      navigator.clipboard.writeText(`${window.location.origin}/public/quote/${quote.share_token}`);
+  const copyShareLink = async () => {
+    if (!quote.share_token) return;
+    try {
+      await copyText(`${window.location.origin}/public/quote/${quote.share_token}`);
       toast.success(t("quotes.share_link_copied"));
+    } catch {
+      toast.error(t("invoices.copy_failed"));
     }
   };
 

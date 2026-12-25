@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
+import { copyText } from "@/lib/copy-text";
 import { cn } from "@/lib/utils";
 
 interface CopyButtonProps {
@@ -34,7 +35,7 @@ export function CopyButton({ value, label, className }: CopyButtonProps) {
       title={label ?? t("common.copy")}
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(value);
+          await copyText(value);
           setCopied(true);
         } catch {
           toast.error(t("common.copy_failed"));

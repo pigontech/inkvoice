@@ -75,6 +75,7 @@ import { usePlural } from "@/hooks/use-plural";
 import { useReloadOnReturn } from "@/hooks/use-reload-on-return";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
+import { copyText } from "@/lib/copy-text";
 import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { PRINT_STYLE } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
@@ -390,12 +391,13 @@ export default function InvoiceView({ onBack }: Props) {
     }
   };
 
-  const copyShareLink = () => {
-    if (invoice.share_token) {
-      navigator.clipboard.writeText(
-        `${window.location.origin}/public/invoice/${invoice.share_token}`,
-      );
+  const copyShareLink = async () => {
+    if (!invoice.share_token) return;
+    try {
+      await copyText(`${window.location.origin}/public/invoice/${invoice.share_token}`);
       toast.success(t("invoices.link_copied"));
+    } catch {
+      toast.error(t("invoices.copy_failed"));
     }
   };
 
@@ -619,7 +621,7 @@ export default function InvoiceView({ onBack }: Props) {
                   <DropdownMenuItem
                     onClick={async () => {
                       try {
-                        await navigator.clipboard.writeText(JSON.stringify(invoice, null, 2));
+                        await copyText(JSON.stringify(invoice, null, 2));
                         toast.success(t("invoices.copied_json"));
                       } catch {
                         toast.error(t("invoices.copy_failed"));

@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useTranslation } from "@/i18n";
-import { formatApiError } from "@/lib/format-api-error";
+import { copyText } from "@/lib/copy-text";
 
 /** Shows a secret the server keeps to itself from now on. Closed while there is none. */
 export function RevealSecretDialog({
@@ -30,11 +30,11 @@ export function RevealSecretDialog({
   const copy = async () => {
     if (!value) return;
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error(formatApiError(new Error("clipboard"), t));
+      toast.error(t("common.copy_failed"));
     }
   };
 
