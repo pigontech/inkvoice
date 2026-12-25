@@ -60,9 +60,7 @@ All responses follow a consistent format:
 |-----------|-------------|
 | `page` | Page number (default: 1) |
 | `limit` | Items per page (default: 20) |
-| `search` | Search term (applies to name, email, etc.) |
-| `sort` | Sort field |
-| `order` | Sort direction (`asc` or `desc`) |
+| `search` | Search term (applies to name, email, etc.). Capitals and accents don't matter |
 
 ## Endpoints
 
