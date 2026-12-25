@@ -26,9 +26,17 @@ if (sentryDsn) {
   });
 }
 
+// Firefox and Safari drop the files that are still on their way as soon as the tab
+// goes to another address, and a reload would keep it here.
+let leftAt = 0;
+window.addEventListener("beforeunload", () => {
+  leftAt = Date.now();
+});
+
 // After an update the server no longer has the files of the version this tab runs.
 // Load the new version when the tab asks for one of them, but not again and again.
 window.addEventListener("vite:preloadError", () => {
+  if (Date.now() - leftAt < 3000) return;
   const last = Number(sessionStorage.getItem("inkvoice_reloaded_at"));
   if (Date.now() - last < 60_000) return;
   sessionStorage.setItem("inkvoice_reloaded_at", String(Date.now()));
