@@ -287,7 +287,7 @@ registerTranslations("de", {
       amount: "Betrag",
       in: "Eingang",
       out: "Ausgang",
-      sign: "Eingang oder Ausgang",
+      sign: "Ein- oder Ausgang",
       text: "Verwendungszweck",
       name: "Name",
       name_out: "Name bei Ausgängen",

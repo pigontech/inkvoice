@@ -257,7 +257,7 @@ function CsvReading({ csv, onChange }: { csv: Csv; onChange: (l: Partial<CsvLayo
                       </div>
                     </div>
                     <NativeSelect
-                      className="w-46 shrink-0 sm:w-52"
+                      className="w-48 shrink-0 sm:w-52"
                       aria-label={label}
                       value={layout.columns[index] ?? ""}
                       onChange={(e) => setRole(index, e.target.value as ColumnRole | "")}
