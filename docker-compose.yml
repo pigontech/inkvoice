@@ -1,7 +1,7 @@
 services:
   app:
     # Prebuilt multi-arch image (linux/amd64 + linux/arm64) - no build step needed.
-    # `latest` is the newest release; pin a tag (e.g. :0.7.1) to choose when to update.
+    # `latest` is the newest release; pin a tag (e.g. :0.9.0) to choose when to update.
     # To build from source instead: docker compose -f docker-compose.dev.yml up
     image: ghcr.io/pigontech/inkvoice:latest
     # Always re-check the registry on `up`. Without this, compose's default

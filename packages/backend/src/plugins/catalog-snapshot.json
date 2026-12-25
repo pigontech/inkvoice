@@ -34,14 +34,14 @@
       "latest": {
         "version": "2.0.0",
         "min_app": "0.9.0",
-        "released": "2026-12-28",
+        "released": "2026-12-26",
         "changelog": "Reads OFX and CSV files too, and lists every payment, so that you can record the unclear ones by hand. Can email each customer a payment confirmation, and takes credit notes off what is open."
       },
       "versions": [
         {
           "version": "2.0.0",
           "min_app": "0.9.0",
-          "released": "2026-12-28",
+          "released": "2026-12-26",
           "changelog": "Reads OFX and CSV files too, and lists every payment, so that you can record the unclear ones by hand. Can email each customer a payment confirmation, and takes credit notes off what is open."
         },
         {
@@ -156,14 +156,14 @@
       "latest": {
         "version": "1.0.6",
         "min_app": "0.9.0",
-        "released": "2026-12-22",
+        "released": "2026-12-26",
         "changelog": "Time billed on drafts that you merge stays billed on the merged invoice."
       },
       "versions": [
         {
           "version": "1.0.6",
           "min_app": "0.9.0",
-          "released": "2026-12-22",
+          "released": "2026-12-26",
           "changelog": "Time billed on drafts that you merge stays billed on the merged invoice."
         },
         {
