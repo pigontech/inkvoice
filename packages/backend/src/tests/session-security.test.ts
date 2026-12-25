@@ -245,6 +245,26 @@ describe("session JWTs follow the user row", () => {
   });
 });
 
+test("a SESSION_TTL of more than 400 days counts as 400 days", async () => {
+  const before = process.env.SESSION_TTL;
+  try {
+    for (const ttl of ["34560000", "34560001", "315360000"]) {
+      process.env.SESSION_TTL = ttl;
+      resetEnvCache();
+      const res = await call("/api/v1/auth/login", {
+        method: "POST",
+        body: { username: "admin", password: ADMIN_PASS },
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Set-Cookie")).toContain("Max-Age=34560000;");
+    }
+  } finally {
+    if (before === undefined) delete process.env.SESSION_TTL;
+    else process.env.SESSION_TTL = before;
+    resetEnvCache();
+  }
+});
+
 describe("login limiter buckets", () => {
   const attempt = (address: string, headers: Record<string, string> = {}) =>
     app.request(

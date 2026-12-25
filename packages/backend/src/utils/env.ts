@@ -134,7 +134,8 @@ export function getEnv(): Env {
     DATABASE_PATH: process.env.DATABASE_PATH || "./data/invoice.db",
     PORT: parseInt(process.env.PORT || "3000", 10),
     HOST: process.env.HOST || "0.0.0.0",
-    SESSION_TTL: parseInt(process.env.SESSION_TTL || "3600", 10),
+    // Hono refuses a cookie of more than 400 days, so with a longer one nobody could sign in.
+    SESSION_TTL: Math.min(parseInt(process.env.SESSION_TTL || "3600", 10), 400 * 86400),
     COOKIE_SECURE: process.env.COOKIE_SECURE !== "false",
     ENABLE_HSTS: process.env.ENABLE_HSTS === "true",
     RATE_LIMIT_ENABLED: process.env.RATE_LIMIT_ENABLED !== "false",
