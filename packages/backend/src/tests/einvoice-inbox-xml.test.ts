@@ -16,7 +16,7 @@ describe("received CII files", () => {
     const read = parseEinvoiceXml(
       cii(`<ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>M&#252;ller &amp; S&#xF6;hne</ram:Name>
         <ram:SpecifiedTaxRegistration><ram:ID schemeID="FC">12/345</ram:ID></ram:SpecifiedTaxRegistration>
-        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">DE123456789</ram:ID></ram:SpecifiedTaxRegistration>
+        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA" schemeName="VAT">DE123456789</ram:ID></ram:SpecifiedTaxRegistration>
         </ram:SellerTradeParty></ram:ApplicableHeaderTradeAgreement>
         <ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
         <ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:GrandTotalAmount currencyID="EUR">-59.50</ram:GrandTotalAmount>
@@ -102,6 +102,16 @@ describe("received UBL files", () => {
       supplier_name: "A <!-- B",
       total: 500,
     });
+  });
+
+  test("a line can name the other format", () => {
+    const xml = ubl("Invoice", "").replace("Kort", "CrossIndustryInvoice");
+    expect(parseEinvoiceXml(xml).document_number).toBe("2018-112");
+  });
+
+  test("an order is no invoice", () => {
+    const fields = Object.values(parseEinvoiceXml(ubl("Order", tax("SE123451234501", "VAT"))));
+    expect(fields).toEqual([null, null, null, null, null, null]);
   });
 
   test("a signature before the invoice has no say", () => {

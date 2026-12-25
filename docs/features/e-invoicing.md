@@ -216,7 +216,7 @@ The **E-invoices** page (`/einvoices`) is a mailbox for incoming e-invoices:
 - **Import**: upload XRechnung (UBL) or ZUGFeRD (CII) XML files, or ZUGFeRD / Factur-X hybrid
   PDFs; duplicates (sha256) are rejected
 - **Parse**: supplier, document number, issue date and total are extracted automatically, from
-  invoices, credit notes and corrections with a minus. An XML that is none of them is archived with
+  invoices, credit notes and corrections with a minus. An XML that is none of them is stored with
   a note in the parse column
 - **Link**: optionally link a document to a customer in your address book
 - **Status**: move documents through *inbox → processed → archived*

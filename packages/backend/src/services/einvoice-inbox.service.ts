@@ -269,12 +269,13 @@ const xmlText = (bytes: Uint8Array) => decodeFile(bytes, () => "windows-1252").t
 
 export function parseEinvoiceXml(xml: string): ParsedEinvoice {
   const text = plainXml(xml);
-  if (text.includes("CrossIndustryInvoice")) return parseCii(text);
+  if (/<(?:[\w.-]+:)?CrossIndustryInvoice[\s>]/.test(text)) return parseCii(text);
   if (!text.includes("urn:oasis:names:specification:ubl")) return parseUbl("");
   // An envelope can stand before the document, and signatures before its number.
   const start = text.search(/<(?:[\w.-]+:)?(?:Invoice|CreditNote)[\s>]/);
+  if (start < 0) return parseUbl(""); // an order or a reminder
   const additions = text.search(/<\/(?:[\w.-]+:)?UBLExtensions>/);
-  return parseUbl(text.slice(Math.max(start, additions, 0)));
+  return parseUbl(text.slice(Math.max(start, additions)));
 }
 
 /** Without comments, and with the text of a CDATA block as any other text. */
@@ -302,7 +303,7 @@ function parseCii(xml: string): ParsedEinvoice {
   const seller = inside(xml, "SellerTradeParty");
   // A line can have a grand total of its own.
   const totals = inside(xml, "SpecifiedTradeSettlementHeaderMonetarySummation");
-  const vatId = seller.match(/<(?:[\w.-]+:)?ID\s+schemeID\s*=\s*["']VA["']\s*>([^<]+)</);
+  const vatId = seller.match(/<(?:[\w.-]+:)?ID\s+schemeID\s*=\s*["']VA["'](?:\s[^<>]*)?>([^<]+)</);
   return {
     document_number: firstTag(document, "ID"),
     issue_date: isoDate(firstTag(inside(document, "IssueDateTime"), "DateTimeString")),
