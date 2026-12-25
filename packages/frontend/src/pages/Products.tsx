@@ -39,6 +39,7 @@ import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { pageWithRows } from "@/lib/list-page";
 import { isRecordId } from "@/lib/record-id";
 import { formatUnitPrice } from "@/lib/unit-price";
 import { cn } from "@/lib/utils";
@@ -94,6 +95,8 @@ export default function Products() {
     if (category !== "all") params.category = category;
     const res = await api.listProducts(params);
     if (request !== listRequest.current) return;
+    const shownPage = pageWithRows(page, res.data);
+    if (shownPage !== page) return setPage(shownPage);
     setProducts(res.data.items);
     setTotal(res.data.total);
     setLoadedView(category);

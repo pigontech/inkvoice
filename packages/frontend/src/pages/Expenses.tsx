@@ -50,6 +50,7 @@ import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { pageWithRows } from "@/lib/list-page";
 import { formatMileage } from "@/lib/mileage";
 import { isRecordId } from "@/lib/record-id";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -131,6 +132,8 @@ export default function Expenses() {
       ...tabParams(billable),
     });
     if (request !== listRequest.current) return;
+    const shownPage = pageWithRows(page, res.data);
+    if (shownPage !== page) return setPage(shownPage);
     setExpenses(res.data.items);
     setTotal(res.data.total);
     setLoadedView(billable);

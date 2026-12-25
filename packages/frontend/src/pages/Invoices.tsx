@@ -58,6 +58,7 @@ import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { pageWithRows } from "@/lib/list-page";
 import { isRecordId } from "@/lib/record-id";
 import { cn, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -195,6 +196,8 @@ export default function Invoices() {
       res = await api.listInvoices(params);
     }
     if (request !== listRequest.current) return;
+    const shownPage = pageWithRows(page, res.data);
+    if (shownPage !== page) return setPage(shownPage);
     setInvoices(res.data.items);
     setTotal(res.data.total);
     setLoadedView(statusFilter);

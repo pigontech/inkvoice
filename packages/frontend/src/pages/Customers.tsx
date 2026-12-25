@@ -35,6 +35,7 @@ import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { pageWithRows } from "@/lib/list-page";
 import { cn } from "@/lib/utils";
 import CustomerForm from "@/pages/CustomerForm";
 
@@ -80,6 +81,8 @@ export default function Customers() {
     if (tags.length > 0) params.tags = tags.join(",");
     const res = await api.listCustomers(params);
     if (request !== listRequest.current) return;
+    const shownPage = pageWithRows(page, res.data);
+    if (shownPage !== page) return setPage(shownPage);
     setCustomers(res.data.items);
     setTotal(res.data.total);
     setLoaded(true);

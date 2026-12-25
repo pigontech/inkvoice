@@ -27,6 +27,7 @@ import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { pageWithRows } from "@/lib/list-page";
 import { type QuoteKind, quoteFormPath, quoteWords } from "@/lib/quote-kind";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
@@ -90,6 +91,8 @@ export default function Quotes() {
     if (statusFilter !== "all") params.status = statusFilter;
     const res = await api.listQuotes(params);
     if (request !== listRequest.current) return;
+    const shownPage = pageWithRows(page, res.data);
+    if (shownPage !== page) return setPage(shownPage);
     setQuotes(res.data.items);
     setTotal(res.data.total);
     setLoadedView(statusFilter);
