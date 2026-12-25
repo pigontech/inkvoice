@@ -100,8 +100,21 @@ export function resetEnvCache(): void {
   cachedEnv = null;
 }
 
+/**
+ * Docker Compose reads `SMTP_HOST=   # SMTP server hostname` as the value
+ * "# SMTP server hostname", and `.env.example` had such lines up to 0.7.1. A
+ * value that is only a comment counts as not set, above all for JWT_SECRET:
+ * everybody can read that comment.
+ */
+function dropComments(): void {
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value?.startsWith("# ")) delete process.env[name];
+  }
+}
+
 export function getEnv(): Env {
   if (cachedEnv) return cachedEnv;
+  dropComments();
 
   // Read up front: properties below can't see their siblings mid-literal, and
   // DEMO_MODE changes what the admin defaults are.

@@ -39,15 +39,43 @@ services:
       # on this host or Docker network), "true", "false" or "cloudflare";
       # "x-real-ip" believes X-Real-IP instead (Railway).
       TRUST_PROXY: ${TRUST_PROXY:-private}
+      # All of the following is optional, and empty means the default. What each
+      # setting does: https://docs.inkvoice.app/guide/configuration
+      SESSION_TTL: ${SESSION_TTL:-}
+      DEVICE_SESSION_IDLE_DAYS: ${DEVICE_SESSION_IDLE_DAYS:-}
+      ENABLE_HSTS: ${ENABLE_HSTS:-}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
+      RATE_LIMIT_MAX_ATTEMPTS: ${RATE_LIMIT_MAX_ATTEMPTS:-}
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      UPDATE_CHECK: ${UPDATE_CHECK:-}
       DEMO_MODE: ${DEMO_MODE:-false}
       DEMO_RESET_INTERVAL: ${DEMO_RESET_INTERVAL:-86400000}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      # Single sign-on
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_SCOPE: ${OIDC_SCOPE:-}
+      OIDC_ALLOWED_DOMAINS: ${OIDC_ALLOWED_DOMAINS:-}
+      OIDC_AUTO_PROVISION: ${OIDC_AUTO_PROVISION:-}
+      OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
+      # Online payments
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_SECRET: ${PAYPAL_SECRET:-}
+      PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID:-}
+      PAYPAL_ENV: ${PAYPAL_ENV:-}
+      # Email
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: "${SMTP_PORT:-587}"
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_SECURE: ${SMTP_SECURE:-false}
+      # PEPPOL, sending only
       PEPPOL_SH_API_KEY: ${PEPPOL_SH_API_KEY:-}
       PEPPOL_SH_WEBHOOK_SECRET: ${PEPPOL_SH_WEBHOOK_SECRET:-}
       PEPPOL_SH_BASE_URL: ${PEPPOL_SH_BASE_URL:-https://api.peppol.sh}

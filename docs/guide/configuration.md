@@ -2,6 +2,11 @@
 
 Inkvoice is configured through environment variables. Copy `.env.example` to `.env` to get started.
 
+With Docker Compose the app gets only what stands under `environment` in the compose file. The
+`docker-compose.yml` of the repo passes on every setting from `.env`. In a file of your own, such as
+the one in [Getting Started](./getting-started), write the variables there. `docker compose up -d`
+applies a change.
+
 ## Required
 
 | Variable | Default | Description |
