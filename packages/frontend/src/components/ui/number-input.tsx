@@ -2,6 +2,7 @@ import * as React from "react"
 import { useEffect, useRef, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { readNumber } from "@/lib/read-number"
+import { selectOnEntry } from "@/lib/select-on-entry"
 import { cn, decimalMark } from "@/lib/utils"
 
 interface NumberInputProps
@@ -81,9 +82,11 @@ function NumberInput({
   className,
   onFocus: onFocusProp,
   onBlur: onBlurProp,
+  onKeyDown: onKeyDownProp,
   ...props
 }: NumberInputProps) {
   const isFocused = useRef(false)
+  const [entry] = useState(selectOnEntry)
   const [typing, setTyping] = useState(false)
   const shown = formatForDisplay(value, decimals, maxDecimals)
   const [displayValue, setDisplayValue] = useState(shown)
@@ -94,8 +97,13 @@ function NumberInput({
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     isFocused.current = true
-    requestAnimationFrame(() => e.target.select())
+    entry.entered(e.target)
     onFocusProp?.(e)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    entry.keyPressed(e.currentTarget)
+    onKeyDownProp?.(e)
   }
 
   const rounded = (number: number) => {
@@ -115,6 +123,7 @@ function NumberInput({
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     isFocused.current = false
+    entry.left()
     setTyping(false)
     const parsed = readNumber(displayValue)
     if (onEmpty && (displayValue.trim() === "" || Number.isNaN(parsed))) {
@@ -141,6 +150,7 @@ function NumberInput({
       value={displayValue}
       data-typing={typing || undefined}
       onFocus={handleFocus}
+      onKeyDown={handleKeyDown}
       onChange={handleChange}
       onBlur={handleBlur}
     />

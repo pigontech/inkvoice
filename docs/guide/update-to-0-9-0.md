@@ -259,6 +259,7 @@ If you filed a tax return with a figure that changes here, compare it, and ask y
 * **The last change to an invoice or quote is no longer lost when you leave the page at once.** Drafts save themselves a second and a half after a change. Leaving before that, by the menu or with Back, now saves first. When a draft can't be saved, because it has no customer yet for example, the app asks before you lose it, and closing or reloading the tab asks too.
 * **A new invoice or quote you start from an open draft no longer overwrites that draft.** It happened with **New invoice** or **New quote** in the search (Ctrl+K or ⌘K) while the draft was open for editing.
 * **When your session ends while you fill in a form, you sign in over it and go on:** what you typed is still there. It was gone before. **Logout** asks before it drops unsaved changes.
+* **Digits typed right after Tab stay in a number field.** On a slow computer, or in a long invoice, the first one could get lost: 1234 became 234.
 * A short gap in the connection no longer leaves a page half empty: it asks again. A page that cannot be loaded says so and offers **Retry**, instead of loading forever.
 * **Copy link and the other copy buttons work on a server without HTTPS,** such as one in your home or office network. Until now nothing was copied there. When the browser refuses to copy, the app says so.
 * **When the server can't be reached, the app says so in your language.** Until now a button showed the browser's own English words, such as "Failed to fetch".
