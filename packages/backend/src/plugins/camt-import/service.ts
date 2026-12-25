@@ -14,6 +14,7 @@ import {
   paymentMade,
 } from "../../services/payment-follow-up.service";
 import { getAllSettings } from "../../services/settings.service";
+import { countryCode } from "../../utils/country";
 import { round2 } from "../../utils/currency";
 import { lookAt, type OpenedFile, openFile, readFile } from "./bank-file";
 import type { CsvLayout, CsvLook } from "./csv-statement";
@@ -93,8 +94,8 @@ function open(
   bytes: Uint8Array,
   chosen?: Partial<CsvLayout>,
 ): { file: OpenedFile; look: CsvLook | null; signature: string | null; remembered: boolean } {
-  const { company_country, default_language } = getAllSettings();
-  const turkish = company_country?.toUpperCase() === "TR" || default_language === "tr";
+  const { company_country, locale } = getAllSettings();
+  const turkish = countryCode(company_country ?? "") === "TR" || !!locale?.startsWith("tr");
   const file = openFile(bytes, { turkish });
   const plain = lookAt(file);
   if (!plain) return { file, look: null, signature: null, remembered: false };

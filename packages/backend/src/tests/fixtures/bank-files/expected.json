@@ -529,5 +529,145 @@
     "note": "What a browser saves when the bank has logged somebody out. A clear message, no empty mapping.",
     "error": true,
     "lines": []
+  },
+  "nl-af-bij.csv": {
+    "note": "No amount has a sign: Af is money out and Bij money in. A payment that went out must not look like one that came in.",
+    "mapping": {
+      "date": "Datum",
+      "amount": "Bedrag (EUR)",
+      "sign": "Af Bij",
+      "text": "Mededelingen",
+      "name": "Naam / Omschrijving",
+      "account": "Tegenrekening"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "EUR",
+        "name": "Bakkerij De Linde",
+        "account": "NL91ABNA0417164300",
+        "text_contains": ["INV-2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-89.90",
+        "currency": "EUR",
+        "name": "Kantoor & Co",
+        "account": "NL02RABO0123456789",
+        "text_contains": ["Huur"],
+        "bank_id": null
+      }
+    ]
+  },
+  "de-soll-haben.csv": {
+    "note": "Windows-1252 with a letterhead. H (Haben) is money in and S (Soll) money out, in a column without a name.",
+    "mapping": {
+      "date": "Buchungstag",
+      "amount": "Umsatz",
+      "sign": 9,
+      "text": "Vorgang/Verwendungszweck",
+      "name": "Empfänger/Zahlungspflichtiger",
+      "currency": "Währung"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "EUR",
+        "name": "Bäckerei Süß GmbH",
+        "account": null,
+        "text_contains": ["RE-2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-89.90",
+        "currency": "EUR",
+        "name": "Büroservice Köln",
+        "account": null,
+        "text_contains": ["Miete"],
+        "bank_id": null
+      }
+    ]
+  },
+  "uk-card-cr.csv": {
+    "note": "CR stands beside money in, and nothing beside money out. The first line is only noted: it has Pending instead of a date, which is nothing to complain about.",
+    "mapping": {
+      "date": "Date Processed",
+      "amount": "Amount",
+      "sign": 4,
+      "text": "Description"
+    },
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["INV-2087"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-12.99",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["PHONE"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-16",
+        "amount": "-84.17",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["OFFICE"],
+        "bank_id": null
+      }
+    ],
+    "pending": [
+      {
+        "date": "",
+        "amount": "-20.00",
+        "currency": "GBP",
+        "name": null,
+        "account": null,
+        "text_contains": ["TAXI"],
+        "bank_id": null
+      }
+    ]
+  },
+  "nl-no-header.csv": {
+    "note": "No header row. The first column of numbers is the account, then come two balances: the amount is the one with a minus.",
+    "mapping": {
+      "date": 3,
+      "amount": 7,
+      "text": 8
+    },
+    "currency_from": "asked",
+    "lines": [
+      {
+        "date": "2026-12-18",
+        "amount": "1250.00",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["INV-2026-0042"],
+        "bank_id": null
+      },
+      {
+        "date": "2026-12-17",
+        "amount": "-89.90",
+        "currency": "EUR",
+        "name": null,
+        "account": null,
+        "text_contains": ["Huur"],
+        "bank_id": null
+      }
+    ]
   }
 }

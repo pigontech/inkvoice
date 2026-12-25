@@ -28,7 +28,7 @@ import { runPluginMigrations } from "../plugins/runner";
 import { setPluginEnabled } from "../plugins/settings";
 import { createInvoice, finaliseForSending, getInvoice } from "../services/invoice.service";
 import { deletePayment, listPayments, recordPayment } from "../services/payment.service";
-import { updateSettings } from "../services/settings.service";
+import { getAllSettings, updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-bank-transactions.db";
@@ -221,9 +221,31 @@ describe("reading a file", () => {
       readFileSync(join(import.meta.dir, "fixtures/bank-files/de-sparkasse-camt.csv")),
     );
     expect(lookAtFile(file).csv!.layout.encoding).toBe("windows-1252");
-    updateSettings({ company_country: "TR" });
-    expect(lookAtFile(file).csv!.layout.encoding).toBe("windows-1254");
-    updateSettings({ company_country: "DE" });
+    const { locale } = getAllSettings();
+    for (const [key, value] of [
+      ["company_country", "TR"],
+      ["company_country", "Türkiye"],
+      ["locale", "tr-TR"],
+    ]) {
+      updateSettings({ [key]: value });
+      expect(lookAtFile(file).csv!.layout.encoding).toBe("windows-1254");
+      updateSettings({ company_country: "DE", locale });
+    }
+  });
+
+  test("a payment that went out settles no invoice when only a column beside it says so", () => {
+    const rent = invoice(customer("Bakkerij De Linde"), 89.9);
+    const bring = (way: string) => {
+      const file = new TextEncoder().encode(
+        `Datum;Omschrijving;Bedrag;Af Bij;Munt\n18-12-2026;${rent.invoice_number};89,90;${way};EUR\n`,
+      );
+      // As the dialog proposes it.
+      importFile(file, { layout: lookAtFile(file).csv!.layout as CsvLayout, outgoing: true });
+      return getInvoice(rent.id);
+    };
+    expect(bring("Af")).toMatchObject({ status: "sent", amount_paid: 0 });
+    expect(only(rent.invoice_number!)).toMatchObject({ amount: -89.9 });
+    expect(bring("Bij")).toMatchObject({ status: "paid", amount_paid: 89.9 });
   });
 });
 

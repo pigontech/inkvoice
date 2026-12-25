@@ -10,6 +10,7 @@ export const COLUMN_ROLES = [
   "amount",
   "in",
   "out",
+  "sign",
   "text",
   "name",
   "name_out",

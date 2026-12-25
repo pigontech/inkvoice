@@ -158,6 +158,11 @@ describe("amounts", () => {
     expect(minus.map((cell) => amountOf(cell, "."))).toEqual(minus.map(() => -12.3));
   });
 
+  test("the way the money went can stand behind the amount", () => {
+    const cells = ["1,250.50 CR", "800.00 DR", "800.00DB", "(CR) 800.00"];
+    expect(cells.map((cell) => amountOf(cell, "."))).toEqual([1250.5, -800, -800, null]);
+  });
+
   test("a date, a word or a number with too many signs is none", () => {
     for (const cell of ["", "12.03.2026", "RE-2026", "1.2.3", "12,34,5"]) {
       expect(amountOf(cell, ".")).toBeNull();
@@ -179,6 +184,77 @@ test("a date with its time, as Turkish banks join them", () => {
     currency: "TRY",
   });
   expect(lines.map((line) => line.date)).toEqual(["2026-12-23", "2026-12-05", "2026-12-05"]);
+});
+
+describe("the columns of a CSV", () => {
+  const open = (...rows: string[]) => openFile(new TextEncoder().encode(rows.join("\n")));
+  const columnsOf = (...rows: string[]) => lookAt(open(...rows))!.layout.columns;
+  /** The amounts of a file whose last column says which way they went, null for unreadable ones. */
+  const amounts = (header: string, ...ways: string[]) => {
+    const opened = open(
+      `Date;Text;Amount;${header}`,
+      ...ways.map((way, i) => `2026-12-${10 + i};RE-${i};10.50;${way}`),
+    );
+    const columns = { 0: "date", 1: "text", 2: "amount", 3: "sign" } as const;
+    const { layout } = lookAt(opened, { columns, currency: "EUR" })!;
+    return readFile(opened, layout as CsvLayout).lines.map((line) =>
+      line.problem ? null : line.amount,
+    );
+  };
+
+  test("a word beside the amount says which way the money went", () => {
+    expect(amounts("Af Bij", "Af", "Bij", "S", "H", "DEBIT", "crédito", "Borç", "-", "+")).toEqual([
+      -10.5, 10.5, -10.5, 10.5, -10.5, 10.5, -10.5, -10.5, 10.5,
+    ]);
+    // Any other word, and an empty cell where both ways are said, can't be read.
+    expect(amounts("Type", "D", "C", "Fee", "")).toEqual([-10.5, 10.5, null, null]);
+    expect(amounts("Type", "CR", "", "CR")).toEqual([10.5, -10.5, 10.5]);
+    expect(amounts("Type", "", "DR")).toEqual([10.5, -10.5]);
+  });
+
+  test("A and B are borç and alacak only below those names", () => {
+    expect(amounts("Borç/Alacak", "B", "A")).toEqual([-10.5, 10.5]);
+    expect(amounts("B/A", "B", "A")).toEqual([-10.5, 10.5]);
+    expect(amounts("Branch", "B", "A")).toEqual([null, null]);
+  });
+
+  test("such a column is proposed only when no amount has a sign", () => {
+    const header = "Date;Description;Amount;Type";
+    const rows = (out: string) => [`2026-12-17;RE-1;${out};D`, "2026-12-18;RE-2;20.00;C"];
+    expect(columnsOf(header, ...rows("10.00"))[3]).toBe("sign");
+    expect(columnsOf(header, ...rows("-10.00"))[3]).toBeUndefined();
+    expect(columnsOf(header, ...rows("10.00 DR"))[3]).toBeUndefined();
+    expect(columnsOf(header, ...rows("10.00"), "2026-12-19;RE-3;5.00;Fee")[3]).toBeUndefined();
+  });
+
+  test("every column that can name the invoice is proposed as text", () => {
+    const header = "Date;Description;Amount;Reference;Notes;Branch";
+    expect(columnsOf(header, "2026-12-17;TRANSFER;10.00;INV-1;;Main Street")).toEqual({
+      0: "date",
+      1: "text",
+      2: "amount",
+      3: "text",
+      4: "text",
+    });
+    // The best name says nothing in this file, the next one does.
+    expect(
+      columnsOf("Date;Verwendungszweck;Buchungstext;Amount", "2026-12-17;;RE-1;10.00"),
+    ).toMatchObject({ 2: "text" });
+    // No name fits: the longest texts.
+    expect(columnsOf("Date;Kind;What;Amount", "2026-12-17;T;Invoice INV-1;10.00")).toEqual({
+      0: "date",
+      2: "text",
+      3: "amount",
+    });
+  });
+
+  test("a column that is only called by its currency is the amount", () => {
+    const [header, row] = ['"Date","Description","CAD$"', "2026-12-17,INV-1,10.00"];
+    expect(columnsOf(header, row)[2]).toBe("amount");
+    expect(
+      readFile(open(header, row), lookAt(open(header, row))!.layout as CsvLayout),
+    ).toMatchObject({ lines: [{ amount: 10, currency: "CAD" }] });
+  });
 });
 
 // The server is one process: a file that takes a minute stops it for everybody.

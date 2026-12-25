@@ -8,6 +8,7 @@ import { type CsvRow, csvRows } from "../../utils/csv-parser";
 import { bareDate, columnDecimal, type DateOrder, parseDate } from "../../utils/csv-values";
 import { round2 } from "../../utils/currency";
 import { currencyCode } from "../../utils/currency-code";
+import { plainLetters } from "../../utils/plain-letters";
 import type { TextEncoding } from "./bank-file";
 import {
   type LineProblem,
@@ -25,6 +26,8 @@ export const COLUMN_ROLES = [
   "amount",
   "in",
   "out",
+  // Which way the money of "amount" went: "Af" and "Bij", "S" and "H", "CR" and "DB".
+  "sign",
   "text",
   "name",
   "name_out",
@@ -82,11 +85,7 @@ const LONGEST_VALUE = 64;
 
 /** For comparing names of columns: small letters without accents, words with one space between. */
 const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replaceAll("ı", "i")
+  plainLetters(text)
     .replaceAll("ß", "ss")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
@@ -95,10 +94,14 @@ const fold = (text: string) =>
 const CURRENCY = /^([-+−(]?\s*)(\p{Sc}|[A-Z]{2,3})|(\p{Sc}|[A-Z]{2,3})(\s*[-)]?)$/u;
 const CURRENCY_CODES = new Set([...Intl.supportedValuesOf("currency"), "TL"]);
 
+/** The way the money went behind its amount: "1,250.50 CR", "800.00DB". */
+const WAY_BEHIND = /(?<=\d)\s?\(?(CR|DR|DB)\.?\)?$/i;
+
 /** The number in a cell without its currency and spaces, or null when it is something else. */
 function bareNumber(cell: string): string | null {
   if (cell.length > LONGEST_VALUE) return null;
   const plain = cell
+    .replace(WAY_BEHIND, "")
     .replace(CURRENCY, (all, before = "", first, last, after = "") => {
       const word = first ?? last;
       return /[A-Z]/.test(word) && !CURRENCY_CODES.has(word) ? all : before + after;
@@ -108,18 +111,41 @@ function bareNumber(cell: string): string | null {
   return /^[+-]?\(?[\d.,]*\d[\d.,]*\)?-?$/.test(plain) ? plain : null;
 }
 
+/** Whether an amount says itself that the money went out. */
+function isNegative(cell: string): boolean {
+  const way = cell.match(WAY_BEHIND)?.[1];
+  return way ? !/^c/i.test(way) : /^-|-$|^[+-]?\(/.test(bareNumber(cell) ?? "");
+}
+
 /** The amount in a cell. The decimal sign belongs to the file: 1.250 is 1250 where it is a comma. */
 export function amountOf(cell: string, decimal: "." | ","): number | null {
   const plain = bareNumber(cell.trim());
   if (plain === null) return null;
-  const negative = /^-|-$|^[+-]?\(/.test(plain);
   const thousands = decimal === "." ? "," : ".";
   const [whole, cents = "", ...more] = plain.replace(/[+()-]/g, "").split(decimal);
   if (more.length || cents.includes(thousands)) return null;
   // The first group can be short, the others have three digits (two in India).
   if (!/^\d*$/.test(whole) && !/^\d{1,3}([.,]\d{2,3})*[.,]\d{3}$/.test(whole)) return null;
   const amount = Number(`${whole.replaceAll(thousands, "") || "0"}.${cents || "0"}`);
-  return negative ? -amount : amount;
+  return isNegative(cell.trim()) ? -amount : amount;
+}
+
+const words = (text: string) => new Set(text.split(" "));
+const MONEY_OUT = words(
+  "s soll d dr db dt debit debet debito dbit af out outflow charge lastschrift belastung cargo debe dare borc",
+);
+const MONEY_IN = words(
+  "h haben c cr k ct credit credito crdt kredit bij in inflow deposit gutschrift abono haber avere alacak",
+);
+
+/** What a cell beside the amount says: -1 for money out, 1 for money in, null for any other word. */
+function wayOf(cell: string, header = ""): -1 | 1 | null {
+  const word = fold(cell);
+  if (/^[-\u2212\u2013]$/.test(cell) || MONEY_OUT.has(word)) return -1;
+  if (cell === "+" || MONEY_IN.has(word)) return 1;
+  // Borç and alacak, but only below those names.
+  if (!/^[ab]$/.test(word) || !/\b(borc|alacak|b a)\b/.test(fold(header))) return null;
+  return word === "b" ? -1 : 1;
 }
 
 const NUMERIC_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})$/;
@@ -141,7 +167,7 @@ function provenOrder(cells: string[]): DateOrder | null {
 // ---- Columns -------------------------------------------------------------
 
 /** What banks call their columns, folded, best first. */
-const NAMES: Record<ColumnRole, string[]> = {
+const NAMES: Record<Exclude<ColumnRole, "sign">, string[]> = {
   date: [
     "booking date",
     "buchungstag",
@@ -150,10 +176,16 @@ const NAMES: Record<ColumnRole, string[]> = {
     "posting date",
     "posted date",
     "transaction date",
+    "date processed",
+    "transactiedatum",
+    "boekdatum",
     "date comptable",
     "date operation",
     "date de l operation",
     "date d operation",
+    "dateop",
+    "data contabile",
+    "data operazione",
     "fecha operacion",
     "fecha de operacion",
     "fecha contable",
@@ -161,7 +193,12 @@ const NAMES: Record<ColumnRole, string[]> = {
     "date",
     "datum",
     "fecha",
+    "data",
     "tarih",
+    "tarih saat",
+    "date completed",
+    "completed date",
+    "finished on",
     "value date",
     "valutadatum",
     "wertstellung",
@@ -170,6 +207,8 @@ const NAMES: Record<ColumnRole, string[]> = {
     "date de valeur",
     "fecha valor",
     "valor tarihi",
+    "created",
+    "created on",
   ],
   amount: [
     "betrag",
@@ -183,6 +222,10 @@ const NAMES: Record<ColumnRole, string[]> = {
     "bedrag",
     "importo",
     "value",
+    "valor",
+    "gross",
+    "brutto",
+    "brut",
   ],
   in: [
     "credit amount",
@@ -190,6 +233,8 @@ const NAMES: Record<ColumnRole, string[]> = {
     "paid in",
     "money in",
     "deposits",
+    "deposit",
+    "inflow",
     "gutschrift",
     "gutschriften",
     "haben",
@@ -199,6 +244,9 @@ const NAMES: Record<ColumnRole, string[]> = {
     "ingresos",
     "haber",
     "alacak",
+    "accrediti",
+    "entrate",
+    "avere",
   ],
   out: [
     "debit amount",
@@ -206,6 +254,8 @@ const NAMES: Record<ColumnRole, string[]> = {
     "paid out",
     "money out",
     "withdrawals",
+    "withdrawal",
+    "outflow",
     "lastschrift",
     "lastschriften",
     "belastung",
@@ -216,37 +266,63 @@ const NAMES: Record<ColumnRole, string[]> = {
     "gastos",
     "debe",
     "borc",
+    "debet",
+    "addebiti",
+    "uscite",
+    "dare",
   ],
   text: [
     "verwendungszweck",
+    "vorgang verwendungszweck",
+    "buchungs details",
     "payment reference",
     "remittance information",
     "transaction description",
+    "transaction details",
     "avisierungstext",
     "libelle",
     "libelle operation",
     "concepto",
     "aciklama",
+    "mededelingen",
+    "omschrijving",
+    "omschrijving 1",
+    "descrizione",
+    "causale",
     "description",
+    "description 1",
+    "beschreibung",
+    "beschreibung1",
     "narrative",
+    "narration",
+    "particulars",
     "details",
     "reference",
     "text",
     "memo",
     "buchungstext",
+    "label",
   ],
   name: [
     "beguenstigter zahlungspflichtiger",
     "name zahlungsbeteiligter",
     "auftraggeber empfanger",
+    "beguenstigter auftraggeber",
+    "begunstigter auftraggeber",
+    "empfanger zahlungspflichtiger",
     "zahlungspflichtige r",
     "zahlungspflichtiger",
     "partner name",
+    "partnername",
     "counterparty name",
     "counterparty",
     "counter party",
     "payer payee",
+    "payer name",
     "payee",
+    "naam tegenpartij",
+    "naam omschrijving",
+    "tegenrekeninghouder",
     "name",
     "contrepartie",
     "ordenante",
@@ -259,6 +335,11 @@ const NAMES: Record<ColumnRole, string[]> = {
     "iban zahlungsbeteiligter",
     "counterparty iban",
     "counterparty account",
+    "iban kontonummer",
+    "tegenrekening",
+    "tegenrekening iban bban",
+    "tegenrekeningnummer",
+    "rekeningnummer tegenpartij",
     "iban",
   ],
   currency: [
@@ -270,8 +351,33 @@ const NAMES: Record<ColumnRole, string[]> = {
     "moneda",
     "para birimi",
     "doviz",
+    "munt",
+    "valutacode",
+    "payment currency",
   ],
 };
+
+/** Texts beside the best one, where the number of the invoice can be as well. */
+const MORE_TEXTS = [
+  "reference",
+  "payment reference",
+  "invoice number",
+  "note",
+  "notes",
+  "comment",
+  "bank description",
+  "original description",
+  "description 2",
+  "beschreibung2",
+  "beschreibung3",
+  "omschrijving 2",
+  "omschrijving 3",
+  "vrije mededeling",
+  "betalingskenmerk",
+  "descrizione estesa",
+  "descrizione completa",
+  "zahlungszweck",
+];
 
 /** The currency that a header names, as in "Betrag (€)", "Amount (EUR)" and "Débit euros". */
 function currencyIn(text: string): string | null {
@@ -298,6 +404,11 @@ interface Table {
   rows: CsvRow[];
 }
 
+/** Bookings the bank has only noted: they come again, with another day or text, once booked. */
+const NOTED =
+  /^(umsatz )?(vorgemerkt|pending|en attente|a venir|pendiente|beklemede|bekleyen)( umsatz| transaction)?$/;
+const isNoted = (cell: string) => NOTED.test(fold(cell));
+
 /** Whether a row has a date and a number, as every booking has. */
 const looksBooked = ({ cells }: CsvRow) =>
   cells.length > 1 &&
@@ -316,15 +427,20 @@ function findTable(rows: CsvRow[]): Table | null {
   if (!width) return null;
 
   const first = rows.findIndex((row) => row.cells.length === width && looksBooked(row));
-  // Some rows can come between the names and the first booking, such as the old balance.
-  let header: CsvRow | null = null;
-  for (let i = first - 1; i >= 0 && i >= first - 5 && !header; i--) {
-    const { cells } = rows[i];
+  // Some rows can come between the names and the first booking, such as the old
+  // balance, and any number that the bank has only noted.
+  const isHeader = ({ cells }: CsvRow) => {
     const filled = cells.filter((cell) => cell.trim());
-    if (Math.abs(cells.length - width) > 1 || filled.length < 2) continue;
-    if (filled.some((cell) => isDate(cell) || bareNumber(cell.trim()) !== null)) continue;
-    header = rows[i];
-  }
+    return (
+      Math.abs(cells.length - width) <= 1 &&
+      filled.length > 1 &&
+      !filled.some((cell) => isDate(cell) || bareNumber(cell.trim()) !== null)
+    );
+  };
+  const above = rows
+    .slice(0, first)
+    .filter(({ cells }) => !(cells.some(isNoted) && hasAnyAmount(cells)));
+  const header = above.slice(-5).findLast(isHeader) ?? null;
   return { header, rows: rows.slice(header ? rows.indexOf(header) + 1 : first) };
 }
 
@@ -341,6 +457,8 @@ function findSeparator(text: string): string {
   return SEPARATORS.map((s) => [s, score(s)] as const).sort((a, b) => b[1] - a[1])[0][0];
 }
 
+const IBAN = /^[A-Z]{2}\d{2}[A-Z\d ]{11,}$/;
+
 /** Proposes what is in which column, from the names of the columns or else from the cells. */
 function suggestColumns(table: Table, width: number): Record<string, ColumnRole> {
   const columns: Record<string, ColumnRole> = {};
@@ -351,54 +469,83 @@ function suggestColumns(table: Table, width: number): Record<string, ColumnRole>
     const all = cells(index);
     return all.length > 0 && all.filter(test).length >= all.length * 0.6;
   };
-  const dates = [...Array(width).keys()].filter((i) => mostly(i, isDate));
-  const numbers = [...Array(width).keys()].filter(
+  const all = [...Array(width).keys()];
+  const dates = all.filter((i) => mostly(i, isDate));
+  const numbers = all.filter(
     (i) => !dates.includes(i) && mostly(i, (cell) => bareNumber(cell) !== null),
   );
   const free = (index: number) => !(index in columns);
-
-  if (table.header) {
-    const names = table.header.cells.map(headerName);
-    const find = (role: ColumnRole, among?: number[], from = 0) => {
-      for (const name of NAMES[role]) {
-        const index = names.findIndex(
-          (n, i) => n === name && i >= from && free(i) && (!among || among.includes(i)),
-        );
-        if (index >= 0) return index;
-      }
-      return -1;
-    };
-    const put = (role: ColumnRole, index: number) => {
-      if (index >= 0) columns[index] = role;
-      return index;
-    };
-    put("date", find("date", dates));
-    const amount = put("amount", find("amount", numbers));
-    if (amount < 0) {
-      // A column can be empty in a file with money in one direction only.
-      const [moneyIn, moneyOut] = [find("in"), find("out")];
-      if (moneyIn >= 0 && moneyOut >= 0) {
-        columns[moneyIn] = "in";
-        columns[moneyOut] = "out";
-      }
-    }
-    // Beside the balance there can be a currency of its own, so the one after the amount first.
-    if (put("currency", find("currency", undefined, amount + 1)) < 0) {
-      put("currency", find("currency"));
-    }
-    put("text", find("text"));
-    put("name", find("name"));
-    put("name_out", find("name_out"));
-    put("account", find("account"));
-  } else {
-    if (dates.length) columns[dates[0]] = "date";
-    if (numbers.length) columns[numbers[0]] = "amount";
-    const longest = [...Array(width).keys()]
+  const put = (role: ColumnRole, index = -1) => {
+    if (index >= 0) columns[index] = role;
+    return index;
+  };
+  /** A column that says which way the money went, when the amounts don't say it. */
+  const putSign = (amount: number) => {
+    const signed = (row: CsvRow) => looksBooked(row) && isNegative(row.cells[amount]?.trim() ?? "");
+    if (amount < 0 || table.rows.some(signed)) return;
+    const ways = all.map(
+      (i) => new Set(free(i) ? cells(i).map((cell) => wayOf(cell, table.header?.cells[i])) : []),
+    );
+    const signs = all.filter((i) => ways[i].size > 0 && !ways[i].has(null));
+    put("sign", signs.find((i) => ways[i].size === 2) ?? signs[0]);
+  };
+  const putLongestText = () => {
+    const longest = all
       .filter((i) => free(i) && !dates.includes(i) && !numbers.includes(i))
-      .map((i) => [i, Math.max(0, ...cells(i).map((cell) => cell.length))] as const)
+      .map((i) => [i, cells(i).filter((cell) => !IBAN.test(cell))] as const)
+      .map(([i, texts]) => [i, Math.max(0, ...texts.map((text) => text.length))] as const)
       .sort((a, b) => b[1] - a[1])[0];
-    if (longest?.[1]) columns[longest[0]] = "text";
+    if (longest?.[1]) put("text", longest[0]);
+  };
+
+  if (!table.header) {
+    put("date", dates[0]);
+    const amount = put(
+      "amount",
+      numbers.find((i) => cells(i).some(isNegative)) ??
+        numbers.find((i) => cells(i).some((cell) => /[.,]\d{2}$/.test(bareNumber(cell) ?? ""))) ??
+        numbers[0],
+    );
+    putSign(amount);
+    putLongestText();
+    return columns;
   }
+
+  const names = table.header.cells.map(headerName);
+  const find = (role: keyof typeof NAMES, among = all) => {
+    for (const name of NAMES[role]) {
+      const index = names.findIndex((n, i) => n === name && free(i) && among.includes(i));
+      if (index >= 0) return index;
+    }
+    return -1;
+  };
+  put("date", find("date", dates));
+  let amount = put("amount", find("amount", numbers));
+  if (amount < 0) {
+    // A column can be empty in a file with money in one direction only.
+    const [moneyIn, moneyOut] = [find("in"), find("out")];
+    if (moneyIn >= 0 && moneyOut >= 0) {
+      put("in", moneyIn);
+      put("out", moneyOut);
+    } else {
+      // Some banks only write the currency above it: "CAD$".
+      const isCurrency = (i: number) => !names[i] && currencyIn(table.header!.cells[i] ?? "");
+      amount = put("amount", numbers.find(isCurrency));
+    }
+  }
+  putSign(amount);
+  // Beside the balance there can be a currency of its own, so the one after the amount first.
+  const behind = all.filter((i) => i > amount);
+  if (put("currency", find("currency", behind)) < 0) put("currency", find("currency"));
+  put("name", find("name"));
+  put("name_out", find("name_out"));
+  put("account", find("account"));
+  // One that is empty in this file can say something in the next one, which is read the same way.
+  let text = -1;
+  do text = put("text", find("text"));
+  while (text >= 0 && !cells(text).length);
+  for (const i of all) if (free(i) && MORE_TEXTS.includes(names[i])) put("text", i);
+  if (!all.some((i) => columns[i] === "text" && cells(i).length)) putLongestText();
   return columns;
 }
 
@@ -501,10 +648,6 @@ function currencyAbove(text: string, separator: string, table: Table): string | 
 const signatureOf = (table: Table, width: number) =>
   table.header ? table.header.cells.map(fold).join("|") : `${width} columns`;
 
-/** Bookings the bank has only noted: they come again, with another day or text, once booked. */
-const NOTED =
-  /^(umsatz )?(vorgemerkt|pending|en attente|a venir|pendiente|beklemede|bekleyen)( umsatz| transaction)?$/;
-
 /** Reads the bookings of a file by its layout. */
 export function readCsv(text: string, layout: CsvLayout): Statement {
   const { columns, decimal, date_order } = layout;
@@ -523,22 +666,34 @@ export function readCsv(text: string, layout: CsvLayout): Statement {
     one("account"),
     one("currency"),
   ];
+  const sign = amount === null ? null : one("sign");
   const texts = columnsOf(columns, "text");
   const payerOnly = name !== null && PAYER_ONLY.test(headerName(table.header?.cells[name] ?? ""));
 
+  const wayIn = (cells: string[]) => wayOf(cells[sign!].trim(), table.header?.cells[sign!]);
+  const isSaid = ({ cells }: CsvRow) => sign !== null && !!cells[sign]?.trim();
+  const said = new Set(
+    table.rows.filter((row) => isSaid(row) && looksBooked(row)).map((row) => wayIn(row.cells)),
+  );
+  // Some banks only write "CR" beside money in: nothing there is money out.
+  const [only] = said.size === 1 ? said : [];
+  const unsaid = only ? (-only as -1 | 1) : null;
+
   const lines: StatementLine[] = [];
   let pending = 0;
-  for (const { cells, line: position } of table.rows) {
+  for (const row of table.rows) {
+    const { cells, line: position } = row;
     const cell = (index: number | null) =>
       index === null ? "" : (cells[index] ?? "").replace(/\s+/g, " ").trim();
     const day = dateOf(cell(date), date_order);
     const value = signedAmount(
       { amount: cell(amount), in: cell(moneyIn), out: cell(moneyOut) },
       decimal,
+      sign === null ? undefined : isSaid(row) ? wayIn(cells) : unsaid,
     );
     // Words below the last booking, or a row without any money in it.
     if (value === undefined ? !day || !hasAnyAmount(cells) : value === 0) continue;
-    if (cells.some((c, i) => !(i in columns) && NOTED.test(fold(c)))) {
+    if (cells.some((c, i) => (i === date || !(i in columns)) && isNoted(c))) {
       pending++;
       continue;
     }
@@ -586,12 +741,20 @@ const problemOf = (
 ): LineProblem | null =>
   !day ? "date" : value === undefined ? "amount" : !currency ? "currency" : null;
 
-/** The amount of a row, above 0 for money in, or undefined when there is none to read. */
+/**
+ * The amount of a row, above 0 for money in, or undefined when there is none to
+ * read. `way` is what another column says, null when nobody can tell.
+ */
 function signedAmount(
   cells: { amount: string; in: string; out: string },
   decimal: "." | ",",
+  way?: -1 | 1 | null,
 ): number | undefined {
-  if (cells.amount) return amountOf(cells.amount, decimal) ?? undefined;
+  if (cells.amount) {
+    const amount = amountOf(cells.amount, decimal);
+    if (!amount || way === undefined) return amount ?? undefined;
+    return way ? way * Math.abs(amount) : undefined;
+  }
   if (!cells.in && !cells.out) return undefined;
   const moneyIn = cells.in ? amountOf(cells.in, decimal) : 0;
   const moneyOut = cells.out ? amountOf(cells.out, decimal) : 0;

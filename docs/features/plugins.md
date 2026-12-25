@@ -78,10 +78,10 @@ Track time against projects and turn unbilled hours into draft invoices.
   **FreshBooks** as ready choices. The preview shows how many entries, hours,
   customers and projects it adds, and you pick the account each person's
   entries belong to. Hours such as `1.5`, `1:30`, `1h 30m` and `90 minutes` are
-  read, also with the words in German, French, Spanish and Turkish. When every date in the file can be read both ways, such as
-  `05/12/2026`, your date format decides, or your region if the format starts with
-  the year, and the preview says how such a date is read. Importing the same file
-  again adds nothing. See
+  read, also with the words in German, French, Spanish and Turkish. When every
+  date in the file can be read both ways, such as `05/12/2026`, your date format
+  decides, or your region if the format starts with the year, and the preview
+  says how such a date is read. Importing the same file again adds nothing. See
   [Migrate from Harvest](/guide/migrate-from-harvest) and
   [Migrate from FreshBooks](/guide/migrate-from-freshbooks).
 - **Summary**: per-project totals (total, billable, unbilled time and value).
@@ -114,8 +114,10 @@ MT940, PDF and Excel files can't be read. Export CSV instead.
 written (character set, separator, decimal sign, date order) and what is in its
 columns, and shows how it reads the first rows. Check it and correct what is wrong:
 the date and the amount are needed, or one column for money in and one for money
-out. What you choose is remembered for the next file with the same header row. Rows
-that can't be read are named by their line number.
+out. When the amounts have no minus and another column says which way the money went
+("Af" and "Bij", "S" and "H", "DR" and "CR"), choose **In or out** for it. What you
+choose is remembered for the next file with the same header row. Rows that can't be
+read are named by their line number.
 
 **What is recorded right away.** A payment that names the invoice number and pays
 exactly what the invoice has left open, in its currency, is recorded with its date.
