@@ -185,9 +185,9 @@ Returns overview metrics in the base currency:
 - `total_revenue`: paid and completed invoices less credit notes, early-payment discounts and what was written off, all time. A `written_off` invoice counts once money came in on it. A credit note counts only when its invoice does, and then once the credit note is paid or completed, or when payments, early-payment discount and write-off alone do not cover the invoice. One without an invoice counts once it is paid or completed. The revenue chart and top customers count revenue the same way.
 - `total_outstanding` and `total_overdue`: what is still open on unpaid invoices, less payments and credit notes, and the part of it past the due date.
 - `unrated_invoices`: `count`, how many issued invoices in another currency have no [rate](/api/invoices#exchange-rate) and therefore count 1:1, and `since`, the issue date of the first of them, or `null`.
-- `net_income` and `total_expenses` (`null` for a user who may not read expenses).
+- `net_income` and `total_expenses` (`null` for a user who may not read expenses). Net income is `total_revenue` plus the [card fees](/features/payments#in-your-books) that customers paid, less `total_expenses`, as in profit and loss.
 - `total_invoices`, `invoice_counts` (by status) and `total_customers`.
-- `trends`: twelve monthly values ending with the current month for `total_revenue`, `total_outstanding`, `total_invoices`, `total_customers` and `net_income` (revenue less expenses; `null` without expense access).
+- `trends`: twelve monthly values ending with the current month for `total_revenue`, `total_outstanding`, `total_invoices`, `total_customers` and `net_income` (revenue plus card fees less expenses, a fee in the month of its payment; `null` without expense access).
 - `deltas`: the change of each trend's last month against the month before, in percent.
 
 ## Revenue Chart

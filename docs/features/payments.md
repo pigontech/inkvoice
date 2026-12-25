@@ -164,7 +164,7 @@ While an invoice has a fee, its page doesn't offer to save the card.
 
 The fee is never part of the invoice, its total or its tax. The payment is recorded with the amount of the invoice, and the fee stands under it in the payment history. The thank-you page, the page of the paid invoice and the [payment confirmation](#payment-confirmations) show the customer both.
 
-- **Profit & loss** has the card fees in a column of their own and counts them in the net income, not in the revenue. What Stripe charges you is an expense that you enter yourself.
+- **Profit & loss** has the card fees in a column of their own and counts them in the net income, not in the revenue. The net income on the dashboard has them too. What Stripe charges you is an expense that you enter yourself.
 - **Tax summary** does not include them. In New Zealand a note under it names their total: if what you sell has GST, the fee normally includes GST too, so add 3/23 of it to your GST return. In some US states, such as California and New York, the fee is taxed when the sale is taxed. The CRA says that a credit card fee has no GST/HST if it is shown and charged separately, as Inkvoice does. Ask your tax adviser, in Canada also about provincial sales tax.
 
 ### Refunds

@@ -11,14 +11,19 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { cardFeeOn, cardFeeRefund, isCardFeeOn } from "../services/card-fee.service";
 import { createCustomer } from "../services/customer.service";
+import { getStats } from "../services/dashboard.service";
 import { paymentConfirmationEmail } from "../services/email-templates";
+import { createExpense } from "../services/expense.service";
 import {
   createInvoice,
+  deleteInvoice,
   finaliseForSending,
   getInvoice,
+  restoreInvoice,
+  settleInvoice,
   voidInvoice,
 } from "../services/invoice.service";
-import { recordPayment } from "../services/payment.service";
+import { deletePayment, recordPayment } from "../services/payment.service";
 import { getProfitAndLoss, getTaxSummary } from "../services/report.service";
 import { getAllSettings, updateSettings } from "../services/settings.service";
 import {
@@ -29,6 +34,7 @@ import {
 } from "../services/stripe.service";
 import { cardFeeLimit, cardFeeRules } from "../utils/card-fee-places";
 import { addDays } from "../utils/cash-discount";
+import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
@@ -185,11 +191,20 @@ function fakeStripe() {
 const customer = (place: object = { country: "US", state: "NY" }) =>
   createCustomer({ name: "Globex", email: "pay@globex.example", ...place }).id;
 
-function invoice(options: { total?: number; currency?: string; customerId?: string } = {}) {
+function invoice(
+  options: {
+    total?: number;
+    currency?: string;
+    customerId?: string;
+    issueDate?: string;
+    rate?: number;
+  } = {},
+) {
   const { id } = createInvoice({
     customer_id: options.customerId ?? customer(),
-    issue_date: TODAY,
+    issue_date: options.issueDate ?? TODAY,
     currency: options.currency ?? "USD",
+    exchange_rate: options.rate,
     items: [{ description: "Work", quantity: 1, unit_price: options.total ?? 1000 }],
   });
   finaliseForSending(id);
@@ -700,6 +715,128 @@ describe("where the fee shows", () => {
     business({ company_country: "NZ" });
     expect(getTaxSummary(range).card_fees).toBeCloseTo(after.card_fees);
     expect(getTaxSummary({ date_to: addDays(TODAY, -400) })).not.toHaveProperty("card_fees");
+  });
+
+  describe("net income on the dashboard has it, as profit and loss does", () => {
+    const LAST_MONTH = addDays(`${TODAY.slice(0, 7)}-01`, -1);
+
+    /** What both pages say over all time, and for last month and this one. */
+    function netIncome() {
+      const { total_revenue, net_income, trends } = getStats();
+      const report = getProfitAndLoss({});
+      const net = (day: string) => report.months.find((m) => m.month === day.slice(0, 7))?.net ?? 0;
+      return {
+        revenue: [total_revenue, report.revenue],
+        net: [net_income, report.net],
+        lastMonth: [trends.net_income[10], net(LAST_MONTH)],
+        thisMonth: [trends.net_income[11], net(TODAY)],
+      };
+    }
+    /** What `change` adds to each figure: the dashboard's first, then the report's. */
+    async function added(change: () => unknown) {
+      const before = netIncome();
+      await change();
+      const after = netIncome();
+      const more = (key: keyof typeof before) =>
+        after[key].map((value, i) => round2(value - before[key][i]));
+      return {
+        revenue: more("revenue"),
+        net: more("net"),
+        lastMonth: more("lastMonth"),
+        thisMonth: more("thisMonth"),
+      };
+    }
+
+    test("beside the revenue, before the expenses", async () => {
+      expect(await added(() => paidWithFee())).toEqual({
+        revenue: [1000, 1000],
+        net: [1029, 1029],
+        lastMonth: [0, 0],
+        thisMonth: [1029, 1029],
+      });
+      const withExpense = await added(async () => {
+        await paidWithFee();
+        createExpense({ vendor: "Office", amount: 300, expense_date: TODAY });
+      });
+      expect(withExpense).toMatchObject({
+        revenue: [1000, 1000],
+        net: [729, 729],
+        thisMonth: [729, 729],
+      });
+    });
+
+    test("in the month of the payment, not of the invoice", async () => {
+      expect(await added(() => paidWithFee({ issueDate: LAST_MONTH }))).toEqual({
+        revenue: [1000, 1000],
+        net: [1029, 1029],
+        lastMonth: [1000, 1000],
+        thisMonth: [29, 29],
+      });
+    });
+
+    test("over all time in the total, also when no month of the trend has it", async () => {
+      const issueDate = addDays(TODAY, -800);
+      const paid = await added(() =>
+        recordPayment(invoice({ issueDate }).id, {
+          amount: 1000,
+          payment_date: issueDate,
+          surcharge_amount: 29,
+          surcharge_cards: "credit",
+        }),
+      );
+      expect(paid).toEqual({
+        revenue: [1000, 1000],
+        net: [1029, 1029],
+        lastMonth: [0, 0],
+        thisMonth: [0, 0],
+      });
+    });
+
+    test("in another currency at the rate of the invoice", async () => {
+      expect(await added(() => paidWithFee({ currency: "EUR", rate: 1.1 }))).toMatchObject({
+        revenue: [1100, 1100],
+        net: [1131.9, 1131.9],
+        thisMonth: [1131.9, 1131.9],
+      });
+    });
+
+    test("not from a payment that was deleted, nor from an invoice in the trash", async () => {
+      const inv = await paidWithFee();
+      const gone = { net: [-1029, -1029], thisMonth: [-1029, -1029] };
+      expect(await added(() => deleteInvoice(inv.id))).toMatchObject(gone);
+      expect(await added(() => restoreInvoice(inv.id))).toMatchObject({ net: [1029, 1029] });
+      const { id } = getDb().query("SELECT id FROM payments WHERE invoice_id = ?").get(inv.id) as {
+        id: string;
+      };
+      expect(await added(() => deletePayment(inv.id, id))).toMatchObject(gone);
+    });
+
+    test("nothing changes for payments without a fee", async () => {
+      const bank = await added(() =>
+        recordPayment(invoice().id, { amount: 1000, payment_date: TODAY }),
+      );
+      const debit = await added(async () => {
+        const inv = invoice();
+        await confirm(inv, (await prepare(inv, "pm_debit")).data.payment_intent);
+      });
+      for (const change of [bank, debit]) {
+        expect(change).toMatchObject({ revenue: [1000, 1000], net: [1000, 1000] });
+      }
+    });
+
+    test("both say the same after a refund and after a void", async () => {
+      const refunded = await paidWithFee();
+      const voided = await paidWithFee();
+      for (const change of [
+        () => settleInvoice(credit(refunded, 1000).id),
+        () => voidInvoice(voided.id),
+      ]) {
+        const { revenue, net, thisMonth } = await added(change);
+        expect(revenue).toEqual([-1000, -1000]);
+        expect(net[0]).toBe(net[1]);
+        expect(thisMonth[0]).toBe(thisMonth[1]);
+      }
+    });
   });
 
   test("a refund gives back the same share of it, rounded up, and never more than all", async () => {

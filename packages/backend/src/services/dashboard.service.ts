@@ -3,7 +3,7 @@ import { todayIso } from "../utils/date";
 import { getBaseCurrency } from "./exchange-rate.service";
 import { getLatestPeppolStatuses } from "./invoice.service";
 import { KEPT_TOTAL, OPEN_AMOUNT, SETTLED } from "./open-amount";
-import { unratedInvoices } from "./report.service";
+import { cardFeesByMonth, sumOf, unratedInvoices } from "./report.service";
 
 /** YYYY-MM keys for the trailing 12 months ending at the current month. */
 function trailingMonthKeys(): string[] {
@@ -80,12 +80,15 @@ export function getStats() {
     .get() as { count: number; total: number };
 
   // Total expenses (all-time) for the net-income figure. Revenue uses paid
-  // invoices above, so net income = realised revenue − all recorded expenses.
+  // invoices above, so net income = realised revenue + card fees − all recorded
+  // expenses, as in profit and loss.
   const expenses = db
     .query("SELECT COALESCE(SUM(total * COALESCE(exchange_rate, 1)), 0) as total FROM expenses")
     .get() as {
     total: number;
   };
+
+  const cardFees = cardFeesByMonth({});
 
   const customerCount = db.query("SELECT COUNT(*) as count FROM customers").get() as {
     count: number;
@@ -164,7 +167,7 @@ export function getStats() {
     total_outstanding: outstanding.total,
     total_overdue: overdue.total,
     total_expenses: expenses.total,
-    net_income: revenue.total - expenses.total,
+    net_income: revenue.total + sumOf(cardFees.values()) - expenses.total,
     invoice_counts: Object.fromEntries(statusCounts.map((row) => [row.status, row.count])),
     total_invoices: statusCounts.reduce((sum, row) => sum + row.count, 0),
     total_credit_notes: creditNoteStats.count,
@@ -176,8 +179,11 @@ export function getStats() {
       total_outstanding: outstandingSeries.values,
       total_invoices: invoicesSeries.values,
       total_customers: customersSeries.values,
-      // Revenue less expenses per month, the way net income is counted.
-      net_income: revenueSeries.values.map((v, idx) => v - (expensesSeries.values[idx] ?? 0)),
+      // Revenue and card fees less expenses per month, the way net income is counted.
+      net_income: revenueSeries.values.map(
+        (v, idx) =>
+          v + (cardFees.get(revenueSeries.keys[idx]) ?? 0) - (expensesSeries.values[idx] ?? 0),
+      ),
     },
     deltas: {
       total_revenue: deltaPct(r.current, r.previous),
