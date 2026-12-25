@@ -226,13 +226,13 @@ const topCols = {
   revenue: "w-px text-right",
 };
 
-function SkeletonRows({ cols }: { cols: string[] }) {
+function SkeletonRows({ cols }: { cols: Record<string, string> }) {
   return (
     <>
       {[0, 1, 2, 3, 4].map((row) => (
         <TableRow key={row}>
-          {cols.map((col) => (
-            <TableCell key={col} className={col}>
+          {Object.entries(cols).map(([name, col]) => (
+            <TableCell key={name} className={col}>
               {/* The column that takes the rest gets a long bar, the others one about their content's width. */}
               <Skeleton
                 className={cn("h-3.5", col.startsWith("w-full") ? "w-full max-w-60" : "w-16")}
@@ -571,7 +571,7 @@ export default function Dashboard() {
               </TableHeader>
               <TableBody onClick={openRow}>
                 {loading ? (
-                  <SkeletonRows cols={Object.values(recentCols)} />
+                  <SkeletonRows cols={recentCols} />
                 ) : (
                   recent.map((inv) => (
                     <TableRow
@@ -831,7 +831,7 @@ export default function Dashboard() {
             </TableHeader>
             <TableBody onClick={openRow}>
               {loading ? (
-                <SkeletonRows cols={Object.values(topCols)} />
+                <SkeletonRows cols={topCols} />
               ) : (
                 topCustomers.map((c, i) => {
                   const revenue = c.total_revenue ?? 0;

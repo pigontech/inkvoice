@@ -58,6 +58,7 @@ import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime, todayIso } from "@/lib/date";
 import type { DateRange, DateRangePreset } from "@/lib/date-range";
+import { formatApiError } from "@/lib/format-api-error";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -514,8 +515,12 @@ function ProjectsManager({
   const visible = projects.filter((p) => showArchived || !p.is_archived);
 
   const archive = async (p: TtProject) => {
-    await ttApi.updateProject(p.id, { is_archived: !p.is_archived });
-    onChanged();
+    try {
+      await ttApi.updateProject(p.id, { is_archived: !p.is_archived });
+      onChanged();
+    } catch (e) {
+      toast.error(formatApiError(e, t));
+    }
   };
 
   const remove = async () => {

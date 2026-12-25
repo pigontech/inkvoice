@@ -201,9 +201,13 @@ export default function Templates() {
   }, [isEditing, id, templates, navigate]);
 
   const handleSetDefault = async (id: string) => {
-    await api.setDefaultTemplate(id);
-    toast.success(t("templates.default_updated"));
-    fetchTemplates();
+    try {
+      await api.setDefaultTemplate(id);
+      toast.success(t("templates.default_updated"));
+      fetchTemplates();
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    }
   };
 
   const handleDelete = async () => {
