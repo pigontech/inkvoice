@@ -245,6 +245,18 @@ browser; on first use only the installed release counts.
 Set `UPDATE_CHECK=false` to switch both requests off; the sidebar then shows
 only the installed version and no What's new.
 
+## Logs, Metrics and Errors
+
+All optional.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `LOG_LEVEL` | `info` in production, `debug` otherwise | How much the server logs: `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. Logs are JSON lines |
+| `METRICS_TOKEN` | — | Turns on `/metrics` for Prometheus. A request needs `Authorization: Bearer <token>`. Without the variable the address answers `404` |
+| `SENTRY_DSN` | — | Sends server errors to your own Sentry project. Without it nothing is sent. What people typed, their addresses and link tokens are removed before an error leaves the server |
+| `SENTRY_RELEASE` | — | The version name that Sentry shows with each error |
+| `SLACK_WEBHOOK_URL` | — | Slack incoming-webhook address. Feedback sent from inside the app is copied to that channel |
+
 ## Demo Mode
 
 | Variable | Default | Description |

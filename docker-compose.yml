@@ -52,6 +52,11 @@ services:
       DEMO_MODE: ${DEMO_MODE:-false}
       DEMO_RESET_INTERVAL: ${DEMO_RESET_INTERVAL:-86400000}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      # Logs, metrics and error reports
+      LOG_LEVEL: ${LOG_LEVEL:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
       # Single sign-on
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
