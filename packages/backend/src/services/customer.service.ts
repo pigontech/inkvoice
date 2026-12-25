@@ -12,7 +12,7 @@ import {
   numberSequence,
   renamedInvoiceStart,
 } from "../utils/invoice-number";
-import { foundIn, searchPattern } from "../utils/search-text";
+import { foundIn, nameKey, searchPattern } from "../utils/search-text";
 import { fieldMatches, replaceFields, withCustomFields } from "./custom-fields.service";
 import { freeCredit } from "./customer-account";
 import { MONEY_KEPT, OPEN_AMOUNT } from "./open-amount";
@@ -215,6 +215,15 @@ function invoiceNumberStart(
   )
     return stored;
   return customerInvoiceStart(data.name!, next);
+}
+
+/** The ids of the customers by the `nameKey()` of their name, for an import. The oldest of a name counts. */
+export function customerIdsByName(): Map<string, string> {
+  const rows = getDb().query("SELECT id, name FROM customers ORDER BY created_at, rowid").all() as {
+    id: string;
+    name: string;
+  }[];
+  return new Map(rows.reverse().map(({ id, name }) => [nameKey(name.trim()), id]));
 }
 
 export function createCustomer(

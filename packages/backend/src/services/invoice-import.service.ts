@@ -6,6 +6,7 @@ import { type DateRead, detectDateOrder, parseAmount, parseDate } from "../utils
 import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
 import { latestToday } from "../utils/date";
+import { nameKey } from "../utils/search-text";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
 import { numberReaders, readDateOrder } from "./csv-reader";
 import {
@@ -414,9 +415,7 @@ export function planInvoiceImport(
   const numberExists = db.prepare(
     "SELECT 1 FROM invoices WHERE invoice_number = ? AND deleted_at IS NULL",
   );
-  const customerByName = db.prepare(
-    "SELECT id FROM customers WHERE lower(name) = lower(?) LIMIT 1",
-  );
+  const customerIds = customerService.customerIdsByName();
 
   const invoices: PlannedInvoice[] = [];
   const skipped: string[] = [];
@@ -445,7 +444,7 @@ export function planInvoiceImport(
     }
 
     const other = recs.find(
-      (r) => r.data.customer_name && r.data.customer_name.toLowerCase() !== customer.toLowerCase(),
+      (r) => r.data.customer_name && nameKey(r.data.customer_name) !== nameKey(customer),
     );
     if (other) {
       fail(`The number belongs to two customers, ${customer} and ${other.data.customer_name}`);
@@ -607,8 +606,8 @@ export function planInvoiceImport(
     // A deposit can be older than the invoice, a write-off can't. Nor can it be in the future.
     const writeOffDate = paidDate && paidDate > issueDate ? paidDate : issueDate;
 
-    const exists = !!customerByName.get(customer);
-    if (!exists) newCustomers.add(customer.toLowerCase());
+    const exists = customerIds.has(nameKey(customer));
+    if (!exists) newCustomers.add(nameKey(customer));
     invoices.push({
       row: first.row,
       invoice_number: number,
@@ -649,10 +648,9 @@ export function runInvoiceImport(plan: ImportPlan): {
 } {
   const db = getDb();
   const errors = [...plan.errors];
-  const customerIds = new Map<string, string>();
+  const customerIds = customerService.customerIdsByName();
   let created = 0;
   let customersCreated = 0;
-  const findCustomer = db.prepare("SELECT id FROM customers WHERE lower(name) = lower(?) LIMIT 1");
   const markImported = db.prepare(
     // late_fee_blocked: a fee for lateness in the other app is not ours to add.
     // markdown: the other app printed the texts as they are.
@@ -664,22 +662,18 @@ export function runInvoiceImport(plan: ImportPlan): {
   );
 
   for (const inv of plan.invoices) {
-    const key = inv.customer_name.toLowerCase();
+    const key = nameKey(inv.customer_name);
     let customerId = customerIds.get(key);
     let isNew = false;
     try {
       db.transaction(() => {
         if (!customerId) {
-          const found = findCustomer.get(inv.customer_name) as { id: string } | null;
-          if (found) customerId = found.id;
-          else {
-            customerId = customerService.createCustomer({
-              name: inv.customer_name,
-              email: inv.customer_email ?? undefined,
-              currency: inv.currency ?? undefined,
-            }).id;
-            isNew = true;
-          }
+          customerId = customerService.createCustomer({
+            name: inv.customer_name,
+            email: inv.customer_email ?? undefined,
+            currency: inv.currency ?? undefined,
+          }).id;
+          isNew = true;
         }
 
         const invoice = invoiceService.createInvoice({

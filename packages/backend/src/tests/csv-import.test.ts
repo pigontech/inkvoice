@@ -205,6 +205,19 @@ describe("POST /customers/import (real insert)", () => {
     expect(charlie.email).toBe("charlie@example.com");
     expect(charlie.city).toBe("Boston");
   });
+
+  test("a customer in capitals is the one that is there", async () => {
+    const send = async (csv: string) => {
+      const res = await app.request("/api/v1/customers/import", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ csv, mapping: { "0": "name", "1": "city" }, dry_run: false }),
+      });
+      return ((await res.json()) as { data: { created: number; updated: number } }).data;
+    };
+    expect(await send("name,city\nÇelik Yapı,")).toMatchObject({ created: 1, updated: 0 });
+    expect(await send("name,city\nÇELİK YAPı,İzmir")).toMatchObject({ created: 0, updated: 1 });
+  });
 });
 
 describe("POST /products/import", () => {

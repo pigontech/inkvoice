@@ -4,6 +4,7 @@ import type { Invoice } from "../types/invoice";
 import { currencyDecimals, round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
+import { nameKey } from "../utils/search-text";
 import type {
   SourceCompany,
   SourceCompanyData,
@@ -576,14 +577,14 @@ class ImportRun {
       id: string;
       name: string;
     }[];
-    return new Map(rows.map((r) => [r.name.toLowerCase(), r.id]));
+    return new Map(rows.map((r) => [nameKey(r.name), r.id]));
   }
 
   private importCustomers(): void {
     const existing = this.idsByName("customers");
     const seen = new Map<string, string>();
     for (const c of this.data.customers) {
-      const key = c.name.toLowerCase();
+      const key = nameKey(c.name);
       const already = seen.get(key);
       if (already) {
         // Two source customers with one name become one Inkvoice customer.
@@ -659,7 +660,7 @@ class ImportRun {
   private importProducts(): void {
     const byName = this.idsByName("products");
     for (const p of this.data.products) {
-      let productId = byName.get(p.name.toLowerCase());
+      let productId = byName.get(nameKey(p.name));
       if (!productId) {
         productId = productService.createProduct({
           name: p.name,
@@ -669,7 +670,7 @@ class ImportRun {
           tax_id: this.taxFor(p.taxes.filter((t) => t.fixedAmount === null)).tax_id,
           is_active: p.archived ? 0 : 1,
         }).id;
-        byName.set(p.name.toLowerCase(), productId);
+        byName.set(nameKey(p.name), productId);
         this.out.will_create.products++;
       }
       this.productIds.set(p.id, productId);

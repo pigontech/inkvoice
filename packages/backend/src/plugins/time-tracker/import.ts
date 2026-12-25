@@ -7,7 +7,7 @@
 
 import { getDb } from "../../database/connection";
 import { numberReaders, readDateOrder } from "../../services/csv-reader";
-import { createCustomer } from "../../services/customer.service";
+import { createCustomer, customerIdsByName } from "../../services/customer.service";
 import { newDocumentCurrency } from "../../services/exchange-rate.service";
 import { parseAmount, parseDate } from "../../services/invoice-import.service";
 import { suggestMapping } from "../../utils/csv-mapping";
@@ -15,6 +15,7 @@ import { cellAt } from "../../utils/csv-parser";
 import type { DateRead } from "../../utils/csv-values";
 import { currencyCode } from "../../utils/currency-code";
 import { plainLetters } from "../../utils/plain-letters";
+import { nameKey } from "../../utils/search-text";
 import { createProject, startOfDayEntry } from "./service";
 
 export const TIME_IMPORT_FIELDS = [
@@ -153,7 +154,7 @@ export interface TimeImportPlan {
   errors: { row: number; reason: string }[];
 }
 
-const key = (name: string) => name.trim().toLowerCase();
+const key = (name: string) => nameKey(name.trim());
 
 /** Reads the file, without looking at what is in Inkvoice already. */
 export function planTimeImport(
@@ -309,13 +310,7 @@ export function runTimeImport(
   }
 
   const run = db.transaction(() => {
-    const customers = new Map<string, string>();
-    for (const c of db.query("SELECT id, name FROM customers ORDER BY created_at, rowid").all() as {
-      id: string;
-      name: string;
-    }[]) {
-      if (!customers.has(key(c.name))) customers.set(key(c.name), c.id);
-    }
+    const customers = customerIdsByName();
     const projects = new Map<string, { id: string; rate: number | null }>();
     const projectKey = (name: string, customer: string | null) =>
       JSON.stringify([key(name), customer]);

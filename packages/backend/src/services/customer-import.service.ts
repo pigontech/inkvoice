@@ -10,6 +10,7 @@ import {
   MAX_EXTRA_EMAILS,
   parseAddressList,
 } from "../utils/email-address";
+import { nameKey } from "../utils/search-text";
 import { type FieldColumn, fieldReader, suggestFieldColumns } from "./custom-field-csv";
 import { withCustomFields } from "./custom-fields.service";
 import { createCustomer, updateCustomer } from "./customer.service";
@@ -187,7 +188,7 @@ export function planCustomerImport(
       continue;
     }
     if (Object.keys(custom.values).length > 0) customer.custom_fields = custom.values;
-    const key = customer.name.toLowerCase();
+    const key = nameKey(customer.name);
     const list = byName.get(key) ?? [];
     byName.set(key, list);
     const known = list.find((other) => isSameCustomer(other.data, customer));
@@ -198,7 +199,7 @@ export function planCustomerImport(
   const existing = new Map<string, (Customer & CustomFieldValues)[]>();
   for (const c of getDb().query("SELECT * FROM customers ORDER BY created_at, rowid").all()) {
     const customer = withCustomFields(c as Customer);
-    const key = customer.name.toLowerCase();
+    const key = nameKey(customer.name);
     existing.set(key, [...(existing.get(key) ?? []), customer]);
   }
   for (const [key, list] of byName) {

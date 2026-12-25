@@ -346,11 +346,13 @@ describe("import from Harvest", () => {
 
   test("a customer that is there is used, whatever the case, and its rates' currency checked", async () => {
     createCustomer({ name: "ÖZ Ağaç", currency: "EUR" });
+    createCustomer({ name: "Çelik", currency: "EUR" });
     const csv = harvest(
       { date: "2026-10-05", hours: "1", client: "öz ağaç", currency: "Euro - EUR" },
       { date: "2026-10-05", hours: "1", client: "ÖZ Ağaç", currency: "Euro - EUR" },
+      { date: "2026-10-05", hours: "1", client: "ÇELİK", currency: "Euro - EUR" },
     );
-    expect(await run(csv)).toMatchObject({ customers_created: 0, other_currency: [], created: 2 });
+    expect(await run(csv)).toMatchObject({ customers_created: 0, other_currency: [], created: 3 });
     const dollars = harvest({ date: "2026-10-06", hours: "1", client: "ÖZ Ağaç" });
     expect((await run(dollars)).other_currency).toEqual(["ÖZ Ağaç"]);
   });
