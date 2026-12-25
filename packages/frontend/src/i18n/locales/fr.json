@@ -2229,6 +2229,7 @@
     "preview_failed": "Impossible de prévisualiser l'import. Vérifiez le fichier CSV.",
     "dry_run_summary_one": "{{count}} ligne prête à importer.",
     "dry_run_summary_other": "{{count}} lignes prêtes à importer.",
+    "date_read": "{{text}} est lu comme le {{day}}. Si c'est faux, changez le format de date sous Paramètres → Général avant d'importer.",
     "error_count_one": "{{count}} ligne sera ignorée :",
     "error_count_other": "{{count}} lignes seront ignorées :",
     "row": "Ligne",

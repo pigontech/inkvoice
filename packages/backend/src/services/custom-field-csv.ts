@@ -3,9 +3,9 @@ import type { CustomFieldValues, FieldPlace, FieldValue } from "../types/custom-
 import type { CsvColumn } from "../utils/csv";
 import { normHeader } from "../utils/csv-mapping";
 import { cellAt } from "../utils/csv-parser";
+import { readDateOrder } from "./csv-dates";
 import { checkValue, fieldRows } from "./custom-fields.service";
-import { detectDateOrder, parseAmount, parseDate } from "./invoice-import.service";
-import { getAllSettings } from "./settings.service";
+import { parseAmount, parseDate } from "./invoice-import.service";
 
 // Custom fields in CSV files. An export has a column for each field after its
 // own ones, and an import reads the same columns: there a field is named
@@ -94,12 +94,7 @@ export function fieldReader(
     if (col === undefined) return [];
     const at = Number(col);
     const order =
-      field.type === "date"
-        ? detectDateOrder(
-            rows.map((cells) => cellAt(cells, at)),
-            getAllSettings().date_format,
-          )
-        : "mdy";
+      field.type === "date" ? readDateOrder(rows.map((cells) => cellAt(cells, at))).order : "mdy";
     return [{ field, at, order: order as Parameters<typeof parseDate>[1] }];
   });
   return (cells) => {

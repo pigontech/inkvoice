@@ -11,6 +11,7 @@ import { parseHours, suggestTimeImportMapping } from "../plugins/time-tracker/im
 import { createInvoiceFromUnbilled } from "../plugins/time-tracker/service";
 import { createToken } from "../services/api-token.service";
 import { createCustomer } from "../services/customer.service";
+import { updateSettings } from "../services/settings.service";
 import { parseCsv } from "../utils/csv-parser";
 import { currencyCode } from "../utils/currency-code";
 import { resetEnvCache } from "../utils/env";
@@ -281,6 +282,18 @@ describe("import from Harvest", () => {
   test("month-first dates", async () => {
     await run(harvest({ date: "10/05/2026", hours: "1" }, { date: "10/25/2026", hours: "1" }));
     expect(entries().map((e) => e.entry_day)).toEqual(["2026-10-05", "2026-10-25"]);
+  });
+
+  test("the preview names a date that can be read both ways, and the import saves that day", async () => {
+    const both = harvest({ date: "05/12/2026", hours: "1" });
+    updateSettings({ locale: "en-GB" });
+    const dry = await run(both, { dry_run: true });
+    expect(dry.date_read).toEqual({ text: "05/12/2026", day: "2026-12-05" });
+    const proven = harvest({ date: "05/12/2026", hours: "1" }, { date: "12/28/2026", hours: "1" });
+    expect((await run(proven, { dry_run: true })).date_read).toBeNull();
+    await run(both);
+    updateSettings({ locale: "en-US" });
+    expect(entries().map((e) => e.entry_day)).toEqual(["2026-12-05"]);
   });
 
   test("a customer that is there is used, whatever the case, and its rates' currency checked", async () => {

@@ -557,13 +557,26 @@ export function CsvImportDialog({
 }
 
 /** What the import does besides the rows it adds, one line for each that applies. */
-function ReportNotes({ resource, report }: { resource: Resource; report: CsvImportReport }) {
-  const { t } = useTranslation();
+export function ReportNotes({ resource, report }: { resource: Resource; report: CsvImportReport }) {
+  const { t, language } = useTranslation();
   const count = (key: string, value: number | undefined) =>
     value ? t(key, { count: formatNumber(value) }) : null;
   const list = (key: string, name: string, values: string[] | undefined) => {
     return values?.length ? t(key, { [name]: values.join(", ") }) : null;
   };
+
+  // The month in words: in the business's own format, 05/12/2026 would say nothing.
+  const dateRead = report.date_read
+    ? t("import.date_read", {
+        text: report.date_read.text,
+        day: new Intl.DateTimeFormat(language, {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(new Date(report.date_read.day)),
+      })
+    : null;
 
   const notes: (string | null)[] = {
     customers: () => [
@@ -591,7 +604,7 @@ function ReportNotes({ resource, report }: { resource: Resource; report: CsvImpo
     expenses: () => [],
   }[resource]();
 
-  return notes.map(
+  return [dateRead, ...notes].map(
     (note): ReactNode =>
       note && (
         <p

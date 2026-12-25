@@ -6,12 +6,13 @@
 // that are there already are skipped.
 
 import { getDb } from "../../database/connection";
+import { readDateOrder } from "../../services/csv-dates";
 import { createCustomer } from "../../services/customer.service";
 import { newDocumentCurrency } from "../../services/exchange-rate.service";
-import { detectDateOrder, parseAmount, parseDate } from "../../services/invoice-import.service";
-import { getAllSettings } from "../../services/settings.service";
+import { parseAmount, parseDate } from "../../services/invoice-import.service";
 import { suggestMapping } from "../../utils/csv-mapping";
 import { cellAt } from "../../utils/csv-parser";
+import type { DateRead } from "../../utils/csv-values";
 import { currencyCode } from "../../utils/currency-code";
 import { createProject, startOfDayEntry } from "./service";
 
@@ -118,6 +119,7 @@ export interface TimeImportPlan {
   people: TimeImportPerson[];
   /** Rows with no time on them. */
   skipped_empty: number;
+  date_read: DateRead | null;
   errors: { row: number; reason: string }[];
 }
 
@@ -138,12 +140,15 @@ export function planTimeImport(
     });
     return data;
   });
-  const order = detectDateOrder(
-    records.map((r) => r.date ?? ""),
-    getAllSettings().date_format,
-  );
+  const { order, date_read } = readDateOrder(records.map((r) => r.date ?? ""));
 
-  const plan: TimeImportPlan = { entries: [], people: [], skipped_empty: 0, errors: [] };
+  const plan: TimeImportPlan = {
+    entries: [],
+    people: [],
+    skipped_empty: 0,
+    date_read,
+    errors: [],
+  };
   const people = new Map<string, { name: string; entries: number; email: string | null }>();
   for (const [i, r] of records.entries()) {
     // A line of totals names no day.

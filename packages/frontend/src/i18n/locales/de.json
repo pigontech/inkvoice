@@ -2229,6 +2229,7 @@
     "preview_failed": "Importvorschau nicht möglich. Prüfen Sie die CSV-Datei.",
     "dry_run_summary_one": "{{count}} Zeile bereit zum Import.",
     "dry_run_summary_other": "{{count}} Zeilen bereit zum Import.",
+    "date_read": "{{text}} wird als {{day}} gelesen. Ist das falsch, ändern Sie vor dem Import das Datumsformat unter Einstellungen → Allgemein.",
     "error_count_one": "{{count}} Zeile wird übersprungen:",
     "error_count_other": "{{count}} Zeilen werden übersprungen:",
     "row": "Zeile",

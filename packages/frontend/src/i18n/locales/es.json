@@ -2229,6 +2229,7 @@
     "preview_failed": "No se pudo previsualizar la importación. Compruebe el archivo CSV.",
     "dry_run_summary_one": "{{count}} fila lista para importar.",
     "dry_run_summary_other": "{{count}} filas listas para importar.",
+    "date_read": "{{text}} se lee como {{day}}. Si no es correcto, cambie el formato de fecha en Configuración → General antes de importar.",
     "error_count_one": "{{count}} fila se omitirá:",
     "error_count_other": "{{count}} filas se omitirán:",
     "row": "Fila",

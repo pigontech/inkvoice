@@ -2,18 +2,18 @@ import { getDb } from "../database/connection";
 import type { FieldValue } from "../types/custom-field";
 import { suggestMapping } from "../utils/csv-mapping";
 import { cellAt } from "../utils/csv-parser";
-import { detectDateOrder, parseAmount, parseDate } from "../utils/csv-values";
+import { type DateRead, detectDateOrder, parseAmount, parseDate } from "../utils/csv-values";
 import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
 import { latestToday } from "../utils/date";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
+import { readDateOrder } from "./csv-dates";
 import { type FieldColumn, fieldReader, suggestFieldColumns } from "./custom-field-csv";
 import * as customerService from "./customer.service";
 import * as invoiceService from "./invoice.service";
 import { knownInvoiceExport } from "./invoice-import-formats";
 import { BY_SYSTEM } from "./invoice-paid";
 import * as paymentService from "./payment.service";
-import { getAllSettings } from "./settings.service";
 import { writeOffInvoice } from "./write-off.service";
 
 export { detectDateOrder, parseAmount, parseDate };
@@ -106,6 +106,7 @@ export interface ImportPlan {
   new_customers: number;
   /** Partly paid in the file, which does not say how much: they come in as unpaid. */
   paid_amount_unknown: string[];
+  date_read: DateRead | null;
 }
 
 // ---- Suggested mapping ---------------------------------------------------
@@ -321,7 +322,7 @@ export function planInvoiceImport(
   const dateValues = records.flatMap((r) =>
     [r.data.issue_date, r.data.due_date, r.data.paid_date].filter((v): v is string => !!v),
   );
-  const order = detectDateOrder(dateValues, getAllSettings().date_format);
+  const { order, date_read } = readDateOrder(dateValues);
 
   const errors: ImportPlan["errors"] = [];
   const groups = new Map<string, { row: number; data: Row }[]>();
@@ -574,6 +575,7 @@ export function planInvoiceImport(
     errors,
     new_customers: newCustomers.size,
     paid_amount_unknown: paidAmountUnknown,
+    date_read,
   };
 }
 

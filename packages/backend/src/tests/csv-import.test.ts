@@ -8,7 +8,13 @@ import { seed } from "../database/seed";
 import { createExpense } from "../services/expense.service";
 import { createProduct } from "../services/product.service";
 import { cellAt, csvText, parseCsv } from "../utils/csv-parser";
-import { amountReader, detectDateOrder, parseAmount, parseDate } from "../utils/csv-values";
+import {
+  amountReader,
+  detectDateOrder,
+  firstUnprovenDate,
+  parseAmount,
+  parseDate,
+} from "../utils/csv-values";
 import { todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 
@@ -238,6 +244,7 @@ interface ImportReport {
   failed?: number;
   errors: { row: number; reason: string }[];
   first_preview?: Record<string, string | number>[];
+  date_read?: { text: string; day: string } | null;
 }
 
 async function importCsv(
@@ -319,6 +326,31 @@ describe("amounts and dates of other countries", () => {
     setFormat("MM/DD/YYYY");
     expect(await day()).toBe("2026-12-03");
     setFormat(format[0][0]);
+  });
+
+  test("the preview names a date that can be read both ways, and the import saves that day", async () => {
+    const locale = getDb().query("SELECT value FROM settings WHERE key = 'locale'").values();
+    const setRegion = (value: unknown) =>
+      getDb()
+        .query("UPDATE settings SET value = ? WHERE key = 'locale'")
+        .run(value as string);
+    const csv = "Vendor,Date,Amount\nBoth 1,05/05/2026,5\nBoth 2,05/12/2026,5";
+    const read = async (text = csv) => (await importCsv("expenses", text, EXPENSE, true)).date_read;
+    // The format starts with the year, so the region decides.
+    expect(await read()).toEqual({ text: "05/12/2026", day: "2026-05-12" });
+    setRegion("fr-FR");
+    expect(await read()).toEqual({ text: "05/12/2026", day: "2026-12-05" });
+
+    expect(await read(`${csv}\nBoth 3,28/12/2026,5`)).toBeNull();
+    expect(await read(csv.replaceAll("/", "."))).toBeNull();
+    expect(await read("Vendor,Date,Amount\nBoth,05/05/2026,5\nBoth,2026-12-05,5")).toBeNull();
+
+    expect(await importCsv("expenses", csv, EXPENSE)).toMatchObject({ created: 2, failed: 0 });
+    setRegion(locale[0][0]);
+    expect(expenses("Both")).toEqual([
+      ["Both 1", "2026-05-05", 5],
+      ["Both 2", "2026-12-05", 5],
+    ]);
   });
 
   test("an expense that can't be read is an error of its row, and saves nothing", async () => {
@@ -457,6 +489,38 @@ describe("reading the cells of a column", () => {
     // Nobody writes the month first with dots.
     expect(detectDateOrder(["05.03.2026"], "MM/DD/YYYY")).toBe("dmy");
     expect(detectDateOrder(["12.28.2026"])).toBe("mdy");
+  });
+
+  test("a file that proves no order: the date format, then the region, then month first", () => {
+    const order = (format?: string, region?: string) =>
+      detectDateOrder(["05/12/2026"], format, region);
+    expect(order("DD/MM/YYYY", "en-US")).toBe("dmy");
+    expect(order("MM/DD/YYYY", "fr-FR")).toBe("mdy");
+    for (const format of ["YYYY-MM-DD", "", undefined]) {
+      expect(order(format, "fr-FR")).toBe("dmy");
+      expect(order(format, "en-GB")).toBe("dmy");
+      expect(order(format, "sv-SE")).toBe("dmy");
+      expect(order(format, "en-US")).toBe("mdy");
+      expect(order(format, "not a region")).toBe("mdy");
+      expect(order(format, "")).toBe("mdy");
+      expect(order(format)).toBe("mdy");
+    }
+    // The file itself still comes first.
+    expect(detectDateOrder(["05/12/2026", "12/28/2026"], "YYYY-MM-DD", "fr-FR")).toBe("mdy");
+    expect(detectDateOrder(["05/12/2026", "28/12/2026"], "YYYY-MM-DD", "en-US")).toBe("dmy");
+  });
+
+  test("the first date that can be read both ways", () => {
+    expect(firstUnprovenDate(["", "2026-12-28", "31/31/2026"], "mdy")).toBeNull();
+    expect(firstUnprovenDate(["05/05/2026", " 5-12-26 ", "01/02/2026"], "dmy")).toEqual({
+      text: "5-12-26",
+      day: "2026-12-05",
+    });
+    // One date says day first and another month first, so nothing is proven.
+    expect(firstUnprovenDate(["28/12/2026", "12/28/2026", "05/12/2026"], "mdy")).toEqual({
+      text: "05/12/2026",
+      day: "2026-05-12",
+    });
   });
 });
 

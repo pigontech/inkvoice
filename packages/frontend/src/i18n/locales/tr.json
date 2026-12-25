@@ -2229,6 +2229,7 @@
     "preview_failed": "İçe aktarma önizlenemedi. CSV dosyasını kontrol edin.",
     "dry_run_summary_one": "{{count}} satır içe aktarılmaya hazır.",
     "dry_run_summary_other": "{{count}} satır içe aktarılmaya hazır.",
+    "date_read": "{{text}}, {{day}} olarak okunuyor. Yanlışsa içe aktarmadan önce tarih formatını Ayarlar → Genel altında değiştirin.",
     "error_count_one": "{{count}} satır atlanacak:",
     "error_count_other": "{{count}} satır atlanacak:",
     "row": "Satır",

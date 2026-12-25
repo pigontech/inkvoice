@@ -30,7 +30,7 @@ Rent, hosting, insurance: turn on **Repeat this expense**. See [Recurring Expens
 
 ## Import and export
 
-**Import CSV** and **Export CSV** are on the Expenses page. Amounts such as 1,234.56 and 1.234,56 and dates such as 2026-12-28, 28.12.2026 and 12/28/2026 are read. The preview lists every row it can't read, with the reason.
+**Import CSV** and **Export CSV** are on the Expenses page. Amounts such as 1,234.56 and 1.234,56 and dates such as 2026-12-28, 28.12.2026 and 12/28/2026 are read. When every date in the file can be read both ways, such as `05/12/2026`, your date format decides, or your region if the format starts with the year. The preview says how such a date is read, and lists every row it can't read, with the reason.
 
 The [accounting export](/features/accounting-export) writes files for QuickBooks and Xero.
 

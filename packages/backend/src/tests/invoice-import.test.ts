@@ -15,6 +15,7 @@ import {
   suggestInvoiceImportMapping,
 } from "../services/invoice-import.service";
 import { applyLateFees } from "../services/late-fee.service";
+import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-invoice-import.db";
@@ -429,6 +430,22 @@ describe("import with line items", () => {
       { description: "Design", quantity: 10, unit_price: 80, tax_rate: 20 },
       { description: "Hosting", quantity: 1, unit_price: 100, tax_rate: 0 },
     ]);
+  });
+
+  test("the preview names a date that can be read both ways, and the import saves that day", async () => {
+    const file = (due: string) =>
+      `Invoice Number,Client,Issue Date,Due Date,Total\nBOTH-1,Line Co,05/12/2026,${due},100`;
+    updateSettings({ locale: "es-ES" });
+    const dry = await importCsv(file("01/01/2027"), true);
+    expect(dry.body.data.date_read).toEqual({ text: "05/12/2026", day: "2026-12-05" });
+    // Another date of the file says which.
+    expect((await importCsv(file("05/28/2026"), true)).body.data.date_read).toBeNull();
+    await importCsv(file("01/01/2027"), false);
+    updateSettings({ locale: "en-US" });
+    expect(invoiceByNumber("BOTH-1")).toMatchObject({
+      issue_date: "2026-12-05",
+      due_date: "2027-01-01",
+    });
   });
 
   test("the apostrophe that exports put before a formula is not part of the text", async () => {

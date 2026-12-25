@@ -2229,6 +2229,7 @@
     "preview_failed": "Could not preview the import. Check the CSV file.",
     "dry_run_summary_one": "{{count}} row ready to import.",
     "dry_run_summary_other": "{{count}} rows ready to import.",
+    "date_read": "{{text}} is read as {{day}}. If that is wrong, change the date format under Settings → General before you import.",
     "error_count_one": "{{count}} row will be skipped:",
     "error_count_other": "{{count}} rows will be skipped:",
     "row": "Row",

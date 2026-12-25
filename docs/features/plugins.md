@@ -77,7 +77,10 @@ Track time against projects and turn unbilled hours into draft invoices.
 - **Import**: admins can bring in time from a CSV, with **Harvest** and
   **FreshBooks** as ready choices. The preview shows how many entries, hours,
   customers and projects it adds, and you pick the account each person's
-  entries belong to. Importing the same file again adds nothing. See
+  entries belong to. When every date in the file can be read both ways, such as
+  `05/12/2026`, your date format decides, or your region if the format starts with
+  the year, and the preview says how such a date is read. Importing the same file
+  again adds nothing. See
   [Migrate from Harvest](/guide/migrate-from-harvest) and
   [Migrate from FreshBooks](/guide/migrate-from-freshbooks).
 - **Summary**: per-project totals (total, billable, unbilled time and value).

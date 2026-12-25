@@ -310,7 +310,11 @@ routes.post("/import", requireApiScope("customers", "write"), async (c) => {
     people: plan.people,
     errors: plan.errors,
   };
-  if (parsed.data.dry_run) return c.json(ok({ dry_run: true, would_create: created, ...report }));
+  if (parsed.data.dry_run) {
+    return c.json(
+      ok({ dry_run: true, would_create: created, date_read: plan.date_read, ...report }),
+    );
+  }
   return c.json(
     ok({ created, customers_created: new_customers, failed: plan.errors.length, ...report }),
   );

@@ -104,11 +104,10 @@ export function parseDate(raw: string | undefined, order: DateOrder): string | n
   return null;
 }
 
-/** Day/month order for a file's numeric dates: a first part above 12 means
- *  day first, a second part above 12 month first. When no date settles it,
- *  dots mean day first, else the workspace's date format decides, and month
- *  first if it has none. */
-export function detectDateOrder(values: string[], workspaceFormat?: string): DateOrder {
+/** The order that a file's numeric dates prove, or null when they can all be
+ *  read both ways: a first part above 12 means day first, a second part above
+ *  12 month first, and when neither settles it, dots mean day first. */
+function provenDateOrder(values: string[]): DateOrder | null {
   let dayFirst = false;
   let monthFirst = false;
   let dots = false;
@@ -120,7 +119,50 @@ export function detectDateOrder(values: string[], workspaceFormat?: string): Dat
     if (m[2] === ".") dots = true;
   }
   if (dayFirst !== monthFirst) return dayFirst ? "dmy" : "mdy";
-  if (dots) return "dmy";
-  const f = (workspaceFormat ?? "").toUpperCase();
-  return f.indexOf("D") >= 0 && f.indexOf("D") < f.indexOf("M") ? "dmy" : "mdy";
+  return dots ? "dmy" : null;
+}
+
+/** Whether a region writes the day before the month. */
+function isDayFirst(region: string | undefined): boolean {
+  if (!region) return false;
+  try {
+    const parts = new Intl.DateTimeFormat(region, { day: "numeric", month: "numeric" })
+      .formatToParts()
+      .map((part) => part.type);
+    return parts.indexOf("day") < parts.indexOf("month");
+  } catch {
+    return false;
+  }
+}
+
+/** Day/month order for a file's numeric dates. When the file doesn't prove it,
+ *  the workspace's date format decides, then its region if the format starts
+ *  with the year, and month first if it has neither. */
+export function detectDateOrder(
+  values: string[],
+  workspaceFormat?: string,
+  region?: string,
+): DateOrder {
+  const proven = provenDateOrder(values);
+  if (proven) return proven;
+  const first = workspaceFormat?.trim()[0]?.toUpperCase();
+  if (first === "D") return "dmy";
+  if (first === "M") return "mdy";
+  return isDayFirst(region) ? "dmy" : "mdy";
+}
+
+/** The first date that can be read both ways when nothing in the file says which, and the day it was read as. */
+export interface DateRead {
+  text: string;
+  day: string;
+}
+
+export function firstUnprovenDate(values: string[], order: DateOrder): DateRead | null {
+  if (provenDateOrder(values)) return null;
+  for (const value of values) {
+    const day = parseDate(value, order);
+    const other = parseDate(value, order === "dmy" ? "mdy" : "dmy");
+    if (day && other && day !== other) return { text: value.trim(), day };
+  }
+  return null;
 }
