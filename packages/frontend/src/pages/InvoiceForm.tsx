@@ -552,8 +552,9 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
     unsavedRef.current = false;
     if (isUnchanged({ form, items }, savedRef.current)) return;
     if (Object.keys(validate(form, items)).length > 0) {
-      // Nothing is saved while a field is refused, so it doesn't say "Saved".
-      setSaveStatus((status) => (status === "saved" ? "idle" : status));
+      // Nothing is saved while a field is refused, so it doesn't say "Saved". The
+      // empty form from before the invoice was there says nothing about that.
+      if (loaded) setSaveStatus((status) => (status === "saved" ? "idle" : status));
       return;
     }
     unsavedRef.current = true;
@@ -561,7 +562,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
       if (unsavedRef.current && !isTypingNumber()) autosave();
     }, 1500);
     return () => clearTimeout(timer);
-  }, [form, items, validate, autosave]);
+  }, [form, items, loaded, validate, autosave]);
 
   const { question, letGo } = useLeaveForm({
     form,
