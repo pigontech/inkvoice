@@ -27,36 +27,36 @@ export function columnDecimal(numbers: string[]): DecimalSign | null {
 /** Without the currency, whose dot would count as one of the number: "Fr. 12.50", "12.50 Rs.". */
 const withoutWords = (text: string) => text.replace(/\p{L}+\.?/gu, "");
 
+/** One number and its currency. "12,50 / 14,00" and "12 per 100" are no amount, and neither is a whole sentence. */
+const isAmount = (cell: string) => cell.length <= 64 && /^\D*\d[\d.,\s'’]*\D*$/.test(cell);
+
+/** The minus behind the number: "12,50-", "12,50- EUR", "12,50 €-". The one of "12,-" is for no cents. */
+const MINUS_BEHIND = /\d\s*(\p{Sc}|\p{L}+)?\s*-$|\d-\s/u;
+
 /**
  * Money or a quantity as exported: "$1,234.50", "1.234,50 €", "(12.00)", "-5".
  * `decimal` reads what can be read both ways: "1.250" is 1250 with a comma.
  */
 export function parseAmount(raw: string | undefined, decimal: DecimalSign = "."): number | null {
-  if (raw === undefined) return null;
-  let s = raw.trim();
-  if (!s) return null;
-  let negative = false;
+  if (raw === undefined || !isAmount(raw)) return null;
+  // A spreadsheet may turn the minus into U+2212 or a dash.
+  let s = raw.trim().replace(/[\u2212\u2013]/g, "-");
+  let negative = MINUS_BEHIND.test(s);
   if (/^\(.*\)$/.test(s)) {
     negative = true;
     s = s.slice(1, -1);
   }
-  s = withoutWords(s)
-    .replace("−", "-")
-    .replace(/[^\d.,-]/g, "");
+  s = withoutWords(s).replace(/[^\d.,-]/g, "");
   if (s.startsWith("-")) {
     negative = !negative;
     s = s.slice(1);
   }
   s = s.replace(/-/g, "");
-  if (!/\d/.test(s)) return null;
   const sign = provenDecimal(s) ?? decimal;
   const n = Number(s.replaceAll(sign === "." ? "," : ".", "").replace(sign, "."));
   if (!Number.isFinite(n)) return null;
   return negative ? -n : n;
 }
-
-/** One number and its currency. "12 per 100" is no amount, and neither is a whole sentence. */
-const isAmount = (cell: string) => cell.length <= 64 && !/\d\D*\p{L}\D*\d/u.test(cell);
 
 const amountsDecimal = (column: string[]) =>
   columnDecimal(column.filter(isAmount).map(withoutWords));
@@ -79,10 +79,13 @@ export function amountReader(
   inFormat: DecimalSign = ".",
 ): (cell: string) => number | null {
   const decimal = amountsDecimal(column) ?? inFile ?? inFormat;
-  return (cell) => (isAmount(cell) ? parseAmount(cell, decimal) : null);
+  return (cell) => parseAmount(cell, decimal);
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** "05.12.2026", "5/12/26", "12/05/2026 1:00 PM" */
+const NUMERIC_DATE = /^(\d{1,2})([/.-])(\d{1,2})[/.-](\d{2}|\d{4})(?:,?\s+\d{1,2}:\d{2}.*)?$/;
 
 function iso(y: number, m: number, d: number): string | null {
   if (y < 100) y += 2000;
@@ -94,16 +97,19 @@ function iso(y: number, m: number, d: number): string | null {
 }
 
 /** A date as exported, to YYYY-MM-DD. Numeric day/month order comes from
- *  `order`; "2026-03-04", "2026-03-04T10:00:00Z" and "Mar 4, 2026" need none. */
+ *  `order`; "2026-03-04", "2026-03-04T10:00:00Z", "20260304", "Mar 4, 2026" and
+ *  "4-Mar-26" need none. */
 export function parseDate(raw: string | undefined, order: DateOrder): string | null {
   const s = (raw ?? "").trim();
   if (!s) return null;
   let m = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T ].*)?$/);
   if (m) return iso(+m[1], +m[2], +m[3]);
-  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
+  m = s.match(/^(19\d{2}|20\d{2}|2100)(\d{2})(\d{2})$/);
+  if (m) return iso(+m[1], +m[2], +m[3]);
+  m = s.match(NUMERIC_DATE);
   if (m) {
-    const [a, b] = [+m[1], +m[2]];
-    return order === "mdy" ? iso(+m[3], a, b) : iso(+m[3], b, a);
+    const [a, b] = [+m[1], +m[3]];
+    return order === "mdy" ? iso(+m[4], a, b) : iso(+m[4], b, a);
   }
   // "Mar 4, 2026", "4 Mar 2026", "March 4 2026"
   m = s.match(/^([A-Za-z]{3,})\.? (\d{1,2}),? (\d{4})$/);
@@ -111,7 +117,10 @@ export function parseDate(raw: string | undefined, order: DateOrder): string | n
     const mon = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase());
     return mon < 0 ? null : iso(+m[3], mon + 1, +m[2]);
   }
-  m = s.match(/^(\d{1,2}) ([A-Za-z]{3,})\.?,? (\d{4})$/);
+  // Excel writes "4-Mar-26".
+  m =
+    s.match(/^(\d{1,2}) ([A-Za-z]{3,})\.?,? (\d{4})$/) ??
+    s.match(/^(\d{1,2})-([A-Za-z]{3,})-(\d{2}|\d{4})$/);
   if (m) {
     const mon = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
     return mon < 0 ? null : iso(+m[3], mon + 1, +m[1]);
@@ -127,7 +136,7 @@ function provenDateOrder(values: string[]): DateOrder | null {
   let monthFirst = false;
   let dots = false;
   for (const v of values) {
-    const m = v.trim().match(/^(\d{1,2})([/.-])(\d{1,2})[/.-]\d{2,4}$/);
+    const m = v.trim().match(NUMERIC_DATE);
     if (!m) continue;
     if (+m[1] > 12) dayFirst = true;
     if (+m[3] > 12) monthFirst = true;

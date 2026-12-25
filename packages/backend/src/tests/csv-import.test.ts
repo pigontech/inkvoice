@@ -503,6 +503,69 @@ describe("reading the cells of a column", () => {
     expect(parseAmount("0,035")).toBe(0.035);
   });
 
+  test("one cell, one number", () => {
+    const cells: [string, number | null][] = [
+      ["12,50 / 14,00", null],
+      ["12,50/14,00", null],
+      ["12-13", null],
+      ["12 per 100", null],
+      ["1h30", null],
+      ["12,50-", -12.5],
+      ["1.234,56 -", -1234.56],
+      ["12,50- EUR", -12.5],
+      ["12,50 €-", -12.5],
+      ["\u201312,50", -12.5],
+      ["\u2013 12,50 €", -12.5],
+      ["\u221212,50", -12.5],
+      ["12,-", 12],
+      ["12,--", 12],
+      ["12,\u2013", 12],
+      ["CHF 12.\u2013", 12],
+      ["12,50 EUR - open", 12.5],
+      ["6-pack", 6],
+      ["1 234,50", 1234.5],
+      ["1\u202f234,50 €", 1234.5],
+      ["1’234.50", 1234.5],
+      ["1'234'567.50", 1234567.5],
+      ["(12,50 €)", -12.5],
+      ["19 %", 19],
+    ];
+    for (const [cell, amount] of cells) {
+      expect([cell, parseAmount(cell)]).toEqual([cell, amount]);
+      expect([cell, ...read(cell)]).toEqual([cell, amount]);
+    }
+    // Two numbers in a cell prove nothing about the others.
+    expect(read("12,50 / 14,00", "1.250")).toEqual([null, 1.25]);
+  });
+
+  test("one cell, one date", () => {
+    const cells: [string, string | null][] = [
+      ["05.12.2026 10:15", "2026-12-05"],
+      ["05.12.2026, 10:15:30", "2026-12-05"],
+      ["5/12/26 1:00 PM", "2026-12-05"],
+      ["05.12.2026 later", null],
+      ["5-Dec-26", "2026-12-05"],
+      ["05-Dec-2026", "2026-12-05"],
+      ["31-Nov-26", null],
+      ["5-Dez-26", null],
+      ["20261205", "2026-12-05"],
+      ["19000101", "1900-01-01"],
+      ["21001231", "2100-12-31"],
+      ["18991231", null],
+      ["21010101", null],
+      ["20261305", null],
+      ["202612055", null],
+    ];
+    for (const [cell, day] of cells) {
+      expect([cell, parseDate(cell, "dmy")]).toEqual([cell, day]);
+    }
+    // A date with a time counts for the order of the others.
+    expect(parseDate("12/05/2026 1:00 PM", "mdy")).toBe("2026-12-05");
+    expect(detectDateOrder(["12/05/2026 1:00 PM", "12/28/2026 9:30 AM"], "DD/MM/YYYY")).toBe("mdy");
+    expect(detectDateOrder(["05.12.2026 10:15"], "MM/DD/YYYY")).toBe("dmy");
+    expect(firstUnprovenDate(["12/05/2026 1:00 PM"], "mdy")?.day).toBe("2026-12-05");
+  });
+
   test("dates", () => {
     expect(parseDate("2026/12/28", "mdy")).toBe("2026-12-28");
     expect(parseDate("31.02.2026", "dmy")).toBeNull();
