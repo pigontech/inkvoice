@@ -65,6 +65,7 @@ import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
 import { useCustomFields } from "@/hooks/use-custom-fields";
 import { useOwnForm } from "@/hooks/use-own-form";
+import { useStillHere } from "@/hooks/use-still-here";
 import { useTranslation } from "@/i18n";
 import { isInvoiceFormEditable } from "@/lib/constants";
 import { type FieldValues, invalidFields, missingFields } from "@/lib/custom-fields";
@@ -96,6 +97,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
   const { id } = useParams();
   const isEdit = !!id && id !== "new";
   const navigate = useNavigate();
+  const isHere = useStillHere();
   const location = useLocation();
   const { t } = useTranslation();
   const can = useCan();
@@ -374,9 +376,8 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
     }
 
     setLoaded(false);
-    let left = false;
     api.getInvoice(id!).then((r) => {
-      if (left) return; // nobody is sent back from where they are by now
+      if (!isHere()) return;
       const inv = r.data;
       if (inv.deleted_at) {
         toast.error(tRef.current("common.error_in_trash"));
@@ -432,10 +433,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
       }
       setLoaded(true);
     }, setLoadError);
-    return () => {
-      left = true;
-    };
-  }, [id, isEdit, navigate, setItems, loadItems, suggestRate, prefill]);
+  }, [id, isEdit, isHere, navigate, setItems, loadItems, suggestRate, prefill]);
 
   // Details of the chosen customer: what the invoice inherits, credit and PEPPOL warnings.
   useEffect(() => {
@@ -516,7 +514,9 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
         setCreatedId(created.id);
         onCreated(created.id);
         markRowHighlight("invoice", created.id);
-        if (switchUrl) navigate(`/invoices/${created.id}/edit`, { replace: true });
+        if (switchUrl && isHere()) {
+          navigate(`/invoices/${created.id}/edit`, { replace: true });
+        }
         return created;
       });
       createRef.current = pending;
@@ -526,7 +526,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
         createRef.current = null;
       }
     },
-    [buildPayload, navigate, onCreated, form, items],
+    [buildPayload, isHere, navigate, onCreated, form, items],
   );
 
   // Whether the autosave still has something to save.

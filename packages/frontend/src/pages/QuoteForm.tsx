@@ -60,6 +60,7 @@ import { Switch } from "@/components/ui/switch";
 import { useCan } from "@/hooks/use-can";
 import { useCustomFields } from "@/hooks/use-custom-fields";
 import { useOwnForm } from "@/hooks/use-own-form";
+import { useStillHere } from "@/hooks/use-still-here";
 import { useTranslation } from "@/i18n";
 import { type FieldValues, invalidFields, missingFields } from "@/lib/custom-fields";
 import { addDaysIso, serverTime, todayIso } from "@/lib/date";
@@ -111,6 +112,7 @@ function QuoteForm({ startKind, onCreated }: Props) {
   const { id } = useParams();
   const isEdit = !!id;
   const navigate = useNavigate();
+  const isHere = useStillHere();
   const location = useLocation();
   const { t } = useTranslation();
   const words = useMemo(() => quoteWords(kind, t), [kind, t]);
@@ -376,11 +378,10 @@ function QuoteForm({ startKind, onCreated }: Props) {
     }
 
     setLoaded(false);
-    let left = false;
     api
       .getQuote(id!)
       .then((r) => {
-        if (left) return; // nobody is sent back from where they are by now
+        if (!isHere()) return;
         const q = r.data;
         if (q.deleted_at || q.status !== "draft") {
           toast.error(
@@ -423,14 +424,11 @@ function QuoteForm({ startKind, onCreated }: Props) {
         setLoaded(true);
       })
       .catch((err: unknown) => {
-        if (left) return;
+        if (!isHere()) return;
         toast.error(formatApiError(err, tRef.current));
         navigate("/quotes/all", { replace: true });
       });
-    return () => {
-      left = true;
-    };
-  }, [id, isEdit, startKind, navigate, setItems, loadItems, prefill]);
+  }, [id, isEdit, isHere, startKind, navigate, setItems, loadItems, prefill]);
 
   // Details of the chosen customer: what the quote inherits from it.
   useEffect(() => {
@@ -523,7 +521,9 @@ function QuoteForm({ startKind, onCreated }: Props) {
         setCreatedId(created.id);
         onCreated(created.id);
         markRowHighlight("quote", created.id);
-        if (switchUrl) navigate(quoteFormPath(kind, created.id), { replace: true });
+        if (switchUrl && isHere()) {
+          navigate(quoteFormPath(kind, created.id), { replace: true });
+        }
         return created;
       });
       createRef.current = pending;
@@ -533,7 +533,7 @@ function QuoteForm({ startKind, onCreated }: Props) {
         createRef.current = null;
       }
     },
-    [buildPayload, navigate, onCreated, kind, form, items],
+    [buildPayload, isHere, navigate, onCreated, kind, form, items],
   );
 
   // Whether the autosave still has something to save.

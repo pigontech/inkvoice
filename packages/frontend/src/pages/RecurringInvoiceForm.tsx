@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { usePlural } from "@/hooks/use-plural";
+import { useStillHere } from "@/hooks/use-still-here";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { savedRun, todayIso, upcomingRuns } from "@/lib/date";
@@ -40,6 +41,7 @@ export default function RecurringInvoiceFormPage() {
 
 function RecurringInvoiceForm() {
   const navigate = useNavigate();
+  const isHere = useStillHere();
   const { t } = useTranslation();
   const plural = usePlural();
   const numberLabel = useInvoiceNumberLabel();
@@ -158,11 +160,10 @@ function RecurringInvoiceForm() {
 
   useEffect(() => {
     if (!id) return;
-    let left = false;
     api
       .getRecurring(id)
       .then((r) => {
-        if (left) return;
+        if (!isHere()) return;
         const s = r.data;
         const loaded = {
           customerId: s.customer_id,
@@ -190,14 +191,11 @@ function RecurringInvoiceForm() {
           .catch(() => {});
       })
       .catch((err: unknown) => {
-        if (left) return; // nobody is sent back from where they are by now
+        if (!isHere()) return;
         toast.error(formatApiError(err, t));
         navigate("/recurring/all", { replace: true });
       });
-    return () => {
-      left = true;
-    };
-  }, [id, navigate, t, markSaved]);
+  }, [id, isHere, navigate, t, markSaved]);
 
   const upcoming = useMemo(
     () =>
