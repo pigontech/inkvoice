@@ -1,6 +1,7 @@
 // From the bytes of an uploaded file to the lines of a statement: which
 // characters, which format, and for a CSV which layout.
 
+import { decode, decodeFile } from "../../utils/decode-file";
 import { isCamt, parseCamt } from "./camt-parser";
 import { type CsvLayout, type CsvLook, lookAtCsv, readCsv } from "./csv-statement";
 import { isOfx, parseOfx } from "./ofx-parser";
@@ -15,28 +16,8 @@ import {
 export const TEXT_ENCODINGS = ["utf-8", "windows-1252", "windows-1254", "utf-16le"] as const;
 export type TextEncoding = (typeof TEXT_ENCODINGS)[number];
 
-const decode = (bytes: Uint8Array, encoding: TextEncoding) =>
-  new TextDecoder(encoding as ConstructorParameters<typeof TextDecoder>[0]).decode(bytes);
-
 /** Words above the bookings of a Turkish bank that read the same in both character sets. */
 const TURKISH = /\b(Tarih|Tutar|Bakiye|Dekont)\b/;
-
-/**
- * The characters of a file. A file in Windows-1254 (Turkish) is valid in 1252
- * and only has wrong letters, so `turkish` says which of the two to propose.
- */
-function decodeFile(bytes: Uint8Array, turkish: boolean): { text: string; encoding: TextEncoding } {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-    return { text: decode(bytes, "utf-16le"), encoding: "utf-16le" };
-  }
-  try {
-    return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), encoding: "utf-8" };
-  } catch {
-    const western = decode(bytes, "windows-1252");
-    if (!turkish && !TURKISH.test(western)) return { text: western, encoding: "windows-1252" };
-    return { text: decode(bytes, "windows-1254"), encoding: "windows-1254" };
-  }
-}
 
 export interface OpenedFile {
   format: StatementFormat;
@@ -65,7 +46,11 @@ export function openFile(
       "This is a ZIP archive or an Excel file. Unpack it, or save it as CSV",
     );
   }
-  const file = encoding ? { text: decode(bytes, encoding), encoding } : decodeFile(bytes, turkish);
+  const file = encoding
+    ? { text: decode(bytes, encoding), encoding }
+    : decodeFile(bytes, () =>
+        turkish || TURKISH.test(decode(bytes, "windows-1252")) ? "windows-1254" : "windows-1252",
+      );
   const { text } = file;
   if (isCamt(text)) return { format: "camt", ...file };
   if (isOfx(text)) return { format: "ofx", ...file };

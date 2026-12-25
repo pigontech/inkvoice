@@ -9,6 +9,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requireApiScope } from "../../middleware/api-token-scope";
 import { requirePermission } from "../../middleware/auth";
+import { readCsvUpload } from "../../services/csv-reader";
 import { parseCsv } from "../../utils/csv-parser";
 import { refuseUploadInDemo } from "../../utils/uploaded-file";
 import { registerBackendPlugin } from "../registry";
@@ -264,12 +265,14 @@ routes.post("/import/preview", async (c) => {
       400,
     );
   }
-  const parsed = parseCsv(await file.text());
+  const { text, csv } = await readCsvUpload(file);
+  const parsed = parseCsv(text);
   if (parsed.headers.length === 0) {
     return c.json({ success: false, error: "CSV has no header row" }, 400);
   }
   return c.json(
     ok({
+      csv,
       headers: parsed.headers,
       sample_rows: parsed.rows.slice(0, 5),
       total_rows: parsed.rows.length,

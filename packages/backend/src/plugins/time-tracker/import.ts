@@ -6,7 +6,7 @@
 // that are there already are skipped.
 
 import { getDb } from "../../database/connection";
-import { readDateOrder } from "../../services/csv-dates";
+import { readDateOrder } from "../../services/csv-reader";
 import { createCustomer } from "../../services/customer.service";
 import { newDocumentCurrency } from "../../services/exchange-rate.service";
 import { parseAmount, parseDate } from "../../services/invoice-import.service";

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { hasPermission, requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
+import { readCsvUpload } from "../services/csv-reader";
 import { fieldColumn, importableFields, withFieldColumns } from "../services/custom-field-csv";
 import { customFieldValues } from "../services/custom-fields.service";
 import * as customerService from "../services/customer.service";
@@ -322,7 +323,7 @@ customers.post("/import/preview", requirePermission("customers", "create"), asyn
   if (file.size > 5_000_000) {
     return c.json({ success: false, error: "CSV file too large (max 5MB)" }, 400);
   }
-  const text = await file.text();
+  const { text, csv } = await readCsvUpload(file);
   const parsed = parseCsv(text);
   if (parsed.headers.length === 0) {
     return c.json({ success: false, error: "CSV has no header row" }, 400);
@@ -331,6 +332,7 @@ customers.post("/import/preview", requirePermission("customers", "create"), asyn
   return c.json({
     success: true,
     data: {
+      csv,
       headers: parsed.headers,
       sample_rows: parsed.rows.slice(0, 5),
       total_rows: parsed.rows.length,

@@ -29,4 +29,4 @@ Products used on existing invoices cannot be deleted. Instead, deactivate them t
 
 ## CSV Import and Export
 
-**Import CSV** and **Export CSV** are on the Products page. Prices such as 1,234.56 and 1.234,56 are read. The preview lists every row it can't read, with the reason.
+**Import CSV** and **Export CSV** are on the Products page. The file can be in UTF-8, in UTF-16 or in what Excel on Windows saves in your country. Prices such as 1,234.56 and 1.234,56 are read. The preview lists every row it can't read, with the reason.

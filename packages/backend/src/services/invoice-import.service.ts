@@ -7,7 +7,7 @@ import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
 import { latestToday } from "../utils/date";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
-import { readDateOrder } from "./csv-dates";
+import { readDateOrder } from "./csv-reader";
 import { type FieldColumn, fieldReader, suggestFieldColumns } from "./custom-field-csv";
 import * as customerService from "./customer.service";
 import * as invoiceService from "./invoice.service";

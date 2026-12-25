@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "../database/connection";
 import { requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
+import { readCsvUpload } from "../services/csv-reader";
 import * as productService from "../services/product.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { cellAt, cellsOf, parseCsv } from "../utils/csv-parser";
@@ -77,7 +78,7 @@ products.post("/import/preview", requirePermission("products", "create"), async 
   if (file.size > 5_000_000) {
     return c.json({ success: false, error: "CSV file too large (max 5MB)" }, 400);
   }
-  const text = await file.text();
+  const { text, csv } = await readCsvUpload(file);
   const parsed = parseCsv(text);
   if (parsed.headers.length === 0) {
     return c.json({ success: false, error: "CSV has no header row" }, 400);
@@ -101,6 +102,7 @@ products.post("/import/preview", requirePermission("products", "create"), async 
   return c.json({
     success: true,
     data: {
+      csv,
       headers: parsed.headers,
       sample_rows: parsed.rows.slice(0, 5),
       total_rows: parsed.rows.length,

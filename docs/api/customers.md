@@ -140,7 +140,8 @@ POST /api/v1/customers/import
 ```
 
 The preview returns the headers, five sample rows and a `suggested_mapping`
-(column index to field). The import takes `{ csv, mapping, dry_run }`; run it
+(column index to field), and `csv` when the file is not in UTF-8: the text that was
+read, which is the one to import. The import takes `{ csv, mapping, dry_run }`; run it
 with `dry_run: true` first. `name` is required, or `first_name` and
 `last_name`. Rows with the same name become one customer when their contacts
 differ, and a customer that exists gets the fields it lacks. Nothing it has is

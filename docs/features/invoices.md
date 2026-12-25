@@ -527,4 +527,5 @@ How the import works:
 - **Totals are checked.** An invoice whose line items don't add up to the total in the file is not imported and is listed with both amounts. Credit notes (a negative total) are not imported, while a single negative line, such as a discount, is.
 - **Closed without the money.** When the file has a balance column and an invoice shows a balance of 0 but was not paid in full, what is open is [written off](#writing-off) as a bad debt. The preview lists those invoices.
 - **Partly paid without an amount.** When the file only says that an invoice is partly paid, it comes in as unpaid and the preview lists its number, so you can record the payment.
+- The file can be in UTF-8, in UTF-16 or in what Excel on Windows saves in your country.
 - Amounts may use either decimal separator (`1,234.50` or `1.234,50`). The file itself shows whether the day or the month comes first. When every date in it can be read both ways, such as `05/12/2026`, your date format decides, or your region if the format starts with the year. The preview says how such a date is read.

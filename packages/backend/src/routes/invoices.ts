@@ -12,6 +12,7 @@ import {
   runBackupImport,
 } from "../services/backup-import.service";
 import { cardFeeRefund } from "../services/card-fee.service";
+import { readCsvUpload } from "../services/csv-reader";
 import { fieldColumn, importableFields, withFieldColumns } from "../services/custom-field-csv";
 import { customFieldValues, missingFields } from "../services/custom-fields.service";
 import { disputeInvoice, endDispute } from "../services/dispute.service";
@@ -424,12 +425,15 @@ invoices.post("/import/preview", requirePermission("invoices", "create"), async 
   if (files.reduce((size, f) => size + f.size, 0) > 5_000_000) {
     return c.json({ success: false, error: "CSV file too large (max 5MB)" }, 400);
   }
-  let parsed = parseCsv(await files[0].text());
+  const { text, csv } = await readCsvUpload(files[0]);
+  let parsed = parseCsv(text);
   // Harvest exports its invoices and their line items as two files. They go on
   // as one, which the client sends back in the next step.
   let joined: { csv: string; lines_without_invoice: number } | undefined;
   if (files.length > 1) {
-    const both = files.length === 2 && joinHarvestFiles(parsed, parseCsv(await files[1].text()));
+    const both =
+      files.length === 2 &&
+      joinHarvestFiles(parsed, parseCsv((await readCsvUpload(files[1])).text));
     if (!both) {
       return c.json(
         {
@@ -448,6 +452,7 @@ invoices.post("/import/preview", requirePermission("invoices", "create"), async 
   return c.json({
     success: true,
     data: {
+      csv,
       ...joined,
       headers: parsed.headers,
       sample_rows: parsed.rows.slice(0, 5),

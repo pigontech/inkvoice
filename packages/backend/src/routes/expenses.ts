@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
 import { logActivity } from "../services/activity.service";
-import { readDateOrder } from "../services/csv-dates";
+import { readCsvUpload, readDateOrder } from "../services/csv-reader";
 import * as expenseService from "../services/expense.service";
 import { DISTANCE_UNITS } from "../types/expense";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
@@ -109,7 +109,7 @@ expenses.post("/import/preview", requirePermission("expenses", "create"), async 
   if (file.size > 5_000_000) {
     return c.json({ success: false, error: "CSV file too large (max 5MB)" }, 400);
   }
-  const text = await file.text();
+  const { text, csv } = await readCsvUpload(file);
   const parsed = parseCsv(text);
   if (parsed.headers.length === 0) {
     return c.json({ success: false, error: "CSV has no header row" }, 400);
@@ -135,6 +135,7 @@ expenses.post("/import/preview", requirePermission("expenses", "create"), async 
   return c.json({
     success: true,
     data: {
+      csv,
       headers: parsed.headers,
       sample_rows: parsed.rows.slice(0, 5),
       total_rows: parsed.rows.length,
