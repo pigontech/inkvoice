@@ -207,4 +207,6 @@ docker compose up -d
 
 Without Docker, stop the app, run `git pull`, `bun install` and `bun run build` in the Inkvoice folder, and start it again with `bun run start`. You need Bun 1.4.4 or newer: `bun --version` shows yours, and `bun upgrade` brings the newest.
 
+What changes with 0.9.0 is in [Update to 0.9.0](/guide/update-to-0-9-0).
+
 Database migrations run automatically on startup. Before they change the database, the app puts a copy of it into the data folder, `invoice.db.backup-<date>-schema-<number>`, and keeps the last five. The copy needs as much free space as the database. If an update goes wrong and you have no backup of your own, stop the app, move `invoice.db`, `invoice.db-wal` and `invoice.db-shm` out of the data folder, copy that file there as `invoice.db`, and start the version you had before.

@@ -32,6 +32,7 @@ export default defineConfig({
           { text: "Getting Started", link: "/guide/getting-started" },
           { text: "Configuration", link: "/guide/configuration" },
           { text: "Deployment", link: "/guide/deployment" },
+          { text: "Update to 0.9.0", link: "/guide/update-to-0-9-0" },
           { text: "Mobile App", link: "/guide/mobile-app" },
           { text: "LDAP and SAML Sign-in", link: "/guide/sso-ldap-saml" },
           { text: "Moving from Cloud", link: "/guide/move-from-cloud" },
