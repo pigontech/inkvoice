@@ -8,6 +8,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { foldSearch, searchScore } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 
 export interface SearchOption {
@@ -44,27 +45,6 @@ interface SearchSelectProps {
 
 const NONE = "\u0000none";
 
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase();
-
-/**
- * How well an option answers the search: its code or name being it first
- * ("us" finds the United States before Uzbekistan), then starting with it,
- * then a word of its name, then any part. "lira" finds the lira and not every
- * name holding l, i, r and a.
- */
-function score(texts: string[], query: string): number {
-  const folded = texts.map(fold);
-  if (folded.includes(query)) return 4;
-  if (folded.some((text) => text.startsWith(query))) return 3;
-  if (folded.some((text) => text.split(/[\s-]+/).some((word) => word.startsWith(query)))) return 2;
-  if (folded.some((text) => text.includes(query))) return 1;
-  return 0;
-}
-
 /**
  * A dropdown for a long list, with a search box. The field looks like the
  * native selects (form-select), so both kinds sit side by side.
@@ -91,18 +71,18 @@ export function SearchSelect({
   // target, reopening after a pick left focus on the field.
   const inputRef = useRef<HTMLInputElement>(null);
   const selected = options.find((o) => o.value === value);
-  const query = fold(search.trim());
+  const query = foldSearch(search).trim();
 
   // Best matches first; the list's own order within each kind of match.
   const shown = useMemo(() => {
     if (!query) return options;
     return options
-      .map((o) => ({ o, s: score([o.value, o.label, ...(o.keywords ?? [])], query) }))
+      .map((o) => ({ o, s: searchScore([o.value, o.label, ...(o.keywords ?? [])], query) }))
       .filter(({ s }) => s > 0)
       .sort((a, b) => b.s - a.s)
       .map(({ o }) => o);
   }, [options, query]);
-  const showNone = !!noneLabel && (!query || score([noneLabel], query) > 0);
+  const showNone = !!noneLabel && (!query || searchScore([noneLabel], query) > 0);
   const text = selected
     ? (display?.(selected) ?? selected.label)
     : value || (noneLabel ?? placeholder);

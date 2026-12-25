@@ -35,6 +35,7 @@ import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { formatMileage, type Mileage, mileageAmount } from "@/lib/mileage";
 import { receiptFileProblem } from "@/lib/receipt-file";
+import { nameKey } from "@/lib/search-text";
 import { cn, formatCurrency, formatDate, round2 } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
@@ -465,9 +466,9 @@ export default function ExpenseForm({ onSave, onCreated, schedule = false }: Pro
 
   // Categories used before first, then the defaults not used yet.
   const categoryOptions = useMemo(() => {
-    const used = new Set(suggestions.categories.map((c) => c.toLocaleLowerCase()));
+    const used = new Set(suggestions.categories.map(nameKey));
     const defaults = DEFAULT_CATEGORIES.map((key) => t(`expenses.category_${key}`)).filter(
-      (name) => !used.has(name.toLocaleLowerCase()),
+      (name) => !used.has(nameKey(name)),
     );
     return [...suggestions.categories, ...defaults];
   }, [suggestions.categories, t]);

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n";
+import { matchesSearch, nameKey } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 
 interface TagInputProps {
@@ -45,8 +46,7 @@ export function TagInput({
   const add = (raw: string) => {
     const name = raw.trim().replace(/\s+/g, " ");
     if (!name) return;
-    const lower = name.toLowerCase();
-    if (value.some((v) => v.toLowerCase() === lower)) return;
+    if (value.some((v) => nameKey(v) === nameKey(name))) return;
     if (value.length >= max) return;
     onChange([...value, name]);
   };
@@ -56,10 +56,10 @@ export function TagInput({
     setDraft("");
   };
 
-  const match = draft.trim().toLowerCase();
-  const seen = new Set(value.map((v) => v.toLowerCase()));
+  const match = draft.trim();
+  const seen = new Set(value.map(nameKey));
   const filtered = match
-    ? suggestions.filter((s) => s.toLowerCase().includes(match) && !seen.has(s.toLowerCase()))
+    ? suggestions.filter((s) => matchesSearch(s, match) && !seen.has(nameKey(s)))
     : [];
 
   return (
@@ -74,7 +74,7 @@ export function TagInput({
         )}
       >
         {value.map((tag) => (
-          <Badge key={tag.toLowerCase()} variant="secondary" className="gap-1 pr-1">
+          <Badge key={nameKey(tag)} variant="secondary" className="gap-1 pr-1">
             {tag}
             {!disabled && (
               <button
@@ -83,7 +83,7 @@ export function TagInput({
                 className="rounded-full hover:text-foreground text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onChange(value.filter((v) => v.toLowerCase() !== tag.toLowerCase()));
+                  onChange(value.filter((v) => nameKey(v) !== nameKey(tag)));
                   inputRef.current?.focus();
                 }}
               >
@@ -124,7 +124,7 @@ export function TagInput({
           <div className="absolute left-0 right-0 top-1 z-20 rounded-md border bg-popover text-popover-foreground shadow-md">
             {filtered.slice(0, 8).map((s) => (
               <button
-                key={s.toLowerCase()}
+                key={nameKey(s)}
                 type="button"
                 className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent"
                 onMouseDown={(e) => {

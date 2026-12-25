@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/i18n";
+import { matchesSearch } from "@/lib/search-text";
 import { formatUnitPrice } from "@/lib/unit-price";
 import { cn } from "@/lib/utils";
 
@@ -19,11 +20,8 @@ export interface CatalogProduct {
 /** The most products one list request returns; the API caps pages at this size. */
 export const CATALOG_PAGE = 100;
 
-function matchesQuery(product: CatalogProduct, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return [product.name, product.sku, product.description].some((v) => v?.toLowerCase().includes(q));
-}
+const matchesQuery = (product: CatalogProduct, query: string) =>
+  [product.name, product.sku, product.description].some((text) => matchesSearch(text, query));
 
 interface ItemFieldProps {
   id?: string;
@@ -98,7 +96,7 @@ export function ItemField({
         if (details.reason !== "item-press") onChange(next);
       }}
       itemToStringValue={(p: CatalogProduct) => p.name}
-      filter={(p: CatalogProduct, query: string) => matchesQuery(p, query)}
+      filter={matchesQuery}
       limit={8}
       openOnInputClick={!value}
     >

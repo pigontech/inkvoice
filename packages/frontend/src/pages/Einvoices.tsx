@@ -36,6 +36,7 @@ import { useCan } from "@/hooks/use-can";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { matchesSearch } from "@/lib/search-text";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 type Status = "inbox" | "processed" | "archived";
@@ -139,13 +140,11 @@ export default function Einvoices() {
     }
   }
 
-  const query = search.trim().toLowerCase();
-  const matching = (items ?? []).filter(
-    (item) =>
-      !query ||
-      [item.document_number, item.supplier_name, item.supplier_vat_id, item.file_name].some(
-        (field) => field?.toLowerCase().includes(query),
-      ),
+  const query = search.trim();
+  const matching = (items ?? []).filter((item) =>
+    [item.document_number, item.supplier_name, item.supplier_vat_id, item.file_name].some((field) =>
+      matchesSearch(field, query),
+    ),
   );
   const inTab = (status: Status | "all") =>
     status === "all" ? matching : matching.filter((item) => item.status === status);

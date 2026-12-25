@@ -3,6 +3,7 @@
 // backend's merged payload (packages/backend/src/plugins/merge.ts and
 // catalog.service.ts), which is the shape of record.
 
+import { matchesSearch } from "@/lib/search-text";
 import { getPlugins } from "./registry";
 
 export type BlockedReason =
@@ -133,17 +134,12 @@ export function filterPlugins(
   entries: CatalogPluginEntry[],
   filters: PluginFilters,
 ): CatalogPluginEntry[] {
-  const q = filters.query.trim().toLowerCase();
   return entries.filter((p) => {
     if (filters.category !== "all" && p.category !== filters.category) return false;
     if (filters.status === "enabled" && !p.enabled) return false;
     if (filters.status === "disabled" && !(p.installed && !p.enabled)) return false;
     if (filters.status === "planned" && p.status !== "planned") return false;
-    if (q) {
-      const hay = `${p.name}\n${p.tagline}\n${p.category}\n${p.description}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
+    return matchesSearch(`${p.name}\n${p.tagline}\n${p.category}\n${p.description}`, filters.query);
   });
 }
 

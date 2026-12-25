@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslation } from "@/i18n";
+import { matchesSearch, nameKey } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 import { activeFilterButtonClass } from "./FilterChip";
 
@@ -26,19 +27,15 @@ export function TagsFilter({ value, onChange, options }: TagsFilterProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
 
-  const picked = new Set(value.map((v) => v.toLowerCase()));
+  const picked = new Set(value.map(nameKey));
   // A picked tag that is no longer in use (or came from a saved link) still
   // shows, so it can be unticked.
-  const all = [
-    ...options,
-    ...value.filter((v) => !options.some((o) => o.toLowerCase() === v.toLowerCase())),
-  ];
-  const match = query.trim().toLowerCase();
-  const shown = match ? all.filter((name) => name.toLowerCase().includes(match)) : all;
+  const all = [...options, ...value.filter((v) => !options.some((o) => nameKey(o) === nameKey(v)))];
+  const shown = all.filter((name) => matchesSearch(name, query));
 
   const toggle = (name: string) => {
-    const lower = name.toLowerCase();
-    onChange(picked.has(lower) ? value.filter((v) => v.toLowerCase() !== lower) : [...value, name]);
+    const key = nameKey(name);
+    onChange(picked.has(key) ? value.filter((v) => nameKey(v) !== key) : [...value, name]);
   };
 
   return (
@@ -85,10 +82,10 @@ export function TagsFilter({ value, onChange, options }: TagsFilterProps) {
           <fieldset className="flex max-h-64 flex-col overflow-y-auto">
             <legend className="sr-only">{t("tags.filter_placeholder")}</legend>
             {shown.map((name) => {
-              const on = picked.has(name.toLowerCase());
+              const on = picked.has(nameKey(name));
               return (
                 <button
-                  key={name.toLowerCase()}
+                  key={nameKey(name)}
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggle(name)}

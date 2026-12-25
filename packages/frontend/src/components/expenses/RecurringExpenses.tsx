@@ -14,6 +14,7 @@ import { useCan } from "@/hooks/use-can";
 import { useFrequencyLabel } from "@/hooks/use-frequency-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { matchesSearch } from "@/lib/search-text";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 interface Props {
@@ -53,10 +54,10 @@ export function RecurringExpenses({ schedules, onChanged }: Props) {
     }
   };
 
-  const query = search.trim().toLowerCase();
+  const query = search.trim();
   const shown = (schedules ?? []).filter((s) =>
     [s.vendor, s.category, s.description, s.customer_name].some((text) =>
-      (text ?? "").toLowerCase().includes(query),
+      matchesSearch(text, query),
     ),
   );
   const statusBadge = (s: RecurringExpense) => (

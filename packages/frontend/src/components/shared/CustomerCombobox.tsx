@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useCan } from "@/hooks/use-can";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/i18n";
+import { foldSearch, matchesSearch } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 
 export interface CustomerOption {
@@ -146,13 +147,11 @@ export function CustomerCombobox({
     };
   }, [cut, query]);
 
-  const q = search.trim().toLowerCase();
+  const q = foldSearch(search).trim();
   const local = q
-    ? base.filter((c) =>
-        [c.name, c.email, c.extra_emails].some((text) => text?.toLowerCase().includes(q)),
-      )
+    ? base.filter((c) => [c.name, c.email, c.extra_emails].some((text) => matchesSearch(text, q)))
     : base;
-  const remote = cut && found && found.q.toLowerCase() === q ? found.items : null;
+  const remote = cut && found && foldSearch(found.q) === q ? found.items : null;
   const shown = remote ?? local;
   const searching = cut && !!q && !remote;
 

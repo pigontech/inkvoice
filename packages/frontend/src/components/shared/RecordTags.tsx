@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslation } from "@/i18n";
+import { nameKey, searchScore } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 
 interface RecordTagsProps {
@@ -40,20 +41,20 @@ export function RecordTags({
 
   if (!onChange && value.length === 0) return null;
 
-  const applied = new Set(value.map((v) => v.toLowerCase()));
+  const applied = new Set(value.map(nameKey));
   // Every tag in use, plus this record's own: one it just got may be in use nowhere else.
   const options = [
     ...suggestions,
-    ...value.filter((v) => !suggestions.some((s) => s.toLowerCase() === v.toLowerCase())),
+    ...value.filter((v) => !suggestions.some((s) => nameKey(s) === nameKey(v))),
   ];
   const name = query.trim().replace(/\s+/g, " ");
-  const isNew = !!name && !options.some((o) => o.toLowerCase() === name.toLowerCase());
+  const isNew = !!name && !options.some((o) => nameKey(o) === nameKey(name));
   const full = value.length >= max;
 
   const toggle = (tag: string) => {
     if (!onChange) return;
-    const lower = tag.toLowerCase();
-    if (applied.has(lower)) onChange(value.filter((v) => v.toLowerCase() !== lower));
+    const key = nameKey(tag);
+    if (applied.has(key)) onChange(value.filter((v) => nameKey(v) !== key));
     else if (!full) onChange([...value, tag]);
     setQuery("");
   };
@@ -70,7 +71,7 @@ export function RecordTags({
     >
       {value.map((tag) => (
         <li
-          key={tag.toLowerCase()}
+          key={nameKey(tag)}
           className={cn(
             "inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-border bg-card pl-2 text-xs font-medium text-foreground",
             onChange ? "pr-0.5" : "pr-2.5",
@@ -112,7 +113,7 @@ export function RecordTags({
               {t("tags.add")}
             </PopoverTrigger>
             <PopoverContent align="start" className="w-60 p-0">
-              <Command>
+              <Command filter={(tag, typed) => searchScore([tag], typed) / 4}>
                 <CommandInput
                   value={query}
                   onValueChange={setQuery}
@@ -125,10 +126,10 @@ export function RecordTags({
                   {options.length > 0 && (
                     <CommandGroup>
                       {options.map((tag) => {
-                        const on = applied.has(tag.toLowerCase());
+                        const on = applied.has(nameKey(tag));
                         return (
                           <CommandItem
-                            key={tag.toLowerCase()}
+                            key={nameKey(tag)}
                             value={tag}
                             data-checked={on}
                             disabled={full && !on}

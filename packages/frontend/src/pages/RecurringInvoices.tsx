@@ -25,6 +25,7 @@ import { useOneAtATime } from "@/hooks/use-one-at-a-time";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { matchesSearch } from "@/lib/search-text";
 import { cn, formatDate } from "@/lib/utils";
 
 const STATUS_TABS = [
@@ -120,14 +121,8 @@ export default function RecurringInvoices() {
     }
   };
 
-  const query = search.trim().toLowerCase();
-  const matching = (items ?? []).filter(
-    (item) =>
-      !query ||
-      String(item.customer_name ?? "")
-        .toLowerCase()
-        .includes(query),
-  );
+  const query = search.trim();
+  const matching = (items ?? []).filter((item) => matchesSearch(item.customer_name, query));
   const inTab = (status: string) =>
     status === "all" ? matching : matching.filter((item) => item.status === status);
   const shown = inTab(statusFilter);

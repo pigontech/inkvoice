@@ -295,7 +295,13 @@ function CreateTokenDialog({
               <div className="rounded-md border border-border divide-y divide-border">
                 {rows.map(({ key: r, label, capitalize }) => (
                   <div key={r} className="flex items-center justify-between px-3 py-2">
-                    <span className={capitalize ? "text-sm capitalize" : "text-sm"}>{label}</span>
+                    {/* The names are English: on a Turkish page "invoices" would read "İnvoices". */}
+                    <span
+                      lang={capitalize ? "en" : undefined}
+                      className={capitalize ? "text-sm capitalize" : "text-sm"}
+                    >
+                      {label}
+                    </span>
                     <div className="flex items-center gap-3">
                       {actions.map((a) => (
                         <label

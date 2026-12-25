@@ -1,11 +1,6 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Input } from "@/components/ui/input";
-
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase();
+import { matchesSearch, nameKey } from "@/lib/search-text";
 
 interface SuggestInputProps {
   value: string;
@@ -37,7 +32,7 @@ export function SuggestInput({
 }: SuggestInputProps) {
   const settle = () => {
     const typed = value.trim();
-    const known = suggestions.find((s) => s.toLocaleLowerCase() === typed.toLocaleLowerCase());
+    const known = suggestions.find((s) => nameKey(s) === nameKey(typed));
     const next = known ?? typed;
     if (next !== value) onValueChange(next);
     onBlur?.();
@@ -48,7 +43,7 @@ export function SuggestInput({
       items={suggestions}
       value={value}
       onValueChange={(next) => onValueChange(next)}
-      filter={(item: string, query: string) => fold(item).includes(fold(query.trim()))}
+      filter={matchesSearch}
       limit={8}
       openOnInputClick
     >
