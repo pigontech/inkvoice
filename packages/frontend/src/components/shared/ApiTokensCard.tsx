@@ -287,7 +287,7 @@ function CreateTokenDialog({
               />
               <span>
                 {t("api_tokens.full_access")}
-                <span className="text-muted-foreground"> — {t("api_tokens.full_access_hint")}</span>
+                <span className="text-muted-foreground"> · {t("api_tokens.full_access_hint")}</span>
               </span>
             </label>
 

@@ -419,7 +419,7 @@ publicRoutes.get("/invoices/:shareToken/preview", async (c) => {
       {
         success: false,
         error:
-          "This invoice could not be rendered. The template may be missing or invalid — please try again later.",
+          "This invoice could not be rendered. The template may be missing or invalid. Please try again later.",
       },
       503,
     );
@@ -576,7 +576,7 @@ publicRoutes.get("/quotes/:shareToken/preview", async (c) => {
       {
         success: false,
         error:
-          "This quote could not be rendered. The template may be missing or invalid — please try again later.",
+          "This quote could not be rendered. The template may be missing or invalid. Please try again later.",
       },
       503,
     );

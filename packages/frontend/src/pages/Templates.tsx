@@ -605,11 +605,11 @@ const TEMPLATE_VARIABLES = [
     group: "Totals",
     vars: [
       { tag: "formatted_subtotal", desc: "Formatted subtotal" },
-      { tag: "has_discount", desc: "Boolean — true when discount > 0" },
+      { tag: "has_discount", desc: "Boolean, true when discount > 0" },
       { tag: "formatted_discount", desc: "Formatted discount amount" },
       {
         tag: "has_subtotal_after_discount",
-        desc: "Boolean — true when a document discount is present",
+        desc: "Boolean, true when a document discount is present",
       },
       {
         tag: "formatted_subtotal_after_discount",
@@ -644,7 +644,7 @@ const TEMPLATE_VARIABLES = [
   {
     group: "Payments",
     vars: [
-      { tag: "has_payments", desc: "Boolean — true when any payment has been recorded" },
+      { tag: "has_payments", desc: "Boolean, true when any payment has been recorded" },
       { tag: "formatted_amount_paid", desc: "Formatted total amount paid" },
       {
         tag: "has_credit_notes_applied",
@@ -681,7 +681,7 @@ const TEMPLATE_VARIABLES = [
       },
       {
         tag: "has_cash_discount_applied",
-        desc: "Boolean — the early-payment discount was already applied",
+        desc: "Boolean, the early-payment discount was already applied",
       },
       { tag: "formatted_cash_discount_applied", desc: "Formatted discount amount given up" },
     ],
@@ -690,13 +690,13 @@ const TEMPLATE_VARIABLES = [
     group: "QR Code (optional)",
     vars: [
       { tag: "qr", desc: "Truthy when QR codes are enabled and the document is published" },
-      { tag: "qr.image", desc: 'QR code as a data URI — use as <img src="...">' },
+      { tag: "qr.image", desc: 'QR code as a data URI, use as <img src="...">' },
       { tag: "qr.url", desc: "The public share URL the QR code points at" },
       {
         tag: "epc_qr",
         desc: "Truthy when the EPC/SEPA payment QR code is enabled and the invoice can be paid by transfer",
       },
-      { tag: "epc_qr.image", desc: 'EPC payment QR code as a data URI — use as <img src="...">' },
+      { tag: "epc_qr.image", desc: 'EPC payment QR code as a data URI, use as <img src="...">' },
     ],
   },
   {
@@ -1155,24 +1155,24 @@ function TemplateEditor({
                     <h3 className="font-semibold mb-2">{t("templates.mustache_syntax")}</h3>
                     <div className="space-y-2 text-xs text-muted-foreground">
                       <p>
-                        <code className="bg-muted px-1.5 py-0.5 rounded">{"{{variable}}"}</code> —{" "}
+                        <code className="bg-muted px-1.5 py-0.5 rounded">{"{{variable}}"}</code> ·{" "}
                         {t("templates.syntax_output")}
                       </p>
                       <p>
-                        <code className="bg-muted px-1.5 py-0.5 rounded">{"{{{variable}}}"}</code> —{" "}
+                        <code className="bg-muted px-1.5 py-0.5 rounded">{"{{{variable}}}"}</code> ·{" "}
                         {t("templates.syntax_unescaped")}
                       </p>
                       <p>
                         <code className="bg-muted px-1.5 py-0.5 rounded">
                           {"{{#section}}...{{/section}}"}
                         </code>{" "}
-                        — {t("templates.syntax_section")}
+                        · {t("templates.syntax_section")}
                       </p>
                       <p>
                         <code className="bg-muted px-1.5 py-0.5 rounded">
                           {"{{^section}}...{{/section}}"}
                         </code>{" "}
-                        — {t("templates.syntax_inverted")}
+                        · {t("templates.syntax_inverted")}
                       </p>
                     </div>
                   </div>

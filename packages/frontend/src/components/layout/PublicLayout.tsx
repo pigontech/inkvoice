@@ -31,7 +31,7 @@ export function PublicLayout() {
 
   useEffect(() => {
     const previous = document.title;
-    document.title = `${docLabel} — Inkvoice`;
+    document.title = `${docLabel} · Inkvoice`;
     return () => {
       document.title = previous;
     };
