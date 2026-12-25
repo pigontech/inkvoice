@@ -173,9 +173,9 @@ function buildQuoteFilters(params: QuoteFilterParams): {
   const pattern = searchPattern(params.search);
   if (pattern) {
     // Match the customer name too, so searching "Acme" surfaces Acme's
-    // quotes. Queries using this filter must LEFT JOIN customers c.
+    // quotes. Each name is looked at once, not again for every quote.
     conditions.push(
-      `(${foundIn("q.quote_number")} OR ${foundIn("c.name")} OR ${fieldMatches("q.custom_values")}
+      `(${foundIn("q.quote_number")} OR q.customer_id IN (SELECT id FROM customers WHERE ${foundIn("name")}) OR ${fieldMatches("q.custom_values")}
         OR q.id IN (SELECT l.quote_id FROM quote_items l
                     WHERE l.custom_values IS NOT NULL AND ${fieldMatches("l.custom_values")}))`,
     );
@@ -249,10 +249,7 @@ export function countQuotes(
     tags: params.tags,
   });
   const rows = db
-    .query(
-      `SELECT q.status, COUNT(*) as count FROM quotes q
-     LEFT JOIN customers c ON q.customer_id = c.id ${where} GROUP BY q.status`,
-    )
+    .query(`SELECT q.status, COUNT(*) as count FROM quotes q ${where} GROUP BY q.status`)
     .all(...queryParams) as { status: string; count: number }[];
   const by_status = Object.fromEntries(QUOTE_STATUSES.map((s) => [s, 0])) as Record<
     QuoteStatus,
@@ -284,10 +281,7 @@ export function listQuotes(
   const { where, queryParams } = buildQuoteFilters(params);
 
   const countRow = db
-    .query(
-      `SELECT COUNT(*) as count FROM quotes q
-     LEFT JOIN customers c ON q.customer_id = c.id ${where}`,
-    )
+    .query(`SELECT COUNT(*) as count FROM quotes q ${where}`)
     .get(...queryParams) as { count: number };
 
   const items = db

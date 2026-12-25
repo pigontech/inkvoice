@@ -189,9 +189,9 @@ function buildInvoiceFilters(params: InvoiceFilterParams): {
   const pattern = searchPattern(params.search);
   if (pattern) {
     // Match the customer name too, so searching "Acme" surfaces Acme's
-    // invoices. Queries using this filter must LEFT JOIN customers c.
+    // invoices. Each name is looked at once, not again for every invoice.
     conditions.push(
-      `(${foundIn("i.invoice_number")} OR ${foundIn("c.name")} OR ${fieldMatches("i.custom_values")}
+      `(${foundIn("i.invoice_number")} OR i.customer_id IN (SELECT id FROM customers WHERE ${foundIn("name")}) OR ${fieldMatches("i.custom_values")}
         OR i.id IN (SELECT l.invoice_id FROM invoice_items l
                     WHERE l.custom_values IS NOT NULL AND ${fieldMatches("l.custom_values")}))`,
     );
@@ -325,10 +325,7 @@ export function countInvoices(
     disputed: params.disputed,
   });
   const rows = db
-    .query(
-      `SELECT i.status, COUNT(*) as count FROM invoices i
-     LEFT JOIN customers c ON i.customer_id = c.id ${where} GROUP BY i.status`,
-    )
+    .query(`SELECT i.status, COUNT(*) as count FROM invoices i ${where} GROUP BY i.status`)
     .all(...queryParams) as { status: string; count: number }[];
   const by_status = Object.fromEntries(INVOICE_STATUSES.map((s) => [s, 0])) as Record<
     InvoiceStatus,
@@ -411,10 +408,7 @@ export function listInvoices(params: InvoiceListParams): PaginatedResponse<Invoi
   const { where, queryParams } = buildInvoiceFilters(params);
 
   const countRow = db
-    .query(
-      `SELECT COUNT(*) as count FROM invoices i
-     LEFT JOIN customers c ON i.customer_id = c.id ${where}`,
-    )
+    .query(`SELECT COUNT(*) as count FROM invoices i ${where}`)
     .get(...queryParams) as { count: number };
 
   const items = db

@@ -26,10 +26,9 @@ const TYPED_AS: Record<string, string> = {
 /** Small letters without marks, and one kind of apostrophe, hyphen and space. */
 export const foldSearch = (text: string) =>
   text
-    .normalize("NFD")
+    // Only Latin, Greek and Cyrillic: a column keeps every other letter the way it was stored.
+    .replace(/[\u00c0-\u052f\u1e00-\u1fff]/g, (letter) => letter.normalize("NFD"))
     .replace(MARKS, "")
-    // Korean and Japanese letters go back together.
-    .normalize("NFC")
     .toLowerCase()
     .replace(/[ßœæıłđðøħŧς]/g, (letter) => TYPED_AS[letter])
     .replace(/[\u2018\u2019\u02bc]/g, "'")
@@ -80,12 +79,15 @@ function ranges(letters: Iterable<string>): string {
     .join("");
 }
 
-const CLASSES = new Map(
-  [...SAME].map(([letter, others]) => [letter, `[${letter}${ranges(others)}]`]),
-);
-for (const sign of "*?[") CLASSES.set(sign, `[${sign}]`);
-
 const REWRITTEN_CLASS = `[${[...REWRITTEN.keys()].filter((letter) => REWRITTEN.get(letter)).join("")}\u0300-\u036f]`;
+
+/** The GLOB class for one letter: every way to write it, its capital, and itself as it was typed. */
+function classOf(folded: string, typed: string): string {
+  const ways = [...(SAME.get(folded) ?? []), folded.toUpperCase(), typed];
+  const others = new Set(ways.filter((way) => way !== folded && [...way].length === 1));
+  if (others.size > 0) return `[${folded}${ranges(others)}]`;
+  return "*?[".includes(folded) ? `[${folded}]` : folded;
+}
 
 /** SQLite refuses a pattern of more than 50,000 bytes. */
 const MAX_LETTERS = 200;
@@ -93,15 +95,20 @@ const MAX_LETTERS = 200;
 /** The GLOB pattern for what was typed, or null when there is nothing to look for. */
 export function searchPattern(typed: string | undefined): string | null {
   // SQLite reads a text only as far as a NUL.
-  const plain = foldSearch((typed ?? "").replaceAll("\0", "")).trim();
-  const letters = [...plain].slice(0, MAX_LETTERS);
-  if (letters.length === 0) return null;
-  return `*${letters.map((letter) => CLASSES.get(letter) ?? letter).join("")}*`;
+  const letters = [...(typed ?? "").replaceAll("\0", "").trim()].flatMap((letter) => {
+    const folded = [...foldSearch(letter)];
+    // A mark on its own: the column loses those that a letter in the ranges can have, and keeps the others.
+    if (folded.length === 0) return REWRITTEN.has(letter) ? [] : [letter];
+    return folded.map((one) => classOf(one, folded.length === 1 ? letter : one));
+  });
+  return letters.length > 0 ? `*${letters.slice(0, MAX_LETTERS).join("")}*` : null;
 }
 
 /** SQL that is true when this column holds what its parameter, a pattern from above, looks for. */
 export function foundIn(column: string): string {
   let plain = column;
   for (const [from, to] of REWRITTEN) plain = `replace(${plain}, '${from}', '${to}')`;
-  return `CASE WHEN ${column} GLOB '*${REWRITTEN_CLASS}*' THEN ${plain} ELSE ${column} END GLOB ?`;
+  // Most texts are plain ASCII, one byte for each letter: nothing to rewrite there.
+  return `CASE WHEN length(${column}) = length(CAST(${column} AS BLOB)) THEN ${column}
+    WHEN ${column} GLOB '*${REWRITTEN_CLASS}*' THEN ${plain} ELSE ${column} END GLOB ?`;
 }
