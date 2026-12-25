@@ -435,6 +435,8 @@ export function emailDocument(opts: EmailDocumentOptions): string {
     ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${C.ground};">${esc(opts.preheader)}${PREHEADER_FILL}</div>`
     : "";
   const footer = `${(opts.footer ?? []).join("")}${EMAIL_FOOTER_SLOT}`;
+  // Webmail takes <html> and <body> away. Without a language of its own the text gets the one of
+  // the mailbox, and an "INVOICE" in small capitals is "İNVOİCE" in a Turkish one.
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="ltr">
 <head>
@@ -448,7 +450,7 @@ export function emailDocument(opts: EmailDocumentOptions): string {
 <!--[if mso]><style>body,table,td,th,p,a,span,h1,strong{font-family:Arial,Helvetica,sans-serif!important;}</style><![endif]-->
 </head>
 <body class="ik-bg" style="margin:0;padding:0;width:100%;background-color:${C.ground};-webkit-text-size-adjust:100%;">
-${preheader}<table role="presentation" class="ik-bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:${C.ground};"><tr><td class="ik-wrap" align="center" style="padding:28px 16px 32px;">
+${preheader}<table lang="${lang}" dir="ltr" role="presentation" class="ik-bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:${C.ground};"><tr><td class="ik-wrap" align="center" style="padding:28px 16px 32px;">
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;margin:0 auto;border-collapse:collapse;">
 <tr><td style="padding:0 4px 16px;text-align:left;">${opts.header}</td></tr>

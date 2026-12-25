@@ -226,7 +226,10 @@ describe("the email layout", () => {
       public_url: null,
       locale: "de-DE",
     });
-    expect(mail.html).toContain('<html lang="de"');
+    // Webmail keeps only what is inside of <body>.
+    for (const tag of ["html", "table"]) {
+      expect(mail.html).toContain(`<${tag} lang="de" dir="ltr"`);
+    }
     expect(mail.html).toContain("Offener Betrag");
     expect(mail.html).toContain("Fällig am");
     expect(mail.html).not.toContain("Rechnung ansehen");
