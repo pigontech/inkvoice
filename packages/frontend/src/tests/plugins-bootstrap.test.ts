@@ -30,6 +30,13 @@ describe("oss plugin bootstrap", () => {
     ).toBe(true);
   });
 
+  test("offers the bank page only to those who may record payments", () => {
+    expect(getNavItems().find((n) => n.to === "/bank-import")?.needs).toEqual([
+      "invoices",
+      "update",
+    ]);
+  });
+
   test("registers the time-tracker plugin metadata", () => {
     expect(getPlugins().some((p) => p.id === "time-tracker")).toBe(true);
   });

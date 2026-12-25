@@ -11,6 +11,7 @@
 // show.
 
 import type { ComponentType } from "react";
+import type { Action, Resource } from "@/hooks/use-can";
 
 export interface NavItem {
   /** Router path, e.g. "/time-tracking". Also used as the dedupe key. */
@@ -26,6 +27,8 @@ export interface NavItem {
   section?: string;
   /** Only render for admins. */
   adminOnly?: boolean;
+  /** Only render for those who may do this. */
+  needs?: [Resource, Action];
   /** When set, the nav gate hides this item while the plugin is disabled. */
   pluginId?: string;
 }

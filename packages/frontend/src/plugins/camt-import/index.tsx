@@ -4,6 +4,7 @@
 // metadata for the admin Plugins tab.
 
 import { Landmark } from "lucide-react";
+import type { Action, Resource } from "@/hooks/use-can";
 import { registerNavItem } from "@/nav-registry";
 import { registerRoute } from "@/route-registry";
 import { PluginGuard } from "../PluginGuard";
@@ -12,11 +13,13 @@ import BankPage from "./BankPage";
 import "./i18n";
 
 const PLUGIN_ID = "camt-import";
+/** The server answers nobody else here, not even with the list. */
+const NEEDS: [Resource, Action] = ["invoices", "update"];
 
 registerRoute({
   path: "/bank-import",
   element: (
-    <PluginGuard pluginId={PLUGIN_ID}>
+    <PluginGuard pluginId={PLUGIN_ID} needs={NEEDS}>
       <BankPage />
     </PluginGuard>
   ),
@@ -29,6 +32,7 @@ registerNavItem({
   icon: Landmark,
   section: "nav.plugins",
   pluginId: PLUGIN_ID,
+  needs: NEEDS,
 });
 
 registerPlugin({

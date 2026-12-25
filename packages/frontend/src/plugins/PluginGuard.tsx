@@ -1,14 +1,25 @@
 // Route wrapper that blocks a plugin's pages when the plugin is disabled for
-// the tenant. Plugin routes register their element wrapped in this guard.
+// the tenant, or when the user may not do what the page needs. Plugin routes
+// register their element wrapped in this guard.
 
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
+import { type Action, type Resource, useCan } from "@/hooks/use-can";
 import { useTranslation } from "@/i18n";
 import { usePluginsStore } from "./use-plugins.store";
 
-export function PluginGuard({ pluginId, children }: { pluginId: string; children: ReactNode }) {
+export function PluginGuard({
+  pluginId,
+  needs,
+  children,
+}: {
+  pluginId: string;
+  needs?: [Resource, Action];
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
+  const can = useCan();
   const loaded = usePluginsStore((s) => s.loaded);
   const enabled = usePluginsStore((s) => s.enabled);
   const ensureFetched = usePluginsStore((s) => s.ensureFetched);
@@ -26,7 +37,7 @@ export function PluginGuard({ pluginId, children }: { pluginId: string; children
     );
   }
 
-  if (!enabled.includes(pluginId)) return <Navigate to="/" replace />;
+  if (!enabled.includes(pluginId) || (needs && !can(...needs))) return <Navigate to="/" replace />;
 
   return <>{children}</>;
 }

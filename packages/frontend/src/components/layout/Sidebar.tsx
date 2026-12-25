@@ -268,6 +268,7 @@ export function Sidebar({ collapsed }: { collapsed?: boolean }) {
     getNavItems()
       .filter((item) => {
         if (item.adminOnly && !user?.is_admin) return false;
+        if (item.needs && !can(...item.needs)) return false;
         if (item.pluginId && !navGate(item.pluginId)) return false;
         return true;
       })
