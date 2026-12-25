@@ -13,7 +13,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -177,14 +177,16 @@ export default function TimeTrackingPage() {
     setProjects(await ttApi.listProjects(true));
   }, []);
 
+  // Another filter asks again before the answer is there; only the latest may land.
+  const entriesRequest = useRef(0);
   const loadEntries = useCallback(async () => {
-    setEntries(
-      await ttApi.listEntries({
-        project_id: filterProject === "all" ? undefined : filterProject,
-        user_id: isAdmin && userIdFilter !== "all" ? userIdFilter : undefined,
-        ...rangeBounds(range),
-      }),
-    );
+    const request = ++entriesRequest.current;
+    const found = await ttApi.listEntries({
+      project_id: filterProject === "all" ? undefined : filterProject,
+      user_id: isAdmin && userIdFilter !== "all" ? userIdFilter : undefined,
+      ...rangeBounds(range),
+    });
+    if (request === entriesRequest.current) setEntries(found);
   }, [filterProject, userIdFilter, isAdmin, range]);
 
   const loadSummary = useCallback(async () => {

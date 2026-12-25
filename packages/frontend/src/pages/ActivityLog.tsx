@@ -1,5 +1,5 @@
 import { History } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -54,20 +54,24 @@ export default function ActivityLog() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Another page or filter asks again before the answer is there; only the latest may land.
+  const listRequest = useRef(0);
   const fetchActivity = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setLoadError(null);
     try {
       const params: Record<string, string> = { page: String(page), limit: "50" };
       if (resourceFilter !== "all") params.resource_type = resourceFilter;
       const res = await api.listActivity(params);
+      if (request !== listRequest.current) return;
       setEntries(res.data.items);
       setTotal(res.data.total);
     } catch (e) {
+      if (request !== listRequest.current) return;
       setLoadError(formatApiError(e, t));
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   }, [page, resourceFilter, t]);
 
   useEffect(() => {

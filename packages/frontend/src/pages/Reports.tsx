@@ -1,5 +1,5 @@
 import { Download, ExternalLink } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -251,7 +251,10 @@ export default function Reports() {
     setDatev((prev) => ({ ...prev, [k]: v }));
   const [aeSalesAccount, setAeSalesAccount] = useState("200");
   const [aeExpenseAccount, setAeExpenseAccount] = useState("400");
-  const [data, setData] = useState<any>(null);
+  // The report that was read last. Each has a shape of its own, so only the one
+  // of this tab is shown: the Back button changes the tab without a click on it.
+  const [report, setReport] = useState<{ tab: ReportTab; data: any } | null>(null);
+  const data = report?.tab === tab ? report.data : null;
   // The currency whose invoices without a rate get one.
   const [rateFor, setRateFor] = useState("");
   const [rateOpen, setRateOpen] = useState(false);
@@ -282,55 +285,37 @@ export default function Reports() {
       : [];
   const flowTicks = niceTicks(Math.max(0, ...flowEnds), Math.min(0, ...flowEnds));
 
+  // Another tab or other days ask again before the answer is there; only the latest may land.
+  const reportRequest = useRef(0);
   const fetchReport = useCallback(async () => {
-    if (tab === "accounting-export") {
-      // Download-only tab: no JSON report to fetch.
-      setData(null);
-      setLoadError(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+    const request = ++reportRequest.current;
     setLoadError(null);
+    // A download-only tab has no report to read.
+    setLoading(tab !== "accounting-export");
+    if (tab === "accounting-export") return;
     try {
       const params: Record<string, string> = {};
       if (dateFrom) params.date_from = dateFrom;
       if (dateTo) params.date_to = dateTo;
-
-      if (tab === "tax-summary") {
-        const res = await api.getTaxSummary(params);
-        setData(res.data);
-      } else if (tab === "aging") {
-        const res = await api.getAgingReport();
-        setData(res.data);
-      } else if (tab === "written-off") {
-        const res = await api.getWrittenOff(params);
-        setData(res.data);
-      } else if (tab === "revenue-customer") {
-        const res = await api.getRevenueByCustomer(params);
-        setData(res.data);
-      } else if (tab === "revenue-product") {
-        const res = await api.getRevenueByProduct(params);
-        setData(res.data);
-      } else if (tab === "profit-loss") {
-        const res = await api.getProfitLoss(params);
-        setData(res.data);
-      } else if (tab === "expenses-category") {
-        const res = await api.getExpensesByCategory(params);
-        setData(res.data);
-      } else if (tab === "currency-breakdown") {
-        const res = await api.getCurrencyBreakdown(params);
-        setData(res.data);
-      } else if (tab === "cash-flow") {
-        const res = await api.getCashFlowForecast(monthsAhead);
-        setData(res.data);
-      }
+      const res = await {
+        "tax-summary": () => api.getTaxSummary(params),
+        aging: () => api.getAgingReport(),
+        "written-off": () => api.getWrittenOff(params),
+        "revenue-customer": () => api.getRevenueByCustomer(params),
+        "revenue-product": () => api.getRevenueByProduct(params),
+        "profit-loss": () => api.getProfitLoss(params),
+        "expenses-category": () => api.getExpensesByCategory(params),
+        "currency-breakdown": () => api.getCurrencyBreakdown(params),
+        "cash-flow": () => api.getCashFlowForecast(monthsAhead),
+      }[tab]();
+      if (request !== reportRequest.current) return;
+      setReport({ tab, data: res.data });
     } catch (e) {
+      if (request !== reportRequest.current) return;
       setLoadError(formatApiError(e, t));
-      setData(null);
-    } finally {
-      setLoading(false);
+      setReport(null);
     }
+    setLoading(false);
   }, [tab, dateFrom, dateTo, monthsAhead, t]);
 
   useEffect(() => {
@@ -420,13 +405,7 @@ export default function Reports() {
         </div>
       )}
 
-      <Tabs
-        value={tab}
-        onValueChange={(v) => {
-          navigate(`/reports/${v}`);
-          setData(null);
-        }}
-      >
+      <Tabs value={tab} onValueChange={(v) => navigate(`/reports/${v}`)}>
         <TabsList>
           <TabsTrigger value="tax-summary">{t("reports.tab_tax_summary")}</TabsTrigger>
           <TabsTrigger value="aging">{t("reports.tab_aging")}</TabsTrigger>
