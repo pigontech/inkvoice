@@ -5,7 +5,12 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { BUILTIN_TEMPLATES, readTemplateFile } from "../services/builtin-templates";
 import { createCustomer } from "../services/customer.service";
-import { createCreditNote, createInvoice, markSent } from "../services/invoice.service";
+import {
+  createCreditNote,
+  createInvoice,
+  markSent,
+  voidInvoice,
+} from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
 import { buildInvoiceContext, buildQuoteContext } from "../services/pdf.service";
 import { createQuote } from "../services/quote.service";
@@ -96,6 +101,12 @@ describe("epc_qr template context", () => {
   test("is absent once the invoice is fully paid", () => {
     const invoice = newInvoice();
     recordPayment(invoice.id, { amount: 500, payment_date: "2026-03-05" });
+    expect(buildInvoiceContext(invoice.id)?.epc_qr).toBeNull();
+  });
+
+  test("is absent on a voided invoice", () => {
+    const invoice = newInvoice();
+    expect(voidInvoice(invoice.id)?.status).toBe("voided");
     expect(buildInvoiceContext(invoice.id)?.epc_qr).toBeNull();
   });
 

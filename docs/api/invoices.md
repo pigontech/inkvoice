@@ -267,7 +267,8 @@ Returns the invoice with all line items, customer details, and payment history.
 
 `open_amount` is what is still open: the total less payments, the early-payment discount taken and
 issued credit notes and a small difference written off, never below zero. `total` and `amount_paid`
-do not change with a credit note. The public invoice has it too.
+do not change with a credit note. Drafts and voided invoices have one as well, although nobody owes
+them: look at `status` before you add amounts up. The public invoice has it too.
 
 `discount_offer` is the early-payment discount the invoice offers its customer, or `null`. The public
 invoice has it too:

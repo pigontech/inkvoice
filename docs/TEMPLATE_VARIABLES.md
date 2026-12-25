@@ -411,7 +411,7 @@ Only present when `pdf_qr_code_enabled` is on, the document is published (has a 
 
 ### Payment QR code
 
-A SEPA QR code (EPC, GiroCode) that fills in a transfer in the customer's banking app. Only present when **Add a scannable payment QR code to invoices** is on in Settings, your IBAN is filled in, the invoice is in euros and something on it is still open. A pro forma invoice has one for its whole total, until it was turned into an invoice.
+A SEPA QR code (EPC, GiroCode) that fills in a transfer in the customer's banking app. Only present when **Add a scannable payment QR code to invoices** is on in Settings, your IBAN is filled in, the invoice is in euros and not voided, and something on it is still open. A pro forma invoice has one for its whole total, until it was turned into an invoice.
 
 ```mustache
 {{#epc_qr}}

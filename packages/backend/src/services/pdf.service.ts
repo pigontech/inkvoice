@@ -645,11 +645,12 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     },
     watermark: buildWatermarkContext(settings, status),
     qr: buildQrContext(settings, invoice.share_token, "invoice"),
-    // It asks for what is open today, or it isn't there.
+    // It asks for what is open today, or it isn't there. Nobody pays a voided invoice.
     epc_qr: buildEpcQrContext(settings, {
       invoice_number: invoice.invoice_number,
       currency,
-      open_amount: invoice.open_amount === live.open_amount ? live.open_amount : 0,
+      open_amount:
+        live.status !== "voided" && invoice.open_amount === live.open_amount ? live.open_amount : 0,
     }),
     ...fields("document", values.document),
     customer: customer
