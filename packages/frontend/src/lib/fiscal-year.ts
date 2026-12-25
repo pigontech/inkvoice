@@ -1,3 +1,5 @@
+import { subYears } from "date-fns";
+
 /**
  * Compute the start of the fiscal year that contains `date`.
  * `startMonth` is 1-12 (January = 1). When startMonth is 1, this matches
@@ -22,9 +24,8 @@ export function endOfFiscalYear(date: Date, startMonth: number): Date {
  * though shifting by whole years preserves the FY offset automatically.
  */
 export function subFiscalYears(date: Date, _startMonth: number, n: number): Date {
-  const d = new Date(date);
-  d.setFullYear(d.getFullYear() - n);
-  return d;
+  // 29 February becomes 28 February, not 1 March, where the next one can start.
+  return subYears(date, n);
 }
 
 export function parseFiscalYearStartMonth(raw: string | undefined): number {

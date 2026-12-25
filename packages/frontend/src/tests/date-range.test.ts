@@ -48,6 +48,13 @@ describe("presetRange", () => {
   });
 });
 
+test("last year on 29 February is the year before, also when a year starts in March", () => {
+  expect(presetRange("last-year", 3, new Date(2028, 1, 29))).toEqual({
+    from: "2026-03-01",
+    to: "2027-02-28",
+  });
+});
+
 describe("week presets", () => {
   // November 15, 2026 is a Sunday: the last day of a Monday week, the first
   // of a Sunday one.
