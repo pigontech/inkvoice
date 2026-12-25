@@ -66,7 +66,8 @@ export function bestMatches<T>(items: T[], names: (item: T) => string[], typed: 
 
 /**
  * The same for two names whose only difference is their capitals, such as the
- * tags "ÖNCELİKLİ" and "Öncelikli": the small letter of "İ" has a dot of its
- * own. Marks count here, "Cote" and "Côte" are two names.
+ * tags "ÖNCELİKLİ" and "Öncelikli" or the customers "YILDIZ" and "Yıldız": the
+ * small letter of "İ" has a dot of its own, and "I" is the capital of "ı" too.
+ * Marks count here, "Cote" and "Côte" are two names.
  */
-export const nameKey = (name: string) => name.toLowerCase().replace(/i\u0307/g, "i");
+export const nameKey = (name: string) => name.toLowerCase().replace(/i\u0307|ı/g, "i");

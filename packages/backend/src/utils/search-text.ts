@@ -37,10 +37,11 @@ export const foldSearch = (text: string) =>
 
 /**
  * The same for two names whose only difference is their capitals, such as the
- * tags "ÖNCELİKLİ" and "Öncelikli": the small letter of "İ" has a dot of its
- * own. Marks count here, "Cote" and "Côte" are two names.
+ * tags "ÖNCELİKLİ" and "Öncelikli" or the customers "YILDIZ" and "Yıldız": the
+ * small letter of "İ" has a dot of its own, and "I" is the capital of "ı" too.
+ * Marks count here, "Cote" and "Côte" are two names.
  */
-export const nameKey = (name: string) => name.toLowerCase().replaceAll("i\u0307", "i");
+export const nameKey = (name: string) => name.toLowerCase().replace(/i\u0307|ı/g, "i");
 
 /** Latin, Greek and Cyrillic with their extensions, and the signs above. */
 const RANGES = [

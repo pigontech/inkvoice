@@ -76,6 +76,7 @@ describe("what is typed", () => {
 
   test("two names are one when only their capitals differ", () => {
     expect(nameKey("ÖNCELİKLİ")).toBe(nameKey("Öncelikli"));
+    expect(nameKey("YILDIZ")).toBe(nameKey("Yıldız"));
     expect(nameKey("Côte")).not.toBe(nameKey("Cote"));
     expect(foldSearch("Côte")).toBe(foldSearch("Cote"));
   });

@@ -94,7 +94,7 @@ export interface CustomerImportPlan {
   errors: { row: number; reason: string }[];
 }
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const same = (a: string, b: string) => nameKey(a.trim()) === nameKey(b.trim());
 
 /** Whether two records can be one customer: nothing they both say differs. */
 function agree(a: Fields, b: Fields, fields: readonly (keyof Texts)[]): boolean {

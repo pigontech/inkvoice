@@ -29,6 +29,12 @@ function normalize(names: string[]): string[] {
   return out;
 }
 
+/**
+ * An item's tags from A to Z. Older versions made two tags of "ÖNCELİKLİ" and
+ * "Öncelikli": on an item that has both, and in the list, the older one counts.
+ */
+const inOrder = (names: string[]) => normalize(names).sort(byName);
+
 /** Delete tag rows no longer referenced by any item (shared with setItemTags). */
 function pruneUnusedTags(): void {
   const db = getDb();
@@ -76,17 +82,14 @@ export function setItemTags(itemId: string, itemType: TagItemType, names: string
 
 export function getTagsForItem(itemId: string, itemType: TagItemType): string[] {
   const db = getDb();
-  return (
-    db
-      .query(
-        `SELECT t.name FROM tags t
-         JOIN item_tags it ON it.tag_id = t.id
-         WHERE it.item_id = ? AND it.item_type = ?`,
-      )
-      .all(itemId, itemType) as { name: string }[]
-  )
-    .map((r) => r.name)
-    .sort(byName);
+  const rows = db
+    .query(
+      `SELECT t.name FROM tags t
+       JOIN item_tags it ON it.tag_id = t.id
+       WHERE it.item_id = ? AND it.item_type = ? ORDER BY t.rowid`,
+    )
+    .all(itemId, itemType) as { name: string }[];
+  return inOrder(rows.map((r) => r.name));
 }
 
 /**
@@ -102,7 +105,7 @@ export function getTagsForItems(itemIds: string[], itemType: TagItemType): Map<s
     .query(
       `SELECT it.item_id, t.name FROM item_tags it
        JOIN tags t ON t.id = it.tag_id
-       WHERE it.item_type = ? AND it.item_id IN (${placeholders})`,
+       WHERE it.item_type = ? AND it.item_id IN (${placeholders}) ORDER BY t.rowid`,
     )
     .all(itemType, ...itemIds) as { item_id: string; name: string }[];
   for (const row of rows) {
@@ -110,7 +113,7 @@ export function getTagsForItems(itemIds: string[], itemType: TagItemType): Map<s
     if (arr) arr.push(row.name);
     else map.set(row.item_id, [row.name]);
   }
-  for (const names of map.values()) names.sort(byName);
+  for (const [id, names] of map) map.set(id, inOrder(names));
   return map;
 }
 
@@ -149,15 +152,22 @@ export function removeItemTags(itemId: string, itemType: TagItemType): void {
 
 /**
  * All tags ever used, with the number of tagged items. Primarily feeds the
- * tag filter suggestions and the tag input autocomplete.
+ * tag filter suggestions and the tag input autocomplete. Two that older versions
+ * made of one name are one here.
  */
 export function listTags(): { name: string; count: number }[] {
   const rows = getDb()
     .query(
       `SELECT t.name, COUNT(it.tag_id) AS count FROM tags t
        LEFT JOIN item_tags it ON it.tag_id = t.id
-       GROUP BY t.id`,
+       GROUP BY t.id ORDER BY t.rowid`,
     )
     .all() as { name: string; count: number }[];
-  return rows.sort((a, b) => byName(a.name, b.name));
+  const tags = new Map<string, { name: string; count: number }>();
+  for (const row of rows) {
+    const older = tags.get(nameKey(row.name));
+    if (older) older.count += row.count;
+    else tags.set(nameKey(row.name), row);
+  }
+  return [...tags.values()].sort((a, b) => byName(a.name, b.name));
 }

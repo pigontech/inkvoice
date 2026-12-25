@@ -657,16 +657,16 @@ describe("invoices that the other app closed without the money", () => {
       "N-2,ÇELİK A.Ş.,2026-03-10,,,sent,EUR,Work,1,100,200,0,200",
       "N-2,Çelik A.Ş.,2026-03-10,,,sent,EUR,More,1,100,200,0,200",
       "N-3,çelik a.ş.,2026-03-10,,,sent,EUR,Work,1,100,100,0,100",
-      // Two letters in Turkish, so two names.
+      // "I" is the capital of "ı" too.
       "N-4,Işık,2026-03-10,,,sent,EUR,Work,1,100,100,0,100",
       "N-5,IŞIK,2026-03-10,,,sent,EUR,Work,1,100,100,0,100",
     ].join("\n");
     const dry = await importCsv(csv, true);
-    expect(dry.body.data).toMatchObject({ would_create: 5, new_customers: 3, errors: [] });
+    expect(dry.body.data).toMatchObject({ would_create: 5, new_customers: 2, errors: [] });
     const { body } = await importCsv(csv, false);
-    expect(body.data).toMatchObject({ created: 5, customers_created: 3, errors: [] });
+    expect(body.data).toMatchObject({ created: 5, customers_created: 2, errors: [] });
     expect(invoiceByNumber("N-1")!.customer_id).toBe(oldest);
     expect(invoiceByNumber("N-3")!.customer_id).toBe(invoiceByNumber("N-2")!.customer_id);
-    expect(invoiceByNumber("N-5")!.customer_name).toBe("IŞIK");
+    expect(invoiceByNumber("N-5")!.customer_name).toBe("Işık");
   });
 });

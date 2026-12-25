@@ -63,6 +63,7 @@ test("only what holds the text is left, the best match first", () => {
 test("two tags are one when only their capitals differ", () => {
   expect(nameKey("ÖNCELİKLİ")).toBe(nameKey("Öncelikli"));
   expect(nameKey("İnşaat")).toBe(nameKey("inşaat"));
+  expect(nameKey("YILDIZ")).toBe(nameKey("Yıldız"));
   expect(nameKey("Côte")).not.toBe(nameKey("Cote"));
 });
 
