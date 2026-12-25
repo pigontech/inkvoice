@@ -335,6 +335,26 @@ describe("login limiter buckets", () => {
       401,
     );
   });
+
+  test("TRUST_PROXY=x-real-ip tells visitors apart behind a host with a hop of its own", async () => {
+    process.env.TRUST_PROXY = "x-real-ip";
+    resetEnvCache();
+    // As Railway sends it: the last hop is its own edge server, the same for everybody.
+    const visitor = (ip: string) => ({
+      "x-real-ip": ip,
+      "x-forwarded-for": `${ip}, 198.51.100.178`,
+    });
+    await exhaust("100.64.0.3", visitor("203.0.113.7"));
+    expect((await attempt("100.64.0.4", visitor("203.0.113.7"))).status).toBe(429);
+    expect((await attempt("100.64.0.3", visitor("203.0.113.8"))).status).toBe(401);
+  });
+
+  test("TRUST_PROXY=x-real-ip does not believe a client on a public address", async () => {
+    process.env.TRUST_PROXY = "x-real-ip";
+    resetEnvCache();
+    await exhaust("198.51.100.8", { "x-real-ip": "203.0.113.7" });
+    expect((await attempt("198.51.100.8", { "x-real-ip": "203.0.113.8" })).status).toBe(429);
+  });
 });
 
 describe("built-in fallbacks are for development and tests only", () => {

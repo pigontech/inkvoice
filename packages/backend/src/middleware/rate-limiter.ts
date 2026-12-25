@@ -48,11 +48,15 @@ function socketAddress(c: Context): string | null {
   }
 }
 
+function addressIn(header: string | undefined): string | null {
+  const address = header?.trim();
+  return address && isIP(address) ? address : null;
+}
+
 /** The hop the nearest proxy appended to X-Forwarded-For. Everything left of
  *  it arrived from the client and can say anything. */
 function lastForwardedHop(header: string | undefined): string | null {
-  const hop = header?.split(",").pop()?.trim();
-  return hop && isIP(hop) ? hop : null;
+  return addressIn(header?.split(",").pop());
 }
 
 /**
@@ -65,15 +69,17 @@ function lastForwardedHop(header: string | undefined): string | null {
 export function clientIp(c: Context): string {
   const peer = socketAddress(c);
   const mode = getEnv().TRUST_PROXY;
+  const fromLocalProxy = !!peer && isLocalNetworkAddress(peer);
 
+  let client: string | null = null;
   if (mode === "cloudflare") {
-    const cf = c.req.header("cf-connecting-ip")?.trim();
-    if (cf && isIP(cf)) return cf;
-  } else if (mode === "true" || (mode === "private" && peer && isLocalNetworkAddress(peer))) {
-    const hop = lastForwardedHop(c.req.header("x-forwarded-for"));
-    if (hop) return hop;
+    client = addressIn(c.req.header("cf-connecting-ip"));
+  } else if (mode === "x-real-ip" && fromLocalProxy) {
+    client = addressIn(c.req.header("x-real-ip"));
+  } else if (mode === "true" || (mode === "private" && fromLocalProxy)) {
+    client = lastForwardedHop(c.req.header("x-forwarded-for"));
   }
-  return peer ?? "unknown";
+  return client ?? peer ?? "unknown";
 }
 
 /**

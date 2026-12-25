@@ -50,7 +50,7 @@ runs.
 | `RATE_LIMIT_ENABLED` | `true` | Enable login rate limiting |
 | `RATE_LIMIT_MAX_ATTEMPTS` | `5` | Max failed login attempts before lockout |
 | `RATE_LIMIT_WINDOW` | `900` | Rate limit window in seconds (15 min) |
-| `TRUST_PROXY` | `private` | Which forwarding header decides a client's address for rate limits. `private`: `X-Forwarded-For`, only when the connection comes from a loopback or private-network address (a reverse proxy on the same host or Docker network), and only the hop that proxy appended. `true`: the same from any peer (a proxy on another public host). `false`: the socket address only. `cloudflare`: `CF-Connecting-IP`, for an origin that only Cloudflare can reach |
+| `TRUST_PROXY` | `private` | Which forwarding header decides a client's address for rate limits. `private`: `X-Forwarded-For`, only when the connection comes from a loopback or private-network address (a reverse proxy on the same host or Docker network), and only the hop that proxy appended. `true`: the same from any peer (a proxy on another public host). `false`: the socket address only. `cloudflare`: `CF-Connecting-IP`, for an origin that only Cloudflare can reach. `x-real-ip`: `X-Real-IP`, only from a loopback or private-network address, for a host such as Railway that sets it itself |
 | `PUBLIC_BASE_URL` | — | The public https address. E-mailed invoice, quote and portal links, payment return URLs and the SSO redirect use it; **Settings → Public URL** is the fallback. Without either, links follow the browser only when its address names the host the request was sent to. Password-reset and invite links take only this variable: without it, "Forgot password?" stays hidden and nobody can be invited by email |
 
 ### Two-factor authentication

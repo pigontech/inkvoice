@@ -51,6 +51,9 @@ export interface Env {
    * reverse proxy on the same host or Docker network. "true": X-Forwarded-For
    * from any peer. "false": never; the socket address only. "cloudflare":
    * CF-Connecting-IP, for an origin that only Cloudflare can reach.
+   * "x-real-ip": X-Real-IP, from a local peer as with "private", for a host
+   * such as Railway that sets it itself and adds a hop of its own to
+   * X-Forwarded-For.
    */
   TRUST_PROXY: TrustProxyMode;
   /**
@@ -62,9 +65,9 @@ export interface Env {
   PDF_RENDERER: PdfRendererKind;
 }
 
-export type TrustProxyMode = "private" | "true" | "false" | "cloudflare";
+export type TrustProxyMode = "private" | "true" | "false" | "cloudflare" | "x-real-ip";
 
-const TRUST_PROXY_MODES: TrustProxyMode[] = ["private", "true", "false", "cloudflare"];
+const TRUST_PROXY_MODES: TrustProxyMode[] = ["private", "true", "false", "cloudflare", "x-real-ip"];
 
 export type PdfRendererKind = "gotenberg" | "browserless";
 

@@ -36,7 +36,8 @@ services:
       # is on the same host.
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       # Whose X-Forwarded-For to believe for rate limits: "private" (a proxy
-      # on this host or Docker network), "true", "false" or "cloudflare".
+      # on this host or Docker network), "true", "false" or "cloudflare";
+      # "x-real-ip" believes X-Real-IP instead (Railway).
       TRUST_PROXY: ${TRUST_PROXY:-private}
       DEMO_MODE: ${DEMO_MODE:-false}
       DEMO_RESET_INTERVAL: ${DEMO_RESET_INTERVAL:-86400000}

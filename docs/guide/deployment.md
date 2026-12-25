@@ -117,7 +117,11 @@ Login rate limits use the address the proxy appends to `X-Forwarded-For`. That
 header is believed only from a proxy on a loopback or private address
 (`TRUST_PROXY=private`, the default). A proxy on another public host needs
 `TRUST_PROXY=true`; behind Cloudflare, with the origin closed to everyone else,
-use `TRUST_PROXY=cloudflare`. Set `PUBLIC_BASE_URL=https://invoices.example.com`
+use `TRUST_PROXY=cloudflare`. On Railway, use `TRUST_PROXY=x-real-ip`: Railway
+adds a server of its own to `X-Forwarded-For`, so without it a few wrong
+passwords of one visitor lock everybody out for 15 minutes. Elsewhere, use it
+only when the proxy sets `X-Real-IP` itself, as the one above does, or visitors
+can choose their own address. Set `PUBLIC_BASE_URL=https://invoices.example.com`
 too, so e-mailed and payment links point at the public address.
 
 With the bundled `docker-compose.yml`, port 3000 is published on every host
