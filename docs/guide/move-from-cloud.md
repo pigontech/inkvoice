@@ -1,57 +1,54 @@
 # Moving from Inkvoice Cloud to Self-Hosted
 
-Inkvoice Cloud runs the same app you can host yourself, so you can move your workspace to your own server at any time. You bring your customers, products and invoice history across with the CSV export and import that both versions have. This takes about 15 minutes for a typical workspace.
+Inkvoice Cloud runs the same app you can host yourself, so you can move your workspace to your own server at any time. An owner downloads one file in Cloud and restores it on the server. Everything in the workspace comes along: customers, products, invoices with their lines, payments and files, credit notes, quotes, recurring invoices, expenses and receipts, tracked time, templates and settings. This takes about 15 minutes.
 
 ## Before you start
 
-1. **Install Inkvoice** on your server and sign in. See [Getting Started](/guide/getting-started) and [Deployment](/guide/deployment).
-2. **Keep your Cloud workspace open** until the move is done. If you have already deleted it, you can still sign in and copy your data out for 30 days. The workspace is read-only during that time.
-3. **Download a full copy for your records.** In Cloud, open **Settings → Danger zone → Request export**. You get an email with a link to a ZIP file of every table as CSV and JSON, plus the e-invoice files you sent and received and your uploaded logo. The link works for 24 hours. This ZIP is your archive. The steps below use the smaller list exports, which the self-hosted import reads directly.
+1. **Install the newest version of Inkvoice** on your server. See [Getting Started](/guide/getting-started) and [Deployment](/guide/deployment). Set up your [mail server](/guide/configuration#email-smtp) too, because your server sends the emails from now on.
+2. **Know your password.** On your server you sign in with the email address and password you use in Cloud. If you sign in with Google, Microsoft or Apple, choose a password first: sign out of Cloud, click **Forgot password?** on the sign-in page and follow the link in the email.
+3. **Pick a quiet moment.** What you enter in Cloud after the download is not in the file.
 
-## 1. Company details and settings
+If you have already deleted your workspace, you can still sign in and download the file for 30 days.
 
-Settings are not imported, so set them up again in **Settings** on your server: company name, address and tax ID, logo, invoice numbering, tax rates, payment terms and email. If you want to copy exact values, you can find them in `settings.csv` in the ZIP.
+## 1. Download your workspace
 
-After you import your invoices (step 4), check **Next number** in the invoice numbering settings, so your numbering continues from your last Cloud invoice without a gap.
+In Cloud, open **Settings → Data** and click **Download SQLite**.
 
-## 2. Customers
+## 2. Restore it on your server
 
-1. In Cloud, open **Customers** and click **Export CSV**.
-2. On your server, open **Customers → Import CSV** and drop the file.
-3. Check the suggested column matches, then preview and import.
+1. Sign in with the admin account of your server. If the setup opens, click **Skip setup**.
+2. Open **Settings → Data**, click **Choose backup…** and pick the file.
+3. Click **Replace database**. The file replaces everything on your server, also the admin account. The old database [stays in the data folder](/guide/deployment#restore).
+4. Sign in with your email address and password from Cloud.
 
-## 3. Products
+If you read that the backup contains schema objects this app does not create, your server runs an older version than Cloud. [Update it](/guide/deployment#updating) and try again.
 
-1. In Cloud, open **Products** and click **Export CSV**.
-2. On your server, open **Products → Import CSV** and drop the file.
-3. Check the matches, then preview and import. Tax rates are not imported with products, so set each product's tax on your server afterwards if you use more than one rate.
+## 3. Delete the workspace in Cloud
 
-## 4. Invoice history
+Open a few invoices and reports on your server and compare them with Cloud. Then delete the workspace, in Cloud under **Settings → Danger zone**. Don't wait long: until then both create your recurring invoices, send reminders and give out the same invoice numbers.
 
-1. In Cloud, open **Invoices**, clear any filters and click **Export CSV**. The file has one row per invoice with its number, customer, status, dates and totals.
-2. On your server, open **Invoices → Import** and drop the file. Inkvoice recognises the columns.
-3. **Set the Subtotal column to "Skip".** The importer then takes the net amount from Total minus Tax, so invoices that had a discount add up correctly.
-4. Preview the import, check the list of rows it can't use, then import.
+For 30 days you can still sign in to the deleted workspace, read everything and take the deletion back. A paid plan doesn't renew. It ends with the billing period you paid for, or after the 30 days if that comes first.
 
-What you get: every invoice keeps its number, customer, dates, currency and status, with one line for its amount. Paid invoices get a payment for the full amount. Nothing is emailed, sent as an e-invoice or charged. For the details, see [Import from another app](/features/invoices#import-from-another-app).
+## 4. Set up what stays behind
 
-What stays in the archive only:
+The file has no keys or tokens in it, and no password but yours.
 
-- **Line items.** Each imported invoice has one line. The original lines are in `invoice_items.csv` in the ZIP.
-- **Partly paid invoices** come in as sent, with nothing paid. Record the payments you already received by hand. The amounts are in `payments.csv`.
-- **Credit notes** are not imported.
-- **Quotes, recurring invoices, expenses and time entries** are not imported. Create the recurring invoices you still need again on your server.
+- **Your team.** Everybody keeps their account and role, but needs a new password. They click **Forgot password?** on the sign-in page, which is there when your server has a mail server and [`PUBLIC_BASE_URL`](/guide/configuration#email-smtp), or you set one under **Users**.
+- **Online payments.** Connect Stripe or PayPal again. See [Online Payments](/features/payments).
+- **Links you sent.** Links to invoices and quotes stop working when you delete the workspace. Your server has a new one for each, so send it again where a customer still needs it. For the [client portal](/features/customers#client-portal), turn it off and on again on the customer's page, which makes a new link.
+- **API tokens and webhooks.** Create new tokens. Webhooks come along, but with new [signing secrets](/api/webhooks#checking-the-signature).
+- **Two-factor authentication.** Turn it on again under **My account**.
+- **The phone app.** Sign out and choose **Connect my own server**. See [Mobile App](/guide/mobile-app).
 
-## 5. Templates
+## With CSV files instead
 
-Built-in templates are the same on both. If you edited a template or made your own, open it in Cloud under **Templates**, copy its HTML, and paste it into a new template on your server. The HTML is also in `templates.csv` in the ZIP.
+Restoring replaces what is on your server. If it already has data you want to keep, or if you want to bring only a part, use the CSV files that both versions read and write.
 
-## 6. Payments and integrations
+- **Customers, products and expenses.** In Cloud, click **Export CSV** on the list. On your server, click **Import CSV** on the same list, drop the file, check the suggested columns, then preview and import. Products come without their tax. Expenses come in your own currency, without their tax, customer and receipt.
+- **Invoices.** Export the list in Cloud without any filter, and import it on your server under **Invoices → Import**. Inkvoice recognises the columns. Every invoice keeps its number, customer, dates, currency and status, with one line for its amount. Paid invoices get a payment for the full amount, partly paid ones come in as sent, with nothing paid, so record those payments by hand. Invoices you wrote off come in as voided. Nothing is emailed, sent as an e-invoice or charged. See [Import from another app](/features/invoices#import-from-another-app).
 
-Connect Stripe or PayPal, your mail server, webhooks and API tokens again on your server. None of these move across, because the export never contains passwords, keys or tokens. See [Configuration](/guide/configuration) and [Online Payments](/features/payments).
+The lines of the invoices, credit notes, quotes, recurring invoices, tracked time, templates and settings don't come along this way. After the import, check **Next number** under **Settings → Invoicing**, so that your numbers go on without a gap.
 
-## 7. Finish
+## A copy for your records
 
-1. Send a test invoice to yourself from your server.
-2. Tell your clients that invoice links now come from your own address. Links in invoices you sent from Cloud, and the client portal, stop working as soon as you delete the Cloud workspace.
-3. Delete the Cloud workspace in **Settings → Danger zone** if you have not already. A paid subscription is canceled at the end of the current billing period.
+**Settings → Danger zone → Request export** in Cloud sends you an email with a link to a ZIP file: every table as CSV and JSON, the e-invoice files you sent and received, and your logo. The link works for 24 hours. It is an archive for your files. To move, use the file from step 1.
