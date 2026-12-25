@@ -3,7 +3,7 @@
 Inkvoice reads the CSV files Harvest exports: your clients and their contacts, your invoices with their line items, and your time entries. Every import shows a preview first, sends nothing, and can be run again without adding anything twice.
 
 ::: info Which version you need
-The Harvest and FreshBooks choices in the import dialogs, and the import of time entries, are there since version 0.9.0.
+The Harvest and FreshBooks choices in the import dialogs, and the import of time entries, are there since version 0.9.0, and in Inkvoice Cloud. The Free plan there holds 5 customers.
 :::
 
 ## Before you switch
@@ -39,7 +39,7 @@ For a large account, Harvest emails you the time export when it is ready. One fi
 
 ## 2. Set up Inkvoice
 
-1. Install Inkvoice and sign in. See [Getting Started](/guide/getting-started).
+1. Install Inkvoice and sign in, see [Getting Started](/guide/getting-started), or create a workspace on [Inkvoice Cloud](https://cloud.inkvoice.app).
 2. Fill in **Settings**: company name, address and tax ID, logo, default currency, payment terms and email. These are not in Harvest's files.
 3. Add your team in **Users**, with the same names or email addresses as in Harvest. Time entries then find their person by themselves.
 

@@ -3,7 +3,7 @@
 Inkvoice reads the CSV files FreshBooks exports: your clients, your invoices with their lines, and your time entries. Every import shows a preview first, sends nothing, and can be run again without adding anything twice.
 
 ::: info Which version you need
-The Harvest and FreshBooks choices in the import dialogs, and the import of time entries, are there since version 0.9.0.
+The Harvest and FreshBooks choices in the import dialogs, and the import of time entries, are there since version 0.9.0, and in Inkvoice Cloud. The Free plan there holds 5 customers.
 :::
 
 ## Before you switch
@@ -28,7 +28,7 @@ The invoice export covers one currency at a time. If you invoice in several, exp
 
 ## 2. Set up Inkvoice
 
-1. Install Inkvoice and sign in. See [Getting Started](/guide/getting-started).
+1. Install Inkvoice and sign in, see [Getting Started](/guide/getting-started), or create a workspace on [Inkvoice Cloud](https://cloud.inkvoice.app).
 2. Fill in **Settings**: company name, address and tax ID, logo, default currency, payment terms and email. These are not in the files.
 3. If you import time, add your team in **Users** first, with the same names as in FreshBooks. Time entries then find their person by themselves.
 

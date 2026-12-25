@@ -3,14 +3,14 @@
 Inkvoice reads the backup zip that Invoice Ninja 5 makes. It imports your customers, products, invoices, payments, credits, quotes, recurring invoices, expenses and custom fields from it. Before anything is saved it shows what it will add and checks the counts, the invoiced total and the open balance against the backup. If an invoice, quote, recurring invoice or expense would come out with a different total, it lists those rows and imports nothing.
 
 ::: info Which version you need
-Since version 0.9.0. Tested with backups of Invoice Ninja 5.10.55 and 5.14.1. Version 4 made another kind of file, which Inkvoice does not read: update Invoice Ninja to version 5 first, or use the [CSV import](/features/invoices#import-from-another-app).
+Since version 0.9.0, and in Inkvoice Cloud on every plan. Tested with backups of Invoice Ninja 5.10.55 and 5.14.1. Version 4 made another kind of file, which Inkvoice does not read: update Invoice Ninja to version 5 first, or use the [CSV import](/features/invoices#import-from-another-app).
 :::
 
 ## Before you switch
 
 Invoice Ninja is actively developed. If it does what you need, there is no reason to leave. It does some things Inkvoice does not:
 
-- **Several companies in one account.** Inkvoice is one business per install. Invoice Ninja makes a backup for each company, and each company you want to keep separate needs its own Inkvoice.
+- **Several companies in one account.** Inkvoice is one business per install, and on Inkvoice Cloud one per workspace. Invoice Ninja makes a backup for each company, and each company you want to keep separate needs its own install or workspace.
 - **Vendors and purchase orders.** Inkvoice keeps the name of the vendor on an expense and has no purchase orders.
 - **Projects and tasks.** Inkvoice has them in its [Time Tracking](/features/plugins#time-tracking) plugin, but this import does not fill it. The preview says how many projects and tasks stay behind.
 - **Payment gateways.** Inkvoice takes online payments through [Stripe and PayPal](/features/payments).
@@ -29,11 +29,11 @@ The import changes nothing in Invoice Ninja. Keep it running until you have chec
 The file has the keys of your payment providers, API tokens and your users in it. Inkvoice never reads those parts, and it does not store the zip. Keep the file somewhere safe, send it to nobody, and delete it when you are done.
 :::
 
-**The zip is over 100 MB?** Invoice Ninja puts a printed page for every activity and all uploaded files into it. Unpack it, make a new zip with only the file `backup.json`, and import that one. Everything but the receipts of your expenses comes across.
+**The zip is over 100 MB, or over 50 MB for Inkvoice Cloud?** Invoice Ninja puts a printed page for every activity and all uploaded files into it. Unpack it, make a new zip with only the file `backup.json`, and import that one. Everything but the receipts of your expenses comes across. Cloud has [more limits](/guide/migrate-from-crater#limits), such as 2,500 invoices and quotes.
 
 ## 2. Import it into Inkvoice
 
-1. [Install Inkvoice](/guide/getting-started), sign in, and fill in your company details, logo, payment terms and email. These are not imported.
+1. [Install Inkvoice](/guide/getting-started) and sign in, or create a workspace on [Inkvoice Cloud](https://cloud.inkvoice.app). Fill in your company details, logo, payment terms and email. These are not imported.
 2. In **Settings → General**, set the **Reporting currency** to the currency of your company in Invoice Ninja.
 3. Open **Invoices → Import**, pick **Crater, InvoiceShelf or Invoice Ninja backup** and drop the zip.
 4. Read the preview:

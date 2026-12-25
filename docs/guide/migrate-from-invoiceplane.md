@@ -5,7 +5,7 @@ InvoicePlane has no export for its data. It keeps everything in a MySQL or Maria
 Plan an afternoon, most of it for checking.
 
 ::: info Which versions
-The queries were tried on InvoicePlane 1.7.2 with MariaDB 11.4, MySQL 8.4 and MySQL 5.7, and also fit the tables of version 1.5.0. In Inkvoice you need version 0.9.0 or later.
+The queries were tried on InvoicePlane 1.7.2 with MariaDB 11.4, MySQL 8.4 and MySQL 5.7, and also fit the tables of version 1.5.0. In Inkvoice you need version 0.9.0 or later, or Inkvoice Cloud. The Free plan there holds 5 customers.
 :::
 
 ## Before you switch
@@ -22,7 +22,7 @@ Keep InvoicePlane running until you have checked your data in Inkvoice, and make
 
 ## 1. Set up Inkvoice
 
-1. Install Inkvoice and sign in. See [Getting Started](/guide/getting-started).
+1. Install Inkvoice and sign in, see [Getting Started](/guide/getting-started), or create a workspace on [Inkvoice Cloud](https://cloud.inkvoice.app).
 2. Fill in **Settings**: company name, address and tax ID, logo, default currency, payment terms and email.
 
 ## 2. Get the three files

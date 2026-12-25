@@ -5,7 +5,7 @@ Akaunting exports customers and invoices as Excel files. The customers come over
 Plan an afternoon, most of it for checking.
 
 ::: info Which versions
-Written for Akaunting 3.3.3, for the self-hosted app and for Akaunting's own cloud. In Inkvoice you need version 0.9.0 or later.
+Written for Akaunting 3.3.3, for the self-hosted app and for Akaunting's own cloud. In Inkvoice you need version 0.9.0 or later, or Inkvoice Cloud. The Free plan there holds 5 customers.
 :::
 
 ## Before you switch
@@ -22,7 +22,7 @@ The export changes nothing in Akaunting. Keep it running until you have checked 
 
 ## 1. Set up Inkvoice
 
-1. Install Inkvoice and sign in. See [Getting Started](/guide/getting-started).
+1. Install Inkvoice and sign in, see [Getting Started](/guide/getting-started), or create a workspace on [Inkvoice Cloud](https://cloud.inkvoice.app).
 2. Fill in **Settings**: company name, address and tax ID, logo, default currency, payment terms and email.
 
 ## 2. Export from Akaunting

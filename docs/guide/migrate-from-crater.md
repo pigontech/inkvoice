@@ -5,14 +5,14 @@ Inkvoice reads the backup zip that Crater makes under **Settings → Backup** an
 The same import reads InvoiceShelf backups, version 2.x and 3.x. See [Migrate from InvoiceShelf](/guide/migrate-from-invoiceshelf).
 
 ::: info Which version you need
-Available since version 0.7.0 of self-hosted Inkvoice. Inkvoice Cloud does not have it yet.
+Available in self-hosted Inkvoice since version 0.7.0, and in Inkvoice Cloud on every plan. The steps are the same in both. [Limits](#limits) lists what differs.
 :::
 
 ## Before you switch
 
 Crater's last release, [6.0.6](https://github.com/crater-invoice-inc/crater/releases), came out in March 2022. If it still does what you need, there is no rush. Check these first, because Crater does some things Inkvoice does not:
 
-- **Several companies in one install.** Crater keeps many companies side by side. Inkvoice is one business per install. You import one company at a time, and each company you want to keep separate needs its own Inkvoice install.
+- **Several companies in one install.** Crater keeps many companies side by side. Inkvoice is one business per install, and on Inkvoice Cloud one per workspace. You import one company at a time, and each company you want to keep separate needs its own install or workspace.
 - **Custom fields.** Inkvoice has them for customers, documents and their lines. A field with a time of day, and the fields of payments and expenses, have no place there: their values are kept in the notes. See [Custom fields](#custom-fields).
 - **Compound taxes** (a tax charged on top of another tax). Inkvoice can put several taxes on one line, but each is charged on the net amount. An invoice with a compound tax next to another tax does not match and stops the import (see [Import and preview](#_3-import-and-preview)).
 - **Databases.** Crater runs on MySQL, PostgreSQL or SQLite. Inkvoice uses SQLite only.
@@ -26,9 +26,27 @@ The import changes nothing in Crater. Keep Crater running until you have checked
 2. Pick **full** as the backup type and the **local** disk, then click **Create Backup**. The full backup holds the database dump and the uploaded files, so expense receipts come across too. **only-db** works as well, without receipts.
 3. When the backup shows in the list, download it from its menu. You get a `.zip` file.
 
-A stock full backup is about 7 MB. If yours is over Inkvoice's 100 MB limit because of many uploaded files, use **only-db**.
+A stock full backup is about 7 MB. If yours is over the [limit](#limits) because of many uploaded files, use **only-db**.
 
-The zip holds your whole Crater database, including its users and their password hashes, and a full backup also holds Crater's `.env` file with its app key and passwords. Inkvoice reads only the business data and the receipts from it and never stores the zip, but keep the file somewhere safe and delete it when you are done.
+The zip holds your whole Crater database: every company in it, its users and their password hashes. A full backup also holds Crater's `.env` file with its app key and passwords, so pick **only-db** if you have no receipts to bring. Inkvoice copies only the business data and receipts of the company you pick and does not keep the zip. Keep your own copy somewhere safe and delete it when you are done.
+
+Import only a company whose data you are allowed to bring over. If the backup also holds other businesses and you use Inkvoice Cloud, import it into a self-hosted Inkvoice first, then move that one to a new Cloud workspace under **Settings → Move from self-hosted**.
+
+### Limits
+
+They are the same for the backups of InvoiceShelf and Invoice Ninja.
+
+| | Self-hosted | Inkvoice Cloud |
+|---|---|---|
+| Backup zip | 100 MB | 50 MB |
+| Database in it, unpacked | 512 MB | 30 MB |
+| Invoices, quotes and recurring invoices together | No limit | 2,500 |
+| All records, counting every line and payment | No limit | 15,000 |
+| Customers | No limit | 5 on Free, no limit on Pro and in the 14 day trial |
+
+On Cloud, the preview says so when your plan holds fewer customers than the backup brings. Nothing is imported until you upgrade or start the trial.
+
+For a backup over Cloud's other limits, take the way through your own server: import it into a self-hosted Inkvoice, then open **Settings → Move from self-hosted** in a new Cloud workspace and upload that Inkvoice's database.
 
 ### Crater on SQLite or PostgreSQL
 
@@ -39,16 +57,16 @@ Crater 6.0.6's backup settings name only its MySQL connection. On SQLite the **f
 
 ## 2. Set up Inkvoice
 
-1. Install Inkvoice and sign in. See [Getting Started](/guide/getting-started).
+1. Install Inkvoice and sign in, see [Getting Started](/guide/getting-started), or create a workspace on [Inkvoice Cloud](https://cloud.inkvoice.app).
 2. Finish the setup steps, or fill in **Settings** yourself: company name, address and tax ID, logo, default currency, payment terms and email. These are not imported.
 3. In **Settings → General**, set the **Reporting currency** to your Crater company's currency. Invoices keep their own currency and exchange rate either way, but reports add up in the reporting currency, and the preview warns you when the two differ.
 
-Import into a fresh install if you can. Records already in Inkvoice are kept, and the import matches them by name or number (see below), so an install you have used for a while can make the preview harder to read.
+Import into a fresh install or workspace if you can. Records already in Inkvoice are kept, and the import matches them by name or number (see below), so one you have used for a while can make the preview harder to read.
 
 ## 3. Import and preview
 
 1. Open **Invoices** and click **Import**.
-2. Under **Import from**, pick **Crater, InvoiceShelf or Invoice Ninja backup** and drop the backup zip (up to 100 MB).
+2. Under **Import from**, pick **Crater, InvoiceShelf or Invoice Ninja backup** and drop the backup zip.
 3. If the backup holds more than one company, pick the one to import. Each company shows how many invoices and customers it has.
 4. Read the preview:
    - **Records:** how many customers, products, invoices, payments, quotes, recurring invoices and expenses the backup holds, next to how many Inkvoice will have after the import.
@@ -86,7 +104,7 @@ Each schedule uses a draft invoice as its template. It shows in the invoice list
 
 | Crater | Inkvoice |
 |---|---|
-| Company | Your Inkvoice install. One company per import. |
+| Company | Your Inkvoice install or workspace. One company per import. |
 | Customer | Customer, with the billing address, contact name, email, phone, currency and tax ID. The website and the shipping address go into the customer's notes. Customers with the same name are merged into one. |
 | Item | Product, with its price, unit and tax. |
 | Unit (hours, pc, …) | Product unit, kept by name. |
