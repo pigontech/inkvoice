@@ -14,7 +14,7 @@ import {
 } from "../services/customer-import.service";
 import { deleteMethod, listMethodsForCustomer } from "../services/customer-payment-method.service";
 import { dispatchEvent } from "../services/outgoing-webhooks.service";
-import { renderStatementHtml } from "../services/statement.service";
+import { buildStatementData, renderStatementHtml } from "../services/statement.service";
 import { listSentStatements, sendStatement } from "../services/statement-send.service";
 import { getTagsForItem, setItemTags } from "../services/tag.service";
 import type { CustomFieldValues } from "../types/custom-field";
@@ -123,11 +123,13 @@ customers.get("/:id/statement", requirePermission("customers", "read"), (c) => {
 // The same statement as a PDF, printed by the PDF renderer (501 without one).
 customers.get("/:id/statement/pdf", requirePermission("customers", "read"), async (c) => {
   const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
-  const customer = customerService.getCustomer(c.req.param("id"));
-  const html = customer ? renderStatementHtml(customer.id, from, to) : null;
-  if (!customer || !html) return c.json({ success: false, error: "Customer not found" }, 404);
+  const id = c.req.param("id");
+  const data = buildStatementData(id, from, to);
+  const html = renderStatementHtml(id, from, to);
+  if (!data || !html) return c.json({ success: false, error: "Customer not found" }, 404);
   const { documentPdfFileName, documentPdfResponse } = await import("../services/html-pdf.service");
-  return documentPdfResponse(html, documentPdfFileName(`Statement ${customer.name} ${from} ${to}`));
+  const name = `${data.i18n.statement} ${data.customer.name} ${from} ${to}`;
+  return documentPdfResponse(html, documentPdfFileName(name));
 });
 
 const statementSendSchema = z.object({

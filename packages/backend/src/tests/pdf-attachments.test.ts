@@ -395,6 +395,15 @@ describe("PDF downloads", () => {
       'filename="Statement Paper Co 2026-01-01 2026-12-31.pdf"',
     );
     expect(calls[2].html).toContain("Paper Co");
+    // In the customer's language, like the statement itself and the file on its email.
+    getDb().run("UPDATE customers SET language = 'de' WHERE id = ?", [customerId]);
+    const german = await get(
+      `/api/v1/customers/${customerId}/statement/pdf?from=2026-01-01&to=2026-12-31`,
+    );
+    getDb().run("UPDATE customers SET language = NULL WHERE id = ?", [customerId]);
+    expect(german.headers.get("content-disposition")).toContain(
+      'filename="Kontoauszug Paper Co 2026-01-01 2026-12-31.pdf"',
+    );
 
     expect((await get("/api/v1/invoices/nope/pdf")).status).toBe(404);
     expect((await get(`/api/v1/invoices/${inv.id}/pdf`, false)).status).toBe(401);
