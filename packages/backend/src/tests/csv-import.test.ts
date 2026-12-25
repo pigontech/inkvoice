@@ -538,6 +538,26 @@ describe("reading the cells of a column", () => {
     expect(read("12,50 / 14,00", "1.250")).toEqual([null, 1.25]);
   });
 
+  test("currencies with a slash or a vowel sign, and a dot at the end", () => {
+    const cells: [string, number][] = [
+      ["S/. 12.50", 12.5],
+      ["B/. 1,250.50", 1250.5],
+      ["රු. 12.50", 12.5],
+      ["12.50.", 12.5],
+      ["12,50 €.", 12.5],
+      ["1.250.-", 1250],
+      ["1.250,-", 1250],
+      ["1,250.", 1250],
+      ["\u200e(12.50)", -12.5],
+    ];
+    for (const [cell, amount] of cells) {
+      expect([cell, parseAmount(cell)]).toEqual([cell, amount]);
+      expect([cell, ...read(cell)]).toEqual([cell, amount]);
+    }
+    expect([parseAmount("1.250."), parseAmount("1.250.", ",")]).toEqual([1.25, 1250]);
+    expect(read("12,50 €.", "1.250")).toEqual([12.5, 1250]);
+  });
+
   test("one cell, one date", () => {
     const cells: [string, string | null][] = [
       ["05.12.2026 10:15", "2026-12-05"],
@@ -547,7 +567,7 @@ describe("reading the cells of a column", () => {
       ["5-Dec-26", "2026-12-05"],
       ["05-Dec-2026", "2026-12-05"],
       ["31-Nov-26", null],
-      ["5-Dez-26", null],
+      ["5-Dez-26", "2026-12-05"],
       ["20261205", "2026-12-05"],
       ["19000101", "1900-01-01"],
       ["21001231", "2100-12-31"],
@@ -564,6 +584,56 @@ describe("reading the cells of a column", () => {
     expect(detectDateOrder(["12/05/2026 1:00 PM", "12/28/2026 9:30 AM"], "DD/MM/YYYY")).toBe("mdy");
     expect(detectDateOrder(["05.12.2026 10:15"], "MM/DD/YYYY")).toBe("dmy");
     expect(firstUnprovenDate(["12/05/2026 1:00 PM"], "mdy")?.day).toBe("2026-12-05");
+  });
+
+  test("a date with what countries and banks put around it", () => {
+    const cells = [
+      "5. 12. 2026",
+      "05.12.2026.",
+      "2026. 12. 5.",
+      "2026.12.05",
+      "5.12.2026 г.",
+      "'05/12/2026",
+      "\u200f05/12/2026",
+      "14:05, 05/12/2026",
+      "05/12/2026-14:05:11",
+      "05-12-2026 / 14:05",
+      "05.12.2026 14.05.11",
+      "2026-12-05-14.05.11.123456",
+    ];
+    for (const cell of cells) expect([cell, parseDate(cell, "dmy")]).toEqual([cell, "2026-12-05"]);
+    for (const cell of ["14:05", "5. 12.", "23.12", "10.12.14.16", "1.250.000", "."]) {
+      expect([cell, parseDate(cell, "dmy")]).toEqual([cell, null]);
+    }
+    expect(detectDateOrder(["5/12/2026-14:05", "28/12/2026-09:00"], "MM/DD/YYYY")).toBe("dmy");
+    expect(firstUnprovenDate(["'05/12/2026"], "dmy")).toEqual({
+      text: "'05/12/2026",
+      day: "2026-12-05",
+    });
+  });
+
+  test("the name of the month in the app's languages", () => {
+    const cells: [string, string | null][] = [
+      ["5 déc. 2026", "2026-12-05"],
+      ["05-DÉC-26", "2026-12-05"],
+      ["05. Dez 26", "2026-12-05"],
+      ["05. Mrz 26", "2026-03-05"],
+      ["5. MÄRZ 2026", "2026-03-05"],
+      ["05.Ara.26", "2026-12-05"],
+      ["5 KASIM 2026", "2026-11-05"],
+      ["5 de diciembre de 2026", "2026-12-05"],
+      ["1er juillet 2026", "2026-07-01"],
+      ["Sept. 5, 2026", "2026-09-05"],
+      ["5 januari 2026", "2026-01-05"],
+      // June or July, November in Finnish, and no month at all.
+      ["5 jui 2026", null],
+      ["5. marraskuuta 2026", null],
+      ["5 per 2026", null],
+      ["31 feb 2026", null],
+    ];
+    for (const [cell, day] of cells) {
+      expect([cell, parseDate(cell, "mdy")]).toEqual([cell, day]);
+    }
   });
 
   test("dates", () => {

@@ -165,6 +165,22 @@ describe("amounts", () => {
   });
 });
 
+test("a date with its time, as Turkish banks join them", () => {
+  const text =
+    "Tarih/Saat;Tutar\n23/12/2026-14:05:11;1.250,50\n05/12/2026-10:00:00;-800,00\n'05. Ara. 26;-1,00\n";
+  const opened = openFile(new TextEncoder().encode(text));
+  const { lines } = readFile(opened, {
+    encoding: "utf-8",
+    separator: ";",
+    header: true,
+    columns: { 0: "date", 1: "amount" },
+    decimal: ",",
+    date_order: "dmy",
+    currency: "TRY",
+  });
+  expect(lines.map((line) => line.date)).toEqual(["2026-12-23", "2026-12-05", "2026-12-05"]);
+});
+
 // The server is one process: a file that takes a minute stops it for everybody.
 describe("a CSV that is made to be slow", () => {
   const file = (rows: string[]) =>

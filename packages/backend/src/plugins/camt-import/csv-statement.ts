@@ -5,7 +5,7 @@
 // the same header row are then read the same way.
 
 import { type CsvRow, csvRows } from "../../utils/csv-parser";
-import { columnDecimal, type DateOrder, parseDate } from "../../utils/csv-values";
+import { bareDate, columnDecimal, type DateOrder, parseDate } from "../../utils/csv-values";
 import { round2 } from "../../utils/currency";
 import { currencyCode } from "../../utils/currency-code";
 import type { TextEncoding } from "./bank-file";
@@ -124,23 +124,13 @@ export function amountOf(cell: string, decimal: "." | ","): number | null {
 
 const NUMERIC_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})$/;
 
-/** A date without the time that some banks write behind it. */
-const dayPart = (cell: string) => {
-  const day = cell.trim();
-  if (day.length > LONGEST_VALUE) return "";
-  return day
-    .replace(/[T ]\d{1,2}:\d{2}.*$/, "")
-    .replace(/^(\d{1,2})-([A-Za-z]{3,})-(\d{4})$/, "$1 $2 $3")
-    .replace(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/, "$1-$2-$3")
-    .replace(/^((?:19|20)\d{2})(\d{2})(\d{2})$/, "$1-$2-$3");
-};
-
-const dateOf = (cell: string, order: DateOrder) => parseDate(dayPart(cell), order);
+const dateOf = (cell: string, order: DateOrder) =>
+  cell.trim().length > LONGEST_VALUE ? null : parseDate(cell, order);
 const isDate = (cell: string) => !!(dateOf(cell, "dmy") ?? dateOf(cell, "mdy"));
 
 /** Day or month first, or null when every date can be read both ways. */
 function provenOrder(cells: string[]): DateOrder | null {
-  const dates = cells.map((cell) => dayPart(cell).match(NUMERIC_DATE)).filter((m) => m !== null);
+  const dates = cells.map((cell) => bareDate(cell).match(NUMERIC_DATE)).filter((m) => m !== null);
   // The same day either way, or written as in ISO 8601 or with the month's name.
   if (dates.every((m) => m[1] === m[3])) return "dmy";
   const dayFirst = dates.some((m) => m[2] === "." || +m[1] > 12);

@@ -30,7 +30,7 @@ Rent, hosting, insurance: turn on **Repeat this expense**. See [Recurring Expens
 
 ## Import and export
 
-**Import CSV** and **Export CSV** are on the Expenses page. The file can be in UTF-8, in UTF-16 or in what Excel on Windows saves in your country. Amounts such as 1,234.56 and 1.234,56 and dates such as 2026-12-28, 28.12.2026, 12/28/2026 and 28-Dec-26, with or without a time, are read. A number that can be read both ways, such as `1.250`, is read the way the other numbers in the file are written, or in your number format if they don't show it. When every date in the file can be read both ways, such as `05/12/2026`, your date format decides, or your region if the format starts with the year. The preview says how such a date is read, and lists every row it can't read, with the reason.
+**Import CSV** and **Export CSV** are on the Expenses page. The file can be in UTF-8, in UTF-16 or in what Excel on Windows saves in your country. Amounts such as 1,234.56 and 1.234,56 and dates such as 2026-12-28, 28.12.2026, 28. 12. 2026, 12/28/2026, 28-Dec-26 and 28 déc. 2026, with or without a time, are read. The name of a month can be in English, German, French, Spanish or Turkish. A number that can be read both ways, such as `1.250`, is read the way the other numbers in the file are written, or in your number format if they don't show it. When every date in the file can be read both ways, such as `05/12/2026`, your date format decides, or your region if the format starts with the year. The preview says how such a date is read, and lists every row it can't read, with the reason.
 
 The [accounting export](/features/accounting-export) writes files for QuickBooks and Xero.
 
