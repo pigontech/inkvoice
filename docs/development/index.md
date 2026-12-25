@@ -4,7 +4,7 @@
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) (latest stable)
+- [Bun](https://bun.sh) 1.4.4 or newer
 - [Node.js](https://nodejs.org) 18+ (for VitePress docs only)
 - Git
 

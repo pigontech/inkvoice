@@ -94,7 +94,7 @@ If you prefer to run Inkvoice without Docker:
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) (latest stable)
+- [Bun](https://bun.sh) 1.4.4 or newer
 
 ### 1. Clone the repository
 

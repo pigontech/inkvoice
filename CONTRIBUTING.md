@@ -4,7 +4,7 @@ Thanks for considering a contribution! Inkvoice is small enough to keep onboardi
 
 ## Setup
 
-You need [Bun](https://bun.sh/) (latest stable) installed. Inkvoice is a single repo with two workspaces: `packages/backend` (Hono + SQLite) and `packages/frontend` (React + Vite).
+You need [Bun](https://bun.sh/) 1.4.4 or newer installed. Inkvoice is a single repo with two workspaces: `packages/backend` (Hono + SQLite) and `packages/frontend` (React + Vite).
 
 ```bash
 git clone <your-fork-url>
