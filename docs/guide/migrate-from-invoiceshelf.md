@@ -10,7 +10,7 @@ InvoiceShelf is actively developed. If it does what you need, there is no reason
 
 - **Several companies in one install.** Inkvoice is one business per install. You import one company at a time, and each company you want to keep separate needs its own Inkvoice.
 - **Custom fields on payments and expenses.** Inkvoice has [custom fields](/features/custom-fields) for customers, documents and their lines, and the import fills them. The fields of payments and expenses, and fields with a time of day, go into the notes. See [Custom fields](/guide/migrate-from-crater#custom-fields).
-- **A customer login** that also shows estimates. Inkvoice gives each customer a private [portal link](/features/customers#client-portal) to their invoices.
+- **A customer login.** Inkvoice gives each customer a private [portal link](/features/customers#client-portal) to their invoices and quotes, without a password.
 - **Bills and vendors (3.x)** have no place in Inkvoice and are not imported. Expenses are.
 - **MySQL, MariaDB or PostgreSQL.** Inkvoice uses SQLite only.
 - **Languages.** Inkvoice's interface is in English, German, Turkish, Spanish and French.
