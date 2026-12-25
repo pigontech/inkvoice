@@ -52,15 +52,27 @@ afterAll(() => {
 
 beforeEach(() => updateSettings({ company_country: "", locale: "en-US" }));
 
-/** The bytes of a text in a character set where each of its characters has one byte. */
+/** The bytes of a text in a character set where each of its characters has one byte, or two in East Asia. */
 function encode(text: string, page: string): Uint8Array {
-  const all = Uint8Array.from({ length: 256 }, (_, i) => i);
-  const letters = new TextDecoder(page as "windows-1252").decode(all);
-  return Uint8Array.from(text, (letter) => {
-    const byte = letters.indexOf(letter);
-    if (byte < 0) throw new Error(`${page} has no ${letter}`);
-    return byte;
-  });
+  const decoder = new TextDecoder(page as "windows-1252");
+  const letters = new Map<string, number[]>();
+  const add = (...bytes: number[]) => {
+    const letter = decoder.decode(Uint8Array.from(bytes));
+    if (!letters.has(letter)) letters.set(letter, bytes);
+  };
+  for (let byte = 0; byte < 256; byte++) add(byte);
+  if (/^(shift_jis|gbk|big5|euc-kr)$/.test(page)) {
+    for (let lead = 0x81; lead < 0xff; lead++) {
+      for (let trail = 0x40; trail < 0xff; trail++) add(lead, trail);
+    }
+  }
+  return Uint8Array.from(
+    [...text].flatMap((letter) => {
+      const bytes = letters.get(letter);
+      if (!bytes) throw new Error(`${page} has no ${letter}`);
+      return bytes;
+    }),
+  );
 }
 
 const utf16 = (text: string) => new Uint8Array(Buffer.from(`\ufeff${text}`, "utf16le"));
@@ -152,11 +164,42 @@ describe("the character set of the country", () => {
       ["BG", "windows-1251", "Кафе София"],
       ["LT", "windows-1257", "Šiaulių kavinė"],
       ["CZ", "windows-1250", "Příliš žluťoučký kůň"],
+      ["RS", "windows-1250", "Kafić Đorđe"],
+      ["UA", "windows-1251", "Кав'ярня Київ"],
+      ["IL", "windows-1255", "בית קפה"],
+      ["AE", "windows-1256", "مقهى دبي"],
+      ["VN", "windows-1258", "Cà phê Đông"],
+      ["TH", "windows-874", "ร้านกาแฟ"],
+      ["JP", "shift_jis", "カフェ"],
+      ["CN", "gbk", "咖啡馆"],
+      ["TW", "big5", "咖啡館"],
+      ["KR", "euc-kr", "커피숍"],
     ];
     for (const [company_country, page, name] of names) {
       updateSettings({ company_country });
       const { sample_rows } = await preview("customers", encode(`Name\n${name}`, page));
       expect(sample_rows).toEqual([[name]]);
+    }
+  });
+
+  test("the others, by the language as no country is set", async () => {
+    for (const [locale, page, name] of [
+      ["ja-JP", "shift_jis", "珈琲"],
+      ["zh-CN", "gbk", "咖啡馆"],
+      ["ar-SA", "windows-1256", "مقهى"],
+    ]) {
+      updateSettings({ locale });
+      const { sample_rows } = await preview("customers", encode(`Name\n${name}`, page));
+      expect(sample_rows).toEqual([[name]]);
+    }
+  });
+
+  test("Windows in English or French writes Western letters there", async () => {
+    const rows = ["Domino’s", "Müller", "Créée à Évian"];
+    for (const company_country of ["SG", "HK", "AE", "MA", "IL"]) {
+      updateSettings({ company_country });
+      const file = encode(`Name\n${rows.join("\n")}`, "windows-1252");
+      expect((await preview("customers", file)).sample_rows).toEqual(rows.map((name) => [name]));
     }
   });
 });

@@ -5,6 +5,7 @@
  *   - blank lines (skipped)
  *   - semicolons or tabs between the fields, as spreadsheets save a CSV where
  *     the comma is the decimal separator
+ *   - a first line "sep=;", which tells Excel the separator
  *
  * Trade-off: no streaming. Accepts the whole input as a string. Adequate for
  * import payloads up to a few MB. If we ever import gigabyte CSVs we'll need
@@ -35,9 +36,11 @@ function detectSeparator(text: string): string {
 
 export function parseCsv(input: string): ParsedCsv {
   // Strip BOM if present (Excel exports often include one)
-  const text = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
+  const file = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
+  const [line, separator] = file.match(/^\s*"?sep=(.)"?[ \t]*(?:\r\n|[\r\n])/i) ?? [""];
+  const text = file.slice(line.length);
 
-  const [head, ...rows] = csvRows(text, detectSeparator(text));
+  const [head, ...rows] = csvRows(text, separator ?? detectSeparator(text));
   if (!head) return { headers: [], rows: [] };
   return { headers: head.cells.map((h) => h.trim()), rows: rows.map((row) => row.cells) };
 }

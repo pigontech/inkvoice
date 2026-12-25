@@ -85,6 +85,15 @@ describe("parseCsv", () => {
   });
 });
 
+test("the line that tells Excel the separator is none of the file", () => {
+  const csv = { headers: ["Name", "City, ZIP"], rows: [["Acme; Co", "Bonn"]] };
+  expect(parseCsv('sep=;\r\nName;City, ZIP\r\n"Acme; Co";Bonn\r\n')).toEqual(csv);
+  expect(parseCsv('\ufeffSEP=,\nName,"City, ZIP"\nAcme; Co,Bonn')).toEqual(csv);
+  expect(parseCsv('"sep=|"\nName|City, ZIP\nAcme; Co|Bonn')).toEqual(csv);
+  expect(parseCsv("sep=\t\nName\tCity, ZIP\nAcme; Co\tBonn")).toEqual(csv);
+  expect(parseCsv("sep=;note;\n1;2;3").headers).toEqual(["sep=", "note", ""]);
+});
+
 describe("POST /customers/import/preview", () => {
   test("returns headers and suggested mapping", async () => {
     const csv = "Name,Email,VAT\nAcme Co,billing@acme.test,GB12345";

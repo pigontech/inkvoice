@@ -1,12 +1,17 @@
 /** The character sets of Windows that programs save a plain text file in, each for some languages. */
-export type WindowsPage = `windows-${1250 | 1251 | 1252 | 1253 | 1254 | 1257}`;
+export type WindowsPage =
+  | `windows-${874 | 1250 | 1251 | 1252 | 1253 | 1254 | 1255 | 1256 | 1257 | 1258}`
+  | "shift_jis"
+  | "gbk"
+  | "big5"
+  | "euc-kr";
 
 export const decode = (bytes: Uint8Array, encoding: "utf-8" | "utf-16le" | WindowsPage) =>
   new TextDecoder(encoding as ConstructorParameters<typeof TextDecoder>[0]).decode(bytes);
 
 /**
  * The characters of a file. One that is neither UTF-16 nor UTF-8 comes from
- * Windows. It is valid in each of its character sets and only has wrong letters
+ * Windows. It is valid in most of its character sets and only has wrong letters
  * in the others, so `windowsPage` says which one to take.
  */
 export function decodeFile<Page extends WindowsPage>(
