@@ -10,6 +10,7 @@ import type {
   StoredField,
 } from "../types/custom-field";
 import { HttpError } from "../utils/http-error";
+import { foundIn } from "../utils/search-text";
 
 // Fields a business adds to its customers, documents and lines. A record stores
 // the value of each field with the label and type of that moment, in the order
@@ -543,17 +544,18 @@ function valuesOf(json: string | null | undefined): CustomFieldValues {
   };
 }
 
-/** SQL for a field `f` whose value a LIKE pattern finds. A tick has no text to find. */
-const FOUND = `json_extract(f.value, '$.type') <> 'checkbox' AND json_extract(f.value, '$.value') LIKE ?`;
+/** SQL for a field `f` whose value a pattern of `searchPattern` finds. A tick has no text to find. */
+const FOUND = `json_extract(f.value, '$.type') <> 'checkbox'
+  AND ${foundIn("json_extract(f.value, '$.value')")}`;
 
-/** SQL that is true when a value in this column contains what its parameter, a LIKE pattern, asks for. */
+/** SQL that is true when a value in this column holds what its parameter, such a pattern, looks for. */
 export const fieldMatches = (column: string) =>
   `EXISTS (SELECT 1 FROM json_each(${column}) f WHERE ${FOUND})`;
 
-/** The invoices or customers with a value that contains the text, and that value. */
+/** The invoices or customers with a value that a pattern of `searchPattern` finds, and that value. */
 export function searchFields(
   kind: "invoice" | "customer",
-  text: string,
+  pattern: string,
   limit: number,
 ): { id: string; value: string }[] {
   const records =
@@ -567,7 +569,7 @@ export function searchFields(
       `SELECT r.id, CAST(json_extract(f.value, '$.value') AS TEXT) AS value
        FROM (${records}) r, json_each(r.custom_values) f WHERE ${FOUND} GROUP BY r.id LIMIT ?`,
     )
-    .all(`%${text}%`, limit) as { id: string; value: string }[];
+    .all(pattern, limit) as { id: string; value: string }[];
 }
 
 /** A row of one of the tables with its fields the way the API returns them. */

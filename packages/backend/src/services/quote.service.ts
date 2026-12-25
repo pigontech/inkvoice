@@ -17,6 +17,7 @@ import { HttpError } from "../utils/http-error";
 import { generateProformaNumber, generateQuoteNumber } from "../utils/invoice-number";
 import { isCounted, type LineKind } from "../utils/line-kinds";
 import { dueDateFor } from "../utils/payment-terms";
+import { foundIn, searchPattern } from "../utils/search-text";
 import { type StoredTaxLine, storedLineTaxes, taxByRate } from "../utils/tax-calculator";
 import {
   fieldMatches,
@@ -52,7 +53,7 @@ import {
   totalWithOptions,
 } from "./quote-options";
 import { getSetting } from "./settings.service";
-import { getTagsForItem, getTagsForItems, setItemTags } from "./tag.service";
+import { getTagsForItem, getTagsForItems, setItemTags, tagFilter } from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
 interface QuoteFilterParams {
@@ -169,36 +170,25 @@ function buildQuoteFilters(params: QuoteFilterParams): {
     conditions.push("q.issue_date <= ?");
     queryParams.push(params.to);
   }
-  if (params.search) {
+  const pattern = searchPattern(params.search);
+  if (pattern) {
     // Match the customer name too, so searching "Acme" surfaces Acme's
     // quotes. Queries using this filter must LEFT JOIN customers c.
     conditions.push(
-      `(q.quote_number LIKE ? OR c.name LIKE ? OR ${fieldMatches("q.custom_values")}
+      `(${foundIn("q.quote_number")} OR ${foundIn("c.name")} OR ${fieldMatches("q.custom_values")}
         OR q.id IN (SELECT l.quote_id FROM quote_items l
                     WHERE l.custom_values IS NOT NULL AND ${fieldMatches("l.custom_values")}))`,
     );
-    queryParams.push(...Array(4).fill(`%${params.search}%`));
+    queryParams.push(...Array(4).fill(pattern));
   }
   if (params.updated_since) {
     conditions.push("q.updated_at >= ?");
     queryParams.push(params.updated_since);
   }
-  if (params.tags) {
-    const names = params.tags
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (names.length > 0) {
-      conditions.push(
-        `EXISTS (
-           SELECT 1 FROM item_tags it
-           JOIN tags tg ON tg.id = it.tag_id
-           WHERE it.item_type = 'quote' AND it.item_id = q.id
-             AND LOWER(tg.name) IN (${names.map(() => "?").join(",")})
-         )`,
-      );
-      queryParams.push(...names.map((n) => n.toLowerCase()));
-    }
+  const tagged = tagFilter("quote", "q.id", params.tags);
+  if (tagged) {
+    conditions.push(tagged.sql);
+    queryParams.push(...tagged.params);
   }
 
   return { where: `WHERE ${conditions.join(" AND ")}`, queryParams };

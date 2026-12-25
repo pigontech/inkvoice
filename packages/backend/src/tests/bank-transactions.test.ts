@@ -465,6 +465,8 @@ describe("booking by hand", () => {
       expect(found("EUR", search)).toEqual([a.id]);
     }
     expect(found("USD", "Findable")).toEqual([b.id]);
+    const marked = invoice(customer("Işık Straße"), 7);
+    expect(found("EUR", "ISIK STRASSE")).toEqual([marked.id]);
   });
 });
 

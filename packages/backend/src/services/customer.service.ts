@@ -12,10 +12,17 @@ import {
   numberSequence,
   renamedInvoiceStart,
 } from "../utils/invoice-number";
+import { foundIn, searchPattern } from "../utils/search-text";
 import { fieldMatches, replaceFields, withCustomFields } from "./custom-fields.service";
 import { freeCredit } from "./customer-account";
 import { MONEY_KEPT, OPEN_AMOUNT } from "./open-amount";
-import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
+import {
+  getTagsForItem,
+  getTagsForItems,
+  removeItemTags,
+  setItemTags,
+  tagFilter,
+} from "./tag.service";
 
 /** SQL for whether a document `i` is an invoice, not a credit note. */
 const IS_INVOICE = "(COALESCE(i.type, 'invoice') = 'invoice')";
@@ -30,6 +37,31 @@ interface CustomerListParams {
   updated_since?: string;
 }
 
+/** The clause of the list and of its CSV file, over `customers c`. */
+function buildCustomerFilters(
+  params: Pick<CustomerListParams, "search" | "tags" | "updated_since">,
+): { where: string; queryParams: string[] } {
+  const conditions: string[] = [];
+  const queryParams: string[] = [];
+
+  const pattern = searchPattern(params.search);
+  if (pattern) {
+    const columns = ["c.name", "c.email", "c.extra_emails", "c.contact_person"];
+    conditions.push(`(${columns.map(foundIn).join(" OR ")} OR ${fieldMatches("c.custom_values")})`);
+    queryParams.push(...Array(columns.length + 1).fill(pattern));
+  }
+  if (params.updated_since) {
+    conditions.push("c.updated_at >= ?");
+    queryParams.push(params.updated_since);
+  }
+  const tagged = tagFilter("customer", "c.id", params.tags);
+  if (tagged) {
+    conditions.push(tagged.sql);
+    queryParams.push(...tagged.params);
+  }
+  return { where: conditions.length ? `WHERE ${conditions.join(" AND ")}` : "", queryParams };
+}
+
 export function listCustomers(
   params: CustomerListParams,
 ): PaginatedResponse<
@@ -40,40 +72,7 @@ export function listCustomers(
   const { search, page, limit, tags, updated_since } = params;
   const offset = (page - 1) * limit;
 
-  // Bare column names so the same clause works in both the items query and the
-  // aliased count query below (both use alias c).
-  const conditions: string[] = [];
-  const queryParams: (string | number)[] = [];
-
-  if (search) {
-    conditions.push(
-      `(name LIKE ? OR email LIKE ? OR extra_emails LIKE ? OR contact_person LIKE ?
-        OR ${fieldMatches("c.custom_values")})`,
-    );
-    queryParams.push(...Array(5).fill(`%${search}%`));
-  }
-  if (updated_since) {
-    conditions.push("updated_at >= ?");
-    queryParams.push(updated_since);
-  }
-  if (tags) {
-    const names = tags
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (names.length > 0) {
-      conditions.push(
-        `EXISTS (
-           SELECT 1 FROM item_tags it
-           JOIN tags tg ON tg.id = it.tag_id
-           WHERE it.item_type = 'customer' AND it.item_id = c.id
-             AND LOWER(tg.name) IN (${names.map(() => "?").join(",")})
-         )`,
-      );
-      queryParams.push(...names.map((n) => n.toLowerCase()));
-    }
-  }
-  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const { where, queryParams } = buildCustomerFilters({ search, tags, updated_since });
 
   const countRow = db
     .query(`SELECT COUNT(*) as count FROM customers c ${where}`)
@@ -122,35 +121,7 @@ export function listCustomersForExport(params: {
   tags?: string;
 }): (Customer & CustomFieldValues)[] {
   const db = getDb();
-  const conditions: string[] = [];
-  const queryParams: (string | number)[] = [];
-
-  if (params.search) {
-    conditions.push(
-      `(name LIKE ? OR email LIKE ? OR extra_emails LIKE ? OR contact_person LIKE ?
-        OR ${fieldMatches("c.custom_values")})`,
-    );
-    const like = `%${params.search}%`;
-    queryParams.push(like, like, like, like, like);
-  }
-  if (params.tags) {
-    const names = params.tags
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (names.length > 0) {
-      conditions.push(
-        `EXISTS (
-           SELECT 1 FROM item_tags it
-           JOIN tags tg ON tg.id = it.tag_id
-           WHERE it.item_type = 'customer' AND it.item_id = c.id
-             AND LOWER(tg.name) IN (${names.map(() => "?").join(",")})
-         )`,
-      );
-      queryParams.push(...names.map((n) => n.toLowerCase()));
-    }
-  }
-  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const { where, queryParams } = buildCustomerFilters(params);
 
   const rows = db
     .query(`SELECT * FROM customers c ${where} ORDER BY c.created_at DESC`)

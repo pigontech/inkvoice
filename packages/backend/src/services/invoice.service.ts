@@ -24,6 +24,7 @@ import {
 } from "../utils/invoice-number";
 import { isItem, type LineKind, storableLines } from "../utils/line-kinds";
 import { refuseCash } from "../utils/payment-methods";
+import { foundIn, searchPattern } from "../utils/search-text";
 import {
   grossUnitPrice,
   type InvoiceTotals,
@@ -65,7 +66,13 @@ import {
 import { openedByPortalLink } from "./portal.service";
 import { isRepeated } from "./recurring.service";
 import { getAllSettings, getSetting } from "./settings.service";
-import { getTagsForItem, getTagsForItems, removeItemTags, setItemTags } from "./tag.service";
+import {
+  getTagsForItem,
+  getTagsForItems,
+  removeItemTags,
+  setItemTags,
+  tagFilter,
+} from "./tag.service";
 import { type ResolvedLineTax, resolveLineTax } from "./tax.service";
 
 interface InvoiceFilterParams {
@@ -179,37 +186,25 @@ function buildInvoiceFilters(params: InvoiceFilterParams): {
     conditions.push("i.issue_date <= ?");
     queryParams.push(params.to);
   }
-  if (params.search) {
+  const pattern = searchPattern(params.search);
+  if (pattern) {
     // Match the customer name too, so searching "Acme" surfaces Acme's
     // invoices. Queries using this filter must LEFT JOIN customers c.
-    const like = `%${params.search}%`;
     conditions.push(
-      `(i.invoice_number LIKE ? OR c.name LIKE ? OR ${fieldMatches("i.custom_values")}
+      `(${foundIn("i.invoice_number")} OR ${foundIn("c.name")} OR ${fieldMatches("i.custom_values")}
         OR i.id IN (SELECT l.invoice_id FROM invoice_items l
                     WHERE l.custom_values IS NOT NULL AND ${fieldMatches("l.custom_values")}))`,
     );
-    queryParams.push(like, like, like, like);
+    queryParams.push(...Array(4).fill(pattern));
   }
   if (params.updated_since) {
     conditions.push("i.updated_at >= ?");
     queryParams.push(params.updated_since);
   }
-  if (params.tags) {
-    const names = params.tags
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (names.length > 0) {
-      conditions.push(
-        `EXISTS (
-           SELECT 1 FROM item_tags it
-           JOIN tags tg ON tg.id = it.tag_id
-           WHERE it.item_type = 'invoice' AND it.item_id = i.id
-             AND LOWER(tg.name) IN (${names.map(() => "?").join(",")})
-         )`,
-      );
-      queryParams.push(...names.map((n) => n.toLowerCase()));
-    }
+  const tagged = tagFilter("invoice", "i.id", params.tags);
+  if (tagged) {
+    conditions.push(tagged.sql);
+    queryParams.push(...tagged.params);
   }
 
   return { where: `WHERE ${conditions.join(" AND ")}`, queryParams };

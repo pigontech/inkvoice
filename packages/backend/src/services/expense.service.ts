@@ -4,6 +4,7 @@ import type { PaginatedResponse } from "../types/common";
 import type { DistanceUnit, Expense } from "../types/expense";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
+import { foundIn, nameKey, searchPattern } from "../utils/search-text";
 import {
   cleanFileName,
   MAX_UPLOAD_BYTES,
@@ -169,9 +170,11 @@ function buildFilters(params: Partial<ExpenseListParams>): {
     conditions.push("e.expense_date <= ?");
     queryParams.push(params.date_to);
   }
-  if (params.search) {
-    conditions.push("(e.vendor LIKE ? OR e.description LIKE ? OR e.category LIKE ?)");
-    queryParams.push(`%${params.search}%`, `%${params.search}%`, `%${params.search}%`);
+  const pattern = searchPattern(params.search);
+  if (pattern) {
+    const columns = ["e.vendor", "e.description", "e.category"];
+    conditions.push(`(${columns.map(foundIn).join(" OR ")})`);
+    queryParams.push(...columns.map(() => pattern));
   }
 
   return {
@@ -271,7 +274,7 @@ export function expenseSuggestions(limit = 50): { categories: string[]; vendors:
       .all() as { value: string; uses: number }[];
     const merged = new Map<string, { value: string; uses: number }>();
     for (const row of rows) {
-      const key = row.value.toLocaleLowerCase();
+      const key = nameKey(row.value);
       const entry = merged.get(key);
       if (entry) entry.uses += row.uses;
       else merged.set(key, { ...row });

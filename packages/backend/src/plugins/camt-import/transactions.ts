@@ -17,6 +17,7 @@ import {
 import type { PaginatedResponse } from "../../types/common";
 import { round2 } from "../../utils/currency";
 import { HttpError } from "../../utils/http-error";
+import { foldSearch } from "../../utils/search-text";
 import { amountOf } from "./csv-statement";
 import {
   type InvoicesByNumber,
@@ -214,11 +215,11 @@ const MAX_CHOICES = 20;
 
 /** Open invoices in a currency by number, customer or amount, the one due first first. */
 export function searchInvoices(currency: string, search: string): InvoiceChoice[] {
-  const text = search.trim().toLowerCase();
+  const text = foldSearch(search).trim();
   const amounts = [amountOf(text, "."), amountOf(text, ",")];
   // 477 finds 477.77 while it is typed.
   const digits = /^\d+([.,]\d*)?$/.test(text) ? text.replace(",", ".") : null;
-  const has = (value: string | null) => !!value?.toLowerCase().includes(text);
+  const has = (value: string | null) => !!value && foldSearch(value).includes(text);
   return [...payableInvoices().values()]
     .filter((invoice) => invoice.currency === currency && invoice.balance > 0)
     .filter(

@@ -242,3 +242,47 @@ describe("tags API", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("tags with letters outside A to Z", () => {
+  const TAGS: [string, string[]][] = [
+    ["Öncelikli", ["öncelikli", "ÖNCELİKLİ"]],
+    ["İnşaat", ["inşaat", "İNŞAAT"]],
+    ["Énergie", ["énergie", "ÉNERGIE"]],
+    ["Логистика", ["логистика"]],
+  ];
+
+  test("are found and kept as one tag, whatever their capitals", async () => {
+    const invoiceIds = TAGS.map(([tag]) => makeInvoice(makeCustomer(`Tagged ${tag}`).id, [tag]).id);
+    const found = async (path: string) =>
+      ((await (await authed(`/api/v1/invoices${path}`)).json()) as any).data;
+    for (const [i, [tag, others]] of TAGS.entries()) {
+      for (const typed of [tag, ...others]) {
+        const query = `?tags=${encodeURIComponent(typed)}`;
+        expect([typed, (await found(query)).items.map((item: any) => item.id)]).toEqual([
+          typed,
+          [invoiceIds[i]],
+        ]);
+        expect((await found(`/counts${query}`)).by_status.draft).toBe(1);
+        const customer = makeCustomer("Again", [typed, tag]);
+        expect(getTagsForItem(customer.id, "customer")).toEqual([tag]);
+      }
+    }
+  });
+
+  test("with other marks are other tags, and one that nobody has finds nothing", () => {
+    const customer = makeCustomer("Marks", ["Côte", "Cote"]);
+    expect(getTagsForItem(customer.id, "customer")).toEqual(["Cote", "Côte"]);
+    const list = (tags: string) => listCustomers({ page: 1, limit: 100, tags }).total;
+    expect([list("côte"), list("nobody has this"), list("nobody has this,cote")]).toEqual([
+      1, 0, 1,
+    ]);
+  });
+
+  test("come in the order of the alphabet", () => {
+    const customer = makeCustomer("Order", ["Zoll", "Énergie", "dach", "Fuhrpark"]);
+    const order = ["dach", "Énergie", "Fuhrpark", "Zoll"];
+    expect(getTagsForItem(customer.id, "customer")).toEqual(order);
+    const all = listTags().map((tag) => tag.name);
+    expect(all.filter((name) => order.includes(name))).toEqual(order);
+  });
+});

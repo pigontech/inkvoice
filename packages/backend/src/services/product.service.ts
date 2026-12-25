@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "../database/connection";
 import type { PaginatedResponse } from "../types/common";
 import type { Product } from "../types/product";
+import { foundIn, searchPattern } from "../utils/search-text";
 
 interface ProductListParams {
   category?: string;
@@ -26,9 +27,10 @@ export function listProducts(params: ProductListParams): PaginatedResponse<Produ
     conditions.push("is_active = ?");
     queryParams.push(active === "true" ? 1 : 0);
   }
-  if (search) {
-    conditions.push("(name LIKE ? OR sku LIKE ?)");
-    queryParams.push(`%${search}%`, `%${search}%`);
+  const pattern = searchPattern(search);
+  if (pattern) {
+    conditions.push(`(${foundIn("name")} OR ${foundIn("sku")})`);
+    queryParams.push(pattern, pattern);
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -64,9 +66,10 @@ export function countProducts(params: { search?: string }): ProductCounts {
   const db = getDb();
   const conditions: string[] = [];
   const queryParams: string[] = [];
-  if (params.search) {
-    conditions.push("(name LIKE ? OR sku LIKE ?)");
-    queryParams.push(`%${params.search}%`, `%${params.search}%`);
+  const pattern = searchPattern(params.search);
+  if (pattern) {
+    conditions.push(`(${foundIn("name")} OR ${foundIn("sku")})`);
+    queryParams.push(pattern, pattern);
   }
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const rows = db
@@ -102,9 +105,10 @@ export function listProductsForExport(params: {
     conditions.push("p.is_active = ?");
     queryParams.push(params.active === "true" ? 1 : 0);
   }
-  if (params.search) {
-    conditions.push("(p.name LIKE ? OR p.sku LIKE ?)");
-    queryParams.push(`%${params.search}%`, `%${params.search}%`);
+  const pattern = searchPattern(params.search);
+  if (pattern) {
+    conditions.push(`(${foundIn("p.name")} OR ${foundIn("p.sku")})`);
+    queryParams.push(pattern, pattern);
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";

@@ -438,6 +438,9 @@ describe("Expense rules and suggestions", () => {
       ["Hetzner", "Hosting"],
       ["Deutsche Bahn", "Travel"],
       ["  ", ""],
+      ["İnşaat A.Ş.", ""],
+      ["inşaat a.ş.", ""],
+      ["İnşaat A.Ş.", ""],
     ]) {
       const res = await post({ vendor, category, expense_date: "2026-06-01", amount: 5 });
       expect(res.status).toBe(201);
@@ -450,6 +453,9 @@ describe("Expense rules and suggestions", () => {
     expect(data.categories.filter((c) => c.toLowerCase() === "hosting")).toEqual(["Hosting"]);
     expect(data.categories.indexOf("Hosting")).toBeLessThan(data.categories.indexOf("Travel"));
     expect(data.vendors.filter((v) => v.toLowerCase() === "hetzner")).toEqual(["Hetzner"]);
+    expect(data.vendors.filter((v) => v.endsWith("ş.") || v.endsWith("Ş."))).toEqual([
+      "İnşaat A.Ş.",
+    ]);
     expect(data.vendors).toContain("Deutsche Bahn");
     expect(data.vendors).not.toContain("");
   });
