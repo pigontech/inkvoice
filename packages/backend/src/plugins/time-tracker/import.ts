@@ -6,7 +6,7 @@
 // that are there already are skipped.
 
 import { getDb } from "../../database/connection";
-import { readDateOrder } from "../../services/csv-reader";
+import { numberReaders, readDateOrder } from "../../services/csv-reader";
 import { createCustomer } from "../../services/customer.service";
 import { newDocumentCurrency } from "../../services/exchange-rate.service";
 import { parseAmount, parseDate } from "../../services/invoice-import.service";
@@ -141,6 +141,11 @@ export function planTimeImport(
     return data;
   });
   const { order, date_read } = readDateOrder(records.map((r) => r.date ?? ""));
+  // The hours read themselves, see parseHours(), and may show the decimal sign of the rates.
+  const [readRate] = numberReaders([
+    records.map((r) => r.rate ?? ""),
+    records.map((r) => r.hours ?? ""),
+  ]);
 
   const plan: TimeImportPlan = {
     entries: [],
@@ -170,6 +175,12 @@ export function planTimeImport(
       continue;
     }
 
+    const rate = readRate(r.rate ?? "");
+    if (rate === null && /\d/.test(r.rate ?? "")) {
+      fail(`Unreadable rate "${r.rate}"`);
+      continue;
+    }
+
     const status = key(r.status ?? "");
     const nonBillable = /non[- ]?billable|unbillable/.test(status);
     const billable = parseFlag(r.billable) ?? !nonBillable;
@@ -192,7 +203,7 @@ export function planTimeImport(
       person,
       billable,
       invoiced,
-      rate: parseAmount(r.rate),
+      rate,
       currency: currencyCode(r.currency),
     });
   }

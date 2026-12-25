@@ -4,11 +4,10 @@ import { z } from "zod";
 import { getDb } from "../database/connection";
 import { requirePermission } from "../middleware/auth";
 import { logActivity } from "../services/activity.service";
-import { readCsvUpload } from "../services/csv-reader";
+import { numberReaders, readCsvUpload } from "../services/csv-reader";
 import * as productService from "../services/product.service";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { cellAt, cellsOf, parseCsv } from "../utils/csv-parser";
-import { amountReader } from "../utils/csv-values";
 import { todayIso } from "../utils/date";
 import { HttpError } from "../utils/http-error";
 import { refuseUploadInDemo } from "../utils/uploaded-file";
@@ -132,7 +131,7 @@ products.post("/import", requirePermission("products", "create"), async (c) => {
 
   const errors: { row: number; reason: string }[] = [];
   const validRows: { row: number; data: Record<string, string | number> }[] = [];
-  const readAmount = amountReader(cellsOf(csv.rows, mappingByIndex, "unit_price"));
+  const [readAmount] = numberReaders([cellsOf(csv.rows, mappingByIndex, "unit_price")]);
 
   csv.rows.forEach((row, idx) => {
     const product: Record<string, string | number> = {};

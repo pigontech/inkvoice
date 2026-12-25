@@ -709,6 +709,24 @@ test("an invoice CSV takes them in and gives them out", async () => {
   expect(rows.find((row) => row.includes("OLD-1"))).toContain("PO-55,7.5");
 });
 
+test("the amounts of an invoice CSV show how a field's number is written", async () => {
+  const { planInvoiceImport } = await import("../services/invoice-import.service");
+  const hours = (total: string) =>
+    planInvoiceImport(
+      ["Number", "Client", "Date", "Amount", "Hours"],
+      [["OLD-2", "CSV Buyer", "2026-01-05", total, "1.250"]],
+      {
+        0: "invoice_number",
+        1: "customer_name",
+        2: "issue_date",
+        3: "total",
+        4: "custom:hours",
+      },
+    ).invoices[0].custom_fields;
+  expect(hours("100,00")).toEqual({ hours: 1250 });
+  expect(hours("100.00")).toEqual({ hours: 1.25 });
+});
+
 test("a CSV export has a column for each field, and an import reads them again", async () => {
   const { id } = createCustomer({
     name: "CSV Customer",

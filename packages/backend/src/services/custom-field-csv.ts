@@ -3,9 +3,9 @@ import type { CustomFieldValues, FieldPlace, FieldValue } from "../types/custom-
 import type { CsvColumn } from "../utils/csv";
 import { normHeader } from "../utils/csv-mapping";
 import { cellAt } from "../utils/csv-parser";
-import { readDateOrder } from "./csv-reader";
+import { parseDate } from "../utils/csv-values";
+import { numberReaders, readDateOrder } from "./csv-reader";
 import { checkValue, fieldRows } from "./custom-fields.service";
-import { parseAmount, parseDate } from "./invoice-import.service";
 
 // Custom fields in CSV files. An export has a column for each field after its
 // own ones, and an import reads the same columns: there a field is named
@@ -83,28 +83,48 @@ export function suggestFieldColumns<F extends string>(
 const YES = ["yes", "true", "1", "x", "ja", "oui", "sí", "si", "evet"];
 const NO = ["no", "false", "0", "nein", "non", "hayır", "hayir"];
 
-/** Reads the fields of the rows of a file. A cell that does not fit its field is an error. */
+/** The fields that have a column in the file, with its index. */
+const mappedFields = (place: FieldPlace, mapping: Record<string, string>) =>
+  fieldRows(place).flatMap((field) => {
+    const col = Object.keys(mapping).find((i) => mapping[i] === columnOf(field.key));
+    return col === undefined ? [] : [{ field, at: Number(col) }];
+  });
+
+/** The cells of each column that goes into a field of numbers. */
+export const numberFieldColumns = (
+  place: FieldPlace,
+  rows: string[][],
+  mapping: Record<string, string>,
+) =>
+  mappedFields(place, mapping)
+    .filter(({ field }) => field.type === "number")
+    .map(({ at }) => rows.map((cells) => cellAt(cells, at)));
+
+/**
+ * Reads the fields of the rows of a file. A cell that does not fit its field is
+ * an error. `numbers` are the file's other columns of numbers.
+ */
 export function fieldReader(
   place: FieldPlace,
   rows: string[][],
   mapping: Record<string, string>,
+  numbers: string[][] = [],
 ): (cells: string[]) => { values: Record<string, FieldValue> } | { error: string } {
-  const columns = fieldRows(place).flatMap((field) => {
-    const col = Object.keys(mapping).find((i) => mapping[i] === columnOf(field.key));
-    if (col === undefined) return [];
-    const at = Number(col);
+  const readers = numberReaders([...numberFieldColumns(place, rows, mapping), ...numbers]);
+  const columns = mappedFields(place, mapping).map(({ field, at }) => {
     const order =
       field.type === "date" ? readDateOrder(rows.map((cells) => cellAt(cells, at))).order : "mdy";
-    return [{ field, at, order: order as Parameters<typeof parseDate>[1] }];
+    const readNumber = field.type === "number" ? readers.shift() : undefined;
+    return { field, at, order: order as Parameters<typeof parseDate>[1], readNumber };
   });
   return (cells) => {
     const values: Record<string, FieldValue> = {};
-    for (const { field, at, order } of columns) {
+    for (const { field, at, order, readNumber } of columns) {
       const text = cellAt(cells, at);
       if (!text) continue;
       const word = text.toLowerCase();
       let value: unknown = text;
-      if (field.type === "number") value = parseAmount(text) ?? text;
+      if (readNumber) value = readNumber(text) ?? text;
       if (field.type === "date") value = parseDate(text, order) ?? text;
       if (field.type === "checkbox") {
         value = YES.includes(word) || (NO.includes(word) ? false : text);

@@ -12,10 +12,12 @@ import {
   mapStatus,
   parseAmount,
   parseDate,
+  planInvoiceImport,
   suggestInvoiceImportMapping,
 } from "../services/invoice-import.service";
 import { applyLateFees } from "../services/late-fee.service";
 import { updateSettings } from "../services/settings.service";
+import { parseCsv } from "../utils/csv-parser";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-invoice-import.db";
@@ -445,6 +447,44 @@ describe("import with line items", () => {
     expect(invoiceByNumber("BOTH-1")).toMatchObject({
       issue_date: "2026-12-05",
       due_date: "2027-01-01",
+    });
+  });
+
+  test("a number that can be read both ways: its column, the file's others, then the number format", () => {
+    const line = (quantity: string, price: string, rate = "0", total = "") => {
+      const csv = [
+        "Invoice Number,Client,Issue Date,Description,Quantity,Unit Price,Tax Rate,Total",
+        `NUM-1,Line Co,2026-04-01,Screws,"${quantity}","${price}","${rate}","${total}"`,
+      ].join("\n");
+      const { headers, rows } = parseCsv(csv);
+      const plan = planInvoiceImport(headers, rows, suggestInvoiceImportMapping(headers));
+      expect(plan.errors).toEqual([]);
+      const [item] = plan.invoices[0].items;
+      return [item.quantity, item.unit_price, item.tax_rate];
+    };
+    // The price shows how the quantity is written, and so does the total.
+    expect(line("1.000", "0,05")).toEqual([1000, 0.05, 0]);
+    expect(line("1.000", "2", "0", "2000,00")).toEqual([1000, 2, 0]);
+    expect(line("1.000", "2")).toEqual([1, 2, 0]);
+    updateSettings({ number_format: "1.000,00" });
+    expect(line("1.000", "2")).toEqual([1000, 2, 0]);
+    expect(line("1.000", "0.05")).toEqual([1, 0.05, 0]);
+    // A rate has no thousands.
+    expect(line("1.000", "2", "8.875")).toEqual([1000, 2, 8.875]);
+    updateSettings({ number_format: "1,000.00" });
+    expect(line("1,000", "2", "9,975")).toEqual([1000, 2, 9.975]);
+  });
+
+  test("a number that can't be read is an error, not a quantity of one", async () => {
+    const csv = [
+      "Invoice Number,Client,Issue Date,Description,Quantity,Unit Price",
+      "NAN-1,Line Co,2026-04-01,Screws,12 per 100,2",
+      "NAN-2,Line Co,2026-04-01,Screws,n/a,2",
+    ].join("\n");
+    const { body } = await importCsv(csv, true);
+    expect(body.data).toMatchObject({
+      would_create: 1,
+      errors: [{ row: 2, reason: 'NAN-1: Unreadable number "12 per 100"' }],
     });
   });
 

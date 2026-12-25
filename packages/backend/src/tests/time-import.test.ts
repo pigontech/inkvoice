@@ -7,7 +7,11 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import "../plugins"; // registers time-tracker so its migrations run
 import { runPluginMigrations } from "../plugins/runner";
-import { parseHours, suggestTimeImportMapping } from "../plugins/time-tracker/import";
+import {
+  parseHours,
+  planTimeImport,
+  suggestTimeImportMapping,
+} from "../plugins/time-tracker/import";
 import { createInvoiceFromUnbilled } from "../plugins/time-tracker/service";
 import { createToken } from "../services/api-token.service";
 import { createCustomer } from "../services/customer.service";
@@ -294,6 +298,22 @@ describe("import from Harvest", () => {
     await run(both);
     updateSettings({ locale: "en-US" });
     expect(entries().map((e) => e.entry_day)).toEqual(["2026-12-05"]);
+  });
+
+  test("the hours show how a rate is written", () => {
+    const rates = (hours: string, rate: string) => {
+      const csv = `Date;Project;Hours;Rate\n2026-10-05;Rates;${hours};${rate}`;
+      const { headers, rows } = parseCsv(csv);
+      const plan = planTimeImport(headers, rows, suggestTimeImportMapping(headers));
+      return [...plan.entries.map((e) => e.rate), ...plan.errors.map((e) => e.reason)];
+    };
+    expect(rates("7,5", "1.250")).toEqual([1250]);
+    expect(rates("7.5", "1.250")).toEqual([1.25]);
+    expect(rates("8", "1.250")).toEqual([1.25]);
+    updateSettings({ number_format: "1.000,00" });
+    expect(rates("8", "1.250")).toEqual([1250]);
+    updateSettings({ number_format: "1,000.00" });
+    expect(rates("8", "90 to 120")).toEqual(['Unreadable rate "90 to 120"']);
   });
 
   test("a customer that is there is used, whatever the case, and its rates' currency checked", async () => {

@@ -7,6 +7,7 @@ import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
 import { createExpense } from "../services/expense.service";
 import { createProduct } from "../services/product.service";
+import { updateSettings } from "../services/settings.service";
 import { cellAt, csvText, parseCsv } from "../utils/csv-parser";
 import {
   amountReader,
@@ -408,6 +409,25 @@ describe("amounts and dates of other countries", () => {
       ["Preis 3", 12],
       ["Preis 4", 0],
     ]);
+  });
+
+  test("a number that can be read both ways: the column, then the number format", async () => {
+    const amounts = async (...cells: string[]) => {
+      const csv = ["Name;Amount", ...cells.map((cell) => `X;${cell}`)].join("\n");
+      const read = async (resource: "products" | "expenses", mapping: string[], field: string) =>
+        (await importCsv(resource, csv, mapping, true)).first_preview?.map((row) => row[field]);
+      const prices = await read("products", ["name", "unit_price"], "unit_price");
+      expect(await read("expenses", ["vendor", "amount"], "amount")).toEqual(prices);
+      return prices;
+    };
+    expect(await amounts("1.250", "1,000")).toEqual([1.25, 1000]);
+    for (const number_format of ["1.000,00", "1 000,00"]) {
+      updateSettings({ number_format });
+      expect(await amounts("1.250", "1,000")).toEqual([1250, 1]);
+      expect(await amounts("1.250", "9.95")).toEqual([1.25, 9.95]);
+    }
+    updateSettings({ number_format: "1,000.00" });
+    expect(await amounts("1.250", "9,95")).toEqual([1250, 9.95]);
   });
 
   test("a row that fails while saving keeps its number", async () => {

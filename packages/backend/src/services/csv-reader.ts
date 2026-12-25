@@ -1,15 +1,17 @@
 import { countryCode } from "../utils/country";
 import {
+  amountReader,
   type DateOrder,
   type DateRead,
   detectDateOrder,
+  fileDecimal,
   firstUnprovenDate,
 } from "../utils/csv-values";
 import { decodeFile, type WindowsPage } from "../utils/decode-file";
 import { getSetting } from "./settings.service";
 
 // What a CSV file doesn't say itself, the settings of the workspace do: its
-// letters, and whether the day or the month comes first.
+// letters, its decimal sign, and whether the day or the month comes first.
 
 /** The character set of Windows by country, and by language where no country is set. Any other is Western. */
 const WINDOWS_PAGES: [WindowsPage, countries: string, languages: string][] = [
@@ -37,6 +39,16 @@ function windowsPage(): WindowsPage {
 export async function readCsvUpload(file: File): Promise<{ text: string; csv?: string }> {
   const { text, encoding } = decodeFile(new Uint8Array(await file.arrayBuffer()), windowsPage);
   return encoding === "utf-8" ? { text } : { text, csv: text };
+}
+
+/**
+ * A reader for each number column of a file. When a column doesn't show its
+ * decimal sign, the file's other ones do, else the number format decides.
+ */
+export function numberReaders(columns: string[][]): ((cell: string) => number | null)[] {
+  const inFile = fileDecimal(columns);
+  const inFormat = getSetting("number_format")?.endsWith(",00") ? "," : ".";
+  return columns.map((column) => amountReader(column, inFile, inFormat));
 }
 
 /**

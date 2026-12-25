@@ -7,8 +7,13 @@ import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
 import { latestToday } from "../utils/date";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
-import { readDateOrder } from "./csv-reader";
-import { type FieldColumn, fieldReader, suggestFieldColumns } from "./custom-field-csv";
+import { numberReaders, readDateOrder } from "./csv-reader";
+import {
+  type FieldColumn,
+  fieldReader,
+  numberFieldColumns,
+  suggestFieldColumns,
+} from "./custom-field-csv";
 import * as customerService from "./customer.service";
 import * as invoiceService from "./invoice.service";
 import { knownInvoiceExport } from "./invoice-import-formats";
@@ -65,6 +70,35 @@ export const REQUIRED_INVOICE_IMPORT_FIELDS: InvoiceImportField[] = [
 ];
 
 type Row = Partial<Record<InvoiceImportField, string>>;
+
+const NUMBER_FIELDS = [
+  "quantity",
+  "unit_price",
+  "tax_rate",
+  "line_discount",
+  "line_discount_percent",
+  "line_tax",
+  "line_tax_2",
+  "line_total",
+  "subtotal",
+  "discount",
+  "tax",
+  "tax_2",
+  "total",
+  "amount_paid",
+  "balance",
+] as const satisfies InvoiceImportField[];
+type NumberField = (typeof NUMBER_FIELDS)[number];
+type Numbers = Record<NumberField, number | null>;
+
+/** No rate has thousands: 8.875 and 9,975 are below ten. */
+const PERCENT_FIELDS: NumberField[] = ["tax_rate", "line_discount_percent"];
+
+interface ImportRecord {
+  row: number;
+  data: Row;
+  numbers: Numbers;
+}
 
 interface PlannedItem {
   description: string;
@@ -200,8 +234,8 @@ interface TaxedAmount {
   taxes: number[];
 }
 
-const amountsOf = (...cells: (string | undefined)[]) =>
-  cells.map((c) => parseAmount(c) ?? 0).filter((amount) => amount !== 0);
+const amountsOf = (...amounts: (number | null)[]) =>
+  amounts.map((amount) => amount ?? 0).filter((amount) => amount !== 0);
 
 const sumOf = (amounts: number[]) => round2(amounts.reduce((sum, amount) => sum + amount, 0));
 
@@ -254,14 +288,14 @@ interface ReadLine {
 }
 
 /** The line item on a row, null when the row has none, or what is wrong with it. */
-function readLine(data: Row): ReadLine | string | null {
-  const price = parseAmount(data.unit_price);
+function readLine(data: Row, numbers: Numbers): ReadLine | string | null {
+  const price = numbers.unit_price;
   const text = [data.item_name, data.description].filter(Boolean).join("\n");
   if (price === null) return text ? `Line "${text}" has no unit price` : null;
-  const quantity = parseAmount(data.quantity) ?? 1;
+  const quantity = numbers.quantity ?? 1;
   const gross = round2(quantity * price);
-  const percent = parseAmount(data.line_discount_percent) ?? 0;
-  const discount = Math.abs(parseAmount(data.line_discount) ?? 0);
+  const percent = numbers.line_discount_percent ?? 0;
+  const discount = Math.abs(numbers.line_discount ?? 0);
   return {
     description: text || "Item",
     quantity,
@@ -269,9 +303,9 @@ function readLine(data: Row): ReadLine | string | null {
     gross,
     net: round2(gross * (1 - percent / 100) - discount),
     percent,
-    tax_rate: parseAmount(data.tax_rate),
-    taxes: amountsOf(data.line_tax, data.line_tax_2),
-    total: parseAmount(data.line_total),
+    tax_rate: numbers.tax_rate,
+    taxes: amountsOf(numbers.line_tax, numbers.line_tax_2),
+    total: numbers.line_total,
   };
 }
 
@@ -293,11 +327,25 @@ const tolerance = (total: number) => 0.05 + Math.abs(total) * 0.001;
 // ---- Planning ------------------------------------------------------------
 
 /** An invoice's own net and tax, from a file that has no line items. */
-function headerTax(data: Row): TaxedAmount | null {
-  const taxes = amountsOf(data.tax, data.tax_2);
-  const total = parseAmount(data.total);
-  const net = total !== null ? round2(total - sumOf(taxes)) : parseAmount(data.subtotal);
+function headerTax({ tax, tax_2, total, subtotal }: Numbers): TaxedAmount | null {
+  const taxes = amountsOf(tax, tax_2);
+  const net = total !== null ? round2(total - sumOf(taxes)) : subtotal;
   return taxes.length > 0 && net !== null ? { net, taxes } : null;
+}
+
+/** Reads the numbers of a file's records. `columns` are those of NUMBER_FIELDS, and then any other. */
+function numbersOf(records: Row[], columns: string[][]): Numbers[] {
+  const readers = numberReaders(columns);
+  const read = (field: NumberField, cell = "") =>
+    PERCENT_FIELDS.includes(field)
+      ? parseAmount(cell, cell.includes(",") ? "," : ".")
+      : readers[NUMBER_FIELDS.indexOf(field)](cell);
+  return records.map(
+    (data) =>
+      Object.fromEntries(
+        NUMBER_FIELDS.map((field) => [field, read(field, data[field])]),
+      ) as Numbers,
+  );
 }
 
 export function planInvoiceImport(
@@ -305,19 +353,26 @@ export function planInvoiceImport(
   rows: string[][],
   mapping: Record<string, InvoiceImportField | FieldColumn>,
 ): ImportPlan {
-  const readFields = fieldReader("document", rows, mapping);
   const fieldByIndex = headers.map((_, i) => {
     const field = mapping[String(i)];
     return INVOICE_IMPORT_FIELDS.find((known) => known === field) ?? null;
   });
-  const records: { row: number; data: Row }[] = rows.map((r, idx) => {
+  const cells = rows.map((r) => {
     const data: Row = {};
     fieldByIndex.forEach((field, col) => {
       const v = cellAt(r, col);
       if (field && v && data[field] === undefined) data[field] = v;
     });
-    return { row: idx + 2, data };
+    return data;
   });
+  const columns = NUMBER_FIELDS.map((field) => cells.map((data) => data[field] ?? ""));
+  const numbers = numbersOf(cells, [...columns, ...numberFieldColumns("document", rows, mapping)]);
+  const records: ImportRecord[] = cells.map((data, i) => ({
+    row: i + 2,
+    data,
+    numbers: numbers[i],
+  }));
+  const readFields = fieldReader("document", rows, mapping, columns);
 
   const dateValues = records.flatMap((r) =>
     [r.data.issue_date, r.data.due_date, r.data.paid_date].filter((v): v is string => !!v),
@@ -325,7 +380,7 @@ export function planInvoiceImport(
   const { order, date_read } = readDateOrder(dateValues);
 
   const errors: ImportPlan["errors"] = [];
-  const groups = new Map<string, { row: number; data: Row }[]>();
+  const groups = new Map<string, ImportRecord[]>();
   for (const rec of records) {
     if (Object.keys(rec.data).length === 0) continue; // blank line
     const number = rec.data.invoice_number;
@@ -343,14 +398,14 @@ export function planInvoiceImport(
   // The tax rates behind the amounts, over the whole file.
   const lineOf = new Map<Row, ReturnType<typeof readLine>>();
   const taxed: TaxedAmount[] = [];
-  for (const { data } of records) {
-    const line = readLine(data);
+  for (const { data, numbers } of records) {
+    const line = readLine(data, numbers);
     lineOf.set(data, line);
     // The tax of a line is on what the invoice's own discount leaves of it.
-    if (line && typeof line !== "string" && line.tax_rate === null && !parseAmount(data.discount)) {
+    if (line && typeof line !== "string" && line.tax_rate === null && !numbers.discount) {
       taxed.push(line);
     }
-    const totals = headerTax(data);
+    const totals = headerTax(numbers);
     if (totals) taxed.push(totals);
   }
   const rateOf = taxRateFinder(taxed);
@@ -404,14 +459,20 @@ export function planInvoiceImport(
       continue;
     }
 
+    // Left out, a number would change the invoice without a word: no quantity is one.
+    const unreadable = recs.flatMap(({ data, numbers }) =>
+      NUMBER_FIELDS.filter((f) => numbers[f] === null && /\d/.test(data[f] ?? "")).map(
+        (f) => data[f],
+      ),
+    );
+    if (unreadable.length > 0) {
+      fail(`Unreadable number "${unreadable[0]}"`);
+      continue;
+    }
+
     // Invoice-level money: the first row that has it.
-    const pick = (f: InvoiceImportField) => {
-      for (const r of recs) {
-        const v = parseAmount(r.data[f]);
-        if (v !== null) return v;
-      }
-      return null;
-    };
+    const pick = (f: NumberField) =>
+      recs.map((r) => r.numbers[f]).find((amount) => amount !== null) ?? null;
     const total = pick("total");
     const subtotal = pick("subtotal");
     const discount = Math.abs(pick("discount") ?? 0);
@@ -430,7 +491,7 @@ export function planInvoiceImport(
     if (lines.length === 0) {
       // No lines in the file: one line carries the amount, with the tax rate
       // worked out from the subtotal and tax when both are there.
-      const taxes = headerTax(head);
+      const taxes = headerTax(first.numbers);
       const net = subtotal ?? taxes?.net ?? total;
       if (net === null) {
         fail("No line items and no total");

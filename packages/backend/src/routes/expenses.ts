@@ -3,12 +3,12 @@ import { z } from "zod";
 import { requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
 import { logActivity } from "../services/activity.service";
-import { readCsvUpload, readDateOrder } from "../services/csv-reader";
+import { numberReaders, readCsvUpload, readDateOrder } from "../services/csv-reader";
 import * as expenseService from "../services/expense.service";
 import { DISTANCE_UNITS } from "../types/expense";
 import { buildCsv, type CsvColumn, csvHeaders } from "../utils/csv";
 import { cellAt, cellsOf, parseCsv } from "../utils/csv-parser";
-import { amountReader, parseDate } from "../utils/csv-values";
+import { parseDate } from "../utils/csv-values";
 import { currencyFor } from "../utils/currency-code";
 import { todayIso } from "../utils/date";
 import {
@@ -165,7 +165,7 @@ expenses.post("/import", requirePermission("expenses", "create"), async (c) => {
 
   const errors: { row: number; reason: string }[] = [];
   const validRows: { row: number; data: Record<string, string | number> }[] = [];
-  const readAmount = amountReader(cellsOf(csv.rows, mappingByIndex, "amount"));
+  const [readAmount] = numberReaders([cellsOf(csv.rows, mappingByIndex, "amount")]);
   const { order: dateOrder, date_read } = readDateOrder(
     cellsOf(csv.rows, mappingByIndex, "expense_date"),
   );

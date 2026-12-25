@@ -58,12 +58,27 @@ export function parseAmount(raw: string | undefined, decimal: DecimalSign = ".")
 /** One number and its currency. "12 per 100" is no amount, and neither is a whole sentence. */
 const isAmount = (cell: string) => cell.length <= 64 && !/\d\D*\p{L}\D*\d/u.test(cell);
 
+const amountsDecimal = (column: string[]) =>
+  columnDecimal(column.filter(isAmount).map(withoutWords));
+
+/** The decimal sign that the number columns of a file prove together, or null when none does or two say different things. */
+export function fileDecimal(columns: string[][]): DecimalSign | null {
+  const signs = new Set(columns.map(amountsDecimal).filter((sign) => sign !== null));
+  return signs.size === 1 ? [...signs][0] : null;
+}
+
 /**
  * Reads the amounts of one column, null for a cell that is none. The decimal
- * sign belongs to the column: with "12,50" in it, "1.250" is 1250.
+ * sign belongs to the column: with "12,50" in it, "1.250" is 1250. When the
+ * column doesn't prove it, `inFile` does, what the file's other columns prove,
+ * and else the workspace's own number format.
  */
-export function amountReader(column: string[]): (cell: string) => number | null {
-  const decimal = columnDecimal(column.filter(isAmount).map(withoutWords)) ?? ".";
+export function amountReader(
+  column: string[],
+  inFile: DecimalSign | null = null,
+  inFormat: DecimalSign = ".",
+): (cell: string) => number | null {
+  const decimal = amountsDecimal(column) ?? inFile ?? inFormat;
   return (cell) => (isAmount(cell) ? parseAmount(cell, decimal) : null);
 }
 
