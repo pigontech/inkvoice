@@ -18,6 +18,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
+import { formatApiError } from "@/lib/format-api-error";
 import {
   blockedChipKey,
   CATEGORIES,
@@ -101,7 +102,7 @@ export function PluginDetailView({ pluginId }: { pluginId: string }) {
       await setEnabled(entry.id, next);
       toast.success(t(next ? "plugins.enabled_toast" : "plugins.disabled_toast"));
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setSaving(false);
     }
@@ -116,7 +117,7 @@ export function PluginDetailView({ pluginId }: { pluginId: string }) {
       else if (outcome.status === "already_voted") toast.info(message);
       else toast.error(message);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setVoting(false);
     }

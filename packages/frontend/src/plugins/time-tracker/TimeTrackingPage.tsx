@@ -391,7 +391,7 @@ function TimerWidget({
       setDescription("");
       await onChanged();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     }
   };
 
@@ -406,7 +406,7 @@ function TimerWidget({
       }
       await onChanged();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     }
   };
 
@@ -531,7 +531,7 @@ function ProjectsManager({
       onChanged();
       setDeleteTarget(null);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setBusy(false);
     }
@@ -739,7 +739,7 @@ function ProjectDialog({
       onOpenChange(false);
       onSaved();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setSaving(false);
     }
@@ -908,7 +908,7 @@ function EntriesTable({
       await ttApi.startTimer({ project_id: e.project_id, description: e.description });
       await onResume();
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error(formatApiError(err, t));
     }
   };
 
@@ -921,7 +921,7 @@ function EntriesTable({
       toast.success(t("time_tracker.deleted"));
       setDeleteTarget(null);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setBusy(false);
     }
@@ -1179,7 +1179,7 @@ function InvoiceFromUnbilled({
       onCreated();
       navigate(`/invoices/${res.invoice.id}`);
     } catch (e) {
-      const msg = (e as Error).message;
+      const msg = formatApiError(e, t);
       toast.error(msg.includes("No unbilled") ? t("time_tracker.no_unbilled") : msg);
     } finally {
       setBusy(false);

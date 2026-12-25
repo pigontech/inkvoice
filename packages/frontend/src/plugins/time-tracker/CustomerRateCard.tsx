@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTranslation } from "@/i18n";
+import { formatApiError } from "@/lib/format-api-error";
 import { formatCurrency } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { usePluginsStore } from "../use-plugins.store";
@@ -55,7 +56,7 @@ export function CustomerRateCard() {
       setOpen(false);
       toast.success(t("time_tracker.saved"));
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setSaving(false);
     }

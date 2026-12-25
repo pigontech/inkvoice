@@ -3,6 +3,9 @@ import type { TFunction } from "@/i18n";
 import { formatFeePercent } from "@/lib/card-fee";
 import { formatCurrency } from "@/lib/utils";
 
+/** What fetch says when no answer came, in English in every browser: Chrome, Firefox, Safari. */
+const NO_ANSWER = /^(Failed to fetch|NetworkError when attempting to fetch|Load failed)/;
+
 /** What can still be credited on an invoice that has credit notes, and what to do for more. */
 export function creditLimitText(amount: number, currency: string, t: TFunction): string {
   return amount > 0
@@ -143,6 +146,10 @@ export function formatApiError(err: unknown, t: TFunction): string {
       return err.message;
     }
     return t("common.error_request_failed");
+  }
+  // No answer came. A TypeError with other words is a fault of the app and keeps them.
+  if (err instanceof TypeError && NO_ANSWER.test(err.message)) {
+    return t("common.error_unavailable");
   }
   if (err instanceof Error) {
     if (err.message === "Unauthorized") return t("common.error_session_expired");

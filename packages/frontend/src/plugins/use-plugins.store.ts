@@ -31,7 +31,7 @@ interface PluginsState {
   provenance: CatalogProvenance | null;
   loaded: boolean;
   loading: boolean;
-  error: string | null;
+  error: Error | null;
   /** Fetch once; no-op if already loaded or in flight. */
   ensureFetched: () => void;
   /** Fetch the merged catalog. force first POSTs the admin refresh endpoint
@@ -82,7 +82,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
       });
     } catch (err) {
       // Mark loaded even on failure so guards resolve (deny) instead of spinning.
-      set({ loading: false, loaded: true, error: (err as Error).message });
+      set({ loading: false, loaded: true, error: err as Error });
     }
   },
 

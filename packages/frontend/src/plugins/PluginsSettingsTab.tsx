@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/i18n";
+import { formatApiError } from "@/lib/format-api-error";
 import { formatDate } from "@/lib/utils";
 import {
   blockedChipKey,
@@ -80,7 +81,7 @@ function EnableSwitch({ entry }: { entry: CatalogPluginEntry }) {
           setSaving(true);
           setEnabled(entry.id, next)
             .then(() => toast.success(t(next ? "plugins.enabled_toast" : "plugins.disabled_toast")))
-            .catch((e: Error) => toast.error(e.message))
+            .catch((e: unknown) => toast.error(formatApiError(e, t)))
             .finally(() => setSaving(false));
         }}
       />
@@ -156,7 +157,7 @@ function SyncFooter({ provenance }: { provenance: CatalogProvenance }) {
             size="sm"
             className="h-6 px-2 text-xs"
             disabled={loading}
-            onClick={() => turnOn().catch((e: Error) => toast.error(e.message))}
+            onClick={() => turnOn().catch((e: unknown) => toast.error(formatApiError(e, t)))}
           >
             {t("plugins.footer_turn_on")}
           </Button>
@@ -201,7 +202,7 @@ function SyncFooter({ provenance }: { provenance: CatalogProvenance }) {
           variant="ghost"
           size="sm"
           className="h-6 px-2 text-xs"
-          onClick={() => turnOff().catch((e: Error) => toast.error(e.message))}
+          onClick={() => turnOff().catch((e: unknown) => toast.error(formatApiError(e, t)))}
         >
           {t("plugins.footer_turn_off")}
         </Button>
@@ -330,7 +331,7 @@ function PluginsMasterView() {
           <div className="flex items-center gap-3 text-sm text-destructive">
             <span>
               {t(entries.length > 0 ? "plugins.refresh_failed" : "plugins.load_failed", {
-                reason: error,
+                reason: formatApiError(error, t),
               })}
             </span>
             <Button variant="outline" size="sm" onClick={() => void refresh()}>

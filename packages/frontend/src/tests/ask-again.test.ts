@@ -2,6 +2,8 @@
 // answers was half empty and did not say so.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ApiError, api, request, setAuthToken } from "@/api/client";
 import { isNotFound } from "@/components/shared/LoadFailed";
 import { finishCheckout } from "@/lib/checkout-return";
@@ -121,6 +123,35 @@ test("what a proxy says about an app that is away is not the app's word", async 
   };
   expect(await back(proxy(404))).toBe("unconfirmed");
   expect(await back(app(404))).toBe("unknown");
+});
+
+test("no answer at all has words of the app, not the browser's", () => {
+  const say = (err: unknown) => formatApiError(err, ((key: string) => key) as never);
+  for (const words of [
+    "Failed to fetch", // Chrome and Edge
+    "NetworkError when attempting to fetch resource.", // Firefox
+    "Load failed", // Safari
+  ]) {
+    expect(say(new TypeError(words))).toBe("common.error_unavailable");
+  }
+  // A fault of the app itself keeps its own, also when it names a function that reads something.
+  for (const fault of [
+    "undefined is not an object",
+    "Cannot read properties of undefined (reading 'fetchCustomers')",
+  ]) {
+    expect(say(new TypeError(fault))).toBe(fault);
+  }
+});
+
+test("no page shows the words of an error without asking for the app's", () => {
+  const root = join(import.meta.dir, "..");
+  const showing = (readdirSync(root, { recursive: true }) as string[]).filter(
+    (file) =>
+      /\.tsx?$/.test(file) &&
+      !file.startsWith("tests") &&
+      /as Error\)\.message|toast\.error\(\w+\.message/.test(readFileSync(join(root, file), "utf8")),
+  );
+  expect(showing).toEqual([]);
 });
 
 test("the pages behind a customer's link read the same way, and send once", async () => {

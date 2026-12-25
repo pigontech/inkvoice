@@ -116,7 +116,7 @@ describe("plugins store on the catalog endpoint", () => {
     await usePluginsStore.getState().refresh();
     const s = usePluginsStore.getState();
     expect(s.loaded).toBe(true);
-    expect(s.error).toBe("boom");
+    expect(s.error?.message).toBe("boom");
     expect(s.entries).toEqual([]);
     expect(s.enabled).toEqual([]);
   });

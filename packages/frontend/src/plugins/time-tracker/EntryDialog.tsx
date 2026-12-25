@@ -18,6 +18,7 @@ import { required, useFormValidation } from "@/hooks/use-form-validation";
 import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { serverTime, todayIso, toLocalIsoDate } from "@/lib/date";
+import { formatApiError } from "@/lib/format-api-error";
 import { getCurrentLocale } from "@/lib/utils";
 import { type TtProject, type TtTimeEntry, ttApi } from "./api";
 import { formatDurationInput, parseDuration } from "./duration";
@@ -155,7 +156,7 @@ export function EntryDialog({
       onOpenChange(false);
       onSaved();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setSaving(false);
     }

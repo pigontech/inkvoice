@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { useTranslation } from "@/i18n";
 import { serverTime } from "@/lib/date";
+import { formatApiError } from "@/lib/format-api-error";
 import { getCurrentLocale } from "@/lib/utils";
 import { type TtProject, type TtTimeEntry, ttApi } from "./api";
 import { formatDuration } from "./duration";
@@ -61,7 +62,7 @@ export function CellDialog({
       setDeleting(null);
       onChanged();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setBusy(false);
     }

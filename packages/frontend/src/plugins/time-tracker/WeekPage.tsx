@@ -33,6 +33,7 @@ import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "@/i18n";
 import { addDaysIso, todayIso } from "@/lib/date";
 import { formatDateSpan } from "@/lib/date-range";
+import { formatApiError } from "@/lib/format-api-error";
 import { cn, getCurrentLocale } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { type TtProject, type TtTimeEntry, ttApi } from "./api";
@@ -84,7 +85,7 @@ export default function WeekPage() {
   const [entries, setEntries] = useState<TtTimeEntry[]>([]);
   const latest = useRef<TtTimeEntry[]>([]);
   const [loadedWeek, setLoadedWeek] = useState("");
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [added, setAdded] = usePersistentState<Record<string, string[]>>(
     "inkvoice.time-tracker.week-rows",
@@ -126,9 +127,9 @@ export default function WeekPage() {
       if (before !== changes.current) return void load();
       store([...latest.current.filter((e) => !days.includes(dayOfEntry(e))), ...loaded]);
       setLoadedWeek(days[0]);
-      setLoadError("");
+      setLoadError(null);
     } catch (e) {
-      if (id === request.current) setLoadError((e as Error).message);
+      if (id === request.current) setLoadError(e);
     }
   }, [userId, days, store]);
 
@@ -137,11 +138,7 @@ export default function WeekPage() {
   }, [load]);
 
   const loadProjects = useCallback(
-    () =>
-      ttApi
-        .listProjects(true)
-        .then(setProjects)
-        .catch((e) => setLoadError((e as Error).message)),
+    () => ttApi.listProjects(true).then(setProjects).catch(setLoadError),
     [],
   );
   useEffect(() => {
@@ -218,7 +215,7 @@ export default function WeekPage() {
         setDraft(key, (d) => (d?.state === "saving" && d.text === text ? undefined : d));
         setSaves((n) => n + 1);
       } catch (e) {
-        const error = (e as Error).message;
+        const error = formatApiError(e, t);
         if (!mounted.current) {
           toast.error(t("time_tracker.week_not_saved", { cell: nameOf(draft), error }));
           return;
@@ -324,7 +321,7 @@ export default function WeekPage() {
       if (missing.length) addRows(missing.map((p) => p.id));
       else toast.info(t("time_tracker.week_copy_none"));
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(formatApiError(e, t));
     } finally {
       setCopying(false);
     }
@@ -498,7 +495,7 @@ export default function WeekPage() {
 
           {loadError && !ready ? (
             <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
-              {loadError}
+              {formatApiError(loadError, t)}
               <Button
                 variant="outline"
                 size="xs"
