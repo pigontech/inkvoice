@@ -1,8 +1,7 @@
 import { useEffect, useRef } from "react";
+import { somethingOpen } from "@/lib/something-open";
 
 const PAUSE = 5_000;
-/** Something is open that a new state of the page could take away: a dialog, a menu, a list. */
-const OPEN = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 
 /**
  * Reads a page's document again when its tab or window comes back: the customer
@@ -14,7 +13,7 @@ export function useReloadOnReturn(reload: () => Promise<unknown>, loaded: boolea
   useEffect(() => {
     if (!loaded) return;
     const onReturn = () => {
-      if (document.visibilityState !== "visible" || document.querySelector(OPEN)) return;
+      if (document.visibilityState !== "visible" || somethingOpen()) return;
       if (Date.now() - last.current < PAUSE) return;
       last.current = Date.now();
       // Offline, or the document is gone: the next click says so.

@@ -371,7 +371,8 @@ export function useFormShortcuts(
       const target = e.target as HTMLElement;
       if (target.isContentEditable) return;
 
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      // With Caps Lock on the key is "S".
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         formRef.current?.requestSubmit();
       }
