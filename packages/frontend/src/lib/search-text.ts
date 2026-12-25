@@ -53,6 +53,17 @@ export function searchScore(names: string[], typed: string): number {
   return 0;
 }
 
+/** What answers a search, best matches first and otherwise in its own order. All of it when nothing is typed. */
+export function bestMatches<T>(items: T[], names: (item: T) => string[], typed: string): T[] {
+  const query = foldSearch(typed).trim();
+  if (!query) return items;
+  return items
+    .map((item) => ({ item, score: searchScore(names(item), query) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ item }) => item);
+}
+
 /**
  * The same for two names whose only difference is their capitals, such as the
  * tags "ÖNCELİKLİ" and "Öncelikli": the small letter of "İ" has a dot of its

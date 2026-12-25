@@ -8,7 +8,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { foldSearch, searchScore } from "@/lib/search-text";
+import { bestMatches, foldSearch, searchScore } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 
 export interface SearchOption {
@@ -74,14 +74,10 @@ export function SearchSelect({
   const query = foldSearch(search).trim();
 
   // Best matches first; the list's own order within each kind of match.
-  const shown = useMemo(() => {
-    if (!query) return options;
-    return options
-      .map((o) => ({ o, s: searchScore([o.value, o.label, ...(o.keywords ?? [])], query) }))
-      .filter(({ s }) => s > 0)
-      .sort((a, b) => b.s - a.s)
-      .map(({ o }) => o);
-  }, [options, query]);
+  const shown = useMemo(
+    () => bestMatches(options, (o) => [o.value, o.label, ...(o.keywords ?? [])], query),
+    [options, query],
+  );
   const showNone = !!noneLabel && (!query || searchScore([noneLabel], query) > 0);
   const text = selected
     ? (display?.(selected) ?? selected.label)

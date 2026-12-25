@@ -37,6 +37,7 @@ import {
   subscribeRecentlyViewed,
 } from "@/lib/recently-viewed";
 import { isOwner, managesWorkspace } from "@/lib/roles";
+import { bestMatches, matchesSearch } from "@/lib/search-text";
 import { useAuthStore } from "@/stores/auth.store";
 
 interface CommandPaletteState {
@@ -52,12 +53,14 @@ export const useCommandPalette = create<CommandPaletteState>((set, get) => ({
 }));
 
 interface SearchResults {
+  /** The text that the server answered. */
+  query: string;
   invoices: { id: string; invoice_number: string; customer_name: string | null }[];
   customers: { id: string; name: string; email: string | null }[];
   products: { id: string; name: string; sku: string | null }[];
 }
 
-const EMPTY_RESULTS: SearchResults = { invoices: [], customers: [], products: [] };
+const EMPTY_RESULTS: SearchResults = { query: "", invoices: [], customers: [], products: [] };
 
 export function CommandPalette() {
   const open = useCommandPalette((s) => s.open);
@@ -76,6 +79,8 @@ export function CommandPalette() {
   const [results, setResults] = useState<SearchResults>(EMPTY_RESULTS);
   const [recent, setRecent] = useState<RecentEntity[]>([]);
   const fetchSeq = useRef(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const query = search.trim();
 
   // Listen for ⌘K / Ctrl+K
   useEffect(() => {
@@ -107,8 +112,7 @@ export function CommandPalette() {
   // Debounced server-side search
   useEffect(() => {
     if (!open) return;
-    const trimmed = search.trim();
-    if (trimmed.length < 2) {
+    if (query.length < 2) {
       setResults(EMPTY_RESULTS);
       return;
     }
@@ -116,22 +120,30 @@ export function CommandPalette() {
     const timer = setTimeout(async () => {
       try {
         const [inv, cust, prod] = await Promise.all([
-          api.listInvoices({ search: trimmed, limit: "5" }).catch(() => null),
-          api.listCustomers({ search: trimmed, limit: "5" }).catch(() => null),
-          api.listProducts({ search: trimmed, limit: "5" }).catch(() => null),
+          api.listInvoices({ search: query, limit: "5" }).catch(() => null),
+          api.listCustomers({ search: query, limit: "5" }).catch(() => null),
+          api.listProducts({ search: query, limit: "5" }).catch(() => null),
         ]);
         if (seq !== fetchSeq.current) return;
         setResults({
+          query,
           invoices: inv?.data?.items ?? [],
           customers: cust?.data?.items ?? [],
           products: prod?.data?.items ?? [],
         });
       } catch {
-        if (seq === fetchSeq.current) setResults(EMPTY_RESULTS);
+        if (seq === fetchSeq.current) setResults({ ...EMPTY_RESULTS, query });
       }
     }, 180);
     return () => clearTimeout(timer);
-  }, [search, open]);
+  }, [query, open]);
+
+  // The answer comes in above the entry that is marked already, and Enter opens
+  // that one: it stays in view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for each answer
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [results]);
 
   const go = useCallback(
     (path: string) => {
@@ -205,8 +217,19 @@ export function CommandPalette() {
     }
   };
 
-  const showResults = search.trim().length >= 2;
-  const showRecents = !showResults && recent.length > 0;
+  // The server's answer for this text. Until it is here, what is left of the one before.
+  const answered = results.query === query;
+  const holds = (...texts: (string | null)[]) =>
+    query.length >= 2 && (answered || texts.some((text) => matchesSearch(text, query)));
+  const invoices = results.invoices.filter((i) => holds(i.invoice_number, i.customer_name));
+  const customers = results.customers.filter((c) => holds(c.name, c.email));
+  const products = results.products.filter((p) => holds(p.name, p.sku));
+  const recents =
+    query.length < 2
+      ? recent.filter((r) => [r.label, r.sublabel].some((text) => matchesSearch(text, query)))
+      : [];
+  const creates = bestMatches(createItems, (item) => [item.label], query);
+  const pages = bestMatches(navItems, (item) => [item.label], query);
 
   return (
     <CommandDialog
@@ -216,22 +239,22 @@ export function CommandPalette() {
       description={t("command.description")}
       className="sm:max-w-[600px]"
     >
-      <Command shouldFilter={search.trim().length < 2}>
+      <Command shouldFilter={false}>
         <CommandInput
           placeholder={t("command.placeholder")}
           value={search}
           onValueChange={setSearch}
           autoFocus
         />
-        <CommandList>
-          <CommandEmpty>{t("command.no_results")}</CommandEmpty>
+        <CommandList ref={listRef}>
+          {answered && <CommandEmpty>{t("command.no_results")}</CommandEmpty>}
 
-          {showResults && results.invoices.length > 0 && (
+          {invoices.length > 0 && (
             <CommandGroup heading={t("nav.invoices")}>
-              {results.invoices.map((inv) => (
+              {invoices.map((inv) => (
                 <CommandItem
                   key={`inv-${inv.id}`}
-                  value={`invoice ${inv.invoice_number} ${inv.customer_name ?? ""}`}
+                  value={`/invoices/${inv.id}`}
                   onSelect={() => go(`/invoices/${inv.id}`)}
                 >
                   <FileText />
@@ -248,12 +271,12 @@ export function CommandPalette() {
             </CommandGroup>
           )}
 
-          {showResults && results.customers.length > 0 && (
+          {customers.length > 0 && (
             <CommandGroup heading={t("nav.customers")}>
-              {results.customers.map((c) => (
+              {customers.map((c) => (
                 <CommandItem
                   key={`cust-${c.id}`}
-                  value={`customer ${c.name} ${c.email ?? ""}`}
+                  value={`/customers/${c.id}`}
                   onSelect={() => go(`/customers/${c.id}`)}
                 >
                   <Users />
@@ -266,12 +289,12 @@ export function CommandPalette() {
             </CommandGroup>
           )}
 
-          {showResults && results.products.length > 0 && (
+          {products.length > 0 && (
             <CommandGroup heading={t("nav.products")}>
-              {results.products.map((p) => (
+              {products.map((p) => (
                 <CommandItem
                   key={`prod-${p.id}`}
-                  value={`product ${p.name} ${p.sku ?? ""}`}
+                  value={`/products/${p.id}`}
                   onSelect={() => go(`/products/${p.id}`)}
                 >
                   <Package />
@@ -282,17 +305,15 @@ export function CommandPalette() {
             </CommandGroup>
           )}
 
-          {showResults && <CommandSeparator />}
-
-          {showRecents && (
+          {recents.length > 0 && (
             <>
               <CommandGroup heading={t("command.recently_viewed")}>
-                {recent.map((entry) => {
+                {recents.map((entry) => {
                   const Icon = recentIcon(entry.type);
                   return (
                     <CommandItem
                       key={`${entry.type}-${entry.id}`}
-                      value={`recent ${entry.label} ${entry.sublabel ?? ""}`}
+                      value={recentToPath(entry)}
                       onSelect={() => go(recentToPath(entry))}
                     >
                       <Icon />
@@ -313,15 +334,11 @@ export function CommandPalette() {
             </>
           )}
 
-          {createItems.length > 0 && (
+          {creates.length > 0 && (
             <>
               <CommandGroup heading={t("command.create_new")}>
-                {createItems.map((item) => (
-                  <CommandItem
-                    key={item.to}
-                    value={`create ${item.label}`}
-                    onSelect={() => go(item.to)}
-                  >
+                {creates.map((item) => (
+                  <CommandItem key={item.to} value={item.to} onSelect={() => go(item.to)}>
                     <Plus />
                     <span>{item.label}</span>
                   </CommandItem>
@@ -332,14 +349,16 @@ export function CommandPalette() {
             </>
           )}
 
-          <CommandGroup heading={t("command.navigate")}>
-            {navItems.map((item) => (
-              <CommandItem key={item.to} value={`go ${item.label}`} onSelect={() => go(item.to)}>
-                <item.icon />
-                <span>{item.label}</span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          {pages.length > 0 && (
+            <CommandGroup heading={t("command.navigate")}>
+              {pages.map((item) => (
+                <CommandItem key={item.to} value={item.to} onSelect={() => go(item.to)}>
+                  <item.icon />
+                  <span>{item.label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
         </CommandList>
       </Command>
     </CommandDialog>

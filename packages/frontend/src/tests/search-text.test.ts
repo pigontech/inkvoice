@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { Glob } from "bun";
-import { matchesSearch, nameKey, searchScore } from "@/lib/search-text";
+import { bestMatches, matchesSearch, nameKey, searchScore } from "@/lib/search-text";
 
 const FINDS: [string, string[]][] = [
   ["İstanbul Işık Ltd", ["istanbul", "ISTANBUL", "i\u0307stanbul", "ışık", "isik", "IŞIK"]],
@@ -50,6 +50,14 @@ test("nothing typed is in everything, and no name holds nothing", () => {
 test("the better answer has the higher score", () => {
   const score = (name: string) => searchScore([name], "ÖNCE");
   expect(["önce", "Öncelikli", "En önce", "Sönce", "Son"].map(score)).toEqual([4, 3, 2, 1, 0]);
+});
+
+test("only what holds the text is left, the best match first", () => {
+  const pages = ["Neue Rechnung", "Rechnungen", "Wiederkehrende Rechnungen", "Kunden"];
+  const left = (typed: string) => bestMatches(pages, (page) => [page], typed);
+  expect(left("RECHNUNGEN")).toEqual(["Rechnungen", "Wiederkehrende Rechnungen"]);
+  expect(left("rechnung")).toEqual(["Rechnungen", "Neue Rechnung", "Wiederkehrende Rechnungen"]);
+  expect([left(" "), left("xyz")]).toEqual([pages, []]);
 });
 
 test("two tags are one when only their capitals differ", () => {
