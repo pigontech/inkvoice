@@ -1,5 +1,5 @@
 import type { XmlProfile } from "../base-profile";
-import { prepareEn16931 } from "../en16931";
+import { prepareEn16931, taxIds } from "../en16931";
 import type { XmlInvoiceData } from "../types";
 import { writeUbl } from "../ubl-writer";
 
@@ -24,6 +24,7 @@ export class XRechnungProfile implements XmlProfile {
   generateXml(data: XmlInvoiceData): string {
     const doc = prepareEn16931(data);
     const { supplier: s, customer: c } = data;
+    const { sellerVatId, sellerTaxNumber, buyerVatId } = taxIds(data, doc);
     // An email address stands in for a missing electronic address.
     const email = (address: string | null) => (address ? { scheme: "EM", id: address } : null);
     return writeUbl(data, doc, {
@@ -35,9 +36,9 @@ export class XRechnungProfile implements XmlProfile {
             ? { scheme: s.peppol_scheme_id, id: s.peppol_endpoint_id }
             : email(s.email),
         // BR-CO-26: without a VAT ID the tax number identifies the seller.
-        id: doc.sellerVatId ? null : s.tax_number,
-        vatId: doc.sellerVatId,
-        taxRegistration: s.tax_number ? { scheme: "FC", id: s.tax_number } : null,
+        id: sellerVatId ? null : sellerTaxNumber,
+        vatId: sellerVatId,
+        taxRegistration: sellerTaxNumber ? { scheme: "FC", id: sellerTaxNumber } : null,
       },
       buyer: {
         address: c.leitweg_id
@@ -45,7 +46,7 @@ export class XRechnungProfile implements XmlProfile {
           : c.einvoice_receiver_scheme && c.einvoice_receiver_id
             ? { scheme: c.einvoice_receiver_scheme, id: c.einvoice_receiver_id }
             : email(c.email),
-        vatId: doc.buyerVatId,
+        vatId: buyerVatId,
       },
       allowanceReason: "Rabatt",
       chargeReason: "Zuschlag",

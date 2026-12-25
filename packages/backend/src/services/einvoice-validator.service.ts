@@ -1,11 +1,12 @@
 import { round2 } from "../utils/currency";
 import { hasValidCharacters, isEasCode, isPeppolCode } from "../utils/electronic-address";
+import { hasVatIds, vatIdOf } from "../utils/tax-name";
 import { percent, prepareEn16931 } from "../xml/en16931";
 import { numberFits } from "../xml/fatturapa-text";
 import type { XmlInvoiceData } from "../xml/types";
 import { frenchChecks } from "./einvoice-french-checks";
 import { type EinvoiceIssue, error, warning } from "./einvoice-issue";
-import { peppolChecks } from "./einvoice-peppol-checks";
+import { peppolChecks, vatIdChecks } from "./einvoice-peppol-checks";
 
 export type { EinvoiceIssue } from "./einvoice-issue";
 
@@ -57,7 +58,7 @@ export function validateEinvoice(data: XmlInvoiceData, format?: string): Einvoic
   if (
     (data.supplier.country || "").toUpperCase() === "DE" &&
     data.supplier.tax_id &&
-    !/^DE\d{9}$/.test(data.supplier.tax_id.trim())
+    !/^DE\d{9}$/.test(vatIdOf(data.supplier.tax_id, "DE") ?? "")
   ) {
     issues.push(
       error(
@@ -196,7 +197,7 @@ export function validateEinvoice(data: XmlInvoiceData, format?: string): Einvoic
     issues.push(error("currency", "Invoice currency is required."));
   }
 
-  issues.push(...en16931Checks(data));
+  issues.push(...en16931Checks(data, format));
   issues.push(...receiverChecks(data, format));
   if (format === "xrechnung-ubl") issues.push(...xrechnungChecks(data));
   if (format === "zugferd" && sellerCountry === "FR") issues.push(...frenchChecks(data));
@@ -289,7 +290,7 @@ function fatturaPaNumberIssue(data: XmlInvoiceData): EinvoiceIssue | null {
 }
 
 /** EN 16931 rules every format must meet (XRechnung, ZUGFeRD, PEPPOL). */
-function en16931Checks(data: XmlInvoiceData): EinvoiceIssue[] {
+function en16931Checks(data: XmlInvoiceData, format?: string): EinvoiceIssue[] {
   const issues: EinvoiceIssue[] = [];
   const combined = combinedTaxIssue(data);
   const refused = refusalIssue(data);
@@ -327,7 +328,16 @@ function en16931Checks(data: XmlInvoiceData): EinvoiceIssue[] {
   // the combined taxes are gone.
   if (data.items.length > 0 && !combined) {
     const doc = prepareEn16931(data);
-    if (doc.groups.some((g) => g.category === "AE") && (!s.tax_id || !c.tax_id)) {
+    if (format !== "peppol") issues.push(...vatIdChecks(data, doc));
+    // One that stays out of the file is as good as none, unless its own check names it.
+    const vatIdGiven = ({
+      tax_id: id,
+      country,
+    }: {
+      tax_id: string | null;
+      country: string | null;
+    }) => !!id && (format === "peppol" || hasVatIds(country) || !!vatIdOf(id, country));
+    if (doc.groups.some((g) => g.category === "AE") && (!s.tax_id || !vatIdGiven(c))) {
       issues.push(
         error(
           "reverse_charge_vat_ids",
@@ -354,7 +364,7 @@ function en16931Checks(data: XmlInvoiceData): EinvoiceIssue[] {
     }
     // An intra-community supply sends the customer's address as the deliver-to
     // address (BR-IC-12); it also needs both VAT IDs and the date of supply.
-    if (doc.intraCommunity && (!s.tax_id || !c.tax_id)) {
+    if (doc.intraCommunity && !(vatIdGiven(s) && vatIdGiven(c))) {
       issues.push(
         error(
           "intra_community_vat_ids",

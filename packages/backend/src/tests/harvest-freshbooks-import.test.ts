@@ -520,6 +520,7 @@ describe("customers", () => {
     expect(countryCode("United States")).toBe("US");
     expect(countryCode("USA")).toBe("US");
     expect(countryCode("uk")).toBe("GB");
+    expect(countryCode("EL")).toBe("GR");
     expect(countryCode("Germany")).toBe("DE");
     expect(countryCode("Deutschland")).toBe("DE");
     expect(countryCode("Türkiye")).toBe("TR");

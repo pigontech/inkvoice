@@ -1,7 +1,7 @@
 import { exampleForInvalid, hasValidCharacters, isPeppolCode } from "../utils/electronic-address";
 import { normalizeIban, passesIbanCheck } from "../utils/epc-qr";
-import { countryCode } from "../utils/tax-name";
-import { type En16931Doc, percent } from "../xml/en16931";
+import { countryCode, hasVatIds } from "../utils/tax-name";
+import { type En16931Doc, percent, taxIds } from "../xml/en16931";
 import { peppolParties } from "../xml/profiles/ubl-peppol";
 import type { XmlInvoiceData } from "../xml/types";
 import { type EinvoiceIssue, error, warning } from "./einvoice-issue";
@@ -64,35 +64,17 @@ export function peppolChecks(data: XmlInvoiceData, doc: En16931Doc): EinvoiceIss
   // A German seller's has a check in every format.
   if (doc.sellerVatId && from !== "DE") {
     const example = invalidVatId(seller.vatId, "seller", from);
-    if (example) {
-      issues.push(
-        error(
-          "peppol_seller_vat_id",
-          `Your VAT ID "${doc.sellerVatId}" has to start with the country code and look like ${example}. [BR-CO-09]`,
-          { vat_id: doc.sellerVatId, example },
-        ),
-      );
-    }
+    if (example) issues.push(sellerVatIdIssue(doc.sellerVatId, example));
   }
   if (doc.buyerVatId) {
     // Without a country in front it stays out of the file, which matters to
     // reverse charge and intra-community supplies only.
     const needed = doc.groups.some((g) => g.category === "AE" || g.category === "K");
     const example = (buyer.vatId || needed) && invalidVatId(buyer.vatId, "buyer", to);
-    if (example) {
-      issues.push(
-        error(
-          "peppol_buyer_vat_id",
-          `The customer's VAT ID "${doc.buyerVatId}" has to start with the country code and look like ${example}. [BR-CO-09]`,
-          { vat_id: doc.buyerVatId, example },
-        ),
-      );
-    }
+    if (example) issues.push(buyerVatIdIssue(doc.buyerVatId, example));
   }
   if (!seller.vatId && doc.groups.some((g) => g.category === "G")) {
-    issues.push(
-      error("peppol_export_vat_id", "An export (category G) needs your VAT ID. [BR-G-02]"),
-    );
+    issues.push(exportVatIdIssue());
   }
 
   // --- Postal addresses ---
@@ -230,6 +212,45 @@ export function peppolChecks(data: XmlInvoiceData, doc: En16931Doc): EinvoiceIss
   return issues;
 }
 
+const sellerVatIdIssue = (vatId: string, example: string) =>
+  error(
+    "peppol_seller_vat_id",
+    `Your VAT ID "${vatId}" has to start with the country code and look like ${example}. [BR-CO-09]`,
+    { vat_id: vatId, example },
+  );
+
+const buyerVatIdIssue = (vatId: string, example: string, severity = error) =>
+  severity(
+    "peppol_buyer_vat_id",
+    `The customer's VAT ID "${vatId}" has to start with the country code and look like ${example}. [BR-CO-09]`,
+    { vat_id: vatId, example },
+  );
+
+const exportVatIdIssue = () =>
+  error("peppol_export_vat_id", "An export (category G) needs your VAT ID. [BR-G-02]");
+
+/**
+ * The same for XRechnung and ZUGFeRD, which leave a number without a country in
+ * front out as well. For a country without VAT IDs that is as it should be.
+ */
+export function vatIdChecks(data: XmlInvoiceData, doc: En16931Doc): EinvoiceIssue[] {
+  const from = countryCode(data.supplier.country);
+  const to = countryCode(data.customer.country);
+  const { sellerVatId, buyerVatId } = taxIds(data, doc);
+  const issues: EinvoiceIssue[] = [];
+  // A German seller's has a check of its own.
+  if (doc.sellerVatId && !sellerVatId && from !== "DE" && hasVatIds(from)) {
+    issues.push(sellerVatIdIssue(doc.sellerVatId, invalidVatId(null, "seller", from) ?? ""));
+  }
+  if (doc.buyerVatId && !buyerVatId && hasVatIds(to)) {
+    const needed = doc.groups.some((g) => g.category === "AE" || g.category === "K");
+    const example = invalidVatId(null, "buyer", to) ?? "";
+    issues.push(buyerVatIdIssue(doc.buyerVatId, example, needed ? error : warning));
+  }
+  if (!sellerVatId && doc.groups.some((g) => g.category === "G")) issues.push(exportVatIdIssue());
+  return issues;
+}
+
 /** What a VAT ID has to look like when this one is refused, or null when it is fine. */
 function invalidVatId(
   vatId: string | null,
@@ -245,5 +266,7 @@ function invalidVatId(
     const fits = number.endsWith("MVA") && !exampleForInvalid(organisation);
     return fits ? null : "NO123456785MVA";
   }
-  return vatId ? null : `${country}123456789`;
+  if (vatId) return null;
+  const letters: Record<string, string> = { AT: "ATU12345678", CH: "CHE123456789MWST" };
+  return letters[country] ?? `${country}123456789`;
 }

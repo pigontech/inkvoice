@@ -512,6 +512,25 @@ for (const [name, body] of Object.entries({
   await emit(name, await invoice(await customer({ ...receiver, ...body }), standard));
 }
 
+// A number without a country in front is no VAT ID and stays out (BR-CO-09), and
+// one with it may be typed with spaces and small letters.
+const american = {
+  name: "Customer Inc.",
+  email: "ap@example.com",
+  country: "US",
+  tax_id: "12-3456789",
+  address_line1: "1 Main Street",
+  city: "Springfield",
+  postal_code: "62701",
+};
+const smallLetters = { ...euBuyer, tax_id: "atu 123 456 78" };
+for (const [n, einvoice_format] of [[117, "zugferd"], [118, "xrechnung"]] as const) {
+  const to = await customer({ ...american, einvoice_format });
+  await emit(`${n}-${einvoice_format}-us-customer`, await invoice(to, exportGoods));
+  const typed = await customer({ ...smallLetters, einvoice_format });
+  await emit(`${n + 2}-${einvoice_format}-vat-id-as-typed`, await invoice(typed, reverseCharge));
+}
+
 // Many small lines: VAT rounded on every line would be 1.00 off here, and an
 // e-invoice with that is rejected (BR-S-09).
 const smallLines = (count: number, unit_price: number, tax: { tax_id: string; tax_rate: number }) =>

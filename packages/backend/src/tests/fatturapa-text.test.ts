@@ -5,7 +5,7 @@ import {
   cityText,
   descriptionText,
   fileNumber,
-  idText,
+  fiscalId,
   nameText,
   numberText,
 } from "../xml/fatturapa-text";
@@ -43,7 +43,30 @@ describe("a text of a FatturaPA", () => {
     expect(nameText(`${"Software ".repeat(9)}Gesellschaft`)).toBe("Software ".repeat(9).trim());
     expect(cityText("x".repeat(70))).toHaveLength(60);
     expect(cityText(null)).toBe("N/A");
-    expect(idText("IT 0123 4567 890")).toBe("IT01234567890");
+  });
+
+  test("a tax ID goes without its country, which has a field of its own", () => {
+    const ids: [string | null, string, string, string][] = [
+      ["IT 0123 4567 890", "IT", "IT", "01234567890"],
+      ["it01234567890", "DE", "IT", "01234567890"],
+      ["01234567890", "IT", "IT", "01234567890"],
+      ["DE136695976", "DE", "DE", "136695976"],
+      ["DE136695976", "IT", "DE", "136695976"],
+      ["ATU 123.456-78", "AT", "AT", "U12345678"],
+      ["EL123456789", "GR", "GR", "123456789"],
+      ["GR123456789", "GR", "GR", "123456789"],
+      ["XI123456789", "GB", "GB", "XI123456789"],
+      ["CHE-123.456.789 MWST", "CH", "CH", "CHE123456789MWST"],
+      ["ROGM800101AB1", "MX", "MX", "ROGM800101AB1"],
+      ["FRNMRC80A01H501U", "IT", "IT", "FRNMRC80A01H501U"],
+      ["12-3456789", "US", "US", "123456789"],
+      ["-", "IT", "IT", ""],
+      ["none", "IT", "IT", ""],
+      [null, "IT", "IT", ""],
+    ];
+    for (const [typed, address, country, code] of ids) {
+      expect(fiscalId(typed, address)).toEqual({ country, code });
+    }
   });
 
   test("a postcode without five digits goes behind the street", () => {
@@ -85,6 +108,29 @@ describe("the number of a FatturaPA", () => {
     expect(xml).toContain("<Numero>INV-2026-0001</Numero>");
     expect(xml).toContain("<Denominazione>Müller - Söhne</Denominazione>");
     expect(xml).toContain("<Comune>Forlì</Comune>");
+  });
+
+  test("a seller without a VAT ID has the tax number in its place", () => {
+    const seller = (ids: { tax_id: string | null; tax_number: string | null }) => {
+      const base = data("INV-1");
+      const xml = new FatturaPaProfile().generateXml({
+        ...base,
+        supplier: { ...base.supplier, ...ids },
+      });
+      return [...xml.matchAll(/<IdPaese>(.*)<\/IdPaese>\s*<IdCodice>(.*)<\/IdCodice>/g)].map((m) =>
+        m.slice(1),
+      );
+    };
+    expect(seller({ tax_id: "IT01234567890", tax_number: "9" })).toEqual([
+      ["IT", "01234567890"],
+      ["IT", "01234567890"],
+    ]);
+    for (const tax_id of [null, "-"]) {
+      expect(seller({ tax_id, tax_number: "012 345 678 90" })).toEqual([
+        ["IT", "01234567890"],
+        ["IT", "01234567890"],
+      ]);
+    }
   });
 
   test("is refused when it doesn't fit, only for this format", () => {

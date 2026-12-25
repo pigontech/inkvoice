@@ -3,6 +3,7 @@ const OTHER_NAMES: Record<string, string> = {
   usa: "US",
   "united states of america": "US",
   uk: "GB",
+  el: "GR",
   "great britain": "GB",
   england: "GB",
   scotland: "GB",
@@ -45,6 +46,6 @@ function codesByName(): Map<string, string> {
 /** The ISO 3166-1 code of a country given as a code or a name, or null. */
 export function countryCode(raw: string): string | null {
   const name = raw.trim().toLowerCase();
-  if (/^[a-z]{2}$/.test(name) && name !== "uk") return name.toUpperCase();
+  if (/^[a-z]{2}$/.test(name) && name !== "uk" && name !== "el") return name.toUpperCase();
   return codesByName().get(name) ?? null;
 }

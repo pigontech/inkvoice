@@ -10,6 +10,7 @@ import { getAllSettings } from "../services/settings.service";
 import { printedLanguage } from "../services/template.service";
 import type { Invoice } from "../types/invoice";
 import { companyBankText } from "../utils/company-details";
+import { countryCode } from "../utils/country";
 import { round2 } from "../utils/currency";
 import { electronicAddress, isEasCode } from "../utils/electronic-address";
 import { isItem, subtotalAmounts } from "../utils/line-kinds";
@@ -219,9 +220,9 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       street: settings.company_street || null,
       city: settings.company_city || null,
       postal_code: settings.company_postal_code || null,
-      country: (settings.company_country || "").toUpperCase() || null,
-      tax_id: settings.company_tax_id || null,
-      tax_number: settings.company_tax_number || null,
+      country: isoCountry(settings.company_country),
+      tax_id: settings.company_tax_id?.trim() || null,
+      tax_number: settings.company_tax_number?.trim() || null,
       tax_label: settings.tax_label || null,
       // Only the e-invoice's own PDF prints it.
       bank_details: companyBankText(settings, language) || null,
@@ -242,11 +243,11 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       city: (invoice.city as string) || null,
       state: (invoice.state as string) || null,
       postal_code: (invoice.postal_code as string) || null,
-      country: (invoice.country as string) || null,
-      tax_id: (invoice.customer_tax_id as string) || null,
+      country: isoCountry(invoice.country as string | null),
+      tax_id: (invoice.customer_tax_id as string | null)?.trim() || null,
       tax_number: (invoice.customer_tax_number as string) || null,
       einvoice_format: (invoice.customer_einvoice_format as string) || null,
-      leitweg_id: (invoice.customer_leitweg_id as string) || null,
+      leitweg_id: (invoice.customer_leitweg_id as string | null)?.trim() || null,
       einvoice_receiver_id: receiver?.id ?? null,
       einvoice_receiver_scheme: receiver?.scheme ?? null,
       siren: (invoice.customer_siren as string) || null,
@@ -259,6 +260,10 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
     tax_breakdown,
   };
 }
+
+/** A stored country as the formats want it (BR-CL-14): "UK" is GB, "EL" is GR. */
+const isoCountry = (country: string | null | undefined): string | null =>
+  countryCode(country ?? "") ?? (country?.trim().toUpperCase() || null);
 
 /** The rate an invoice in another currency was issued with. A rate of 1 means that nobody gave it one. */
 function euroRate(invoice: Record<string, unknown>): number | null {

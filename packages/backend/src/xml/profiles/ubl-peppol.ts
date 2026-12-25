@@ -1,4 +1,4 @@
-import { countryCode, VAT_ID_PREFIXES } from "../../utils/tax-name";
+import { countryCode, vatIdOf } from "../../utils/tax-name";
 import type { XmlProfile } from "../base-profile";
 import { type En16931Doc, lineTexts, prepareEn16931 } from "../en16931";
 import type { XmlInvoiceData } from "../types";
@@ -60,7 +60,7 @@ export function peppolParties(
       : from === "IS" && address?.scheme === "0196"
         ? address
         : null;
-  const vatId = peppolVatId(doc.sellerVatId, from);
+  const vatId = vatIdOf(doc.sellerVatId, from);
   const taxNumber = s.tax_number?.trim() || null;
   return {
     seller: {
@@ -73,7 +73,7 @@ export function peppolParties(
     },
     buyer: {
       address: receiver,
-      vatId: peppolVatId(doc.buyerVatId, countryCode(c.country)),
+      vatId: vatIdOf(doc.buyerVatId, c.country),
       // Between two Icelandic parties (IS-R-004).
       legalId:
         from === "IS" && countryCode(c.country) === "IS" && receiver?.scheme === "0196"
@@ -88,20 +88,9 @@ const identifier = (
   id: string | null | undefined,
 ): UblIdentifier | null => (scheme && id ? { scheme, id } : null);
 
-/**
- * A VAT ID as the rules read it: without spaces, dots and hyphens, in capitals.
- * Null for a number without a country in front (BR-CO-09), such as a tax number
- * from the United States.
- */
-export function peppolVatId(id: string | null | undefined, country: string): string | null {
-  const vatId = (id ?? "").replace(/[\s.\-/]/g, "").toUpperCase();
-  const prefix = vatId.slice(0, 2);
-  return VAT_ID_PREFIXES.has(prefix) || (country && prefix === country) ? vatId : null;
-}
-
 /** A Danish company's CVR number: the digits of its VAT ID, or its PEPPOL ID (DK-R-002, DK-R-014). */
 function cvrNumber(vatId: string | null, address: UblIdentifier | null): UblIdentifier | null {
-  const number = address?.scheme === "0184" ? address.id : (peppolVatId(vatId, "DK") ?? "");
+  const number = address?.scheme === "0184" ? address.id : (vatIdOf(vatId, "DK") ?? "");
   const id = /^(?:DK)?(\d{8})$/i.exec(number)?.[1];
   return id ? { scheme: "0184", id } : null;
 }

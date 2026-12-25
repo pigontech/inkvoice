@@ -1,3 +1,4 @@
+import { bareTaxId, vatIdOf } from "../utils/tax-name";
 import { xmlText } from "./en16931";
 
 // The texts of a FatturaPA. Italy's SdI refuses a file (error 00200) with a
@@ -129,8 +130,20 @@ export function reasonTexts(text: string): string[] {
   return parts;
 }
 
-/** A tax ID, without the spaces people put into it. */
-export const idText = (id: string) => xmlText(id).replace(/\s+/g, "").slice(0, MAX.id);
+/**
+ * IdPaese and IdCodice: the country that gave the VAT ID has a field of its own,
+ * for a number without one it is the country of the address. The letters of a
+ * Swiss number belong to it, and "XI" is no country. Without a digit it is no
+ * number ("none").
+ */
+export function fiscalId(id: string | null, address: string): { country: string; code: string } {
+  const text = bareTaxId(xmlText(id ?? ""));
+  const code = /\d/.test(text) ? text.slice(0, MAX.id) : "";
+  const prefix = vatIdOf(text, address)?.slice(0, 2);
+  if (!prefix || prefix === "XI") return { country: address, code };
+  if (prefix === "CH") return { country: prefix, code };
+  return { country: prefix === "EL" ? "GR" : prefix, code: code.slice(2) };
+}
 
 /**
  * Indirizzo and CAP. A CAP has five digits, so a postcode of another country

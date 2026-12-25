@@ -30,7 +30,7 @@ import { createQuote, getQuote, publishQuote, updateQuote } from "../services/qu
 import { updateSettings } from "../services/settings.service";
 import { createTemplate, getTemplate } from "../services/template.service";
 import { resetEnvCache } from "../utils/env";
-import { type DocumentLanguage, taxIdName, taxName } from "../utils/tax-name";
+import { type DocumentLanguage, taxIdName, taxName, vatIdOf } from "../utils/tax-name";
 
 const TEST_DB = "./data/test-document-language.db";
 const LANGUAGES = Object.keys(DOCUMENT_WORDS) as DocumentLanguage[];
@@ -472,6 +472,33 @@ describe("the tax's name", () => {
     expect(taxIdName("B12345678", "ES", "es", "customer")).toBe("NIF del cliente");
     expect(taxIdName("ROGM800101AB1", "MX", "es")).toBe("Identificación fiscal");
     expect(taxIdName("12-3456789", "US", "en")).toBe("Tax ID");
+  });
+
+  test("a VAT ID for a file has no spaces and signs, and its country in front", () => {
+    const ids: [string | null, string, string | null][] = [
+      ["de136695976", "DE", "DE136695976"],
+      ["DE 136 695 976", "DE", "DE136695976"],
+      ["atu 123.456-78", "AT", "ATU12345678"],
+      ["fr 40 303 265 045", "FR", "FR40303265045"],
+      ["CHE-123.456.789 MWST", "CH", "CHE123456789MWST"],
+      ["el 123456789", "GR", "EL123456789"],
+      ["XI123456789", "GB", "XI123456789"],
+      ["TR 1234567890", "tr", "TR1234567890"],
+      ["136695976", "DE", null],
+      ["U12345678", "AT", null],
+      ["12-3456789", "US", null],
+      ["1234567890", "TR", null],
+      ["ROGM800101AB1", "MX", null],
+      ["12/345/67890", "", null],
+      ["FRNMRC80A01H501U", "IT", null],
+      ["none", "DE", null],
+      ["DE", "DE", null],
+      [" ", "", null],
+      [null, "DE", null],
+    ];
+    for (const [typed, country, id] of ids) {
+      expect([typed, vatIdOf(typed, country)]).toEqual([typed, id]);
+    }
   });
 
   test("the totals say what they are", () => {

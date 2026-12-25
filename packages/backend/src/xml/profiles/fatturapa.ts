@@ -5,7 +5,7 @@ import {
   cityText,
   descriptionText,
   fileNumber,
-  idText,
+  fiscalId,
   nameText,
   numberText,
   reasonTexts,
@@ -33,6 +33,12 @@ export class FatturaPaProfile implements XmlProfile {
   generateXml(data: XmlInvoiceData): string {
     const isCredit = data.type === "credit_note";
     const tipoDoc = isCredit ? "TD04" : "TD01";
+    const sellerCountry = data.supplier.country || "IT";
+    const buyerCountry = data.customer.country || "IT";
+    const { tax_id, tax_number } = data.supplier;
+    const vatId = fiscalId(tax_id, sellerCountry);
+    const sellerId = vatId.code ? vatId : fiscalId(tax_number, sellerCountry);
+    const buyerId = fiscalId(data.customer.tax_id, buyerCountry);
     // The whole address in one text is for a business that has only that.
     const seller = addressText(
       data.supplier.street || data.supplier.address,
@@ -52,10 +58,8 @@ export class FatturaPaProfile implements XmlProfile {
     // DatiTrasmissione
     lines.push(`    <DatiTrasmissione>`);
     lines.push(`      <IdTrasmittente>`);
-    lines.push(`        <IdPaese>${esc(data.supplier.country || "IT")}</IdPaese>`);
-    lines.push(
-      `        <IdCodice>${esc(idText(data.supplier.tax_id || "00000000000"))}</IdCodice>`,
-    );
+    lines.push(`        <IdPaese>${esc(sellerId.country)}</IdPaese>`);
+    lines.push(`        <IdCodice>${esc(sellerId.code || "00000000000")}</IdCodice>`);
     lines.push(`      </IdTrasmittente>`);
     lines.push(`      <ProgressivoInvio>${fileNumber(data.invoice_number)}</ProgressivoInvio>`);
     lines.push(`      <FormatoTrasmissione>FPR12</FormatoTrasmissione>`);
@@ -66,8 +70,8 @@ export class FatturaPaProfile implements XmlProfile {
     lines.push(`    <CedentePrestatore>`);
     lines.push(`      <DatiAnagrafici>`);
     lines.push(`        <IdFiscaleIVA>`);
-    lines.push(`          <IdPaese>${esc(data.supplier.country || "IT")}</IdPaese>`);
-    lines.push(`          <IdCodice>${esc(idText(data.supplier.tax_id || ""))}</IdCodice>`);
+    lines.push(`          <IdPaese>${esc(sellerId.country)}</IdPaese>`);
+    lines.push(`          <IdCodice>${esc(sellerId.code)}</IdCodice>`);
     lines.push(`        </IdFiscaleIVA>`);
     lines.push(
       `        <Anagrafica><Denominazione>${esc(nameText(data.supplier.name))}</Denominazione></Anagrafica>`,
@@ -78,17 +82,17 @@ export class FatturaPaProfile implements XmlProfile {
     lines.push(`        <Indirizzo>${esc(seller.address)}</Indirizzo>`);
     lines.push(`        <CAP>${seller.cap}</CAP>`);
     lines.push(`        <Comune>${esc(cityText(data.supplier.city))}</Comune>`);
-    lines.push(`        <Nazione>${esc(data.supplier.country || "IT")}</Nazione>`);
+    lines.push(`        <Nazione>${esc(sellerCountry)}</Nazione>`);
     lines.push(`      </Sede>`);
     lines.push(`    </CedentePrestatore>`);
 
     // CessionarioCommittente (Customer)
     lines.push(`    <CessionarioCommittente>`);
     lines.push(`      <DatiAnagrafici>`);
-    if (data.customer.tax_id) {
+    if (buyerId.code) {
       lines.push(`        <IdFiscaleIVA>`);
-      lines.push(`          <IdPaese>${esc(data.customer.country || "IT")}</IdPaese>`);
-      lines.push(`          <IdCodice>${esc(idText(data.customer.tax_id))}</IdCodice>`);
+      lines.push(`          <IdPaese>${esc(buyerId.country)}</IdPaese>`);
+      lines.push(`          <IdCodice>${esc(buyerId.code)}</IdCodice>`);
       lines.push(`        </IdFiscaleIVA>`);
     }
     lines.push(
@@ -99,7 +103,7 @@ export class FatturaPaProfile implements XmlProfile {
     lines.push(`        <Indirizzo>${esc(buyer.address)}</Indirizzo>`);
     lines.push(`        <CAP>${buyer.cap}</CAP>`);
     lines.push(`        <Comune>${esc(cityText(data.customer.city))}</Comune>`);
-    lines.push(`        <Nazione>${esc(data.customer.country || "IT")}</Nazione>`);
+    lines.push(`        <Nazione>${esc(buyerCountry)}</Nazione>`);
     lines.push(`      </Sede>`);
     lines.push(`    </CessionarioCommittente>`);
     lines.push(`  </FatturaElettronicaHeader>`);

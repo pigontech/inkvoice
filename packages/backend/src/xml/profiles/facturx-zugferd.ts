@@ -1,7 +1,16 @@
 import type { FrenchNotes } from "../../services/french-notes";
 import { round2 } from "../../utils/currency";
 import type { XmlProfile } from "../base-profile";
-import { amt, cleanIban, decimal, esc, inFrench, percent, prepareEn16931 } from "../en16931";
+import {
+  amt,
+  cleanIban,
+  decimal,
+  esc,
+  inFrench,
+  percent,
+  prepareEn16931,
+  taxIds,
+} from "../en16931";
 import type { XmlInvoiceData } from "../types";
 import { paymentTerms } from "../ubl-text";
 
@@ -40,6 +49,7 @@ export class FacturxZugferdProfile implements XmlProfile {
 
   generateXml(data: XmlInvoiceData): string {
     const doc = prepareEn16931(data);
+    const { sellerVatId, sellerTaxNumber, buyerVatId } = taxIds(data, doc);
     const s = data.supplier;
     const c = data.customer;
     const cur = esc(data.currency);
@@ -124,7 +134,9 @@ export class FacturxZugferdProfile implements XmlProfile {
     if (c.leitweg_id) L.push(`      <ram:BuyerReference>${esc(c.leitweg_id)}</ram:BuyerReference>`);
     L.push(`      <ram:SellerTradeParty>`);
     // BR-CO-26: without a VAT ID the tax number identifies the seller (BT-29).
-    if (!doc.sellerVatId && s.tax_number) L.push(`        <ram:ID>${esc(s.tax_number)}</ram:ID>`);
+    if (!sellerVatId && sellerTaxNumber) {
+      L.push(`        <ram:ID>${esc(sellerTaxNumber)}</ram:ID>`);
+    }
     L.push(`        <ram:Name>${esc(s.name)}</ram:Name>`);
     // BT-30: French SIREN as the legal registration id, ICD 0002 (SIRENE).
     if (s.siren) {
@@ -164,14 +176,14 @@ export class FacturxZugferdProfile implements XmlProfile {
         `        <ram:URIUniversalCommunication><ram:URIID schemeID="EM">${esc(s.email)}</ram:URIID></ram:URIUniversalCommunication>`,
       );
     }
-    if (doc.sellerVatId) {
+    if (sellerVatId) {
       L.push(
-        `        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${esc(doc.sellerVatId)}</ram:ID></ram:SpecifiedTaxRegistration>`,
+        `        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${esc(sellerVatId)}</ram:ID></ram:SpecifiedTaxRegistration>`,
       );
     }
-    if (s.tax_number) {
+    if (sellerTaxNumber) {
       L.push(
-        `        <ram:SpecifiedTaxRegistration><ram:ID schemeID="FC">${esc(s.tax_number)}</ram:ID></ram:SpecifiedTaxRegistration>`,
+        `        <ram:SpecifiedTaxRegistration><ram:ID schemeID="FC">${esc(sellerTaxNumber)}</ram:ID></ram:SpecifiedTaxRegistration>`,
       );
     }
     L.push(`      </ram:SellerTradeParty>`);
@@ -202,9 +214,9 @@ export class FacturxZugferdProfile implements XmlProfile {
         `        <ram:URIUniversalCommunication><ram:URIID schemeID="EM">${esc(c.email)}</ram:URIID></ram:URIUniversalCommunication>`,
       );
     }
-    if (doc.buyerVatId) {
+    if (buyerVatId) {
       L.push(
-        `        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${esc(doc.buyerVatId)}</ram:ID></ram:SpecifiedTaxRegistration>`,
+        `        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${esc(buyerVatId)}</ram:ID></ram:SpecifiedTaxRegistration>`,
       );
     }
     L.push(`      </ram:BuyerTradeParty>`);

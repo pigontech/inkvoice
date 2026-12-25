@@ -125,6 +125,34 @@ describe("issue params", () => {
   });
 });
 
+test("the countries and the Leitweg-ID as the formats want them, also of customers saved before", async () => {
+  const leitweg = "04011000-1234512345-06";
+  const id = await customer({ name: "Amt", leitweg_id: ` ${leitweg} ` });
+  const saved = () =>
+    getDb().query("SELECT leitweg_id FROM customers WHERE id = ?").get(id) as {
+      leitweg_id: string;
+    };
+  expect(saved().leitweg_id).toBe(leitweg);
+  await json("PUT", `/api/v1/customers/${id}`, { name: "Amt", leitweg_id: `${leitweg}\n` });
+  expect(saved().leitweg_id).toBe(leitweg);
+
+  const invoiceId = await sentInvoice(id);
+  for (const [stored, country] of [
+    ["UK", "GB"],
+    ["EL", "GR"],
+    [" at", "AT"],
+    ["Atlantis", "ATLANTIS"],
+    ["", null],
+  ]) {
+    getDb()
+      .query("UPDATE customers SET country = ?, leitweg_id = ? WHERE id = ?")
+      .run(stored, ` ${leitweg} `, id);
+    const { customer } = buildXmlInvoiceData(invoiceId);
+    expect(customer.country).toBe(country);
+    expect(customer.leitweg_id).toBe(leitweg);
+  }
+});
+
 describe("file the send dialog names", () => {
   // The check endpoint tells the dialog which file an email would attach.
   const attachment = async (id: string) => {

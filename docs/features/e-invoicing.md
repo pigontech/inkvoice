@@ -50,6 +50,11 @@ reason "Umsatzsteuerfrei nach § 19 UStG (Steuerbefreiung für Kleinunternehmer)
 sent as a note, unless your own notes name § 19 already or nothing on the invoice falls under it, such
 as a service with reverse charge. An invoice from before Inkvoice 0.9.0 keeps the words it went out with.
 
+**VAT IDs**, yours and your customers', may be typed with spaces, dots or small letters, but need the
+country in front (`ATU12345678`). XRechnung and ZUGFeRD leave out a customer's number without it, such as
+a tax number from the United States (EIN); your own goes in as your tax number if you have not entered one.
+The check names such a number when its country has VAT IDs.
+
 PDFs print the address and bank account from these fields. For an address or account the
 fields can't express (an account without an IBAN, say), type the text to print under **Type the
 address as it should print** or **Type the bank details as they should print**. E-invoices

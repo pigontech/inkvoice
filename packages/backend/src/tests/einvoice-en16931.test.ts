@@ -809,6 +809,111 @@ describe("validator", () => {
   });
 });
 
+describe("VAT IDs in XRechnung and ZUGFeRD", () => {
+  type Party = { country: string; tax_id: string | null; tax_number?: string | null };
+  const data = (seller: Partial<Party>, buyer: Partial<Party>, category = "S") => {
+    const base = invoice(
+      category === "S"
+        ? {}
+        : {
+            tax_total: 0,
+            total: 100,
+            service_date: "2026-10-30",
+            items: [line({ tax_rate: 0, tax_amount: 0, tax_category_code: category })],
+          },
+    );
+    return {
+      ...base,
+      supplier: { ...base.supplier, ...seller },
+      customer: { ...base.customer, ...buyer },
+    };
+  };
+  /** The IDs with their schemes, those of the seller first. */
+  const xrechnung = (d: XmlInvoiceData) =>
+    [
+      ...new XRechnungProfile()
+        .generateXml(d)
+        .matchAll(
+          /<cbc:CompanyID>([^<]*)<\/cbc:CompanyID>\s*<cac:TaxScheme>\s*<cbc:ID>(\w+)|<cac:PartyIdentification>\s*<cbc:ID>([^<]*)/g,
+        ),
+    ].map((m) => (m[3] ? `ID ${m[3]}` : `${m[2]} ${m[1]}`));
+  const zugferd = (d: XmlInvoiceData) =>
+    [
+      ...new FacturxZugferdProfile()
+        .generateXml(d)
+        .matchAll(
+          /<ram:ID schemeID="(VA|FC)">([^<]*)|<ram:(?:Seller|Buyer)TradeParty>\s*<ram:ID>([^<]*)/g,
+        ),
+    ].map((m) => (m[3] ? `ID ${m[3]}` : `${m[1]} ${m[2]}`));
+  const both = (d: XmlInvoiceData) => {
+    const ids = zugferd(d);
+    expect(xrechnung(d)).toEqual(ids.map((id) => id.replace(/^VA/, "VAT")));
+    return ids;
+  };
+  const issues = (d: XmlInvoiceData, format = "xrechnung-ubl") =>
+    validateEinvoice(d, format)
+      .filter((i) => /vat_id|vat_format/.test(i.code))
+      .map((i) => `${i.severity} ${i.code} ${i.params?.example ?? ""}`.trim());
+
+  test("are written without spaces and signs, in capitals", () => {
+    const typed = data(
+      { tax_id: "de 123 456 789", tax_number: null },
+      { country: "AT", tax_id: "atu 123.456-78" },
+    );
+    expect(both(typed)).toEqual(["VA DE123456789", "VA ATU12345678"]);
+    expect(issues(typed)).toEqual([]);
+    const swiss = data({}, { country: "CH", tax_id: "CHE-123.456.789 MWST" }, "G");
+    expect(both(swiss).at(-1)).toBe("VA CHE123456789MWST");
+    const greek = data({}, { country: "GR", tax_id: "el 123456789" }, "K");
+    expect(both(greek).at(-1)).toBe("VA EL123456789");
+    expect([...issues(swiss), ...issues(greek)]).toEqual([]);
+    expect(issues(data({ tax_id: "123456789" }, {}))).toEqual(["error seller_vat_format"]);
+  });
+
+  test("a customer's number without a country stays out", () => {
+    const german = (category?: string) => data({}, { tax_id: "136695976" }, category);
+    expect(both(german())).toEqual(["VA DE123456789", "FC 12/345/67890"]);
+    for (const format of ["xrechnung-ubl", "zugferd"]) {
+      expect(issues(german(), format)).toEqual(["warning peppol_buyer_vat_id DE123456789"]);
+      expect(issues(german("AE"), format)).toEqual(["error peppol_buyer_vat_id DE123456789"]);
+      expect(issues(german("K"), format)).toEqual(["error peppol_buyer_vat_id DE123456789"]);
+    }
+    const american = (category?: string) =>
+      data({}, { country: "US", tax_id: "12-3456789" }, category);
+    expect(both(american())).toEqual(["VA DE123456789", "FC 12/345/67890"]);
+    expect(issues(american())).toEqual([]);
+    expect(issues(american("AE"))).toEqual(["error reverse_charge_vat_ids"]);
+    const none = data({}, { tax_id: "none" }, "AE");
+    expect(both(none)).toEqual(["VA DE123456789", "FC 12/345/67890"]);
+    expect(issues(none)).toEqual(["error peppol_buyer_vat_id DE123456789"]);
+    expect(issues(american("K"))).toEqual(["error intra_community_vat_ids"]);
+  });
+
+  test("a seller's number without a country is the tax number", () => {
+    const seller = (country: string, tax_id: string, category?: string) =>
+      data({ country, tax_id, tax_number: null }, {}, category);
+    const turkish = seller("TR", "1234567890");
+    expect(both(turkish)).toEqual(["ID 1234567890", "FC 1234567890", "VA DE987654321"]);
+    expect(issues(turkish)).toEqual([]);
+    expect(issues(seller("US", "12-3456789", "AE"))).toEqual([]);
+    expect(issues(seller("US", "12-3456789", "G"))).toEqual(["error peppol_export_vat_id"]);
+    expect(issues(seller("TR", "1234567890", "K"))).toEqual(["error intra_community_vat_ids"]);
+    // A tax number of its own comes first.
+    const named = data({ country: "TR", tax_id: "1234567890", tax_number: "42" }, {});
+    expect(both(named)).toEqual(["ID 42", "FC 42", "VA DE987654321"]);
+    expect(issues(seller("AT", "U12345678"))).toEqual(["error peppol_seller_vat_id ATU12345678"]);
+    expect(issues(seller("AT", "atu12345678"))).toEqual([]);
+  });
+
+  test("PEPPOL names each number once, as before", () => {
+    const peppol = data({ country: "NL", tax_id: "123456789B01" }, { tax_id: "136695976" }, "AE");
+    expect(issues(peppol, "peppol")).toEqual([
+      "error peppol_seller_vat_id NL123456789B01",
+      "error peppol_buyer_vat_id DE123456789",
+    ]);
+  });
+});
+
 describe("hybrid PDF", () => {
   test("discount row: minus on an invoice, plus on a credit note, never two signs", () => {
     const invoiceRow = discountText(100, "EUR", "de-DE");

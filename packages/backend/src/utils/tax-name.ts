@@ -13,7 +13,10 @@ export const EU =
 const VAT_ID_COUNTRIES = new Set(`${EU} GB CH LI NO`.split(" "));
 
 /** What a VAT ID starts with: such a country's code, EL in Greece, XI in Northern Ireland. */
-export const VAT_ID_PREFIXES = new Set([...VAT_ID_COUNTRIES, "EL", "XI"]);
+const VAT_ID_PREFIXES = new Set([...VAT_ID_COUNTRIES, "EL", "XI"]);
+
+export const hasVatIds = (country: string | null | undefined) =>
+  VAT_ID_COUNTRIES.has(countryCode(country));
 
 /** Countries with a value-added tax, whatever they call it at home. */
 const VAT_COUNTRIES = new Set([
@@ -94,6 +97,27 @@ const TAX_WORDS: Record<DocumentLanguage, TaxWords> = {
 
 export const countryCode = (country: string | null | undefined) =>
   (country || "").trim().toUpperCase();
+
+/** A tax ID without the spaces, dots, hyphens and slashes people put into it, in capitals. */
+export const bareTaxId = (id: string | null | undefined) =>
+  (id ?? "").replace(/[\s.\-/]/g, "").toUpperCase();
+
+/**
+ * A VAT ID as the rules read it: without spaces, dots and hyphens, in capitals.
+ * Null for a number without a country in front (BR-CO-09), such as a tax number
+ * from the United States, for one from Mexico, see taxIdName(), and for a word
+ * such as "none". An Italian codice fiscale has six letters in front, no VAT ID
+ * more than four.
+ */
+export function vatIdOf(
+  id: string | null | undefined,
+  country: string | null | undefined,
+): string | null {
+  const vatId = bareTaxId(id);
+  if (countryCode(country) === "MX" || !/^[A-Z]{2,4}\d/.test(vatId)) return null;
+  const prefix = vatId.slice(0, 2);
+  return VAT_ID_PREFIXES.has(prefix) || prefix === countryCode(country) ? vatId : null;
+}
 
 type TaxKind = "vat" | "gst" | "sales_tax" | "tax";
 

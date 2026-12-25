@@ -1,5 +1,6 @@
 import { round2 } from "../utils/currency";
 import { allocateProportionally } from "../utils/tax-calculator";
+import { vatIdOf } from "../utils/tax-name";
 import { isWorkedOutPrice } from "../utils/unit-price";
 import type { XmlInvoiceData, XmlLineItem } from "./types";
 
@@ -61,7 +62,7 @@ export interface En16931Doc {
   /** Already paid (BT-113) and what is left to pay (BT-115). */
   prepaid: number;
   due: number;
-  /** VAT IDs to send; none on an invoice not subject to VAT (BR-O-02). */
+  /** VAT IDs as typed; none on an invoice not subject to VAT (BR-O-02). */
   sellerVatId: string | null;
   buyerVatId: string | null;
   /** An intra-community supply (category K): the customer's address is the deliver-to address (BG-15). */
@@ -344,6 +345,23 @@ export function prepareEn16931(data: XmlInvoiceData): En16931Doc {
     sellerVatId: notSubject ? null : data.supplier.tax_id || null,
     buyerVatId: notSubject ? null : data.customer.tax_id || null,
     intraCommunity: groups.some((g) => g.category === "K"),
+  };
+}
+
+/**
+ * The tax IDs in XRechnung and ZUGFeRD. A number of the seller that is no VAT
+ * ID stands in for the tax number, as for a business in Türkiye or the United
+ * States.
+ */
+export function taxIds(
+  { supplier: s, customer: c }: Pick<XmlInvoiceData, "supplier" | "customer">,
+  doc: Pick<En16931Doc, "sellerVatId" | "buyerVatId">,
+): { sellerVatId: string | null; sellerTaxNumber: string | null; buyerVatId: string | null } {
+  const sellerVatId = vatIdOf(doc.sellerVatId, s.country);
+  return {
+    sellerVatId,
+    sellerTaxNumber: s.tax_number || (sellerVatId ? null : doc.sellerVatId),
+    buyerVatId: vatIdOf(doc.buyerVatId, c.country),
   };
 }
 
