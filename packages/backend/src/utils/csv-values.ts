@@ -261,3 +261,12 @@ export function firstUnprovenDate(values: string[], order: DateOrder): DateRead 
   }
   return null;
 }
+
+const YES = new Set("yes y true 1 x ja j wahr oui o vrai si s verdadero evet e dogru".split(" "));
+const NO = new Set("no n false 0 nein falsch non faux falso hayir h yanlis".split(" "));
+
+/** Yes or no as people and Excel write it in the app's languages, null for anything else. */
+export function readYesNo(cell: string): boolean | null {
+  const word = plainLetters(cell).trim();
+  return YES.has(word) || (NO.has(word) ? false : null);
+}

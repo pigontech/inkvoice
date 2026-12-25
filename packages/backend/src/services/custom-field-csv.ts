@@ -3,7 +3,7 @@ import type { CustomFieldValues, FieldPlace, FieldValue } from "../types/custom-
 import type { CsvColumn } from "../utils/csv";
 import { normHeader } from "../utils/csv-mapping";
 import { cellAt } from "../utils/csv-parser";
-import { parseDate } from "../utils/csv-values";
+import { parseDate, readYesNo } from "../utils/csv-values";
 import { numberReaders, readDateOrder } from "./csv-reader";
 import { checkValue, fieldRows } from "./custom-fields.service";
 
@@ -80,9 +80,6 @@ export function suggestFieldColumns<F extends string>(
   return out;
 }
 
-const YES = ["yes", "true", "1", "x", "ja", "oui", "sí", "si", "evet"];
-const NO = ["no", "false", "0", "nein", "non", "hayır", "hayir"];
-
 /** The fields that have a column in the file, with its index. */
 const mappedFields = (place: FieldPlace, mapping: Record<string, string>) =>
   fieldRows(place).flatMap((field) => {
@@ -122,13 +119,10 @@ export function fieldReader(
     for (const { field, at, order, readNumber } of columns) {
       const text = cellAt(cells, at);
       if (!text) continue;
-      const word = text.toLowerCase();
       let value: unknown = text;
       if (readNumber) value = readNumber(text) ?? text;
       if (field.type === "date") value = parseDate(text, order) ?? text;
-      if (field.type === "checkbox") {
-        value = YES.includes(word) || (NO.includes(word) ? false : text);
-      }
+      if (field.type === "checkbox") value = readYesNo(text) ?? text;
       const checked = checkValue(field, value);
       if ("error" in checked) return { error: `${checked.error}, not "${text}"` };
       if (checked.value !== null) values[field.key] = checked.value;

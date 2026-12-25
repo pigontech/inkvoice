@@ -12,7 +12,7 @@ import { newDocumentCurrency } from "../../services/exchange-rate.service";
 import { parseAmount, parseDate } from "../../services/invoice-import.service";
 import { suggestMapping } from "../../utils/csv-mapping";
 import { cellAt } from "../../utils/csv-parser";
-import type { DateRead } from "../../utils/csv-values";
+import { type DateRead, readYesNo } from "../../utils/csv-values";
 import { currencyCode } from "../../utils/currency-code";
 import { plainLetters } from "../../utils/plain-letters";
 import { nameKey } from "../../utils/search-text";
@@ -113,12 +113,19 @@ export function parseHours(raw: string | undefined): number | null {
   return /\d\s*['’′″]/.test(s) ? null : parseAmount(s);
 }
 
-/** Yes or no as exported; null when the cell says neither. */
-function parseFlag(raw: string | undefined): boolean | null {
-  const s = (raw ?? "").trim().toLowerCase();
-  if (/^(yes|y|true|1|x)$/.test(s)) return true;
-  if (/^(no|n|false|0)$/.test(s)) return false;
-  return null;
+// What stands for yes in the columns "billable" and "invoiced", or as the status of an entry, folded.
+const BILLABLE = "billable|abrechenbar|verrechenbar|facturable|faturalanabilir";
+const BILLED =
+  "billed|invoiced|abgerechnet|verrechnet|fakturiert|facturee?|facturad[oa]|faturalandi";
+const IS_BILLED = new RegExp(`^(${BILLED}|paid)$`);
+const NOT = "(?:un|non?|not|nicht)[- ]?";
+const NOT_BILLABLE = new RegExp(`${NOT}(${BILLABLE})`);
+const FLAG = new RegExp(`^(${NOT})?(${BILLABLE}|${BILLED})$`);
+
+/** Yes or no as exported, also "Billed" and "Non-billable"; null when the cell says neither. */
+function parseFlag(cell: string): boolean | null {
+  const [, not, word] = FLAG.exec(plainLetters(cell)) ?? [];
+  return word ? !not : readYesNo(cell);
 }
 
 type Row = Partial<Record<TimeImportField, string>>;
@@ -212,10 +219,13 @@ export function planTimeImport(
       continue;
     }
 
-    const status = key(r.status ?? "");
-    const nonBillable = /non[- ]?billable|unbillable/.test(status);
-    const billable = parseFlag(r.billable) ?? !nonBillable;
-    const invoiced = parseFlag(r.invoiced) ?? (/^(billed|invoiced|paid)$/.test(status) || false);
+    const status = plainLetters(r.status ?? "");
+    const billable = r.billable ? parseFlag(r.billable) : !NOT_BILLABLE.test(status);
+    const invoiced = r.invoiced ? parseFlag(r.invoiced) : IS_BILLED.test(status);
+    if (billable === null || invoiced === null) {
+      fail(`"${billable === null ? r.billable : r.invoiced}" says neither yes nor no`);
+      continue;
+    }
     const client = INTERNAL_CLIENT.test(r.client ?? "") ? "" : (r.client ?? "");
     const person =
       [r.first_name, r.last_name].filter(Boolean).join(" ") || r.person || r.email || "";

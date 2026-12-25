@@ -285,6 +285,40 @@ describe("import from Harvest", () => {
     expect(billed.invoice.subtotal).toBe(1.5 * 120 + 3 * 100);
   });
 
+  test("yes and no in the app's languages, and a word that is neither is an error", async () => {
+    const cells = [
+      ["Ja", "Nein"],
+      ["NEIN", "Ja"],
+      ["Hayır", "Evet"],
+      ["Oui", "non"],
+      ["Non-billable", "Unbilled"],
+      ["J", "Nicht abgerechnet"],
+      ["", ""],
+      ["Yes", "Maybe"],
+    ];
+    const csv = [
+      "Date,Project,Hours,Billable,Invoiced",
+      ...cells.map(([billable, invoiced], i) => `2026-10-0${i + 1},P,1,${billable},${invoiced}`),
+    ].join("\n");
+    expect(await run(csv)).toMatchObject({
+      created: 7,
+      errors: [{ row: 9, reason: '"Maybe" says neither yes nor no' }],
+    });
+    const flags = entries().map((entry) => `${entry.billable}${entry.is_billed}`);
+    expect(flags).toEqual(["10", "01", "01", "10", "00", "10", "10"]);
+  });
+
+  test("a status in the app's languages says what was billed and what can't be", async () => {
+    const words = ["Abgerechnet", "Facturée", "Nicht abrechenbar", "Non facturable", "Offen"];
+    const csv = [
+      "Date,Project,Hours,Status",
+      ...words.map((status, i) => `2026-10-0${i + 1},P,1,${status}`),
+    ].join("\n");
+    expect(await run(csv)).toMatchObject({ created: 5, errors: [] });
+    const flags = entries().map((entry) => `${entry.billable}${entry.is_billed}`);
+    expect(flags).toEqual(["11", "11", "00", "00", "10"]);
+  });
+
   test("the same file again adds nothing, a longer one only what is new", async () => {
     const twice = { date: "2026-10-05", hours: "0.5", notes: "Call" };
     const csv = harvest(twice, twice, { date: "2026-10-06", hours: "1" });
