@@ -374,7 +374,9 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
     }
 
     setLoaded(false);
+    let left = false;
     api.getInvoice(id!).then((r) => {
+      if (left) return; // nobody is sent back from where they are by now
       const inv = r.data;
       if (inv.deleted_at) {
         toast.error(tRef.current("common.error_in_trash"));
@@ -430,6 +432,9 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
       }
       setLoaded(true);
     }, setLoadError);
+    return () => {
+      left = true;
+    };
   }, [id, isEdit, navigate, setItems, loadItems, suggestRate, prefill]);
 
   // Details of the chosen customer: what the invoice inherits, credit and PEPPOL warnings.

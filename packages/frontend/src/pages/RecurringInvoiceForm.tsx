@@ -158,9 +158,11 @@ function RecurringInvoiceForm() {
 
   useEffect(() => {
     if (!id) return;
+    let left = false;
     api
       .getRecurring(id)
       .then((r) => {
+        if (left) return;
         const s = r.data;
         const loaded = {
           customerId: s.customer_id,
@@ -188,9 +190,13 @@ function RecurringInvoiceForm() {
           .catch(() => {});
       })
       .catch((err: unknown) => {
+        if (left) return; // nobody is sent back from where they are by now
         toast.error(formatApiError(err, t));
         navigate("/recurring/all", { replace: true });
       });
+    return () => {
+      left = true;
+    };
   }, [id, navigate, t, markSaved]);
 
   const upcoming = useMemo(

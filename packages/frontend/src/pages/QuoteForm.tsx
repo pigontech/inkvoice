@@ -376,9 +376,11 @@ function QuoteForm({ startKind, onCreated }: Props) {
     }
 
     setLoaded(false);
+    let left = false;
     api
       .getQuote(id!)
       .then((r) => {
+        if (left) return; // nobody is sent back from where they are by now
         const q = r.data;
         if (q.deleted_at || q.status !== "draft") {
           toast.error(
@@ -421,9 +423,13 @@ function QuoteForm({ startKind, onCreated }: Props) {
         setLoaded(true);
       })
       .catch((err: unknown) => {
+        if (left) return;
         toast.error(formatApiError(err, tRef.current));
         navigate("/quotes/all", { replace: true });
       });
+    return () => {
+      left = true;
+    };
   }, [id, isEdit, startKind, navigate, setItems, loadItems, prefill]);
 
   // Details of the chosen customer: what the quote inherits from it.
