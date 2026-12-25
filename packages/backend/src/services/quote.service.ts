@@ -876,7 +876,8 @@ export function convertToInvoice(
       "UPDATE quotes SET status = 'converted', converted_invoice_id = ?, updated_at = datetime('now') WHERE id = ? AND status NOT IN ('converted', 'rejected', 'expired')",
       [invoice.id, quoteId],
     );
-    if (claim.changes !== 1) throw new ConversionConflict();
+    // Before 1.4.4, Bun counts the rows the triggers of `quotes` change too.
+    if (claim.changes === 0) throw new ConversionConflict();
     // The quote behind a pro forma is the same deal, so it is invoiced now too.
     db.run(
       `UPDATE quotes SET status = 'converted', converted_invoice_id = ?, updated_at = datetime('now')
