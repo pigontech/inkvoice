@@ -438,7 +438,7 @@ export function getExpensesByCategory(params: DateRangeParams): {
  * the month of the payment, in the base currency. They are income, but no part
  * of what was invoiced.
  */
-function cardFeesByMonth(params: DateRangeParams): Map<string, number> {
+export function cardFeesByMonth(params: DateRangeParams): Map<string, number> {
   const rows = getDb()
     .query(
       `SELECT strftime('%Y-%m', p.payment_date) AS month,
@@ -452,7 +452,8 @@ function cardFeesByMonth(params: DateRangeParams): Map<string, number> {
   return new Map(rows.map((r) => [r.month, r.value]));
 }
 
-const sumOf = (values: Iterable<number>) => [...values].reduce((sum, value) => sum + value, 0);
+export const sumOf = (values: Iterable<number>) =>
+  [...values].reduce((sum, value) => sum + value, 0);
 
 export interface ProfitLossMonthRow {
   month: string;
