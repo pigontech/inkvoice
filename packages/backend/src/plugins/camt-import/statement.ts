@@ -69,29 +69,6 @@ export const noStatement = () =>
 export const tooManyLines = () =>
   new StatementRefused("TOO_MANY_LINES", "The statement carries too many bookings to import");
 
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-};
-
-/** The text between two tags: entities as characters, one space between the words. */
-export const textOf = (xml: string): string =>
-  xml
-    .replace(
-      /&(?:(amp|lt|gt|quot|apos|nbsp)|#(\d{1,7})|#x([\da-f]{1,6}));/gi,
-      (all, name, dec, hex) => {
-        if (name) return ENTITIES[name.toLowerCase()];
-        const code = dec ? Number(dec) : Number.parseInt(hex, 16);
-        return code <= 0x10ffff ? String.fromCodePoint(code) : all;
-      },
-    )
-    .replace(/\s+/g, " ")
-    .trim();
-
 /** The texts of a line without empty ones and repeats. */
 export const textsOf = (texts: (string | null)[]): string[] => [
   ...new Set(texts.filter((text): text is string => !!text)),

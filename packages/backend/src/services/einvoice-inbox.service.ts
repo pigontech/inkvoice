@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { getDb } from "../database/connection";
+import { decodeFile } from "../utils/decode-file";
+import { firstTag, inside, split, textOf, upToEnd } from "../utils/xml-tags";
 import { EXIT, MAX_PDF_BYTES, MAX_XML_BYTES } from "./einvoice-pdf-reader";
 
 // E-invoice inbox (receiving side, Germany). Incoming XRechnung/ZUGFeRD XML
@@ -86,9 +88,11 @@ export async function importEinvoiceFile(opts: {
     existing = findDuplicate();
     if (existing) return { id: existing.id, duplicate: true };
   } else if (isXml) {
-    text = raw.toString("utf-8");
+    text = xmlText(raw);
   }
-  const parsed = text ? parseEinvoiceXml(text) : null;
+  const fields = text ? parseEinvoiceXml(text) : null;
+  // An XML that is no invoice has none of them.
+  const parsed = fields && Object.values(fields).some((value) => value !== null) ? fields : null;
 
   const id = createHash("sha1").update(`${hash}${Date.now()}`).digest("hex").slice(0, 32);
   db.query(
@@ -246,7 +250,7 @@ async function readPdfXml(pdf: Uint8Array): Promise<{ xml: string } | { error: s
     }
     const code = await child.exited;
     if (size > MAX_XML_BYTES || code === EXIT.too_large) return { error: PDF_ERRORS.too_large };
-    if (code === EXIT.ok) return { xml: Buffer.concat(chunks).toString("utf-8") };
+    if (code === EXIT.ok) return { xml: xmlText(Buffer.concat(chunks)) };
     if (code === EXIT.no_xml) return { error: PDF_ERRORS.no_xml };
     if (code === EXIT.encrypted) return { error: PDF_ERRORS.encrypted };
     return { error: PDF_ERRORS.unreadable };
@@ -260,100 +264,93 @@ async function readPdfXml(pdf: Uint8Array): Promise<{ xml: string } | { error: s
 
 // ---------- targeted XML extraction (CII Factur-X + UBL XRechnung) ----------
 
+/** Some programs write their XML in the Windows character set. */
+const xmlText = (bytes: Uint8Array) => decodeFile(bytes, () => "windows-1252").text;
+
 export function parseEinvoiceXml(xml: string): ParsedEinvoice {
-  if (xml.includes("CrossIndustryInvoice")) {
-    return parseCii(xml);
-  }
-  if (xml.includes("Invoice") && xml.includes("urn:oasis:names:specification:ubl")) {
-    return parseUbl(xml);
-  }
-  return {
-    document_number: null,
-    issue_date: null,
-    supplier_name: null,
-    supplier_vat_id: null,
-    total: null,
-    currency: null,
-  };
+  const text = plainXml(xml);
+  if (text.includes("CrossIndustryInvoice")) return parseCii(text);
+  if (!text.includes("urn:oasis:names:specification:ubl")) return parseUbl("");
+  // An envelope can stand before the document, and signatures before its number.
+  const start = text.search(/<(?:[\w.-]+:)?(?:Invoice|CreditNote)[\s>]/);
+  const additions = text.search(/<\/(?:[\w.-]+:)?UBLExtensions>/);
+  return parseUbl(text.slice(Math.max(start, additions, 0)));
 }
 
-function firstMatch(text: string, re: RegExp): string | null {
-  const m = text.match(re);
-  return m ? decodeXml(m[1].trim()) : null;
+/** Without comments, and with the text of a CDATA block as any other text. */
+function plainXml(xml: string): string {
+  const starts = /<!(--|\[CDATA\[)/g;
+  let text = "";
+  let from = 0;
+  for (let start = starts.exec(xml); start; start = starts.exec(xml)) {
+    const cdata = start[1] !== "--";
+    const end = xml.indexOf(cdata ? "]]>" : "-->", starts.lastIndex);
+    if (end < 0) break;
+    text += xml.slice(from, start.index);
+    if (cdata) {
+      const block = xml.slice(starts.lastIndex, end);
+      text += block.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+    }
+    from = end + 3;
+    starts.lastIndex = from;
+  }
+  return text + xml.slice(from);
 }
 
 function parseCii(xml: string): ParsedEinvoice {
-  const seller = xml.includes("<ram:SellerTradeParty>")
-    ? xml.slice(xml.indexOf("<ram:SellerTradeParty>"), xml.indexOf("</ram:SellerTradeParty>"))
-    : xml;
-  const document_number = firstMatch(
-    xml,
-    /<(?:rsm|ram|\w+):ExchangedDocument[^>]*>\s*<(?:ram|\w+):ID>([^<]+)<\//,
-  );
-  const issue_date = isoDate(
-    firstMatch(xml, /<ram:IssueDateTime>\s*<udt:DateTimeString[^>]*>([^<]+)<\/udt:DateTimeString>/),
-  );
-  const supplier_name = firstMatch(seller, /<ram:Name>([^<]+)<\/ram:Name>/);
-  const supplier_vat_id = firstMatch(seller, /<ram:ID schemeID="VA">([^<]+)<\/ram:ID>/);
-  const currency = firstMatch(
-    xml,
-    /<ram:InvoiceCurrencyCode>([A-Z]{3})<\/ram:InvoiceCurrencyCode>/,
-  );
-  const total = firstMatch(xml, /<ram:GrandTotalAmount>([0-9.]+)<\/ram:GrandTotalAmount>/);
+  const document = inside(xml, "ExchangedDocument");
+  const seller = inside(xml, "SellerTradeParty");
+  // A line can have a grand total of its own.
+  const totals = inside(xml, "SpecifiedTradeSettlementHeaderMonetarySummation");
+  const vatId = seller.match(/<(?:[\w.-]+:)?ID\s+schemeID\s*=\s*["']VA["']\s*>([^<]+)</);
   return {
-    document_number,
-    issue_date,
-    supplier_name,
-    supplier_vat_id,
-    total: total != null ? Number(total) : null,
-    currency,
+    document_number: firstTag(document, "ID"),
+    issue_date: isoDate(firstTag(inside(document, "IssueDateTime"), "DateTimeString")),
+    supplier_name: firstTag(seller, "Name"),
+    supplier_vat_id: vatId
+      ? textOf(vatId[1])
+      : firstTag(inside(seller, "SpecifiedTaxRegistration"), "ID"),
+    total: amount(firstTag(totals, "GrandTotalAmount")),
+    currency: currency(firstTag(xml, "InvoiceCurrencyCode")),
   };
 }
 
 function parseUbl(xml: string): ParsedEinvoice {
-  const supplier = xml.includes("<cac:AccountingSupplierParty>")
-    ? xml.slice(
-        xml.indexOf("<cac:AccountingSupplierParty>"),
-        xml.indexOf("</cac:AccountingSupplierParty>"),
-      )
-    : xml;
-  const document_number = firstMatch(xml, /<cbc:ID[^>]*>([^<]+)<\/cbc:ID>/);
-  const issue_date = firstMatch(xml, /<cbc:IssueDate[^>]*>([^<]+)<\/cbc:IssueDate>/);
-  const supplier_name =
-    firstMatch(supplier, /<cbc:RegistrationName[^>]*>([^<]+)<\/cbc:RegistrationName>/) ||
-    firstMatch(supplier, /<cbc:Name[^>]*>([^<]+)<\/cbc:Name>/);
-  const supplier_vat_id = firstMatch(supplier, /<cbc:CompanyID[^>]*>([^<]+)<\/cbc:CompanyID>/);
-  const currency = firstMatch(
-    xml,
-    /<cbc:DocumentCurrencyCode[^>]*>([A-Z]{3})<\/cbc:DocumentCurrencyCode>/,
-  );
-  const total = firstMatch(
-    xml,
-    /<cbc:TaxInclusiveAmount[^>]*>([0-9.-]+)<\/cbc:TaxInclusiveAmount>/,
-  );
+  const supplier = inside(xml, "AccountingSupplierParty");
+  const company = inside(supplier, "PartyLegalEntity");
+  const taxes = split(supplier, "PartyTaxScheme")
+    .slice(0, 5)
+    .map((part) => upToEnd(part, "PartyTaxScheme") ?? "")
+    .map((tax) => ({
+      number: firstTag(tax, "CompanyID"),
+      kind: firstTag(inside(tax, "TaxScheme"), "ID")?.toUpperCase(),
+    }));
   return {
-    document_number,
-    issue_date,
-    supplier_name,
-    supplier_vat_id,
-    total: total != null ? Number(total) : null,
-    currency,
+    document_number: firstTag(xml, "ID"),
+    issue_date: isoDate(firstTag(xml, "IssueDate")),
+    supplier_name:
+      firstTag(company, "RegistrationName") ?? firstTag(inside(supplier, "PartyName"), "Name"),
+    // Sweden writes "Godkänd för F-skatt" where a tax number stands.
+    supplier_vat_id:
+      taxes.find((tax) => tax.kind === "VAT")?.number ??
+      taxes.find((tax) => /\d/.test(tax.number ?? ""))?.number ??
+      firstTag(company, "CompanyID"),
+    total: amount(firstTag(inside(xml, "LegalMonetaryTotal"), "TaxInclusiveAmount")),
+    currency: currency(firstTag(xml, "DocumentCurrencyCode")),
   };
 }
 
+const currency = (text: string | null) => (text && /^[A-Z]{3}$/.test(text) ? text : null);
+
+/** Corrections have a minus. */
+const amount = (text: string | null) =>
+  text !== null && Number.isFinite(Number(text)) ? Number(text) : null;
+
 /**
- * CII dates use format 102 (YYYYMMDD); the inbox keeps ISO dates like the UBL
- * IssueDate. Also applied when reading, for rows imported in the raw form.
+ * CII dates use format 102 (YYYYMMDD), and a UBL date can name its time zone
+ * ("2026-12-24+01:00"); the inbox keeps the day. Also applied when reading, for
+ * rows imported in the raw form.
  */
 function isoDate(date: string | null): string | null {
-  return date?.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3") ?? null;
-}
-
-function decodeXml(s: string): string {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'");
+  return date?.replace(/^(\d{4})-?(\d{2})-?(\d{2}).*$/, "$1-$2-$3") ?? null;
 }

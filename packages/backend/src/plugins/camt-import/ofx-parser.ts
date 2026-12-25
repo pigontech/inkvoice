@@ -2,13 +2,13 @@
 // Version 1 is SGML, where a value has no end tag and goes to the next tag;
 // version 2 is XML. Reading every value up to the next "<" fits both.
 
+import { textOf } from "../../utils/xml-tags";
 import {
   dropSharedIds,
   MAX_LINES,
   type Statement,
   type StatementLine,
   StatementRefused,
-  textOf,
   textsOf,
   tooManyLines,
 } from "./statement";

@@ -306,6 +306,26 @@ describe("E-invoice inbox: PDFs without readable XML", () => {
   });
 });
 
+describe("E-invoice inbox: XML files", () => {
+  const minimal = (name: string) =>
+    `<rsm:CrossIndustryInvoice><ram:SellerTradeParty><ram:Name>${name}</ram:Name></ram:SellerTradeParty></rsm:CrossIndustryInvoice>`;
+
+  test("one in the character set of Windows keeps its letters, also in a PDF", async () => {
+    const xml = new Uint8Array(Buffer.from(minimal("Müller"), "latin1"));
+    const fromXml = await upload(xml, "windows.xml", "application/xml");
+    expect(fromXml.item.supplier_name).toBe("Müller");
+    const pdf = pdfWithAttachment("factur-x.xml", deflateSync(xml));
+    expect((await upload(pdf, "windows.pdf")).item.supplier_name).toBe("Müller");
+  });
+
+  test("one that is no invoice is stored with a note", async () => {
+    const { status, item } = await upload("<note>Hello</note>", "note.xml", "application/xml");
+    expect(status).toBe(201);
+    expect(item.parse_status).toBe("error");
+    expect(item.parse_error).toContain("Could not extract invoice data");
+  });
+});
+
 describe("E-invoice inbox: hostile PDFs", () => {
   test("an object stream that inflates past the limit is refused", async () => {
     const bomb = deflateSync(Buffer.alloc(16 * 1024 * 1024, 0x20));

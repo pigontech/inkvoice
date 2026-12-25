@@ -9,13 +9,13 @@
 // <Amt Ccy="EUR">123.45</Amt>, currency as an attribute. A collective booking
 // is one entry with a TxDtls for each payment in it.
 
+import { allTags, firstTag, inside, split, upToEnd } from "../../utils/xml-tags";
 import {
   dropSharedIds,
   MAX_LINES,
   type Statement,
   type StatementLine,
   StatementRefused,
-  textOf,
   textsOf,
   tooManyLines,
 } from "./statement";
@@ -53,17 +53,6 @@ export function parseCamt(xml: string): Statement {
   }
   if (!lines.length) throw new StatementRefused("NO_LINES", "No bookings found in this file");
   return { format: "camt", lines: dropSharedIds(lines), pending };
-}
-
-/** The parts of a text that start with one of these tags, and with `head` what is before the first. */
-function split(xml: string, names: string, head = false): string[] {
-  const parts = xml.split(new RegExp(`<(?:[\\w.-]+:)?(?:${names})(?=[\\s>])`));
-  return head || parts.length === 1 ? parts : parts.slice(1);
-}
-
-function upToEnd(part: string, name: string): string | null {
-  const end = part.search(new RegExp(`</(?:[\\w.-]+:)?${name}>`));
-  return end < 0 ? null : part.slice(0, end);
 }
 
 type Booking = Omit<StatementLine, "position" | "own" | "marks">;
@@ -146,26 +135,6 @@ function amountIn(block: string): { value: number | null; currency: string } {
     amt?.[1]?.match(/\bCcy\s*=\s*["']([^"']+)["']/)?.[1] ?? firstTag(block, "Ccy") ?? "";
   return { value: Number.isFinite(value) ? value : null, currency: currency.toUpperCase() };
 }
-
-/** What stands in the first element of this name, or "" without one. */
-function inside(block: string, name: string): string {
-  const start = block.match(new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^<>]*)?>`));
-  if (!start) return "";
-  return upToEnd(block.slice(start.index! + start[0].length), name) ?? "";
-}
-
-const tagPattern = (name: string, flags = "") =>
-  // The content must be text, so wrapper elements around the value are
-  // stepped over to the value itself.
-  new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^<>]*)?>([^<]+)<`, flags);
-
-function firstTag(block: string, name: string): string | null {
-  const m = block.match(tagPattern(name));
-  return (m && textOf(m[1])) || null;
-}
-
-const allTags = (block: string, name: string): string[] =>
-  [...block.matchAll(tagPattern(name, "g"))].map((m) => textOf(m[1]));
 
 /** The first <Dt> or <DtTm> inside a <ValDt>/<BookgDt> wrapper, as written. */
 function dateInside(entry: string, wrapper: string): string | null {
