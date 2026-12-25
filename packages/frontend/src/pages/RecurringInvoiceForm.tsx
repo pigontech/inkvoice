@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/api/client";
@@ -158,6 +158,10 @@ function RecurringInvoiceForm() {
     };
   }, [customerId]);
 
+  // Read through a ref where the schedule is loaded: another language is no reason to
+  // load it again, over what is typed.
+  const tRef = useRef(t);
+  tRef.current = t;
   useEffect(() => {
     if (!id) return;
     api
@@ -192,10 +196,10 @@ function RecurringInvoiceForm() {
       })
       .catch((err: unknown) => {
         if (!isHere()) return;
-        toast.error(formatApiError(err, t));
+        toast.error(formatApiError(err, tRef.current));
         navigate("/recurring/all", { replace: true });
       });
-  }, [id, isHere, navigate, t, markSaved]);
+  }, [id, isHere, navigate, markSaved]);
 
   const upcoming = useMemo(
     () =>
