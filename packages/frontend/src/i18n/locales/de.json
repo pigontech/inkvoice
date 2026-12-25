@@ -2354,6 +2354,7 @@
     "customers_unchanged": "Schon vorhandene Kunden, unverändert: {{count}}",
     "written_off": "In der anderen App ohne vollständige Zahlung abgeschlossen. Der offene Rest wird als Forderungsausfall ausgebucht: {{numbers}}",
     "paid_unknown": "Teilweise bezahlt, aber die Datei nennt den Betrag nicht. Sie werden als unbezahlt übernommen, erfassen Sie die Zahlungen also danach: {{numbers}}",
+    "status_unknown": "Inkvoice kennt diese Status nicht und übernimmt die Rechnungen deshalb als unbezahlt. Wurden sie bezahlt, ersetzen Sie vorher das Wort in der Datei: {{statuses}}",
     "time_ready": "{{count}} Zeiteinträge mit {{hours}} Stunden sind bereit zum Import.",
     "time_new": "Neue Kunden: {{customers}}. Neue Projekte: {{projects}}.",
     "time_skipped": "Schon vorhandene Einträge, übersprungen: {{count}}",

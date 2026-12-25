@@ -1860,6 +1860,8 @@ export interface CsvImportReport {
   /** Invoice numbers. */
   written_off?: string[];
   paid_amount_unknown?: string[];
+  /** What the file says as a status and the import can't read. */
+  unknown_statuses?: string[];
   /** The first date that can be read both ways when nothing in the file says which, and the day it was read as. */
   date_read?: { text: string; day: string } | null;
   /** Time entries. */

@@ -2354,6 +2354,7 @@
     "customers_unchanged": "Customers that are already there, unchanged: {{count}}",
     "written_off": "Closed in the other app without the full payment. What is open is written off as a bad debt: {{numbers}}",
     "paid_unknown": "Partly paid, but the file does not say how much. They come in as unpaid, so record their payments afterwards: {{numbers}}",
+    "status_unknown": "Inkvoice does not know these statuses, so the invoices come in as unpaid. If they were paid, change the word in the file first: {{statuses}}",
     "time_ready": "{{count}} time entries with {{hours}} hours are ready to import.",
     "time_new": "New customers: {{customers}}. New projects: {{projects}}.",
     "time_skipped": "Entries that are already there, skipped: {{count}}",

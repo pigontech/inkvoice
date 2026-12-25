@@ -2354,6 +2354,7 @@
     "customers_unchanged": "Zaten var olan ve değişmeyecek müşteri: {{count}}",
     "written_off": "Diğer uygulamada tamamı ödenmeden kapatılmış. Açık kalan tutar tahsil edilemeyen alacak olarak kayıttan düşülür: {{numbers}}",
     "paid_unknown": "Kısmen ödenmiş, ama dosyada ne kadarının ödendiği yazmıyor. Ödenmemiş olarak aktarılırlar, ödemelerini sonra kaydedin: {{numbers}}",
+    "status_unknown": "Inkvoice bu durumları tanımıyor, bu yüzden faturalar ödenmemiş olarak aktarılır. Ödendilerse önce dosyadaki kelimeyi değiştirin: {{statuses}}",
     "time_ready": "Toplam {{hours}} saatlik {{count}} zaman kaydı içe aktarılmaya hazır.",
     "time_new": "Yeni müşteri: {{customers}}. Yeni proje: {{projects}}.",
     "time_skipped": "Zaten var olduğu için atlanacak kayıt: {{count}}",

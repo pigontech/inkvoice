@@ -588,6 +588,7 @@ export function ReportNotes({ resource, report }: { resource: Resource; report: 
       count("import.invoices_skipped", report.skipped_existing),
       list("import_apps.written_off", "numbers", report.written_off),
       list("import_apps.paid_unknown", "numbers", report.paid_amount_unknown),
+      list("import_apps.status_unknown", "statuses", report.unknown_statuses),
     ],
     time: () => [
       report.new_customers || report.new_projects

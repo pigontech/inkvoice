@@ -184,6 +184,31 @@ describe("value parsing", () => {
     expect(mapStatus("written-off")).toBe("void");
     expect(mapStatus("")).toBeNull();
   });
+
+  test("statuses in the app's languages", () => {
+    const words = {
+      paid: "MARKED_AS_PAID, auto-paid, Bezahlt, Vollständig bezahlt, Payée, Payées, Réglée, Soldée, PAGADA, Cobrado, Ödendi, ÖDENMİŞ, Tamamı ödendi, Tahsil edildi, Kapalı",
+      sent: "past_due, Not paid, Not fully paid, Offen, Unbezahlt, Noch nicht bezahlt, Überfällig, Impayée, Non payée, Non-réglée, À payer, En retard, Pendiente de pago, No pagada, Sin pagar, Por cobrar, Vencida, Ödenmedi, Ödenmemiş, Ödenecek, Tahsil edilmedi, Tahsil edilecek, Gecikmiş, AÇIK",
+      partially_paid:
+        "PARTIALLY_PAID, Paid in part, Teilweise bezahlt, Teilbezahlt, Angezahlt, Partiellement payée, Payée en partie, Parcialmente pagada, Pagada en parte, Kısmen ödendi, KISMİ",
+      draft: "Entwurf, Brouillon, Borrador, Taslak",
+      void: "written_off, Storniert, Gelöscht, Annulée, Anulada, Cancelada, Incobrable, İptal edildi",
+    };
+    for (const [status, list] of Object.entries(words)) {
+      for (const word of list.split(", ")) {
+        expect(`${word}: ${mapStatus(word)}`).toBe(`${word}: ${status}`);
+      }
+    }
+  });
+
+  test("a status that is not surely one of them is none", () => {
+    // Paid in other languages, "finished", or a balance: open without a word would be wrong.
+    const words =
+      "Betaald, Pagata, Paga, Betalt, Refunded, To be paid, Wird bezahlt, Abgeschlossen, Clôturée, Cerrada, Solde dû";
+    for (const word of words.split(", ")) {
+      expect(`${word}: ${mapStatus(word)}`).toBe(`${word}: null`);
+    }
+  });
 });
 
 describe("suggested mapping", () => {
@@ -339,6 +364,24 @@ describe("import from an Invoice Ninja export", () => {
     expect(body.data.would_create).toBe(5);
     expect(body.data.new_customers).toBe(2);
     expect(invoiceByNumber("0001")).toBeNull();
+  });
+
+  test("names the statuses that it can't read, unless the amount paid says it", async () => {
+    const rows = [
+      ["N-1", "Betaald", ""],
+      ["N-2", "Betaald", "100"],
+      ["N-3", "Concept", ""],
+      ["N-4", "Bezahlt", ""],
+      ["N-5", "", ""],
+    ];
+    const { body } = await importCsv(
+      [
+        "invoice number,client,date,status,total,amount paid",
+        ...rows.map(([number, status, paid]) => `${number},Test,2026-01-05,${status},100,${paid}`),
+      ].join("\n"),
+      true,
+    );
+    expect(body.data).toMatchObject({ would_create: 5, unknown_statuses: ["Betaald", "Concept"] });
   });
 
   test("the import keeps numbers, dates, money and status, and sends nothing", async () => {

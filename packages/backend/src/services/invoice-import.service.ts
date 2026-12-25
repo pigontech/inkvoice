@@ -6,6 +6,7 @@ import { type DateRead, detectDateOrder, parseAmount, parseDate } from "../utils
 import { round2 } from "../utils/currency";
 import { currencyCode } from "../utils/currency-code";
 import { latestToday } from "../utils/date";
+import { plainLetters } from "../utils/plain-letters";
 import { nameKey } from "../utils/search-text";
 import { calculateInvoiceTotals } from "../utils/tax-calculator";
 import { numberReaders, readDateOrder } from "./csv-reader";
@@ -141,6 +142,8 @@ export interface ImportPlan {
   new_customers: number;
   /** Partly paid in the file, which does not say how much: they come in as unpaid. */
   paid_amount_unknown: string[];
+  /** What the file calls a status and no list here knows: these come in as unpaid too. */
+  unknown_statuses: string[];
   date_read: DateRead | null;
 }
 
@@ -214,15 +217,39 @@ export function suggestInvoiceImportMapping(
 
 // ---- Value parsing -------------------------------------------------------
 
-/** An exported status to the nearest Inkvoice status. Unknown values count as sent. */
-export function mapStatus(raw: string | undefined): PlannedInvoice["status"] | null {
-  const s = (raw ?? "").trim().toLowerCase();
-  if (!s) return null;
-  if (/draft/.test(s)) return "draft";
-  if (/partial/.test(s)) return "partially_paid";
-  if (/void|cancel|deleted|writ(e|ten)[- ]?off|reversed/.test(s)) return "void";
-  if (/^(auto-?)?paid|fully paid|^closed$|^complete/.test(s)) return "paid";
-  return "sent";
+// What invoicing apps call a status in the app's languages, in plain letters and
+// with a space for "-" and "_". The first that fits counts: "partially paid"
+// holds "paid", and so does "not paid". Only what surely means it is in here,
+// the dry run names every other word.
+const STATUS_WORDS: [PlannedInvoice["status"], RegExp][] = [
+  ["draft", /draft|entwurf|brouillon|borrador|taslak/],
+  ["partially_paid", /partial|\bpart(ly)? paid|\bin part\b|\bdeposit paid/],
+  ["partially_paid", /\bteil|\bangezahlt|partiel|\ben partie\b|parcial|\ben parte\b|\bkism[ie]/],
+  ["void", /void|cancel|deleted|writ(e|ten) ?off|reversed|uncollectible/],
+  ["void", /storn|abgebrochen|geloscht|uneinbringlich|annul|abandon|supprim|irrecouvrable/],
+  ["void", /anulad|eliminad|incobrable|iptal|\bsilin(di|mis)\b/],
+  ["paid", /^(auto ?|over|fully |marked as )?paid\b|^(closed|deposited)$|^completed?\b/],
+  ["paid", /^((voll|vollstandig|komplett|ganz) |uber)?(be|ge)zahlt\b|^(aus|be)glichen\b/],
+  // "Solde" alone or with more words is a balance, so "soldée" has to stand alone.
+  ["paid", /^((entierement|integralement) )?(pay|regl|acquitt|encaiss)ee?s?\b|^soldee?s?$/],
+  ["paid", /^((totalmente|completamente) )?(pag|cobr|liquid|sald)ad[oa]s?\b/],
+  // An invoice that is "kapalı" was paid, one that is "açık" was not.
+  ["paid", /^(tama(mi|men) )?(odendi|odenmis|tahsil edil(di|mis))\b|^kapa(li|ndi)\b/],
+  ["sent", /open|sent\b|unpaid|\bnot .*paid|outstanding|due\b|\blate\b|viewed|pending|awaiting/],
+  ["sent", /issued|approved|delivered|disputed|submitted|authori[sz]ed|\bretry|failed/],
+  ["sent", /offen|unbezahlt|\bnicht .*zahlt|fallig|mahn|sendet|schickt|ausstehend/],
+  ["sent", /impaye|\bnon (pay|regl|encaiss|sold)|\ba (payer|regler|encaisser)\b|attente/],
+  ["sent", /envoye|retard|\bechue?\b|\bemise?\b|finalise|\bvalidee?\b/],
+  ["sent", /pendiente|impagad|\b(no|sin|por) (pag|cobr)|vencid|enviad|emitid|abiert|atrasad/],
+  ["sent", /odenme|odenecek|tahsil edil(me|ecek)|bekl|gonderil|gecik|vadesi|\bacik\b/],
+];
+
+/** An exported status to the nearest Inkvoice status, null for a word that is none. */
+export function mapStatus(text: string): PlannedInvoice["status"] | null {
+  const plain = plainLetters(text)
+    .replace(/[-_\s]+/g, " ")
+    .trim();
+  return STATUS_WORDS.find(([, words]) => words.test(plain))?.[0] ?? null;
 }
 
 // ---- Amounts -------------------------------------------------------------
@@ -421,6 +448,7 @@ export function planInvoiceImport(
   const skipped: string[] = [];
   const newCustomers = new Set<string>();
   const paidAmountUnknown: string[] = [];
+  const unknownStatuses = new Set<string>();
 
   for (const [number, recs] of groups) {
     const first = recs[0];
@@ -579,7 +607,8 @@ export function planInvoiceImport(
     );
 
     const paidAmount = pick("amount_paid");
-    let status = mapStatus(head.status) ?? "sent";
+    const known = mapStatus(head.status ?? "");
+    let status = known ?? "sent";
     const invoiceTotal = best.total;
     const balance = pick("balance");
     if (paidAmount !== null && status !== "void" && status !== "draft") {
@@ -595,6 +624,7 @@ export function planInvoiceImport(
         paidAmountUnknown.push(number);
       } else amountPaid = paidAmount;
     }
+    if (head.status && !known && status === "sent") unknownStatuses.add(head.status);
 
     // Nothing is open any more, and it was not all paid.
     const writtenOff =
@@ -635,6 +665,7 @@ export function planInvoiceImport(
     errors,
     new_customers: newCustomers.size,
     paid_amount_unknown: paidAmountUnknown,
+    unknown_statuses: [...unknownStatuses],
     date_read,
   };
 }

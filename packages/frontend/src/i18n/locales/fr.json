@@ -2354,6 +2354,7 @@
     "customers_unchanged": "Clients déjà présents, inchangés : {{count}}",
     "written_off": "Clôturées dans l'autre application sans paiement complet. Le reste dû est passé en créance irrécouvrable : {{numbers}}",
     "paid_unknown": "Payées en partie, mais le fichier ne dit pas combien. Elles sont importées comme impayées, enregistrez donc leurs paiements ensuite : {{numbers}}",
+    "status_unknown": "Inkvoice ne connaît pas ces statuts, les factures sont donc importées comme impayées. Si elles ont été payées, remplacez d'abord le mot dans le fichier : {{statuses}}",
     "time_ready": "{{count}} entrées de temps, soit {{hours}} heures, sont prêtes à importer.",
     "time_new": "Nouveaux clients : {{customers}}. Nouveaux projets : {{projects}}.",
     "time_skipped": "Entrées déjà présentes, ignorées : {{count}}",

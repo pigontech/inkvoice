@@ -519,7 +519,7 @@ To see the layout Inkvoice reads without any matching, use **Download a sample C
 How the import works:
 
 - **One row per invoice or per line item.** Rows that share an invoice number become one invoice. Without line item columns, each invoice gets one line for its subtotal, with the tax rate worked out from the subtotal and tax.
-- **Numbers, dates and status stay as they were.** Paid and partly paid invoices get a payment for the amount paid, dated on the paid date (or the due date). Cancelled, reversed and written-off invoices are imported as void, drafts as drafts, and everything else as sent, or as overdue when it is past due.
+- **Numbers, dates and status stay as they were.** Paid and partly paid invoices get a payment for the amount paid, dated on the paid date (or the due date). Cancelled, reversed and written-off invoices are imported as void, drafts as drafts, and everything else as sent, or as overdue when it is past due. The status can be in English, German, French, Spanish or Turkish. The preview names every status Inkvoice does not know, such as one in another language. Those invoices come in as unpaid, unless the amount paid in the file covers them, so change the word in the file first if they were paid.
 - **Nothing is sent or charged.** No email goes out, no e-invoice is transmitted, and late fees are never added to imported invoices. Payment reminders and automatic statements that you have switched on leave the imported invoices alone for a day, then follow your settings. If you import every day, a statement waits two days at most.
 - **Customers are matched by name**, ignoring case, and created when missing.
 - **Invoices without a currency** in the file get the customer's, or your workspace's when the customer has none.

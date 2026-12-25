@@ -2354,6 +2354,7 @@
     "customers_unchanged": "Clientes que ya existen, sin cambios: {{count}}",
     "written_off": "Cerradas en la otra aplicación sin el pago completo. Lo que queda pendiente se da de baja como deuda incobrable: {{numbers}}",
     "paid_unknown": "Pagadas en parte, pero el archivo no dice cuánto. Se importan como no pagadas, así que registre sus pagos después: {{numbers}}",
+    "status_unknown": "Inkvoice no conoce estos estados, así que las facturas se importan como no pagadas. Si ya se pagaron, cambie antes la palabra en el archivo: {{statuses}}",
     "time_ready": "{{count}} registros de tiempo con {{hours}} horas listos para importar.",
     "time_new": "Clientes nuevos: {{customers}}. Proyectos nuevos: {{projects}}.",
     "time_skipped": "Registros que ya existen, omitidos: {{count}}",
