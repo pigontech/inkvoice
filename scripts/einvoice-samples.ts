@@ -727,6 +727,16 @@ await emit("106-xrechnung-mileage", await invoice(xrechnung, mileage));
 await emit("107-zugferd-mileage", await invoice(zugferd, mileage));
 await other("ubl-peppol", "108-mileage", await invoice(peppolBuyer, mileage));
 
+// An account outside the SEPA area is an ordinary transfer (30), no SEPA one (58).
+const outsideSepa = { company_iban: "TR330006100519786457841326", company_bic: "" };
+await api("PUT", "/api/v1/settings", outsideSepa);
+await emit("121-zugferd-iban-outside-sepa", await invoice(zugferd, standard));
+await emit("122-xrechnung-iban-outside-sepa", await invoice(xrechnung, standard));
+await api("PUT", "/api/v1/settings", {
+  company_iban: germanSeller.company_iban,
+  company_bic: germanSeller.company_bic,
+});
+
 // Each built-in template printed, with a logo that has transparent parts.
 if (rendererUrl) {
   const logo = Bun.file(join(import.meta.dir, "../docs/branding/inkvoice-lockup.png"));
@@ -876,6 +886,9 @@ for (const [key, { rates, vat, scheme, ids, place, iban, currency }] of Object.e
   const sent = await invoice(to, lines, texts);
   await peppol(`${next++}-${key}`, sent);
   await peppol(`${next++}-${key}-credit-note`, await creditFor(sent));
+  // The rules of a country can refuse a code for the transfer.
+  await api("PUT", "/api/v1/settings", outsideSepa);
+  await peppol(`${next++}-${key}-iban-outside-sepa`, await invoice(to, lines, texts));
 }
 
 closeDatabase();

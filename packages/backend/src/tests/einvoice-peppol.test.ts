@@ -166,6 +166,15 @@ describe("the PEPPOL file", () => {
     }
   });
 
+  test("an IBAN from outside the SEPA area gets a code the seller's country takes", () => {
+    const code = (from: string, iban: string) =>
+      /<cbc:PaymentMeansCode>(\d+)</.exec(xmlOf(invoice(from, "DE", { supplier: { iban } })))?.[1];
+    expect(code("NL", "TR330006100519786457841326")).toBe("30");
+    // Denmark's rules take no 30 (DK-R-005).
+    expect(code("DK", "TR330006100519786457841326")).toBe("1");
+    expect(code("DK", "DK5000400440116243")).toBe("58");
+  });
+
   test("tells a tax number from a statement", () => {
     const registration = (from: string, tax_number: string) =>
       /<cbc:CompanyID>([^<]*)<\/cbc:CompanyID>\s*<cac:TaxScheme><cbc:ID>(FC|TAX)</

@@ -1,3 +1,4 @@
+import { countryCode } from "../utils/tax-name";
 import {
   amt,
   cleanIban,
@@ -159,9 +160,11 @@ export function writeUbl(data: XmlInvoiceData, doc: En16931Doc, dialect: UblDial
   // BR-DE-1, PEPPOL DE-R-001) ---
   const iban = cleanIban(s.iban);
   L.push(`  <cac:PaymentMeans>`);
-  // 58 = SEPA credit transfer, 30 = any other transfer, 1 = not defined (no
-  // IBAN in the settings).
-  L.push(`    ${el("PaymentMeansCode", iban ? transferCode(iban) : "1")}`);
+  // 58 = SEPA credit transfer, 30 = any other transfer, 1 = not defined: no IBAN
+  // in the settings, or a seller in Denmark, whose rules take no 30 (DK-R-005).
+  const code = iban ? transferCode(iban) : "1";
+  const danish = countryCode(s.country) === "DK";
+  L.push(`    ${el("PaymentMeansCode", danish && code === "30" ? "1" : code)}`);
   if (credit) L.push(`    ${el("PaymentDueDate", data.due_date)}`);
   L.push(`    ${el("PaymentID", data.invoice_number)}`);
   if (iban) {

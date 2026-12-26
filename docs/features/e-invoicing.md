@@ -263,8 +263,8 @@ DELETE /api/v1/einvoices/inbox/:id
 Kleinunternehmer, Leitweg-ID, zero rated, exempt, export, not subject to VAT, service date,
 service period, intra-EU supply, two pages, paid in advance, paid later, small prices, quantities with three
 decimals, prices including tax, the last instalment of a quote and its credit note, a receiver ID
-with its scheme, 200 lines, an early payment discount, headings and texts between the items, invoices and
-credit notes of a business in France, and for PEPPOL also
+with its scheme, 200 lines, an early payment discount, headings and texts between the items, an IBAN from
+outside the SEPA area, invoices and credit notes of a business in France, and for PEPPOL also
 invoices and credit notes inside Belgium, Denmark, France, Italy, the Netherlands, Norway and Sweden)
 and checks them with:
 
