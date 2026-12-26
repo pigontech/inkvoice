@@ -382,6 +382,12 @@ date and is worded in the language of the region from the
 [first setup](/guide/getting-started#first-setup). Change it, switch it off or delete it as you like.
 An install that was set up before this rule existed keeps the rules it has and gets none added.
 
+If the server was off on a reminder's day, its next run makes up for it, going back up to three
+days. Only rules that send after the due date do this. When several rules fit one invoice in the
+same run, the customer gets only the later reminder. A day on which the server was running is never
+made up for, so a new rule, or an invoice entered with an old due date, sends nothing for the days
+before. The same goes for a day on which email wasn't set up.
+
 Reminders only go out when email is set up, to customers that have an email address, and once per
 rule and invoice. Paid, voided, written-off, [disputed](#disputed-invoices) and draft invoices are
 never reminded about, and neither are invoices a credit note has settled. The amount in a reminder
