@@ -182,3 +182,44 @@ describe("payment_date", () => {
     });
   }
 });
+
+describe("issue_date of an invoice from unbilled time", () => {
+  const TRACKER = "/plugins/time-tracker";
+  const bill = (fields: object) =>
+    call("POST", `${TRACKER}/invoice`, { customer_id: customer, ...fields });
+  const track = async () => {
+    const { data } = await call("POST", `${TRACKER}/projects`, {
+      name: "Website",
+      customer_id: customer,
+      hourly_rate: 100,
+    });
+    const entry = await call("POST", `${TRACKER}/entries`, {
+      project_id: data.id,
+      started_at: "2026-12-01",
+      duration_seconds: 3600,
+    });
+    expect(entry.status).toBe(201);
+  };
+
+  test("only a real day is saved, without its time", async () => {
+    await track();
+    const before = count("invoices");
+    for (const value of ["", null, ...BAD]) {
+      expect((await bill({ issue_date: value })).status).toBe(400);
+    }
+    expect(count("invoices")).toBe(before);
+    for (const value of ["2026-12-26", ...TIMED]) {
+      const made = await bill({ issue_date: value });
+      expect(made.status).toBe(201);
+      expect(made.data.invoice.issue_date).toBe("2026-12-26");
+      await track();
+    }
+  });
+
+  test("left out means today", async () => {
+    await track();
+    const made = await bill({});
+    expect(made.status).toBe(201);
+    expect(made.data.invoice.issue_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
