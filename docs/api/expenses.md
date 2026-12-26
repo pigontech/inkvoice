@@ -50,6 +50,9 @@ List rows carry `has_receipt` (`1` when a receipt file is attached).
 On `PUT`, leaving `receipt_reference` out of the body keeps the stored value;
 an empty string clears it. Deleting an expense also deletes its receipt file.
 
+`expense_date` is a day, written as `YYYY-MM-DD`. A time after the day is
+dropped. Anything else, or a day that does not exist, is refused with `400`.
+
 `amount` is the amount before tax and must be above 0: the chosen tax rate is
 added on top to give `tax_amount` and `total`. When you know what was paid, you
 can send it as `total`: if it is at most 0.01 away from `amount` plus tax, it is

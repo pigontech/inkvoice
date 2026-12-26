@@ -85,6 +85,10 @@ POST /api/v1/quotes
 }
 ```
 
+`issue_date` and `valid_until` are days, written as `YYYY-MM-DD`. A time after the
+day is dropped. Anything else, or a day that does not exist, is refused with
+`400`. An empty `valid_until` means none.
+
 `kind` is optional: `proforma` makes a [pro forma invoice](#pro-forma-invoices), anything
 left out a `quote`.
 

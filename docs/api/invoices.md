@@ -91,6 +91,11 @@ POST /api/v1/invoices
 }
 ```
 
+`issue_date` and `due_date` are days, written as `YYYY-MM-DD`. A time after the
+day, as in `2026-01-15T10:00:00Z`, is dropped. Anything else, or a day that does
+not exist, is refused with `400`. An empty `due_date` means none. `payment_date`
+of a payment is read the same way.
+
 `invoice_number` is optional: without it the invoice is a draft with a
 placeholder and gets its number when it is sent. A number another invoice
 already has (one in the trash included) is refused with `409` and

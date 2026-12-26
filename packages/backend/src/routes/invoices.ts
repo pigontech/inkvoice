@@ -78,6 +78,7 @@ import { isAddressList, MAX_EXTRA_EMAILS, readBcc, readCc } from "../utils/email
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
 import { HttpError } from "../utils/http-error";
 import { isDraftNumber } from "../utils/invoice-number";
+import { isoDay, optionalIsoDay } from "../utils/iso-date";
 import { lineSchema } from "../utils/line-schema";
 import { readMultipart } from "../utils/multipart";
 import { publicOrigin } from "../utils/public-origin";
@@ -656,11 +657,10 @@ invoices.post("/consolidate", requirePermission("invoices", "create"), async (c)
 });
 
 // Parameterized routes — after all literal path routes
-// An ISO date (YYYY-MM-DD); "" clears it like null.
 const invoiceFields = z.object({
   customer_id: z.string().min(1),
-  issue_date: z.string().min(1),
-  due_date: z.string().optional().nullable(),
+  issue_date: isoDay,
+  due_date: optionalIsoDay,
   ...serviceDateFields,
   invoice_number: z.string().optional(),
   // A merged draft has the notes of all its drafts.
@@ -1127,7 +1127,7 @@ invoices.delete("/:id/attachments/:attachmentId", requirePermission("invoices", 
 // Payment routes
 const paymentSchema = z.object({
   amount: z.number().positive(),
-  payment_date: z.string().min(1),
+  payment_date: isoDay,
   method: z.enum(["bank_transfer", "cash", "card", "check", "credit", "other"]).optional(),
   reference: z.string().max(255).optional(),
   notes: z.string().max(1000).optional(),
@@ -1136,7 +1136,7 @@ const paymentSchema = z.object({
 });
 
 const groupPaymentSchema = z.object({
-  payment_date: z.string().min(1),
+  payment_date: isoDay,
   method: z.enum(["bank_transfer", "cash", "card", "check", "credit", "other"]).optional(),
   reference: z.string().max(255).optional(),
   notes: z.string().max(1000).optional(),
