@@ -64,6 +64,32 @@ What is not in it:
 **Mark paid** enters a payment dated that day, so for the right number, record the payment with its own
 date instead.
 
+### Quote Results
+
+Shows what became of the [quotes](/features/quotes) issued in the period: how many were won, rejected or
+expired, how many are still open, and the share you win. There is one row per currency. A quote has no
+exchange rate, so its amounts are never converted or added to those of another currency.
+
+- **Open**: sent or shared by link, and not answered yet
+- **Won**: accepted, or turned into an invoice
+- **Rejected** and **Expired**: as in the list of quotes
+- **Win rate**: the won quotes out of the won, rejected and expired ones. Open quotes are not in it
+- **Win rate by value**: the same with the totals of the quotes, tax included
+
+Example: of the quotes issued in October, one of 1,000 was turned into an invoice, one of 3,000 was
+accepted, one of 4,000 was rejected and one of 2,000 expired. One of 500 is still open. You won 2 of 4, a win
+rate of 50%, and 4,000 of 10,000, a win rate by value of 40%.
+
+Without a won, rejected or expired quote there is no win rate. The rate of a recent period can still change
+while quotes in it are open.
+
+What to know about the numbers:
+
+- Drafts, pro forma invoices and quotes in the trash are not in it
+- A draft past its last valid day expires too. If it was never sent or shared, no customer turned it down, so it is not counted. A line below the table says how many there are
+- That line also has the expired quotes that came with a backup from another app, because Inkvoice did not send them. The accepted and rejected ones from there do count, so for a period before the move the win rate can be too high
+- The total of a quote with [optional lines](/features/quotes#optional-lines) has the options only once the customer took them
+
 ### Written Off
 
 Lists what was [written off](/features/invoices#writing-off) in a date range, by the date of the

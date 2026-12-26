@@ -1327,6 +1327,10 @@ export const api = {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/reports/payment-times${query}`);
   },
+  getQuoteResults: (params?: Record<string, string>) => {
+    const query = params ? `?${new URLSearchParams(params).toString()}` : "";
+    return request<{ success: boolean; data: any }>(`/reports/quote-results${query}`);
+  },
   getWrittenOff: (params?: Record<string, string>) => {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/reports/written-off${query}`);

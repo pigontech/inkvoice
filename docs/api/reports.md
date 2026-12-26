@@ -83,6 +83,49 @@ the range. Which invoices count is in [Payment Times](/features/reports#payment-
 `days_to_pay` and `days_late` are averages in whole days. `days_late` is over the late invoices only,
 and `null` when there are none.
 
+## Quote Results
+
+```
+GET /api/v1/reports/quote-results
+GET /api/v1/reports/quote-results/csv
+```
+
+What became of the quotes with an issue date in the range, one row per currency. Which quotes count is in
+[Quote Results](/features/reports#quote-results).
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `date_from` | string | Start date (ISO 8601) |
+| `date_to` | string | End date (ISO 8601) |
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "currency": "EUR",
+      "open_count": 1,
+      "open_total": 500,
+      "won_count": 2,
+      "won_total": 4000,
+      "rejected_count": 1,
+      "rejected_total": 4000,
+      "expired_count": 1,
+      "expired_total": 2000,
+      "expired_unsent_count": 0,
+      "win_rate": 50,
+      "win_rate_by_value": 40
+    }
+  ]
+}
+```
+
+`win_rate` and `win_rate_by_value` are percentages with one decimal, and `null` when there is nothing to
+divide by. `expired_unsent_count` is how many expired quotes were never sent or shared from Inkvoice; they are in none
+of the other numbers.
+
 ## Written Off
 
 ```
