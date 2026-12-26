@@ -959,6 +959,14 @@
     "expense_created": "Dépense créée",
     "expense_updated": "Dépense mise à jour",
     "rebill_success": "Facture créée à partir de la dépense",
+    "rebill_drafts_one": "{{count}} brouillon de facture créé",
+    "rebill_drafts_other": "{{count}} brouillons de facture créés",
+    "rebill_refused": {
+      "not_found": "Aucune facture n'a été créée : l'une des dépenses cochées n'existe plus. Effacez la sélection et cochez à nouveau.",
+      "not_billable": "Aucune facture n'a été créée, cette dépense n'est pas refacturable : {{expense}}",
+      "no_customer": "Aucune facture n'a été créée, cette dépense n'a pas de client : {{expense}}",
+      "already_billed": "Aucune facture n'a été créée, cette dépense est déjà facturée : {{expense}}"
+    },
     "expense_count_one": "{{count}} dépense",
     "expense_count_other": "{{count}} dépenses",
     "no_matches_title": "Aucune dépense correspondante",

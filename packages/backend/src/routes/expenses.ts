@@ -339,6 +339,31 @@ expenses.post(
   },
 );
 
+const rebillSchema = z.object({ ids: z.array(z.string().min(1)).min(1) });
+
+// The ticked ones at once, with the permissions one of them needs.
+expenses.post(
+  "/rebill",
+  requirePermission("expenses", "update"),
+  requirePermission("invoices", "create"),
+  async (c) => {
+    const { ids } = rebillSchema.parse(await c.req.json());
+    const billed = expenseService.rebillExpenses(ids);
+    for (const { id, invoice_id } of billed) {
+      logActivity({
+        user_id: c.get("userId"),
+        user_name: c.get("user")?.username,
+        action: "rebilled",
+        resource_type: "expense",
+        resource_id: id,
+        metadata: { invoice_id },
+      });
+    }
+    const invoice_ids = [...new Set(billed.map((b) => b.invoice_id))];
+    return c.json({ success: true, data: { invoice_ids } });
+  },
+);
+
 // --- Receipt file (photo or PDF) attached to an expense ---------------------
 
 // Upload or replace. multipart/form-data with the file in a `file` field

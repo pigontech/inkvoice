@@ -314,6 +314,7 @@ test("no other route changes one either", async () => {
     "POST /einvoices/france/lookup",
     // New drafts from an expense and from tracked time.
     "POST /expenses/:id/rebill",
+    "POST /expenses/rebill",
     "POST /plugins/time-tracker/invoice",
     // Lines of a bank file, which are no invoices.
     "POST /plugins/camt-import/preview",

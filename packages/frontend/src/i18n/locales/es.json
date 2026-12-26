@@ -959,6 +959,14 @@
     "expense_created": "Gasto creado",
     "expense_updated": "Gasto actualizado",
     "rebill_success": "Factura creada a partir del gasto",
+    "rebill_drafts_one": "{{count}} borrador de factura creado",
+    "rebill_drafts_other": "{{count}} borradores de factura creados",
+    "rebill_refused": {
+      "not_found": "No se creó ninguna factura: uno de los gastos marcados ya no existe. Quite la selección y vuelva a marcarlos.",
+      "not_billable": "No se creó ninguna factura, este gasto no es facturable: {{expense}}",
+      "no_customer": "No se creó ninguna factura, este gasto no tiene cliente: {{expense}}",
+      "already_billed": "No se creó ninguna factura, este gasto ya está facturado: {{expense}}"
+    },
     "expense_count_one": "{{count}} gasto",
     "expense_count_other": "{{count}} gastos",
     "no_matches_title": "Ningún gasto coincide",
