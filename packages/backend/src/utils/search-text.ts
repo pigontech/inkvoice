@@ -105,10 +105,19 @@ export function searchPattern(typed: string | undefined): string | null {
   return letters.length > 0 ? `*${letters.slice(0, MAX_LETTERS).join("")}*` : null;
 }
 
+/** SQLite before 3.46 can't read many calls inside each other, and bun uses the one that macOS brings. */
+const CALLS_PER_STEP = 10;
+
 /** SQL that is true when this column holds what its parameter, a pattern from above, looks for. */
 export function foundIn(column: string): string {
+  const pairs = [...REWRITTEN];
   let plain = column;
-  for (const [from, to] of REWRITTEN) plain = `replace(${plain}, '${from}', '${to}')`;
+  for (let i = 0; i < pairs.length; i += CALLS_PER_STEP) {
+    let step = i === 0 ? column : "step";
+    for (const [from, to] of pairs.slice(i, i + CALLS_PER_STEP))
+      step = `replace(${step}, '${from}', '${to}')`;
+    plain = `(SELECT ${step} AS step${i === 0 ? "" : ` FROM ${plain}`})`;
+  }
   // Most texts are plain ASCII, one byte for each letter: nothing to rewrite there.
   return `CASE WHEN length(${column}) = length(CAST(${column} AS BLOB)) THEN ${column}
     WHEN ${column} GLOB '*${REWRITTEN_CLASS}*' THEN ${plain} ELSE ${column} END GLOB ?`;

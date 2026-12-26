@@ -74,6 +74,10 @@ describe("what is typed", () => {
     expect(finds("ö".repeat(400), "o".repeat(3000))).toBe(true);
   });
 
+  test("has no more calls inside each other than an SQLite before 3.46 can read", () => {
+    expect(foundIn("name")).not.toMatch(/(replace\(){11}/);
+  });
+
   test("two names are one when only their capitals differ", () => {
     expect(nameKey("ÖNCELİKLİ")).toBe(nameKey("Öncelikli"));
     expect(nameKey("YILDIZ")).toBe(nameKey("Yıldız"));
