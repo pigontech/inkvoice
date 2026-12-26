@@ -19,6 +19,8 @@ const INTERNAL_SETTINGS = new Set([
   "release_notes_cache",
   // The latest run of the statement schedule (see statement-schedule.service.ts).
   "statement_last_run",
+  // The last day the invoice reminders ran (see reminder.service.ts).
+  "reminder_last_run",
 ]);
 
 export function isInternalSetting(key: string): boolean {

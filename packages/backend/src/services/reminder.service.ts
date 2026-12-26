@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "../database/connection";
-import { toIsoDate } from "../utils/date";
+import { todayIso } from "../utils/date";
 import { invoiceRecipients } from "../utils/email-address";
 import { HttpError } from "../utils/http-error";
 import { configuredPublicOrigin } from "../utils/public-origin";
@@ -9,7 +9,8 @@ import { isEmailConfigured, sendEmail } from "./email.service";
 import { OFFER_PLACEHOLDER, reminderEmail, withOfferLine } from "./email-templates";
 import { bccForSend, emailFormats } from "./invoice-send.service";
 import { OPEN_AMOUNT } from "./open-amount";
-import { getAllSettings } from "./settings.service";
+import { advanceDate } from "./recurring.service";
+import { getAllSettings, getSetting, updateSettings } from "./settings.service";
 
 export interface ReminderRule {
   id: string;
@@ -261,13 +262,39 @@ export function fillPlaceholders(text: string, values: Record<string, string>): 
 export const JUST_IMPORTED = `(i.late_fee_blocked = 1 AND i.created_at > datetime('now', '-1 day')
   AND NOT EXISTS (SELECT 1 FROM invoice_items f WHERE f.invoice_id = i.id AND f.is_late_fee = 1))`;
 
-/** Sends the reminders for invoices that are due today. The ones for quotes are in quote-reminder.service.ts. */
+/** The most days a run makes up for after the server was off. */
+const MAX_CATCH_UP_DAYS = 3;
+
+/**
+ * Sends the reminders for invoices that are due today, and those of after-due
+ * rules for days missed since the last run. The ones for quotes are in
+ * quote-reminder.service.ts.
+ */
 export async function processAllReminders(): Promise<{ sent: number; errors: number }> {
+  const today = todayIso();
+  const lastRun = getSetting("reminder_last_run");
+  let from = today;
+  if (lastRun && lastRun < today) {
+    const missed = advanceDate(lastRun, "daily", 1);
+    const earliest = advanceDate(today, "daily", -MAX_CATCH_UP_DAYS);
+    from = missed > earliest ? missed : earliest;
+  }
+  const result = await sendReminders(from, today);
+  // Also without email or rules: a day the server ran is never made up for.
+  // Written last, so a run cut short by a restart is caught up.
+  updateSettings({ reminder_last_run: today });
+  return result;
+}
+
+/** Sends for the days `from` to `today`. Only after-due rules look further back than today. */
+async function sendReminders(from: string, today: string) {
   if (!(await isEmailConfigured())) return { sent: 0, errors: 0 };
 
   const db = getDb();
   const rules = db
-    .query("SELECT * FROM reminder_rules WHERE is_active = 1 AND target = 'invoice'")
+    .query(
+      "SELECT * FROM reminder_rules WHERE is_active = 1 AND target = 'invoice' ORDER BY days_offset, created_at",
+    )
     .all() as ReminderRule[];
   if (rules.length === 0) return { sent: 0, errors: 0 };
 
@@ -275,39 +302,39 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
   // the customer's language when one is set, else in the workspace's formats.
   const settings = getAllSettings();
 
-  let sent = 0;
-  let errors = 0;
-
+  interface ReminderInvoiceRow {
+    id: string;
+    invoice_number: string;
+    total: number;
+    open_amount: number;
+    due_date: string | null;
+    first_viewed_at: string | null;
+    share_token: string | null;
+    currency: string;
+    locale: string | null;
+    customer_name: string | null;
+    customer_email: string | null;
+    customer_extra_emails: string | null;
+    email_to: string | null;
+    customer_language: string | null;
+  }
+  // One reminder for each invoice. Rules come by days_offset, so of several
+  // that fit, the later one replaces the earlier.
+  const due = new Map<string, { rule: ReminderRule; inv: ReminderInvoiceRow }>();
   for (const rule of rules) {
-    // Resolve which due_date the rule targets:
+    // Resolve which due dates the rule targets:
     //   before_due: today + days_offset  (e.g. fire 7 days before a due date)
     //   on_due:     today
-    //   after_due:  today - days_offset  (e.g. fire 7 days after a due date)
-    const targetDate = new Date();
-    if (rule.type === "before_due") {
-      targetDate.setDate(targetDate.getDate() + rule.days_offset);
-    } else if (rule.type === "after_due") {
-      targetDate.setDate(targetDate.getDate() - rule.days_offset);
-    }
-    const targetDateStr = toIsoDate(targetDate);
+    //   after_due:  from - days_offset to today - days_offset
+    const offset =
+      rule.type === "before_due"
+        ? rule.days_offset
+        : rule.type === "after_due"
+          ? -rule.days_offset
+          : 0;
+    const dueFrom = advanceDate(rule.type === "after_due" ? from : today, "daily", offset);
+    const dueTo = advanceDate(today, "daily", offset);
 
-    // Find invoices that match this rule and haven't been reminded yet
-    interface ReminderInvoiceRow {
-      id: string;
-      invoice_number: string;
-      total: number;
-      open_amount: number;
-      due_date: string | null;
-      first_viewed_at: string | null;
-      share_token: string | null;
-      currency: string;
-      locale: string | null;
-      customer_name: string | null;
-      customer_email: string | null;
-      customer_extra_emails: string | null;
-      email_to: string | null;
-      customer_language: string | null;
-    }
     const invoices = db
       .query(
         `SELECT i.id, i.invoice_number, i.total, ${OPEN_AMOUNT} AS open_amount, i.due_date, i.first_viewed_at, i.share_token, i.currency,
@@ -318,85 +345,92 @@ export async function processAllReminders(): Promise<{ sent: number; errors: num
          WHERE i.status IN ('sent', 'partially_paid', 'overdue')
            AND i.deleted_at IS NULL
            AND i.disputed_at IS NULL
-           AND i.due_date = ?
+           AND i.due_date BETWEEN ? AND ?
            AND NOT ${JUST_IMPORTED}
            AND ${OPEN_AMOUNT} > 0
            AND (c.email IS NOT NULL OR i.email_to IS NOT NULL)
-           ${viewFilter(rule.view_condition)}
-           AND i.id NOT IN (SELECT invoice_id FROM reminder_log WHERE rule_id = ?)`,
+           ${viewFilter(rule.view_condition)}`,
       )
-      .all(targetDateStr, rule.id) as ReminderInvoiceRow[];
+      .all(dueFrom, dueTo) as ReminderInvoiceRow[];
+    for (const inv of invoices) due.set(inv.id, { rule, inv });
+  }
 
-    for (const inv of invoices) {
-      try {
-        const [to, ...cc] = invoiceRecipients(
-          { email: inv.customer_email, extra_emails: inv.customer_extra_emails },
-          inv.email_to,
-        );
-        if (!to) continue;
+  let sent = 0;
+  let errors = 0;
 
-        const formats = emailFormats(
-          {
-            currency: inv.currency || settings.currency || "USD",
-            locale: inv.locale,
-            customer: { language: inv.customer_language },
-          },
-          settings,
-        );
-        const { locale, money, date } = formats;
-        const offer = offerLine(inv.id, locale, formats);
-        const values: Record<string, string> = {
-          customer_name: inv.customer_name || "",
-          invoice_number: inv.invoice_number,
-          amount_due: money(inv.open_amount),
-          due_date: inv.due_date ? date(inv.due_date) : "",
-          total: money(inv.total),
-          viewed_date: inv.first_viewed_at ? date(inv.first_viewed_at.slice(0, 10)) : "",
-          early_payment_offer: offer ?? "",
-        };
+  // Checked here and not in the query above: one that went out must still
+  // count, or an earlier rule of the same day would send on the next run.
+  const reminded = db.query("SELECT 1 FROM reminder_log WHERE invoice_id = ? AND rule_id = ?");
+  for (const { rule, inv } of due.values()) {
+    if (reminded.get(inv.id, rule.id)) continue;
+    try {
+      const [to, ...cc] = invoiceRecipients(
+        { email: inv.customer_email, extra_emails: inv.customer_extra_emails },
+        inv.email_to,
+      );
+      if (!to) continue;
 
-        // The rule body is plain text, and the customer name inside it is
-        // customer data: the email escapes it all and keeps the line breaks.
-        const origin = configuredPublicOrigin();
-        const email = reminderEmail({
-          company_name: settings.company_name || "Inkvoice",
-          invoice_number: inv.invoice_number,
-          subject: fillPlaceholders(rule.email_subject, values),
-          body: fillPlaceholders(withOfferLine(rule.email_body, offer), values),
-          // Under the amount, unless the rule's own words have it.
-          early_payment_offer: OFFER_PLACEHOLDER.test(rule.email_body) ? null : offer,
-          amount_due: values.amount_due,
-          due_date: values.due_date || null,
-          public_url:
-            inv.share_token && origin ? `${origin}/public/invoice/${inv.share_token}` : null,
-          locale,
-        });
-        const result = await sendEmail({
-          to,
-          cc,
-          bcc: bccForSend(),
-          subject: email.subject,
-          html: email.html,
-          text: email.text,
-        });
+      const formats = emailFormats(
+        {
+          currency: inv.currency || settings.currency || "USD",
+          locale: inv.locale,
+          customer: { language: inv.customer_language },
+        },
+        settings,
+      );
+      const { locale, money, date } = formats;
+      const offer = offerLine(inv.id, locale, formats);
+      const values: Record<string, string> = {
+        customer_name: inv.customer_name || "",
+        invoice_number: inv.invoice_number,
+        amount_due: money(inv.open_amount),
+        due_date: inv.due_date ? date(inv.due_date) : "",
+        total: money(inv.total),
+        viewed_date: inv.first_viewed_at ? date(inv.first_viewed_at.slice(0, 10)) : "",
+        early_payment_offer: offer ?? "",
+      };
 
-        const logId = crypto.randomBytes(16).toString("hex");
-        db.run(
-          "INSERT OR IGNORE INTO reminder_log (id, invoice_id, rule_id, status, error_message) VALUES (?, ?, ?, ?, ?)",
-          [
-            logId,
-            inv.id,
-            rule.id,
-            result.success ? "sent" : "failed",
-            result.success ? null : result.error,
-          ],
-        );
+      // The rule body is plain text, and the customer name inside it is
+      // customer data: the email escapes it all and keeps the line breaks.
+      const origin = configuredPublicOrigin();
+      const email = reminderEmail({
+        company_name: settings.company_name || "Inkvoice",
+        invoice_number: inv.invoice_number,
+        subject: fillPlaceholders(rule.email_subject, values),
+        body: fillPlaceholders(withOfferLine(rule.email_body, offer), values),
+        // Under the amount, unless the rule's own words have it.
+        early_payment_offer: OFFER_PLACEHOLDER.test(rule.email_body) ? null : offer,
+        amount_due: values.amount_due,
+        due_date: values.due_date || null,
+        public_url:
+          inv.share_token && origin ? `${origin}/public/invoice/${inv.share_token}` : null,
+        locale,
+      });
+      const result = await sendEmail({
+        to,
+        cc,
+        bcc: bccForSend(),
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+      });
 
-        if (result.success) sent++;
-        else errors++;
-      } catch {
-        errors++;
-      }
+      const logId = crypto.randomBytes(16).toString("hex");
+      db.run(
+        "INSERT OR IGNORE INTO reminder_log (id, invoice_id, rule_id, status, error_message) VALUES (?, ?, ?, ?, ?)",
+        [
+          logId,
+          inv.id,
+          rule.id,
+          result.success ? "sent" : "failed",
+          result.success ? null : result.error,
+        ],
+      );
+
+      if (result.success) sent++;
+      else errors++;
+    } catch {
+      errors++;
     }
   }
 
