@@ -5,6 +5,8 @@ import { formatNumber } from "@/lib/utils";
 
 export interface LineItem {
   _key: string;
+  /** The picked product's unit stays available while editing the line. */
+  _productUnit?: string;
   kind: LineKind;
   product_id: string;
   description: string;
@@ -237,7 +239,9 @@ export function isBlankItem(item: LineItem): boolean {
 export const formContent = (form: unknown, items: LineItem[]): string =>
   JSON.stringify([
     form,
-    items.filter((item) => !isBlankItem(item)).map(({ _key, sort_order, ...line }) => line),
+    items
+      .filter((item) => !isBlankItem(item))
+      .map(({ _key, _productUnit, sort_order, ...line }) => line),
   ]);
 
 /**

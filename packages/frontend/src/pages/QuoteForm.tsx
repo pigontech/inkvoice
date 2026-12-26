@@ -470,7 +470,7 @@ function QuoteForm({ startKind, onCreated }: Props) {
       prices_include_tax: form.prices_include_tax,
       tags: form.tags,
       custom_fields: form.custom_fields,
-      items: items.map(({ _key, ...item }, i) => ({
+      items: items.map(({ _key, _productUnit, ...item }, i) => ({
         ...item,
         sort_order: i,
         product_id: item.product_id || null,
