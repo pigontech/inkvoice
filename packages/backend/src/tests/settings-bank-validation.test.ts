@@ -75,8 +75,9 @@ describe("bank detail validation on save", () => {
   test("rejects an IBAN that fails its checksum", async () => {
     const res = await saveSettings({ company_iban: "DE88370400440532013000" });
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toMatch(/IBAN/);
+    const body = (await res.json()) as { error: string; code?: string };
+    expect(body.code).toBe("IBAN_INVALID");
+    expect(body.error).toBe('"DE88370400440532013000" is not a valid IBAN');
     // The previously stored, valid value survives a rejected save.
     expect(getAllSettings().company_iban).toBe("DE89370400440532013000");
   });
@@ -100,14 +101,18 @@ describe("bank detail validation on save", () => {
     await saveSettings({ company_iban: "DE89370400440532013000" });
     const res = await saveSettings({ company_iban: "TR33 0006 1005 1978 6457 8413 27" });
     expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string; code?: string };
+    expect(body.code).toBe("IBAN_INVALID");
+    expect(body.error).toBe('"TR33 0006 1005 1978 6457 8413 27" is not a valid IBAN');
     expect(getAllSettings().company_iban).toBe("DE89370400440532013000");
   });
 
   test("rejects a malformed BIC", async () => {
     const res = await saveSettings({ company_bic: "NOPE" });
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toMatch(/BIC/);
+    const body = (await res.json()) as { error: string; code?: string };
+    expect(body.code).toBe("BIC_INVALID");
+    expect(body.error).toBe('"NOPE" is not a valid BIC');
   });
 
   test("does not block saving unrelated settings alongside stored bank details", async () => {
