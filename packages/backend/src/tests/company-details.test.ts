@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { companyAddressText, companyBankText, groupIban } from "../utils/company-details";
+import {
+  companyAddressText,
+  companyBankText,
+  customerPlaceLines,
+  groupIban,
+} from "../utils/company-details";
 
 describe("companyAddressText", () => {
   test("prints typed text as it is", () => {
@@ -56,6 +61,38 @@ describe("companyAddressText", () => {
   test("prints nothing for a country alone", () => {
     expect(companyAddressText({ company_country: "DE" }, "en-US")).toBe("");
     expect(companyAddressText({}, "en-US")).toBe("");
+  });
+});
+
+describe("customerPlaceLines", () => {
+  test("writes the postcode after the city in India", () => {
+    expect(
+      customerPlaceLines(
+        {
+          city: "New Delhi",
+          state: "",
+          postal_code: "110001",
+          country: "IN",
+        },
+        {},
+        "en",
+      ),
+    ).toEqual(["New Delhi 110001", "India"]);
+  });
+
+  test("puts the postcode on a line of its own in South Africa", () => {
+    expect(
+      customerPlaceLines(
+        {
+          city: "Pretoria",
+          state: "",
+          postal_code: "0001",
+          country: "ZA",
+        },
+        {},
+        "en",
+      ),
+    ).toEqual(["Pretoria", "0001", "South Africa"]);
   });
 });
 
