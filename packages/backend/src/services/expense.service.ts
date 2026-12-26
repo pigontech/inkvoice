@@ -4,6 +4,7 @@ import type { PaginatedResponse } from "../types/common";
 import type { DistanceUnit, Expense } from "../types/expense";
 import { round2 } from "../utils/currency";
 import { todayIso } from "../utils/date";
+import { HttpError } from "../utils/http-error";
 import { foundIn, nameKey, searchPattern } from "../utils/search-text";
 import {
   cleanFileName,
@@ -562,6 +563,34 @@ function rebilledAmount({ amount, distance, distance_unit, distance_rate }: Expe
     : { quantity: 1, unit_price: amount };
 }
 
+/** What a re-billed expense says on the invoice, and what a refusal calls it. */
+function rebilledText({ vendor, description, category }: Expense) {
+  return [vendor, description || category].filter(Boolean).join(": ") || "Expense";
+}
+
+/** The invoice line an expense becomes. */
+function rebilledLine(expense: Expense) {
+  return {
+    description: rebilledText(expense),
+    ...rebilledAmount(expense),
+    tax_id: expense.tax_id,
+  };
+}
+
+const REBILL_REFUSALS = {
+  not_billable: "Expense is not billable",
+  no_customer: "Expense has no linked customer",
+  already_billed: "Expense already re-billed",
+};
+
+/** Why an expense can't be re-billed, if it can't. */
+function rebillRefusal(expense: Expense): keyof typeof REBILL_REFUSALS | null {
+  if (!expense.is_billable) return "not_billable";
+  if (!expense.customer_id) return "no_customer";
+  if (expense.billed_invoice_id) return "already_billed";
+  return null;
+}
+
 /**
  * Re-bill a billable expense to its linked customer by creating a draft invoice
  * with a single line item derived from the expense. The expense is then stamped
@@ -577,16 +606,10 @@ export function rebillExpense(id: string): {
   const db = getDb();
   const expense = db.query("SELECT * FROM expenses WHERE id = ?").get(id) as Expense | null;
   if (!expense) return { success: false, error: "Expense not found" };
-  if (!expense.is_billable) return { success: false, error: "Expense is not billable" };
-  if (!expense.customer_id) return { success: false, error: "Expense has no linked customer" };
-  if (expense.billed_invoice_id) return { success: false, error: "Expense already re-billed" };
+  const refusal = rebillRefusal(expense);
+  if (refusal) return { success: false, error: REBILL_REFUSALS[refusal] };
 
-  const descriptionParts = [expense.vendor, expense.description || expense.category].filter(
-    Boolean,
-  );
-  const description = descriptionParts.join(": ") || "Expense";
-
-  const customerId = expense.customer_id;
+  const customerId = expense.customer_id as string; // the refusal above saw to it
   // Invoice and claim together; the claim only matches an expense nobody
   // re-billed in between, otherwise the new invoice is rolled back.
   const invoiceId = db.transaction(() => {
@@ -594,13 +617,7 @@ export function rebillExpense(id: string): {
       customer_id: customerId,
       issue_date: todayIso(),
       currency: expense.currency,
-      items: [
-        {
-          description,
-          ...rebilledAmount(expense),
-          tax_id: expense.tax_id,
-        },
-      ],
+      items: [rebilledLine(expense)],
     });
     const claim = db.run(
       "UPDATE expenses SET billed_invoice_id = ?, updated_at = datetime('now') WHERE id = ? AND billed_invoice_id IS NULL",
@@ -616,4 +633,70 @@ export function rebillExpense(id: string): {
       return { success: false, error: "Expense already re-billed" };
     throw err;
   }
+}
+
+/**
+ * Re-bill several expenses at once: one draft invoice per customer and currency,
+ * with a line for each expense, oldest first. All of them or none. Returns the
+ * invoice each expense went onto.
+ */
+export function rebillExpenses(ids: string[]): { id: string; invoice_id: string }[] {
+  const db = getDb();
+  const wanted = [...new Set(ids)];
+  return db.transaction(() => {
+    const picked = db
+      .query(
+        `SELECT e.*, c.name AS customer_name FROM expenses e
+         LEFT JOIN customers c ON c.id = e.customer_id
+         WHERE e.id IN (${wanted.map(() => "?").join(",")})
+         ORDER BY e.expense_date, e.created_at, e.rowid`,
+      )
+      .all(...wanted) as (Expense & { customer_name: string | null })[];
+
+    if (picked.length < wanted.length) {
+      const found = new Set(picked.map((expense) => expense.id));
+      const id = wanted.find((id) => !found.has(id));
+      throw new HttpError(404, `Expense not found: ${id}`, undefined, "REBILL_REFUSED", {
+        reason: "not_found",
+        id,
+      });
+    }
+
+    const groups = new Map<string, typeof picked>();
+    for (const expense of picked) {
+      const reason = rebillRefusal(expense);
+      if (reason) {
+        const { id, expense_date, total, currency, customer_name } = expense;
+        const name = rebilledText(expense);
+        const about = [name, expense_date, `${total} ${currency}`, customer_name].filter(Boolean);
+        throw new HttpError(
+          409,
+          `${REBILL_REFUSALS[reason]}: ${about.join(", ")}`,
+          undefined,
+          "REBILL_REFUSED",
+          { reason, id, name, expense_date, total, currency, customer_name },
+        );
+      }
+      const key = `${expense.customer_id} ${expense.currency}`;
+      const group = groups.get(key);
+      if (group) group.push(expense);
+      else groups.set(key, [expense]);
+    }
+
+    const claim = db.prepare(
+      "UPDATE expenses SET billed_invoice_id = ?, updated_at = datetime('now') WHERE id = ?",
+    );
+    return [...groups.values()].flatMap((group) => {
+      const invoice = createInvoice({
+        customer_id: group[0]!.customer_id!,
+        issue_date: todayIso(),
+        currency: group[0]!.currency,
+        items: group.map((expense, i) => ({ ...rebilledLine(expense), sort_order: i })),
+      });
+      return group.map(({ id }) => {
+        claim.run(invoice.id, id);
+        return { id, invoice_id: invoice.id };
+      });
+    });
+  })();
 }

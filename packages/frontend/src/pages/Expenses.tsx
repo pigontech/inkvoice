@@ -115,6 +115,10 @@ export default function Expenses() {
   const canCreate = can("expenses", "create");
   const canEdit = can("expenses", "update");
   const canDelete = can("expenses", "delete");
+  // Re-billing updates the expense and writes an invoice, so it needs both.
+  const canRebill = canEdit && can("invoices", "create");
+  // The check boxes are there for either of the two buttons for ticked rows.
+  const canSelect = canDelete || canRebill;
   const isNew = location.pathname === "/expenses/new";
   const onRecurring = location.pathname === RECURRING_PATH;
   const isSchedule = !!id && location.pathname === `${RECURRING_PATH}/${id}`;
@@ -208,7 +212,7 @@ export default function Expenses() {
   ];
   const { isVisible: isColVisible } = useColumnVisibility("inkvoice-cols-expenses");
   const visibleColCount =
-    (canDelete ? 1 : 0) + // checkbox (batch delete is the only batch action)
+    (canSelect ? 1 : 0) + // checkbox
     expenseColumns.filter((c) => isColVisible(c.key)).length +
     (canEdit || canDelete ? 1 : 0); // actions
 
@@ -252,6 +256,8 @@ export default function Expenses() {
     try {
       await api.deleteExpense(deleteConfirm.id);
       toast.success(t("expenses.expense_deleted"));
+      // A tick on it would stop the others from being re-billed.
+      setSelected((ids) => new Set([...ids].filter((x) => x !== deleteConfirm.id)));
       refresh();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -275,6 +281,21 @@ export default function Expenses() {
     } finally {
       setActionLoading(false);
       setBatchDeleteOpen(false);
+    }
+  };
+
+  const handleRebill = async () => {
+    setActionLoading(true);
+    try {
+      const { invoice_ids } = (await api.rebillExpenses(Array.from(selected))).data;
+      toast.success(plural("expenses.rebill_drafts", invoice_ids.length));
+      setSelected(new Set());
+      if (invoice_ids.length === 1) navigate(`/invoices/${invoice_ids[0]}`);
+      else refresh();
+    } catch (err: unknown) {
+      toast.error(formatApiError(err, t));
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -378,9 +399,16 @@ export default function Expenses() {
       {header}
 
       <BatchActionToolbar selectedCount={selected.size} onClear={() => setSelected(new Set())}>
-        <Button size="xs" variant="destructive" onClick={() => setBatchDeleteOpen(true)}>
-          {t("common.delete")}
-        </Button>
+        {canRebill && (
+          <Button size="xs" variant="outline" disabled={actionLoading} onClick={handleRebill}>
+            {t("expenses.rebill")}
+          </Button>
+        )}
+        {canDelete && (
+          <Button size="xs" variant="destructive" onClick={() => setBatchDeleteOpen(true)}>
+            {t("common.delete")}
+          </Button>
+        )}
       </BatchActionToolbar>
 
       <div className="table-panel">
@@ -450,7 +478,7 @@ export default function Expenses() {
         <Table>
           <TableHeader>
             <TableRow>
-              {canDelete && (
+              {canSelect && (
                 <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     checked={allSelected}
@@ -569,7 +597,7 @@ export default function Expenses() {
                 )}
                 onClick={() => navigate(`/expenses/${e.id}`)}
               >
-                {canDelete && (
+                {canSelect && (
                   <TableCell className="w-10" onClick={(ev) => ev.stopPropagation()}>
                     <Checkbox
                       checked={selected.has(e.id)}

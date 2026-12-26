@@ -959,6 +959,14 @@
     "expense_created": "Expense created",
     "expense_updated": "Expense updated",
     "rebill_success": "Invoice created from expense",
+    "rebill_drafts_one": "{{count}} draft invoice created",
+    "rebill_drafts_other": "{{count}} draft invoices created",
+    "rebill_refused": {
+      "not_found": "No invoice was made: one of the ticked expenses no longer exists. Clear the selection and tick them again.",
+      "not_billable": "No invoice was made, this expense is not billable: {{expense}}",
+      "no_customer": "No invoice was made, this expense has no customer: {{expense}}",
+      "already_billed": "No invoice was made, this expense is billed already: {{expense}}"
+    },
     "expense_count_one": "{{count}} expense",
     "expense_count_other": "{{count}} expenses",
     "no_matches_title": "No matching expenses",

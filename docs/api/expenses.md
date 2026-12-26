@@ -103,6 +103,35 @@ An expense that belongs to a schedule has its id in `recurring_expense_id`
 `next_run_date` and `status`. The link is not part of the body of `POST` or
 `PUT`.
 
+## Re-bill expenses
+
+```
+POST /api/v1/expenses/:id/rebill
+POST /api/v1/expenses/rebill
+```
+
+Both make draft invoices from billable expenses, dated today. They need the
+permissions to update expenses and to create invoices.
+
+The first bills one expense and answers with `{ "invoice_id": "..." }`. The
+second takes several:
+
+```json
+{ "ids": ["expense-uuid", "another-uuid"] }
+```
+
+It makes one draft per customer and currency, with one line for each expense,
+oldest first, and answers with the drafts it made:
+
+```json
+{ "success": true, "data": { "invoice_ids": ["invoice-uuid"] } }
+```
+
+All or nothing: when one of them can't be billed, no invoice is made. The answer
+has the code `REBILL_REFUSED`, a message that names the expense, and in `data` its
+`id` and the `reason`: `not_billable`, `no_customer` or `already_billed` (`409`),
+or `not_found` (`404`).
+
 ## Recurring expenses
 
 A schedule adds an expense on each of its dates. The rules are described under

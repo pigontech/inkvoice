@@ -1,7 +1,7 @@
 import { ApiError, isUnreachable } from "@/api/client";
 import type { TFunction } from "@/i18n";
 import { formatFeePercent } from "@/lib/card-fee";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 /** What fetch says when no answer came, in English in every browser: Chrome, Firefox, Safari. */
 const NO_ANSWER = /^(Failed to fetch|NetworkError when attempting to fetch|Load failed)/;
@@ -105,6 +105,27 @@ export function formatApiError(err: unknown, t: TFunction): string {
       case "DATEV_OPTIONS": {
         const { problem, digits } = err.data as { problem: string; digits?: number };
         return t(`reports.datev_problem.${problem}`, { digits: digits ?? "" });
+      }
+      case "REBILL_REFUSED": {
+        const about = err.data as {
+          reason: string;
+          name: string;
+          expense_date: string;
+          total: number;
+          currency: string;
+          customer_name: string | null;
+        };
+        if (about.reason === "not_found") return t("expenses.rebill_refused.not_found");
+        // Monthly bills look alike, so the date, the amount and the customer are named too.
+        const expense = [
+          about.name,
+          formatDate(about.expense_date),
+          formatCurrency(about.total, about.currency),
+          about.customer_name,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        return t(`expenses.rebill_refused.${about.reason}`, { expense });
       }
       case "PAYLOAD_TOO_LARGE":
         return t("common.error_request_too_large");

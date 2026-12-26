@@ -959,6 +959,14 @@
     "expense_created": "Ausgabe erstellt",
     "expense_updated": "Ausgabe aktualisiert",
     "rebill_success": "Rechnung aus Ausgabe erstellt",
+    "rebill_drafts_one": "{{count}} Rechnungsentwurf erstellt",
+    "rebill_drafts_other": "{{count}} Rechnungsentwürfe erstellt",
+    "rebill_refused": {
+      "not_found": "Es wurde keine Rechnung erstellt: Eine der markierten Ausgaben gibt es nicht mehr. Heben Sie die Auswahl auf und markieren Sie neu.",
+      "not_billable": "Es wurde keine Rechnung erstellt, diese Ausgabe ist nicht abrechenbar: {{expense}}",
+      "no_customer": "Es wurde keine Rechnung erstellt, diese Ausgabe hat keinen Kunden: {{expense}}",
+      "already_billed": "Es wurde keine Rechnung erstellt, diese Ausgabe ist schon abgerechnet: {{expense}}"
+    },
     "expense_count_one": "{{count}} Ausgabe",
     "expense_count_other": "{{count}} Ausgaben",
     "no_matches_title": "Keine passenden Ausgaben",

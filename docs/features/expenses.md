@@ -24,6 +24,8 @@ Billed to a customer, a mileage expense becomes a line with the distance as its 
 
 Turn on **Billable to customer** and choose the customer. **Re-bill to client** then makes a draft invoice with the expense on it, and the expense links to it. The **Unbilled** tab lists what still waits.
 
+To bill several at once, tick them on the Expenses page and choose **Re-bill to client**. Inkvoice makes one draft invoice per customer and currency, with a line for each expense, oldest first. If one of the ticked expenses has no customer, is not billable or is billed already, no invoice is made, and the message says which one it is. A single draft opens right away.
+
 ## Expenses that repeat
 
 Rent, hosting, insurance: turn on **Repeat this expense**. See [Recurring Expenses](/features/recurring#recurring-expenses).

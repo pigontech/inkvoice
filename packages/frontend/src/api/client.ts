@@ -891,6 +891,11 @@ export const api = {
     request<{ success: boolean; data: { invoice_id: string } }>(`/expenses/${id}/rebill`, {
       method: "POST",
     }),
+  rebillExpenses: (ids: string[]) =>
+    request<{ success: boolean; data: { invoice_ids: string[] } }>("/expenses/rebill", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }),
   batchExpenses: (ids: string[], action: string) =>
     request<{
       success: boolean;

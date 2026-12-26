@@ -959,6 +959,14 @@
     "expense_created": "Gider oluşturuldu",
     "expense_updated": "Gider güncellendi",
     "rebill_success": "Giderden fatura oluşturuldu",
+    "rebill_drafts_one": "{{count}} taslak fatura oluşturuldu",
+    "rebill_drafts_other": "{{count}} taslak fatura oluşturuldu",
+    "rebill_refused": {
+      "not_found": "Fatura oluşturulmadı: işaretli giderlerden biri artık yok. Seçimi temizleyip yeniden işaretleyin.",
+      "not_billable": "Fatura oluşturulmadı, bu gider faturalanabilir değil: {{expense}}",
+      "no_customer": "Fatura oluşturulmadı, bu giderin müşterisi yok: {{expense}}",
+      "already_billed": "Fatura oluşturulmadı, bu gider zaten faturalandı: {{expense}}"
+    },
     "expense_count_one": "{{count}} gider",
     "expense_count_other": "{{count}} gider",
     "no_matches_title": "Eşleşen gider yok",
