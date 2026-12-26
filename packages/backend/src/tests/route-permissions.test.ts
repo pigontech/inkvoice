@@ -297,6 +297,8 @@ describe("reports follow the records behind them", () => {
     expect(await status("/api/v1/reports/aging")).toBe(403);
     expect(await status("/api/v1/reports/payment-times")).toBe(403);
     expect(await status("/api/v1/reports/payment-times/csv")).toBe(403);
+    expect(await status("/api/v1/reports/quote-results")).toBe(403);
+    expect(await status("/api/v1/reports/quote-results/csv")).toBe(403);
     expect(await status("/api/v1/reports/written-off")).toBe(403);
     expect(await status("/api/v1/reports/written-off/csv")).toBe(403);
     expect(await status("/api/v1/reports/accounting-export/csv?dataset=expenses")).toBe(403);

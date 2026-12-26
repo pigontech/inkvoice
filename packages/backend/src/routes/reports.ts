@@ -134,6 +134,38 @@ reports.get("/payment-times/csv", invoicesExport, (c) => {
   return c.body(buildCsv(data, cols));
 });
 
+reports.get("/quote-results", invoicesRead, (c) => {
+  const data = reportService.getQuoteResults({
+    date_from: c.req.query("date_from"),
+    date_to: c.req.query("date_to"),
+  });
+  return c.json({ success: true, data });
+});
+
+reports.get("/quote-results/csv", invoicesExport, (c) => {
+  const data = reportService.getQuoteResults({
+    date_from: c.req.query("date_from"),
+    date_to: c.req.query("date_to"),
+  });
+  const cols: CsvColumn<(typeof data)[number]>[] = [
+    { header: "Currency", key: "currency" },
+    { header: "Open", key: "open_count" },
+    { header: "Open Total", key: "open_total" },
+    { header: "Won", key: "won_count" },
+    { header: "Won Total", key: "won_total" },
+    { header: "Rejected", key: "rejected_count" },
+    { header: "Rejected Total", key: "rejected_total" },
+    { header: "Expired", key: "expired_count" },
+    { header: "Expired Total", key: "expired_total" },
+    { header: "Win Rate (%)", key: "win_rate" },
+    { header: "Win Rate by Value (%)", key: "win_rate_by_value" },
+    { header: "Expired Unsent", key: "expired_unsent_count" },
+  ];
+  const headers = csvHeaders(`quote-results-${todayIso()}.csv`);
+  for (const [k, v] of Object.entries(headers)) c.header(k, v);
+  return c.body(buildCsv(data, cols));
+});
+
 reports.get("/written-off", invoicesRead, (c) => {
   const data = reportService.getWrittenOff({
     date_from: c.req.query("date_from"),
