@@ -249,6 +249,9 @@ export default function Login({ again = false }: LoginProps) {
             readOnly={again}
             aria-invalid={!!getError("username")}
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             // Back from the code step the name is still there.
             autoFocus={!form.username}
           />

@@ -1206,7 +1206,11 @@ export default function Settings() {
                       : t("settings.vat_id_hint")
                   }
                 >
-                  <Input value={settings.company_tax_id || ""} onChange={set("company_tax_id")} />
+                  <Input
+                    value={settings.company_tax_id || ""}
+                    onChange={set("company_tax_id")}
+                    autoCapitalize="characters"
+                  />
                 </FormField>
                 <FormField label={t("settings.tax_number")} hint={t("settings.tax_number_hint")}>
                   <Input
@@ -1243,10 +1247,18 @@ export default function Settings() {
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FormField label={t("settings.iban")} hint={t("settings.iban_hint")}>
-                  <Input value={settings.company_iban || ""} onChange={set("company_iban")} />
+                  <Input
+                    value={settings.company_iban || ""}
+                    onChange={set("company_iban")}
+                    autoCapitalize="characters"
+                  />
                 </FormField>
                 <FormField label={t("settings.bic")}>
-                  <Input value={settings.company_bic || ""} onChange={set("company_bic")} />
+                  <Input
+                    value={settings.company_bic || ""}
+                    onChange={set("company_bic")}
+                    autoCapitalize="characters"
+                  />
                 </FormField>
               </div>
               <PrintedTextField

@@ -540,6 +540,9 @@ function UserFormDialog({
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
               aria-invalid={!!errors.username}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
             />
           </FormField>
           <div className="grid grid-cols-2 gap-4">

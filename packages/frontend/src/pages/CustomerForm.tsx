@@ -468,6 +468,7 @@ export default function CustomerForm({ onSave }: Props) {
                   <FormField label={t("customers.siren")} hint={t("customers.siren_hint")}>
                     <Input
                       value={form.siren ?? ""}
+                      inputMode="numeric"
                       onChange={(e) => {
                         set("siren")(e);
                         setFranceReachable(null);
@@ -477,7 +478,12 @@ export default function CustomerForm({ onSave }: Props) {
                     />
                   </FormField>
                   <FormField label={t("customers.siret")} hint={t("customers.siret_hint")}>
-                    <Input value={form.siret ?? ""} onChange={set("siret")} maxLength={14} />
+                    <Input
+                      value={form.siret ?? ""}
+                      onChange={set("siret")}
+                      maxLength={14}
+                      inputMode="numeric"
+                    />
                   </FormField>
                 </div>
                 {franceEnabled && (
@@ -723,7 +729,7 @@ export default function CustomerForm({ onSave }: Props) {
                   />
                 </FormField>
                 <FormField label={t("customers.tax_id")}>
-                  <Input value={form.tax_id} onChange={set("tax_id")} />
+                  <Input value={form.tax_id} onChange={set("tax_id")} autoCapitalize="characters" />
                 </FormField>
               </div>
 
@@ -752,6 +758,7 @@ export default function CustomerForm({ onSave }: Props) {
                 </FormField>
                 <FormField label={t("customers.phone")} error={getError("phone")}>
                   <Input
+                    type="tel"
                     value={form.phone}
                     onChange={set("phone")}
                     onBlur={() => onBlur("phone", form)}
