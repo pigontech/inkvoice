@@ -82,7 +82,11 @@ export function BusinessStep({ business, onChange }: BusinessStepProps) {
               : undefined
           }
         >
-          <Input value={business.company_tax_id} onChange={set("company_tax_id")} />
+          <Input
+            value={business.company_tax_id}
+            onChange={set("company_tax_id")}
+            autoCapitalize="characters"
+          />
         </FormField>
         {country === "DE" && (
           <FormField
