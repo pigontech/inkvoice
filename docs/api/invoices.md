@@ -18,10 +18,23 @@ GET /api/v1/invoices
 | `search` | string | Search in invoice number and customer name |
 | `tags` | string | Comma-separated tag names; matches invoices with any of them |
 | `disputed` | string | `true` for only the invoices marked as [disputed](#dispute) |
+| `sort` | string | Sort all matching invoices by `invoice_number`, `customer_name`, `issue_date`, `due_date`, `total` or `status`. Without it the newest comes first |
+| `order` | string | `asc` (default) or `desc`; only counts together with `sort` |
 | `page` | number | Page number |
 | `limit` | number | Items per page |
 
 Each invoice has its [`open_amount`](#get-invoice), `0` for a credit note.
+
+With `sort`, the pages follow each other in this order:
+
+- Numbers in text are compared as numbers (`INV-9` before `INV-10`), and names follow the
+  alphabet (`Öztürk` next to `Ozan`).
+- `total` compares amounts in your own currency (`total * exchange_rate`).
+- `status` follows the status names above, such as `overdue` before `paid`.
+- Invoices without a due date come last in both directions.
+- Invoices with the same value come newest first.
+
+Any other `sort` or `order` is refused with `400`.
 
 ## Count Invoices by Status
 

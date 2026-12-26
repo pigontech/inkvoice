@@ -169,6 +169,11 @@ async function followPayment(c: Context, made: PaymentMade, send: boolean | unde
   return { confirmation: made.payment && (await confirmPayment(made.payment, origin)) };
 }
 
+const sortSchema = z.object({
+  sort: z.enum(invoiceService.INVOICE_SORTS).optional(),
+  order: z.enum(["asc", "desc"]).optional(),
+});
+
 invoices.get("/", requirePermission("invoices", "read"), (c) => {
   const status = c.req.query("status");
   const customer_id = c.req.query("customer_id");
@@ -181,6 +186,7 @@ invoices.get("/", requirePermission("invoices", "read"), (c) => {
   const type = c.req.query("type");
   const updated_since = c.req.query("updated_since");
   const tags = c.req.query("tags");
+  const { sort, order } = sortSchema.parse(c.req.query());
   const data = invoiceService.listInvoices({
     status,
     customer_id,
@@ -193,6 +199,8 @@ invoices.get("/", requirePermission("invoices", "read"), (c) => {
     disputed: c.req.query("disputed") === "true",
     page,
     limit,
+    sort,
+    order,
   });
   return c.json({ success: true, data });
 });

@@ -188,6 +188,11 @@ export default function Invoices() {
         limit: "20",
         ...filterParams({ search, customerId: customerIdFilter, dateRange, tags, disputed }),
       };
+      // The server sorts the whole list, not only the page on screen.
+      if (sort) {
+        params.sort = sort.key;
+        params.order = sort.direction;
+      }
       if (isCreditNotes) {
         params.type = "credit_note";
       } else if (statusFilter !== "all") {
@@ -211,6 +216,7 @@ export default function Invoices() {
     dateRange,
     tags,
     disputed,
+    sort,
   ]);
 
   // Fetch whenever the list comes into view, so it is fresh after an invoice
@@ -310,7 +316,8 @@ export default function Invoices() {
     );
   }
 
-  const sorted = sortData(invoices, sort);
+  // The trash has no sort of its own on the server: its page is sorted here.
+  const sorted = isTrash ? sortData(invoices, sort) : invoices;
   const allIds = sorted.map((inv: any) => inv.id);
   const allSelected = allIds.length > 0 && allIds.every((id: string) => selected.has(id));
   const someSelected = allIds.some((id: string) => selected.has(id));
@@ -346,6 +353,8 @@ export default function Invoices() {
 
   const handleSort = (key: string, direction: "asc" | "desc" | null) => {
     setSort(direction ? { key, direction } : null);
+    // A new order starts on page 1. In the trash only the page on screen changes.
+    if (!isTrash) setPage(1);
   };
 
   const executeBatch = async () => {
