@@ -265,6 +265,50 @@ export function getRevenueByCustomer(params: DateRangeParams) {
   }[];
 }
 
+export interface PaymentTimesRow {
+  customer_name: string;
+  paid_count: number;
+  /** Whole days from the issue date to the last payment, on average. */
+  days_to_pay: number;
+  late_count: number;
+  /** Whole days past the due date, on average over the late ones; null when none was late. */
+  days_late: number | null;
+}
+
+/**
+ * How long customers take to pay, over the invoices whose last payment is in
+ * the range: what is still open says nothing yet. The latest payers come first.
+ */
+export function getPaymentTimes(params: DateRangeParams): PaymentTimesRow[] {
+  // Using a customer's credit is no payment by the customer. The invoice import
+  // enters the due date, or else the issue date, for a payment without a date, so
+  // an imported payment on that very day says nothing about the customer.
+  return getDb()
+    .query(
+      `WITH paid AS (
+         SELECT i.customer_id, date(i.issue_date) AS issued, date(i.due_date) AS due,
+                MAX(date(p.payment_date)) AS paid_on, MAX(p.notes IS 'Imported') AS imported
+         FROM invoices i
+         JOIN payments p ON p.invoice_id = i.id AND p.method IS NOT 'credit'
+         WHERE i.status IN ('paid', 'complete')
+           AND i.deleted_at IS NULL
+           AND (i.type = 'invoice' OR i.type IS NULL)
+         GROUP BY i.id
+       )
+       SELECT c.name AS customer_name, COUNT(*) AS paid_count,
+              ROUND(AVG(MAX(0, julianday(paid_on) - julianday(issued)))) AS days_to_pay,
+              COUNT(IIF(paid_on > due, 1, NULL)) AS late_count,
+              ROUND(AVG(IIF(paid_on > due, julianday(paid_on) - julianday(due), NULL))) AS days_late
+       FROM paid
+       JOIN customers c ON c.id = paid.customer_id
+       WHERE paid_on >= COALESCE(?1, '') AND paid_on <= COALESCE(?2, '9999-12-31')
+         AND NOT (imported AND paid_on = COALESCE(due, issued))
+       GROUP BY paid.customer_id
+       ORDER BY days_late DESC, days_to_pay DESC, customer_name`,
+    )
+    .all(params.date_from || null, params.date_to || null) as PaymentTimesRow[];
+}
+
 export interface ProductRevenueRow {
   product_name: string;
   quantity_sold: number;

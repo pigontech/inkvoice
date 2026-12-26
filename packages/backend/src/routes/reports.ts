@@ -109,6 +109,31 @@ reports.get("/aging/csv", invoicesExport, (c) => {
   return c.body(buildCsv(rows, cols));
 });
 
+reports.get("/payment-times", invoicesRead, (c) => {
+  const data = reportService.getPaymentTimes({
+    date_from: c.req.query("date_from"),
+    date_to: c.req.query("date_to"),
+  });
+  return c.json({ success: true, data });
+});
+
+reports.get("/payment-times/csv", invoicesExport, (c) => {
+  const data = reportService.getPaymentTimes({
+    date_from: c.req.query("date_from"),
+    date_to: c.req.query("date_to"),
+  });
+  const cols: CsvColumn<(typeof data)[number]>[] = [
+    { header: "Customer", key: "customer_name" },
+    { header: "Paid Invoices", key: "paid_count" },
+    { header: "Average Days to Pay", key: "days_to_pay" },
+    { header: "Paid Late", key: "late_count" },
+    { header: "Average Days Late", key: "days_late" },
+  ];
+  const headers = csvHeaders(`payment-times-${todayIso()}.csv`);
+  for (const [k, v] of Object.entries(headers)) c.header(k, v);
+  return c.body(buildCsv(data, cols));
+});
+
 reports.get("/written-off", invoicesRead, (c) => {
   const data = reportService.getWrittenOff({
     date_from: c.req.query("date_from"),

@@ -37,6 +37,33 @@ they are:
 - **61-90 days** — Significantly overdue
 - **90+ days** — Severely overdue
 
+### Payment Times
+
+Shows how long each customer takes to pay, for the invoices whose last payment is in the period. The
+customers who pay latest come first.
+
+- **Paid invoices**: how many were paid in full in the period
+- **Average days to pay**: from the issue date to the last payment. A payment before the issue date counts as 0 days
+- **Paid late**: how many of them were paid after their due date
+- **Average days late**: how far past the due date, over the late ones only
+
+Example: two invoices of 1,000 are issued on 1 October and due on 31 October. One is paid on
+21 October, after 20 days. The other is paid half on 31 October and half on 30 November, so after
+60 days and 30 days late. The report shows 2 paid invoices, 40 days to pay, 1 paid late and 30 days late.
+
+Every invoice counts the same, whatever its amount. Averages are rounded to whole days. An invoice
+without a due date is never late.
+
+What is not in it:
+
+- **Open invoices**. A customer who does not pay at all shows up only in the [aging report](#aging-report), so read the two together
+- Invoices that were settled without a payment, by credit or a credit note alone. A payment by credit is never the last payment
+- Invoices you wrote off as a bad debt
+- Imported payments on the due date, or on the issue date when there is no due date. The invoice import enters that day when a file has no payment date, so it says nothing about the customer. One that really was made on that day is left out too
+
+**Mark paid** enters a payment dated that day, so for the right number, record the payment with its own
+date instead.
+
 ### Written Off
 
 Lists what was [written off](/features/invoices#writing-off) in a date range, by the date of the

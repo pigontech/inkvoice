@@ -40,6 +40,7 @@ import { useSettingsStore } from "@/stores/settings.store";
 const REPORT_TABS = [
   "tax-summary",
   "aging",
+  "payment-times",
   "written-off",
   "revenue-customer",
   "revenue-product",
@@ -300,6 +301,7 @@ export default function Reports() {
       const res = await {
         "tax-summary": () => api.getTaxSummary(params),
         aging: () => api.getAgingReport(),
+        "payment-times": () => api.getPaymentTimes(params),
         "written-off": () => api.getWrittenOff(params),
         "revenue-customer": () => api.getRevenueByCustomer(params),
         "revenue-product": () => api.getRevenueByProduct(params),
@@ -409,6 +411,7 @@ export default function Reports() {
         <TabsList>
           <TabsTrigger value="tax-summary">{t("reports.tab_tax_summary")}</TabsTrigger>
           <TabsTrigger value="aging">{t("reports.tab_aging")}</TabsTrigger>
+          <TabsTrigger value="payment-times">{t("reports.tab_payment_times")}</TabsTrigger>
           <TabsTrigger value="written-off">{t("reports.tab_written_off")}</TabsTrigger>
           <TabsTrigger value="revenue-customer">{t("reports.tab_revenue_customer")}</TabsTrigger>
           <TabsTrigger value="revenue-product">{t("reports.tab_revenue_product")}</TabsTrigger>
@@ -762,6 +765,67 @@ export default function Reports() {
               ),
           )}
         </div>
+      )}
+
+      {!loading && tab === "payment-times" && Array.isArray(data) && (
+        <Card>
+          <CardContent className="@container pt-6">
+            <Table className="[&_th]:whitespace-normal">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("reports.customer")}</TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("reports.paid_invoices")}
+                  </TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("reports.days_to_pay")}
+                  </TableHead>
+                  <TableHead className="hidden text-right @2xl:table-cell">
+                    {t("reports.paid_late")}
+                  </TableHead>
+                  <TableHead className="text-right">{t("reports.days_late")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                      {t("reports.no_payment_times")}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {data.map((r: any, i: number) => (
+                  <TableRow key={i}>
+                    <TableCell className={NAME_CELL}>
+                      {r.customer_name}
+                      <Folded
+                        className="@2xl:hidden"
+                        rows={[
+                          [t("reports.paid_invoices"), formatNumber(r.paid_count)],
+                          [t("reports.days_to_pay"), formatNumber(r.days_to_pay)],
+                          [t("reports.paid_late"), formatNumber(r.late_count)],
+                        ]}
+                      />
+                    </TableCell>
+                    <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
+                      {formatNumber(r.paid_count)}
+                    </TableCell>
+                    <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
+                      {formatNumber(r.days_to_pay)}
+                    </TableCell>
+                    <TableCell className="hidden text-right tabular-nums @2xl:table-cell">
+                      {formatNumber(r.late_count)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {r.days_late === null ? "-" : formatNumber(r.days_late)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <p className="mt-4 text-sm text-muted-foreground">{t("reports.payment_times_note")}</p>
+          </CardContent>
+        </Card>
       )}
 
       {!loading && tab === "written-off" && data?.rows && (
