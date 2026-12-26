@@ -73,6 +73,7 @@ describe("detectDefaultCountry", () => {
       ["Europe/Vienna", "de-DE", "AT"],
       ["America/Mexico_City", "es-419", "MX"],
       ["Asia/Dubai", "en-GB", "AE"],
+      ["Asia/Hong_Kong", "en-US", "HK"],
     ]) {
       browser(timeZone, language);
       expect({ timeZone, language, country: detectDefaultCountry() }).toEqual({
@@ -182,8 +183,7 @@ describe("regionOf", () => {
   test("every currency has its countries, and a country at most one currency", () => {
     const currencies = COUNTRIES.map(({ code }) => currencyOf(code)).filter(Boolean);
     const missing = CURRENCIES.filter((c) => !currencies.includes(c.code)).map((c) => c.code);
-    // Hong Kong is not in the country list.
-    expect(missing).toEqual(["HKD"]);
+    expect(missing).toEqual([]);
     expect(currencyOf("BG")).toBe("EUR");
     expect(currencyOf("EG")).toBeUndefined();
   });
