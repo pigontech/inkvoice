@@ -1318,6 +1318,10 @@ export const api = {
     return request<{ success: boolean; data: any }>(`/reports/tax-summary${query}`);
   },
   getAgingReport: () => request<{ success: boolean; data: any }>("/reports/aging"),
+  getPaymentTimes: (params?: Record<string, string>) => {
+    const query = params ? `?${new URLSearchParams(params).toString()}` : "";
+    return request<{ success: boolean; data: any }>(`/reports/payment-times${query}`);
+  },
   getWrittenOff: (params?: Record<string, string>) => {
     const query = params ? `?${new URLSearchParams(params).toString()}` : "";
     return request<{ success: boolean; data: any }>(`/reports/written-off${query}`);

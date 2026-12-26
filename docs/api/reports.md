@@ -48,6 +48,41 @@ invoice has its [`open_amount`](./invoices.md#get-invoice), and one with nothing
 bracket is named by its `key` (`current`, `1-30`, `31-60`, `61-90`, `90+`); `label` is an English
 name for it.
 
+## Payment Times
+
+```
+GET /api/v1/reports/payment-times
+GET /api/v1/reports/payment-times/csv
+```
+
+How long each customer takes to pay, for the invoices that were paid in full with the last payment in
+the range. Which invoices count is in [Payment Times](/features/reports#payment-times).
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `date_from` | string | Start date (ISO 8601) |
+| `date_to` | string | End date (ISO 8601) |
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "customer_name": "Acme Widgets",
+      "paid_count": 2,
+      "days_to_pay": 40,
+      "late_count": 1,
+      "days_late": 30
+    }
+  ]
+}
+```
+
+`days_to_pay` and `days_late` are averages in whole days. `days_late` is over the late invoices only,
+and `null` when there are none.
+
 ## Written Off
 
 ```
