@@ -90,9 +90,29 @@ interface InvoiceFilterParams {
   disputed?: boolean;
 }
 
+/** The value each column of the list can be sorted by. */
+const SORT_VALUE = {
+  invoice_number: "i.invoice_number",
+  customer_name: "c.name",
+  issue_date: "i.issue_date",
+  due_date: "i.due_date",
+  // Totals in different currencies are compared in your own.
+  total: "i.total * COALESCE(NULLIF(i.exchange_rate, 0), 1)",
+  status: "i.status",
+};
+
+export type InvoiceSort = keyof typeof SORT_VALUE;
+export const INVOICE_SORTS = Object.keys(SORT_VALUE) as InvoiceSort[];
+
+// Follows the alphabet and puts INV-9 before INV-10. SQLite can do neither.
+const sortCollator = new Intl.Collator("en", { numeric: true });
+
 interface InvoiceListParams extends InvoiceFilterParams {
   page: number;
   limit: number;
+  /** Left out, the newest comes first. */
+  sort?: InvoiceSort;
+  order?: "asc" | "desc";
 }
 
 interface CreateInvoiceData {
@@ -390,6 +410,31 @@ function copyTotals(ids: string[]): Map<string, number> {
   return new Map(rows.map((row) => [row.invoice_id, copyTotal(getInvoice(row.invoice_id)!)]));
 }
 
+/** The ids of one page of all the invoices that match, sorted by one column. */
+function sortedPageIds(
+  where: string,
+  queryParams: string[],
+  { sort, order, page, limit }: InvoiceListParams & { sort: InvoiceSort },
+): string[] {
+  const rows = getDb()
+    .query(
+      `SELECT i.id, ${SORT_VALUE[sort]} AS value FROM invoices i
+       LEFT JOIN customers c ON i.customer_id = c.id
+       ${where} ORDER BY i.created_at DESC, i.id`,
+    )
+    .all(...queryParams) as { id: string; value: string | number | null }[];
+  const direction = order === "desc" ? -1 : 1;
+  // Rows with the same value stay in the order of the query, on every page.
+  rows.sort((a, b) => {
+    const [x, y] = [a.value ?? "", b.value ?? ""];
+    // No value, such as no due date, comes last in both directions.
+    if (x === "" || y === "") return Number(x === "") - Number(y === "");
+    if (typeof x === "number") return direction * (x - Number(y));
+    return direction * sortCollator.compare(x, String(y));
+  });
+  return rows.slice((page - 1) * limit, page * limit).map((row) => row.id);
+}
+
 export function listInvoices(params: InvoiceListParams): PaginatedResponse<InvoiceListItem> {
   const db = getDb();
 
@@ -403,7 +448,7 @@ export function listInvoices(params: InvoiceListParams): PaginatedResponse<Invoi
     // swallowed: fees retry on the next list
   }
 
-  const { page, limit } = params;
+  const { page, limit, sort } = params;
   const offset = (page - 1) * limit;
   const { where, queryParams } = buildInvoiceFilters(params);
 
@@ -411,13 +456,22 @@ export function listInvoices(params: InvoiceListParams): PaginatedResponse<Invoi
     .query(`SELECT COUNT(*) as count FROM invoices i ${where}`)
     .get(...queryParams) as { count: number };
 
-  const items = db
-    .query(
-      `SELECT i.*, c.name as customer_name FROM invoices i
-     LEFT JOIN customers c ON i.customer_id = c.id
-     ${where} ORDER BY i.created_at DESC LIMIT ? OFFSET ?`,
-    )
-    .all(...queryParams, limit, offset) as (Invoice & { customer_name: string })[];
+  const select = `SELECT i.*, c.name as customer_name FROM invoices i
+     LEFT JOIN customers c ON i.customer_id = c.id`;
+  type Row = Invoice & { customer_name: string };
+  let items: Row[];
+  if (sort) {
+    const pageIds = sortedPageIds(where, queryParams, { ...params, sort });
+    const rows = db
+      .query(`${select} WHERE i.id IN (${pageIds.map(() => "?").join(",")})`)
+      .all(...pageIds) as Row[];
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    items = pageIds.map((id) => byId.get(id)!);
+  } else {
+    items = db
+      .query(`${select} ${where} ORDER BY i.created_at DESC LIMIT ? OFFSET ?`)
+      .all(...queryParams, limit, offset) as Row[];
+  }
 
   const ids = items.map((i) => i.id);
   const tags = getTagsForItems(ids, "invoice");
