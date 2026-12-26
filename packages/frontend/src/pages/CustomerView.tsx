@@ -20,6 +20,7 @@ import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
+import { listPath } from "@/lib/list-address";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 import type { SentStatement } from "@/lib/statement-log";
 import { formatCurrency } from "@/lib/utils";
@@ -127,7 +128,7 @@ function CustomerView() {
           </h1>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button variant="outline" size="sm" onClick={() => navigate("/customers")}>
+          <Button variant="outline" size="sm" onClick={() => navigate(listPath("/customers"))}>
             {t("common.back")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setStatementOpen(true)}>
