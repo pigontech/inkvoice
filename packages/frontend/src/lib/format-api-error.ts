@@ -129,6 +129,10 @@ export function formatApiError(err: unknown, t: TFunction): string {
       }
       case "PAYLOAD_TOO_LARGE":
         return t("common.error_request_too_large");
+      case "IBAN_INVALID":
+        return t("settings.iban_invalid");
+      case "BIC_INVALID":
+        return t("settings.bic_invalid");
       case "INTERNAL_ERROR":
         return t("common.error_server");
       case "VALIDATION_FAILED":
