@@ -24,6 +24,7 @@ import {
   type TaxDef,
   taxParts,
 } from "@/components/invoice-form/types";
+import { isBuiltinUnit } from "@/hooks/use-unit-label";
 import { type LeaveTarget, useSaveBeforeLeaving } from "@/hooks/use-unsaved-changes";
 import {
   type CustomField,
@@ -88,6 +89,7 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
           ? {
               ...it,
               product_id: product.id,
+              _productUnit: undefined,
               description: product.name + (product.description ? ` - ${product.description}` : ""),
               unit_price: product.unit_price,
               unit: product.unit || it.unit,
@@ -106,6 +108,7 @@ export function useLineItems(taxDefs: TaxDef[], markTouched: (field: string) => 
       prev.map((it, i) => {
         if (i !== index) return it;
         const next = { ...it, [field]: value } as LineItem;
+        if (field === "unit" && !isBuiltinUnit(it.unit)) next._productUnit = it.unit;
         if (field === "tax_id") {
           const taxDef = taxDefs.find((td) => td.id === value);
           next.tax_rate = taxDef?.rate || 0;

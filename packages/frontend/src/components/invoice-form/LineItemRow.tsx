@@ -69,10 +69,10 @@ export function LineItemRow({
 }: LineItemRowProps) {
   const { t } = useTranslation();
   const unitLabel = useUnitLabel();
+  const customUnit = isBuiltinUnit(item.unit) ? item._productUnit : item.unit;
   // Somebody's own "km" stands for itself, so ours isn't listed next to it.
   const lineUnits = LINE_UNITS.filter(
-    (unit) =>
-      unit === item.unit || unitLabel(unit).toLowerCase() !== (item.unit ?? "").toLowerCase(),
+    (unit) => unit === item.unit || unitLabel(unit).toLowerCase() !== customUnit?.toLowerCase(),
   );
   const noTaxDef = plainZeroTax(taxDefs);
   const shownTax = taxDefs.find((td) => td.id === (item.tax_id || noTaxDef?.id));
@@ -169,7 +169,7 @@ export function LineItemRow({
               </option>
             ))}
             {/* A picked product can bring a unit of its own. */}
-            {!isBuiltinUnit(item.unit) && <option value={item.unit}>{item.unit}</option>}
+            {customUnit && <option value={customUnit}>{customUnit}</option>}
           </NativeSelect>
         </div>
       </div>

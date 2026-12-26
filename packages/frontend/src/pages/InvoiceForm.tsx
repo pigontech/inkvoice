@@ -473,7 +473,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
       cash_discount_value: form.cash_discount_value,
       cash_discount_days: form.cash_discount_days,
       operation_kind: form.operation_kind || null,
-      items: items.map(({ _key, ...item }, i) => ({
+      items: items.map(({ _key, _productUnit, ...item }, i) => ({
         ...item,
         sort_order: i,
         product_id: item.product_id || null,
