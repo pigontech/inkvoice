@@ -11,6 +11,7 @@ import { cellAt, cellsOf, parseCsv } from "../utils/csv-parser";
 import { parseDate } from "../utils/csv-values";
 import { currencyFor } from "../utils/currency-code";
 import { todayIso } from "../utils/date";
+import { isoDay } from "../utils/iso-date";
 import {
   MAX_UPLOAD_BYTES,
   readUpload,
@@ -267,7 +268,7 @@ const expenseSchema = expenseFields
     distance: z.number().positive().max(1_000_000).nullish(),
     distance_unit: z.enum(DISTANCE_UNITS).nullish(),
     distance_rate: z.number().positive().nullish(),
-    expense_date: z.string().min(1),
+    expense_date: isoDay,
     exchange_rate: z.number().positive().optional(),
     receipt_reference: z.string().max(500).nullish(),
   })

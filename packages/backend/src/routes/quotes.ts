@@ -27,6 +27,7 @@ import type { QuoteKind } from "../types/quote";
 import { currencyFor } from "../utils/currency-code";
 import { readBcc, readCc } from "../utils/email-address";
 import { RENDERED_DOCUMENT_CSP } from "../utils/html";
+import { isoDay, optionalIsoDay } from "../utils/iso-date";
 import { lineSchema } from "../utils/line-schema";
 import { logger } from "../utils/logger";
 import { publicOrigin } from "../utils/public-origin";
@@ -113,8 +114,8 @@ const quoteSchema = z
   .object({
     kind: kindSchema.optional(),
     customer_id: z.string().min(1),
-    issue_date: z.string().min(1),
-    valid_until: z.string().optional().nullable(),
+    issue_date: isoDay,
+    valid_until: optionalIsoDay,
     ...serviceDateFields,
     // Left out or empty: a new quote takes the next number, an edit keeps its own.
     quote_number: z.string().trim().max(50).optional(),

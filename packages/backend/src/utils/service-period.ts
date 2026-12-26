@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** An ISO date; empty or null for none. */
-const optionalIsoDate = z
+export const optionalIsoDate = z
   .preprocess((v) => (v === "" ? null : v), z.iso.date().nullable())
   .optional();
 
