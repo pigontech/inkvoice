@@ -70,3 +70,10 @@ test("Back finds the list as it was left", () => {
   rememberList("/customers", "");
   expect(listPath("/customers")).toBe("/customers");
 });
+
+test("Back finds a list whose path says more than its name", () => {
+  rememberList("/products", "page=2&search=design", "/products/service");
+  expect(listPath("/products")).toBe("/products/service?page=2&search=design");
+  rememberList("/products", "", "/products/goods");
+  expect(listPath("/products")).toBe("/products/goods");
+});
