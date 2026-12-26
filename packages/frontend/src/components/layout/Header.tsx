@@ -84,6 +84,14 @@ export function Header({ onToggleSidebar }: HeaderProps) {
     return words.charAt(0).toUpperCase() + words.slice(1);
   }, [location.pathname, t]);
 
+  useEffect(() => {
+    const pageTitle = crumb ?? t("nav.dashboard");
+    document.title = pageTitle + " · Inkvoice";
+    return () => {
+      document.title = "Inkvoice";
+    };
+  }, [crumb, t]);
+
   return (
     <header className="flex flex-col">
       <div className="border-b border-border bg-card">
