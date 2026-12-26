@@ -236,8 +236,8 @@ too.
 Fill in **Bank account** under **Settings → Business** and your bank details stand on every invoice.
 With **Add a scannable payment QR code to invoices** ticked below your IBAN, unpaid invoices in euros
 also get a SEPA QR code (EPC, known as GiroCode in Germany): the customer's banking app fills in your
-IBAN, the open amount and the invoice number. A template of your own needs
-[a few lines](/TEMPLATE_VARIABLES#payment-qr-code) for it.
+IBAN, the open amount and the invoice number. The code needs an IBAN from the SEPA area. A template
+of your own needs [a few lines](/TEMPLATE_VARIABLES#payment-qr-code) for it.
 
 ## Credit Notes and Refunds
 

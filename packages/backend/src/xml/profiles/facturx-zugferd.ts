@@ -10,6 +10,7 @@ import {
   percent,
   prepareEn16931,
   taxIds,
+  transferCode,
 } from "../en16931";
 import type { XmlInvoiceData } from "../types";
 import { paymentTerms } from "../ubl-text";
@@ -255,7 +256,7 @@ export class FacturxZugferdProfile implements XmlProfile {
     const iban = cleanIban(s.iban);
     if (iban) {
       L.push(`      <ram:SpecifiedTradeSettlementPaymentMeans>`);
-      L.push(`        <ram:TypeCode>58</ram:TypeCode>`);
+      L.push(`        <ram:TypeCode>${transferCode(iban)}</ram:TypeCode>`);
       L.push(`        <ram:PayeePartyCreditorFinancialAccount>`);
       L.push(`          <ram:IBANID>${esc(iban)}</ram:IBANID>`);
       L.push(`          <ram:AccountName>${esc(s.account_holder || s.name)}</ram:AccountName>`);

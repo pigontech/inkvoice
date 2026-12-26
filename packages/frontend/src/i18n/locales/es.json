@@ -1368,7 +1368,7 @@
     "pdf_qr_code_enabled": "Mostrar un código QR que enlace a la URL pública de la factura",
     "pdf_qr_code_hint": "Genera en cada PDF un código QR que apunta a la URL pública de compartición, útil para facturas en papel. Requiere la URL pública de arriba.",
     "iban": "IBAN",
-    "iban_hint": "Se imprime en las facturas y se usa para el código QR de pago SEPA. Debe ser un IBAN de la zona SEPA.",
+    "iban_hint": "Se imprime en las facturas y se usa para el código QR de pago SEPA.",
     "bic": "BIC / SWIFT",
     "account_holder": "Titular de la cuenta",
     "account_holder_hint": "Solo si la cuenta no está a nombre de su empresa.",

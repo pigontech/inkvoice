@@ -1368,7 +1368,7 @@
     "pdf_qr_code_enabled": "QR-Code mit Link zur öffentlichen Rechnungs-URL anzeigen",
     "pdf_qr_code_hint": "Rendert auf jedem PDF einen QR-Code, der auf die öffentliche Freigabe-URL verweist, praktisch für Papierrechnungen. Erfordert eine öffentliche URL (siehe oben).",
     "iban": "IBAN",
-    "iban_hint": "Steht auf Rechnungen und im SEPA-Zahlungs-QR-Code. Muss eine IBAN aus dem SEPA-Raum sein.",
+    "iban_hint": "Steht auf Rechnungen und im SEPA-Zahlungs-QR-Code.",
     "bic": "BIC / SWIFT",
     "account_holder": "Kontoinhaber",
     "account_holder_hint": "Nur nötig, wenn das Konto nicht auf den Firmennamen läuft.",

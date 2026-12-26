@@ -1,4 +1,5 @@
 import { round2 } from "../utils/currency";
+import { isSepaIban } from "../utils/epc-qr";
 import { allocateProportionally } from "../utils/tax-calculator";
 import { vatIdOf } from "../utils/tax-name";
 import { isWorkedOutPrice } from "../utils/unit-price";
@@ -468,4 +469,9 @@ export function esc(s: string | null | undefined): string {
 /** IBAN without spaces, upper case. */
 export function cleanIban(iban: string | null | undefined): string {
   return (iban || "").replace(/\s+/g, "").toUpperCase();
+}
+
+/** UNCL4461 payment means: 58 = SEPA credit transfer, 30 = any other credit transfer. */
+export function transferCode(iban: string): "58" | "30" {
+  return isSepaIban(iban) ? "58" : "30";
 }

@@ -6,6 +6,7 @@ import {
   type En16931VatGroup,
   esc,
   percent,
+  transferCode,
 } from "./en16931";
 import type { XmlInvoiceData } from "./types";
 import { paymentTerms, ublNote, ublPaymentTerms } from "./ubl-text";
@@ -158,8 +159,9 @@ export function writeUbl(data: XmlInvoiceData, doc: En16931Doc, dialect: UblDial
   // BR-DE-1, PEPPOL DE-R-001) ---
   const iban = cleanIban(s.iban);
   L.push(`  <cac:PaymentMeans>`);
-  // 58 = SEPA credit transfer; 1 = not defined (no IBAN in the settings).
-  L.push(`    ${el("PaymentMeansCode", iban ? "58" : "1")}`);
+  // 58 = SEPA credit transfer, 30 = any other transfer, 1 = not defined (no
+  // IBAN in the settings).
+  L.push(`    ${el("PaymentMeansCode", iban ? transferCode(iban) : "1")}`);
   if (credit) L.push(`    ${el("PaymentDueDate", data.due_date)}`);
   L.push(`    ${el("PaymentID", data.invoice_number)}`);
   if (iban) {

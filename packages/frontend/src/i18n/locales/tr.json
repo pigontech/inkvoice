@@ -1368,7 +1368,7 @@
     "pdf_qr_code_enabled": "Genel fatura URL'sine yönlendiren bir QR kod göster",
     "pdf_qr_code_hint": "Her PDF'e genel paylaşım URL'sine yönlendiren bir QR kod ekler, basılı faturalar için kullanışlıdır. Yukarıda bir genel URL girilmiş olmalıdır.",
     "iban": "IBAN",
-    "iban_hint": "Faturalara yazdırılır ve SEPA ödeme QR kodu için kullanılır. SEPA bölgesine ait bir IBAN olmalıdır.",
+    "iban_hint": "Faturalara yazdırılır ve SEPA ödeme QR kodu için kullanılır.",
     "bic": "BIC / SWIFT",
     "account_holder": "Hesap sahibi",
     "account_holder_hint": "Yalnızca hesap şirket adınıza değilse doldurun.",
