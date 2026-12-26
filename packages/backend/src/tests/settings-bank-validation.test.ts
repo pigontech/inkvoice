@@ -5,6 +5,9 @@ import { createApp } from "../app";
 import { closeDatabase, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { createCustomer } from "../services/customer.service";
+import { createInvoice } from "../services/invoice.service";
+import { renderInvoiceHtml } from "../services/pdf.service";
 import { getAllSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
 
@@ -78,9 +81,26 @@ describe("bank detail validation on save", () => {
     expect(getAllSettings().company_iban).toBe("DE89370400440532013000");
   });
 
-  test("rejects an IBAN from outside the SEPA area", async () => {
-    const res = await saveSettings({ company_iban: "TR330006100519786457841326" });
+  test("saves an IBAN from outside the SEPA area and prints it on an invoice", async () => {
+    const res = await saveSettings({ company_iban: "TR33 0006 1005 1978 6457 8413 26" });
+    expect(res.status).toBe(200);
+    expect(getAllSettings().company_iban).toBe("TR330006100519786457841326");
+
+    const customer = createCustomer({ name: "Ankara Ltd" });
+    const invoice = createInvoice({
+      customer_id: customer.id,
+      issue_date: "2026-11-02",
+      items: [{ description: "Work", quantity: 1, unit_price: 100 }],
+    });
+    const page = await renderInvoiceHtml(invoice.id);
+    expect(page).toContain("TR33 0006 1005 1978 6457 8413 26");
+  });
+
+  test("rejects it with one wrong digit", async () => {
+    await saveSettings({ company_iban: "DE89370400440532013000" });
+    const res = await saveSettings({ company_iban: "TR33 0006 1005 1978 6457 8413 27" });
     expect(res.status).toBe(400);
+    expect(getAllSettings().company_iban).toBe("DE89370400440532013000");
   });
 
   test("rejects a malformed BIC", async () => {

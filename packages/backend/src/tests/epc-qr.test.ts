@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildEpcPayload, isSepaIban, normalizeIban } from "../utils/epc-qr";
+import { buildEpcPayload, isSepaIban, isValidIban, normalizeIban } from "../utils/epc-qr";
 import { encodeQR } from "../utils/qr-code";
 
 const VALID: Parameters<typeof buildEpcPayload>[0] = {
@@ -42,9 +42,44 @@ describe("isSepaIban", () => {
     expect(isSepaIban("TR330006100519786457841326")).toBe(false);
   });
 
+  test("accepts the countries that joined SEPA last", () => {
+    for (const iban of [
+      "AL47212110090000000235698741",
+      "MD24AG000225100013104168",
+      "ME25505000012345678951",
+      "MK07250120000058984",
+      "RS35260005601001611379",
+    ]) {
+      expect(isSepaIban(iban)).toBe(true);
+    }
+  });
+
   test("rejects junk", () => {
     expect(isSepaIban("")).toBe(false);
     expect(isSepaIban("NOT AN IBAN")).toBe(false);
+  });
+});
+
+describe("isValidIban", () => {
+  test("accepts an IBAN from outside the SEPA area", () => {
+    expect(isValidIban("TR33 0006 1005 1978 6457 8413 26")).toBe(true);
+    expect(isValidIban("AE070331234567890123456")).toBe(true);
+  });
+
+  test("rejects a wrong check digit", () => {
+    expect(isValidIban("TR330006100519786457841327")).toBe(false);
+  });
+
+  test("rejects fewer than 15 and more than 34 characters", () => {
+    // All four pass mod-97, so only the length can tell them apart.
+    expect(isValidIban("XX900000000000")).toBe(false);
+    expect(isValidIban("XX9000000000000")).toBe(true);
+    expect(isValidIban("XX90000000000000000000000000000000")).toBe(true);
+    expect(isValidIban("XX900000000000000000000000000000000")).toBe(false);
+  });
+
+  test("keeps a SEPA country to its own length", () => {
+    expect(isValidIban("DE6437040044053201")).toBe(false);
   });
 });
 

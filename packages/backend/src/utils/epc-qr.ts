@@ -34,6 +34,7 @@ const MAX_AMOUNT = 999_999_999.99;
  */
 const SEPA_IBAN_LENGTHS: Readonly<Record<string, number>> = {
   AD: 24,
+  AL: 28,
   AT: 20,
   BE: 16,
   BG: 22,
@@ -62,12 +63,16 @@ const SEPA_IBAN_LENGTHS: Readonly<Record<string, number>> = {
   LU: 20,
   LV: 21,
   MC: 27,
+  MD: 24,
+  ME: 22,
+  MK: 19,
   MT: 31,
   NL: 18,
   NO: 15,
   PL: 28,
   PT: 25,
   RO: 24,
+  RS: 22,
   SE: 24,
   SI: 19,
   SK: 24,
@@ -121,15 +126,23 @@ export function passesIbanCheck(iban: string): boolean {
 }
 
 /**
- * True when `iban` is well-formed, passes mod-97, and belongs to a SEPA country.
- * Anything else cannot be paid by an EPC QR code.
+ * True when `iban` is well-formed and passes mod-97. A SEPA country also fixes
+ * the length; any other IBAN has 15 to 34 characters.
+ */
+export function isValidIban(iban: string): boolean {
+  const normalized = normalizeIban(iban);
+  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(normalized)) return false;
+  const expectedLength = SEPA_IBAN_LENGTHS[normalized.slice(0, 2)];
+  if (expectedLength !== undefined && normalized.length !== expectedLength) return false;
+  return passesIbanCheck(normalized);
+}
+
+/**
+ * True when `iban` is valid and belongs to a SEPA country. Anything else cannot
+ * be paid by an EPC QR code.
  */
 export function isSepaIban(iban: string): boolean {
-  const normalized = normalizeIban(iban);
-  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(normalized)) return false;
-  const expectedLength = SEPA_IBAN_LENGTHS[normalized.slice(0, 2)];
-  if (expectedLength === undefined || normalized.length !== expectedLength) return false;
-  return passesIbanCheck(normalized);
+  return isValidIban(iban) && normalizeIban(iban).slice(0, 2) in SEPA_IBAN_LENGTHS;
 }
 
 /** Collapse anything that would forge a new payload line into a single space. */

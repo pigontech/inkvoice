@@ -215,12 +215,26 @@ describe("XML", () => {
     const xml = new FacturxZugferdProfile().generateXml(
       invoice({ payment_terms: "14 Tage netto" }),
     );
+    expect(xml).toContain("<ram:TypeCode>58</ram:TypeCode>");
     expect(xml).toContain("<ram:IBANID>DE02120300000000202051</ram:IBANID>");
     expect(xml).toContain(`<udt:DateTimeString format="102">20261116</udt:DateTimeString>`);
     expect(xml.indexOf("<ram:ApplicableTradeTax>\n        <ram:CalculatedAmount>")).toBeLessThan(
       xml.indexOf("<ram:SpecifiedTradePaymentTerms>"),
     );
   });
+  test("an IBAN from outside the SEPA area is an ordinary transfer (code 30)", () => {
+    const data = invoice();
+    data.supplier.iban = "TR33 0006 1005 1978 6457 8413 26";
+
+    const ubl = new XRechnungProfile().generateXml(data);
+    expect(ubl).toContain("<cbc:PaymentMeansCode>30</cbc:PaymentMeansCode>");
+    expect(ubl).toContain("<cbc:ID>TR330006100519786457841326</cbc:ID>");
+
+    const cii = new FacturxZugferdProfile().generateXml(data);
+    expect(cii).toContain("<ram:TypeCode>30</ram:TypeCode>");
+    expect(cii).toContain("<ram:IBANID>TR330006100519786457841326</ram:IBANID>");
+  });
+
   test("not subject to VAT: no VAT IDs, the Steuernummer identifies the seller", () => {
     const data = invoice({
       tax_total: 0,

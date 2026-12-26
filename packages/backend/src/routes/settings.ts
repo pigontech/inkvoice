@@ -37,7 +37,7 @@ import { getUpdateCheck } from "../services/update-check.service";
 import { checkedCurrency } from "../utils/currency-code";
 import { readBcc } from "../utils/email-address";
 import { getEnv } from "../utils/env";
-import { isSepaIban, isValidBic, normalizeBic, normalizeIban } from "../utils/epc-qr";
+import { isValidBic, isValidIban, normalizeBic, normalizeIban } from "../utils/epc-qr";
 import { HttpError } from "../utils/http-error";
 import {
   NUMBER_KINDS,
@@ -302,11 +302,11 @@ settings.put("/", async (c) => {
   // dropping the QR code off the invoice later. Both are stored normalized.
   if (filtered.company_iban !== undefined && filtered.company_iban.trim() !== "") {
     const iban = normalizeIban(filtered.company_iban);
-    if (!isSepaIban(iban)) {
+    if (!isValidIban(iban)) {
       return c.json(
         {
           success: false,
-          error: `"${filtered.company_iban}" is not a valid SEPA IBAN`,
+          error: `"${filtered.company_iban}" is not a valid IBAN`,
         },
         400,
       );
