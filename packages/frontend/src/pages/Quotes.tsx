@@ -23,10 +23,12 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
+import { useListAddress } from "@/hooks/use-list-address";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { changeListAddress } from "@/lib/list-address";
 import { pageWithRows } from "@/lib/list-page";
 import { type QuoteKind, quoteFormPath, quoteWords } from "@/lib/quote-kind";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -69,11 +71,7 @@ export default function Quotes() {
   // The status tab the rows on screen belong to.
   const [loadedView, setLoadedView] = useState<string | null>(null);
   const [counts, setCounts] = useState<QuoteCounts | null>(null);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [kind, setKind] = useState<QuoteKind | null>(null);
-  const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
-  const [tags, setTags] = useState<string[]>([]);
+  const { query, page, search, kind, dateRange, tags, change } = useListAddress();
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -92,14 +90,18 @@ export default function Quotes() {
     const res = await api.listQuotes(params);
     if (request !== listRequest.current) return;
     const shownPage = pageWithRows(page, res.data);
-    if (shownPage !== page) return setPage(shownPage);
+    if (shownPage !== page) return change({ page: shownPage });
     setQuotes(res.data.items);
     setTotal(res.data.total);
     setLoadedView(statusFilter);
-  }, [page, search, kind, statusFilter, dateRange, tags]);
+  }, [page, search, kind, statusFilter, dateRange, tags, change]);
 
   useEffect(() => {
     fetchQuotes();
+    // An answer that arrives after the list was left must not change the address.
+    return () => {
+      listRequest.current++;
+    };
   }, [fetchQuotes]);
 
   // The tab numbers follow the other filters, not the tab itself.
@@ -121,12 +123,6 @@ export default function Quotes() {
   useEffect(() => {
     api.listTags().then((r) => setTagSuggestions(r.data.map((tag) => tag.name)));
   }, []);
-
-  // Reset to page 1 whenever the route segment changes.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: id triggers the effect intentionally
-  useEffect(() => {
-    setPage(1);
-  }, [id]);
 
   const [highlightId, setHighlightId] = useState<string | null>(null);
   useEffect(() => {
@@ -156,11 +152,12 @@ export default function Quotes() {
   // Until this tab's rows arrive, the total on screen is the last tab's.
   const loaded = loadedView === statusFilter;
   const clearFilters = () => {
-    setSearch("");
-    setKind(null);
-    setDateRange({});
-    setTags([]);
-    setPage(1);
+    change({ search: "", kind: null, from: undefined, to: undefined, tags: [] });
+  };
+  // Another tab keeps the search and the filters, and starts on page 1.
+  const openTab = (tab: string) => {
+    const filters = changeListAddress(query, {});
+    navigate(`/quotes/${tab}${filters && `?${filters}`}`);
   };
   const words = quoteWords(kind ?? "quote", t);
   // Who has no pro forma invoice sees nothing of them but the button that makes one.
@@ -203,11 +200,11 @@ export default function Quotes() {
         )}
       </PageHeader>
 
-      <Tabs value={statusFilter} onValueChange={(v) => navigate(`/quotes/${v}`)}>
+      <Tabs value={statusFilter} onValueChange={openTab}>
         <OverflowTabsList
           tabs={statusTabs}
           value={statusFilter}
-          onValueChange={(v) => navigate(`/quotes/${v}`)}
+          onValueChange={openTab}
           moreLabel={t("common.more")}
         />
       </Tabs>
@@ -218,32 +215,28 @@ export default function Quotes() {
             placeholder={t("quotes.search_placeholder")}
             value={search}
             onChange={(value) => {
-              setSearch(value);
-              setPage(1);
+              change({ search: value });
             }}
           />
           {hasProformas && (
             <QuoteKindFilter
               value={kind}
               onChange={(next) => {
-                setKind(next);
-                setPage(1);
+                change({ kind: next });
               }}
             />
           )}
           <DateRangeFilter
             value={dateRange}
             onChange={(r) => {
-              setDateRange(r);
-              setPage(1);
+              change({ from: r.from, to: r.to });
             }}
             clearInChips
           />
           <TagsFilter
             value={tags}
             onChange={(next) => {
-              setTags(next);
-              setPage(1);
+              change({ tags: next });
             }}
             options={tagSuggestions}
           />
@@ -270,8 +263,7 @@ export default function Quotes() {
                 value={t(QUOTE_KIND_TITLES[kind])}
                 removeLabel={t("common.remove_filter", { filter: t("quotes.type") })}
                 onRemove={() => {
-                  setKind(null);
-                  setPage(1);
+                  change({ kind: null });
                 }}
               />
             )}
@@ -281,8 +273,7 @@ export default function Quotes() {
                 value={dateLabel}
                 removeLabel={t("common.remove_filter", { filter: t("quotes.issue_date") })}
                 onRemove={() => {
-                  setDateRange({});
-                  setPage(1);
+                  change({ from: undefined, to: undefined });
                 }}
               />
             )}
@@ -292,8 +283,7 @@ export default function Quotes() {
                 value={tags.join(", ")}
                 removeLabel={t("common.remove_filter", { filter: t("tags.title") })}
                 onRemove={() => {
-                  setTags([]);
-                  setPage(1);
+                  change({ tags: [] });
                 }}
               />
             )}
@@ -303,8 +293,7 @@ export default function Quotes() {
                 value={search}
                 removeLabel={t("common.remove_filter", { filter: t("common.search") })}
                 onRemove={() => {
-                  setSearch("");
-                  setPage(1);
+                  change({ search: "" });
                 }}
               />
             )}
@@ -410,7 +399,7 @@ export default function Quotes() {
             variant="outline"
             size="sm"
             disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
+            onClick={() => change({ page: page - 1 })}
           >
             {t("common.previous")}
           </Button>
@@ -421,7 +410,7 @@ export default function Quotes() {
             variant="outline"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => setPage(page + 1)}
+            onClick={() => change({ page: page + 1 })}
           >
             {t("common.next")}
           </Button>

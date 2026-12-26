@@ -30,11 +30,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useCan } from "@/hooks/use-can";
+import { useListAddress } from "@/hooks/use-list-address";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { rememberList } from "@/lib/list-address";
 import { pageWithRows } from "@/lib/list-page";
 import { cn } from "@/lib/utils";
 import CustomerForm from "@/pages/CustomerForm";
@@ -49,9 +51,7 @@ export default function Customers() {
   // How many customers there are in all, whatever the filters.
   const [allCount, setAllCount] = useState<number | null>(null);
   const [countsVersion, setCountsVersion] = useState(0);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
+  const { query, page, search, tags, change } = useListAddress();
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortState | null>(null);
@@ -82,15 +82,22 @@ export default function Customers() {
     const res = await api.listCustomers(params);
     if (request !== listRequest.current) return;
     const shownPage = pageWithRows(page, res.data);
-    if (shownPage !== page) return setPage(shownPage);
+    if (shownPage !== page) return change({ page: shownPage });
     setCustomers(res.data.items);
     setTotal(res.data.total);
     setLoaded(true);
-  }, [page, search, tags]);
+  }, [page, search, tags, change]);
 
   useEffect(() => {
     fetchCustomers();
+    // An answer that arrives after the list was left must not change the address.
+    return () => {
+      listRequest.current++;
+    };
   }, [fetchCustomers]);
+  useEffect(() => {
+    if (!isForm) rememberList("/customers", query);
+  }, [isForm, query]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: countsVersion asks for a refetch after a change
   useEffect(() => {
     let cancelled = false;
@@ -224,9 +231,7 @@ export default function Customers() {
 
   const hasFilters = tags.length > 0 || !!search;
   const clearFilters = () => {
-    setSearch("");
-    setTags([]);
-    setPage(1);
+    change({ search: "", tags: [] });
   };
 
   return (
@@ -278,15 +283,13 @@ export default function Customers() {
             placeholder={t("customers.search_placeholder")}
             value={search}
             onChange={(value) => {
-              setSearch(value);
-              setPage(1);
+              change({ search: value });
             }}
           />
           <TagsFilter
             value={tags}
             onChange={(next) => {
-              setTags(next);
-              setPage(1);
+              change({ tags: next });
             }}
             options={tagSuggestions}
           />
@@ -317,8 +320,7 @@ export default function Customers() {
                 value={tags.join(", ")}
                 removeLabel={t("common.remove_filter", { filter: t("tags.title") })}
                 onRemove={() => {
-                  setTags([]);
-                  setPage(1);
+                  change({ tags: [] });
                 }}
               />
             )}
@@ -328,8 +330,7 @@ export default function Customers() {
                 value={search}
                 removeLabel={t("common.remove_filter", { filter: t("common.search") })}
                 onRemove={() => {
-                  setSearch("");
-                  setPage(1);
+                  change({ search: "" });
                 }}
               />
             )}
@@ -523,7 +524,7 @@ export default function Customers() {
             variant="outline"
             size="sm"
             disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
+            onClick={() => change({ page: page - 1 })}
           >
             {t("common.previous")}
           </Button>
@@ -534,7 +535,7 @@ export default function Customers() {
             variant="outline"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => setPage(page + 1)}
+            onClick={() => change({ page: page + 1 })}
           >
             {t("common.next")}
           </Button>
