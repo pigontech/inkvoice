@@ -19,7 +19,7 @@ import {
 import { formatCurrency, formatQuantity, round2 } from "../utils/currency";
 import { formatDateStr } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
-import { escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
+import { escapeHtml, escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
 import { statusForCustomer } from "../utils/invoice-status";
 import { isCounted, type LineKind, subtotalAmounts } from "../utils/line-kinds";
@@ -772,14 +772,34 @@ function injectPrintStyles(html: string): string {
   return `${styles}${html}`;
 }
 
+function injectDocumentTitle(html: string, title: string): string {
+  const trimmed = title.trim();
+  if (!trimmed) return html;
+  const headEnd = html.search(/<\/head>/i);
+  if (headEnd === -1) return html;
+  const head = html.slice(0, headEnd);
+  if (/<title\b[^>]*>/i.test(head.replace(/<!--[\s\S]*?-->/g, ""))) return html;
+  return `${head}<title>${escapeHtml(trimmed)}</title>${html.slice(headEnd)}`;
+}
+
 /** A template from before `tax_label` prints a percent sign, which only an item needs. */
 const PERCENT = /\{\{\s*tax_rate\s*\}\}\s*%/g;
 
-function renderDocument(html: string, context: { items: { is_item: boolean }[] }): string {
+function renderDocument(
+  html: string,
+  context: {
+    items: { is_item: boolean }[];
+    labels: { title: string };
+    invoice_number: string;
+  },
+): string {
   const template = context.items.every((line) => line.is_item)
     ? html
     : html.replace(PERCENT, "{{#is_item}}$&{{/is_item}}");
-  return withDocumentCsp(injectPrintStyles(Mustache.render(template, context)));
+  const title = [context.labels.title, context.invoice_number].filter(Boolean).join(" ");
+  return withDocumentCsp(
+    injectPrintStyles(injectDocumentTitle(Mustache.render(template, context), title)),
+  );
 }
 
 /** The invoice as its template prints it: as it stands today, or `asIssued`. */
