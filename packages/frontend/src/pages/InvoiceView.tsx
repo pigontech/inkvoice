@@ -80,6 +80,7 @@ import { serverTime, toLocalIsoDate } from "@/lib/date";
 import { PRINT_STYLE } from "@/lib/document-frame";
 import { formatApiError } from "@/lib/format-api-error";
 import { isDraftNumber } from "@/lib/invoice-number";
+import { listPath } from "@/lib/list-address";
 import { toastPayment } from "@/lib/payment-confirmation";
 import type { DiscountOffer } from "@/lib/portal-payment";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
@@ -207,7 +208,7 @@ export default function InvoiceView({ onBack }: Props) {
   usePageTrail(
     invoice
       ? [
-          { label: t("nav.invoices"), href: "/invoices" },
+          { label: t("nav.invoices"), href: listPath("/invoices/all") },
           {
             label: numberLabel(invoice.invoice_number),
           },

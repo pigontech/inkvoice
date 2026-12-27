@@ -74,6 +74,7 @@ import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
 import { consumeInvoiceDraft, saveInvoiceDraft } from "@/lib/invoice-draft";
+import { listPath } from "@/lib/list-address";
 import { einvoiceFormatName, INVOICE_LOCALES, localeName } from "@/lib/locale-names";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
@@ -220,7 +221,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
 
   usePageTrail([
-    { label: t("nav.invoices"), href: "/invoices" },
+    { label: t("nav.invoices"), href: listPath("/invoices/all") },
     { label: startedNew ? t("invoices.new_invoice") : t("invoices.edit_invoice") },
   ]);
 
@@ -766,7 +767,7 @@ function InvoiceForm({ onSave, onCreated }: Props & { onCreated: (id: string) =>
       }
     }
     letGo();
-    navigate("/invoices/all");
+    navigate(listPath("/invoices/all"));
   };
 
   // Without them it would start in USD, without a due date and with 0 % for every product.
