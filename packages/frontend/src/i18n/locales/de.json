@@ -897,6 +897,7 @@
     "category_professional_services": "Beratungskosten",
     "category_other": "Sonstiges",
     "customer": "Kunde",
+    "all_customers": "Alle Kunden",
     "amount": "Betrag",
     "amount_hint": "Ohne Steuer. Eine gewählte Steuer kommt hinzu.",
     "amount_hint_total": "Ohne Steuer. Gesamt mit Steuer: {{total}}.",

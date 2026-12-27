@@ -897,6 +897,7 @@
     "category_professional_services": "Profesyonel hizmetler",
     "category_other": "Diğer",
     "customer": "Müşteri",
+    "all_customers": "Tüm müşteriler",
     "amount": "Tutar",
     "amount_hint": "Vergi hariç. Seçtiğiniz vergi bunun üzerine eklenir.",
     "amount_hint_total": "Vergi hariç. Vergiyle toplam: {{total}}.",
