@@ -1,7 +1,9 @@
-/** A header name to compare: lowercase, with punctuation folded to spaces. */
+import { plainLetters } from "./plain-letters";
+
+/** A header name to compare: lowercase plain letters, with punctuation folded to spaces. */
 export const normHeader = (h: string) =>
-  h
-    .toLowerCase()
+  plainLetters(h)
+    .replaceAll("ß", "ss")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 

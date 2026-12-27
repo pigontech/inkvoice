@@ -670,3 +670,41 @@ describe("invoices that the other app closed without the money", () => {
     expect(invoiceByNumber("N-5")!.customer_name).toBe("Işık");
   });
 });
+
+describe("invoice CSV header recognition in German, French, Spanish and Turkish", () => {
+  const expected = {
+    0: "invoice_number",
+    1: "customer_name",
+    2: "issue_date",
+    3: "due_date",
+    4: "status",
+    5: "currency",
+    6: "description",
+    7: "quantity",
+    8: "unit_price",
+    9: "total",
+  } as const;
+
+  for (const [language, line] of [
+    [
+      "German",
+      "Rechnungsnummer;Kunde;Rechnungsdatum;Fälligkeitsdatum;Status;Währung;Beschreibung;Menge;Einzelpreis;Gesamtbetrag",
+    ],
+    [
+      "French",
+      "Numéro de facture;Client;Date de facture;Échéance;Statut;Devise;Description;Quantité;Prix unitaire;Total TTC",
+    ],
+    [
+      "Spanish",
+      "Número de factura;Cliente;Fecha de factura;Vencimiento;Estado;Moneda;Descripción;Cantidad;Precio unitario;Importe total",
+    ],
+    [
+      "Turkish",
+      "Fatura no;Müşteri;Fatura tarihi;Vade tarihi;Durum;Para birimi;Açıklama;Miktar;Birim fiyat;Genel toplam",
+    ],
+  ] as const) {
+    test(`recognizes every ${language} column`, () => {
+      expect(suggestInvoiceImportMapping(line.split(";"))).toEqual(expected);
+    });
+  }
+});
