@@ -66,9 +66,12 @@ describe("addressLines", () => {
     ).toBe("Hauptstraße 1, 10115 Berlin");
   });
 
-  test("returns nothing for a country alone", () => {
-    expect(addressLines({ country: "US" }, "en")).toEqual([]);
+  test("returns the localized country name for a country alone", () => {
+    expect(addressLines({ country: "US" }, "en")).toEqual(["United States"]);
+    expect(addressLines({ country: "US" }, "de")).toEqual(["Vereinigte Staaten"]);
+    expect(addressLines({ country: "  gb " }, "en")).toEqual(["United Kingdom"]);
     expect(addressLines({}, "en")).toEqual([]);
+    expect(addressLines({ country: "   " }, "en")).toEqual([]);
   });
 });
 

@@ -38,7 +38,7 @@ export interface AddressFields {
 /**
  * The lines of an address in the order of `fields.country`, with the country
  * named in `locale`. Without a country the postcode stays in front of the town.
- * A country alone is not an address.
+ * When only a country is present, returns its localized name.
  */
 export function addressLines(fields: AddressFields, locale: string): string[] {
   const street1 = (fields.address_line1 || "").trim();
@@ -56,19 +56,24 @@ export function addressLines(fields: AddressFields, locale: string): string[] {
   } else {
     lines.push([`${postcode} ${city}`.trim(), state].filter(Boolean).join(", "));
   }
-  if (!lines.some(Boolean)) return [];
   lines.push(countryName(country, locale));
   return lines.filter(Boolean);
 }
 
 /** The address lines the fields print, in `locale`. */
 export function addressFromFields(settings: Settings, locale: string): string {
+  const address_line1 = field(settings, "company_street");
+  const postal_code = field(settings, "company_postal_code");
+  const city = field(settings, "company_city");
+  const state = field(settings, "company_state");
+  // A country alone is no address: onboarding sets it before anything else.
+  if (!address_line1 && !postal_code && !city && !state) return "";
   return addressLines(
     {
-      address_line1: field(settings, "company_street"),
-      postal_code: field(settings, "company_postal_code"),
-      city: field(settings, "company_city"),
-      state: field(settings, "company_state"),
+      address_line1,
+      postal_code,
+      city,
+      state,
       country: field(settings, "company_country"),
     },
     locale,
