@@ -17,6 +17,7 @@ import {
   SETTLED,
   WENT_BACK,
 } from "./open-amount";
+import { autoExpireQuotes } from "./quote.service";
 import { advanceDate, dateDiffDays } from "./recurring.service";
 import { getSetting } from "./settings.service";
 
@@ -307,6 +308,73 @@ export function getPaymentTimes(params: DateRangeParams): PaymentTimesRow[] {
        ORDER BY days_late DESC, days_to_pay DESC, customer_name`,
     )
     .all(params.date_from || null, params.date_to || null) as PaymentTimesRow[];
+}
+
+export interface QuoteResultsRow {
+  currency: string;
+  open_count: number;
+  open_total: number;
+  /** Accepted, or already turned into an invoice. */
+  won_count: number;
+  won_total: number;
+  rejected_count: number;
+  rejected_total: number;
+  expired_count: number;
+  expired_total: number;
+  /** Percent of the won, rejected and expired quotes that were won; null when there are none. */
+  win_rate: number | null;
+  /** The same by amount; null when they add up to nothing. */
+  win_rate_by_value: number | null;
+  /** Expired without ever being sent or shared from here. In none of the other numbers. */
+  expired_unsent_count: number;
+}
+
+/**
+ * What became of the quotes issued in the range, one row per currency: a quote
+ * has no exchange rate, so amounts in two currencies can't be added up.
+ */
+export function getQuoteResults(params: DateRangeParams, now = new Date()): QuoteResultsRow[] {
+  // As in the list of quotes, one that is over is no longer open.
+  autoExpireQuotes(now);
+  // Sending or sharing publishes a quote. A draft that nobody was shown expires
+  // too, but no customer turned it down.
+  return getDb()
+    .query(
+      `WITH results AS (
+         SELECT COALESCE(currency, 'USD') AS currency, total,
+                CASE
+                  WHEN status IN ('accepted', 'converted') THEN 'won'
+                  WHEN status = 'expired' AND is_published = 0 THEN 'expired_unsent'
+                  WHEN status IN ('rejected', 'expired') THEN status
+                  ELSE 'open'
+                END AS result
+         FROM quotes
+         WHERE kind = 'quote' AND deleted_at IS NULL
+           AND NOT (status = 'draft' AND is_published = 0)
+           AND issue_date >= COALESCE(?1, '') AND issue_date <= COALESCE(?2, '9999-12-31')
+       ), sums AS (
+         SELECT currency,
+                COUNT(IIF(result = 'open', 1, NULL)) AS open_count,
+                ROUND(SUM(IIF(result = 'open', total, 0)), 2) AS open_total,
+                COUNT(IIF(result = 'won', 1, NULL)) AS won_count,
+                ROUND(SUM(IIF(result = 'won', total, 0)), 2) AS won_total,
+                COUNT(IIF(result = 'rejected', 1, NULL)) AS rejected_count,
+                ROUND(SUM(IIF(result = 'rejected', total, 0)), 2) AS rejected_total,
+                COUNT(IIF(result = 'expired', 1, NULL)) AS expired_count,
+                ROUND(SUM(IIF(result = 'expired', total, 0)), 2) AS expired_total,
+                COUNT(IIF(result = 'expired_unsent', 1, NULL)) AS expired_unsent_count
+         FROM results
+         GROUP BY currency
+       )
+       SELECT *,
+              ROUND(100.0 * won_count / NULLIF(won_count + rejected_count + expired_count, 0), 1)
+                AS win_rate,
+              ROUND(100.0 * won_total / NULLIF(won_total + rejected_total + expired_total, 0), 1)
+                AS win_rate_by_value
+       FROM sums
+       ORDER BY won_count + rejected_count + expired_count + open_count DESC, currency`,
+    )
+    .all(params.date_from || null, params.date_to || null) as QuoteResultsRow[];
 }
 
 export interface ProductRevenueRow {

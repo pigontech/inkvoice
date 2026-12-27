@@ -34,13 +34,14 @@ import {
   subFiscalYears,
 } from "@/lib/fiscal-year";
 import { formatApiError } from "@/lib/format-api-error";
-import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatNumber, formatPercent } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settings.store";
 
 const REPORT_TABS = [
   "tax-summary",
   "aging",
   "payment-times",
+  "quote-results",
   "written-off",
   "revenue-customer",
   "revenue-product",
@@ -99,6 +100,14 @@ function Folded({
     </dl>
   );
 }
+
+/** What can become of a quote, as the fields of the report begin, each with its label. */
+const QUOTE_RESULTS = [
+  ["open", "reports.quotes_open"],
+  ["won", "reports.quotes_won"],
+  ["rejected", "quotes.tab_rejected"],
+  ["expired", "quotes.tab_expired"],
+] as const;
 
 /** One tax of the tax summary. */
 function TaxRow({
@@ -302,6 +311,7 @@ export default function Reports() {
         "tax-summary": () => api.getTaxSummary(params),
         aging: () => api.getAgingReport(),
         "payment-times": () => api.getPaymentTimes(params),
+        "quote-results": () => api.getQuoteResults(params),
         "written-off": () => api.getWrittenOff(params),
         "revenue-customer": () => api.getRevenueByCustomer(params),
         "revenue-product": () => api.getRevenueByProduct(params),
@@ -329,6 +339,11 @@ export default function Reports() {
       navigate("/reports/tax-summary", { replace: true });
     }
   }, [tabParam, navigate]);
+
+  const unsentQuotes: number =
+    tab === "quote-results" && Array.isArray(data)
+      ? data.reduce((sum: number, r: any) => sum + r.expired_unsent_count, 0)
+      : 0;
 
   const unrated: { currency: string; unrated_count: number }[] =
     tab === "currency-breakdown" ? (data?.rows ?? []).filter((r: any) => r.unrated_count > 0) : [];
@@ -412,6 +427,7 @@ export default function Reports() {
           <TabsTrigger value="tax-summary">{t("reports.tab_tax_summary")}</TabsTrigger>
           <TabsTrigger value="aging">{t("reports.tab_aging")}</TabsTrigger>
           <TabsTrigger value="payment-times">{t("reports.tab_payment_times")}</TabsTrigger>
+          <TabsTrigger value="quote-results">{t("reports.tab_quote_results")}</TabsTrigger>
           <TabsTrigger value="written-off">{t("reports.tab_written_off")}</TabsTrigger>
           <TabsTrigger value="revenue-customer">{t("reports.tab_revenue_customer")}</TabsTrigger>
           <TabsTrigger value="revenue-product">{t("reports.tab_revenue_product")}</TabsTrigger>
@@ -824,6 +840,72 @@ export default function Reports() {
               </TableBody>
             </Table>
             <p className="mt-4 text-sm text-muted-foreground">{t("reports.payment_times_note")}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {!loading && tab === "quote-results" && Array.isArray(data) && (
+        <Card>
+          <CardContent className="@container pt-6">
+            <Table className="[&_th]:whitespace-normal">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("reports.currency")}</TableHead>
+                  {QUOTE_RESULTS.map(([result, label]) => (
+                    <TableHead key={result} className="hidden text-right @2xl:table-cell">
+                      {t(label)}
+                    </TableHead>
+                  ))}
+                  <TableHead className="text-right">{t("reports.win_rate")}</TableHead>
+                  <TableHead className="text-right">{t("reports.win_rate_by_value")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                      {t("reports.no_quote_results")}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {data.map((r: any) => (
+                  <TableRow key={r.currency}>
+                    <TableCell className={NAME_CELL}>
+                      {r.currency}
+                      <Folded
+                        className="@2xl:hidden"
+                        rows={QUOTE_RESULTS.map(([result, label]) => [
+                          t(label),
+                          `${formatNumber(r[`${result}_count`])} (${formatCurrency(r[`${result}_total`], r.currency)})`,
+                        ])}
+                      />
+                    </TableCell>
+                    {QUOTE_RESULTS.map(([result]) => (
+                      <TableCell
+                        key={result}
+                        className="hidden text-right tabular-nums @2xl:table-cell"
+                      >
+                        {formatNumber(r[`${result}_count`])}
+                        <div className="text-xs text-muted-foreground">
+                          {formatCurrency(r[`${result}_total`], r.currency)}
+                        </div>
+                      </TableCell>
+                    ))}
+                    {[r.win_rate, r.win_rate_by_value].map((rate, i) => (
+                      <TableCell key={i} className="text-right tabular-nums">
+                        {rate === null ? "-" : formatPercent(rate)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <p className="mt-4 text-sm text-muted-foreground">{t("reports.quote_results_note")}</p>
+            {unsentQuotes > 0 && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {plural("reports.quotes_unsent", unsentQuotes)}
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
