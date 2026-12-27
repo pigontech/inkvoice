@@ -53,23 +53,25 @@ export function changeListAddress(query: string, change: Partial<ListAddress>): 
   return params.toString();
 }
 
-const storageKey = (path: string) => `inkvoice-list-address:${path}`;
+const storageKey = (list: string) => `inkvoice-last-list:${list}`;
 
-/** Keeps how a list was left, for a Back button of a page opened from it. */
-export function rememberList(path: string, query: string): void {
+/**
+ * Keeps how a list was left, for a Back button of a page opened from it. A list
+ * whose path changes, say with a category, passes the path it was left on.
+ */
+export function rememberList(list: string, query: string, path = list): void {
   try {
-    sessionStorage.setItem(storageKey(path), query);
+    sessionStorage.setItem(storageKey(list), query ? `${path}?${query}` : path);
   } catch {
     // Without it, Back shows the plain list.
   }
 }
 
-/** The path of a list as it was left in this tab. */
-export function listPath(path: string): string {
+/** The address of a list as it was left in this tab. */
+export function listPath(list: string): string {
   try {
-    const query = sessionStorage.getItem(storageKey(path));
-    return query ? `${path}?${query}` : path;
+    return sessionStorage.getItem(storageKey(list)) ?? list;
   } catch {
-    return path;
+    return list;
   }
 }

@@ -22,6 +22,7 @@ import { useDirty } from "@/hooks/use-unsaved-changes";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { markRowHighlight } from "@/lib/highlight-row";
+import { listPath } from "@/lib/list-address";
 import { pushRecentlyViewed } from "@/lib/recently-viewed";
 
 interface Props {
@@ -159,7 +160,7 @@ export default function ProductForm({ onSave }: Props) {
     <FormPage
       title={readOnly ? form.name : isEdit ? t("products.edit_product") : t("products.new_product")}
       onSubmit={handleSubmit}
-      onCancel={() => navigate(navState?.returnTo || "/products/all")}
+      onCancel={() => navigate(navState?.returnTo || listPath("/products"))}
       submitLabel={readOnly ? undefined : t("common.save")}
       submitting={loading}
       dirty={dirty}

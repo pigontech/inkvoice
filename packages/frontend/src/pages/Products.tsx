@@ -33,12 +33,14 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { builtinCategoriesFirst, useCategoryLabel } from "@/hooks/use-category-label";
+import { useListAddress } from "@/hooks/use-list-address";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useUnitLabel } from "@/hooks/use-unit-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { changeListAddress, listPath, rememberList } from "@/lib/list-address";
 import { pageWithRows } from "@/lib/list-page";
 import { isRecordId } from "@/lib/record-id";
 import { formatUnitPrice } from "@/lib/unit-price";
@@ -62,8 +64,7 @@ export default function Products() {
   const [countsVersion, setCountsVersion] = useState(0);
   // The category names, built-in ones first; null until loaded.
   const [categories, setCategories] = useState<string[] | null>(null);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
+  const { query, page, search, change } = useListAddress();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortState | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean; id: string | null }>({
@@ -96,15 +97,22 @@ export default function Products() {
     const res = await api.listProducts(params);
     if (request !== listRequest.current) return;
     const shownPage = pageWithRows(page, res.data);
-    if (shownPage !== page) return setPage(shownPage);
+    if (shownPage !== page) return change({ page: shownPage });
     setProducts(res.data.items);
     setTotal(res.data.total);
     setLoadedView(category);
-  }, [page, search, category]);
+  }, [page, search, category, change]);
 
   useEffect(() => {
     if (!isForm) fetchProducts();
+    // An answer that arrives after the list was left must not change the address.
+    return () => {
+      listRequest.current++;
+    };
   }, [fetchProducts, isForm]);
+  useEffect(() => {
+    if (!isForm) rememberList("/products", query, location.pathname);
+  }, [isForm, query, location.pathname]);
 
   // The tab numbers follow the search, not the tab itself.
   // biome-ignore lint/correctness/useExhaustiveDependencies: countsVersion asks for a refetch after a change
@@ -141,11 +149,6 @@ export default function Products() {
   useEffect(() => {
     setSelected(new Set());
   }, []);
-  // Reset to page 1 whenever the route segment changes.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: id triggers the effect intentionally
-  useEffect(() => {
-    setPage(1);
-  }, [id]);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   useEffect(() => {
     if (isForm) return;
@@ -195,8 +198,7 @@ export default function Products() {
               state: addedProductId ? { addedProductId, lineIndex } : undefined,
             });
           } else {
-            navigate("/products/all");
-            refresh();
+            navigate(listPath("/products"));
           }
         }}
       />
@@ -268,12 +270,12 @@ export default function Products() {
   const hasFilters = !!search;
   // Until this tab's rows arrive, the total on screen is the last tab's.
   const loaded = loadedView === category;
-  const clearFilters = () => {
-    setSearch("");
-    setPage(1);
+  const clearFilters = () => change({ search: "" });
+  // Another category keeps the search, and starts on page 1.
+  const toCategory = (value: string) => {
+    const filters = changeListAddress(query, {});
+    navigate(`/products/${encodeURIComponent(value)}${filters && `?${filters}`}`);
   };
-  const toCategory = (value: string) =>
-    navigate(value === "all" ? "/products/all" : `/products/${encodeURIComponent(value)}`);
   // A category reached by link before the list is in still gets its tab.
   const categoryNames = [
     ...(categories ?? []),
@@ -349,10 +351,7 @@ export default function Products() {
           <SearchField
             placeholder={t("products.search_placeholder")}
             value={search}
-            onChange={(value) => {
-              setSearch(value);
-              setPage(1);
-            }}
+            onChange={(value) => change({ search: value })}
           />
           <div className="ml-auto max-sm:hidden">
             <ColumnVisibilityMenu
@@ -604,7 +603,7 @@ export default function Products() {
             variant="outline"
             size="sm"
             disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
+            onClick={() => change({ page: page - 1 })}
           >
             {t("common.previous")}
           </Button>
@@ -615,7 +614,7 @@ export default function Products() {
             variant="outline"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => setPage(page + 1)}
+            onClick={() => change({ page: page + 1 })}
           >
             {t("common.next")}
           </Button>
