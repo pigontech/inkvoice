@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { earliestToday, formatDateStr, latestToday } from "../utils/date";
 
 describe("formatDateStr", () => {
   test("formats DD.MM.YYYY", () => {
     expect(formatDateStr("2026-11-26", "DD.MM.YYYY")).toBe("26.11.2026");
+  });
+
+  test("reads the pattern in lower case the same", () => {
+    expect(formatDateStr("2026-03-01", "dd.MM.yyyy")).toBe("01.03.2026");
   });
 
   test("formats MM/DD/YYYY", () => {
@@ -16,13 +20,18 @@ describe("formatDateStr", () => {
     try {
       expect(formatDateStr("2026-11-26", "DD.MM.YYYY")).toBe("26.11.2026");
     } finally {
-      if (original === undefined) delete process.env.TZ;
-      else process.env.TZ = original;
+      // Without a TZ, `bun test` runs in UTC. Deleting it here would run every
+      // file after this one in the machine's own time zone.
+      process.env.TZ = original ?? "UTC";
     }
   });
 
   test("returns non-date text unchanged", () => {
     expect(formatDateStr("next week", "DD.MM.YYYY")).toBe("next week");
+  });
+
+  test("uses the locale when there is no date format", () => {
+    expect(formatDateStr("2026-03-01", undefined, "de-DE")).toBe("1. März 2026");
   });
 
   test("falls back to en-US for an unknown locale", () => {
@@ -35,13 +44,9 @@ describe("formatDateStr", () => {
 });
 
 describe("earliestToday / latestToday", () => {
-  afterEach(() => {
-    setSystemTime();
-  });
-
-  test("returns the local day bounds for the fixed now", () => {
-    setSystemTime(new Date("2026-11-26T12:00:00"));
-    expect(earliestToday()).toBe(new Date(2026, 10, 26).getTime());
-    expect(latestToday()).toBe(new Date(2026, 10, 26, 23, 59, 59, 999).getTime());
+  test("give the earliest and the latest day it is anywhere on earth", () => {
+    const now = new Date("2026-12-31T11:00:00Z");
+    expect(earliestToday(now)).toBe("2026-12-30");
+    expect(latestToday(now)).toBe("2027-01-01");
   });
 });
