@@ -53,7 +53,8 @@ a core resource needs that scope as well. Billing tracked time into an invoice
 `plugins:time-tracker:write` and `invoices:write`. Send `"lines": "entry"` for
 one line per time entry instead of one per project and rate, and `time_zone`
 (such as `Europe/Berlin`) for the days on the lines and the service date; they
-are in UTC without it. Importing time from a CSV
+are in UTC without it. `issue_date` is a day, written as `YYYY-MM-DD`, or today
+in UTC without it. Importing time from a CSV
 (`POST /api/v1/plugins/time-tracker/import`) takes both
 `plugins:time-tracker:write` and `customers:write`. Importing a bank file
 (`POST /api/v1/plugins/camt-import/import`, a form with the `file`) and recording

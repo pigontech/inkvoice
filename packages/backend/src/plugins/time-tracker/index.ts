@@ -11,6 +11,7 @@ import { requireApiScope } from "../../middleware/api-token-scope";
 import { requirePermission } from "../../middleware/auth";
 import { readCsvUpload } from "../../services/csv-reader";
 import { parseCsv } from "../../utils/csv-parser";
+import { isoDay } from "../../utils/iso-date";
 import { refuseUploadInDemo } from "../../utils/uploaded-file";
 import { registerBackendPlugin } from "../registry";
 import {
@@ -214,10 +215,7 @@ const invoiceSchema = z.object({
   project_id: z.string().optional(),
   from: z.string().optional(),
   to: z.string().optional(),
-  issue_date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+  issue_date: isoDay.optional(),
   lines: z.enum(["project", "entry"]).optional(),
   time_zone: z.string().max(64).optional(),
 });
