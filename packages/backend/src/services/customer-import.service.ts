@@ -155,7 +155,6 @@ const HEADER_ALIASES: Record<CustomerImportField, string[]> = {
     "numero tva",
     "numero de tva",
     "tva",
-    "siret",
     "nif",
     "cif",
     "vergi no",
