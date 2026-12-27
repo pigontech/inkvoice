@@ -13,9 +13,9 @@ import type { Customer } from "../types/customer";
 type Settings = Record<string, string | undefined>;
 
 /** Countries that write the city, then the postcode, on one line. */
-const CITY_BEFORE_POSTCODE = new Set(["US", "CA", "AU", "NZ"]);
+const CITY_BEFORE_POSTCODE = new Set(["US", "CA", "AU", "NZ", "IN", "NG", "SG", "PR", "GU", "VI"]);
 /** Countries that put the postcode on a line of its own, under the city. */
-const POSTCODE_ON_OWN_LINE = new Set(["GB", "IE"]);
+const POSTCODE_ON_OWN_LINE = new Set(["GB", "IE", "ZA", "LK", "UA", "JE", "GG", "IM", "GI"]);
 
 const ACCOUNT_HOLDER: Record<string, string> = {
   en: "Account holder",

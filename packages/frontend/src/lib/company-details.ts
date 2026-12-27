@@ -7,8 +7,8 @@
 
 type Settings = Record<string, string | undefined>;
 
-const CITY_BEFORE_POSTCODE = new Set(["US", "CA", "AU", "NZ"]);
-const POSTCODE_ON_OWN_LINE = new Set(["GB", "IE"]);
+const CITY_BEFORE_POSTCODE = new Set(["US", "CA", "AU", "NZ", "IN", "NG", "SG", "PR", "GU", "VI"]);
+const POSTCODE_ON_OWN_LINE = new Set(["GB", "IE", "ZA", "LK", "UA", "JE", "GG", "IM", "GI"]);
 
 /** Countries whose addresses carry a state or province. */
 export const STATE_COUNTRIES = new Set(["US", "CA", "AU", "BR", "MX", "IN"]);
