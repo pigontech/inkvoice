@@ -5,9 +5,11 @@ import { createApp } from "../app";
 import { closeDatabase, getDb, initDatabase } from "../database/connection";
 import { runMigrations } from "../database/migrations";
 import { seed } from "../database/seed";
+import { suggestCustomerImportMapping } from "../services/customer-import.service";
 import { createExpense } from "../services/expense.service";
 import { createProduct } from "../services/product.service";
 import { updateSettings } from "../services/settings.service";
+import { normHeader } from "../utils/csv-mapping";
 import { cellAt, csvText, parseCsv } from "../utils/csv-parser";
 import {
   amountReader,
@@ -712,4 +714,45 @@ describe("cellAt", () => {
     ]);
     expect(cellAt(cells, 9)).toBe("");
   });
+});
+
+describe("normHeader", () => {
+  test("folds accents, sharp s, and Turkish dotted/dotless i", () => {
+    expect(normHeader("Échéance")).toBe("echeance");
+    expect(normHeader("Straße")).toBe("strasse");
+    expect(normHeader("Fälligkeitsdatum")).toBe("falligkeitsdatum");
+    expect(normHeader("Şehir")).toBe("sehir");
+    expect(normHeader("Ülke")).toBe("ulke");
+    expect(normHeader("İsim / Işık")).toBe("isim isik");
+    expect(normHeader("N° TVA")).toBe("n tva");
+  });
+});
+
+describe("customer CSV header recognition in German, French, Spanish and Turkish", () => {
+  const expected = {
+    0: "name",
+    1: "contact_person",
+    2: "email",
+    3: "phone",
+    4: "address_line1",
+    5: "postal_code",
+    6: "city",
+    7: "country",
+    8: "tax_id",
+    9: "notes",
+  } as const;
+
+  for (const [language, line] of [
+    ["German", "Firma;Ansprechpartner;E-Mail;Telefon;Straße;PLZ;Ort;Land;USt-IdNr.;Notizen"],
+    ["French", "Société;Contact;E-mail;Téléphone;Adresse;Code postal;Ville;Pays;N° TVA;Notes"],
+    [
+      "Spanish",
+      "Empresa;Contacto;Correo electrónico;Teléfono;Dirección;Código postal;Ciudad;País;NIF;Notas",
+    ],
+    ["Turkish", "Firma;Yetkili;E-posta;Telefon;Adres;Posta kodu;Şehir;Ülke;Vergi no;Notlar"],
+  ] as const) {
+    test(`recognizes every ${language} column`, () => {
+      expect(suggestCustomerImportMapping(line.split(";"))).toEqual(expected);
+    });
+  }
 });
