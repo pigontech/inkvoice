@@ -897,6 +897,7 @@
     "category_professional_services": "Professional services",
     "category_other": "Other",
     "customer": "Customer",
+    "all_customers": "All customers",
     "amount": "Amount",
     "amount_hint": "Before tax. A tax you pick is added on top.",
     "amount_hint_total": "Before tax. Total with tax: {{total}}.",

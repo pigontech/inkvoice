@@ -20,6 +20,10 @@ Set the rate and the unit (kilometers or miles) that new mileage expenses start 
 
 Billed to a customer, a mileage expense becomes a line with the distance as its quantity, such as 120 km at €0.30. Turn the switch off to make it a normal expense. The amount stays.
 
+## Finding expenses
+
+Search the Expenses page, or filter it by date and by customer. The filters work together, and the list, the numbers on the tabs and **Export CSV** follow them. **Recurring** always shows every schedule.
+
 ## Billing an expense to a customer
 
 Turn on **Billable to customer** and choose the customer. **Re-bill to client** then makes a draft invoice with the expense on it, and the expense links to it. The **Unbilled** tab lists what still waits.

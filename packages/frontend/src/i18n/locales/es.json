@@ -897,6 +897,7 @@
     "category_professional_services": "Servicios profesionales",
     "category_other": "Otros",
     "customer": "Cliente",
+    "all_customers": "Todos los clientes",
     "amount": "Importe",
     "amount_hint": "Sin impuestos. El impuesto que elija se suma.",
     "amount_hint_total": "Sin impuestos. Total con impuestos: {{total}}.",

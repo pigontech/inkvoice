@@ -897,6 +897,7 @@
     "category_professional_services": "Honoraires",
     "category_other": "Autres",
     "customer": "Client",
+    "all_customers": "Tous les clients",
     "amount": "Montant",
     "amount_hint": "Hors taxes. La taxe choisie s'ajoute.",
     "amount_hint_total": "Hors taxes. Total TTC : {{total}}.",

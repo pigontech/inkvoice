@@ -21,9 +21,10 @@ import {
 } from "@/components/shared/ColumnVisibilityMenu";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CsvImportDialog } from "@/components/shared/CsvImportDialog";
+import { CustomerCombobox } from "@/components/shared/CustomerCombobox";
 import { DateRangeFilter, useDateRangeLabel } from "@/components/shared/DateRangeFilter";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { FilterChip } from "@/components/shared/FilterChip";
+import { activeFilterButtonClass, FilterChip } from "@/components/shared/FilterChip";
 import {
   FilterChipsBar,
   ListToolbar,
@@ -69,11 +70,16 @@ const RECURRING = "recurring";
 const RECURRING_PATH = "/expenses/recurring";
 
 /** The list filters other than the tab, as query parameters. */
-function filterParams(search: string, dateRange: { from?: string; to?: string }) {
+function filterParams(
+  search: string,
+  dateRange: { from?: string; to?: string },
+  customerId?: string,
+) {
   const params: Record<string, string> = {};
   if (search) params.search = search;
   if (dateRange.from) params.date_from = dateRange.from;
   if (dateRange.to) params.date_to = dateRange.to;
+  if (customerId) params.customer_id = customerId;
   return params;
 }
 
@@ -98,6 +104,8 @@ export default function Expenses() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
+  const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
+  const customerId = customer?.id;
   const [billable, setBillable] = useState<BillableFilter>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<SortState | null>(null);
@@ -132,7 +140,7 @@ export default function Expenses() {
     const res = await api.listExpenses({
       page: String(page),
       limit: "20",
-      ...filterParams(search, dateRange),
+      ...filterParams(search, dateRange, customerId),
       ...tabParams(billable),
     });
     if (request !== listRequest.current) return;
@@ -141,7 +149,7 @@ export default function Expenses() {
     setExpenses(res.data.items);
     setTotal(res.data.total);
     setLoadedView(billable);
-  }, [page, search, dateRange, billable]);
+  }, [page, search, dateRange, customerId, billable]);
 
   useEffect(() => {
     if (!isForm) fetchExpenses();
@@ -153,7 +161,7 @@ export default function Expenses() {
     if (isForm) return;
     let cancelled = false;
     api
-      .getExpenseCounts(filterParams(search, dateRange))
+      .getExpenseCounts(filterParams(search, dateRange, customerId))
       .then((res) => {
         if (!cancelled) setCounts(res.data);
       })
@@ -163,7 +171,7 @@ export default function Expenses() {
     return () => {
       cancelled = true;
     };
-  }, [isForm, search, dateRange, countsVersion]);
+  }, [isForm, search, dateRange, customerId, countsVersion]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: countsVersion asks for a refetch after a change
   useEffect(() => {
     if (isForm) return;
@@ -299,12 +307,13 @@ export default function Expenses() {
     }
   };
 
-  const hasFilters = dateActive || !!search;
+  const hasFilters = dateActive || !!customer || !!search;
   // Until this tab's rows arrive, the total on screen is the last tab's.
   const loaded = loadedView === billable;
   const clearFilters = () => {
     setSearch("");
     setDateRange({});
+    setCustomer(null);
     setPage(1);
   };
   const tabCount = (tab: BillableFilter) => {
@@ -356,7 +365,7 @@ export default function Expenses() {
             onClick={() =>
               window.open(
                 api.exportCsvUrl("expenses", {
-                  ...filterParams(search, dateRange),
+                  ...filterParams(search, dateRange, customerId),
                   ...tabParams(billable),
                 }),
                 "_blank",
@@ -429,6 +438,21 @@ export default function Expenses() {
             }}
             clearInChips
           />
+          {can("customers", "read") && (
+            <CustomerCombobox
+              value={customerId ?? ""}
+              onChange={(_id, picked) => {
+                setCustomer(picked);
+                setPage(1);
+              }}
+              noneLabel={t("expenses.all_customers")}
+              aria-label={`${t("expenses.customer")}: ${customer?.name ?? t("expenses.all_customers")}`}
+              className={cn(
+                "w-48 max-sm:w-auto max-sm:min-w-36 max-sm:flex-1",
+                customer && activeFilterButtonClass,
+              )}
+            />
+          )}
           <div className="ml-auto max-sm:hidden">
             <ColumnVisibilityMenu
               storageKey="inkvoice-cols-expenses"
@@ -457,6 +481,17 @@ export default function Expenses() {
                 removeLabel={t("common.remove_filter", { filter: t("expenses.date") })}
                 onRemove={() => {
                   setDateRange({});
+                  setPage(1);
+                }}
+              />
+            )}
+            {customer && (
+              <FilterChip
+                label={t("expenses.customer")}
+                value={customer.name}
+                removeLabel={t("common.remove_filter", { filter: t("expenses.customer") })}
+                onRemove={() => {
+                  setCustomer(null);
                   setPage(1);
                 }}
               />

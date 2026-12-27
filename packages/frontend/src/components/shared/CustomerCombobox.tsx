@@ -58,6 +58,8 @@ interface CustomerComboboxProps {
   id?: string;
   disabled?: boolean;
   className?: string;
+  /** Names the trigger where no visible label does. */
+  "aria-label"?: string;
   "aria-describedby"?: string;
   "aria-required"?: boolean;
 }
