@@ -303,19 +303,23 @@ settings.put("/", async (c) => {
   if (filtered.company_iban !== undefined && filtered.company_iban.trim() !== "") {
     const iban = normalizeIban(filtered.company_iban);
     if (!isValidIban(iban)) {
-      return c.json(
-        {
-          success: false,
-          error: `"${filtered.company_iban}" is not a valid IBAN`,
-        },
+      throw new HttpError(
         400,
+        `"${filtered.company_iban}" is not a valid IBAN`,
+        undefined,
+        "IBAN_INVALID",
       );
     }
     filtered.company_iban = iban;
   }
   if (filtered.company_bic !== undefined && filtered.company_bic.trim() !== "") {
     if (!isValidBic(filtered.company_bic)) {
-      return c.json({ success: false, error: `"${filtered.company_bic}" is not a valid BIC` }, 400);
+      throw new HttpError(
+        400,
+        `"${filtered.company_bic}" is not a valid BIC`,
+        undefined,
+        "BIC_INVALID",
+      );
     }
     filtered.company_bic = normalizeBic(filtered.company_bic);
   }

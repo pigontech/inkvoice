@@ -65,6 +65,8 @@ export type ErrorCode =
   | "CASH_NEEDS_COUNTRY"
   | "DATEV_OPTIONS"
   | "REBILL_REFUSED"
+  | "IBAN_INVALID"
+  | "BIC_INVALID"
   | "INTERNAL_ERROR";
 
 export class HttpError extends Error {
