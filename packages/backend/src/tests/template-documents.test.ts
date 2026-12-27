@@ -15,7 +15,12 @@ import {
   finaliseForSending,
   getInvoice,
 } from "../services/invoice.service";
-import { buildInvoiceContext, buildQuoteContext } from "../services/pdf.service";
+import {
+  buildInvoiceContext,
+  buildQuoteContext,
+  renderInvoiceHtml,
+  renderQuoteHtml,
+} from "../services/pdf.service";
 import { createQuote, publishQuote } from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
@@ -204,5 +209,19 @@ describe.each(BUILTIN_TEMPLATES)("$name", ({ file }) => {
     expect(`${element[1]}${html.match(/\.footer \.note-text \{[^}]*\}/)}`).toContain(
       "white-space: pre-line",
     );
+  });
+});
+
+describe("the PDF title", () => {
+  test("an invoice PDF is titled with its kind and number", () => {
+    const html = renderInvoiceHtml(invoiceId)!;
+    const number = getInvoice(invoiceId)!.invoice_number;
+    expect(html).toContain(`<title>Invoice ${number}</title>`);
+  });
+
+  test("a quote PDF is titled with its kind and number", () => {
+    const html = renderQuoteHtml(quoteId)!;
+    const context = buildQuoteContext(quoteId)!;
+    expect(html).toContain(`<title>Quote ${context.invoice_number}</title>`);
   });
 });
