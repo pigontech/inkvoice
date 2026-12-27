@@ -15,9 +15,15 @@ import {
   finaliseForSending,
   getInvoice,
 } from "../services/invoice.service";
-import { buildInvoiceContext, buildQuoteContext } from "../services/pdf.service";
-import { createQuote, publishQuote } from "../services/quote.service";
+import {
+  buildInvoiceContext,
+  buildQuoteContext,
+  renderInvoiceHtml,
+  renderQuoteHtml,
+} from "../services/pdf.service";
+import { createQuote, getQuote, publishQuote } from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
+import { createTemplate } from "../services/template.service";
 import { resetEnvCache } from "../utils/env";
 
 const TEST_DB = "./data/test-template-documents.db";
@@ -204,5 +210,78 @@ describe.each(BUILTIN_TEMPLATES)("$name", ({ file }) => {
     expect(`${element[1]}${html.match(/\.footer \.note-text \{[^}]*\}/)}`).toContain(
       "white-space: pre-line",
     );
+  });
+});
+
+describe("document title in <head>", () => {
+  const headTitles = (html: string): string[] => {
+    const head = html.slice(0, html.search(/<\/head>/i));
+    return [...head.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)].map((match) => match[1]);
+  };
+
+  test("an invoice gets its title and number in <head>", () => {
+    const number = getInvoice(invoiceId)!.invoice_number;
+    const html = renderInvoiceHtml(invoiceId)!;
+    expect(headTitles(html)).toEqual([`Invoice ${number}`]);
+  });
+
+  test("a quote in another language uses that language's document kind", () => {
+    const germanQuote = createQuote({
+      customer_id: customerId,
+      issue_date: "2026-12-01",
+      valid_until: "2027-01-15",
+      currency: "EUR",
+      locale: "de",
+      items: lines,
+    });
+    const number = getQuote(germanQuote.id)!.quote_number;
+    const html = renderQuoteHtml(germanQuote.id)!;
+    expect(headTitles(html)).toEqual([`Angebot ${number}`]);
+  });
+
+  test("special characters in the document number are escaped", () => {
+    const id = sentInvoice();
+    const specialNumber = `INV-${id.slice(0, 6)}-<2026>&"1"`;
+    getDb().run("UPDATE invoices SET invoice_number = ? WHERE id = ?", [specialNumber, id]);
+    const html = renderInvoiceHtml(id)!;
+    expect(headTitles(html)).toEqual([
+      `Invoice INV-${id.slice(0, 6)}-&lt;2026&gt;&amp;&quot;1&quot;`,
+    ]);
+  });
+
+  test("a template with its own <title> in <head> keeps it", () => {
+    const custom = createTemplate({
+      name: "Own Title",
+      html_content:
+        "<!DOCTYPE html><html><head><title>Custom {{invoice_number}}</title></head><body>{{invoice_number}}</body></html>",
+    });
+    const { id } = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-12-01",
+      currency: "EUR",
+      template_id: custom.id,
+      items: lines,
+    });
+    const number = getInvoice(id)!.invoice_number;
+    const html = renderInvoiceHtml(id)!;
+    expect(headTitles(html)).toEqual([`Custom ${number}`]);
+  });
+
+  test("an SVG <title> in <body> does not stop <head> from getting the document title", () => {
+    const withSvg = createTemplate({
+      name: "Svg Title",
+      html_content:
+        '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><svg><title>Logo</title></svg>{{invoice_number}}</body></html>',
+    });
+    const { id } = createInvoice({
+      customer_id: customerId,
+      issue_date: "2026-12-01",
+      currency: "EUR",
+      template_id: withSvg.id,
+      items: lines,
+    });
+    const number = getInvoice(id)!.invoice_number;
+    const html = renderInvoiceHtml(id)!;
+    expect(headTitles(html)).toEqual([`Invoice ${number}`]);
   });
 });
