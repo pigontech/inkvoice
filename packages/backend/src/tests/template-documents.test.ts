@@ -15,7 +15,12 @@ import {
   finaliseForSending,
   getInvoice,
 } from "../services/invoice.service";
-import { buildInvoiceContext, buildQuoteContext } from "../services/pdf.service";
+import {
+  buildInvoiceContext,
+  buildQuoteContext,
+  renderInvoiceHtml,
+  renderQuoteHtml,
+} from "../services/pdf.service";
 import { createQuote, publishQuote } from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
 import { resetEnvCache } from "../utils/env";
@@ -204,5 +209,50 @@ describe.each(BUILTIN_TEMPLATES)("$name", ({ file }) => {
     expect(`${element[1]}${html.match(/\.footer \.note-text \{[^}]*\}/)}`).toContain(
       "white-space: pre-line",
     );
+  });
+});
+
+describe("document title in rendered HTML", () => {
+  test("gives an invoice a <title> with its kind and number", () => {
+    const html = renderInvoiceHtml(invoiceId)!;
+    const number = getInvoice(invoiceId)!.invoice_number;
+    expect(html).toContain(`<title>Invoice ${number}</title>`);
+  });
+
+  test("gives a quote in another language a localised <title> and escapes special characters", () => {
+    const deCustomer = createCustomer({ name: "Test GmbH", language: "de" }).id;
+    const q = createQuote({
+      customer_id: deCustomer,
+      issue_date: "2026-12-01",
+      valid_until: "2027-01-15",
+      currency: "EUR",
+      items: lines,
+    });
+    const customNumber = 'QT-<2026>&"1"';
+    getDb().run("UPDATE quotes SET quote_number = ? WHERE id = ?", [customNumber, q.id]);
+
+    const html = renderQuoteHtml(q.id)!;
+    expect(html).toContain("<title>Angebot QT-&lt;2026&gt;&amp;&quot;1&quot;</title>");
+  });
+
+  test("keeps a template's own <title> in the <head>", () => {
+    const id = "tpl-own-title";
+    getDb().run("INSERT INTO templates (id, name, html_content, is_default) VALUES (?, ?, ?, 0)", [
+      id,
+      "Own title",
+      "<!doctype html><html><head><title>Custom Doc</title></head><body>{{invoice_number}}</body></html>",
+    ]);
+    const inv = createInvoice({
+      customer_id: customerId,
+      template_id: id,
+      issue_date: "2026-12-01",
+      currency: "EUR",
+      items: lines,
+    });
+    finaliseForSending(inv.id);
+
+    const html = renderInvoiceHtml(inv.id)!;
+    expect(html).toContain("<title>Custom Doc</title>");
+    expect(html.match(/<title[\s>]/gi)).toHaveLength(1);
   });
 });
