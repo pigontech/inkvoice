@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { changeListAddress, listPath, readListAddress, rememberList } from "@/lib/list-address";
 
-const PLAIN = { page: 1, search: "", tags: [], kind: null, from: undefined, to: undefined };
+const PLAIN = {
+  page: 1,
+  search: "",
+  tags: [],
+  kind: null,
+  from: undefined,
+  to: undefined,
+  disputed: false,
+  sort: null,
+  customer: null,
+};
 
 test("reads the page, the search and the filters", () => {
   expect(readListAddress("page=3&search=meyer")).toEqual({ ...PLAIN, page: 3, search: "meyer" });
@@ -31,6 +41,46 @@ test("a change of the search or a filter goes back to page 1", () => {
   expect(changeListAddress("page=3&search=meyer", { page: 4 })).toBe("page=4&search=meyer");
   // As another tab of the quote list does.
   expect(changeListAddress("page=3&search=meyer&kind=quote", {})).toBe("search=meyer&kind=quote");
+});
+
+test("changing invoice tabs keeps the filters and order but drops the page", () => {
+  const query = "page=3&search=a%26b&customer_id=7&customer_name=A+%2B+B&tags=vip&disputed=true";
+  const sort = { key: "total", direction: "desc" } as const;
+  const sorted = changeListAddress(query, { sort });
+  const paged = changeListAddress(sorted, { page: 2 });
+  expect(readListAddress(paged)).toEqual({
+    ...PLAIN,
+    page: 2,
+    search: "a&b",
+    tags: ["vip"],
+    disputed: true,
+    customer: { id: "7", name: "A + B" },
+    sort,
+  });
+  expect(changeListAddress(paged, {})).toBe(sorted);
+  expect(changeListAddress(paged, { customer: null, disputed: false, sort: null })).toBe(
+    "search=a%26b&tags=vip",
+  );
+});
+
+test("removing a customer keeps the date range and order", () => {
+  const query = "customer_id=7&from=2026-02-01&to=2026-02-28&sort=status&order=asc&page=3";
+  expect(readListAddress(query).customer).toEqual({ id: "7", name: null });
+  expect(changeListAddress(query, { customer: null })).toBe(
+    "from=2026-02-01&to=2026-02-28&sort=status&order=asc",
+  );
+});
+
+test("invoice order needs both a known column and a direction", () => {
+  expect(readListAddress("sort=due_date&order=asc").sort).toEqual({
+    key: "due_date",
+    direction: "asc",
+  });
+  for (const query of ["sort=total", "order=asc", "sort=other&order=desc", "sort=total&order=up"]) {
+    expect(readListAddress(query).sort).toBeNull();
+    expect(changeListAddress(query, {})).toBe("");
+  }
+  expect(readListAddress("disputed=false&customer_name=Bob")).toEqual(PLAIN);
 });
 
 test("the plain list has a plain address, and parameters of others stay", () => {

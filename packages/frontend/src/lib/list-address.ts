@@ -9,7 +9,21 @@ export interface ListAddress {
   kind: QuoteKind | null;
   from?: string;
   to?: string;
+  /** Invoices only. */
+  customer: { id: string; name: string | null } | null;
+  disputed: boolean;
+  sort: { key: string; direction: "asc" | "desc" } | null;
 }
+
+// The invoice API rejects any other sort column.
+const invoiceSorts = new Set([
+  "invoice_number",
+  "customer_name",
+  "issue_date",
+  "due_date",
+  "total",
+  "status",
+]);
 
 const readPage = (value: string | null) => (/^[1-9]\d{0,6}$/.test(value ?? "") ? Number(value) : 1);
 
@@ -24,6 +38,9 @@ function readDay(value: string | null): string | undefined {
 export function readListAddress(query: string): ListAddress {
   const params = new URLSearchParams(query);
   const kind = params.get("kind");
+  const customerId = params.get("customer_id");
+  const key = params.get("sort");
+  const direction = params.get("order");
   return {
     page: readPage(params.get("page")),
     search: params.get("search") ?? "",
@@ -31,6 +48,12 @@ export function readListAddress(query: string): ListAddress {
     kind: isQuoteKind(kind) ? kind : null,
     from: readDay(params.get("from")),
     to: readDay(params.get("to")),
+    customer: customerId ? { id: customerId, name: params.get("customer_name") } : null,
+    disputed: params.get("disputed") === "true",
+    sort:
+      key && invoiceSorts.has(key) && (direction === "asc" || direction === "desc")
+        ? { key, direction }
+        : null,
   };
 }
 
@@ -42,7 +65,7 @@ export function readListAddress(query: string): ListAddress {
 export function changeListAddress(query: string, change: Partial<ListAddress>): string {
   const next = { ...readListAddress(query), page: 1, ...change };
   const params = new URLSearchParams(query);
-  const write = (name: keyof ListAddress, value: string | null | undefined) =>
+  const write = (name: string, value: string | null | undefined) =>
     value ? params.set(name, value) : params.delete(name);
   write("page", next.page > 1 ? String(next.page) : null);
   write("search", next.search);
@@ -50,6 +73,11 @@ export function changeListAddress(query: string, change: Partial<ListAddress>): 
   write("kind", next.kind);
   write("from", next.from);
   write("to", next.to);
+  write("customer_id", next.customer?.id);
+  write("customer_name", next.customer?.name);
+  write("disputed", next.disputed ? "true" : null);
+  write("sort", next.sort?.key);
+  write("order", next.sort?.direction);
   return params.toString();
 }
 

@@ -25,6 +25,14 @@ Voided  Overdue → Paid
 An invoice can also carry the mark **Disputed** beside its status, see
 [Disputed Invoices](#disputed-invoices).
 
+## Finding an Invoice
+
+The address of the invoice list keeps the page, search, filters and sort order.
+Reload the list or go back from an invoice to pick up where you left off. Switching
+status tabs keeps the filters and starts on page 1.
+
+To see one customer's invoices, click the invoice count in the customer list.
+
 ## Creating an Invoice
 
 1. Navigate to **Invoices** and click **New invoice**

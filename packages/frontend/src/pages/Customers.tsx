@@ -470,7 +470,7 @@ export default function Customers() {
                         className="text-primary hover:underline"
                         onClick={() =>
                           navigate(
-                            `/invoices?customer_id=${c.id}&customer_name=${encodeURIComponent(c.name)}`,
+                            `/invoices/all?customer_id=${encodeURIComponent(c.id)}&customer_name=${encodeURIComponent(c.name)}`,
                           )
                         }
                       >

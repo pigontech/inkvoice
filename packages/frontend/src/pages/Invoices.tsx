@@ -10,7 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api, type InvoiceCounts, type InvoiceStatus } from "@/api/client";
 import { ConfirmationCheckbox } from "@/components/invoices/ConfirmationCheckbox";
@@ -41,11 +41,7 @@ import {
 import { OverflowTabsList } from "@/components/shared/OverflowTabsList";
 import { MAIN_COLUMN, PhoneLine, WIDE_ONLY, WRAPPED } from "@/components/shared/PhoneRow";
 import { type CurrentFilters, SavedFiltersMenu } from "@/components/shared/SavedFiltersMenu";
-import {
-  SortableColumnHeader,
-  type SortState,
-  sortData,
-} from "@/components/shared/SortableColumnHeader";
+import { SortableColumnHeader, sortData } from "@/components/shared/SortableColumnHeader";
 import { TagsFilter } from "@/components/shared/TagsFilter";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -53,11 +49,13 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import { Tabs } from "@/components/ui/tabs";
 import { useCan } from "@/hooks/use-can";
 import { useConfirmationChoice } from "@/hooks/use-confirmation-choice";
+import { useListAddress } from "@/hooks/use-list-address";
 import { useNewEntityShortcut } from "@/hooks/use-new-entity-shortcut";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
 import { consumeRowHighlight } from "@/lib/highlight-row";
+import { changeListAddress, listPath, rememberList } from "@/lib/list-address";
 import { pageWithRows } from "@/lib/list-page";
 import { isRecordId } from "@/lib/record-id";
 import { cn, formatDate } from "@/lib/utils";
@@ -140,14 +138,10 @@ export default function Invoices() {
   const [loadedView, setLoadedView] = useState<string | null>(null);
   const [counts, setCounts] = useState<InvoiceCounts | null>(null);
   const [countsVersion, setCountsVersion] = useState(0);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
+  const { query, page, search, tags, dateRange, customer, disputed, sort, change } =
+    useListAddress();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const seenRows = useRef(new Map<string, any>());
-  const [sort, setSort] = useState<SortState | null>(null);
-  const [dateRange, setDateRange] = useState<{ from?: string; to?: string }>({});
-  const [tags, setTags] = useState<string[]>([]);
-  const [disputed, setDisputed] = useState(false);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [batchAction, setBatchAction] = useState<{ action: string; label: string } | null>(null);
   const confirmation = useConfirmationChoice();
@@ -156,7 +150,6 @@ export default function Invoices() {
   const navigate = useNavigate();
   const { id } = useParams<{ id?: string }>();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
   const can = useCan();
   const canCreate = can("invoices", "create");
   const [importOpen, setImportOpen] = useState(false);
@@ -172,8 +165,8 @@ export default function Invoices() {
   const isRefund = isCreditNotes && batchAction?.action === "mark-paid";
   const batchText = isRefund ? "refund" : batchKey(batchAction?.action ?? "");
 
-  const customerIdFilter = searchParams.get("customer_id");
-  const customerNameFilter = searchParams.get("customer_name");
+  const customerIdFilter = customer?.id ?? null;
+  const customerNameFilter = customer?.name;
 
   // Typing in the search sends a request per key; only the latest one may land.
   const listRequest = useRef(0);
@@ -202,7 +195,7 @@ export default function Invoices() {
     }
     if (request !== listRequest.current) return;
     const shownPage = pageWithRows(page, res.data);
-    if (shownPage !== page) return setPage(shownPage);
+    if (shownPage !== page) return change({ page: shownPage });
     setInvoices(res.data.items);
     setTotal(res.data.total);
     setLoadedView(statusFilter);
@@ -217,13 +210,21 @@ export default function Invoices() {
     tags,
     disputed,
     sort,
+    change,
   ]);
 
   // Fetch whenever the list comes into view, so it is fresh after an invoice
   // was opened and changed.
   useEffect(() => {
     if (isList) fetchInvoices();
+    // A late page correction must not change the address of an open invoice.
+    return () => {
+      listRequest.current++;
+    };
   }, [fetchInvoices, isList]);
+  useEffect(() => {
+    if (isList) rememberList("/invoices/all", query, location.pathname);
+  }, [isList, query, location.pathname]);
 
   // The status tab numbers follow the other filters, not the tab itself.
   // biome-ignore lint/correctness/useExhaustiveDependencies: countsVersion asks for a refetch after a batch action
@@ -250,11 +251,6 @@ export default function Invoices() {
   useEffect(() => {
     setSelected(new Set());
   }, []);
-  // Reset to page 1 whenever the route segment (status filter) changes.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: id triggers the effect intentionally
-  useEffect(() => {
-    setPage(1);
-  }, [id]);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   useEffect(() => {
     if (isNew || isEdit || isView) return;
@@ -311,7 +307,7 @@ export default function Invoices() {
     return (
       <Suspense fallback={<InvoicePageFallback />}>
         {/* Its own page each: an invoice and its credit notes link to each other. */}
-        <InvoiceView key={id} onBack={() => navigate("/invoices/all")} />
+        <InvoiceView key={id} onBack={() => navigate(listPath("/invoices/all"))} />
       </Suspense>
     );
   }
@@ -352,9 +348,8 @@ export default function Invoices() {
   };
 
   const handleSort = (key: string, direction: "asc" | "desc" | null) => {
-    setSort(direction ? { key, direction } : null);
     // A new order starts on page 1. In the trash only the page on screen changes.
-    if (!isTrash) setPage(1);
+    change({ sort: direction ? { key, direction } : null, page: isTrash ? page : 1 });
   };
 
   const executeBatch = async () => {
@@ -393,18 +388,20 @@ export default function Invoices() {
   // Changing the view keeps the filters, the customer one included.
   const toSegment = (segment: string) => ({
     pathname: `/invoices/${segment}`,
-    search: location.search,
+    search: changeListAddress(query, {}),
   });
   const hasFilters = !!customerIdFilter || dateActive || tags.length > 0 || !!search || disputed;
   // Until this view's rows arrive, the totals on screen are the last view's.
   const loaded = loadedView === statusFilter;
   const clearFilters = () => {
-    setSearch("");
-    setDateRange({});
-    setTags([]);
-    setDisputed(false);
-    setPage(1);
-    if (customerIdFilter || customerNameFilter) navigate(`/invoices/${statusFilter}`);
+    change({
+      search: "",
+      from: undefined,
+      to: undefined,
+      tags: [],
+      disputed: false,
+      customer: null,
+    });
   };
   const collectionTotal = counts
     ? isCreditNotes
@@ -639,25 +636,16 @@ export default function Invoices() {
             <SearchField
               placeholder={t("invoices.search_placeholder")}
               value={search}
-              onChange={(value) => {
-                setSearch(value);
-                setPage(1);
-              }}
+              onChange={(value) => change({ search: value })}
             />
             <DateRangeFilter
               value={dateRange}
-              onChange={(r) => {
-                setDateRange(r);
-                setPage(1);
-              }}
+              onChange={(r) => change({ from: r.from, to: r.to })}
               clearInChips
             />
             <TagsFilter
               value={tags}
-              onChange={(next) => {
-                setTags(next);
-                setPage(1);
-              }}
+              onChange={(next) => change({ tags: next })}
               options={tagSuggestions}
             />
             <SavedFiltersMenu
@@ -671,13 +659,17 @@ export default function Invoices() {
                 disputed,
               }}
               onApply={(preset: CurrentFilters) => {
-                setSearch(preset.search ?? "");
-                setDateRange({ from: preset.date_from, to: preset.date_to });
-                setDisputed(!!preset.disputed);
-                setPage(1);
-                if (preset.segment !== statusFilter) {
-                  navigate(`/invoices/${preset.segment}`);
-                }
+                const filters = {
+                  search: preset.search ?? "",
+                  from: preset.date_from,
+                  to: preset.date_to,
+                  disputed: !!preset.disputed,
+                };
+                if (preset.segment === statusFilter) return change(filters);
+                navigate({
+                  pathname: `/invoices/${preset.segment}`,
+                  search: changeListAddress(query, filters),
+                });
               }}
             />
             <div className="ml-auto max-sm:hidden">
@@ -707,7 +699,7 @@ export default function Invoices() {
                 label={t("invoices.customer")}
                 value={customerNameFilter || customerIdFilter}
                 removeLabel={t("common.remove_filter", { filter: t("invoices.customer") })}
-                onRemove={() => navigate(`/invoices/${statusFilter}`)}
+                onRemove={() => change({ customer: null })}
               />
             )}
             {dateActive && (
@@ -715,10 +707,7 @@ export default function Invoices() {
                 label={t("invoices.issue_date")}
                 value={dateLabel}
                 removeLabel={t("common.remove_filter", { filter: t("invoices.issue_date") })}
-                onRemove={() => {
-                  setDateRange({});
-                  setPage(1);
-                }}
+                onRemove={() => change({ from: undefined, to: undefined })}
               />
             )}
             {disputed && (
@@ -726,10 +715,7 @@ export default function Invoices() {
                 label={t("invoices.status")}
                 value={t("invoices.disputed")}
                 removeLabel={t("common.remove_filter", { filter: t("invoices.disputed") })}
-                onRemove={() => {
-                  setDisputed(false);
-                  setPage(1);
-                }}
+                onRemove={() => change({ disputed: false })}
               />
             )}
             {tags.length > 0 && (
@@ -737,10 +723,7 @@ export default function Invoices() {
                 label={t("tags.title")}
                 value={tags.join(", ")}
                 removeLabel={t("common.remove_filter", { filter: t("tags.title") })}
-                onRemove={() => {
-                  setTags([]);
-                  setPage(1);
-                }}
+                onRemove={() => change({ tags: [] })}
               />
             )}
             {search && (
@@ -748,10 +731,7 @@ export default function Invoices() {
                 label={t("common.search")}
                 value={search}
                 removeLabel={t("common.remove_filter", { filter: t("common.search") })}
-                onRemove={() => {
-                  setSearch("");
-                  setPage(1);
-                }}
+                onRemove={() => change({ search: "" })}
               />
             )}
           </FilterChipsBar>
@@ -940,7 +920,7 @@ export default function Invoices() {
             variant="outline"
             size="sm"
             disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
+            onClick={() => change({ page: page - 1 })}
           >
             {t("common.previous")}
           </Button>
@@ -951,7 +931,7 @@ export default function Invoices() {
             variant="outline"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => setPage(page + 1)}
+            onClick={() => change({ page: page + 1 })}
           >
             {t("common.next")}
           </Button>

@@ -22,7 +22,17 @@ export function useListAddress() {
     setQuery(currentQuery());
   }
 
-  const { page, search, tags: tagList, kind, from, to } = readListAddress(query);
+  const {
+    page,
+    search,
+    tags: tagList,
+    kind,
+    from,
+    to,
+    customer,
+    disputed,
+    sort,
+  } = useMemo(() => readListAddress(query), [query]);
   // The same objects until they change, for the effects that depend on them.
   const tagText = tagList.join(",");
   const tags = useMemo(() => tagText.split(",").filter(Boolean), [tagText]);
@@ -40,5 +50,5 @@ export function useListAddress() {
     replaceParams.current(changed, { replace: true });
   }, []);
 
-  return { query, page, search, tags, kind, dateRange, change };
+  return { query, page, search, tags, kind, dateRange, customer, disputed, sort, change };
 }
