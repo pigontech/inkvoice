@@ -26,15 +26,29 @@ function countryName(code: string, locale: string): string {
   }
 }
 
-/** The address lines the fields print, in `locale`. */
-export function addressFromFields(settings: Settings, locale: string): string {
-  const street = field(settings, "company_street");
-  const postcode = field(settings, "company_postal_code");
-  const city = field(settings, "company_city");
-  const state = field(settings, "company_state");
-  const country = field(settings, "company_country").toUpperCase();
+export interface AddressFields {
+  address_line1?: string | null;
+  address_line2?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+}
 
-  const lines = [street];
+/**
+ * The lines of an address in the order of `fields.country`, with the country
+ * named in `locale`. Without a country the postcode stays in front of the town.
+ * A country alone is not an address.
+ */
+export function addressLines(fields: AddressFields, locale: string): string[] {
+  const street1 = (fields.address_line1 || "").trim();
+  const street2 = (fields.address_line2 || "").trim();
+  const postcode = (fields.postal_code || "").trim();
+  const city = (fields.city || "").trim();
+  const state = (fields.state || "").trim();
+  const country = (fields.country || "").trim().toUpperCase();
+
+  const lines = [street1, street2];
   if (POSTCODE_ON_OWN_LINE.has(country)) {
     lines.push([city, state].filter(Boolean).join(", "), postcode);
   } else if (CITY_BEFORE_POSTCODE.has(country)) {
@@ -42,9 +56,23 @@ export function addressFromFields(settings: Settings, locale: string): string {
   } else {
     lines.push([`${postcode} ${city}`.trim(), state].filter(Boolean).join(", "));
   }
-  if (!lines.some(Boolean)) return "";
+  if (!lines.some(Boolean)) return [];
   lines.push(countryName(country, locale));
-  return lines.filter(Boolean).join("\n");
+  return lines.filter(Boolean);
+}
+
+/** The address lines the fields print, in `locale`. */
+export function addressFromFields(settings: Settings, locale: string): string {
+  return addressLines(
+    {
+      address_line1: field(settings, "company_street"),
+      postal_code: field(settings, "company_postal_code"),
+      city: field(settings, "company_city"),
+      state: field(settings, "company_state"),
+      country: field(settings, "company_country"),
+    },
+    locale,
+  ).join("\n");
 }
 
 /** The bank lines the fields print; `holderLabel` names the account holder. */

@@ -4,6 +4,7 @@ import type { CustomerDetails } from "@/components/invoice-form/types";
 import { CustomerCombobox, type CustomerOption } from "@/components/shared/CustomerCombobox";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
+import { addressLines } from "@/lib/company-details";
 
 interface CustomerStepProps {
   step: number;
@@ -51,17 +52,11 @@ export function CustomerStep({
   chips,
   children,
 }: CustomerStepProps) {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
   const titleId = useId();
   const showSummary = !!customerId && !changing;
   const name = customer?.name ?? customers.find((c) => c.id === customerId)?.name ?? "";
-  const address = [
-    customer?.address_line1,
-    [customer?.postal_code, customer?.city].filter(Boolean).join(" "),
-    customer?.country,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const address = customer ? addressLines(customer, language).join(", ") : "";
 
   return (
     <StepCard

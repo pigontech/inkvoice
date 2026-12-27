@@ -18,6 +18,7 @@ import { useCan } from "@/hooks/use-can";
 import { useCustomFields } from "@/hooks/use-custom-fields";
 import { usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
+import { addressLines } from "@/lib/company-details";
 import { parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { listPath } from "@/lib/list-address";
@@ -37,7 +38,7 @@ export default function CustomerPage() {
 }
 
 function CustomerView() {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
   const plural = usePlural();
   const canEdit = useCan()("customers", "update");
   const customFields = useCustomFields();
@@ -98,13 +99,7 @@ function CustomerView() {
 
   if (!customer) return <RecordPending error={loadError} />;
 
-  const addressParts = [
-    customer.address_line1,
-    customer.address_line2,
-    [customer.postal_code, customer.city].filter(Boolean).join(" "),
-    customer.state,
-    customer.country,
-  ].filter(Boolean);
+  const addressParts = addressLines(customer, language);
 
   // The main address first.
   const emails = [customer.email, ...(parseAddressList(customer.extra_emails ?? "") ?? [])].filter(
