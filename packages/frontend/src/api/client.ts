@@ -924,7 +924,9 @@ export const api = {
   pauseRecurringExpense: (id: string) =>
     request(`/recurring-expenses/${id}/pause`, { method: "POST" }),
   resumeRecurringExpense: (id: string) =>
-    request(`/recurring-expenses/${id}/resume`, { method: "POST" }),
+    request<{ success: boolean; data: RecurringExpense }>(`/recurring-expenses/${id}/resume`, {
+      method: "POST",
+    }),
   deleteRecurringExpense: (id: string) =>
     request(`/recurring-expenses/${id}`, { method: "DELETE" }),
   /** Attaches the receipt file (a photo or a PDF) to an expense, replacing the one it had. */
@@ -1261,7 +1263,10 @@ export const api = {
     }),
   deleteRecurring: (id: string) => request(`/recurring-invoices/${id}`, { method: "DELETE" }),
   pauseRecurring: (id: string) => request(`/recurring-invoices/${id}/pause`, { method: "POST" }),
-  resumeRecurring: (id: string) => request(`/recurring-invoices/${id}/resume`, { method: "POST" }),
+  resumeRecurring: (id: string) =>
+    request<{ success: boolean; data: { status: string } }>(`/recurring-invoices/${id}/resume`, {
+      method: "POST",
+    }),
   generateRecurringNow: (id: string) =>
     request<{ success: boolean; data: { invoice_id: string } }>(
       `/recurring-invoices/${id}/generate-now`,

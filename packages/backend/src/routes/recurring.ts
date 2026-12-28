@@ -54,15 +54,20 @@ recurring.delete("/:id", requirePermission("invoices", "delete"), (c) => {
 });
 
 recurring.post("/:id/pause", requirePermission("invoices", "update"), (c) => {
-  const ok = recurringService.pauseRecurring(c.req.param("id"));
-  if (!ok) return c.json({ success: false, error: "Cannot pause" }, 400);
-  return c.json({ success: true });
+  const id = c.req.param("id");
+  if (!recurringService.pauseRecurring(id)) {
+    return c.json({ success: false, error: "Cannot pause" }, 400);
+  }
+  return c.json({ success: true, data: recurringService.getRecurring(id) });
 });
 
 recurring.post("/:id/resume", requirePermission("invoices", "update"), (c) => {
-  const ok = recurringService.resumeRecurring(c.req.param("id"));
-  if (!ok) return c.json({ success: false, error: "Cannot resume" }, 400);
-  return c.json({ success: true });
+  const id = c.req.param("id");
+  if (!recurringService.resumeRecurring(id)) {
+    return c.json({ success: false, error: "Cannot resume" }, 400);
+  }
+  // With the schedule, so the caller sees whether it runs again or its end date has passed.
+  return c.json({ success: true, data: recurringService.getRecurring(id) });
 });
 
 recurring.post("/:id/generate-now", requirePermission("invoices", "create"), async (c) => {
