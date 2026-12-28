@@ -132,9 +132,14 @@ export async function updateUser(
   // Before anything is saved, a new password included.
   if (data.username) refuseTakenUsername(data.username, id);
 
+  // As in createUser, a role on its own says whether the account is an owner's.
+  // Else a former owner would keep the rights that Users no longer shows.
+  const roleFlag = data.role === undefined ? existing.is_admin : data.role === "Owner" ? 1 : 0;
+  const isAdmin = data.is_admin ?? roleFlag;
+
   // deleteUser already keeps the last admin; demoting or deactivating that
   // account would lock everyone out of Users and Settings just the same.
-  const staysAdmin = (data.is_admin ?? existing.is_admin) === 1;
+  const staysAdmin = isAdmin === 1;
   const staysActive = (data.is_active ?? existing.is_active) === 1;
   if (existing.is_admin === 1 && existing.is_active === 1 && !(staysAdmin && staysActive)) {
     const others = db
@@ -168,7 +173,7 @@ export async function updateUser(
         data.username ?? existing.username,
         data.email ?? existing.email,
         data.display_name ?? existing.display_name,
-        data.is_admin ?? existing.is_admin,
+        isAdmin,
         data.is_active ?? existing.is_active,
         newRole,
         id,
@@ -181,7 +186,7 @@ export async function updateUser(
         data.username ?? existing.username,
         data.email ?? existing.email,
         data.display_name ?? existing.display_name,
-        data.is_admin ?? existing.is_admin,
+        isAdmin,
         data.is_active ?? existing.is_active,
         id,
       ],

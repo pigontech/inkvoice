@@ -155,6 +155,49 @@ describe("owners stay with owners", () => {
     });
   });
 
+  test("is_admin and is_active are 0 or 1, and nothing in between", async () => {
+    const accounts = () =>
+      getDb().query("SELECT id, role, is_admin, is_active FROM users ORDER BY id").all();
+    const before = accounts();
+
+    for (const is_admin of [0.5, 0.0001, 1]) {
+      const refused = is_admin === 1 ? 403 : 400;
+      for (const id of ["admin-1", "accountant-1"]) {
+        expect((await call(token.admin, "PUT", `/users/${id}`, { is_admin })).status).toBe(refused);
+      }
+      const added = await call(token.admin, "POST", "/users", {
+        username: "boss",
+        password: "boss-password-1234",
+        role: "Viewer",
+        is_admin,
+      });
+      expect(added.status).toBe(refused);
+    }
+    // Not from an owner either: the number would mean something else to every reader.
+    for (const body of [{ is_admin: 0.5 }, { is_active: 0.5 }]) {
+      expect((await call(token.owner, "PUT", "/users/accountant-1", body)).status).toBe(400);
+      expect((await call(token.admin, "PUT", "/users/accountant-1", body)).status).toBe(400);
+    }
+
+    expect(accounts()).toEqual(before);
+    // The owner's account and the backup stay out of reach.
+    await expectOwnerOnly(
+      await call(token.admin, "PUT", `/users/${ownerId}`, { password: "taken-over-password" }),
+    );
+    expect((await call(token.admin, "GET", "/export/backup")).status).toBe(403);
+  });
+
+  test("an account with a number in between counts as an owner's", async () => {
+    getDb().run("UPDATE users SET is_admin = 0.5 WHERE id = 'accountant-1'");
+    try {
+      await expectOwnerOnly(
+        await call(token.admin, "PUT", "/users/accountant-1", { display_name: "X" }),
+      );
+    } finally {
+      getDb().run("UPDATE users SET is_admin = 0 WHERE id = 'accountant-1'");
+    }
+  });
+
   test("an Admin can't change, sign out or remove an owner", async () => {
     await expectOwnerOnly(
       await call(token.admin, "PUT", `/users/${ownerId}`, { display_name: "X" }),
@@ -206,6 +249,43 @@ describe("owners stay with owners", () => {
       is_admin: 1,
     });
     expect(res.status).toBe(201);
+  });
+
+  test("a role on its own takes the owner's rights along", async () => {
+    const created = await call(token.owner, "POST", "/users", {
+      username: "second",
+      password: "second-owner-password",
+      role: "Owner",
+    });
+    const { id } = ((await created.json()) as { data: { id: string } }).data;
+    const second = await signToken({ sub: id, username: "second", is_admin: true });
+    expect((await call(second, "GET", "/export/backup")).status).toBe(200);
+
+    expect((await call(token.owner, "PUT", `/users/${id}`, { role: "Viewer" })).status).toBe(200);
+    expect(getDb().query("SELECT role, is_admin FROM users WHERE id = ?").get(id)).toEqual({
+      role: "Viewer",
+      is_admin: 0,
+    });
+    expect((await call(second, "GET", "/export/backup")).status).toBe(403);
+    expect((await call(second, "GET", "/users")).status).toBe(403);
+
+    // And back, as adding somebody with the role does.
+    expect((await call(token.owner, "PUT", `/users/${id}`, { role: "Owner" })).status).toBe(200);
+    expect((await call(second, "GET", "/export/backup")).status).toBe(200);
+    // Without a role in the body the account stays what it is.
+    await call(token.owner, "PUT", `/users/${id}`, { display_name: "Second" });
+    expect((await call(second, "GET", "/export/backup")).status).toBe(200);
+    expect((await call(token.owner, "DELETE", `/users/${id}`)).status).toBe(200);
+  });
+
+  test("a role on its own can't demote the last owner", async () => {
+    getDb().run("UPDATE users SET is_active = 0 WHERE is_admin = 1 AND id != ?", [ownerId]);
+    const res = await call(token.owner, "PUT", `/users/${ownerId}`, { role: "Viewer" });
+    expect(res.status).toBe(400);
+    expect(getDb().query("SELECT role, is_admin FROM users WHERE id = ?").get(ownerId)).toEqual({
+      role: "Owner",
+      is_admin: 1,
+    });
   });
 });
 
