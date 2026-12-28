@@ -78,7 +78,7 @@ docker run -d \
 |---|---|
 | `latest` | The newest release. It moves with every new version |
 | `0.9` | The newest release of 0.9, so fixes but no new features |
-| `0.9.0` | Exactly this release |
+| `0.9.1` | Exactly this release |
 | `edge` | The current state of `main`, before it is released. Only for trying things out |
 
 Up to version 0.7.1, `latest` was the state of `main`, as `edge` is now.
