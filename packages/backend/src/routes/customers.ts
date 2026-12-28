@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { requireApiScope } from "../middleware/api-token-scope";
 import { hasPermission, requirePermission } from "../middleware/auth";
+import { mayHavePortalLink } from "../middleware/public-links";
 import { logActivity } from "../services/activity.service";
 import { readCsvUpload } from "../services/csv-reader";
 import { fieldColumn, importableFields, withFieldColumns } from "../services/custom-field-csv";
@@ -105,6 +107,7 @@ customers.get("/:id", requirePermission("customers", "read"), (c) => {
   if (!customer) {
     return c.json({ success: false, error: "Customer not found" }, 404);
   }
+  if (!mayHavePortalLink(c)) customer.portal_token = null;
   return c.json({ success: true, data: customer });
 });
 
@@ -451,46 +454,54 @@ customers.delete(
 
 // --- Client portal access management ---
 
-customers.post("/:id/portal", requirePermission("customers", "update"), async (c) => {
-  const id = c.req.param("id");
-  const customer = customerService.getCustomer(id);
-  if (!customer) return c.json({ success: false, error: "Customer not found" }, 404);
+// Answers with the link, so it asks for all that mayHavePortalLink() does.
+customers.post(
+  "/:id/portal",
+  requirePermission("customers", "update"),
+  requirePermission("invoices", "update"),
+  requireApiScope("invoices", "write"),
+  requireApiScope("quotes", "write"),
+  async (c) => {
+    const id = c.req.param("id");
+    const customer = customerService.getCustomer(id);
+    if (!customer) return c.json({ success: false, error: "Customer not found" }, 404);
 
-  const result = customerService.enableCustomerPortal(id);
-  if (!result) return c.json({ success: false, error: "Customer not found" }, 404);
+    const result = customerService.enableCustomerPortal(id);
+    if (!result) return c.json({ success: false, error: "Customer not found" }, 404);
 
-  // Best-effort welcome email — don't fail the toggle if SMTP isn't configured.
-  let emailStatus: "sent" | "skipped" | "failed" = "skipped";
-  try {
-    const { isEmailConfigured, sendEmail } = await import("../services/email.service");
-    if ((await isEmailConfigured()) && customer.email) {
-      const { portalWelcomeEmail } = await import("../services/email-templates");
-      const { getSetting } = await import("../services/settings.service");
-      // The link carries the portal credential, so its host comes from the
-      // configured public address, never from the request alone.
-      const baseUrl = publicOrigin(c);
-      if (!baseUrl) throw new Error("public address unknown");
-      const portalUrl = `${baseUrl}/portal/${result.token}`;
-      const tpl = portalWelcomeEmail({
-        company_name: getSetting("company_name") || "Inkvoice",
-        customer_name: customer.name,
-        portal_url: portalUrl,
-        locale: customer.language || getSetting("locale"),
-      });
-      const sent = await sendEmail({
-        to: customer.email,
-        subject: tpl.subject,
-        html: tpl.html,
-        text: tpl.text,
-      });
-      emailStatus = sent.success ? "sent" : "failed";
+    // Best-effort welcome email — don't fail the toggle if SMTP isn't configured.
+    let emailStatus: "sent" | "skipped" | "failed" = "skipped";
+    try {
+      const { isEmailConfigured, sendEmail } = await import("../services/email.service");
+      if ((await isEmailConfigured()) && customer.email) {
+        const { portalWelcomeEmail } = await import("../services/email-templates");
+        const { getSetting } = await import("../services/settings.service");
+        // The link carries the portal credential, so its host comes from the
+        // configured public address, never from the request alone.
+        const baseUrl = publicOrigin(c);
+        if (!baseUrl) throw new Error("public address unknown");
+        const portalUrl = `${baseUrl}/portal/${result.token}`;
+        const tpl = portalWelcomeEmail({
+          company_name: getSetting("company_name") || "Inkvoice",
+          customer_name: customer.name,
+          portal_url: portalUrl,
+          locale: customer.language || getSetting("locale"),
+        });
+        const sent = await sendEmail({
+          to: customer.email,
+          subject: tpl.subject,
+          html: tpl.html,
+          text: tpl.text,
+        });
+        emailStatus = sent.success ? "sent" : "failed";
+      }
+    } catch {
+      emailStatus = "failed";
     }
-  } catch {
-    emailStatus = "failed";
-  }
 
-  return c.json({ success: true, data: { token: result.token, email_status: emailStatus } });
-});
+    return c.json({ success: true, data: { token: result.token, email_status: emailStatus } });
+  },
+);
 
 customers.delete("/:id/portal", requirePermission("customers", "update"), (c) => {
   const ok = customerService.disableCustomerPortal(c.req.param("id"));

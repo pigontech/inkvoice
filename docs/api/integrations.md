@@ -81,6 +81,25 @@ token (created with no scopes) has no scope limits. Every token, scoped or
 not, can still only do what its owner's role allows: a Viewer's token is
 read-only.
 
+### Links for the customer
+
+A quote's link and the link of a customer's portal open without a sign-in, and
+whoever has one can answer quotes as the customer. So a response has them only
+for somebody who may do that in their own name:
+
+| Field | Role of the user | Scopes of a scoped token |
+|---|---|---|
+| `share_token` of a quote | may change invoices | `quotes:write` |
+| `portal_token` of a customer | may change customers and invoices | `customers:write`, `invoices:write` and `quotes:write` |
+
+Owners, Admins and Accountants may do both. For everybody else, such as a Viewer or an
+external accountant, the field is `null`. `portal_enabled` still says whether the
+portal is on. Turning it on (`POST /api/v1/customers/:id/portal`) answers with the
+link and takes the same role and scopes.
+
+An invoice's `share_token` goes to everybody who may read invoices: its page shows
+the invoice and takes a payment.
+
 ## 4. Polling for changes (`updated_since`)
 
 For "new or updated record" triggers, poll the list endpoints with an

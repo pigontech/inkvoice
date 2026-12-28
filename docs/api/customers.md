@@ -72,6 +72,9 @@ were paid or credited beyond their total and credit notes without an invoice, le
 the invoice is credited in full.
 `statement_recipients` lists the addresses a statement goes to now, worked out from
 `statement_to`.
+`portal_enabled` says whether the customer's portal is on, and `portal_token` is the end of its link
+(`/portal/<token>`), or `null` for a user or token that
+[may not have it](./integrations.md#links-for-the-customer).
 
 ## Update Customer
 
