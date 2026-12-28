@@ -75,6 +75,7 @@ export default defineConfig({
           { text: "Overview", link: "/api/" },
           { text: "Authentication", link: "/api/authentication" },
           { text: "Invoices", link: "/api/invoices" },
+          { text: "Recurring Invoices", link: "/api/recurring-invoices" },
           { text: "Quotes", link: "/api/quotes" },
           { text: "Customers", link: "/api/customers" },
           { text: "Products", link: "/api/products" },
