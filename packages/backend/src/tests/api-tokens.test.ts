@@ -277,6 +277,17 @@ describe("requests that reach a second resource need its scope too", () => {
       ok: 200,
     },
     {
+      name: "several expenses go on one invoice",
+      scope: "expenses:write",
+      missing: ["invoices:write"],
+      request: async () => [
+        "POST",
+        "/expenses/rebill",
+        { ids: [await newExpense(), await newExpense()] },
+      ],
+      ok: 200,
+    },
+    {
       name: "a customer's statement",
       scope: "customers:write",
       missing: ["invoices:read"],

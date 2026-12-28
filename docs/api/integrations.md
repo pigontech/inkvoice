@@ -92,7 +92,7 @@ that one too, and the `403` names the one it lacks:
 | `POST /api/v1/quotes/:id/convert` and `/convert-invoices` | `quotes:write` and `invoices:write` |
 | `GET /api/v1/quotes/:id/instalments` | `quotes:read` and `invoices:read` |
 | `POST /api/v1/invoices/:id/duplicate-as-quote` | `invoices:write` and `quotes:write` |
-| `POST /api/v1/expenses/:id/rebill` | `expenses:write` and `invoices:write` |
+| `POST /api/v1/expenses/:id/rebill` and `/expenses/rebill` | `expenses:write` and `invoices:write` |
 | `GET /api/v1/customers/:id/statement` and `/statement/pdf` | `customers:read` and `invoices:read` |
 | `POST /api/v1/customers/:id/statement/send` | `customers:write` and `invoices:read` |
 | `POST /api/v1/customers/:id/portal` | `customers:write`, `invoices:write` and `quotes:write` |

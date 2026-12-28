@@ -344,11 +344,12 @@ expenses.post(
 
 const rebillSchema = z.object({ ids: z.array(z.string().min(1)).min(1) });
 
-// The ticked ones at once, with the permissions one of them needs.
+// The ticked ones at once, with the permissions and the scope one of them needs.
 expenses.post(
   "/rebill",
   requirePermission("expenses", "update"),
   requirePermission("invoices", "create"),
+  requireApiScope("invoices", "write"),
   async (c) => {
     const { ids } = rebillSchema.parse(await c.req.json());
     const billed = expenseService.rebillExpenses(ids);
