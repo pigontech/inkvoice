@@ -68,6 +68,7 @@ All responses follow a consistent format:
 |---------|-----------|
 | [Authentication](/api/authentication) | `/api/v1/auth` |
 | [Invoices](/api/invoices) | `/api/v1/invoices` |
+| [Recurring invoices](/api/recurring-invoices) | `/api/v1/recurring-invoices` |
 | [Quotes](/api/quotes) | `/api/v1/quotes` |
 | [Customers](/api/customers) | `/api/v1/customers` |
 | [Products](/api/products) | `/api/v1/products` |
