@@ -268,6 +268,46 @@ describe("recurring invoice scheduler", () => {
     expect(after.status).toBe("completed");
   });
 
+  test("a schedule resumed after its end date is over and makes no invoice", async () => {
+    const start = () =>
+      createRecurring({
+        customer_id: customerId,
+        template_invoice_id: makeTemplateInvoice(),
+        frequency: "monthly",
+        next_run_date: "2027-01-15",
+        end_date: "2027-03-15",
+      }).id;
+    const resumedOn = (id: string, day: string) => {
+      pauseRecurring(id);
+      setSystemTime(new Date(`${day}T10:00:00Z`));
+      expect(resumeRecurring(id)).toBe(true);
+      return getRecurring(id)!;
+    };
+    try {
+      // On the end date there is one last invoice to make.
+      const last = start();
+      expect(resumedOn(last, "2027-03-15")).toMatchObject({
+        status: "active",
+        next_run_date: "2027-03-15",
+      });
+      expect(await generateInvoice(last)).not.toBeNull();
+      expect(getRecurring(last)).toMatchObject({ status: "completed", total_generated: 1 });
+
+      // A day later there is none, and the dates stay as they were.
+      const over = start();
+      expect(resumedOn(over, "2027-03-16")).toMatchObject({
+        status: "completed",
+        next_run_date: "2027-01-15",
+        run_day: 15,
+        total_generated: 0,
+      });
+      expect(await generateInvoice(over)).toBeNull();
+      expect(resumeRecurring(over)).toBe(false);
+    } finally {
+      setSystemTime();
+    }
+  });
+
   test("paused schedule does not generate", async () => {
     const templateId = makeTemplateInvoice();
     const schedule = createRecurring({

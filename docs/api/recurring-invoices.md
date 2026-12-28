@@ -274,8 +274,10 @@ each month from then on:
 
 To keep the old day, send the date you want as `next_run_date` in a `PUT`.
 
-`resume` does not look at the `end_date`. A schedule that is resumed after its
-end date makes one more invoice and is `completed` after that.
+A schedule that is resumed after its `end_date` is over: `resume` answers with
+`success`, sets its `status` to `completed` and leaves its dates as they were,
+and no invoice is made. Resumed on the end date itself, it makes its last
+invoice that day.
 
 `pause` only works on an active schedule and `resume` only on a paused one.
 Anything else fails with `400`, also an id that does not exist:

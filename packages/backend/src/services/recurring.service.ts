@@ -211,6 +211,9 @@ export function resumeRecurring(id: string): boolean {
       ? [today, dayOf(today)]
       : [existing.next_run_date, existing.run_day];
 
+  // Paused until after its end, it is over: one more run would be an invoice too many.
+  if (existing.end_date && nextRun > existing.end_date) return cancelRecurring(id);
+
   db.run(
     "UPDATE recurring_invoices SET status = 'active', next_run_date = ?, run_day = ?, updated_at = datetime('now') WHERE id = ?",
     [nextRun, runDay, id],
