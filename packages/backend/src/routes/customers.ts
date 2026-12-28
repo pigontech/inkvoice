@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { requireApiScope } from "../middleware/api-token-scope";
 import { hasPermission, requirePermission } from "../middleware/auth";
+import { mayHavePortalLink } from "../middleware/public-links";
 import { logActivity } from "../services/activity.service";
 import { readCsvUpload } from "../services/csv-reader";
 import { fieldColumn, importableFields, withFieldColumns } from "../services/custom-field-csv";
@@ -105,14 +107,21 @@ customers.get("/:id", requirePermission("customers", "read"), (c) => {
   if (!customer) {
     return c.json({ success: false, error: "Customer not found" }, 404);
   }
+  if (!mayHavePortalLink(c)) customer.portal_token = null;
   return c.json({ success: true, data: customer });
 });
 
 // --- Account statements ---
 
+// A statement lists the customer's invoices and payments.
+const mayReadInvoices = [
+  requirePermission("invoices", "read"),
+  requireApiScope("invoices", "read"),
+] as const;
+
 // Print-ready statement HTML for a date range (browser print → PDF), mirroring
 // the invoice `/preview` model. `from`/`to` are optional (default: year-to-date).
-customers.get("/:id/statement", requirePermission("customers", "read"), (c) => {
+customers.get("/:id/statement", requirePermission("customers", "read"), ...mayReadInvoices, (c) => {
   const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
   const html = renderStatementHtml(c.req.param("id"), from, to);
   if (!html) return c.json({ success: false, error: "Customer not found" }, 404);
@@ -121,16 +130,23 @@ customers.get("/:id/statement", requirePermission("customers", "read"), (c) => {
 });
 
 // The same statement as a PDF, printed by the PDF renderer (501 without one).
-customers.get("/:id/statement/pdf", requirePermission("customers", "read"), async (c) => {
-  const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
-  const id = c.req.param("id");
-  const data = buildStatementData(id, from, to);
-  const html = renderStatementHtml(id, from, to);
-  if (!data || !html) return c.json({ success: false, error: "Customer not found" }, 404);
-  const { documentPdfFileName, documentPdfResponse } = await import("../services/html-pdf.service");
-  const name = `${data.i18n.statement} ${data.customer.name} ${from} ${to}`;
-  return documentPdfResponse(html, documentPdfFileName(name));
-});
+customers.get(
+  "/:id/statement/pdf",
+  requirePermission("customers", "read"),
+  ...mayReadInvoices,
+  async (c) => {
+    const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
+    const id = c.req.param("id");
+    const data = buildStatementData(id, from, to);
+    const html = renderStatementHtml(id, from, to);
+    if (!data || !html) return c.json({ success: false, error: "Customer not found" }, 404);
+    const { documentPdfFileName, documentPdfResponse } = await import(
+      "../services/html-pdf.service"
+    );
+    const name = `${data.i18n.statement} ${data.customer.name} ${from} ${to}`;
+    return documentPdfResponse(html, documentPdfFileName(name));
+  },
+);
 
 const statementSendSchema = z.object({
   from: z.string().optional(),
@@ -141,18 +157,23 @@ const statementSendSchema = z.object({
 });
 
 // Email the statement to the customer, with the PDF when there is a renderer.
-customers.post("/:id/statement/send", requirePermission("customers", "publish"), async (c) => {
-  const parsed = statementSendSchema.parse(await c.req.json().catch(() => ({})));
-  const result = await sendStatement(c.req.param("id"), {
-    ...statementRange(parsed.from, parsed.to),
-    toEmail: parsed.to_email?.trim(),
-    subject: parsed.subject,
-    message: parsed.message,
-    user: { id: c.get("userId"), name: c.get("user")?.username },
-  });
-  if (!result.success) return c.json({ success: false, error: result.error }, result.status);
-  return c.json({ success: true, data: { message: "Statement sent" } });
-});
+customers.post(
+  "/:id/statement/send",
+  requirePermission("customers", "publish"),
+  ...mayReadInvoices,
+  async (c) => {
+    const parsed = statementSendSchema.parse(await c.req.json().catch(() => ({})));
+    const result = await sendStatement(c.req.param("id"), {
+      ...statementRange(parsed.from, parsed.to),
+      toEmail: parsed.to_email?.trim(),
+      subject: parsed.subject,
+      message: parsed.message,
+      user: { id: c.get("userId"), name: c.get("user")?.username },
+    });
+    if (!result.success) return c.json({ success: false, error: result.error }, result.status);
+    return c.json({ success: true, data: { message: "Statement sent" } });
+  },
+);
 
 // The statements emailed to the customer, by hand or by the schedule.
 customers.get("/:id/statements", requirePermission("customers", "read"), (c) => {
@@ -451,46 +472,54 @@ customers.delete(
 
 // --- Client portal access management ---
 
-customers.post("/:id/portal", requirePermission("customers", "update"), async (c) => {
-  const id = c.req.param("id");
-  const customer = customerService.getCustomer(id);
-  if (!customer) return c.json({ success: false, error: "Customer not found" }, 404);
+// Answers with the link, so it asks for all that mayHavePortalLink() does.
+customers.post(
+  "/:id/portal",
+  requirePermission("customers", "update"),
+  requirePermission("invoices", "update"),
+  requireApiScope("invoices", "write"),
+  requireApiScope("quotes", "write"),
+  async (c) => {
+    const id = c.req.param("id");
+    const customer = customerService.getCustomer(id);
+    if (!customer) return c.json({ success: false, error: "Customer not found" }, 404);
 
-  const result = customerService.enableCustomerPortal(id);
-  if (!result) return c.json({ success: false, error: "Customer not found" }, 404);
+    const result = customerService.enableCustomerPortal(id);
+    if (!result) return c.json({ success: false, error: "Customer not found" }, 404);
 
-  // Best-effort welcome email — don't fail the toggle if SMTP isn't configured.
-  let emailStatus: "sent" | "skipped" | "failed" = "skipped";
-  try {
-    const { isEmailConfigured, sendEmail } = await import("../services/email.service");
-    if ((await isEmailConfigured()) && customer.email) {
-      const { portalWelcomeEmail } = await import("../services/email-templates");
-      const { getSetting } = await import("../services/settings.service");
-      // The link carries the portal credential, so its host comes from the
-      // configured public address, never from the request alone.
-      const baseUrl = publicOrigin(c);
-      if (!baseUrl) throw new Error("public address unknown");
-      const portalUrl = `${baseUrl}/portal/${result.token}`;
-      const tpl = portalWelcomeEmail({
-        company_name: getSetting("company_name") || "Inkvoice",
-        customer_name: customer.name,
-        portal_url: portalUrl,
-        locale: customer.language || getSetting("locale"),
-      });
-      const sent = await sendEmail({
-        to: customer.email,
-        subject: tpl.subject,
-        html: tpl.html,
-        text: tpl.text,
-      });
-      emailStatus = sent.success ? "sent" : "failed";
+    // Best-effort welcome email — don't fail the toggle if SMTP isn't configured.
+    let emailStatus: "sent" | "skipped" | "failed" = "skipped";
+    try {
+      const { isEmailConfigured, sendEmail } = await import("../services/email.service");
+      if ((await isEmailConfigured()) && customer.email) {
+        const { portalWelcomeEmail } = await import("../services/email-templates");
+        const { getSetting } = await import("../services/settings.service");
+        // The link carries the portal credential, so its host comes from the
+        // configured public address, never from the request alone.
+        const baseUrl = publicOrigin(c);
+        if (!baseUrl) throw new Error("public address unknown");
+        const portalUrl = `${baseUrl}/portal/${result.token}`;
+        const tpl = portalWelcomeEmail({
+          company_name: getSetting("company_name") || "Inkvoice",
+          customer_name: customer.name,
+          portal_url: portalUrl,
+          locale: customer.language || getSetting("locale"),
+        });
+        const sent = await sendEmail({
+          to: customer.email,
+          subject: tpl.subject,
+          html: tpl.html,
+          text: tpl.text,
+        });
+        emailStatus = sent.success ? "sent" : "failed";
+      }
+    } catch {
+      emailStatus = "failed";
     }
-  } catch {
-    emailStatus = "failed";
-  }
 
-  return c.json({ success: true, data: { token: result.token, email_status: emailStatus } });
-});
+    return c.json({ success: true, data: { token: result.token, email_status: emailStatus } });
+  },
+);
 
 customers.delete("/:id/portal", requirePermission("customers", "update"), (c) => {
   const ok = customerService.disableCustomerPortal(c.req.param("id"));

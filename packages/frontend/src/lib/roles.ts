@@ -12,11 +12,13 @@ const KEY: Record<Role, string> = {
 
 type Translate = (key: string) => string;
 
-/** A user's role: the stored one, or what an account from before roles counts as. */
+/** A user's role. The server gives an owner's rights to every account with
+ *  is_admin, whatever role is stored with it, so such an account shows as an
+ *  Owner: else Users would hide who owns the workspace. */
 export function userRole(
   user: { role?: string | null; is_admin?: unknown } | null | undefined,
 ): string {
-  return user?.role || (user?.is_admin ? "Owner" : "Viewer");
+  return user?.is_admin ? "Owner" : user?.role || "Viewer";
 }
 
 /** Whether the user owns the workspace. Owners alone see the activity log,

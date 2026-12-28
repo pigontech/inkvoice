@@ -2168,6 +2168,32 @@ export const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 78,
+    name: "user_switches_zero_or_one",
+    up: (db) => {
+      // is_admin and is_active took any number from 0 to 1. Signing in counted
+      // every is_admin but 0 as an owner, whatever the role said, and let nobody
+      // in whose is_active was not 1.
+      const accounts = db
+        .query(
+          `SELECT id, role, is_admin, is_active FROM users
+           WHERE is_admin NOT IN (0, 1) OR is_active NOT IN (0, 1)`,
+        )
+        .all();
+      if (accounts.length === 0) return;
+      // The rows no longer tell once they are changed, so the log keeps what
+      // they were. Without names: a log is read by more people than Users is.
+      logger.warn(
+        { accounts },
+        "Some accounts had a value other than 0 or 1 in is_admin or is_active. Whoever had one in is_admin had an owner's rights. Their role decides now, and an account with one in is_active is switched off",
+      );
+      db.exec(`
+        UPDATE users SET is_admin = (role IS 'Owner') WHERE is_admin NOT IN (0, 1);
+        UPDATE users SET is_active = 0 WHERE is_active NOT IN (0, 1);
+      `);
+    },
+  },
 ];
 
 export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -363,8 +363,62 @@ describe("schema migration runner", () => {
     ]);
   });
 
+  test("version 78 leaves only 0 and 1 in is_admin and is_active, and logs what was there", () => {
+    const old = schemaAtVersion(77);
+    old.exec(`
+      INSERT INTO users (id, username, email, password_hash, role, is_admin, is_active) VALUES
+        ('owner', 'olivia', 'olivia@example.com', 'x', 'Owner', 1, 1),
+        ('half-owner', 'omar', 'omar@example.com', 'x', 'Owner', 0.5, 1),
+        ('admin', 'ada', 'ada@example.com', 'x', 'Admin', 0.0001, 1),
+        ('no-role', 'nora', 'nora@example.com', 'x', NULL, 0.5, 1),
+        ('half-active', 'hal', 'hal@example.com', 'x', 'Viewer', 0, 0.5),
+        ('off', 'otto', 'otto@example.com', 'x', 'Viewer', 0, 0);
+      CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+        applied_at TEXT NOT NULL DEFAULT (datetime('now')));
+      INSERT INTO schema_migrations (version, name) VALUES (77, 'x');
+    `);
+    const warn = spyOn(logger, "warn").mockImplementation(() => {});
+    try {
+      runWith(old, () => runMigrations());
+      expect(warn).toHaveBeenCalledTimes(1);
+      const [{ accounts }] = warn.mock.calls[0] as unknown as [
+        { accounts: Record<string, unknown>[] },
+      ];
+      expect(accounts.sort((a, b) => String(a.id).localeCompare(String(b.id)))).toEqual([
+        { id: "admin", role: "Admin", is_admin: 0.0001, is_active: 1 },
+        { id: "half-active", role: "Viewer", is_admin: 0, is_active: 0.5 },
+        { id: "half-owner", role: "Owner", is_admin: 0.5, is_active: 1 },
+        { id: "no-role", role: null, is_admin: 0.5, is_active: 1 },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/ada|omar|nora|hal@|example\.com/);
+    } finally {
+      warn.mockRestore();
+    }
+    expect(old.query("SELECT id, is_admin, is_active FROM users ORDER BY id").values()).toEqual([
+      ["admin", 0, 1],
+      ["half-active", 0, 0],
+      ["half-owner", 1, 1],
+      ["no-role", 0, 1],
+      ["off", 0, 0],
+      ["owner", 1, 1],
+    ]);
+  });
+
+  test("version 78 says nothing when there is nothing to change", () => {
+    const old = schemaAtVersion(77);
+    old.exec(`INSERT INTO users (id, username, password_hash, role, is_admin, is_active)
+      VALUES ('owner', 'olivia', 'x', 'Owner', 1, 1), ('off', 'otto', 'x', 'Viewer', 0, 0)`);
+    const warn = spyOn(logger, "warn").mockImplementation(() => {});
+    try {
+      MIGRATIONS.find((m) => m.version === 78)!.up(old);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   test("migrations reach the latest version", () => {
-    expect(LATEST_MIGRATION_VERSION).toBe(77);
+    expect(LATEST_MIGRATION_VERSION).toBe(78);
   });
 
   test("webhooks from before version 65 get a secret, and their deliveries are over", () => {

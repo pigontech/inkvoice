@@ -107,19 +107,29 @@ export async function apiTokenScopeMiddleware(c: Context, next: Next) {
   return next();
 }
 
+/** Whether the request's API token has this scope. True for a person who is
+ *  signed in and for a full-access token, which have no scopes to lack. */
+export function scopeAllows(
+  c: Context,
+  resource: ApiScopeResource,
+  action: ApiScopeAction,
+): boolean {
+  const apiToken = c.get("apiToken");
+  return !apiToken || apiToken.scopes.length === 0 || grants(apiToken.scopes, resource, action);
+}
+
 /**
- * Route guard for a plugin route that reaches into a core resource, such as
- * billing tracked time into an invoice. The path only proves the plugin scope,
- * so the route names the core scope it needs on top. Like the middleware
- * above, it only acts on scoped API tokens.
+ * Route guard for a route that reaches into a second resource, such as making
+ * an invoice of a quote, or of the time a plugin tracked. The path only proves
+ * the scope of the first one, so the route names what it needs on top. Like the
+ * middleware above, it only acts on scoped API tokens.
  */
 export function requireApiScope(
   resource: ApiScopeResource,
   action: ApiScopeAction,
 ): MiddlewareHandler {
   return async (c, next) => {
-    const apiToken = c.get("apiToken");
-    if (apiToken && apiToken.scopes.length > 0 && !grants(apiToken.scopes, resource, action)) {
+    if (!scopeAllows(c, resource, action)) {
       return c.json(
         { success: false, error: `API token is missing the '${resource}:${action}' scope` },
         403,

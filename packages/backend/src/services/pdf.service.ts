@@ -815,8 +815,15 @@ export function renderInvoiceHtml(
   return renderDocument(template.html_content, context);
 }
 
-/** With `optionIds`, as it is with these options, which nobody has accepted yet. */
-export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
+/**
+ * With `optionIds`, as it is with these options, which nobody has accepted yet.
+ * With `withoutLink`, for a reader who may not have the quote's public link.
+ */
+export function buildQuoteContext(
+  quoteId: string,
+  optionIds?: string[],
+  { withoutLink = false }: { withoutLink?: boolean } = {},
+) {
   const stored = getQuote(quoteId);
   if (!stored) return null;
   const quote = optionIds ? withOptions(stored, optionIds) : stored;
@@ -901,7 +908,7 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
       ...(invoiced && { bank_details: "" }),
     },
     watermark: buildWatermarkContext(settings, quote.status),
-    qr: buildQrContext(settings, quote.share_token, "quote"),
+    qr: withoutLink ? null : buildQrContext(settings, quote.share_token, "quote"),
     // Once there is an invoice, that one asks for the money.
     ...(isProforma && {
       // For proformaInOwnTemplate().
@@ -969,9 +976,13 @@ export function buildQuoteContext(quoteId: string, optionIds?: string[]) {
   };
 }
 
-export function renderQuoteHtml(quoteId: string, optionIds?: string[]): string | null {
+export function renderQuoteHtml(
+  quoteId: string,
+  optionIds?: string[],
+  options?: { withoutLink?: boolean },
+): string | null {
   const quote = getQuote(quoteId);
-  const context = buildQuoteContext(quoteId, optionIds);
+  const context = buildQuoteContext(quoteId, optionIds, options);
   const template = quote && templateFor(quote);
   if (!context || !template) return null;
   const html = template.html_content;

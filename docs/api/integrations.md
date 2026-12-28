@@ -82,6 +82,42 @@ token (created with no scopes) has no scope limits. Every token, scoped or
 not, can still only do what its owner's role allows: a Viewer's token is
 read-only.
 
+### Requests that take a second scope
+
+A few requests read or write a second resource. A scoped token needs the scope for
+that one too, and the `403` names the one it lacks:
+
+| Request | Scopes |
+|---|---|
+| `POST /api/v1/quotes/:id/convert` and `/convert-invoices` | `quotes:write` and `invoices:write` |
+| `GET /api/v1/quotes/:id/instalments` | `quotes:read` and `invoices:read` |
+| `POST /api/v1/invoices/:id/duplicate-as-quote` | `invoices:write` and `quotes:write` |
+| `POST /api/v1/expenses/:id/rebill` | `expenses:write` and `invoices:write` |
+| `GET /api/v1/customers/:id/statement` and `/statement/pdf` | `customers:read` and `invoices:read` |
+| `POST /api/v1/customers/:id/statement/send` | `customers:write` and `invoices:read` |
+| `POST /api/v1/customers/:id/portal` | `customers:write`, `invoices:write` and `quotes:write` |
+| `POST /api/v1/invoices/import` | `invoices:write` and `customers:write` |
+| `POST /api/v1/invoices/import/backup` and `/import/backup/preview` | `write` on all five resources |
+
+### Links for the customer
+
+A quote's link and the link of a customer's portal open without a sign-in, and
+whoever has one can answer quotes as the customer. So a response has them only
+for somebody who may do that in their own name:
+
+| Field | Role of the user | Scopes of a scoped token |
+|---|---|---|
+| `share_token` of a quote | may change invoices | `quotes:write` |
+| `portal_token` of a customer | may change customers and invoices | `customers:write`, `invoices:write` and `quotes:write` |
+
+Owners, Admins and Accountants may do both. For everybody else, such as a Viewer or an
+external accountant, the field is `null`. `portal_enabled` still says whether the
+portal is on. Turning it on (`POST /api/v1/customers/:id/portal`) answers with the
+link and takes the same role and scopes.
+
+An invoice's `share_token` goes to everybody who may read invoices: its page shows
+the invoice and takes a payment.
+
 ## 4. Polling for changes (`updated_since`)
 
 For "new or updated record" triggers, poll the list endpoints with an

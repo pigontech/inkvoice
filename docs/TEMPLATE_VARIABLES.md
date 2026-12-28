@@ -398,7 +398,7 @@ Only present when `Watermark enabled` is on **and** an image is uploaded.
 
 ### QR code
 
-Only present when `pdf_qr_code_enabled` is on, the document is published (has a share token), and a `public_url` is configured.
+Only present when `pdf_qr_code_enabled` is on, the document is published (has a share token), and a `public_url` is configured. A quote that a Viewer or an external accountant opens in the app or downloads has none, because the code is the link to accept it with. The copy the customer gets has it.
 
 ```mustache
 {{#qr}}

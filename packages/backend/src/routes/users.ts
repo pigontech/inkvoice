@@ -74,12 +74,15 @@ function isOwnerAccount(id: string | undefined): boolean {
   const user = id
     ? (userService.getUser(id) as { is_admin?: number; role?: string | null } | null)
     : null;
-  return !!user && (user.is_admin === 1 || user.role === "Owner");
+  return !!user && (!!user.is_admin || user.role === "Owner");
 }
 
-/** Whether these fields would make the account an owner's. */
+/**
+ * Whether these fields would make the account an owner's. Signing in takes any
+ * is_admin but 0 for an owner, so this does too.
+ */
 function makesOwner(data: { is_admin?: number; role?: string }): boolean {
-  return data.is_admin === 1 || data.role === "Owner";
+  return !!data.is_admin || data.role === "Owner";
 }
 
 users.get("/", (c) => {
@@ -97,6 +100,9 @@ users.get("/:id", (c) => {
 
 const ROLE_ENUM = z.enum(["Owner", "Admin", "Accountant", "Viewer", "ExternalAccountant"]);
 
+/** A switch as the database keeps it: 0 or 1, and no number in between. */
+const switchSchema = z.union([z.literal(0), z.literal(1)]);
+
 const createUserSchema = z
   .object({
     username: z.string().min(1).max(50),
@@ -105,7 +111,7 @@ const createUserSchema = z
     password: z.string().min(12, "Password must be at least 12 characters").optional(),
     /** Email the user a link to choose their own password instead. */
     invite: z.boolean().optional(),
-    is_admin: z.number().min(0).max(1).optional(),
+    is_admin: switchSchema.optional(),
     role: ROLE_ENUM.optional(),
   })
   .superRefine((data, ctx) => {
@@ -217,8 +223,8 @@ const updateUserSchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
   display_name: z.string().max(100).optional().or(z.literal("")),
   password: z.string().min(12, "Password must be at least 12 characters").optional(),
-  is_admin: z.number().min(0).max(1).optional(),
-  is_active: z.number().min(0).max(1).optional(),
+  is_admin: switchSchema.optional(),
+  is_active: switchSchema.optional(),
   role: ROLE_ENUM.optional(),
 });
 

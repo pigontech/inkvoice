@@ -163,6 +163,11 @@ GET /api/v1/quotes/:id
 `null` for a quote that never went out, and `sent_to` also for one that was marked
 as sent without an email. The public quote has no `sent_to`.
 
+`share_token` is the end of a published quote's link (`/public/quote/<token>`). Here and in the
+list it is `null` for a user or token that
+[may not have it](./integrations.md#links-for-the-customer), and the quote's preview and PDF then have no
+QR code.
+
 ## Update Quote
 
 ```
@@ -355,6 +360,7 @@ Creates a new draft invoice from the accepted quote, with the chosen ones of its
 quote's tax-inclusive pricing, service date, tags and notes. A quote without notes
 gives it the default notes from Settings. It gets the default payment terms from
 Settings and, for **Net** terms and **Due on receipt**, the due date they give.
+A scoped token needs [`invoices:write`](./integrations.md#requests-that-take-a-second-scope) for it too.
 
 ## Next Quote Number
 
