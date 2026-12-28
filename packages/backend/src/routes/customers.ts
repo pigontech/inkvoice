@@ -113,9 +113,15 @@ customers.get("/:id", requirePermission("customers", "read"), (c) => {
 
 // --- Account statements ---
 
+// A statement lists the customer's invoices and payments.
+const mayReadInvoices = [
+  requirePermission("invoices", "read"),
+  requireApiScope("invoices", "read"),
+] as const;
+
 // Print-ready statement HTML for a date range (browser print → PDF), mirroring
 // the invoice `/preview` model. `from`/`to` are optional (default: year-to-date).
-customers.get("/:id/statement", requirePermission("customers", "read"), (c) => {
+customers.get("/:id/statement", requirePermission("customers", "read"), ...mayReadInvoices, (c) => {
   const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
   const html = renderStatementHtml(c.req.param("id"), from, to);
   if (!html) return c.json({ success: false, error: "Customer not found" }, 404);
@@ -124,16 +130,23 @@ customers.get("/:id/statement", requirePermission("customers", "read"), (c) => {
 });
 
 // The same statement as a PDF, printed by the PDF renderer (501 without one).
-customers.get("/:id/statement/pdf", requirePermission("customers", "read"), async (c) => {
-  const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
-  const id = c.req.param("id");
-  const data = buildStatementData(id, from, to);
-  const html = renderStatementHtml(id, from, to);
-  if (!data || !html) return c.json({ success: false, error: "Customer not found" }, 404);
-  const { documentPdfFileName, documentPdfResponse } = await import("../services/html-pdf.service");
-  const name = `${data.i18n.statement} ${data.customer.name} ${from} ${to}`;
-  return documentPdfResponse(html, documentPdfFileName(name));
-});
+customers.get(
+  "/:id/statement/pdf",
+  requirePermission("customers", "read"),
+  ...mayReadInvoices,
+  async (c) => {
+    const { from, to } = statementRange(c.req.query("from"), c.req.query("to"));
+    const id = c.req.param("id");
+    const data = buildStatementData(id, from, to);
+    const html = renderStatementHtml(id, from, to);
+    if (!data || !html) return c.json({ success: false, error: "Customer not found" }, 404);
+    const { documentPdfFileName, documentPdfResponse } = await import(
+      "../services/html-pdf.service"
+    );
+    const name = `${data.i18n.statement} ${data.customer.name} ${from} ${to}`;
+    return documentPdfResponse(html, documentPdfFileName(name));
+  },
+);
 
 const statementSendSchema = z.object({
   from: z.string().optional(),
@@ -144,18 +157,23 @@ const statementSendSchema = z.object({
 });
 
 // Email the statement to the customer, with the PDF when there is a renderer.
-customers.post("/:id/statement/send", requirePermission("customers", "publish"), async (c) => {
-  const parsed = statementSendSchema.parse(await c.req.json().catch(() => ({})));
-  const result = await sendStatement(c.req.param("id"), {
-    ...statementRange(parsed.from, parsed.to),
-    toEmail: parsed.to_email?.trim(),
-    subject: parsed.subject,
-    message: parsed.message,
-    user: { id: c.get("userId"), name: c.get("user")?.username },
-  });
-  if (!result.success) return c.json({ success: false, error: result.error }, result.status);
-  return c.json({ success: true, data: { message: "Statement sent" } });
-});
+customers.post(
+  "/:id/statement/send",
+  requirePermission("customers", "publish"),
+  ...mayReadInvoices,
+  async (c) => {
+    const parsed = statementSendSchema.parse(await c.req.json().catch(() => ({})));
+    const result = await sendStatement(c.req.param("id"), {
+      ...statementRange(parsed.from, parsed.to),
+      toEmail: parsed.to_email?.trim(),
+      subject: parsed.subject,
+      message: parsed.message,
+      user: { id: c.get("userId"), name: c.get("user")?.username },
+    });
+    if (!result.success) return c.json({ success: false, error: result.error }, result.status);
+    return c.json({ success: true, data: { message: "Statement sent" } });
+  },
+);
 
 // The statements emailed to the customer, by hand or by the schedule.
 customers.get("/:id/statements", requirePermission("customers", "read"), (c) => {

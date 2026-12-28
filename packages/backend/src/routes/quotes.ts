@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
 import { getDb } from "../database/connection";
+import { requireApiScope } from "../middleware/api-token-scope";
 import { requirePermission } from "../middleware/auth";
 import { notInTrash } from "../middleware/not-in-trash";
 import { mayHaveQuoteLink } from "../middleware/public-links";
@@ -374,15 +375,21 @@ quotes.get("/:id/pdf", requirePermission("invoices", "read"), async (c) => {
   return documentPdfResponse(html, documentPdfFileName(quote.quote_number));
 });
 
-quotes.post("/:id/convert", requirePermission("invoices", "create"), (c) => {
-  const id = c.req.param("id");
-  const result = quoteService.convertToInvoice(id);
-  if (!result.success) {
-    return c.json({ success: false, error: result.error }, 400);
-  }
-  logQuoteActivity(c, "converted", result.data.quote);
-  return c.json({ success: true, data: result.data }, 201);
-});
+// The path only proves a token's scope for quotes, and this makes an invoice.
+quotes.post(
+  "/:id/convert",
+  requirePermission("invoices", "create"),
+  requireApiScope("invoices", "write"),
+  (c) => {
+    const id = c.req.param("id");
+    const result = quoteService.convertToInvoice(id);
+    if (!result.success) {
+      return c.json({ success: false, error: result.error }, 400);
+    }
+    logQuoteActivity(c, "converted", result.data.quote);
+    return c.json({ success: true, data: result.data }, 201);
+  },
+);
 
 quotes.get("/:id/reminders", requirePermission("invoices", "read"), (c) => {
   return c.json({ success: true, data: listQuoteReminders(c.req.param("id")) });
@@ -395,27 +402,38 @@ const instalmentSchema = z.object({
   label: z.string().max(255).optional(),
 });
 
-quotes.get("/:id/instalments", requirePermission("invoices", "read"), (c) => {
-  const rows = quoteService.listQuoteInstalments(c.req.param("id"));
-  return c.json({ success: true, data: rows });
-});
+// The invoices made of the quote, with their numbers, amounts and status.
+quotes.get(
+  "/:id/instalments",
+  requirePermission("invoices", "read"),
+  requireApiScope("invoices", "read"),
+  (c) => {
+    const rows = quoteService.listQuoteInstalments(c.req.param("id"));
+    return c.json({ success: true, data: rows });
+  },
+);
 
-quotes.post("/:id/convert-invoices", requirePermission("invoices", "create"), async (c) => {
-  const id = c.req.param("id");
-  const body = await c.req.json();
-  const parsed = z.array(instalmentSchema).min(1).parse(body);
-  const result = quoteService.convertQuoteToInvoices(id, parsed);
-  if (!result.success) {
-    return c.json({ success: false, error: result.error }, 400);
-  }
-  const quote = quoteService.getQuote(id);
-  logQuoteActivity(
-    c,
-    "converted",
-    { id, quote_number: quote?.quote_number },
-    { instalments: result.data.invoices.length },
-  );
-  return c.json({ success: true, data: result.data }, 201);
-});
+quotes.post(
+  "/:id/convert-invoices",
+  requirePermission("invoices", "create"),
+  requireApiScope("invoices", "write"),
+  async (c) => {
+    const id = c.req.param("id");
+    const body = await c.req.json();
+    const parsed = z.array(instalmentSchema).min(1).parse(body);
+    const result = quoteService.convertQuoteToInvoices(id, parsed);
+    if (!result.success) {
+      return c.json({ success: false, error: result.error }, 400);
+    }
+    const quote = quoteService.getQuote(id);
+    logQuoteActivity(
+      c,
+      "converted",
+      { id, quote_number: quote?.quote_number },
+      { instalments: result.data.invoices.length },
+    );
+    return c.json({ success: true, data: result.data }, 201);
+  },
+);
 
 export { quotes };

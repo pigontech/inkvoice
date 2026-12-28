@@ -2,6 +2,7 @@ import { type Context, Hono, type MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { getDb } from "../database/connection";
+import { requireApiScope } from "../middleware/api-token-scope";
 import { hasPermission, requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
 import { notInTrash, refuseInTrash } from "../middleware/not-in-trash";
@@ -464,83 +465,93 @@ invoices.post("/import/preview", requirePermission("invoices", "create"), async 
   });
 });
 
-invoices.post("/import", requirePermission("invoices", "create"), async (c) => {
-  const body = await c.req.json().catch(() => null);
-  // A dry run saves nothing.
-  if (body?.dry_run !== true) refuseUploadInDemo();
-  const parsed = invoiceImportSchema.parse(body);
-  // Customers that don't exist yet are created on the way.
-  if (!hasPermission(c.get("user"), "customers", "create")) {
-    return c.json(
-      { success: false, error: "Importing invoices also needs permission to create customers" },
-      403,
-    );
-  }
-  const csv = parseCsv(parsed.csv);
-  if (csv.headers.length === 0) {
-    return c.json({ success: false, error: "CSV is empty" }, 400);
-  }
-  const mapped = new Set(Object.values(parsed.mapping));
-  const missing = REQUIRED_INVOICE_IMPORT_FIELDS.filter((f) => !mapped.has(f));
-  if (missing.length > 0) {
-    return c.json(
-      { success: false, error: `Mapping must include ${missing.map((f) => `'${f}'`).join(", ")}` },
-      400,
-    );
-  }
+// The scope for the customers it creates; the permission is checked below.
+invoices.post(
+  "/import",
+  requirePermission("invoices", "create"),
+  requireApiScope("customers", "write"),
+  async (c) => {
+    const body = await c.req.json().catch(() => null);
+    // A dry run saves nothing.
+    if (body?.dry_run !== true) refuseUploadInDemo();
+    const parsed = invoiceImportSchema.parse(body);
+    // Customers that don't exist yet are created on the way.
+    if (!hasPermission(c.get("user"), "customers", "create")) {
+      return c.json(
+        { success: false, error: "Importing invoices also needs permission to create customers" },
+        403,
+      );
+    }
+    const csv = parseCsv(parsed.csv);
+    if (csv.headers.length === 0) {
+      return c.json({ success: false, error: "CSV is empty" }, 400);
+    }
+    const mapped = new Set(Object.values(parsed.mapping));
+    const missing = REQUIRED_INVOICE_IMPORT_FIELDS.filter((f) => !mapped.has(f));
+    if (missing.length > 0) {
+      return c.json(
+        {
+          success: false,
+          error: `Mapping must include ${missing.map((f) => `'${f}'`).join(", ")}`,
+        },
+        400,
+      );
+    }
 
-  const plan = planInvoiceImport(csv.headers, csv.rows, parsed.mapping);
-  if (parsed.dry_run) {
+    const plan = planInvoiceImport(csv.headers, csv.rows, parsed.mapping);
+    if (parsed.dry_run) {
+      return c.json({
+        success: true,
+        data: {
+          dry_run: true,
+          would_create: plan.invoices.length,
+          new_customers: plan.new_customers,
+          skipped_existing: plan.skipped_existing.length,
+          written_off: plan.invoices.filter((i) => i.written_off_at).map((i) => i.invoice_number),
+          paid_amount_unknown: plan.paid_amount_unknown,
+          unknown_statuses: plan.unknown_statuses,
+          date_read: plan.date_read,
+          errors: plan.errors,
+          first_preview: plan.invoices.slice(0, 3).map((i) => ({
+            invoice_number: i.invoice_number,
+            customer: i.customer_name,
+            issue_date: i.issue_date,
+            status: i.status,
+            total: i.total,
+            currency: i.currency,
+          })),
+        },
+      });
+    }
+
+    const result = runInvoiceImport(plan);
+    logActivity({
+      user_id: c.get("userId"),
+      user_name: c.get("user")?.username,
+      action: "imported",
+      resource_type: "invoice",
+      resource_id: null,
+      metadata: { created: result.created, customers_created: result.customers_created },
+    });
     return c.json({
       success: true,
       data: {
-        dry_run: true,
-        would_create: plan.invoices.length,
-        new_customers: plan.new_customers,
+        created: result.created,
+        customers_created: result.customers_created,
         skipped_existing: plan.skipped_existing.length,
-        written_off: plan.invoices.filter((i) => i.written_off_at).map((i) => i.invoice_number),
-        paid_amount_unknown: plan.paid_amount_unknown,
-        unknown_statuses: plan.unknown_statuses,
-        date_read: plan.date_read,
-        errors: plan.errors,
-        first_preview: plan.invoices.slice(0, 3).map((i) => ({
-          invoice_number: i.invoice_number,
-          customer: i.customer_name,
-          issue_date: i.issue_date,
-          status: i.status,
-          total: i.total,
-          currency: i.currency,
-        })),
+        failed: result.errors.length,
+        errors: result.errors,
       },
     });
-  }
-
-  const result = runInvoiceImport(plan);
-  logActivity({
-    user_id: c.get("userId"),
-    user_name: c.get("user")?.username,
-    action: "imported",
-    resource_type: "invoice",
-    resource_id: null,
-    metadata: { created: result.created, customers_created: result.customers_created },
-  });
-  return c.json({
-    success: true,
-    data: {
-      created: result.created,
-      customers_created: result.customers_created,
-      skipped_existing: plan.skipped_existing.length,
-      failed: result.errors.length,
-      errors: result.errors,
-    },
-  });
-});
+  },
+);
 
 // Import a backup of Crater, InvoiceShelf or Invoice Ninja (the zip their
 // Settings > Backup makes). The zip is sent with each step, as the CSV is: the preview runs the
 // import and rolls it back, then the import runs it for real. It adds
 // customers, products, taxes, quotes, recurring invoices and expenses too,
-// so it needs permission to create each of those.
+// so it needs permission to create each of those, and a scoped token the write
+// scope of each that has one.
 const BACKUP_IMPORT_PERMISSIONS = [
   ["customers", "customers"],
   ["products", "products"],
@@ -563,6 +574,10 @@ const backupUploadLimit: MiddlewareHandler = (c, next) =>
 const backupUpload = [
   requirePermission("invoices", "create"),
   mayImportBackup,
+  requireApiScope("customers", "write"),
+  requireApiScope("products", "write"),
+  requireApiScope("expenses", "write"),
+  requireApiScope("quotes", "write"),
   backupUploadLimit,
 ] as const;
 
@@ -918,22 +933,27 @@ invoices.post("/:id/duplicate", requirePermission("invoices", "create"), (c) => 
   return c.json({ success: true, data: invoice }, 201);
 });
 
-invoices.post("/:id/duplicate-as-quote", requirePermission("invoices", "create"), (c) => {
-  const id = c.req.param("id");
-  const result = quoteService.createQuoteFromInvoice(id);
-  if (!result.success) {
-    return c.json({ success: false, error: result.error }, 400);
-  }
-  logActivity({
-    user_id: c.get("userId"),
-    user_name: c.get("user")?.username,
-    action: "created",
-    resource_type: "quote",
-    resource_id: result.data.id,
-    metadata: { quote_number: result.data.quote_number, duplicated_from: id },
-  });
-  return c.json({ success: true, data: result.data }, 201);
-});
+invoices.post(
+  "/:id/duplicate-as-quote",
+  requirePermission("invoices", "create"),
+  requireApiScope("quotes", "write"),
+  (c) => {
+    const id = c.req.param("id");
+    const result = quoteService.createQuoteFromInvoice(id);
+    if (!result.success) {
+      return c.json({ success: false, error: result.error }, 400);
+    }
+    logActivity({
+      user_id: c.get("userId"),
+      user_name: c.get("user")?.username,
+      action: "created",
+      resource_type: "quote",
+      resource_id: result.data.id,
+      metadata: { quote_number: result.data.quote_number, duplicated_from: id },
+    });
+    return c.json({ success: true, data: result.data }, 201);
+  },
+);
 
 // Optional body: a partial credit note (chosen lines and quantities) and a reason.
 const creditNoteSchema = z.object({

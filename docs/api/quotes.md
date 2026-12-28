@@ -356,6 +356,7 @@ Creates a new draft invoice from the accepted quote, with the chosen ones of its
 quote's tax-inclusive pricing, service date, tags and notes. A quote without notes
 gives it the default notes from Settings. It gets the default payment terms from
 Settings and, for **Net** terms and **Due on receipt**, the due date they give.
+A scoped token needs [`invoices:write`](./integrations.md#requests-that-take-a-second-scope) for it too.
 
 ## Next Quote Number
 

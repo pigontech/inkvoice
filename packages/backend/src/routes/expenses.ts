@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { requireApiScope } from "../middleware/api-token-scope";
 import { requirePermission } from "../middleware/auth";
 import { uploadLimit } from "../middleware/body-limits";
 import { logActivity } from "../services/activity.service";
@@ -316,11 +317,12 @@ expenses.put("/:id", requirePermission("expenses", "update"), async (c) => {
   return c.json({ success: true, data: expense });
 });
 
-// Rebilling writes an invoice, so it needs that permission too.
+// Rebilling writes an invoice, so it needs that permission and scope too.
 expenses.post(
   "/:id/rebill",
   requirePermission("expenses", "update"),
   requirePermission("invoices", "create"),
+  requireApiScope("invoices", "write"),
   (c) => {
     const result = expenseService.rebillExpense(c.req.param("id"));
     if (!result.success) {

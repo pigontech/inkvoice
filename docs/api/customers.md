@@ -174,7 +174,8 @@ GET /api/v1/customers/:id/statement?from=YYYY-MM-DD&to=YYYY-MM-DD
 ```
 
 `from`/`to` are optional and default to year-to-date (`to` = today, `from` =
-Jan 1 of that year). Returns `text/html`.
+Jan 1 of that year). Returns `text/html`. A statement lists invoices, so reading or sending one also
+takes permission to read invoices, and a scoped token [`invoices:read`](./integrations.md#requests-that-take-a-second-scope).
 
 With a PDF renderer (`features.pdf_download`), the same statement comes as a PDF from
 `GET /api/v1/customers/:id/statement/pdf` with the same `from`/`to`; without one it answers

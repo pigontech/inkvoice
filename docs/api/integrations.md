@@ -81,6 +81,23 @@ token (created with no scopes) has no scope limits. Every token, scoped or
 not, can still only do what its owner's role allows: a Viewer's token is
 read-only.
 
+### Requests that take a second scope
+
+A few requests read or write a second resource. A scoped token needs the scope for
+that one too, and the `403` names the one it lacks:
+
+| Request | Scopes |
+|---|---|
+| `POST /api/v1/quotes/:id/convert` and `/convert-invoices` | `quotes:write` and `invoices:write` |
+| `GET /api/v1/quotes/:id/instalments` | `quotes:read` and `invoices:read` |
+| `POST /api/v1/invoices/:id/duplicate-as-quote` | `invoices:write` and `quotes:write` |
+| `POST /api/v1/expenses/:id/rebill` | `expenses:write` and `invoices:write` |
+| `GET /api/v1/customers/:id/statement` and `/statement/pdf` | `customers:read` and `invoices:read` |
+| `POST /api/v1/customers/:id/statement/send` | `customers:write` and `invoices:read` |
+| `POST /api/v1/customers/:id/portal` | `customers:write`, `invoices:write` and `quotes:write` |
+| `POST /api/v1/invoices/import` | `invoices:write` and `customers:write` |
+| `POST /api/v1/invoices/import/backup` and `/import/backup/preview` | `write` on all five resources |
+
 ### Links for the customer
 
 A quote's link and the link of a customer's portal open without a sign-in, and

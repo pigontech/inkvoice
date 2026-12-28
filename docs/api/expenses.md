@@ -84,6 +84,16 @@ and becomes a normal one, and so it does with `distance: null`.
 `POST /api/v1/expenses/:id/rebill` makes a line of the distance times the rate,
 in the unit `distance_km` or `distance_mi`. The CSV export has the three in its last columns.
 
+### Rebill
+
+```
+POST /api/v1/expenses/:id/rebill
+```
+
+Puts a billable expense on a new draft invoice for its customer and answers with the `invoice_id`.
+It takes permission to create invoices, and a scoped token needs
+[`invoices:write`](./integrations.md#requests-that-take-a-second-scope) for it too.
+
 ### Currency
 
 `currency` is optional: without it a new expense is in the workspace's currency,
