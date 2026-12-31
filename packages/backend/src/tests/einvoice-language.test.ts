@@ -336,7 +336,7 @@ describe("ZUGFeRD PDF of a credit note", () => {
 
     // Terms and a due date only come with an imported credit note.
     getDb().run(
-      "UPDATE invoices SET due_date = '2026-12-31', payment_terms = 'Net 14' WHERE id = ?",
+      "UPDATE invoices SET due_date = '2020-02-01', payment_terms = 'Net 14' WHERE id = ?",
       [credit.id],
     );
     const page = await runs(credit.id);
@@ -344,7 +344,7 @@ describe("ZUGFeRD PDF of a credit note", () => {
     expect(page).toContain("Zur Rechnung");
     expect(page).toContain(credit.reference_invoice_number);
     expect(page).toContain("vom 02.11.2026");
-    expect(page.join(" ")).not.toMatch(/Fällig|Zahl|IBAN|31\.12\.2026/);
+    expect(page.join(" ")).not.toMatch(/Fällig|Zahl|IBAN|01\.02\.2020/);
     await json("PUT", "/api/v1/settings", { date_format: "YYYY-MM-DD" });
   });
 });

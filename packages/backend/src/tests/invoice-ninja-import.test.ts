@@ -7,7 +7,16 @@
 // showed. The older version works out some amounts differently, so the two are
 // not the same. What they do not cover is built below, from a small backup.
 
-import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import { readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
@@ -95,6 +104,8 @@ async function freshDatabase() {
 }
 
 beforeAll(async () => {
+  // The quotes in the backups run out on 2026-12-31.
+  setSystemTime(new Date("2026-12-24T10:00:00Z"));
   process.env.DATABASE_PATH = TEST_DB;
   process.env.ADMIN_USER = "admin";
   process.env.ADMIN_PASS = "testpass123";
@@ -115,6 +126,7 @@ beforeEach(() => {
 });
 
 afterAll(() => {
+  setSystemTime();
   for (const spy of spies) spy.mockRestore();
   closeDatabase();
   for (const suffix of ["", "-wal", "-shm"]) {
