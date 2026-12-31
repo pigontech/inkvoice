@@ -1142,6 +1142,7 @@
     "generate_now": "Générer maintenant",
     "schedule_paused": "Planification mise en pause",
     "schedule_resumed": "Planification reprise",
+    "schedule_ended": "Plus aucune exécution avant la date de fin, la planification est terminée",
     "invoice_generated": "Facture générée",
     "schedule_deleted": "Planification supprimée",
     "delete_title": "Supprimer la planification",

@@ -514,15 +514,50 @@ describe("Full Invoice Workflow", () => {
   });
 
   test("pause and resume recurring", async () => {
-    await authed(`/api/v1/recurring-invoices/${recurringId}/pause`, { method: "POST" });
+    // Both answer with the schedule as it is now.
+    const paused = await authed(`/api/v1/recurring-invoices/${recurringId}/pause`, {
+      method: "POST",
+    });
+    expect(((await paused.json()) as any).data).toMatchObject({
+      id: recurringId,
+      status: "paused",
+    });
     let res = await authed(`/api/v1/recurring-invoices/${recurringId}`);
     let data = (await res.json()) as any;
     expect(data.data.status).toBe("paused");
 
-    await authed(`/api/v1/recurring-invoices/${recurringId}/resume`, { method: "POST" });
+    const resumed = await authed(`/api/v1/recurring-invoices/${recurringId}/resume`, {
+      method: "POST",
+    });
     res = await authed(`/api/v1/recurring-invoices/${recurringId}`);
     data = (await res.json()) as any;
     expect(data.data.status).toBe("active");
+    expect(((await resumed.json()) as any).data).toEqual(data.data);
+  });
+
+  test("resume says that a schedule past its end date is over", async () => {
+    const { data: all } = (await (await authed("/api/v1/recurring-invoices")).json()) as any;
+    const { customer_id, template_invoice_id } = all.find((r: any) => r.id === recurringId);
+    const created = await authed("/api/v1/recurring-invoices", {
+      method: "POST",
+      body: JSON.stringify({
+        customer_id,
+        template_invoice_id,
+        frequency: "monthly",
+        next_run_date: "2026-01-15",
+        end_date: "2026-03-15",
+      }),
+    });
+    const { id } = ((await created.json()) as any).data;
+    await authed(`/api/v1/recurring-invoices/${id}/pause`, { method: "POST" });
+
+    const resumed = await authed(`/api/v1/recurring-invoices/${id}/resume`, { method: "POST" });
+    expect(resumed.status).toBe(200);
+    expect(((await resumed.json()) as any).data).toMatchObject({
+      id,
+      status: "completed",
+      total_generated: 0,
+    });
   });
 
   test("list recurring invoices", async () => {

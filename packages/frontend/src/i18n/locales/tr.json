@@ -1142,6 +1142,7 @@
     "generate_now": "Şimdi oluştur",
     "schedule_paused": "Zamanlama duraklatıldı",
     "schedule_resumed": "Zamanlama devam etti",
+    "schedule_ended": "Bitiş tarihine kadar başka çalışma yok, zamanlama tamamlandı",
     "invoice_generated": "Fatura oluşturuldu",
     "schedule_deleted": "Zamanlama silindi",
     "delete_title": "Zamanlamayı sil",

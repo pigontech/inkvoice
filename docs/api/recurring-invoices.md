@@ -231,13 +231,18 @@ POST /api/v1/recurring-invoices/:id/resume
 
 Neither takes a body. `pause` stops an active schedule: it makes no invoices
 until it is resumed, and `generate-now` is refused too. `resume` makes a paused
-schedule active again. Both answer with:
+schedule active again. Both answer with the schedule as it is afterwards, in the
+same form as `GET /api/v1/recurring-invoices/:id`:
 
 ```json
-{ "success": true }
+{
+  "success": true,
+  "data": { "id": "025343d160df2fd0a5372eb3ee30f89b", "status": "paused", "...": "..." }
+}
 ```
 
-Read the schedule to see its new `status`.
+Look at the `status` after a `resume`: it is `active`, or `completed` when the
+end date has passed.
 
 A schedule whose `next_run_date` is still ahead goes on with that date. One
 whose date has passed while it was paused **starts again today**: `resume` sets

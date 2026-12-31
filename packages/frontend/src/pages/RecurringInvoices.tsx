@@ -25,6 +25,7 @@ import { useOneAtATime } from "@/hooks/use-one-at-a-time";
 import { useFormatCount, usePlural } from "@/hooks/use-plural";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { toastResumed } from "@/lib/resumed-toast";
 import { matchesSearch } from "@/lib/search-text";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -84,8 +85,8 @@ export default function RecurringInvoices() {
 
   const handleResume = async (id: string) => {
     try {
-      await api.resumeRecurring(id);
-      toast.success(t("recurring.schedule_resumed"));
+      const res = await api.resumeRecurring(id);
+      toastResumed(res.data.status, t);
       fetchItems();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));

@@ -179,8 +179,8 @@ describe.each(BUILTIN_TEMPLATES)("$name", ({ file }) => {
 
   test("a due date and terms that came with an import are not printed on it", () => {
     const context = buildInvoiceContext(creditId)!;
-    const page = words(file, { ...context, due_date: "31.12.2026", payment_terms: "Net 30" });
-    expect(page).not.toContain("31.12.2026");
+    const page = words(file, { ...context, due_date: "01.02.2020", payment_terms: "Net 30" });
+    expect(page).not.toContain("01.02.2020");
     expect(page).not.toContain("Net 30");
   });
 

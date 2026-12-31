@@ -1142,6 +1142,7 @@
     "generate_now": "Generar ahora",
     "schedule_paused": "Programación pausada",
     "schedule_resumed": "Programación reanudada",
+    "schedule_ended": "No quedan ejecuciones antes de la fecha de fin, la programación está completada",
     "invoice_generated": "Factura generada",
     "schedule_deleted": "Programación eliminada",
     "delete_title": "Eliminar programación",
