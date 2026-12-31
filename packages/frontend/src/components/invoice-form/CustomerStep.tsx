@@ -35,7 +35,9 @@ function initials(name: string): string {
   const letters =
     words.length > 1
       ? Array.from(words[0])[0] + Array.from(words[1])[0]
-      : Array.from(words[0] ?? "?").slice(0, 2).join("");
+      : Array.from(words[0] ?? "?")
+          .slice(0, 2)
+          .join("");
   return letters.toUpperCase();
 }
 
