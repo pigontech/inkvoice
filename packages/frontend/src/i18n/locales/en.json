@@ -1142,6 +1142,7 @@
     "generate_now": "Generate now",
     "schedule_paused": "Schedule paused",
     "schedule_resumed": "Schedule resumed",
+    "schedule_ended": "No run is left before the end date, so the schedule is completed",
     "invoice_generated": "Invoice generated",
     "schedule_deleted": "Schedule deleted",
     "delete_title": "Delete schedule",

@@ -1142,6 +1142,7 @@
     "generate_now": "Jetzt erstellen",
     "schedule_paused": "Zeitplan pausiert",
     "schedule_resumed": "Zeitplan fortgesetzt",
+    "schedule_ended": "Bis zum Enddatum steht nichts mehr an, der Zeitplan ist abgeschlossen",
     "invoice_generated": "Rechnung erstellt",
     "schedule_deleted": "Zeitplan gelöscht",
     "delete_title": "Zeitplan löschen",

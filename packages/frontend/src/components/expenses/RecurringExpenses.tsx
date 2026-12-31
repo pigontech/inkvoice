@@ -14,6 +14,7 @@ import { useCan } from "@/hooks/use-can";
 import { useFrequencyLabel } from "@/hooks/use-frequency-label";
 import { useTranslation } from "@/i18n";
 import { formatApiError } from "@/lib/format-api-error";
+import { toastResumed } from "@/lib/resumed-toast";
 import { matchesSearch } from "@/lib/search-text";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
@@ -40,11 +41,12 @@ export function RecurringExpenses({ schedules, onChanged }: Props) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const act = async (action: () => Promise<unknown>, done: string) => {
+  const act = async <T,>(action: () => Promise<T>, done: string | ((result: T) => void)) => {
     setBusy(true);
     try {
-      await action();
-      toast.success(t(done));
+      const result = await action();
+      if (typeof done === "string") toast.success(t(done));
+      else done(result);
       onChanged();
     } catch (err: unknown) {
       toast.error(formatApiError(err, t));
@@ -182,7 +184,7 @@ export function RecurringExpenses({ schedules, onChanged }: Props) {
                           onClick={() =>
                             act(
                               () => api.resumeRecurringExpense(s.id),
-                              "recurring.schedule_resumed",
+                              (res) => toastResumed(res.data.status, t),
                             )
                           }
                           title={t("recurring.resume")}
