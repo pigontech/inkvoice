@@ -102,8 +102,9 @@ See [Changing the reporting currency](/features/reports#changing-the-reporting-c
 
 The last four have the name of the month, in the language of the document or the email, and on a
 screen in that of the interface. Only English is written as the format says. German, French, Spanish
-and Turkish write the date their own way, such as 31. Dezember 2026. Date fields keep digits in the
-order of the format. Dates in the API, in CSV files and in the data of an e-invoice don't change.
+and Turkish write the date their own way, such as 31. Dezember 2026. Date fields keep digits, in the
+order of the format. Where the interface is not in English, the two that start with the month take the
+digits of your region instead. Dates in the API, in CSV files and in the data of an e-invoice don't change.
 
 ### Install theme
 

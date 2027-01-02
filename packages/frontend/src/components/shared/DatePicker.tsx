@@ -59,10 +59,10 @@ export function DatePicker({
   className,
   ...aria
 }: DatePickerProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const dateFormat = useSettingsStore((s) => s.settings.date_format) || DEFAULT_DATE_FORMAT;
   const businessLocale = useSettingsStore((s) => s.settings.locale);
-  const pattern = fieldDateFormat(dateFormat, businessLocale);
+  const pattern = fieldDateFormat(dateFormat, businessLocale, language);
   const locale = getCurrentLocale();
   const [text, setText] = useState(() => formatIsoDate(value, pattern));
   const [open, setOpen] = useState(false);

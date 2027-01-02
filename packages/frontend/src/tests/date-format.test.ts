@@ -73,7 +73,7 @@ describe("a format with the name of the month", () => {
 
   test("gives a date field digits in its order, as the region writes them", () => {
     const fields = (region?: string) =>
-      ["D MMM YYYY", "MMMM D, YYYY"].map((f) => fieldDateFormat(f, region));
+      ["D MMM YYYY", "MMMM D, YYYY"].map((f) => fieldDateFormat(f, region, "en"));
     expect(fields("de-DE")).toEqual(["DD.MM.YYYY", "MM/DD/YYYY"]);
     expect(fields("nl-NL")).toEqual(["DD-MM-YYYY", "MM/DD/YYYY"]);
     expect(fields("en-US")).toEqual(["DD/MM/YYYY", "MM/DD/YYYY"]);
@@ -85,14 +85,44 @@ describe("a format with the name of the month", () => {
     }
   });
 
+  test("but where the month is not written first, the region's own digits", () => {
+    const monthFirst = {
+      "de-DE": "DD.MM.YYYY",
+      "tr-TR": "DD.MM.YYYY",
+      "fr-FR": "DD/MM/YYYY",
+      "fr-CA": "YYYY-MM-DD",
+      "en-US": "MM/DD/YYYY",
+      "": "MM/DD/YYYY",
+    };
+    for (const language of ["de", "tr", "es", "fr"] as const) {
+      for (const [region, digits] of Object.entries(monthFirst)) {
+        for (const format of ["MMM D, YYYY", "MMMM D, YYYY"]) {
+          expect(fieldDateFormat(format, region, language)).toBe(digits);
+          expect(fieldDateFormat(format, region, "en")).toBe("MM/DD/YYYY");
+        }
+        // With the day first every language has the same order.
+        for (const format of ["D MMM YYYY", "D MMMM YYYY"]) {
+          const digits = fieldDateFormat(format, region, language);
+          expect(digits).toStartWith("DD");
+          expect(digits).toBe(fieldDateFormat(format, region, "en"));
+        }
+      }
+      expect(fieldDateFormat("MMM D, YYYY", undefined, language)).toBe("MM/DD/YYYY");
+    }
+  });
+
   test("a typed date is read in that order", () => {
-    expect(parseDateText("3.4.2026", fieldDateFormat("D MMMM YYYY", "de-DE"))).toBe("2026-04-03");
-    expect(parseDateText("3/4/2026", fieldDateFormat("MMM D, YYYY", "de-DE"))).toBe("2026-03-04");
+    const read = (text: string, format: string, language: "en" | "de") =>
+      parseDateText(text, fieldDateFormat(format, "de-DE", language));
+    expect(read("3.4.2026", "D MMMM YYYY", "en")).toBe("2026-04-03");
+    expect(read("3/4/2026", "MMM D, YYYY", "en")).toBe("2026-03-04");
+    expect(read("05.12.2026", "MMM D, YYYY", "de")).toBe("2026-12-05");
   });
 
   test("a format with digits is that of the field", () => {
     for (const format of ["YYYY-MM-DD", "DD.MM.YYYY", "MM/DD/YYYY", "dd.MM.yyyy"]) {
-      expect(fieldDateFormat(format, "en-US")).toBe(format);
+      expect(fieldDateFormat(format, "en-US", "en")).toBe(format);
+      expect(fieldDateFormat(format, "tr-TR", "de")).toBe(format);
     }
   });
 });

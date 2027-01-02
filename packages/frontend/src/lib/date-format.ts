@@ -34,13 +34,21 @@ export function formatNamedMonth(day: Date, pattern: string, language: Language)
  * The format of a date field, which has digits only. For a format with the
  * name of the month they are in its order, and as the region of the business
  * writes them if it has the same order: "D MMM YYYY" is DD.MM.YYYY in Germany.
+ *
+ * Only English puts the month first where the format does. Next to "5. Dez. 2026"
+ * on a German screen, 12/05/2026 would read as 12 May, so in any other language
+ * of the interface the region's own digits are used, whatever their order.
  */
-export function fieldDateFormat(pattern: string, region?: string): string {
+export function fieldDateFormat(
+  pattern: string,
+  region: string | undefined,
+  language: Language,
+): string {
   if (!namesMonth(pattern)) return pattern;
   const first = pattern[0].toUpperCase();
-  const [language, country] = region?.split("-") ?? [];
-  const own = country && regionOf(country, language).date_format;
-  if (own?.startsWith(first)) return own;
+  const [spoken, country] = region?.split("-") ?? [];
+  const own = country && regionOf(country, spoken).date_format;
+  if (own && (own.startsWith(first) || (first === "M" && language !== "en"))) return own;
   return first === "D" ? "DD/MM/YYYY" : "MM/DD/YYYY";
 }
 
