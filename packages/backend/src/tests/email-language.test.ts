@@ -530,6 +530,17 @@ describe("whose language it is", () => {
     ]);
   });
 
+  test("the name of the month is in the language of the text", async () => {
+    updateSettings({ date_format: "D MMMM YYYY" });
+    const body = async (language: string | null) =>
+      (await call("POST", `/invoices/${invoice(customer(language))}/email-draft`)).body;
+    expect(await body(null)).toContain("Son ödeme tarihi: 21 Aralık 2026\n");
+    expect(await body("de")).toContain("Fällig am: 21. Dezember 2026\n");
+    expect(await body("en-US")).toContain("21 December 2026\n");
+    // The text is in English, so the month is too.
+    expect(await body("nl-NL")).toContain("21 December 2026\n");
+  });
+
   test("the portal email follows the customer, else the workspace", async () => {
     await call("POST", `/customers/${customer("de")}/portal`);
     await call("POST", `/customers/${customer()}/portal`);

@@ -503,7 +503,7 @@ describe("nothing lies on anything else or leaves the page", () => {
     test(`${language}: short and long texts, with both kinds of dates`, async () => {
       const turkish = { country: "TR", name: long };
       for (const over of [everything, stress, { ...stress, supplier: turkish }]) {
-        for (const date_format of ["YYYY-MM-DD", "DD MMMM YYYY"]) {
+        for (const date_format of ["YYYY-MM-DD", "D MMMM YYYY"]) {
           const data = invoice(language, { ...over, date_format });
           expect(await faults(await pdfOf(data))).toEqual([]);
           expect(await faults(await pdfOf({ ...data, ...correction }))).toEqual([]);
@@ -603,6 +603,23 @@ describe("which language it is", () => {
     // A customer's language counts more than the template's.
     const french = createCustomer({ name: "Client", country: "FR", language: "fr" }).id;
     expect(buildXmlInvoiceData(sent(french, { template_id })).language).toBe("fr");
+  });
+
+  test("the name of the month is in its language, and the XML keeps its digits", async () => {
+    updateSettings({ locale: "de-DE", date_format: "MMM D, YYYY" });
+    const printed = async (id: string) => {
+      const data = buildXmlInvoiceData(id);
+      expect(data.issue_date).toBe("2026-11-02");
+      return page(data);
+    };
+    // The workspace's own language, though nobody set one for the customer.
+    expect(await printed(sent(customer))).toContain("2. Nov. 2026");
+    expect(await printed(sent(customer, { locale: "en-US" }))).toContain("Nov 2, 2026");
+    expect(await printed(sent(customer, { locale: "nl-NL" }))).toContain("Nov 2, 2026");
+    const before = sent(customer, { locale: "fr" });
+    getDb().run("UPDATE invoices SET issued_locale = 'none' WHERE id = ?", [before]);
+    expect(await printed(before)).toContain("2. Nov. 2026");
+    updateSettings({ locale: "en-US", date_format: "YYYY-MM-DD" });
   });
 
   test("German for everybody before 0.9.0, with the terms as they were", () => {

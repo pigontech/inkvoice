@@ -1598,6 +1598,7 @@
     "suggested_colors": "Logodan önerilen renkler",
     "accent_color_set": "Vurgu rengi güncellendi",
     "date_format": "Tarih formatı",
+    "date_format_hint": "Ay adı ve sıra belgenin diline uyar: Türkçede {{example}}.",
     "number_format": "Sayı formatı",
     "tax_settings": "Vergi ayarları",
     "prices_include_tax": "Fiyatlar vergi dahil",

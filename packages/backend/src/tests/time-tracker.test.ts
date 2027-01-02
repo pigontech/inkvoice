@@ -368,6 +368,19 @@ describe("time-tracker invoice lines", () => {
     expect(perEntry.service_period_end).toBe("2026-03-04");
   });
 
+  test("the name of the month is in the customer's language, else in the workspace's", () => {
+    updateSettings({ locale: "de-DE", date_format: "D MMM YYYY" });
+    const line = (language: string | null) => {
+      const id = billable([at("2026-12-02T09:00:00.000Z", 3600, "Draft")]);
+      getDb().run("UPDATE customers SET language = ? WHERE id = ?", [language, id]);
+      return invoiceFor(id).items[0].description;
+    };
+    expect(line(null)).toBe("2. Dez. 2026: Draft");
+    expect(line("fr-FR")).toBe("2 déc. 2026: Draft");
+    expect(line("nl-NL")).toBe("2 Dec 2026: Draft");
+    updateSettings({ locale: "en-US", date_format: "DD.MM.YYYY" });
+  });
+
   test("lines per entry come to the same hours as one line per project", () => {
     const tenMinutes = Array.from({ length: 6 }, (_, i) => at(`2026-03-02T1${i}:00:00.000Z`, 600));
     const invoice = invoiceFor(billable(tenMinutes));

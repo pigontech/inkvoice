@@ -160,7 +160,7 @@ export function buildXmlInvoiceData(invoiceId: string): XmlInvoiceData {
       offering,
       offer,
       locale,
-      documentFormats(currency, settings, localeOverride),
+      documentFormats(currency, settings, localeOverride, documentLanguage(locale)),
     ),
     days: offering.cash_discount_days,
     until: offer.until,

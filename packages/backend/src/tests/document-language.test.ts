@@ -29,6 +29,7 @@ import {
 import { createQuote, getQuote, publishQuote, updateQuote } from "../services/quote.service";
 import { updateSettings } from "../services/settings.service";
 import { createTemplate, getTemplate } from "../services/template.service";
+import { formatDateStr, todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 import { type DocumentLanguage, taxIdName, taxName, vatIdOf } from "../utils/tax-name";
 
@@ -375,6 +376,91 @@ test("the editor's preview is in the workspace's language, DIN 5008 in German", 
     langOf(await (await app.request(`/${templateId(name)}/preview`, { method: "POST" })).text());
   expect(await preview("Swiss")).toBe("en");
   expect(await preview("DIN 5008")).toBe("de");
+});
+
+describe("the name of the month is in the language of the words", () => {
+  const LONG = { en: "31 December 2026", de: "31. Dezember 2026", tr: "31 Aralık 2026" };
+  const due = (id: string) => buildInvoiceContext(id)!.due_date;
+  beforeAll(() => updateSettings({ locale: "de-DE", date_format: "D MMMM YYYY" }));
+  afterAll(() => updateSettings({ locale: "en-GB", date_format: "" }));
+
+  test("German for a German business, English for its customer in English or Dutch", () => {
+    for (const { name } of BUILTIN_TEMPLATES) {
+      expect(due(sent(customer().id, name))).toBe(LONG.de);
+      expect(due(sent(customer("tr-TR").id, name))).toBe(LONG.tr);
+      expect(due(sent(customer("en-US").id, name))).toBe(LONG.en);
+      expect(due(sent(customer("nl-NL").id, name))).toBe(LONG.en);
+    }
+  });
+
+  test("everywhere on the document, with its own fields and the offer for paying early", () => {
+    createCustomField({ place: "document", label: "Delivery note of", type: "date" });
+    const id = invoice(customer().id, "Swiss", {
+      custom_fields: { delivery_note_of: "2026-10-03" },
+    });
+    finaliseForSending(id);
+    recordPayment(id, { amount: 10, payment_date: "2026-12-05" });
+    const context = buildInvoiceContext(id)!;
+    expect(context.issue_date).toBe("1. Dezember 2026");
+    expect(context.service_period).toEqual({
+      start: "1. November 2026",
+      end: "30. November 2026",
+      until: "bis 30. November 2026",
+    });
+    expect(context.custom).toMatchObject({ delivery_note_of: "3. Oktober 2026" });
+    expect(context.payments[0].payment_date).toBe("5. Dezember 2026");
+    const offering = invoice(customer().id, "Swiss", {
+      issue_date: todayIso(),
+      cash_discount_type: "percentage",
+      cash_discount_value: 2,
+      cash_discount_days: 10,
+    });
+    const { until } = getInvoice(offering)!.discount_offer!;
+    // No line of the sentence ends inside its date.
+    const printed = formatDateStr(until, "D MMMM YYYY", undefined, "de").replaceAll(" ", "\u00a0");
+    expect(buildInvoiceContext(offering)!.early_payment_offer).toContain(`bis zum ${printed}`);
+    expect(buildInvoiceContext(creditNote(id))!).toMatchObject({
+      corrected_invoice: { dated: "vom 1. Dezember 2026" },
+    });
+    const offer = buildQuoteContext(quote(customer().id, "Swiss"))!;
+    expect([offer.issue_date, offer.due_date]).toEqual(["1. Dezember 2026", "15. Januar 2027"]);
+  });
+
+  test("only these long dates get the room for them in the built-in templates", () => {
+    const html = () =>
+      BUILTIN_TEMPLATES.map(({ name }) => renderInvoiceHtml(sent(customer().id, name))).join("\n");
+    const room = /class="[^"]* (long|wide)"|<span style="white-space: nowrap">\d/;
+    expect(html()).toMatch(room);
+    updateSettings({ date_format: "DD.MM.YYYY" });
+    expect(html()).not.toMatch(room);
+    updateSettings({ date_format: "D MMMM YYYY" });
+  });
+
+  test("an invoice from before 0.9.0 is in the language of its template", () => {
+    for (const { name } of BUILTIN_TEMPLATES) {
+      const id = sent(customer("tr-TR").id, name);
+      getDb().run("UPDATE invoices SET issued_locale = 'none' WHERE id = ?", [id]);
+      const { labels, due_date } = buildInvoiceContext(id)!;
+      expect(labels.lang).toBe(name === "DIN 5008" ? "de" : "en");
+      expect(due_date).toBe(LONG[labels.lang as "de" | "en"]);
+    }
+  });
+
+  test("DIN 5008 has German dates in a workspace in English, its preview too", async () => {
+    updateSettings({ locale: "en-GB" });
+    expect(due(sent(customer().id, "DIN 5008"))).toBe(LONG.de);
+    expect(due(sent(customer().id, "Swiss"))).toBe(LONG.en);
+    const app = new Hono<{ Variables: { user: { is_admin: boolean } } }>()
+      .use(async (c, next) => {
+        c.set("user", { is_admin: true });
+        await next();
+      })
+      .route("/", templates);
+    const preview = async (name: string) =>
+      (await app.request(`/${templateId(name)}/preview`, { method: "POST" })).text();
+    expect(await preview("DIN 5008")).toContain("1. Mai 2026");
+    expect(await preview("Swiss")).toContain("1 May 2026");
+  });
 });
 
 test("a Turkish invoice from Türkiye says that it is no e-Fatura", () => {

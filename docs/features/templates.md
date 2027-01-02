@@ -14,6 +14,10 @@ have another one, type it under **Settings → Tax → Tax label**. Item texts, 
 stay as you wrote them, or are formatted when you turned on
 [Markdown](./invoices.md#bold-links-and-lists).
 
+A date format with the name of the month, which you choose under **Settings → General → Date format**,
+follows the same language: `D MMMM YYYY` prints 31 December 2026 in English, 31. Dezember 2026 in German
+and 31 de diciembre de 2026 in Spanish.
+
 An issued invoice keeps the language it went out in, also when you change the customer's later. A quote
 keeps it until you edit it. What went out before Inkvoice 0.9.0 keeps its language: English,
 or German with the DIN 5008 template.

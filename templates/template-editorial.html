@@ -122,6 +122,11 @@
       gap: 48px;
       margin-bottom: 36px;
     }
+    /* A date with the name of its month is long: what doesn't fit goes to the next row. */
+    .date-ribbon.long {
+      flex-wrap: wrap;
+      gap: 14px 48px;
+    }
     .date-ribbon.fields {
       flex-wrap: wrap;
       gap: 14px 48px;
@@ -330,7 +335,7 @@
       grid-template-columns: 1fr 1fr;
       gap: 48px;
     }
-    .fn-block {}
+    .fn-block.wide { grid-column: 1 / -1; }
     .fn-title {
       font-size: 10px;
       text-transform: uppercase;
@@ -433,7 +438,7 @@
     <div class="divider"></div>
 
     <!-- DATE RIBBON -->
-    <div class="date-ribbon">
+    <div class="date-ribbon{{#has_month_names}} long{{/has_month_names}}">
       <div class="date-group">
         <div class="date-group-label">{{labels.issued}}</div>
         <div class="date-group-value">{{issue_date}}</div>
@@ -626,7 +631,7 @@
 
     {{#has_payments}}
     <div class="footer-notes">
-      <div class="fn-block">
+      <div class="fn-block{{#has_month_names}} wide{{/has_month_names}}">
         <div class="fn-title">{{labels.payments_received}}</div>
         <div class="fn-text">
           <table style="width: 100%; border-collapse: collapse">

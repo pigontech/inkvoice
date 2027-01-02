@@ -9,7 +9,7 @@ import * as templateService from "../services/template.service";
 import type { FieldPlace } from "../types/custom-field";
 import { countryName } from "../utils/company-details";
 import { formatCurrency } from "../utils/currency";
-import { formatDateStr } from "../utils/date";
+import { hasMonthName } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
 import { RENDERED_DOCUMENT_CSP, styleText, withDocumentCsp } from "../utils/html";
 import { localizePaymentTerms } from "../utils/payment-terms";
@@ -210,10 +210,10 @@ function getSampleContext(html: string) {
     },
     customer: { country: "US", tax_id: null },
   });
-  const date = (day: string) => formatDateStr(day, settings.date_format || undefined);
   const money = (amount: number) => formatCurrency(amount, "USD", settings.number_format);
   const paymentTerms = localizePaymentTerms("Net 30", locale);
-  const formats = documentFormats("USD", settings, undefined);
+  const formats = documentFormats("USD", settings, undefined, texts.labels.lang);
+  const { date } = formats;
   const fields = fieldPrinter(texts.yes, formats);
   const lines = [
     {
@@ -249,6 +249,7 @@ function getSampleContext(html: string) {
     invoice_number: "INV-2026-0001",
     labels: texts.labels,
     currency: "USD",
+    has_month_names: hasMonthName(settings.date_format),
     issue_date: date("2026-04-01"),
     due_date: date("2026-05-01"),
     service_period: {

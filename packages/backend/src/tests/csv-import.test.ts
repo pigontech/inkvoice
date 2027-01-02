@@ -350,6 +350,10 @@ describe("amounts and dates of other countries", () => {
     expect(await day()).toBe("2026-03-12");
     setFormat("MM/DD/YYYY");
     expect(await day()).toBe("2026-12-03");
+    setFormat("D MMMM YYYY");
+    expect(await day()).toBe("2026-03-12");
+    setFormat("MMM D, YYYY");
+    expect(await day()).toBe("2026-12-03");
     setFormat(format[0][0]);
   });
 

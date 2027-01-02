@@ -138,7 +138,7 @@
         color: #555;
       }
 
-      /* A date range may not fit next to its label: keep a gap and wrap it. */
+      /* A date or a range of them may not fit next to its label: keep a gap and wrap it. */
       .info-block .info-row.range {
         gap: 2mm;
       }
@@ -433,10 +433,10 @@
             </div>
 
             <div class="info-block">
-                <div class="info-row">
+                <div class="info-row range">
                     <span
                         class="label">{{labels.issue_date}}</span>
-                    <span>{{issue_date}}</span>
+                    <span class="nowrap">{{issue_date}}</span>
                 </div>
                 {{#corrected_invoice}}
                 <div class="info-row range">
@@ -446,16 +446,16 @@
                 {{/corrected_invoice}}
                 {{^is_credit_note}}
                 {{#due_date}}
-                <div class="info-row">
+                <div class="info-row range">
                     <span class="label">{{labels.due_date}}</span>
-                    <span>{{due_date}}</span>
+                    <span class="nowrap">{{due_date}}</span>
                 </div>
                 {{/due_date}}
                 {{/is_credit_note}}
                 {{#service_date}}
-                <div class="info-row">
+                <div class="info-row range">
                     <span class="label">{{labels.service_date}}</span>
-                    <span>{{service_date}}</span>
+                    <span class="nowrap">{{service_date}}</span>
                 </div>
                 {{/service_date}}
                 {{#service_period}}

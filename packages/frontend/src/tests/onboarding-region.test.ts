@@ -213,6 +213,8 @@ describe("onboardingRegion", () => {
       date_format: "DD/MM/YYYY",
       number_format: "1 000,00",
     });
+    const named = { ...SEEDED, date_format: "MMM D, YYYY" };
+    expect(onboardingRegion(named, regionOf("DE", "de")).date_format).toBe("MMM D, YYYY");
     // The number format goes with a region changed before.
     expect(onboardingRegion({ ...SEEDED, locale: "fr-FR" }, regionOf("DE", "de"))).toMatchObject({
       locale: "fr-FR",

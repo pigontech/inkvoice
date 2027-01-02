@@ -3,6 +3,7 @@ import { getDb } from "../database/connection";
 import { formatCurrency } from "../utils/currency";
 import { earliestToday, formatDateStr, todayIso } from "../utils/date";
 import { parseAddressList } from "../utils/email-address";
+import { documentLanguage } from "./document-words";
 import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.service";
 import { quoteReminderEmail } from "./email-templates";
 import { bccForSend, oneLine } from "./invoice-send.service";
@@ -157,7 +158,12 @@ function reminderFor(quote: DueReminder): Pick<OutgoingEmail, "subject" | "html"
       own || (numberFormat ? undefined : locale),
     ),
     valid_until: quote.valid_until
-      ? formatDateStr(quote.valid_until, settings.date_format || undefined, locale)
+      ? formatDateStr(
+          quote.valid_until,
+          settings.date_format || undefined,
+          locale,
+          documentLanguage(locale),
+        )
       : "",
   };
 

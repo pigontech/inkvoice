@@ -25,8 +25,9 @@ These tokens are available to anything rendered by `pdf.service.ts` (the PDF rou
 | Token                  | Type            | Notes                                                                                       |
 | ---------------------- | --------------- | ------------------------------------------------------------------------------------------- |
 | `{{invoice_number}}`   | string          | The document number. For quotes, this contains the `quote_number` so the same template renders both. |
-| `{{issue_date}}`       | string          | Already locale-formatted (`Intl.DateTimeFormat` or `date_format` setting).                   |
+| `{{issue_date}}`       | string          | Already locale-formatted (`Intl.DateTimeFormat` or `date_format` setting). A format with the name of the month is in the language of the document. |
 | `{{due_date}}`         | string \| null  | Locale-formatted. For quotes, the date the quote is valid until. Empty when the document has none (use `{{#due_date}}…{{/due_date}}` to hide it). |
+| `{{has_month_names}}`  | boolean         | True when the dates have the name of the month, such as `30 September 2026`, for a layout that gives them more room. |
 | `{{status}}`           | string          | `draft`, `sent`, `paid`, `overdue`, `voided`, etc.                                          |
 | `{{document_title}}`   | string          | `Quote` for quotes, `Credit note` for credit notes, `Pro forma invoice` for pro forma invoices; absent for invoices, see below. |
 | `{{is_quote}}`         | boolean         | True only on quotes and pro forma invoices, for `{{#is_quote}}…{{/is_quote}}`.              |

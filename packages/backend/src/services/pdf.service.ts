@@ -17,7 +17,7 @@ import {
   customerPlaceLines,
 } from "../utils/company-details";
 import { formatCurrency, formatQuantity, round2 } from "../utils/currency";
-import { formatDateStr } from "../utils/date";
+import { hasMonthName } from "../utils/date";
 import { buildEpcPayload } from "../utils/epc-qr";
 import { escapeHtml, escapeMultiline, inlineAddress, withDocumentCsp } from "../utils/html";
 import { isDraftNumber } from "../utils/invoice-number";
@@ -35,6 +35,7 @@ import { textHtml } from "./document-text";
 import {
   type DocumentKind,
   documentFormats,
+  documentLanguage,
   documentTexts,
   earlyPaymentOffer,
   type Formats,
@@ -535,7 +536,6 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     currency,
     invoice,
   );
-  const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
   const paymentTerms = localizePaymentTerms(invoice.payment_terms, locale);
   const legalNotes = printedFrenchNotes(
@@ -558,10 +558,18 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
   const credited = options.asIssued ? 0 : Math.min(creditedAmount(invoiceId), balanceDue);
   const status = statusForCustomer(invoice);
 
-  const date = (day: string) => formatDateStr(day, dateFormat, localeOverride);
+  const formats = documentFormats(currency, settings, localeOverride, texts.labels.lang);
+  const { date } = formats;
+  const monthNames = hasMonthName(settings.date_format);
+  const offerFormats = documentFormats(
+    currency,
+    settings,
+    localeOverride,
+    documentLanguage(locale),
+  );
   const money = (amount: number) => formatCurrency(amount, currency, numberFormat, localeOverride);
   const values = documentFields("invoice", invoiceId);
-  const fields = fieldPrinter(texts.yes, documentFormats(currency, settings, localeOverride));
+  const fields = fieldPrinter(texts.yes, formats);
   const printLines = linePrinter(invoice, {
     fields: (line) => fields("line_item", values.lines.get(line.id)),
     locale,
@@ -620,20 +628,19 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     invoice_number: isDraftNumber(invoice.invoice_number)
       ? invoice.invoice_number.replace("DRAFT", texts.draft)
       : invoice.invoice_number,
-    issue_date: formatDateStr(invoice.issue_date, dateFormat, localeOverride),
-    due_date: invoice.due_date ? formatDateStr(invoice.due_date, dateFormat, localeOverride) : null,
+    issue_date: date(invoice.issue_date),
+    due_date: invoice.due_date ? date(invoice.due_date) : null,
     // Date of supply (Leistungsdatum): a single date and/or a period.
-    service_date: invoice.service_date
-      ? formatDateStr(invoice.service_date, dateFormat, localeOverride)
-      : null,
+    service_date: invoice.service_date ? date(invoice.service_date) : null,
     service_period:
       invoice.service_period_start && invoice.service_period_end
         ? {
-            start: formatDateStr(invoice.service_period_start, dateFormat, localeOverride),
-            end: formatDateStr(invoice.service_period_end, dateFormat, localeOverride),
+            start: date(invoice.service_period_start),
+            end: date(invoice.service_period_end),
             until: texts.until(date(invoice.service_period_end)),
           }
         : null,
+    has_month_names: monthNames,
     status,
     labels: texts.labels,
     ...creditNoteContext(invoice, date, texts.dated),
@@ -713,15 +720,15 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
     has_deductions: amountPaid + cashDiscountApplied + smallDifference + credited > 0,
     formatted_open_amount: money(invoice.open_amount),
     // What the invoice offers for paying early, in one sentence. The word joiner
-    // keeps a line from ending inside its date, "2027-" and "01-03".
+    // keeps a line from ending inside its date, "2027-" and "01-03", and the
+    // space does in one with the name of its month.
     early_payment_offer:
       invoice.discount_offer &&
-      earlyPaymentOffer(
-        invoice,
-        invoice.discount_offer,
-        locale,
-        documentFormats(currency, settings, localeOverride),
-      ).replace(/(?<=\d-)(?=\d)/g, "\u2060"),
+      earlyPaymentOffer(invoice, invoice.discount_offer, locale, {
+        ...offerFormats,
+        date: (day) =>
+          monthNames ? offerFormats.date(day).replaceAll(" ", "\u00a0") : offerFormats.date(day),
+      }).replace(/(?<=\d-)(?=\d)/g, "\u2060"),
     // Never true: a template from before `early_payment_offer` has a row here
     // that takes the discount off above an amount due that is still in full.
     has_cash_discount: false,
@@ -746,7 +753,7 @@ export function buildInvoiceContext(invoiceId: string, options: { asIssued?: boo
       localeOverride,
     ),
     payments: invoice.payments.map((p) => ({
-      payment_date: formatDateStr(p.payment_date, dateFormat, localeOverride),
+      payment_date: date(p.payment_date),
       method: p.method,
       method_label: texts.method(p.method),
       reference: p.reference,
@@ -848,10 +855,11 @@ export function buildQuoteContext(
     quote,
     taxHidden,
   );
-  const dateFormat = settings.date_format || undefined;
   const numberFormat = settings.number_format || undefined;
+  const formats = documentFormats(currency, settings, localeOverride, texts.labels.lang);
+  const { date } = formats;
   const values = documentFields("quote", quoteId);
-  const fields = fieldPrinter(texts.yes, documentFormats(currency, settings, localeOverride));
+  const fields = fieldPrinter(texts.yes, formats);
   const isAnswered = ["accepted", "converted"].includes(quote.status);
   const options = new Map(
     quote.items
@@ -879,21 +887,18 @@ export function buildQuoteContext(
   return {
     // Use invoice_number so existing templates work for quotes too
     invoice_number: quote.quote_number,
-    issue_date: formatDateStr(quote.issue_date, dateFormat, localeOverride),
-    due_date: quote.valid_until
-      ? formatDateStr(quote.valid_until, dateFormat, localeOverride)
-      : null,
-    service_date: quote.service_date
-      ? formatDateStr(quote.service_date, dateFormat, localeOverride)
-      : null,
+    issue_date: date(quote.issue_date),
+    due_date: quote.valid_until ? date(quote.valid_until) : null,
+    service_date: quote.service_date ? date(quote.service_date) : null,
     service_period:
       quote.service_period_start && quote.service_period_end
         ? {
-            start: formatDateStr(quote.service_period_start, dateFormat, localeOverride),
-            end: formatDateStr(quote.service_period_end, dateFormat, localeOverride),
-            until: texts.until(formatDateStr(quote.service_period_end, dateFormat, localeOverride)),
+            start: date(quote.service_period_start),
+            end: date(quote.service_period_end),
+            until: texts.until(date(quote.service_period_end)),
           }
         : null,
+    has_month_names: hasMonthName(settings.date_format),
     status: quote.status,
     // A pro forma is one too: a template that doesn't know it would else call it an invoice.
     is_quote: true,

@@ -1598,6 +1598,7 @@
     "suggested_colors": "Farbvorschläge aus dem Logo",
     "accent_color_set": "Akzentfarbe aktualisiert",
     "date_format": "Datumsformat",
+    "date_format_hint": "Monat und Reihenfolge richten sich nach der Sprache des Dokuments: auf Deutsch {{example}}.",
     "number_format": "Zahlenformat",
     "tax_settings": "Steuereinstellungen",
     "prices_include_tax": "Preise inkl. Steuer",

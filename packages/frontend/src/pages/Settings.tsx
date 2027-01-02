@@ -65,6 +65,7 @@ import { useDirty } from "@/hooks/use-unsaved-changes";
 import { createT, type Language, languages, useTranslation } from "@/i18n";
 import { addressFromFields, bankFromFields, STATE_COUNTRIES } from "@/lib/company-details";
 import { taxIdOf } from "@/lib/country-taxes";
+import { formatNamedMonth, namesMonth } from "@/lib/date-format";
 import { MAX_CC, parseAddressList } from "@/lib/email-list";
 import { formatApiError } from "@/lib/format-api-error";
 import { DISTANCE_UNITS } from "@/lib/mileage";
@@ -709,7 +710,21 @@ export default function Settings() {
                 </NativeSelect>
               </FormField>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField label={t("settings.date_format")}>
+                <FormField
+                  label={t("settings.date_format")}
+                  hint={
+                    namesMonth(settings.date_format || "")
+                      ? t("settings.date_format_hint", {
+                          example: formatNamedMonth(
+                            new Date(2026, 11, 31),
+                            settings.date_format || "",
+                            // English is written as the format says, so it shows another language.
+                            language === "en" ? "de" : language,
+                          ),
+                        })
+                      : undefined
+                  }
+                >
                   <NativeSelect
                     value={settings.date_format || "YYYY-MM-DD"}
                     onChange={(e) => setSettings({ ...settings, date_format: e.target.value })}
@@ -719,6 +734,10 @@ export default function Settings() {
                     <option value="DD/MM/YYYY">DD/MM/YYYY (31/12/2026)</option>
                     <option value="DD-MM-YYYY">DD-MM-YYYY (31-12-2026)</option>
                     <option value="MM/DD/YYYY">MM/DD/YYYY (12/31/2026)</option>
+                    <option value="MMM D, YYYY">MMM D, YYYY (Dec 31, 2026)</option>
+                    <option value="D MMM YYYY">D MMM YYYY (31 Dec 2026)</option>
+                    <option value="MMMM D, YYYY">MMMM D, YYYY (December 31, 2026)</option>
+                    <option value="D MMMM YYYY">D MMMM YYYY (31 December 2026)</option>
                   </NativeSelect>
                 </FormField>
                 <FormField label={t("settings.number_format")}>

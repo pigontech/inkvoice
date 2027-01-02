@@ -1,3 +1,5 @@
+import type { DocumentLanguage } from "./tax-name";
+
 /**
  * Returns today's date as a `YYYY-MM-DD` string in UTC, suitable for storing in
  * SQLite TEXT date columns. Centralizes the repeated `new Date().toISOString().split("T")[0]`
@@ -58,6 +60,10 @@ export function latestToday(now = new Date()): string {
   return toIsoDate(new Date(now.getTime() + 14 * 60 * 60 * 1000));
 }
 
+/** Whether a date format has the name of the month: `MMM` is the short one, `MMMM` the full one. */
+export const hasMonthName = (dateFormat: string | undefined): boolean =>
+  !!dateFormat?.includes("MMM");
+
 /**
  * Format an ISO date string using the workspace's `date_format` pattern
  * (`DD.MM.YYYY` as Settings stores it; lowercase `dd.MM.yyyy`, which older
@@ -66,11 +72,16 @@ export function latestToday(now = new Date()): string {
  *
  * When `dateFormat` is configured, it wins over `localeOverride` so e.g.
  * `DD.MM.YYYY` renders `26.11.2026` instead of `26. Nov. 2026`.
+ *
+ * A format with the name of the month is written in `language`, that of the words
+ * around the date: in English as the format says, in any other as that language
+ * writes a date, `26 de noviembre de 2026`.
  */
 export function formatDateStr(
   dateStr: string,
   dateFormat?: string,
   localeOverride?: string,
+  language: DocumentLanguage = "en",
 ): string {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
   const d = dateOnly
@@ -81,6 +92,18 @@ export function formatDateStr(
     const yyyy = d.getFullYear().toString();
     const mm = (d.getMonth() + 1).toString().padStart(2, "0");
     const dd = d.getDate().toString().padStart(2, "0");
+    if (hasMonthName(dateFormat)) {
+      const month = dateFormat.includes("MMMM") ? "long" : "short";
+      if (language !== "en") {
+        return d.toLocaleDateString(language, { day: "numeric", month, year: "numeric" });
+      }
+      const name = d.toLocaleDateString("en", { month });
+      return dateFormat.replace(/YYYY|MMMM?|DD?/gi, (part) => {
+        if (part.length === 1) return d.getDate().toString();
+        if (part.length === 2) return dd;
+        return /M/i.test(part) ? name : yyyy;
+      });
+    }
     return dateFormat.replace(/YYYY/gi, yyyy).replace(/MM/g, mm).replace(/DD/gi, dd);
   }
   try {

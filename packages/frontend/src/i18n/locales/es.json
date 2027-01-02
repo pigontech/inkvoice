@@ -1598,6 +1598,7 @@
     "suggested_colors": "Colores sugeridos del logotipo",
     "accent_color_set": "Color de acento actualizado",
     "date_format": "Formato de fecha",
+    "date_format_hint": "El mes y el orden siguen el idioma del documento: en español, {{example}}.",
     "number_format": "Formato numérico",
     "tax_settings": "Configuración de impuestos",
     "prices_include_tax": "Los precios incluyen impuestos",

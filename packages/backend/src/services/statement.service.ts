@@ -297,7 +297,7 @@ export function buildStatementData(
   const labels = LABELS[lang];
   // Rounded first, so the rest of a sum that comes to nothing is not "-$0.00".
   const fmt = (n: number) => formatCurrency(round2(n), currency, numberFormat, localeOverride);
-  const fdate = (d: string) => formatDateStr(d, dateFormat, localeOverride);
+  const fdate = (d: string) => formatDateStr(d, dateFormat, localeOverride, lang);
   const isOther = (code: string | null): code is string =>
     !!code && code.toUpperCase() !== currency.toUpperCase();
 

@@ -6,6 +6,7 @@ import { logger } from "../utils/logger";
 import { configuredPublicOrigin } from "../utils/public-origin";
 import { missingFields } from "./custom-fields.service";
 import { offerLine } from "./discount-offer";
+import { documentLanguage } from "./document-words";
 import { checkEinvoice, emitEinvoice } from "./einvoice.service";
 import { isEmailConfigured, type OutgoingEmail, sendEmail } from "./email.service";
 import {
@@ -140,7 +141,8 @@ export function emailFormats(
     locale,
     money: (amount: number) => formatCurrency(amount, doc.currency, numberFormat, numbers),
     number: (value: number) => formatNumber(value, numberFormat, numbers),
-    date: (day: string) => formatDateStr(day, settings.date_format || undefined, locale),
+    date: (day: string) =>
+      formatDateStr(day, settings.date_format || undefined, locale, documentLanguage(locale)),
   };
 }
 

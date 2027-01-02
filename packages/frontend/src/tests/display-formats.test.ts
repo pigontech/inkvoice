@@ -65,6 +65,20 @@ describe("display formats", () => {
     expect(formatDate("2026-12-31", "MM/DD/YYYY")).toBe("12/31/2026");
   });
 
+  test("the name of the month is in the interface language, not in that of the amounts", () => {
+    setDisplayFormats({ date_format: "D MMMM YYYY" });
+    setAmountLocale("fr");
+    expect(formatDate("2026-12-31")).toBe("31 December 2026");
+    const storage = (globalThis as { localStorage?: unknown }).localStorage;
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => "es" };
+    try {
+      expect(formatDate("2026-12-31")).toBe("31 de diciembre de 2026");
+      expect(formatDate("2026-12-31", "MMM D, YYYY")).toBe("31 dic 2026");
+    } finally {
+      (globalThis as { localStorage?: unknown }).localStorage = storage;
+    }
+  });
+
   test("percentages and counts use the same marks", () => {
     expect(formatPercent(33.456)).toBe("33.5%");
     expect(formatNumber(3, { signDisplay: "exceptZero" })).toBe("+3");

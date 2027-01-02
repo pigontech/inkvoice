@@ -1598,6 +1598,7 @@
     "suggested_colors": "Suggested colors from logo",
     "accent_color_set": "Accent color updated",
     "date_format": "Date format",
+    "date_format_hint": "The month and the order follow the language of the document: {{example}} in German.",
     "number_format": "Number format",
     "tax_settings": "Tax settings",
     "prices_include_tax": "Prices include tax",

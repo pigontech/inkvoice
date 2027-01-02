@@ -804,16 +804,17 @@ export interface Formats {
   number: (value: number) => string;
 }
 
-/** With the `localeOverride` of `documentLocale`. */
+/** With the `localeOverride` of `documentLocale`, and the `language` of the words around a date. */
 export function documentFormats(
   currency: string,
   settings: Record<string, string>,
   localeOverride: string | undefined,
+  language: DocumentLanguage,
 ): Formats {
   const numbers = settings.number_format || undefined;
   return {
     money: (amount) => formatCurrency(amount, currency, numbers, localeOverride),
-    date: (day) => formatDateStr(day, settings.date_format || undefined, localeOverride),
+    date: (day) => formatDateStr(day, settings.date_format || undefined, localeOverride, language),
     number: (value) => formatNumber(value, numbers, localeOverride),
   };
 }

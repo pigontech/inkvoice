@@ -8,6 +8,7 @@ import { seed } from "../database/seed";
 import { createCustomer } from "../services/customer.service";
 import { createInvoice, markSent } from "../services/invoice.service";
 import { recordPayment } from "../services/payment.service";
+import { updateSettings } from "../services/settings.service";
 import { buildStatementData } from "../services/statement.service";
 import { round2 } from "../utils/currency";
 import { resetEnvCache } from "../utils/env";
@@ -429,6 +430,22 @@ describe("statement HTTP route", () => {
     const html = await (await authed(`/api/v1/customers/${id}/statement`)).text();
     expect(html).toContain(`<html lang="${lang}">`);
     expect(html).toContain(`${country}<br/>`);
+  });
+
+  test("the name of the month is in the language of the labels", () => {
+    updateSettings({ locale: "de-DE", date_format: "D MMMM YYYY" });
+    const dates = (language: string | null) => {
+      const { id } = createCustomer({ name: "Month Co", language });
+      makeInvoice(id, "2026-12-03", 10);
+      const { period, lines } = buildStatementData(id, "2026-12-01", "2026-12-31")!;
+      return [period, lines[0].date];
+    };
+    const german = dates(null);
+    expect(JSON.stringify(german)).toContain("31. Dezember 2026");
+    expect(german[1]).toBe("3. Dezember 2026");
+    expect(dates("es-MX")[1]).toBe("3 de diciembre de 2026");
+    expect(dates("it-IT")[1]).toBe("3 December 2026");
+    updateSettings({ locale: "en-US", date_format: "YYYY-MM-DD" });
   });
 
   test("GET returns 404 for an unknown customer", async () => {

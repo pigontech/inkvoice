@@ -54,7 +54,7 @@ No authentication. Besides the fields the web login page uses, it reports:
 | Field | Meaning |
 |-------|---------|
 | `default_palette` | Color theme of the web app for anyone without their own pick: `classic`, `highlighter` or `classic-high-contrast` ([Themes](/features/themes)) |
-| `display_formats` | The date and number formats set in Settings (`date_format` such as `DD.MM.YYYY`, `number_format` such as `1.000,00`). The web app writes dates and amounts with them, as documents do. `null` where the server has no workspace to read them from |
+| `display_formats` | The date and number formats set in Settings (`date_format` such as `DD.MM.YYYY`, or with the name of the month such as `MMM D, YYYY`, `number_format` such as `1.000,00`). The web app writes dates and amounts with them, as documents do. `null` where the server has no workspace to read them from |
 | `server.version` | The server's release version |
 | `server.api_level` | API contract level the app checks for compatibility (currently `1`) |
 | `auth.password_reset` | A forgotten password can be reset by email: mail can go out and reset links have an address (`PUBLIC_BASE_URL`). The sign-in page offers "Forgot password?" only then |

@@ -508,6 +508,7 @@ const TEMPLATE_VARIABLES = [
       { tag: "invoice_number", desc: "Invoice/quote number" },
       { tag: "issue_date", desc: "Formatted issue date" },
       { tag: "due_date", desc: "Formatted due date" },
+      { tag: "has_month_names", desc: "Boolean, true when dates have the name of the month" },
       { tag: "status", desc: "Document status (draft, sent, paid, etc.)" },
       { tag: "currency", desc: "Currency code (e.g. USD)" },
       { tag: "is_quote", desc: "Boolean, true for quotes and pro forma invoices" },

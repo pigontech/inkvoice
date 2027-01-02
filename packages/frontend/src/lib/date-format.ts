@@ -1,3 +1,5 @@
+import type { Language } from "@/i18n";
+import { regionOf } from "@/i18n/region-presets";
 import { addDaysIso, todayIso } from "@/lib/date";
 
 /**
@@ -6,6 +8,41 @@ import { addDaysIso, todayIso } from "@/lib/date";
  * the same.
  */
 export const DEFAULT_DATE_FORMAT = "YYYY-MM-DD";
+
+/** Whether a format has the name of the month: MMM is the short one, MMMM the full one. */
+export const namesMonth = (pattern: string): boolean => pattern.includes("MMM");
+
+/**
+ * A day in a format with the name of the month, as the server writes it on
+ * documents: in English as the format says, in any other language as that
+ * language writes a date, such as "31 de diciembre de 2026".
+ */
+export function formatNamedMonth(day: Date, pattern: string, language: Language): string {
+  const month = pattern.includes("MMMM") ? "long" : "short";
+  if (language !== "en") {
+    return day.toLocaleDateString(language, { day: "numeric", month, year: "numeric" });
+  }
+  const name = day.toLocaleDateString("en", { month });
+  return pattern.replace(/YYYY|MMMM?|DD?/gi, (part) => {
+    if (part.length === 1) return String(day.getDate());
+    if (part.length === 2) return pad(day.getDate());
+    return /M/i.test(part) ? name : String(day.getFullYear());
+  });
+}
+
+/**
+ * The format of a date field, which has digits only. For a format with the
+ * name of the month they are in its order, and as the region of the business
+ * writes them if it has the same order: "D MMM YYYY" is DD.MM.YYYY in Germany.
+ */
+export function fieldDateFormat(pattern: string, region?: string): string {
+  if (!namesMonth(pattern)) return pattern;
+  const first = pattern[0].toUpperCase();
+  const [language, country] = region?.split("-") ?? [];
+  const own = country && regionOf(country, language).date_format;
+  if (own?.startsWith(first)) return own;
+  return first === "D" ? "DD/MM/YYYY" : "MM/DD/YYYY";
+}
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 

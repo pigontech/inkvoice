@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { getLanguage, type Language } from "@/i18n";
 import { currencyDecimals } from "@/lib/currency-decimals";
+import { formatNamedMonth, namesMonth } from "@/lib/date-format";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -212,7 +213,8 @@ export function formatPercent(value: number, fractionDigits = 1): string {
 
 /**
  * A date as screens show it: in the date format from Settings when one is set,
- * otherwise in the interface language. Pass `dateFormat` to use another pattern.
+ * otherwise in the interface language, which also names the months. Pass
+ * `dateFormat` to use another pattern.
  */
 export function formatDate(dateString: string, dateFormat?: string): string {
   // Date-only strings must be parsed as a local date — new Date("YYYY-MM-DD")
@@ -223,6 +225,7 @@ export function formatDate(dateString: string, dateFormat?: string): string {
     : new Date(dateString);
   if (Number.isNaN(d.getTime())) return dateString;
   const pattern = dateFormat ?? displayFormats.dateFormat;
+  if (pattern && namesMonth(pattern)) return formatNamedMonth(d, pattern, getLanguage());
   if (pattern) {
     const yyyy = d.getFullYear().toString();
     const mm = (d.getMonth() + 1).toString().padStart(2, "0");

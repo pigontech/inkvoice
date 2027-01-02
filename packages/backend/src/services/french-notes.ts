@@ -42,7 +42,7 @@ function detailsAtIssue(invoice: Invoice): FrenchDetails | null {
   if (settings.company_country?.toUpperCase() !== "FR") return null;
   const text = (key: string) => settings[key]?.trim() ?? "";
   const offer = discountOffer(invoice);
-  const formats = documentFormats(invoice.currency, settings, "fr");
+  const formats = documentFormats(invoice.currency, settings, "fr", "fr");
   const notes: FrenchNotes | null =
     settings.french_notes_enabled === "true"
       ? {

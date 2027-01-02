@@ -104,6 +104,11 @@
       gap: 32px;
       margin-top: 12px;
     }
+    /* A date with the name of its month is long: what doesn't fit goes to the next row. */
+    .hero-dates.long {
+      flex-wrap: wrap;
+      gap: 10px 32px;
+    }
     .hero-dates .date-item {
       display: flex;
       flex-direction: column;
@@ -321,7 +326,7 @@
       grid-template-columns: 1fr 1fr;
       gap: 40px;
     }
-    .footer-section {}
+    .footer-section.wide { grid-column: 1 / -1; }
     .footer-title {
       font-size: 10px;
       text-transform: uppercase;
@@ -373,7 +378,7 @@
   <!-- HERO: INVOICE NUMBER -->
   <div class="hero">
     <div class="hero-number">{{invoice_number}}</div>
-    <div class="hero-dates">
+    <div class="hero-dates{{#has_month_names}} long{{/has_month_names}}">
       <div class="date-item">
         <span class="date-label">{{labels.issued}}</span>
         <span class="date-value">{{issue_date}}</span>
@@ -567,7 +572,7 @@
 
   {{#has_payments}}
   <div class="footer">
-    <div class="footer-section">
+    <div class="footer-section{{#has_month_names}} wide{{/has_month_names}}">
       <div class="footer-title">{{labels.payments_received}}</div>
       <table style="width: 100%; border-collapse: collapse; margin-top: 2mm">
         <thead>

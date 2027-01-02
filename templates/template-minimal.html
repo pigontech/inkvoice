@@ -384,7 +384,12 @@
           {{/service_date}}
           {{#service_period}}
           <div class="label" style="margin-top: 4mm">{{labels.service_period}}</div>
+          {{#has_month_names}}
+          <div class="value"><span style="white-space: nowrap">{{service_period.start}}</span> <span style="white-space: nowrap">{{service_period.until}}</span></div>
+          {{/has_month_names}}
+          {{^has_month_names}}
           <div class="value">{{service_period.start}} {{service_period.until}}</div>
+          {{/has_month_names}}
           {{/service_period}}
           {{#custom_fields}}
           <div class="label" style="margin-top: 4mm">{{label}}</div>

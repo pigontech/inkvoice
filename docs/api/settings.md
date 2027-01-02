@@ -84,6 +84,27 @@ rate is needed, and a rate without a change does nothing.
 
 See [Changing the reporting currency](/features/reports#changing-the-reporting-currency).
 
+### Date format
+
+`date_format` is how documents, emails and screens write a date:
+
+| Value | The last day of 2026 |
+|-------|-------|
+| `YYYY-MM-DD` | 2026-12-31 |
+| `DD.MM.YYYY` | 31.12.2026 |
+| `DD/MM/YYYY` | 31/12/2026 |
+| `DD-MM-YYYY` | 31-12-2026 |
+| `MM/DD/YYYY` | 12/31/2026 |
+| `MMM D, YYYY` | Dec 31, 2026 |
+| `D MMM YYYY` | 31 Dec 2026 |
+| `MMMM D, YYYY` | December 31, 2026 |
+| `D MMMM YYYY` | 31 December 2026 |
+
+The last four have the name of the month, in the language of the document or the email, and on a
+screen in that of the interface. Only English is written as the format says. German, French, Spanish
+and Turkish write the date their own way, such as 31. Dezember 2026. Date fields keep digits in the
+order of the format. Dates in the API, in CSV files and in the data of an e-invoice don't change.
+
 ### Install theme
 
 `default_palette` is the color theme everyone gets unless they picked their own

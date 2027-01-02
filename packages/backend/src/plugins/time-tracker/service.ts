@@ -5,6 +5,7 @@
 // route layer.
 
 import { getDb } from "../../database/connection";
+import { documentLanguage } from "../../services/document-words";
 import { newDocumentCurrency } from "../../services/exchange-rate.service";
 import { createInvoice } from "../../services/invoice.service";
 import { onCurrentInvoice } from "../../services/merged-drafts";
@@ -692,6 +693,7 @@ export function createInvoiceFromUnbilled(
     .query("SELECT language FROM customers WHERE id = ?")
     .get(input.customer_id) as { language: string | null } | null;
   const defaultTax = getDefaultTaxDefinition();
+  const language = documentLanguage(customer?.language || settings.locale);
 
   // Group by project + effective rate so distinct rates bill as separate lines.
   const groups = new Map<string, { project_name: string; rate: number; seconds: number }>();
@@ -708,7 +710,13 @@ export function createInvoiceFromUnbilled(
     if (quantity === 0) continue;
     const day = startDay(r);
     const date =
-      day && formatDateStr(day, settings.date_format || undefined, customer?.language || undefined);
+      day &&
+      formatDateStr(
+        day,
+        settings.date_format || undefined,
+        customer?.language || undefined,
+        language,
+      );
     const text = r.description?.trim().replace(/\s+/g, " ") || r.project_name;
     entryLines.push({
       description: (date ? `${date}: ${text}` : text).slice(0, MAX_LINE_DESCRIPTION),

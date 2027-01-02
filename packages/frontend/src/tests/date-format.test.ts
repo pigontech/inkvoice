@@ -4,7 +4,9 @@ import { describe, expect, test } from "bun:test";
 import {
   addMonthsIso,
   daysInMonth,
+  fieldDateFormat,
   formatIsoDate,
+  formatNamedMonth,
   parseDateText,
   presetDate,
   weekStart,
@@ -52,6 +54,46 @@ describe("parseDateText", () => {
   test("knows leap years", () => {
     expect(parseDateText("29.02.2028", "DD.MM.YYYY")).toBe("2028-02-29");
     expect(parseDateText("29.02.2026", "DD.MM.YYYY")).toBeNull();
+  });
+});
+
+describe("a format with the name of the month", () => {
+  const FORMATS = ["MMM D, YYYY", "D MMM YYYY", "MMMM D, YYYY", "D MMMM YYYY"];
+
+  test.each([
+    ["en", ["Dec 31, 2026", "31 Dec 2026", "December 31, 2026", "31 December 2026"]],
+    ["de", ["31. Dez. 2026", "31. Dez. 2026", "31. Dezember 2026", "31. Dezember 2026"]],
+    ["tr", ["31 Ara 2026", "31 Ara 2026", "31 Aralık 2026", "31 Aralık 2026"]],
+    ["es", ["31 dic 2026", "31 dic 2026", "31 de diciembre de 2026", "31 de diciembre de 2026"]],
+    ["fr", ["31 déc. 2026", "31 déc. 2026", "31 décembre 2026", "31 décembre 2026"]],
+  ] as const)("is written as %s writes it", (language, dates) => {
+    const day = new Date(2026, 11, 31);
+    expect(FORMATS.map((f) => formatNamedMonth(day, f, language))).toEqual([...dates]);
+  });
+
+  test("gives a date field digits in its order, as the region writes them", () => {
+    const fields = (region?: string) =>
+      ["D MMM YYYY", "MMMM D, YYYY"].map((f) => fieldDateFormat(f, region));
+    expect(fields("de-DE")).toEqual(["DD.MM.YYYY", "MM/DD/YYYY"]);
+    expect(fields("nl-NL")).toEqual(["DD-MM-YYYY", "MM/DD/YYYY"]);
+    expect(fields("en-US")).toEqual(["DD/MM/YYYY", "MM/DD/YYYY"]);
+    // The year comes first there, and a region that Settings doesn't list has its own digits too.
+    expect(fields("sv-SE")).toEqual(["DD/MM/YYYY", "MM/DD/YYYY"]);
+    expect(fields("de-LI")).toEqual(["DD.MM.YYYY", "MM/DD/YYYY"]);
+    for (const region of [undefined, "", "de", "xx-YY", "de-"]) {
+      expect(fields(region)).toEqual(["DD/MM/YYYY", "MM/DD/YYYY"]);
+    }
+  });
+
+  test("a typed date is read in that order", () => {
+    expect(parseDateText("3.4.2026", fieldDateFormat("D MMMM YYYY", "de-DE"))).toBe("2026-04-03");
+    expect(parseDateText("3/4/2026", fieldDateFormat("MMM D, YYYY", "de-DE"))).toBe("2026-03-04");
+  });
+
+  test("a format with digits is that of the field", () => {
+    for (const format of ["YYYY-MM-DD", "DD.MM.YYYY", "MM/DD/YYYY", "dd.MM.yyyy"]) {
+      expect(fieldDateFormat(format, "en-US")).toBe(format);
+    }
   });
 });
 

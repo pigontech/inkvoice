@@ -104,7 +104,7 @@ export async function buildEinvoicePdf(input: EinvoicePdfInput): Promise<Einvoic
   const numberFormat = data.number_format || undefined;
   const dateFormat = data.date_format || "DD.MM.YYYY";
   const money = (n: number) => formatCurrency(n, currency, numberFormat, localeOverride);
-  const fdate = (iso: string) => formatDateStr(iso, dateFormat, localeOverride);
+  const fdate = (iso: string) => formatDateStr(iso, dateFormat, localeOverride, data.language);
 
   // PDF/A compares the Info dictionary with the XMP metadata, so both get the
   // same values (dates to the second).

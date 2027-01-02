@@ -8,6 +8,7 @@ import { useTranslation } from "@/i18n";
 import {
   type DatePreset,
   DEFAULT_DATE_FORMAT,
+  fieldDateFormat,
   formatIsoDate,
   parseDateText,
   presetDate,
@@ -40,7 +41,7 @@ interface DatePickerProps {
 
 /**
  * A date field that shows and reads dates in the business date format from
- * Settings, with a calendar to pick from. Typed dates are read on Enter or
+ * Settings, in digits, with a calendar to pick from. Typed dates are read on Enter or
  * when the field loses focus; text that is not a date goes back to the value,
  * and a line below the field says so.
  */
@@ -59,8 +60,9 @@ export function DatePicker({
   ...aria
 }: DatePickerProps) {
   const { t } = useTranslation();
-  const pattern = useSettingsStore((s) => s.settings.date_format) || DEFAULT_DATE_FORMAT;
+  const dateFormat = useSettingsStore((s) => s.settings.date_format) || DEFAULT_DATE_FORMAT;
   const businessLocale = useSettingsStore((s) => s.settings.locale);
+  const pattern = fieldDateFormat(dateFormat, businessLocale);
   const locale = getCurrentLocale();
   const [text, setText] = useState(() => formatIsoDate(value, pattern));
   const [open, setOpen] = useState(false);

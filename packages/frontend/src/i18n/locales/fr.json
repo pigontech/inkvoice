@@ -1598,6 +1598,7 @@
     "suggested_colors": "Couleurs suggérées d'après le logo",
     "accent_color_set": "Couleur d'accent mise à jour",
     "date_format": "Format de date",
+    "date_format_hint": "Le mois et l'ordre suivent la langue du document : en français, {{example}}.",
     "number_format": "Format des nombres",
     "tax_settings": "Paramètres des taxes",
     "prices_include_tax": "Prix TTC",

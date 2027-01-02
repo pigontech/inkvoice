@@ -548,6 +548,12 @@ describe("the email", () => {
     expect(email.text).toContain("100,00");
   });
 
+  test("names the month in the language of its labels", async () => {
+    updateSettings({ locale: "fr-FR", date_format: "D MMMM YYYY" });
+    const { email } = await remind();
+    expect(email.text).toContain("until 31 décembre 2026.");
+  });
+
   test("a customer's name is text: no placeholder, no HTML, no second subject line", async () => {
     const { email } = await remind(
       { customer: { name: "A $& {{total}} <b>B</b>" } },

@@ -23,7 +23,7 @@ import {
 import { renderInvoiceHtml } from "../services/pdf.service";
 import { updateSettings } from "../services/settings.service";
 import type { OperationKind } from "../types/invoice";
-import { todayIso } from "../utils/date";
+import { formatDateStr, todayIso } from "../utils/date";
 import { resetEnvCache } from "../utils/env";
 import { buildXmlInvoiceData } from "../xml/build-data";
 import { FacturxZugferdProfile } from "../xml/profiles/facturx-zugferd";
@@ -139,6 +139,16 @@ describe("an invoice from France", () => {
     expect(html).toContain(`${LATE.replace("&", "&amp;")}<br>${VAT}`);
     expect(html).not.toContain(NO_DISCOUNT);
     expect(html).not.toContain("Escompte de 2");
+  });
+
+  test("names the month of the offer in French there, and in English beside English words", () => {
+    updateSettings({ date_format: "D MMMM YYYY" });
+    const id = issued({ ...OFFER, locale: "en" });
+    const until = (language: "fr" | "en") =>
+      formatDateStr(getInvoice(id)!.discount_offer!.until, "D MMMM YYYY", undefined, language);
+    expect(french(id).notes[2][1]).toContain(until("fr"));
+    expect(buildXmlInvoiceData(id).early_payment!.text).toContain(until("en"));
+    updateSettings({ date_format: "YYYY-MM-DD" });
   });
 
   test("leaves out the sentence on the VAT where there is none, or none was saved", () => {
